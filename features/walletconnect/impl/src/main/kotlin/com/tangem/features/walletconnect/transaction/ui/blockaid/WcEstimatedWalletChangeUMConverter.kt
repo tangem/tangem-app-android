@@ -2,6 +2,7 @@ package com.tangem.features.walletconnect.transaction.ui.blockaid
 
 import com.domain.blockaid.models.transaction.simultation.AmountInfo
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.features.walletconnect.transaction.entity.blockaid.WcEstimatedWalletChangeUM
@@ -15,13 +16,13 @@ internal class WcEstimatedWalletChangeUMConverter :
             is AmountInfo.FungibleTokens -> WcEstimatedWalletChangeUM(
                 iconRes = value.iconRes,
                 title = resourceReference(value.titleRes),
-                description = "${value.sign} ${amountInfo.amountText()} ${amountInfo.token.symbol}",
+                description = stringReference("${value.sign} ${amountInfo.amountText()} ${amountInfo.token.symbol}"),
                 tokenIconUrl = amountInfo.token.logoUrl,
             )
             is AmountInfo.NonFungibleTokens -> WcEstimatedWalletChangeUM(
                 iconRes = value.iconRes,
                 title = resourceReference(value.titleRes),
-                description = amountInfo.name,
+                description = stringReference(amountInfo.name),
                 tokenIconUrl = amountInfo.logoUrl,
             )
         }

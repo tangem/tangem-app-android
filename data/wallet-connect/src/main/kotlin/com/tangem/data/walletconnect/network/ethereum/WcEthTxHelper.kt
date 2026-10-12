@@ -93,8 +93,10 @@ internal class WcEthTxHelper @Inject constructor(
     }
 
     /**
-     * The allowance is decoded from the calldata that is going to be signed: BlockAid exposure reflects the balance
-     * currently at risk, not the requested allowance, so it's used only for token metadata.
+     * The allowance is decoded from the calldata that is going to be signed, BlockAid is used only for token metadata.
+     * The editable approval replaces the BlockAid approval rows on the screen, so it's returned only when BlockAid
+     * reports exactly this approval: a single fungible approve to the same spender. Otherwise null, and every
+     * approval reported by BlockAid is shown as is.
      */
     fun getApprovedAmount(txData: String?, result: CheckTransactionResult): WcApprovedAmount? {
         val approvalCallData = txData?.decodeApprovalCallData() ?: return null
@@ -102,15 +104,17 @@ internal class WcEthTxHelper @Inject constructor(
         val tokenInfo = (simulation.data as? SimulationData.Approve)
             ?.items
             ?.filterIsInstance<ApproveInfo.Amount>()
-            ?.firstOrNull()
+            ?.singleOrNull()
+            ?.takeIf { it.spenderAddress.equals(approvalCallData.spenderAddress, ignoreCase = true) }
             ?.tokenInfo
             ?: return null
+        val rawAmount = approvalCallData.amount?.value?.takeIf { it < unlimitedAllowanceThreshold }
 
         return WcApprovedAmount(
             amount = DomainAmount(
                 currencySymbol = tokenInfo.symbol,
                 decimals = tokenInfo.decimals,
-                value = approvalCallData.amount?.value?.movePointLeft(tokenInfo.decimals)?.stripTrailingZeros(),
+                value = rawAmount?.movePointLeft(tokenInfo.decimals)?.stripTrailingZeros(),
             ),
             logoUrl = tokenInfo.logoUrl,
             chainId = tokenInfo.chainId,
@@ -124,6 +128,7 @@ internal class WcEthTxHelper @Inject constructor(
 
     private companion object {
         const val HEX_CHARS_PER_BYTE = 2
+        val unlimitedAllowanceThreshold = ApproveInfo.Amount.UNLIMITED_ALLOWANCE_THRESHOLD.toBigDecimal()
     }
 }
 

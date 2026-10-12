@@ -220,13 +220,13 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
@@ -261,13 +261,13 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
@@ -304,13 +304,13 @@ private class WcSendTransactionStateProvider : CollectionPreviewParameterProvide
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_send_new_24,
                             title = resourceReference(R.string.common_send),
-                            description = "- 42 USDT",
+                            description = stringReference("- 42 USDT"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                         WcEstimatedWalletChangeUM(
                             iconRes = R.drawable.ic_receive_new_24,
                             title = resourceReference(R.string.common_receive),
-                            description = "+ 1,131.46 MATIC",
+                            description = stringReference("+ 1,131.46 MATIC"),
                             tokenIconUrl = "https://tangem.com",
                         ),
                     ),
