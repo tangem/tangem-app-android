@@ -58,6 +58,11 @@ internal class McpPairComponent @AssistedInject constructor(
         model = model,
     )
 
+    private val linkWalletComponent = McpLinkWalletComponent(
+        appComponentContext = child(key = "mcpLinkWallet", router = innerRouter),
+        model = model,
+    )
+
     private val portfolioSelectorComponent: PortfolioSelectorComponent by lazy {
         portfolioSelectorComponentFactory.create(
             context = child(key = "mcpPortfolioSelector", router = innerRouter),
@@ -96,7 +101,7 @@ internal class McpPairComponent @AssistedInject constructor(
             state = state,
             title = title(route = stack.active.configuration),
             onBack = ::onBack,
-            onDismiss = model::onClose,
+            onDismiss = ::onDismiss,
         )
     }
 
@@ -105,6 +110,7 @@ internal class McpPairComponent @AssistedInject constructor(
         McpPairRoutes.AgentInfo -> resourceReference(R.string.wc_new_connection)
         McpPairRoutes.PortfolioSelector -> portfolioSelectorComponent.title.collectAsStateWithLifecycle().value
         McpPairRoutes.Success -> TextReference.EMPTY
+        McpPairRoutes.LinkWallet -> TextReference.EMPTY
     }
 
     @Composable
@@ -124,13 +130,26 @@ internal class McpPairComponent @AssistedInject constructor(
     }
 
     private fun onBack() {
-        if (contentStack.backStack.isEmpty()) model.onClose() else model.stackNavigation.pop()
+        when {
+            contentStack.value.active.configuration == McpPairRoutes.LinkWallet -> model.onWalletLinkDismiss()
+            contentStack.backStack.isEmpty() -> model.onClose()
+            else -> model.stackNavigation.pop()
+        }
+    }
+
+    private fun onDismiss() {
+        if (contentStack.value.active.configuration == McpPairRoutes.LinkWallet) {
+            model.onWalletLinkDismiss()
+        } else {
+            model.onClose()
+        }
     }
 
     private fun contentChild(config: McpPairRoutes): ComposableContentComponent = when (config) {
         McpPairRoutes.AgentInfo -> agentInfoComponent
         McpPairRoutes.PortfolioSelector -> portfolioSelectorComponent
         McpPairRoutes.Success -> successComponent
+        McpPairRoutes.LinkWallet -> linkWalletComponent
     }
 
     internal data class Params(val request: McpRequest.Pair)

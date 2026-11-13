@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.router.stack.ChildStack
@@ -25,6 +26,7 @@ import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetType
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
@@ -32,6 +34,8 @@ import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.model.McpConnectButtonUM
 import com.tangem.features.mcp.impl.pair.model.McpPairRoutes
@@ -53,10 +57,14 @@ internal fun McpPairBottomSheet(
     onBack: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val currentRoute by rememberUpdatedState(stack.active.configuration)
+    val canDismiss = remember { { currentRoute != McpPairRoutes.LinkWallet } }
+
     TangemBottomSheet<TangemBottomSheetConfigContent.Empty>(
         config = TangemBottomSheetConfig(
             isShown = true,
             onDismissRequest = onDismiss,
+            dismissOnClickOutside = canDismiss,
             content = TangemBottomSheetConfigContent.Empty,
         ),
         type = TangemBottomSheetType.Modal,
@@ -68,7 +76,9 @@ internal fun McpPairBottomSheet(
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 blurBackground = false,
                 onBack = onBack.takeIf { stack.active.configuration == McpPairRoutes.PortfolioSelector },
-                onClose = onDismiss.takeIf { stack.backStack.isEmpty() },
+                onClose = onDismiss.takeIf {
+                    stack.backStack.isEmpty() || stack.active.configuration == McpPairRoutes.LinkWallet
+                },
             )
         },
         content = {
@@ -89,6 +99,7 @@ private fun RouteContent(stack: ChildStack<McpPairRoutes, ComposableContentCompo
         )
         // The selector renders its own list, so only the other routes may scroll.
         McpPairRoutes.AgentInfo,
+        McpPairRoutes.LinkWallet,
         McpPairRoutes.Success,
         -> {
             val scrollState = rememberScrollState()
@@ -140,6 +151,15 @@ private fun McpPairFooter(state: McpPairUM, route: McpPairRoutes) {
                 is McpPairUM.AgentInfo -> ConnectButtons(
                     connectButton = state.connectButton,
                     onDecline = state.onDecline,
+                )
+                is McpPairUM.LinkWallet -> TangemButton(
+                    text = resourceReference(
+                        if (state.isColdWallet) R.string.common_scan_card else R.string.common_confirm,
+                    ),
+                    iconEnd = if (state.isColdWallet) TangemIconUM.Icon(Icons.ic_logo_tangem_24) else null,
+                    size = TangemButton.Size.X12,
+                    isLoading = state.isLoading,
+                    onClick = state.onLink,
                 )
             }
         }

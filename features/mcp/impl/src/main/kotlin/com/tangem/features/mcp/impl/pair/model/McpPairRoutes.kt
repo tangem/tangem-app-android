@@ -15,5 +15,8 @@ internal sealed interface McpPairRoutes : Route {
     data object PortfolioSelector : McpPairRoutes
 
     @Serializable
+    data object LinkWallet : McpPairRoutes
+
+    @Serializable
     data object Success : McpPairRoutes
 }
