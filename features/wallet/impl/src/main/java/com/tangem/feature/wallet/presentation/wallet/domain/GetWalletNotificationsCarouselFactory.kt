@@ -13,6 +13,7 @@ import com.tangem.domain.yield.supply.promo.usecase.ShouldShowYieldBoostMainBann
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetShouldShowMainPromoUseCase
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNotificationUM
+import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.utils.extensions.addIf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,7 @@ internal class GetWalletNotificationsCarouselFactory @Inject constructor(
     private val shouldShowYieldBoostMainBannerUseCase: ShouldShowYieldBoostMainBannerUseCase,
     private val yieldSupplyGetShouldShowMainPromoUseCase: YieldSupplyGetShouldShowMainPromoUseCase,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
+    private val nativeSurveyInviteTrigger: NativeSurveyInviteTrigger,
 ) {
     fun create(userWallet: UserWallet, clickIntents: WalletClickIntents): Flow<WalletNotificationsSnapshot> {
         val isBalanceResolvedFlow = singleAccountStatusListSupplier(
@@ -41,9 +43,13 @@ internal class GetWalletNotificationsCarouselFactory @Inject constructor(
         )
             .map { it.totalFiatBalance !is TotalFiatBalance.Loading }
             .distinctUntilChanged()
+        val isReadyToShowRateAppFlow = combine(
+            isReadyToShowRateAppUseCase().distinctUntilChanged(),
+            nativeSurveyInviteTrigger.isInviteShown,
+        ) { isReady, isInviteShown -> isReady && !isInviteShown }
 
         return combine(
-            flow = isReadyToShowRateAppUseCase().distinctUntilChanged(),
+            flow = isReadyToShowRateAppFlow,
             flow2 = getWalletsUseCase().conflate(),
             flow3 = yieldSupplyGetShouldShowMainPromoUseCase().distinctUntilChanged(),
             flow4 = isBalanceResolvedFlow,

@@ -594,8 +594,8 @@ internal class DefaultNativeSurveyRepositoryTest {
                 expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 1),
             ),
             RefusalModel(
-                case = "second refusal in a row",
-                previous = SheetRefusalRecord(NOW - 1, closedForDays = 30, refusalsInRow = 1),
+                case = "second refusal in a row, once the first one's term ended",
+                previous = SheetRefusalRecord(NOW - 31.days.inWholeMilliseconds, closedForDays = 30, refusalsInRow = 1),
                 retryAfterCloseDays = 30,
                 expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 0),
             ),
