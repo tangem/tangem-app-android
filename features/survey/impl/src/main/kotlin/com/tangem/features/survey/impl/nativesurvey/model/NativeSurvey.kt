@@ -34,6 +34,8 @@ internal sealed interface SurveyAnswer {
  * @property stage the lifecycle stage label of the entry point, empty when it has none
  * @property repeatAfterDays how long an answer closes the survey on this device; null closes it for good
  * @property userWallet the wallet active when the survey was opened, the one the answer is attributed to
+ * @property retryAfterCloseDays how long the first refusal of the invitation sheet keeps it away; null falls back to
+ *                               [repeatAfterDays]
  */
 internal data class SurveyEntry(
     val surveyId: Long,
@@ -41,6 +43,7 @@ internal data class SurveyEntry(
     val stage: String,
     val repeatAfterDays: Int?,
     val userWallet: UserWallet,
+    val retryAfterCloseDays: Int? = null,
 )
 
 internal enum class SurveySource { SHEET, PUSH, BANNER, LINK }
