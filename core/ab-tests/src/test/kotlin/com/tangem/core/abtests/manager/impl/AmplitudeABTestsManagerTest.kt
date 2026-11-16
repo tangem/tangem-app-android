@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.json.JSONObject
 import java.util.concurrent.Future
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -203,7 +204,8 @@ internal class AmplitudeABTestsManagerTest {
     @Test
     fun `GIVEN a variant with a payload WHEN peekPayload THEN its JSON text is returned`() {
         // Arrange
-        every { client.all() } returns mapOf(KEY to Variant(value = "funded_30d", payload = PAYLOAD))
+        val payload = JSONObject().put("survey_id", 283996)
+        every { client.all() } returns mapOf(KEY to Variant(value = "funded_30d", payload = payload))
         val manager = createManager()
         manager.init()
 
@@ -255,6 +257,6 @@ internal class AmplitudeABTestsManagerTest {
         const val FIRMWARE = "4.52r"
         const val FLAG_KEY = "flag_key"
         const val KEY = "twi_1898_nps_survey"
-        const val PAYLOAD = """{"survey_id":283996,"stage":"funded_30d"}"""
+        const val PAYLOAD = """{"survey_id":283996}"""
     }
 }

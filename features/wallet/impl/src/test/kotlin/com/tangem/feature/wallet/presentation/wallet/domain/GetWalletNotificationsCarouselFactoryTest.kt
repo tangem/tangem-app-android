@@ -20,6 +20,8 @@ import com.tangem.domain.yield.supply.promo.usecase.ShouldShowYieldBoostMainBann
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetShouldShowMainPromoUseCase
 import com.tangem.feature.wallet.child.wallet.model.intents.WalletClickIntents
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletNotificationUM
+import com.tangem.features.survey.NativeSurveyInviteTrigger
+import com.tangem.test.core.getEmittedValues
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
@@ -27,8 +29,10 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -46,6 +50,7 @@ internal class GetWalletNotificationsCarouselFactoryTest {
     private val shouldShowYieldBoostMainBannerUseCase: ShouldShowYieldBoostMainBannerUseCase = mockk()
     private val yieldSupplyGetShouldShowMainPromoUseCase: YieldSupplyGetShouldShowMainPromoUseCase = mockk()
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk(relaxed = true)
+    private val nativeSurveyInviteTrigger: NativeSurveyInviteTrigger = mockk()
     private val clickIntents: WalletClickIntents = mockk(relaxed = true)
     private val userWallet: UserWallet.Hot = mockk(relaxed = true)
 
@@ -55,6 +60,7 @@ internal class GetWalletNotificationsCarouselFactoryTest {
         shouldShowYieldBoostMainBannerUseCase = shouldShowYieldBoostMainBannerUseCase,
         yieldSupplyGetShouldShowMainPromoUseCase = yieldSupplyGetShouldShowMainPromoUseCase,
         singleAccountStatusListSupplier = singleAccountStatusListSupplier,
+        nativeSurveyInviteTrigger = nativeSurveyInviteTrigger,
     )
 
     @BeforeEach
@@ -65,12 +71,14 @@ internal class GetWalletNotificationsCarouselFactoryTest {
             shouldShowYieldBoostMainBannerUseCase,
             yieldSupplyGetShouldShowMainPromoUseCase,
             singleAccountStatusListSupplier,
+            nativeSurveyInviteTrigger,
             clickIntents,
             userWallet,
         )
         // Defaults: only the yield boost banner can appear; every other notification is suppressed.
         every { userWallet.walletId } returns WALLET_ID
         every { isReadyToShowRateAppUseCase() } returns flowOf(false)
+        every { nativeSurveyInviteTrigger.isInviteShown } returns MutableStateFlow(false)
         every { getWalletsUseCase() } returns flowOf(emptyList())
         every { yieldSupplyGetShouldShowMainPromoUseCase() } returns flowOf(true)
         coEvery { shouldShowYieldBoostMainBannerUseCase(any()) } returns Either.Right(true)
@@ -115,6 +123,24 @@ internal class GetWalletNotificationsCarouselFactoryTest {
 
         // Assert
         assertThat(result.any { it is WalletNotificationUM.RateApp }).isEqualTo(model.expectedShown)
+    }
+
+    @Test
+    fun `GIVEN rate app banner WHEN the survey invitation is shown THEN the banner is hidden`() = runTest {
+        // Arrange
+        val isInviteShown = MutableStateFlow(false)
+        every { isReadyToShowRateAppUseCase() } returns flowOf(true)
+        every { nativeSurveyInviteTrigger.isInviteShown } returns isInviteShown
+        val snapshots = getEmittedValues(factory.create(userWallet, clickIntents))
+
+        // Act
+        isInviteShown.value = true
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(snapshots.map { snapshot -> snapshot.notifications.any { it is WalletNotificationUM.RateApp } })
+            .containsExactly(true, false)
+            .inOrder()
     }
 
     @ParameterizedTest
