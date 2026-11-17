@@ -54,6 +54,7 @@ import com.tangem.spend.datasource.tangempay.TangemPayApi
 import com.tangem.spend.datasource.tangempay.store.entity.CashbackSummaryDM
 import com.tangem.spend.datasource.preferences.SpendPreferencesKeys
 import com.tangem.spend.datasource.tangempay.entity.PaymentAccountStatusValueDM
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.data.tangempay.store.DefaultOrdersStore
@@ -640,6 +641,7 @@ internal interface TangemPayDataModule {
         }
 
         @Provides
+        @RemoveWithToggle(toggleName = "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED")
         fun provideGetBankCredentialsUseCase(onboardingRepository: OnboardingRepository): GetBankCredentialsUseCase {
             return GetBankCredentialsUseCase(onboardingRepository = onboardingRepository)
         }
