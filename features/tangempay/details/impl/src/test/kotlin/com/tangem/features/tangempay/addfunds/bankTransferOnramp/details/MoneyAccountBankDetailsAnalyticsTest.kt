@@ -1,11 +1,10 @@
-package com.tangem.features.moneyaccount.details
+package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.BankCredentials
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.tangempay.MockBankCredentials
 import io.mockk.Runs
@@ -54,6 +53,48 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
             SentEvent(id = "[Cash Account] Details Field Copied", params = mapOf("field" to "routing_number")),
             SentEvent(id = "[Cash Account] Details Shared", params = emptyMap()),
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN details request fails or is retried WHEN reported THEN load failed and retry tapped events sent`() {
+        // Act
+        analytics.onLoadFailed()
+        analytics.onRetryClicked()
+
+        // Assert
+        assertThat(sentEvents.map { it.toSent() }).containsExactly(
+            SentEvent(id = "[Cash Account] Details Load Failed", params = emptyMap()),
+            SentEvent(id = "[Cash Account] Details Retry Tapped", params = emptyMap()),
+        ).inOrder()
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class DetailsLoaded {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN routes loaded on screen WHEN reported THEN bank details shown event carries their single currency`(
+            model: LoadedModel,
+        ) {
+            // Arrange
+            every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
+
+            // Act
+            analytics.onDetailsLoaded(model.credentials)
+
+            // Assert
+            assertThat(sentEvents.map { it.toSent() }).containsExactly(
+                SentEvent(id = "[Cash Account] Add Funds Bank Details Shown", params = model.expectedParams),
+            )
+        }
+
+        private fun provideTestModels() = listOf(
+            LoadedModel(credentials = listOf(ACH), isMxnEnabled = true, expectedParams = mapOf("currency" to "usd")),
+            LoadedModel(credentials = listOf(SPEI), isMxnEnabled = true, expectedParams = mapOf("currency" to "mxn")),
+            LoadedModel(credentials = listOf(ACH, SPEI), isMxnEnabled = true, expectedParams = emptyMap()),
+            LoadedModel(credentials = listOf(ACH), isMxnEnabled = false, expectedParams = emptyMap()),
+        )
     }
 
     @Nested
@@ -152,6 +193,12 @@ internal class MoneyAccountBankDetailsAnalyticsTest {
     private fun AnalyticsEvent.toSent() = SentEvent(id = id, params = params)
 
     data class RouteModel(val credentials: BankCredentials, val expectedCurrency: String, val expectedRail: String)
+
+    data class LoadedModel(
+        val credentials: List<BankCredentials>,
+        val isMxnEnabled: Boolean,
+        val expectedParams: Map<String, String>,
+    )
 
     data class FieldModel(
         val field: RequisiteField,
