@@ -22,4 +22,7 @@ internal class DefaultTangemPayFeatureToggles(
 
     override val isCompactEmptyHistoryEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19706_PAY_COMPACT_EMPTY_HISTORY_ENABLED)
+
+    override val isBankDetailsScreenLoadingEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED)
 }
