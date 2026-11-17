@@ -83,8 +83,8 @@ name alone.
 
 ### Never
 
-- lower a tier, change or remove an existing glob, reorder rules, or touch `default_tier`, `di_calls`,
-  `wrapper_depth` or `presentation_suffixes`;
+- lower a tier, change or remove an existing glob, reorder rules, or touch `default_tier`, `diff_rules`,
+  `di_calls`, `wrapper_depth` or `presentation_suffixes`;
 - remove a rule that matches no file (it may be prepared for code that is coming, like `.claude/hooks`);
 - edit any file but the map.
 
