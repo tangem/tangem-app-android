@@ -43,7 +43,6 @@ import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepositor
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
 import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUseCase
 import com.tangem.domain.moneyaccount.usecase.IsMoneyAccountPathOccupiedUseCase
 import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
@@ -227,14 +226,6 @@ internal interface MoneyAccountDataModule {
                 paymentAccountStatusFetcher = paymentAccountStatusFetcher,
                 moneyAccountStatusFetcher = moneyAccountStatusFetcher,
             )
-        }
-
-        @Provides
-        @Singleton
-        fun provideGetMoneyAccountCryptoCurrencyStatusUseCase(
-            moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
-        ): GetMoneyAccountCryptoCurrencyStatusUseCase {
-            return GetMoneyAccountCryptoCurrencyStatusUseCase(moneyAccountStatusSupplier = moneyAccountStatusSupplier)
         }
 
         @Provides
