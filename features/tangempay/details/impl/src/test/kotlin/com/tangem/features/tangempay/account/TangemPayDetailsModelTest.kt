@@ -73,8 +73,8 @@ import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.swap.SwapFeatureEntry
-import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.customerTariffPlan
@@ -1454,6 +1454,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         isBalanceHidden: Boolean = false,
         isOpenedFromKycPush: Boolean = false,
         isPlasticOnItsWayEnabled: Boolean = false,
+        isBankDetailsScreenLoadingEnabled: Boolean = false,
     ): TangemPayDetailsModel {
         val initialStatus = paymentStatus(
             value = statusValue ?: loadedStatus(
@@ -1498,14 +1499,21 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                 every { this@mockk(any()) } returns GetUserWalletError.UserWalletNotFound.left()
             },
             tangemPayCurrencyFactory = mockk(relaxed = true),
-            tangemPayFeatureToggles = featureToggles(isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled),
+            tangemPayFeatureToggles = featureToggles(
+                isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled,
+                isBankDetailsScreenLoadingEnabled = isBankDetailsScreenLoadingEnabled,
+            ),
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
         ).destroyAfterTest()
     }
 
-    private fun featureToggles(isPlasticOnItsWayEnabled: Boolean = false): TangemPayFeatureToggles = mockk {
+    private fun featureToggles(
+        isPlasticOnItsWayEnabled: Boolean,
+        isBankDetailsScreenLoadingEnabled: Boolean,
+    ): TangemPayFeatureToggles = mockk {
         every { isCardActionsEnabled } returns false
         every { this@mockk.isPlasticOnItsWayEnabled } returns isPlasticOnItsWayEnabled
+        every { this@mockk.isBankDetailsScreenLoadingEnabled } returns isBankDetailsScreenLoadingEnabled
     }
 
     private fun bankOfframpOrder(id: String = "order-1"): Order = Order(
@@ -1755,6 +1763,32 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             }
             assertThat(openedSheets.filterNotNull()).isEmpty()
             coVerify(exactly = 1) { getBankCredentialsUseCase(userWalletId, PRODUCT_INSTANCE_ID) }
+            payModel.onDestroy()
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = TangemPayDetailsInitialRoute::class, names = ["VA_ONRAMP", "VA_ONRAMP_DETAILS"])
+        fun `GIVEN screen loading toggle WHEN va onramp deeplink handled THEN details screen opens to load them`(
+            initialRoute: TangemPayDetailsInitialRoute,
+        ) = runTest {
+            // Arrange
+            val payModel = createModel(
+                testScope = this,
+                initialRoute = initialRoute,
+                virtualAccount = VirtualAccountOnramp.Available(productInstanceId = PRODUCT_INSTANCE_ID),
+                isBankDetailsScreenLoadingEnabled = true,
+            )
+            val openedSheets = payModel.bottomSheetNavigation.trackSlot()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(route = TangemPayAccountDetailsInnerRoute.BankTransferOnrampDetails(), onComplete = any())
+            }
+            assertThat(openedSheets.filterNotNull()).isEmpty()
+            coVerify(exactly = 0) { getBankCredentialsUseCase(any(), any()) }
             payModel.onDestroy()
         }
 
