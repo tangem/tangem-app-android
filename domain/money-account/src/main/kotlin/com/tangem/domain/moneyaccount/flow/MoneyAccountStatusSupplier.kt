@@ -14,4 +14,9 @@ open class MoneyAccountStatusSupplier(
         val params = MoneyAccountStatusProducer.Params(userWalletId)
         return this.invoke(params)
     }
+
+    suspend fun getSyncOrNull(userWalletId: UserWalletId): AccountStatus.Money? {
+        val params = MoneyAccountStatusProducer.Params(userWalletId)
+        return this.getSyncOrNull(params)
+    }
 }
