@@ -19,7 +19,6 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
-import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsAnalytics
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.onboarding.TangemPayBankTransferOnrampOnboardingComponent
 import com.tangem.features.tangempay.card.details.TangemPayCardPageComponent
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToWalletComponent
@@ -52,7 +51,6 @@ internal class DefaultTangemPayDetailsContainerComponent @AssistedInject constru
     private val withdrawHubComponentFactory: TangemPayWithdrawHubComponent.Factory,
     private val selectPlanComponentFactory: TangemPaySelectPlanComponent.Factory,
     private val bankDetailsComponentFactory: TangemPayBankTransferOnrampDetailsComponent.Factory,
-    private val bankDetailsAnalytics: TangemPayBankTransferOnrampDetailsAnalytics,
 ) : AppComponentContext by appComponentContext, TangemPayDetailsContainerComponent {
 
     private val stackNavigation = StackNavigation<TangemPayAccountDetailsInnerRoute>()
@@ -146,11 +144,8 @@ internal class DefaultTangemPayDetailsContainerComponent @AssistedInject constru
             context = childByContext(componentContext = componentContext, router = innerRouter),
             params = TangemPayBankTransferOnrampDetailsComponent.Params(
                 userWalletId = params.initialStatus.userWalletId,
-                bankCredentials = listOf(config.bankCredentials),
-                feeSource = TangemPayBankTransferOnrampDetailsComponent.FeeSource.Catalogue(
-                    product = TangemPayProduct.PAYMENT_ACCOUNT,
-                ),
-                analytics = bankDetailsAnalytics,
+                product = TangemPayProduct.PAYMENT_ACCOUNT,
+                preloadedCredentials = listOf(config.bankCredentials),
             ),
         )
         TangemPayAccountDetailsInnerRoute.Cashback -> cashbackComponentFactory.create(

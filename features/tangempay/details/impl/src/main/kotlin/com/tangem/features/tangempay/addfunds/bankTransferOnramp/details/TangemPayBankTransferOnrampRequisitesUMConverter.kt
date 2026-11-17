@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.RequisiteUM
-import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent.RequisiteField
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList
@@ -70,14 +69,3 @@ internal class TangemPayBankTransferOnrampRequisitesUMConverter(
         )
     }
 }
-
-internal val RequisiteField.label: String
-    get() = when (this) {
-        RequisiteField.ACCOUNT_NUMBER -> "Account number"
-        RequisiteField.ROUTING_NUMBER -> "Routing number"
-        RequisiteField.CLABE -> "CLABE"
-        RequisiteField.BENEFICIARY_NAME -> "Beneficiary name"
-        RequisiteField.BENEFICIARY_ADDRESS -> "Beneficiary address"
-        RequisiteField.BANK_NAME -> "Bank name"
-        RequisiteField.BANK_ADDRESS -> "Bank address"
-    }

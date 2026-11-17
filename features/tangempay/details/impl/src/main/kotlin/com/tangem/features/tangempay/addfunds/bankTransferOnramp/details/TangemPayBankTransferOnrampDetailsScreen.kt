@@ -1,10 +1,17 @@
 package com.tangem.features.tangempay.addfunds.bankTransferOnramp.details
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +34,8 @@ import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
+import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabNavigation
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
@@ -42,15 +51,21 @@ import com.tangem.core.ui.res.generated.icons.ic_share_android_24
 import com.tangem.core.ui.test.VirtualAccountRequisitesBottomSheetTestTags
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.DailyDepositLimitUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.RequisiteUM
+import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.Status
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFees
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayOnrampFeesUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.TangemPayRowValueText
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.isEmpty
+import com.tangem.features.tangempay.common.TangemPayReloadContent
 import com.tangem.features.tangempay.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardRadius = 24.dp
+private val CardShape = RoundedCornerShape(CardRadius)
+private val RequisitesSkeletonHeight = 210.dp
+private val FeesSkeletonHeight = 88.dp
+private const val STATUS_FADE_DURATION_MS = 300
 
 @Composable
 internal fun TangemPayBankTransferOnrampDetailsScreen(
@@ -68,6 +83,39 @@ internal fun TangemPayBankTransferOnrampDetailsScreen(
             blurBackground = false,
             onClose = state.onCloseClick,
         )
+        AnimatedContent(
+            targetState = state.status,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                fadeIn(tween(STATUS_FADE_DURATION_MS)) togetherWith fadeOut(tween(STATUS_FADE_DURATION_MS))
+            },
+            contentKey = { status -> status::class },
+            label = "BankDetailsStatus",
+        ) { status ->
+            when (status) {
+                Status.Loading -> LoadingContent()
+                is Status.Error -> ErrorContent(onRetryClick = status.onRetryClick)
+                Status.Loaded -> LoadedContent(state = state)
+            }
+        }
+        TangemFooter {
+            TangemButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(VirtualAccountRequisitesBottomSheetTestTags.SHARE_BUTTON),
+                size = TangemButton.Size.X12,
+                text = resourceReference(R.string.common_share),
+                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_share_android_24),
+                isEnabled = state.status == Status.Loaded,
+                onClick = state.onShareClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadedContent(state: TangemPayBankTransferOnrampDetailsScreenUM, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxSize()) {
         if (state.tabs.isNotEmpty()) {
             TangemTabNavigation(tabs = state.tabs, modifier = Modifier.padding(vertical = 8.dp))
         }
@@ -89,18 +137,43 @@ internal fun TangemPayBankTransferOnrampDetailsScreen(
                 )
             }
         }
-        TangemFooter {
-            TangemButton(
+    }
+}
+
+@Composable
+private fun LoadingContent(modifier: Modifier = Modifier) {
+    ProvideTangemShimmer {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            TangemShimmer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(VirtualAccountRequisitesBottomSheetTestTags.SHARE_BUTTON),
-                size = TangemButton.Size.X12,
-                text = resourceReference(R.string.common_share),
-                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_share_android_24),
-                onClick = state.onShareClick,
+                    .height(RequisitesSkeletonHeight),
+                radius = CardRadius,
+            )
+            TangemShimmer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(FeesSkeletonHeight),
+                radius = CardRadius,
             )
         }
     }
+}
+
+@Composable
+private fun ErrorContent(onRetryClick: () -> Unit, modifier: Modifier = Modifier) {
+    TangemPayReloadContent(
+        message = resourceReference(R.string.tangempay_va_banking_details_error_title),
+        onReloadClick = onRetryClick,
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp),
+    )
 }
 
 @Composable
@@ -281,6 +354,8 @@ private class BankTransferOnrampDetailsPreviewProvider :
                 tabs = previewTabs(selectedId = "USD"),
             ),
             previewSpeiState(),
+            previewState(fees = TangemPayOnrampFeesUM.Loading, status = Status.Loading),
+            previewState(fees = TangemPayOnrampFeesUM.Loading, status = Status.Error(onRetryClick = {})),
         ),
     )
 
@@ -289,7 +364,9 @@ private fun previewState(
     minimumDeposit: TextReference? = null,
     dailyDepositLimit: DailyDepositLimitUM? = null,
     tabs: ImmutableList<TangemTabItemUM> = persistentListOf(),
+    status: Status = Status.Loaded,
 ) = TangemPayBankTransferOnrampDetailsScreenUM(
+    status = status,
     requisites = persistentListOf(
         previewRequisite(key = "Account number", value = "0000000000000"),
         previewRequisite(key = "Routing number", value = "000000000"),
@@ -308,6 +385,7 @@ private fun previewState(
 )
 
 private fun previewSpeiState() = TangemPayBankTransferOnrampDetailsScreenUM(
+    status = Status.Loaded,
     tabs = previewTabs(selectedId = "MXN"),
     requisites = persistentListOf(previewRequisite(key = "CLABE", value = "646180157000000004")),
     fees = TangemPayOnrampFeesUM.Content(

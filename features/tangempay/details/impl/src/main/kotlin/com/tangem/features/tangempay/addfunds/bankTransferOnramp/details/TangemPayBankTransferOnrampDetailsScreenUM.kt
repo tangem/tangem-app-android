@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 @Immutable
 internal data class TangemPayBankTransferOnrampDetailsScreenUM(
+    val status: Status,
     val tabs: ImmutableList<TangemTabItemUM>,
     val requisites: ImmutableList<RequisiteUM>,
     val fees: TangemPayOnrampFeesUM,
@@ -17,6 +18,13 @@ internal data class TangemPayBankTransferOnrampDetailsScreenUM(
     val onShareClick: () -> Unit,
     val onCloseClick: () -> Unit,
 ) {
+
+    @Immutable
+    sealed interface Status {
+        data object Loading : Status
+        data object Loaded : Status
+        data class Error(val onRetryClick: () -> Unit) : Status
+    }
 
     @Immutable
     data class RequisiteUM(
