@@ -78,8 +78,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.tangempay.WithdrawalResult
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
+import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
@@ -209,7 +210,7 @@ internal class SwapModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val shareManager: ShareManager,
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
-    private val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase,
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
     private val tangemPayWithdrawWithSwapUseCase: TangemPayWithdrawWithSwapUseCase,
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val feeSelectorReloadTrigger: FeeSelectorReloadTrigger,
@@ -2363,10 +2364,8 @@ internal class SwapModel @Inject constructor(
                 userWalletId = swapCurrencyStatus.userWalletId,
                 currency = swapCurrency,
             ).map { (_, status) -> status }
-            is Account.Payment -> getPaymentAccountCryptoCurrencyStatusUseCase(
-                userWalletId = swapCurrencyStatus.userWalletId,
-                cryptoCurrency = swapCurrency,
-            ).map { (_, status) -> status }
+            is Account.Payment -> paymentAccountStatusSupplier(swapCurrencyStatus.userWalletId)
+                .mapNotNull { accountStatus -> accountStatus.getCryptoCurrencyStatus(swapCurrency).getOrNull() }
             is Account.Money -> moneyAccountStatusUpdates(swapCurrencyStatus)
             is Account.Prediction -> predictionDepositStatusUpdates(swapCurrencyStatus)
             is Account.Collectibles -> collectiblesVaultStatusUpdates(swapCurrencyStatus)

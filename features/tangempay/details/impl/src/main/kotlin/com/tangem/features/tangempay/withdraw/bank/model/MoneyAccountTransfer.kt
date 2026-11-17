@@ -9,7 +9,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.TransactionFeeExtended
@@ -25,7 +26,7 @@ import javax.inject.Inject
 
 internal class MoneyAccountTransfer @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
-    private val getMoneyAccountCryptoCurrencyStatusUseCase: GetMoneyAccountCryptoCurrencyStatusUseCase,
+    private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
     private val createTransferTransactionUseCase: CreateTransferTransactionUseCase,
     private val getFeeForTokenUseCase: GetFeeForTokenUseCase,
     private val createAndSendGaslessTransactionUseCase: CreateAndSendGaslessTransactionUseCase,
@@ -77,7 +78,7 @@ internal class MoneyAccountTransfer @Inject constructor(
         either {
             val userWallet = getUserWalletUseCase(userWalletId).mapLeft { GetFeeError.UnknownError }.bind()
             val status = ensureNotNull(
-                getMoneyAccountCryptoCurrencyStatusUseCase.invokeSync(userWalletId, token).getOrNull()?.second,
+                moneyAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(token).getOrNull(),
             ) { GetFeeError.UnknownError }
             Source(userWalletId = userWalletId, userWallet = userWallet, token = token, status = status)
         }
