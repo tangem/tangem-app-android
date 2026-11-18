@@ -20,11 +20,9 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
-import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.mcp.impl.pair.McpPairComponent
@@ -44,7 +42,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -66,8 +63,7 @@ internal class McpPairModelTest {
     private val mcpRepository: McpRepository = mockk()
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase = mockk(relaxed = true)
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
-    private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase = mockk()
-    private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase = mockk()
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val selectorController: PortfolioSelectorController = mockk(relaxUnitFun = true)
@@ -102,8 +98,7 @@ internal class McpPairModelTest {
             portfolioFetcher,
             portfolioFetcherFactory,
             getSelectedWalletSyncUseCase,
-            getWalletLinkStatusUseCase,
-            linkWalletToDeviceUseCase,
+            ensureWalletLinkedUseCase,
         )
         every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
@@ -117,8 +112,7 @@ internal class McpPairModelTest {
             McpDeviceVerificationResult(isSuccess = true).right()
         coEvery { mcpRepository.rejectDeviceVerification(any()) } returns Unit.right()
         every { selectedWalletOfTheApp() } returns wallet.right()
-        every { getWalletLinkStatusUseCase(any()) } returns flowOf(true)
-        coEvery { linkWalletToDeviceUseCase(any()) } returns Unit.right()
+        coEvery { ensureWalletLinkedUseCase(any()) } returns true
     }
 
     @Nested
@@ -306,9 +300,10 @@ internal class McpPairModelTest {
     inner class WalletLinking {
 
         @Test
-        fun `GIVEN link status unknown WHEN connect clicked THEN authorization continues without linking`() = runTest {
+        fun `GIVEN unlinked wallet WHEN connect clicked THEN linking requested and approval waits for it`() = runTest {
             // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns emptyFlow()
+            val linking = CompletableDeferred<Boolean>()
+            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -317,99 +312,28 @@ internal class McpPairModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
-            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
-            coVerify(exactly = 0) { linkWalletToDeviceUseCase(any()) }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN selected wallet status unknown WHEN another selection arrives THEN observer remains active`() = runTest {
-            // Arrange
-            val selections = MutableSharedFlow<AccountId?>(replay = 1)
-            selections.tryEmit(ACCOUNT_ID)
-            every { selectorController.selectedAccount } returns selections
-            every { getWalletLinkStatusUseCase(wallet) } returnsMany listOf(emptyFlow(), flowOf(false))
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            selections.emit(ACCOUNT_ID)
-            advanceUntilIdle()
-            assertThat(model.agentInfo().connectButton.isLoading).isFalse()
-            selections.emit(ACCOUNT_ID)
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.uiState.value).isInstanceOf(McpPairUM.LinkWallet::class.java)
-            verify(exactly = 2) { getWalletLinkStatusUseCase(wallet) }
+            assertThat(model.agentInfo().connectButton.isLoading).isTrue()
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase(wallet) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN registered wallet WHEN the selected one is picked again THEN the selector is closed`() = runTest {
+        fun `GIVEN connection awaiting linking WHEN wallet linked THEN original verification approved once`() = runTest {
             // Arrange
-            val selections = MutableSharedFlow<AccountId?>(replay = 1)
-            selections.tryEmit(ACCOUNT_ID)
-            every { selectorController.selectedAccount } returns selections
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-            val stacks = mutableListOf<List<McpPairRoutes>>()
-            model.stackNavigation.subscribe { event ->
-                stacks += event.transformer(listOf(McpPairRoutes.AgentInfo, McpPairRoutes.PortfolioSelector))
-            }
-
-            // Act
-            selections.tryEmit(ACCOUNT_ID)
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(stacks).containsExactly(listOf(McpPairRoutes.AgentInfo))
-            verify(exactly = 0) { messageSender.send(ofType<DialogMessage>()) }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN unlinked wallet WHEN connect clicked THEN linking shown without approval or push prompt`() = runTest {
-            // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
-            every { systemNotificationsStateProvider.areNotificationsEnabled() } returns false
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            model.agentInfo().connectButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.uiState.value).isInstanceOf(McpPairUM.LinkWallet::class.java)
-            assertThat(model.walletLink().isColdWallet).isTrue()
-            assertThat(model.walletLink().isLoading).isFalse()
-            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
-            verify(exactly = 0) { systemNotificationsStateProvider.areNotificationsEnabled() }
-            verify {
-                portfolioFetcherFactory.create(PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true), any())
-            }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN connection awaiting linking WHEN linking succeeds THEN original verification approved once`() = runTest {
-            // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
+            val linking = CompletableDeferred<Boolean>()
+            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
             model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
 
             // Act
-            model.walletLink().onLink()
+            linking.complete(true)
             advanceUntilIdle()
 
             // Assert
             assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(wallet) }
             coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
             coVerify(exactly = 0) { mcpRepository.rejectDeviceVerification(any()) }
             verify(exactly = 1) { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(verification())) }
@@ -419,172 +343,119 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN unlinked wallet and notifications off WHEN linked THEN permission required before approval`() = runTest {
             // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
             every { systemNotificationsStateProvider.areNotificationsEnabled() } returns false
             val model = createModel(testScope = this)
             advanceUntilIdle()
-            model.agentInfo().connectButton.onClick()
-            advanceUntilIdle()
 
             // Act
-            model.walletLink().onLink()
+            model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
             model.onPushPermissionResult()
             advanceUntilIdle()
 
             // Assert
             assertThat(model.agentInfo().notificationsWarning).isNotNull()
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(wallet) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
-            model.onDestroy()
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN wallet linking fails WHEN link clicked THEN retry available and authorization retained`(
-            error: WalletLinkError,
-        ) = runTest {
-            // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
-            coEvery { linkWalletToDeviceUseCase(wallet) } returns error.left()
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-            model.agentInfo().connectButton.onClick()
-            advanceUntilIdle()
-
-            // Act
-            model.walletLink().onLink()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.walletLink().isLoading).isFalse()
-            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
-            coVerify(exactly = 0) { mcpRepository.rejectDeviceVerification(any()) }
-            val isReportedByScanner = error is WalletLinkError.Cancelled || error is WalletLinkError.WrongCard
-            verify(exactly = if (isReportedByScanner) 0 else 1) {
-                messageSender.send(ofType<DialogMessage>())
-            }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN linking in progress WHEN link clicked again or dismissed THEN single linking request remains`() = runTest {
+        fun `GIVEN linking dismissed WHEN connect clicked THEN agent retried later and verification retained`() = runTest {
             // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
-            val completion = CompletableDeferred<Unit>()
-            coEvery { linkWalletToDeviceUseCase(wallet) } coAnswers { completion.await().right() }
+            coEvery { ensureWalletLinkedUseCase(wallet) } returnsMany listOf(false, true)
             val model = createModel(testScope = this)
-            advanceUntilIdle()
-            model.agentInfo().connectButton.onClick()
-            advanceUntilIdle()
-            val onLink = model.walletLink().onLink
-            onLink()
             advanceUntilIdle()
 
             // Act
-            onLink()
-            model.onWalletLinkDismiss()
+            model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.walletLink().isLoading).isTrue()
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(wallet) }
-            completion.complete(Unit)
+            assertThat(model.agentInfo().connectButton.isLoading).isFalse()
+            assertThat(model.agentInfo().connectButton.isEnabled).isTrue()
+            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
+            coVerify(exactly = 0) { mcpRepository.rejectDeviceVerification(any()) }
+            model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
             assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN linking requested WHEN dismissed THEN agent shown and verification retained`() = runTest {
+        fun `GIVEN linking in progress WHEN connect clicked again THEN single linking request`() = runTest {
             // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
+            val linking = CompletableDeferred<Boolean>()
+            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
-            model.agentInfo().connectButton.onClick()
+            val onConnect = model.agentInfo().connectButton.onClick
+            onConnect()
             advanceUntilIdle()
 
             // Act
-            model.onWalletLinkDismiss()
+            onConnect()
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.agentInfo().connectButton.isLoading).isFalse()
-            assertThat(model.agentInfo().connectButton.isEnabled).isTrue()
-            coVerify(exactly = 0) { mcpRepository.rejectDeviceVerification(any()) }
-            coVerify(exactly = 0) { linkWalletToDeviceUseCase(any()) }
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase(wallet) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN unlinked wallet selected WHEN linked THEN connect still requires explicit approval`() = runTest {
+        fun `GIVEN another wallet selected WHEN linked THEN connect still requires explicit approval`() = runTest {
             // Arrange
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
             every { selectorController.selectedAccount } returns selections
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
             // Act
             model.agentInfo().wallet.onClick()
-            selections.emit(ACCOUNT_ID)
-            advanceUntilIdle()
-            model.walletLink().onLink()
+            selections.emit(OTHER_ACCOUNT_ID)
             advanceUntilIdle()
 
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isFalse()
             assertThat(model.agentInfo().connectButton.isEnabled).isTrue()
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(wallet) }
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase(otherWallet) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             verify(exactly = 0) { analytics.send(ofType<McpAuthorizationAnalyticsEvent.ButtonApprove>()) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN linking screen WHEN balances update THEN linking screen remains`() = runTest {
+        fun `GIVEN selection linking dismissed WHEN another selection arrives THEN observer remains active`() = runTest {
             // Arrange
-            every { getWalletLinkStatusUseCase(wallet) } returns flowOf(false)
-            val selectedWallet = MutableStateFlow(wallet to mockk<AccountStatus.CryptoPortfolio>())
-            every { selectorController.selectedAccountWithData(any()) } returns selectedWallet
+            val selections = MutableSharedFlow<AccountId?>(replay = 1)
+            selections.tryEmit(ACCOUNT_ID)
+            every { selectorController.selectedAccount } returns selections
+            coEvery { ensureWalletLinkedUseCase(otherWallet) } returnsMany listOf(false, true)
             val model = createModel(testScope = this)
-            advanceUntilIdle()
-            model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
 
             // Act
-            selectedWallet.value = wallet to mockk<AccountStatus.CryptoPortfolio>()
+            selections.emit(OTHER_ACCOUNT_ID)
+            advanceUntilIdle()
+            selections.emit(OTHER_ACCOUNT_ID)
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value).isInstanceOf(McpPairUM.LinkWallet::class.java)
+            coVerify(exactly = 2) { ensureWalletLinkedUseCase(otherWallet) }
+            assertThat(model.agentInfo().connectButton.isLoading).isFalse()
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN another unlinked wallet selected WHEN connected after linking THEN selected wallet approved`() = runTest {
+        fun `GIVEN another wallet linked after selection WHEN connect clicked THEN selected wallet approved`() = runTest {
             // Arrange
-            val otherWalletId = UserWalletId("ddeeff")
-            val otherAccountId = AccountId.forMainCryptoPortfolio(otherWalletId)
-            val otherWallet = mockk<UserWallet.Cold> {
-                every { walletId } returns otherWalletId
-                every { name } returns "Other wallet"
-            }
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
             val selectedWallet = MutableStateFlow(wallet to mockk<AccountStatus.CryptoPortfolio>())
-            val isLinked = MutableStateFlow(false)
-            every { portfolioFetcher.data } returns flowOf(portfolioData(listOf(wallet, otherWallet)))
             every { selectorController.selectedAccount } returns selections
             every { selectorController.selectedAccountWithData(any()) } returns selectedWallet
-            every { getWalletLinkStatusUseCase(otherWallet) } returns isLinked
-            coEvery { linkWalletToDeviceUseCase(otherWallet) } coAnswers {
-                isLinked.value = true
-                Unit.right()
-            }
-            coEvery { mcpRepository.approveDeviceVerification(any(), otherWalletId) } returns
+            coEvery { mcpRepository.approveDeviceVerification(any(), OTHER_WALLET_ID) } returns
                 McpDeviceVerificationResult(isSuccess = true).right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -592,53 +463,17 @@ internal class McpPairModelTest {
             // Act
             model.agentInfo().wallet.onClick()
             selectedWallet.value = otherWallet to mockk<AccountStatus.CryptoPortfolio>()
-            selections.emit(otherAccountId)
-            advanceUntilIdle()
-            model.walletLink().onLink()
+            selections.emit(OTHER_ACCOUNT_ID)
             advanceUntilIdle()
             model.agentInfo().connectButton.onClick()
             advanceUntilIdle()
 
             // Assert
             assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(otherWallet) }
-            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), otherWalletId) }
+            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), OTHER_WALLET_ID) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), WALLET_ID) }
             model.onDestroy()
         }
-
-        @Test
-        fun `GIVEN hot wallet unlinked WHEN connect clicked THEN linking requests confirmation`() = runTest {
-            // Arrange
-            val hotWallet = mockk<UserWallet.Hot> {
-                every { walletId } returns WALLET_ID
-                every { name } returns "Hot wallet"
-            }
-            every { selectorController.selectedAccountWithData(any()) } returns
-                flowOf(hotWallet to mockk<AccountStatus.CryptoPortfolio>())
-            every { getWalletLinkStatusUseCase(hotWallet) } returns flowOf(false)
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            model.agentInfo().connectButton.onClick()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(model.walletLink().isColdWallet).isFalse()
-            model.walletLink().onLink()
-            advanceUntilIdle()
-            coVerify(exactly = 1) { linkWalletToDeviceUseCase(hotWallet) }
-            assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
-            model.onDestroy()
-        }
-
-        private fun provideTestModels() = listOf(
-            WalletLinkError.Cancelled,
-            WalletLinkError.WrongCard,
-            WalletLinkError.NotSupported,
-            WalletLinkError.Failed(reason = "Registration failed"),
-        )
     }
 
     @Nested
@@ -756,8 +591,6 @@ internal class McpPairModelTest {
 
     private fun McpPairModel.agentInfo(): McpPairUM.AgentInfo = uiState.value as McpPairUM.AgentInfo
 
-    private fun McpPairModel.walletLink(): McpPairUM.LinkWallet = uiState.value as McpPairUM.LinkWallet
-
     private fun createModel(testScope: TestScope): McpPairModel = McpPairModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         appScope = TestAppScope(testScope.backgroundScope),
@@ -767,8 +600,7 @@ internal class McpPairModelTest {
         mcpRepository = mcpRepository,
         enableAddressesSharingUseCase = enableAddressesSharingUseCase,
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
-        getWalletLinkStatusUseCase = getWalletLinkStatusUseCase,
-        linkWalletToDeviceUseCase = linkWalletToDeviceUseCase,
+        ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
         messageSender = messageSender,
         analytics = analytics,
         selectorController = selectorController,

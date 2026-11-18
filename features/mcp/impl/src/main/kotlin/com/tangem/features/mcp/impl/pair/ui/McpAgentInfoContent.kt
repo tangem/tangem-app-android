@@ -46,9 +46,8 @@ internal fun McpAgentInfoContent(state: McpPairUM, modifier: Modifier = Modifier
     when (state) {
         is McpPairUM.Loading -> AgentInfoSkeleton(contentModifier)
         is McpPairUM.AgentInfo -> AgentInfo(state = state, modifier = contentModifier)
-        is McpPairUM.Success,
-        is McpPairUM.LinkWallet,
-        -> Unit
+        // Rendered by the success route, which replaces this one.
+        is McpPairUM.Success -> Unit
     }
 }
 
