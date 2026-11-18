@@ -7,18 +7,15 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
-import com.tangem.features.survey.impl.nativesurvey.invite.toEntry
 import com.tangem.features.survey.impl.nativesurvey.invite.ui.state.NativeSurveyInviteUM
 import com.tangem.features.survey.impl.nativesurvey.opener.NativeSurveyOpener
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -35,7 +32,6 @@ internal class NativeSurveyInviteModel @Inject constructor(
     private val opener: NativeSurveyOpener,
     private val repository: NativeSurveyRepository,
     private val trigger: DefaultNativeSurveyInviteTrigger,
-    private val getUserWalletUseCase: GetUserWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val appCoroutineScope: AppCoroutineScope,
 ) : Model() {
@@ -87,11 +83,7 @@ internal class NativeSurveyInviteModel @Inject constructor(
             NativeSurveyAnalyticsEvent.EntryClosed(invite, DefaultNativeSurveyInviteTrigger.FLAG_KEY, method),
         )
         appCoroutineScope.launch {
-            val userWallet = getUserWalletUseCase(invite.userWalletId).getOrNull() ?: run {
-                TangemLogger.e("Native survey: the wallet of survey ${invite.surveyId} is gone, the refusal is lost")
-                return@launch
-            }
-            repository.refuseSheet(invite.toEntry(userWallet))
+            repository.refuseSheet(invite.surveyId, invite.retryAfterCloseDays, invite.repeatAfterDays)
         }
         params.onDismiss()
     }

@@ -81,7 +81,7 @@ internal class NativeSurveyModelTest {
         coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = true)
         justRun { analyticsEventHandler.send(capture(events)) }
         justRun { uiMessageSender.send(capture(messages)) }
-        coJustRun { repository.refuseSheet(any()) }
+        coJustRun { repository.refuseSheet(any(), any(), any()) }
     }
 
     @AfterEach
@@ -370,7 +370,7 @@ internal class NativeSurveyModelTest {
 
             // Assert
             coVerify(exactly = 1) {
-                repository.refuseSheet(entry(source = SurveySource.SHEET).copy(retryAfterCloseDays = 30))
+                repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = REPEAT_AFTER_DAYS)
             }
         }
 
@@ -384,7 +384,7 @@ internal class NativeSurveyModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { repository.refuseSheet(any()) }
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
     }
 
     @ParameterizedTest
@@ -406,7 +406,7 @@ internal class NativeSurveyModelTest {
 
         // Assert
         verify(exactly = 1) { router.navigate(any(), any()) }
-        coVerify(exactly = 0) { repository.refuseSheet(any()) }
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
     }
 
     @Test

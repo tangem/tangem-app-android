@@ -1,6 +1,5 @@
 package com.tangem.features.survey
 
-import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,5 +15,4 @@ data class NativeSurveyInvite(
     val stage: String,
     val repeatAfterDays: Int?,
     val retryAfterCloseDays: Int?,
-    val userWalletId: UserWalletId,
 )

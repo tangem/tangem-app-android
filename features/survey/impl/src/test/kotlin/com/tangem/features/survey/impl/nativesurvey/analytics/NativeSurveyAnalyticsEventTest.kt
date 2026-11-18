@@ -1,7 +1,6 @@
 package com.tangem.features.survey.impl.nativesurvey.analytics
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.Request
@@ -357,7 +356,6 @@ internal class NativeSurveyAnalyticsEventTest {
         stage = "funded_30d",
         repeatAfterDays = 180,
         retryAfterCloseDays = 30,
-        userWalletId = UserWalletId("0A1B2C3D4E5F"),
     )
 
     private fun entry(source: SurveySource = SurveySource.SHEET, stage: String = "funded_30d") = SurveyEntry(

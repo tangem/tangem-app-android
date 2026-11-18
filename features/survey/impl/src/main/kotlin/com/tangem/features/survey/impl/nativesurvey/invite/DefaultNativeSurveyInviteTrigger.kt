@@ -6,8 +6,6 @@ import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.survey.SurveyFeatureToggles
-import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
-import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,13 +39,13 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
 
         // Reading the variant for real records the exposure, so it waits for an assigned variant with a valid payload
         abTestsManager.peekValue(FLAG_KEY) ?: return null
-        val invite = abTestsManager.peekPayload(FLAG_KEY)?.toInviteOrNull(userWallet) ?: run {
+        val invite = abTestsManager.peekPayload(FLAG_KEY)?.toInviteOrNull() ?: run {
             TangemLogger.i("Native survey: the variant of $FLAG_KEY has no valid survey_id")
             return null
         }
         abTestsManager.getValue(key = FLAG_KEY, defaultValue = "")
 
-        return invite.takeUnless { repository.isSheetClosed(it.toEntry(userWallet)) }
+        return invite.takeUnless { repository.isSheetClosed(it.surveyId) }
     }
 
     fun markShown() {
@@ -55,7 +53,7 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
     }
 
     /** Numbers may come as JSON numbers or as strings of digits; a malformed term counts as absent. */
-    private fun String.toInviteOrNull(userWallet: UserWallet): NativeSurveyInvite? {
+    private fun String.toInviteOrNull(): NativeSurveyInvite? {
         val payload = runCatching { Json.parseToJsonElement(this) }.getOrNull() as? JsonObject ?: return null
         val surveyId = payload.primitive("survey_id")?.longOrNull?.takeIf { it > 0 } ?: return null
 
@@ -64,7 +62,6 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
             stage = payload.primitive("stage")?.takeIf { it.isString }?.content.orEmpty(),
             repeatAfterDays = payload.days("repeat_after_days"),
             retryAfterCloseDays = payload.days("retry_after_close_days"),
-            userWalletId = userWallet.walletId,
         )
     }
 
@@ -76,12 +73,3 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
         const val FLAG_KEY = "twi_1898_nps_survey"
     }
 }
-
-internal fun NativeSurveyInvite.toEntry(userWallet: UserWallet) = SurveyEntry(
-    surveyId = surveyId,
-    source = SurveySource.SHEET,
-    stage = stage,
-    repeatAfterDays = repeatAfterDays,
-    userWallet = userWallet,
-    retryAfterCloseDays = retryAfterCloseDays,
-)

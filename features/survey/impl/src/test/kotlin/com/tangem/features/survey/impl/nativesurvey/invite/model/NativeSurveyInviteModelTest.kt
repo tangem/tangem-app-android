@@ -1,24 +1,16 @@
 package com.tangem.features.survey.impl.nativesurvey.invite.model
 
-import arrow.core.left
-import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.models.errors.GetUserWalletError
-import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
-import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
-import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.opener.NativeSurveyOpener
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.test.core.TestAppCoroutineScope
@@ -27,7 +19,6 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
@@ -49,9 +40,7 @@ internal class NativeSurveyInviteModelTest {
     private val opener: NativeSurveyOpener = mockk()
     private val repository: NativeSurveyRepository = mockk()
     private val trigger: DefaultNativeSurveyInviteTrigger = mockk()
-    private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
-    private val userWallet: UserWallet.Cold = mockk()
 
     private val events = mutableListOf<AnalyticsEvent>()
     private val models = mutableListOf<NativeSurveyInviteModel>()
@@ -59,11 +48,10 @@ internal class NativeSurveyInviteModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(router, opener, repository, trigger, getUserWalletUseCase, analyticsEventHandler, userWallet)
+        clearMocks(router, opener, repository, trigger, analyticsEventHandler)
         events.clear()
         dismissCount = 0
-        every { getUserWalletUseCase(USER_WALLET_ID) } returns userWallet.right()
-        coJustRun { repository.refuseSheet(any()) }
+        coJustRun { repository.refuseSheet(any(), any(), any()) }
         coJustRun { opener.open(any(), any()) }
         justRun { trigger.markShown() }
         justRun { analyticsEventHandler.send(capture(events)) }
@@ -102,7 +90,7 @@ internal class NativeSurveyInviteModelTest {
 
         // Assert
         assertThat(events).containsExactly(NativeSurveyAnalyticsEvent.EntryClosed(INVITE, FLAG_KEY, method))
-        coVerify(exactly = 1) { repository.refuseSheet(sheetEntry()) }
+        coVerify(exactly = 1) { repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = 180) }
         assertThat(dismissCount).isEqualTo(1)
     }
 
@@ -131,7 +119,7 @@ internal class NativeSurveyInviteModelTest {
             }
             assertThat(dismissCount).isEqualTo(1)
             assertThat(events).isEmpty()
-            coVerify(exactly = 0) { repository.refuseSheet(any()) }
+            coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
         }
 
     @Test
@@ -151,14 +139,13 @@ internal class NativeSurveyInviteModelTest {
 
         // Assert
         assertThat(events).containsExactly(NativeSurveyAnalyticsEvent.EntryClosed(INVITE, FLAG_KEY, CloseMethod.CROSS))
-        coVerify(exactly = 1) { repository.refuseSheet(sheetEntry()) }
+        coVerify(exactly = 1) { repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = 180) }
         assertThat(dismissCount).isEqualTo(1)
     }
 
     @Test
-    fun `GIVEN the wallet is gone WHEN the sheet is closed THEN it closes at once and nothing is refused`() = runTest {
+    fun `GIVEN the sheet WHEN closed THEN it goes away before the refusal is written`() = runTest {
         // Arrange
-        every { getUserWalletUseCase(USER_WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
         val model = createModel()
 
         // Act
@@ -168,8 +155,7 @@ internal class NativeSurveyInviteModelTest {
 
         // Assert
         assertThat(dismissedBeforeWrite).isEqualTo(1)
-        assertThat(events).containsExactly(NativeSurveyAnalyticsEvent.EntryClosed(INVITE, FLAG_KEY, CloseMethod.CROSS))
-        coVerify(exactly = 0) { repository.refuseSheet(any()) }
+        coVerify(exactly = 1) { repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = 180) }
     }
 
     @Test
@@ -185,7 +171,7 @@ internal class NativeSurveyInviteModelTest {
 
             // Assert
             assertThat(events).isEmpty()
-            coVerify(exactly = 0) { repository.refuseSheet(any()) }
+            coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
             assertThat(dismissCount).isEqualTo(0)
         }
 
@@ -208,7 +194,6 @@ internal class NativeSurveyInviteModelTest {
             opener = opener,
             repository = repository,
             trigger = trigger,
-            getUserWalletUseCase = getUserWalletUseCase,
             analyticsEventHandler = analyticsEventHandler,
             appCoroutineScope = TestAppCoroutineScope(this),
         )
@@ -216,26 +201,15 @@ internal class NativeSurveyInviteModelTest {
         return model
     }
 
-    private fun sheetEntry() = SurveyEntry(
-        surveyId = SURVEY_ID,
-        source = SurveySource.SHEET,
-        stage = STAGE,
-        repeatAfterDays = 180,
-        userWallet = userWallet,
-        retryAfterCloseDays = 30,
-    )
-
     private companion object {
         const val FLAG_KEY = "twi_1898_nps_survey"
         const val SURVEY_ID = 283996L
         const val STAGE = "funded_30d"
-        val USER_WALLET_ID = UserWalletId("0A1B2C3D4E5F")
         val INVITE = NativeSurveyInvite(
             surveyId = SURVEY_ID,
             stage = STAGE,
             repeatAfterDays = 180,
             retryAfterCloseDays = 30,
-            userWalletId = USER_WALLET_ID,
         )
     }
 }
