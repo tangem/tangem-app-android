@@ -477,6 +477,80 @@ internal class McpPairModelTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PendingConnect {
+
+        @Test
+        fun `GIVEN connect awaiting permission WHEN selection changes THEN tapped wallet approved`() = runTest {
+            // Arrange
+            every { systemNotificationsStateProvider.areNotificationsEnabled() } returns false
+            val selections = MutableSharedFlow<AccountId?>(replay = 1)
+            selections.tryEmit(ACCOUNT_ID)
+            every { selectorController.selectedAccount } returns selections
+            coEvery { mcpRepository.approveDeviceVerification(any(), OTHER_WALLET_ID) } returns
+                McpDeviceVerificationResult(isSuccess = true).right()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.agentInfo().connectButton.onClick()
+            advanceUntilIdle()
+            every { selectorController.selectedAccountSync } returns OTHER_ACCOUNT_ID
+            selections.emit(OTHER_ACCOUNT_ID)
+            advanceUntilIdle()
+            every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
+
+            // Act
+            model.onPushPermissionResult()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
+            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), OTHER_WALLET_ID) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no connect pending WHEN permission result THEN nothing approved`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onPushPermissionResult()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN connect awaiting linking WHEN selection completes THEN pending connect keeps loading`() = runTest {
+            // Arrange
+            val linking = CompletableDeferred<Boolean>()
+            val selections = MutableSharedFlow<AccountId?>(replay = 1)
+            selections.tryEmit(ACCOUNT_ID)
+            every { selectorController.selectedAccount } returns selections
+            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.agentInfo().connectButton.onClick()
+            advanceUntilIdle()
+
+            // Act
+            selections.emit(OTHER_ACCOUNT_ID)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.agentInfo().connectButton.isLoading).isTrue()
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase(otherWallet) }
+            linking.complete(true)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
+            model.onDestroy()
+        }
+    }
+
+    @Nested
     inner class InitialWallet {
 
         @Test

@@ -78,6 +78,7 @@ internal class EnsureWalletLinkedUseCaseTest {
     private fun provideTestModels() = listOf(
         RequestModel(result = WalletLinkRequester.Result.Linked, expected = true),
         RequestModel(result = WalletLinkRequester.Result.Dismissed, expected = false),
+        RequestModel(result = WalletLinkRequester.Result.Unavailable, expected = false),
     )
 
     data class RequestModel(val result: WalletLinkRequester.Result, val expected: Boolean)
