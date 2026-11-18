@@ -18,12 +18,6 @@ internal sealed interface McpPairUM {
     ) : McpPairUM
 
     data class Success(val agentName: TextReference, val onDone: () -> Unit) : McpPairUM
-
-    data class LinkWallet(
-        val isColdWallet: Boolean,
-        val isLoading: Boolean,
-        val onLink: () -> Unit,
-    ) : McpPairUM
 }
 
 @Immutable
