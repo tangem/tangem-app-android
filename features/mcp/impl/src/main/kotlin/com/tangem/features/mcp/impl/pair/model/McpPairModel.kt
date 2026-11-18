@@ -22,11 +22,9 @@ import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
-import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.mcp.impl.R
@@ -49,8 +47,7 @@ internal class McpPairModel @Inject constructor(
     private val mcpRepository: McpRepository,
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
-    private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase,
-    private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase,
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
     val selectorController: PortfolioSelectorController,
@@ -69,7 +66,6 @@ internal class McpPairModel @Inject constructor(
 
     private val connectState = MutableStateFlow(ConnectState())
     private val verification = MutableStateFlow<McpDeviceVerification?>(value = null)
-    private val walletLink = MutableStateFlow<WalletLinkState?>(value = null)
 
     private val notificationsWarning = McpNotificationsWarningUM(
         onOpenSettingsClick = settingsManager::openAppNotificationSettings,
@@ -155,10 +151,10 @@ internal class McpPairModel @Inject constructor(
         connectState.update { it.copy(isConnecting = true) }
         verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
         modelScope.launch {
-            if (getWalletLinkStatusUseCase(wallet).firstOrNull() != false) {
+            if (ensureWalletLinkedUseCase(wallet)) {
                 continueConnect(wallet)
             } else {
-                showWalletLink(wallet, shouldResumeConnection = true)
+                connectState.update { it.copy(isConnecting = false) }
             }
         }
     }
@@ -168,49 +164,6 @@ internal class McpPairModel @Inject constructor(
             pair(wallet.walletId)
         } else {
             requestPushPermissionChannel.trySend(Unit)
-        }
-    }
-
-    private fun showWalletLink(wallet: UserWallet, shouldResumeConnection: Boolean) {
-        walletLink.value = WalletLinkState(wallet = wallet, shouldResumeConnection = shouldResumeConnection)
-        stackNavigation.pushNew(McpPairRoutes.LinkWallet)
-    }
-
-    fun onWalletLinkDismiss() {
-        val state = walletLink.value ?: return
-        if (state.isLinking) return
-        stackNavigation.pop()
-        walletLink.value = null
-        connectState.update { it.copy(isConnecting = false) }
-    }
-
-    private fun linkWallet() {
-        val state = walletLink.value ?: return
-        if (state.isLinking) return
-        walletLink.value = state.copy(isLinking = true)
-        modelScope.launch {
-            linkWalletToDeviceUseCase(state.wallet).fold(
-                ifLeft = { error ->
-                    walletLink.value = state
-                    if (error !is WalletLinkError.Cancelled && error !is WalletLinkError.WrongCard) {
-                        messageSender.send(
-                            DialogMessage(
-                                title = resourceReference(R.string.common_something_went_wrong),
-                                message = resourceReference(R.string.common_try_again_later),
-                            ),
-                        )
-                    }
-                },
-                ifRight = { _ ->
-                    stackNavigation.pop()
-                    walletLink.value = null
-                    if (state.shouldResumeConnection) {
-                        continueConnect(state.wallet)
-                    } else {
-                        connectState.update { it.copy(isConnecting = false) }
-                    }
-                },
-            )
         }
     }
 
@@ -294,7 +247,6 @@ internal class McpPairModel @Inject constructor(
                 .filterNotNull(),
             flow3 = connectState,
             flow4 = verification,
-            flow5 = walletLink,
             transform = ::createState,
         )
             .onEach { state -> uiState.value = state }
@@ -308,11 +260,8 @@ internal class McpPairModel @Inject constructor(
                 val wallet = portfolioFetcher.data.first().balances[accountId.userWalletId]?.userWallet
                     ?: return@onEach
                 connectState.update { it.copy(isConnecting = true) }
-                if (getWalletLinkStatusUseCase(wallet).firstOrNull() == false) {
-                    showWalletLink(wallet, shouldResumeConnection = false)
-                } else {
-                    connectState.update { it.copy(isConnecting = false) }
-                }
+                ensureWalletLinkedUseCase(wallet)
+                connectState.update { it.copy(isConnecting = false) }
             }
             .launchIn(modelScope)
     }
@@ -322,18 +271,10 @@ internal class McpPairModel @Inject constructor(
         selected: Pair<UserWallet, AccountStatus.CryptoPortfolio>,
         connect: ConnectState,
         verification: McpDeviceVerification?,
-        walletLink: WalletLinkState?,
     ): McpPairUM {
         verification ?: return McpPairUM.Loading
         val agent = createAgent(verification)
         if (connect.isConnected) return McpPairUM.Success(agentName = agent.name, onDone = ::onClose)
-        if (walletLink != null) {
-            return McpPairUM.LinkWallet(
-                isColdWallet = walletLink.wallet is UserWallet.Cold,
-                isLoading = walletLink.isLinking,
-                onLink = ::linkWallet,
-            )
-        }
 
         val wallet = selected.first
         return McpPairUM.AgentInfo(
@@ -380,11 +321,5 @@ internal class McpPairModel @Inject constructor(
         val isConnecting: Boolean = false,
         val isPushDenied: Boolean = false,
         val isConnected: Boolean = false,
-    )
-
-    private data class WalletLinkState(
-        val wallet: UserWallet,
-        val shouldResumeConnection: Boolean,
-        val isLinking: Boolean = false,
     )
 }
