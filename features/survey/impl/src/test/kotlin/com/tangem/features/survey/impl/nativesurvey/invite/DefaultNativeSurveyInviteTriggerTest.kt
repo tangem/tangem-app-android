@@ -3,11 +3,8 @@ package com.tangem.features.survey.impl.nativesurvey.invite
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.SurveyFeatureToggles
-import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
-import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -33,7 +30,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
     @BeforeEach
     fun setUp() {
         clearMocks(surveyFeatureToggles, repository, abTestsManager, userWallet)
-        every { userWallet.walletId } returns USER_WALLET_ID
         every { userWallet.isLocked } returns false
         every { surveyFeatureToggles.isNpsSurveyEnabled } returns true
         every { repository.isAvailable } returns true
@@ -52,18 +48,7 @@ internal class DefaultNativeSurveyInviteTriggerTest {
             // Assert
             assertThat(actual).isEqualTo(invite())
             coVerify(exactly = 1) { abTestsManager.getValue(FLAG_KEY, any()) }
-            coVerify(exactly = 1) {
-                repository.isSheetClosed(
-                    SurveyEntry(
-                        surveyId = SURVEY_ID,
-                        source = SurveySource.SHEET,
-                        stage = "funded_30d",
-                        repeatAfterDays = 180,
-                        userWallet = userWallet,
-                        retryAfterCloseDays = 30,
-                    ),
-                )
-            }
+            coVerify(exactly = 1) { repository.isSheetClosed(SURVEY_ID) }
         }
 
     @Nested
@@ -200,7 +185,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
         stage = stage,
         repeatAfterDays = repeatAfterDays,
         retryAfterCloseDays = retryAfterCloseDays,
-        userWalletId = USER_WALLET_ID,
     )
 
     data class EarlyExitModel(
@@ -222,7 +206,6 @@ internal class DefaultNativeSurveyInviteTriggerTest {
     private companion object {
         const val FLAG_KEY = "twi_1898_nps_survey"
         const val SURVEY_ID = 283996L
-        val USER_WALLET_ID = UserWalletId("0A1B2C3D4E5F")
         const val PAYLOAD =
             """{"survey_id":283996,"stage":"funded_30d","repeat_after_days":180,"retry_after_close_days":30}"""
     }
