@@ -80,7 +80,6 @@ internal class NativeSurveyModel @Inject constructor(
             stage = params.stage,
             repeatAfterDays = params.repeatAfterDays,
             userWallet = userWallet,
-            retryAfterCloseDays = params.retryAfterCloseDays,
         )
         val loaded = if (params.isAlreadyAnswered) {
             null
@@ -198,7 +197,9 @@ internal class NativeSurveyModel @Inject constructor(
                 ),
             )
             if (entry.source == SurveySource.SHEET && !hasSubmitFailed) {
-                appCoroutineScope.launch { repository.refuseSheet(entry) }
+                appCoroutineScope.launch {
+                    repository.refuseSheet(entry.surveyId, params.retryAfterCloseDays, entry.repeatAfterDays)
+                }
             }
         }
         finish()
