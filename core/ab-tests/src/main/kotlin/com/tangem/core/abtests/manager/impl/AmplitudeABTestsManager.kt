@@ -11,6 +11,8 @@ import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal class AmplitudeABTestsManager(
@@ -22,6 +24,15 @@ internal class AmplitudeABTestsManager(
     private lateinit var client: ExperimentClient
 
     private val variantsFetched = CompletableDeferred<Unit>()
+
+    // The client keeps the variants of whichever response comes last, so fetches go one at a time
+    private val fetchMutex = Mutex()
+
+    private val userLock = Any()
+    private var requestedUser: ExperimentUser? = null
+
+    @Volatile
+    private var fetchedUserId: String? = null
 
     private val logger = TangemLogger.withTag(TAG)
 
@@ -43,14 +54,16 @@ internal class AmplitudeABTestsManager(
         )
 
         scope.launch {
-            try {
-                client.fetch().get()
-                val allVariants = client.all()
-                logAllVariants(allVariants)
-            } catch (exception: Exception) {
-                logger.e("Failed to fetch AB test variants", exception)
-            } finally {
-                variantsFetched.complete(Unit)
+            fetchMutex.withLock {
+                try {
+                    client.fetch().get()
+                    val allVariants = client.all()
+                    logAllVariants(allVariants)
+                } catch (exception: Exception) {
+                    logger.e("Failed to fetch AB test variants", exception)
+                } finally {
+                    variantsFetched.complete(Unit)
+                }
             }
         }
     }
@@ -73,6 +86,10 @@ internal class AmplitudeABTestsManager(
     // No fetch here: the analytics SDK clears its user id asynchronously, so a fetch could still go out for the
     // removed wallet. Variants are fetched again once the next wallet sets its user.
     override fun removeUserProperties() {
+        synchronized(userLock) {
+            requestedUser = null
+            fetchedUserId = null
+        }
         client.setUser(ExperimentUser())
     }
 
@@ -97,13 +114,33 @@ internal class AmplitudeABTestsManager(
         return client.variant(key).value
     }
 
+    override fun hasFetchedVariants(userId: String): Boolean = fetchedUserId == userId
+
     // The tracking context is set several times in a row for the same wallet
-    @Synchronized
     private fun fetchIfUserChanged(user: ExperimentUser) {
-        val currentUser = client.getUser() ?: ExperimentUser()
-        if (user == currentUser) return
-        client.fetch(user)
+        synchronized(userLock) {
+            if (user == requestedUser) return
+            requestedUser = user
+            fetchedUserId = null
+        }
+
+        scope.launch {
+            fetchMutex.withLock {
+                if (!isRequested(user)) return@withLock
+                try {
+                    client.fetch(user).get()
+                    logAllVariants(client.all())
+                    synchronized(userLock) {
+                        if (requestedUser == user) fetchedUserId = user.userId
+                    }
+                } catch (exception: Exception) {
+                    logger.e("Failed to fetch AB test variants for the user", exception)
+                }
+            }
+        }
     }
+
+    private fun isRequested(user: ExperimentUser): Boolean = synchronized(userLock) { requestedUser == user }
 
     private suspend fun awaitVariantsFetched() {
         if (variantsFetched.isCompleted) return
