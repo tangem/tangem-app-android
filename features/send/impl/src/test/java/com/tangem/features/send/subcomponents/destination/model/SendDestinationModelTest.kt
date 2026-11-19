@@ -732,6 +732,43 @@ internal class SendDestinationModelTest {
                 assertThat(field.value).isEqualTo(EDITED_ADDRESS)
                 assertThat(field.actualAddress).isEqualTo(EDITED_ADDRESS)
             }
+
+        @Test
+        fun `GIVEN parent state captured mid-validation WHEN updateState THEN validation restarts for it`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+            } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+            val sut = buildBlockModel(isAddContactAvailable = false)
+            advanceUntilIdle()
+
+            // Act
+            sut.updateState(contentState(address = "vitalik.eth").copy(isValidating = true))
+            advanceUntilIdle()
+
+            // Assert
+            val state = content(sut)
+            assertThat(state.isValidating).isFalse()
+            assertThat(state.addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+
+        @Test
+        fun `GIVEN recipient editor opened with state captured mid-validation WHEN model created THEN validation restarts`() =
+            runTest {
+                // Arrange
+                coEvery {
+                    validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+                } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+
+                // Act
+                val sut = buildModel(initialState = contentState(address = "vitalik.eth").copy(isValidating = true))
+                advanceUntilIdle()
+
+                // Assert
+                val state = content(sut)
+                assertThat(state.isValidating).isFalse()
+                assertThat(state.addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+            }
     }
 
     @Nested
