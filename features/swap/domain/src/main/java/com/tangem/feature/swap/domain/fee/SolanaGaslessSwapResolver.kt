@@ -159,11 +159,13 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         val rawCurrencyId = fromCurrency.id.rawCurrencyId
         val quote = rawCurrencyId?.let { quotesRepository.getMultiQuoteSyncOrNull(setOf(it)) }
             ?.firstOrNull()?.value as? QuoteStatus.Data
-        if (quote == null) {
+        // A quote without a USD price comes with a zero rate
+        val fiatRateUSD = quote?.fiatRateUSD?.takeIf { it.signum() == 1 }
+        if (fiatRateUSD == null) {
             TangemLogger.i("Solana gasless swap is not offered, no USD rate for the amount")
             return null
         }
-        val amountUsd = quote.fiatRateUSD.multiply(fromAmount)
+        val amountUsd = fiatRateUSD.multiply(fromAmount)
         val isReached = amountUsd >= MIN_SPONSORED_AMOUNT_USD
         if (!isReached) {
             TangemLogger.i("Solana gasless swap is not offered, amount of $amountUsd USD is below the minimum")
