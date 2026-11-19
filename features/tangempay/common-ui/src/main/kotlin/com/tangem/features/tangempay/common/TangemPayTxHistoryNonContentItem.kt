@@ -1,16 +1,12 @@
 package com.tangem.features.tangempay.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -33,7 +29,6 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
-import com.tangem.core.ui.res.generated.icons.ic_binoculars_20
 import com.tangem.core.ui.test.EmptyTransactionBlockTestTags
 import com.tangem.core.ui.test.TangemPayTestTags
 
@@ -46,10 +41,6 @@ sealed interface TangemPayEmptyTransactionHistoryState {
         val onReload: () -> Unit,
         override val text: TextReference = resourceReference(R.string.transaction_history_error_failed_to_load),
     ) : TangemPayEmptyTransactionHistoryState
-
-    data object Empty : TangemPayEmptyTransactionHistoryState {
-        override val text: TextReference = resourceReference(R.string.transaction_history_empty_transactions)
-    }
 }
 
 fun LazyListScope.tangemPayTxHistoryNonContentItem(
@@ -61,15 +52,6 @@ fun LazyListScope.tangemPayTxHistoryNonContentItem(
     item(key = itemKey, contentType = itemKey) {
         val fillRemaining = Modifier.heightIn(min = rememberRemainingViewportHeight(listState, itemKey))
         when (state) {
-            is TangemPayEmptyTransactionHistoryState.Empty -> {
-                TangemPayTransactionEmptyBlock(
-                    state = state,
-                    modifier = modifier
-                        .then(fillRemaining)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .fillMaxWidth(),
-                )
-            }
             is TangemPayEmptyTransactionHistoryState.FailedToLoad -> {
                 TangemPayFailedTransactionBlock(
                     state = state,
@@ -80,42 +62,6 @@ fun LazyListScope.tangemPayTxHistoryNonContentItem(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun TangemPayTransactionEmptyBlock(
-    state: TangemPayEmptyTransactionHistoryState.Empty,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.testTag(EmptyTransactionBlockTestTags.BLOCK),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            modifier = Modifier
-                .size(40.dp)
-                .background(
-                    color = TangemTheme.colors3.bg.transparent.primary,
-                    shape = CircleShape,
-                )
-                .padding(10.dp)
-                .testTag(EmptyTransactionBlockTestTags.ICON),
-            imageVector = Icons.ic_binoculars_20,
-            tint = TangemTheme.colors3.icon.secondary,
-            contentDescription = null,
-        )
-
-        Text(
-            modifier = Modifier
-                .padding(horizontal = 32.dp)
-                .testTag(EmptyTransactionBlockTestTags.TEXT),
-            textAlign = TextAlign.Center,
-            text = state.text.resolveReference(),
-            style = TangemTheme.typography3.caption.medium,
-            color = TangemTheme.colors3.text.secondary,
-        )
     }
 }
 
