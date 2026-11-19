@@ -1,6 +1,8 @@
 package com.tangem.features.polymarket.impl.category.model
 
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -53,6 +55,8 @@ internal class PolymarketCategoryModel @Inject constructor(
     getEvents: GetPolymarketEventsBatchFlowUseCase,
     observeSports: ObservePolymarketSportsStateUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
+    featureToggles: PolymarketFeatureToggles,
+    serverClock: PolymarketServerClock,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -82,7 +86,12 @@ internal class PolymarketCategoryModel @Inject constructor(
         observeSports = observeSports,
         observeQuotes = observeQuotes,
         isPhaseTwoEnabled = true,
-        eventConverter = PolymarketEventUMConverter(::openEvent, ::openOutcome, isPhaseTwoEnabled = true),
+        eventConverter = PolymarketEventUMConverter(
+            onEventClick = ::openEvent,
+            onOutcomeClick = ::openOutcome,
+            isPhaseTwoEnabled = true,
+            cryptoWindowClock = serverClock.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled },
+        ),
         onStaleData = staleReporter::report,
         shouldCacheFeeds = false,
     )
