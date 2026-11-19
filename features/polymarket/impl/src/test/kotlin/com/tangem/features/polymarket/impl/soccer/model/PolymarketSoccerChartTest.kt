@@ -9,6 +9,7 @@ import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PolymarketPriceHistoryError
 import com.tangem.domain.polymarket.model.PolymarketPricePoint
+import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.domain.polymarket.model.PolymarketStatus
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
@@ -54,7 +55,7 @@ internal class PolymarketSoccerChartTest {
 
         // Assert
         assertThat(outcomes.map { it.key.assetId }).containsExactly("left-yes", "right-yes", "middle-yes").inOrder()
-        assertThat(outcomes.map { it.title }).containsExactly("Home", "Away", "Provider middle label").inOrder()
+        assertThat(outcomes.map { it.title }).containsExactly("HOM", "AWY", "Provider middle label").inOrder()
         assertThat(outcomes.map { it.color }).containsExactly(
             PolymarketProbabilityChart.SeriesColor.Blue, PolymarketProbabilityChart.SeriesColor.Red,
             PolymarketProbabilityChart.SeriesColor.Neutral,
@@ -66,6 +67,21 @@ internal class PolymarketSoccerChartTest {
             PolymarketChartPeriod.Hour, PolymarketChartPeriod.SixHours,
             PolymarketChartPeriod.Day, PolymarketChartPeriod.Max,
         ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN moneyline buttons without labels WHEN mapped THEN team names title the series`() {
+        // Arrange
+        val card = threeWayCard().let { card ->
+            val buttons = (card.content as PolymarketSoccerCard.Content.ThreeWay).buttons.map { it.copy(label = "") }
+            card.copy(content = PolymarketSoccerCard.Content.ThreeWay(buttons))
+        }
+
+        // Act
+        val content = requireNotNull(PolymarketSoccerChartContent.create(soccerEvent(listOf(card)), emptyMap()))
+
+        // Assert
+        assertThat(content.outcomes.map { it.title }).containsExactly("Home", "Away", "").inOrder()
     }
 
     @Test
