@@ -31,6 +31,7 @@ import com.tangem.core.ui.res.generated.icons.ic_lightning_24
 import com.tangem.core.ui.res.generated.icons.ic_percent_backward_24
 import com.tangem.core.ui.res.generated.icons.ic_shield_checkmark_24
 import com.tangem.core.ui.res.generated.icons.ic_wallet_24
+import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 
 internal const val HERO_TINT_START_Y = 448f
 internal const val HERO_TINT_END_Y = 528f
@@ -44,6 +45,7 @@ internal const val HERO_TINT_END_Y = 528f
  */
 @Composable
 internal fun PolymarketWelcomeContent(
+    state: PolymarketOnboardingUM.Welcome,
     video: VideoSurfaceState?,
     scrollState: ScrollState,
     contentPadding: PaddingValues,
@@ -70,6 +72,15 @@ internal fun PolymarketWelcomeContent(
             OnboardingHeadline(
                 title = resourceReference(R.string.prediction_onboarding_title),
                 subtitle = resourceReference(R.string.prediction_onboarding_subtitle),
+                accessory = state.fastTrading?.let { fastTrading ->
+                    {
+                        PolymarketOnboardingFastTradingCard(
+                            modifier = Modifier.padding(vertical = 16.dp),
+                            state = fastTrading,
+                            isLocked = state.isInProgress,
+                        )
+                    }
+                },
             )
             WelcomeBenefits()
             WelcomeFaq()

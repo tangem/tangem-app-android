@@ -34,7 +34,11 @@ internal sealed interface PolymarketOnboardingUM {
         fun copyInProgress(isInProgress: Boolean): Action
     }
 
-    /** The user owes onboarding and is being invited to start it. */
+    /**
+     * The user owes onboarding and is being invited to start it.
+     *
+     * @property fastTrading the choice to enable fast trading with the same tap; `null` where it is not offered.
+     */
     data class Welcome(
         override val isInProgress: Boolean,
         override val actionButtonText: TextReference,
@@ -43,10 +47,13 @@ internal sealed interface PolymarketOnboardingUM {
         override val onTangemTermsClick: () -> Unit,
         val isRegionRestrictionsShown: Boolean,
         val onRegionRestrictionsDismiss: () -> Unit,
+        val fastTrading: FastTrading?,
     ) : Action {
 
         override fun copyInProgress(isInProgress: Boolean): Action = copy(isInProgress = isInProgress)
     }
+
+    data class FastTrading(val isEnabled: Boolean, val onToggle: (Boolean) -> Unit)
 
     /**
      * The account exists and only this device is unlinked. No region check and no consent belong here: the run

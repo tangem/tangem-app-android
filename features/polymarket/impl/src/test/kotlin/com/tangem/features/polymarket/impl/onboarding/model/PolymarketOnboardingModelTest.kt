@@ -23,16 +23,21 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.domain.polymarket.interactor.RunPolymarketOnboardingInteractor
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketEntry
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.model.PolymarketNewAccountAllowance
+import com.tangem.domain.polymarket.model.PolymarketOnboardingFastTrading
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.stories.GetStoryContentUseCase
 import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContent
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.core.ui.R as CoreUiR
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.test.core.ProvideTestModels
@@ -44,6 +49,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -69,6 +75,8 @@ internal class PolymarketOnboardingModelTest {
     private val shouldShowStoriesInteractor: ShouldShowStoriesInteractor = mockk()
     private val getStoryContentUseCase: GetStoryContentUseCase = mockk()
     private val imagePreloader: ImagePreloader = mockk(relaxed = true)
+    private val featureToggles: PolymarketFeatureToggles = mockk()
+    private val fastTradingHandover: PolymarketOnboardingFastTradingHandover = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
@@ -87,6 +95,8 @@ internal class PolymarketOnboardingModelTest {
             shouldShowStoriesInteractor,
             getStoryContentUseCase,
             imagePreloader,
+            featureToggles,
+            fastTradingHandover,
             router,
             urlOpener,
             messageSender,
@@ -94,6 +104,7 @@ internal class PolymarketOnboardingModelTest {
             videoFactory,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
+        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         allowsNewAccount(PolymarketNewAccountAllowance.ALLOWED)
         storyWasSeen()
         coEvery { getStoryContentUseCase.invokeSync(id = any(), refresh = any()) } returns null.right()
@@ -1180,6 +1191,183 @@ internal class PolymarketOnboardingModelTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FastTrading {
+
+        @Test
+        fun `GIVEN fast orders are on WHEN Welcome is shown THEN fast trading is offered switched on`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.welcome().fastTrading?.isEnabled).isTrue()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN fast orders are off WHEN Welcome is shown THEN fast trading is not offered`() = runTest {
+            // Arrange
+            owesOnboarding()
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.welcome().fastTrading).isNull()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN the fast trading choice WHEN start is tapped THEN the run is asked for what is chosen`(
+            isChosen: Boolean,
+        ) = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+            every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().fastTrading?.onToggle?.invoke(isChosen)
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.welcome().fastTrading?.isEnabled).isEqualTo(isChosen)
+            verify(exactly = 1) { runOnboardingUseCase(userWalletId, isChosen) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a run in progress WHEN fast trading is switched off THEN the choice the run took stays`() =
+            runTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+                owesOnboarding()
+                every { runOnboardingUseCase(userWalletId, true) } returns flow {
+                    emit(PolymarketOnboardingProgress.AwaitingSignature)
+                    awaitCancellation()
+                }
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+                model.welcome().onActionClick()
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().fastTrading?.onToggle?.invoke(false)
+
+                // Assert
+                assertThat(model.welcome().fastTrading?.isEnabled).isTrue()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an account to reconnect WHEN the action is tapped THEN the run is not asked for fast trading`() =
+            runTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+                gateResolves(PolymarketEntry.Reconnect)
+                every { runOnboardingUseCase(userWalletId, any()) } returns emptyFlow()
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.reconnect().onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { runOnboardingUseCase(userWalletId, false) }
+                model.onDestroy()
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the run is ready WHEN the feed is opened THEN what it brought for fast trading is handed over first`(
+            fastTrading: PolymarketOnboardingFastTrading,
+        ) = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+            every { runOnboardingUseCase(userWalletId, true) } returns flowOf(
+                PolymarketOnboardingProgress.Ready(isNewAccount = true, fastTrading = fastTrading),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verifyOrder {
+                fastTradingHandover.accept(userWalletId, fastTrading)
+                router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId))
+            }
+            verify(exactly = 1) { fastTradingHandover.accept(any(), any()) }
+            model.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            PolymarketOnboardingFastTrading.NotRequested,
+            PolymarketOnboardingFastTrading.NotEnabled,
+            PolymarketOnboardingFastTrading.Signed(SIGNED_AUTHORIZATION),
+        )
+
+        @Test
+        fun `GIVEN the gate is closed during the story check WHEN the run is ready THEN fast trading is handed over`() =
+            runTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+                owesOnboarding()
+                storyArrivesOnRelease()
+                val signed = PolymarketOnboardingFastTrading.Signed(SIGNED_AUTHORIZATION)
+                every { runOnboardingUseCase(userWalletId, true) } returns flowOf(
+                    PolymarketOnboardingProgress.Ready(isNewAccount = true, fastTrading = signed),
+                )
+                val model = createModel(testScope = this)
+                runCurrent()
+
+                // Act
+                model.welcome().onActionClick()
+                runCurrent()
+                model.onDestroy()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { fastTradingHandover.accept(userWalletId, signed) }
+                verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+            }
+
+        @Test
+        fun `GIVEN the run fails WHEN it ends THEN nothing is handed over for fast trading`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+            every { runOnboardingUseCase(userWalletId, true) } returns flowOf(
+                PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Network, isRetryable = true),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.welcome().onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { fastTradingHandover.accept(any(), any()) }
+            model.onDestroy()
+        }
+    }
+
+    @Nested
     inner class HeroVideo {
 
         @Test
@@ -1251,6 +1439,8 @@ internal class PolymarketOnboardingModelTest {
         shouldShowStoriesInteractor = shouldShowStoriesInteractor,
         getStoryContentUseCase = getStoryContentUseCase,
         imagePreloader = imagePreloader,
+        featureToggles = featureToggles,
+        fastTradingHandover = fastTradingHandover,
         videoFactory = videoFactory,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
     )
@@ -1259,6 +1449,18 @@ internal class PolymarketOnboardingModelTest {
         const val RESOLUTION_DELAY_MILLIS = 1_000L
         val STORY_ID = StoryContentIds.STORY_POLYMARKET_ONBOARDING.id
         const val STORY_SOURCE = "Onboarding"
+        val SIGNED_AUTHORIZATION = PolymarketSessionKeyAuthorization(
+            ownerAddress = "0x1111111111111111111111111111111111111111",
+            depositWalletAddress = "0x2222222222222222222222222222222222222222",
+            sessionKeyAddress = "0x5e55000000000000000000000000000000000001",
+            deviceId = "device",
+            deviceName = "Pixel",
+            validUntil = "1804982000",
+            nonce = "1",
+            deadline = "1789431140",
+            call = PolymarketApprovalCall(target = "0x2222222222222222222222222222222222222222", value = "0", data = "0x"),
+            signature = "0xfeedbeef",
+        )
         val ACCOUNT_CREATED_TOAST = SnackbarMessage(
             message = resourceReference(R.string.account_create_success_message),
             startIconId = CoreUiR.drawable.ic_success_20,

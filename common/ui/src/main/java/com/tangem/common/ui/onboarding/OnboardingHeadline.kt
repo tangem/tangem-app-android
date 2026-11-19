@@ -20,9 +20,15 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * @param title headline of the screen.
  * @param subtitle supporting paragraph under the headline.
  * @param modifier applied to the root column.
+ * @param accessory placed between the headline and its paragraph, for a choice the screen asks for up front.
  */
 @Composable
-fun OnboardingHeadline(title: TextReference, subtitle: TextReference, modifier: Modifier = Modifier) {
+fun OnboardingHeadline(
+    title: TextReference,
+    subtitle: TextReference,
+    modifier: Modifier = Modifier,
+    accessory: (@Composable () -> Unit)? = null,
+) {
     Column(
         modifier = modifier.padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -32,6 +38,7 @@ fun OnboardingHeadline(title: TextReference, subtitle: TextReference, modifier: 
             style = TangemTheme.typography3.heading.medium,
             color = TangemTheme.colors3.text.primary,
         )
+        accessory?.invoke()
         Text(
             text = subtitle.resolveReference(),
             style = TangemTheme.typography3.subheading.medium,

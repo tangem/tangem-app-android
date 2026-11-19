@@ -76,6 +76,9 @@ internal class DefaultPolymarketComponentTest {
                     observeSessionKeyOutcome = mockk(relaxed = true),
                     observeSessionKeyOperation = mockk(relaxed = true),
                     acknowledgeSessionKeyOutcome = mockk(relaxed = true),
+                    observeFastTrading = mockk(relaxed = true),
+                    onboardingFastTrading = mockk(relaxed = true),
+                    router = routers.last(),
                     messageSender = mockk(relaxed = true),
                     dispatchers = TestingCoroutineDispatcherProvider(),
                 )
