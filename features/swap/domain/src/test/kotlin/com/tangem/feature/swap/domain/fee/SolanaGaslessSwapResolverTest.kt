@@ -538,6 +538,24 @@ internal class SolanaGaslessSwapResolverTest {
     }
 
     @Test
+    fun `GIVEN quote refused below the minimum WHEN min amount toggle switched off THEN same quote sponsored`() =
+        runTest {
+            // Arrange
+            coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
+            val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+                .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
+            val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
+            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
+            every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns false
+
+            // Act
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
+
+            // Assert
+            assertThat(actual).isEqualTo(sponsorship(from))
+        }
+
+    @Test
     fun `GIVEN deposit transfer simulates WHEN resolveTransferSponsorship THEN returns fee-only sponsorship`() =
         runTest {
         // Arrange
