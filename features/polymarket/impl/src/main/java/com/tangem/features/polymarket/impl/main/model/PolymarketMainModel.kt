@@ -381,10 +381,6 @@ internal class PolymarketMainModel @Inject constructor(
         ?.firstOrNull()
         ?.id
 
-    /**
-     * The main feed never asks for a crypto period: those belong to the category screen. A subcategory is asked
-     * without a filter at all: the filters here are the parent's.
-     */
     private fun availableFilters() = selectedFeedCategory()
         ?.takeIf { isPhaseTwoEnabled && selectedSubcategoryId == null }
         ?.selectableFilters(areCryptoPeriodsOffered = false)

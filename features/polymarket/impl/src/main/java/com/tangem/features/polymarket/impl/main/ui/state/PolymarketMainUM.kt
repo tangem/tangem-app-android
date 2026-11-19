@@ -14,8 +14,7 @@ import kotlinx.collections.immutable.persistentListOf
 /**
  * @property categories empty while they load and when the backend could not serve them — the feed is then not
  *  requested and [content] shows the reload prompt
- * @property filters the second row of tabs: the filters of the category, or the subcategories of one that is browsed
- *  by them alone
+ * @property filters the second row of tabs: the filters of the category, or the subcategories of Crypto
  * @property pendingScrollPosition applied by the screen once the returned-to category is laid out, then cleared
  */
 @Immutable
