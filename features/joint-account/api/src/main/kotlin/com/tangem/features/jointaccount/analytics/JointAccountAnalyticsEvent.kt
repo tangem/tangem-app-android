@@ -42,6 +42,12 @@ sealed class JointAccountAnalyticsEvent(
         ),
     )
 
+    /** [slotStatus] is the slot's status before the invite was issued */
+    class InviteIssued(slotStatus: SlotStatus) : JointAccountAnalyticsEvent(
+        event = "Invite Issued",
+        params = mapOf(SLOT_STATUS to slotStatus.value),
+    )
+
     @Suppress("LongParameterList")
     class OperationSigned(
         signaturesCollected: Int,
@@ -140,6 +146,12 @@ sealed class JointAccountAnalyticsEvent(
         UnsupportedNetwork("Unsupported Network"),
     }
 
+    enum class SlotStatus(val value: String) {
+        NotInvited("Not Invited"),
+        Invited("Invited"),
+        InviteExpired("Invite Expired"),
+    }
+
     enum class LimitSource(val value: String) {
         Create("Create"),
         Join("Join"),
@@ -161,6 +173,7 @@ sealed class JointAccountAnalyticsEvent(
         const val SIGNATURES_COLLECTED = "Signatures Collected"
         const val THRESHOLD_REACHED = "Threshold Reached"
         const val RESULT = "Result"
+        const val SLOT_STATUS = "Slot Status"
     }
 }
 

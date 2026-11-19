@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.main.model
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -26,8 +27,10 @@ import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.account.OwnerKeyIndex
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
+import com.tangem.features.jointaccount.main.JointAccountMembersUM.SlotStatusUM
 import com.tangem.features.jointaccount.main.converter.JointAccountToMembersUMConverter
 import com.tangem.features.jointaccount.main.entity.JointAccountMembersSheetConfig
 import com.tangem.features.jointaccount.main.entity.MemberCardConfig
@@ -82,6 +85,7 @@ internal class JointAccountMembersModel @Inject constructor(
     private val inviteSharing: JointAccountInviteSharing,
     private val currentTimeProvider: CurrentTimeProvider,
     private val pushPermissionPrompt: JointAccountPushPermissionPrompt,
+    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model() {
 
     private val params = paramsContainer.require<JointAccountMembersListParams>()
@@ -315,7 +319,12 @@ internal class JointAccountMembersModel @Inject constructor(
     }
 
     /** A live invite is reissued too: the backend retires the old code. A refused slot only redraws from the list */
-    private fun onInviteClick(cryptoAccountId: String, slot: Int, accountName: TextReference) {
+    private fun onInviteClick(
+        cryptoAccountId: String,
+        slot: Int,
+        accountName: TextReference,
+        slotStatus: SlotStatusUM,
+    ) {
         val accountId = AccountId
             .forJointAccount(userWalletId = params.userWalletId, value = cryptoAccountId)
             .getOrNull()
@@ -323,7 +332,9 @@ internal class JointAccountMembersModel @Inject constructor(
         if (!issuingSlot.compareAndSet(expect = null, update = slot)) return
 
         modelScope.launch {
-            if (ensureWalletLinked()) issueInvite(accountId = accountId, slot = slot, accountName = accountName)
+            if (ensureWalletLinked()) {
+                issueInvite(accountId = accountId, slot = slot, accountName = accountName, slotStatus = slotStatus)
+            }
             issuingSlot.value = null
         }
     }
@@ -334,9 +345,17 @@ internal class JointAccountMembersModel @Inject constructor(
         return ensureWalletLinkedUseCase(userWallet)
     }
 
-    private suspend fun issueInvite(accountId: AccountId, slot: Int, accountName: TextReference) {
+    private suspend fun issueInvite(
+        accountId: AccountId,
+        slot: Int,
+        accountName: TextReference,
+        slotStatus: SlotStatusUM,
+    ) {
         issueJointAccountInviteUseCase(accountId = accountId, slot = slot)
             .onRight { invite ->
+                slotStatus.toAnalytics()?.let { status ->
+                    analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteIssued(slotStatus = status))
+                }
                 bottomSheetNavigation.activate(
                     JointAccountMembersSheetConfig.InviteMember(
                         message = inviteSharing.message(inviteId = invite.id, accountName = accountName),
@@ -384,4 +403,12 @@ internal class JointAccountMembersModel @Inject constructor(
         val ownAddress: String?,
     )
     // endregion
+}
+
+/** A member's slot offers no invite, so it has no status to report */
+private fun SlotStatusUM.toAnalytics(): JointAccountAnalyticsEvent.SlotStatus? = when (this) {
+    SlotStatusUM.NotInvited -> JointAccountAnalyticsEvent.SlotStatus.NotInvited
+    is SlotStatusUM.Invited -> JointAccountAnalyticsEvent.SlotStatus.Invited
+    SlotStatusUM.Expired -> JointAccountAnalyticsEvent.SlotStatus.InviteExpired
+    SlotStatusUM.WaitingToJoin -> null
 }

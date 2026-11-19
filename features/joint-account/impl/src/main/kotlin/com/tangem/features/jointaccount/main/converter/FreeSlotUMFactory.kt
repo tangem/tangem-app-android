@@ -16,7 +16,7 @@ import java.util.Locale
 
 /** Builds the free-slot rows; an expired invite offers Re-invite like a live one */
 internal class FreeSlotUMFactory(
-    private val onInviteClick: (slot: Int, accountName: TextReference) -> Unit,
+    private val onInviteClick: (slot: Int, accountName: TextReference, status: SlotStatusUM) -> Unit,
 ) {
 
     /** @property issuingSlot the slot whose invite is being issued */
@@ -76,7 +76,7 @@ internal class FreeSlotUMFactory(
         if (!input.canInvite || accountName == null) return null
 
         val isLoading = input.issuingSlot == slot
-        val onClick = { onInviteClick(slot, accountName) }
+        val onClick = { onInviteClick(slot, accountName, status) }
         return if (status is SlotStatusUM.NotInvited) {
             SlotActionUM.Invite(onClick = onClick, isLoading = isLoading)
         } else {

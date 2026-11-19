@@ -54,6 +54,26 @@ internal class JointAccountAnalyticsEventTest {
         )
     }
 
+    @ParameterizedTest
+    @EnumSource(JointAccountAnalyticsEvent.SlotStatus::class)
+    fun `GIVEN a slot status WHEN Invite Issued built THEN id and Slot Status match the spec`(
+        status: JointAccountAnalyticsEvent.SlotStatus,
+    ) {
+        // Arrange
+        val expected = when (status) {
+            JointAccountAnalyticsEvent.SlotStatus.NotInvited -> "Not Invited"
+            JointAccountAnalyticsEvent.SlotStatus.Invited -> "Invited"
+            JointAccountAnalyticsEvent.SlotStatus.InviteExpired -> "Invite Expired"
+        }
+
+        // Act
+        val event = JointAccountAnalyticsEvent.InviteIssued(slotStatus = status)
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Joint Account] Invite Issued")
+        assertThat(event.params).isEqualTo(mapOf("Slot Status" to expected))
+    }
+
     data class ErrorModel(val cause: Throwable, val expectedParams: Map<String, String>)
 
     private fun provideTestModels() = listOf(
