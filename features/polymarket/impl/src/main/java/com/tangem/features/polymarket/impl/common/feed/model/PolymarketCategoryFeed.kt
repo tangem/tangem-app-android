@@ -25,6 +25,9 @@ internal class PolymarketCategoryFeed(
     val visibleEventIds = MutableStateFlow(emptySet<String>())
 
     var scrollPosition: PolymarketFeedScrollPosition? = null
+
+    @Volatile
+    var windowsReadAtMillis: Long? = null
 }
 
 private const val PREFETCHED_NEIGHBOURS = 5
