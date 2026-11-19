@@ -12,19 +12,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformWhile
 
-/**
- * The backend's time the crypto Up/Down cards of a feed are drawn at.
- *
- * @property clock `null` when such cards are not drawn: the time then stands still
- */
 internal class PolymarketFeedClock(private val clock: PolymarketServerClock?) {
 
     fun nowMillis(): Long = clock?.nowMillis() ?: 0L
 
-    /**
-     * Ticks each second while the feed is on screen and a window that is not over is near the screen. Otherwise the
-     * time stands still, so a feed with nothing to count down in sight is not redrawn.
-     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(feeds: Flow<PolymarketCategoryFeed>, isResumed: StateFlow<Boolean>): Flow<Long> {
         clock ?: return flowOf(nowMillis())
