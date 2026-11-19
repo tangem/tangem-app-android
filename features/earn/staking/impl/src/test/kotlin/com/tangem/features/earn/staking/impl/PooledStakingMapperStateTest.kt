@@ -3,6 +3,7 @@ package com.tangem.features.earn.staking.impl
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -20,9 +21,13 @@ import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProductState
+import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.EarnRow
+import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
+import com.tangem.features.earn.product.api.product.detailsRow
 import com.tangem.features.earn.staking.impl.fixtures.coin
 import com.tangem.features.earn.staking.impl.fixtures.currencyStatus
 import com.tangem.test.core.ProvideTestModels
@@ -32,6 +37,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import com.tangem.core.ui.R as CoreUiR
 
 internal class PooledStakingMapperStateTest {
 
@@ -76,23 +82,26 @@ internal class PooledStakingMapperStateTest {
             description = resourceReference(R.string.earn_yield_picker_pooled_staking_description),
             projection = null,
             benefits = listOf(
-                textBlock(
+                EarnTextBlock(
                     title = resourceReference(R.string.earn_product_details_staking_benefit_title),
                     description = resourceReference(R.string.earn_product_details_staking_benefit_subtitle),
+                    icon = TangemIconUM.Icon(CoreUiR.drawable.ic_staking_24),
                 ),
             ),
             details = listOf(
+                EarnRisk.Low.detailsRow(),
                 row(
-                    label = resourceReference(R.string.earn_product_details_risk),
-                    value = resourceReference(R.string.earn_risk_level_low),
+                    label = resourceReference(R.string.staking_validator),
+                    value = stringReference("P2P"),
+                    kind = EarnRowKind.Protocol,
                 ),
-                row(label = resourceReference(R.string.staking_validator), value = stringReference("P2P")),
                 row(
                     label = resourceReference(R.string.earn_product_details_withdrawals),
                     value = resourceReference(R.string.earn_product_details_staking_withdrawals_value),
-                    info = textBlock(
+                    kind = EarnRowKind.Withdrawals,
+                    info = EarnRowInfo.Text(
                         title = resourceReference(R.string.earn_product_details_withdrawals),
-                        description = resourceReference(R.string.earn_product_details_staking_withdrawals_info),
+                        text = resourceReference(R.string.earn_product_details_staking_withdrawals_info),
                     ),
                 ),
                 feeRow(percent = "10"),
@@ -106,6 +115,25 @@ internal class PooledStakingMapperStateTest {
         )
         assertThat(actual.copy(projection = null)).isEqualTo(expected)
         assertThat(actual.projection).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN pooled staking ready WHEN mapping details THEN rows carry Risk, Protocol, Withdrawals and PerformanceFee kinds`() {
+        // Arrange
+        val availability = StakingAvailability.Available(option())
+
+        // Act
+        val actual = mapper.state(status(), availability) as EarnProductState.Ready
+
+        // Assert
+        assertThat(actual.details.map { it.kind })
+            .containsExactly(
+                EarnRowKind.Risk,
+                EarnRowKind.Protocol,
+                EarnRowKind.Withdrawals,
+                EarnRowKind.PerformanceFee,
+            )
+            .inOrder()
     }
 
     @Test
@@ -334,10 +362,16 @@ internal class PooledStakingMapperStateTest {
             vaults = listOf(MockStaking.vault(apy = BigDecimal(apy)).copy(feePercent = BigDecimal(feePercent))),
         )
 
-    private fun row(label: TextReference, value: TextReference, info: EarnTextBlock? = null): EarnRow = EarnRow(
+    private fun row(
+        label: TextReference,
+        value: TextReference,
+        kind: EarnRowKind,
+        info: EarnRowInfo? = null,
+    ): EarnRow = EarnRow(
         label = label,
         value = EarnValue.Text(value),
         info = info,
+        kind = kind,
     )
 
     private fun textBlock(title: TextReference, description: TextReference): EarnTextBlock = EarnTextBlock(
@@ -348,9 +382,10 @@ internal class PooledStakingMapperStateTest {
     private fun feeRow(percent: String): EarnRow = row(
         label = resourceReference(R.string.earn_product_details_performance_fee),
         value = resourceReference(R.string.earn_product_details_performance_fee_value, wrappedList("$percent%")),
-        info = textBlock(
+        kind = EarnRowKind.PerformanceFee,
+        info = EarnRowInfo.Text(
             title = resourceReference(R.string.earn_product_details_performance_fee),
-            description = resourceReference(
+            text = resourceReference(
                 R.string.earn_product_details_performance_fee_info,
                 wrappedList("$percent%"),
             ),

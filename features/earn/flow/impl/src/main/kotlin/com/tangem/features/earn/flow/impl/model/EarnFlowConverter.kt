@@ -36,7 +36,7 @@ import com.tangem.features.earn.flow.impl.ui.state.EarnIconsUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnLegalUM
 import com.tangem.features.earn.flow.impl.ui.state.EarnResultUM
 import com.tangem.features.earn.product.api.product.EarnRow
-import com.tangem.features.earn.product.api.product.EarnTextBlock
+import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.product.toUM
 import com.tangem.features.earn.product.api.session.EarnActionInput
@@ -49,7 +49,6 @@ import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.utils.StringsSigns
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -140,7 +139,7 @@ internal class EarnFlowConverter @Inject constructor() {
             tokenName = if (action.isFromPosition) product.title else status?.currency?.symbol?.let(::stringReference),
         ),
         clickIntents = clickIntents,
-        percents = if (action.isFromPosition) persistentListOf() else percents(callbacks),
+        percents = percents(callbacks),
         notice = action.notice,
         notifications = notifications,
         primary = TangemButtonUM(
@@ -256,7 +255,7 @@ internal class EarnFlowConverter @Inject constructor() {
     private fun confirmRows(
         rows: List<EarnRow>,
         appCurrency: AppCurrency?,
-        onInfoClick: (EarnTextBlock) -> Unit,
+        onInfoClick: (EarnRowInfo) -> Unit,
     ): ImmutableList<EarnRowUM> {
         val earningsText = appCurrency?.let { currency ->
             { earnings: BigDecimal -> yearlyEarningsText(earnings, currency) }
@@ -353,13 +352,13 @@ internal data class EarnAmountCallbacks(
 )
 
 internal data class EarnConfirmCallbacks(
-    val onInfoClick: (EarnTextBlock) -> Unit,
+    val onInfoClick: (EarnRowInfo) -> Unit,
     val onConfirm: () -> Unit,
     val onLegalClick: (String) -> Unit,
 )
 
 internal data class EarnResultCallbacks(
-    val onInfoClick: (EarnTextBlock) -> Unit,
+    val onInfoClick: (EarnRowInfo) -> Unit,
     val onExit: (EarnFlowExit) -> Unit,
     val onExploreClick: (String) -> Unit,
     val onShareClick: (String) -> Unit,

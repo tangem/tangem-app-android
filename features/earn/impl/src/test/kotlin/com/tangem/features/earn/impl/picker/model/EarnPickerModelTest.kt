@@ -20,7 +20,6 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
@@ -31,6 +30,7 @@ import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.overview.EarnOverviewFetcher
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
+import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
@@ -64,11 +64,12 @@ import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnProjection
 import com.tangem.features.earn.product.api.product.EarnRow
-import com.tangem.features.earn.product.api.product.EarnTextBlock
+import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.rate.EarnRateBadgeConverter
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Called
@@ -82,6 +83,7 @@ import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
 import io.mockk.verifySequence
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -89,6 +91,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -910,6 +913,53 @@ internal class EarnPickerModelTest {
                 verify(exactly = 1) { TangemLogger.e(any(), any(), any()) }
                 model.onDestroy()
             }
+
+        @Test
+        fun `GIVEN a product refresh in flight WHEN the screen closes THEN the refresh still finishes`() = runTest {
+            // Arrange
+            val unavailable = PickerProduct(
+                delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
+                initialState = EarnProductState.Unavailable,
+            )
+            unavailable.refreshGate = CompletableDeferred()
+            val frames = MutableStateFlow(frame(summary(unavailable), summary(vault)))
+            val model = createModel(frames = frames, products = listOf(unavailable, vault), preselected = unavailable.id)
+            advanceUntilIdle()
+            (model.uiState.value.content as ContentUM.Unavailable).onRetryClick()
+            runCurrent()
+
+            // Act
+            model.onDestroy()
+            unavailable.refreshGate?.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(unavailable.refreshesFinished).isEqualTo(1)
+        }
+
+        @Test
+        fun `GIVEN an overview fetch in flight WHEN the screen closes THEN the fetch still finishes`() = runTest {
+            // Arrange
+            val gate = CompletableDeferred<Unit>()
+            var finished = 0
+            coEvery { overviewFetcher(any()) } coAnswers {
+                gate.await()
+                finished++
+                Unit.right()
+            }
+            val model = createModel(frames = MutableStateFlow(frame()))
+            advanceUntilIdle()
+            (model.uiState.value.content as ContentUM.Unavailable).onRetryClick()
+            runCurrent()
+
+            // Act
+            model.onDestroy()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(finished).isEqualTo(1)
+        }
     }
 
     @Nested
@@ -917,13 +967,11 @@ internal class EarnPickerModelTest {
     inner class Misc {
 
         @Test
-        fun `GIVEN a row with info WHEN its onInfoClick THEN a modal message is sent`() = runTest {
+        fun `GIVEN a row with info WHEN its onInfoClick THEN rowInfo holds its sheet`() = runTest {
             // Arrange
-            val info = EarnTextBlock(stringReference("title"), stringReference("description"))
+            val info = EarnRowInfo.Text(title = stringReference("title"), text = stringReference("description"))
             val row = EarnRow(stringReference("label"), EarnValue.Text(stringReference("value")), info)
             lending.stateFlow.value = lending.readyState().copy(details = listOf(row))
-            val sent = slot<ModalMessage>()
-            every { uiMessageSender.send(capture(sent)) } returns Unit
             val model = createModel(frames = MutableStateFlow(frame(summary(lending), summary(vault))), preselected = lending.id)
             advanceUntilIdle()
 
@@ -931,8 +979,30 @@ internal class EarnPickerModelTest {
             model.uiState.value.ready().details.single().onInfoClick?.invoke()
 
             // Assert
-            verify(exactly = 1) { uiMessageSender.send(any()) }
-            assertThat(sent.isCaptured).isTrue()
+            val expected = EarnRowInfoUM.Text(title = stringReference("title"), text = stringReference("description"))
+            assertThat(model.rowInfo.value).isEqualTo(expected)
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an open row info WHEN onRowInfoDismiss THEN rowInfo is cleared`() = runTest {
+            // Arrange
+            val info = EarnRowInfo.Text(title = stringReference("title"), text = stringReference("description"))
+            val row = EarnRow(stringReference("label"), EarnValue.Text(stringReference("value")), info)
+            lending.stateFlow.value = lending.readyState().copy(details = listOf(row))
+            val model = createModel(
+                frames = MutableStateFlow(frame(summary(lending), summary(vault))),
+                preselected = lending.id,
+            )
+            advanceUntilIdle()
+            model.uiState.value.ready().details.single().onInfoClick?.invoke()
+
+            // Act
+            model.onRowInfoDismiss()
+
+            // Assert
+            assertThat(model.rowInfo.value).isNull()
             model.onDestroy()
         }
 
@@ -1305,6 +1375,7 @@ internal class EarnPickerModelTest {
             converter = EarnPickerConverter(registry = registry, cta = EarnPickerCta()),
             singleAccountStatusListSupplier = accountStatusListSupplier,
             overviewFetcher = overviewFetcher,
+            appScope = TestAppCoroutineScope(StandardTestDispatcher(testScheduler)),
             router = router,
             uiMessageSender = uiMessageSender,
             urlOpener = urlOpener,
@@ -1376,12 +1447,18 @@ internal class EarnPickerModelTest {
 
         val refreshParams = mutableListOf<EarnProduct.Params>()
 
+        var refreshGate: CompletableDeferred<Unit>? = null
+
+        var refreshesFinished: Int = 0
+
         fun readyState(): EarnProductState.Ready = stateFlow.value as EarnProductState.Ready
 
         override fun state(params: EarnProduct.Params): Flow<EarnProductState> = stateFactory?.invoke() ?: customState ?: stateFlow
 
         override suspend fun refresh(params: EarnProduct.Params): Either<Throwable, Unit> {
             refreshParams += params
+            refreshGate?.await()
+            refreshesFinished++
             return refreshResult
         }
 
