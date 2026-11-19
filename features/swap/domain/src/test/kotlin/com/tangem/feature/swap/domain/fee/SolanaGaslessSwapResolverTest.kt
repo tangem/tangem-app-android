@@ -508,7 +508,7 @@ internal class SolanaGaslessSwapResolverTest {
         val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
             .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
-        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns null
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ZERO))
         sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
         coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ONE))
 
@@ -699,6 +699,7 @@ internal class SolanaGaslessSwapResolverTest {
         null,
         emptySet(),
         setOf(QuoteStatus(rawCurrencyId = CryptoCurrency.RawID("0"))),
+        setOf(usdQuote(BigDecimal.ZERO)),
     )
 
     data class MinAmountModel(
