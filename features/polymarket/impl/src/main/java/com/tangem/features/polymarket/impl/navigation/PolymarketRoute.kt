@@ -64,6 +64,8 @@ internal sealed interface PolymarketRoute : Route {
      * @property assetId outcome preselected by the caller
      * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` leaves it to the event
      *  screen, which moves to the soccer screen once the loaded event turns out to be one
+     * @property isCryptoUpDown the caller already knows the event to be a crypto Up/Down one, so its own screen
+     *  opens at once; otherwise the ordinary screen finds it out when the event is loaded
      */
     data class EventDetails(
         val eventId: String,
@@ -72,6 +74,7 @@ internal sealed interface PolymarketRoute : Route {
         val assetId: String? = null,
         val categoryLabel: String? = null,
         val isSoccerMatch: Boolean? = null,
+        val isCryptoUpDown: Boolean = false,
     ) : PolymarketRoute
 
     /**
