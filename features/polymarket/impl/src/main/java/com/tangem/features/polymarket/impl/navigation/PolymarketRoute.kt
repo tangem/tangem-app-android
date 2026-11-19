@@ -34,7 +34,12 @@ internal sealed interface PolymarketRoute : Route {
      */
     data class Main(val userWalletId: UserWalletId) : PolymarketRoute
 
-    data class Category(val userWalletId: UserWalletId, val category: PolymarketCategory) : PolymarketRoute
+    /** @property subcategoryId the subcategory the screen opens on, the one picked on the main screen */
+    data class Category(
+        val userWalletId: UserWalletId,
+        val category: PolymarketCategory,
+        val subcategoryId: Int? = null,
+    ) : PolymarketRoute
 
     data class History(val userWalletId: UserWalletId) : PolymarketRoute
 

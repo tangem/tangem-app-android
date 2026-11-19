@@ -67,6 +67,9 @@ import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
 import kotlinx.coroutines.test.currentTime
 import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketCategoryModelTest {
@@ -92,6 +95,7 @@ internal class PolymarketCategoryModelTest {
     private val walletId = UserWalletId("011")
     private val games = PolymarketCategoryFilter.Games
     private val props = PolymarketCategoryFilter.Props
+    private val period5m = PolymarketCategoryFilter.CryptoPeriod.FiveMinutes
 
     @AfterEach
     fun destroy() {
@@ -465,6 +469,149 @@ internal class PolymarketCategoryModelTest {
         assertThat(card.rows.isEmpty()).isEqualTo(isCryptoUpDownEnabled)
     }
 
+    @Test
+    fun `GIVEN Crypto and the crypto toggle on WHEN opened THEN there is no All tab and the first period is asked`() =
+        runTest {
+            // Act
+            val model = createModel(parent = crypto(), isCryptoUpDownEnabled = true)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(27, 28, 30).inOrder()
+            assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(27)
+            assertThat(model.uiState.value.filters.map { it.id }).containsExactly("5m", "15m", "daily").inOrder()
+            assertThat(model.uiState.value.filters.map { (it as TangemTabItemUM.Content).label }).containsExactly(
+                resourceReference(R.string.prediction_filter_5m),
+                resourceReference(R.string.prediction_filter_15m),
+                resourceReference(R.string.prediction_filter_daily),
+            ).inOrder()
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(27, period5m))
+            assertThat(feeds.single().actions).containsExactly(BatchAction.Reload(PolymarketEventsListConfig(27, period5m)))
+        }
+
+    @Test
+    fun `GIVEN Crypto opened on a subcategory WHEN periods and subcategories change THEN the feed follows them`() =
+        runTest {
+            // Arrange
+            val model = createModel(parent = crypto(), subcategoryId = 28, isCryptoUpDownEnabled = true)
+            runCurrent()
+            val opened = model.uiState.value.selection
+
+            // Act
+            model.clickFilter("future")
+            runCurrent()
+            val afterPeriod = model.uiState.value.selection
+            model.uiState.value.subcategories.single { it.id == 30 }.onClick()
+            runCurrent()
+            val withoutPeriods = model.uiState.value
+            model.uiState.value.subcategories.single { it.id == 27 }.onClick()
+            runCurrent()
+
+            // Assert
+            assertThat(opened).isEqualTo(PolymarketEventsListConfig(28, PolymarketCategoryFilter.CryptoPeriod.Today))
+            assertThat(afterPeriod)
+                .isEqualTo(PolymarketEventsListConfig(28, PolymarketCategoryFilter.CryptoPeriod.Future))
+            assertThat(withoutPeriods.filters).isEmpty()
+            assertThat(withoutPeriods.selection).isEqualTo(PolymarketEventsListConfig(30))
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(27, period5m))
+        }
+
+    @Test
+    fun `GIVEN Crypto and the crypto toggle off WHEN opened THEN All is selected and no period is offered or asked`() =
+        runTest {
+            // Act
+            val model = createModel(parent = crypto(), isCryptoUpDownEnabled = false)
+            runCurrent()
+            model.uiState.value.subcategories.single { it.id == 27 }.onClick()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(9, 27, 28, 30).inOrder()
+            assertThat(model.uiState.value.filters).isEmpty()
+            assertThat(feeds.map { it.actions.single() }).containsExactly(
+                BatchAction.Reload(PolymarketEventsListConfig(9)),
+                BatchAction.Reload(PolymarketEventsListConfig(27)),
+            ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN Sports and the crypto toggle on WHEN opened THEN All stays and a subcategory of the route is ignored`() =
+        runTest {
+            // Act
+            val model = createModel(subcategoryId = 99, isCryptoUpDownEnabled = true)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.subcategories.map { it.id }).containsExactly(6, 14, 16).inOrder()
+            assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(6)
+            assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(6, games))
+        }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the phase two toggle WHEN a feed is loaded THEN live scores are followed only with it on`(
+        isPhaseTwoEnabled: Boolean,
+    ) = runTest {
+        // Act
+        createModel(parent = crypto(), isPhaseTwoEnabled = isPhaseTwoEnabled, isCryptoUpDownEnabled = true)
+        runCurrent()
+
+        // Assert
+        verify(exactly = if (isPhaseTwoEnabled) 1 else 0) { observeSports.invoke(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN Crypto opened on a subcategory it does not have WHEN opened THEN the first one is selected`() = runTest {
+        // Act
+        val model = createModel(parent = crypto(), subcategoryId = 99, isCryptoUpDownEnabled = true)
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value.subcategories.single { it.isSelected }.id).isEqualTo(27)
+        assertThat(model.uiState.value.selection).isEqualTo(PolymarketEventsListConfig(27, period5m))
+    }
+
+    @Test
+    fun `GIVEN a selected Crypto subcategory WHEN it is tapped again THEN the feed is not asked again`() = runTest {
+        // Arrange
+        val model = createModel(parent = crypto(), isCryptoUpDownEnabled = true)
+        runCurrent()
+
+        // Act
+        model.uiState.value.subcategories.single { it.id == 27 }.onClick()
+        runCurrent()
+
+        // Assert
+        assertThat(feeds).hasSize(1)
+        assertThat(feeds.single().actions).containsExactly(BatchAction.Reload(PolymarketEventsListConfig(27, period5m)))
+    }
+
+    private fun crypto() = PolymarketCategory(
+        id = 9,
+        label = "Crypto",
+        icon = PolymarketCategoryIcon.CRYPTO,
+        subcategories = listOf(
+            PolymarketCategory(
+                id = 27,
+                label = "Up/Down",
+                icon = null,
+                filters = listOf(
+                    period5m,
+                    PolymarketCategoryFilter.CryptoPeriod.FifteenMinutes,
+                    PolymarketCategoryFilter.Unknown("weekly"),
+                    PolymarketCategoryFilter.CryptoPeriod.Daily,
+                ),
+            ),
+            PolymarketCategory(
+                id = 28,
+                label = "Above/Below",
+                icon = null,
+                filters = listOf(PolymarketCategoryFilter.CryptoPeriod.Today, PolymarketCategoryFilter.CryptoPeriod.Future),
+            ),
+            PolymarketCategory(id = 30, label = "Hit Price", icon = null),
+        ),
+    )
+
     private fun PolymarketCategoryModel.clickFilter(id: String) {
         (uiState.value.filters.single { it.id == id } as TangemTabItemUM.Content).onClick()
     }
@@ -473,6 +620,8 @@ internal class PolymarketCategoryModelTest {
 
     private fun TestScope.createModel(
         parent: PolymarketCategory = category(),
+        subcategoryId: Int? = null,
+        isPhaseTwoEnabled: Boolean = true,
         isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketCategoryModel {
         every { getEvents(any(), any(), any()) } answers {
@@ -483,7 +632,9 @@ internal class PolymarketCategoryModelTest {
             feed.batches
         }
         return PolymarketCategoryModel(
-            paramsContainer = MutableParamsContainer(PolymarketCategoryComponent.Params(walletId, parent)),
+            paramsContainer = MutableParamsContainer(
+                PolymarketCategoryComponent.Params(walletId, parent, subcategoryId),
+            ),
             router = router,
             messageSender = messages,
             regionAccess = region,
@@ -491,7 +642,10 @@ internal class PolymarketCategoryModelTest {
             getEvents = getEvents,
             observeSports = observeSports,
             observeQuotes = mockk(),
-            featureToggles = mockk { every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled },
+            featureToggles = mockk {
+                every { this@mockk.isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
+                every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
+            },
             serverClock = { duringCryptoWindow(index = 1) + currentTime },
             dispatchers = createTestingCoroutineDispatcherProvider(),
         ).also { model = it }

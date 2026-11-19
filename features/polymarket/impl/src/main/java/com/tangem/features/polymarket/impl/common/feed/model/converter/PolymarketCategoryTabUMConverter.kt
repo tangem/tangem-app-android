@@ -4,6 +4,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketCategoryTabUM
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.ImmutableList
@@ -30,8 +31,15 @@ internal class PolymarketCategoryTabUMConverter(
         }
         .toImmutableList()
 
-    fun subcategories(parent: PolymarketCategory, selectedId: Int?): ImmutableList<PolymarketCategoryTabUM> {
+    /** @param hasAllTab `false` lists the subcategories alone, without the tab that shows the whole [parent] */
+    fun subcategories(
+        parent: PolymarketCategory,
+        selectedId: Int?,
+        hasAllTab: Boolean = true,
+    ): ImmutableList<PolymarketCategoryTabUM> {
         if (parent.subcategories.isEmpty()) return emptyList<PolymarketCategoryTabUM>().toImmutableList()
+        val children = convert(Input(parent.subcategories, selectedId, shouldShowIcons = false))
+        if (!hasAllTab) return children
         val all = PolymarketCategoryTabUM(
             id = parent.id,
             label = resourceReference(R.string.common_all),
@@ -39,7 +47,6 @@ internal class PolymarketCategoryTabUMConverter(
             isSelected = selectedId == null,
             onClick = { onCategoryClick(parent.id) },
         )
-        val children = convert(Input(parent.subcategories, selectedId, shouldShowIcons = false))
         return (listOf(all) + children).toImmutableList()
     }
 
@@ -53,3 +60,10 @@ internal class PolymarketCategoryTabUMConverter(
         val shouldShowIcons: Boolean = true,
     )
 }
+
+/**
+ * Crypto is browsed by its subcategories alone: one of them is always selected, on the main screen as well, and
+ * there is no tab for the whole category. The categories answer has no sign of that, hence the icon key.
+ */
+internal fun PolymarketCategory.isBrowsedBySubcategories(isCryptoUpDownEnabled: Boolean): Boolean =
+    isCryptoUpDownEnabled && icon == PolymarketCategoryIcon.CRYPTO && subcategories.isNotEmpty()
