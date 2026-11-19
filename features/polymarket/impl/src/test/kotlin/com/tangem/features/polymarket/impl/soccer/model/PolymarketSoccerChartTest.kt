@@ -101,7 +101,7 @@ internal class PolymarketSoccerChartTest {
     }
 
     @Test
-    fun `GIVEN disabled D2 WHEN soccer loads THEN history is not requested`() = runTest {
+    fun `GIVEN disabled toggle WHEN soccer loads THEN history is not requested`() = runTest {
         // Arrange
         val controller = controller(enabled = false)
 
