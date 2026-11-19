@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -26,7 +27,8 @@ fun VideoSurface(
     poster: @Composable BoxScope.() -> Unit = {},
 ) {
     val frameSize = state.frameSize
-    Box(modifier = modifier) {
+    // Up to Android 11 a SurfaceView punches its hole by clearing the whole clip, and AndroidView leaves it unbounded.
+    Box(modifier = modifier.clipToBounds()) {
         // A controller swapped in gets a surface only from a new factory call.
         key(state.onAvailable, state.key) {
             AndroidView(
