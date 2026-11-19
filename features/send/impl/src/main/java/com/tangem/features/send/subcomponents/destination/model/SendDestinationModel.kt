@@ -221,6 +221,7 @@ internal class SendDestinationModel @Inject constructor(
                         memo = predefinedValues.memo,
                     ),
                 )
+                validate(address = predefinedValues.address, memo = predefinedValues.memo)
             }
         }
         initSenderAddress()

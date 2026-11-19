@@ -652,6 +652,60 @@ internal class SendDestinationModelTest {
     }
 
     @Nested
+    inner class PredefinedAddress {
+
+        @Test
+        fun `GIVEN predefined ENS name WHEN model created THEN name is resolved to blockchain address`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(
+                    any(),
+                    any(),
+                    eq("vitalik.eth"),
+                    any<List<CryptoCurrencyAddress>>(),
+                    any(),
+                )
+            } returns AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right()
+            val predefinedValues = PredefinedValues.Content.QrCode(
+                amount = "1",
+                address = "vitalik.eth",
+                memo = null,
+                source = PredefinedValues.Source.MAIN_SCREEN,
+            )
+
+            // Act
+            val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+            advanceUntilIdle()
+
+            // Assert
+            val field = content(sut).addressTextField
+            assertThat(field.value).isEqualTo("vitalik.eth")
+            assertThat(field.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+
+        @Test
+        fun `GIVEN predefined plain address WHEN model created THEN address stays as is`() = runTest {
+            // Arrange
+            coEvery {
+                validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+            } returns AddressValidation.Success.Valid.right()
+            val predefinedValues = PredefinedValues.Content.QrCode(
+                amount = null,
+                address = VITALIK_ADDRESS,
+                memo = null,
+                source = PredefinedValues.Source.MAIN_SCREEN,
+            )
+
+            // Act
+            val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(content(sut).addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
+        }
+    }
+
+    @Nested
     inner class SyncAddressBooks {
 
         @Test
@@ -749,7 +803,10 @@ internal class SendDestinationModelTest {
     }
 
     /** Builds the model with the success-screen block flavor ([DestinationBlockParams]) used by `showAddContact`. */
-    private fun TestScope.buildBlockModel(isAddContactAvailable: Boolean): SendDestinationModel {
+    private fun TestScope.buildBlockModel(
+        isAddContactAvailable: Boolean,
+        predefinedValues: PredefinedValues = PredefinedValues.Empty,
+    ): SendDestinationModel {
         val params = SendDestinationComponentParams.DestinationBlockParams(
             state = DestinationUM.Empty(),
             analyticsCategoryName = "test_send",
@@ -757,7 +814,7 @@ internal class SendDestinationModelTest {
             userWalletId = testUserWalletId,
             cryptoCurrency = cryptoCurrency,
             blockClickEnableFlow = MutableStateFlow(true),
-            predefinedValues = PredefinedValues.Empty,
+            predefinedValues = predefinedValues,
             isAllowSelfSend = false,
             isAddContactAvailable = isAddContactAvailable,
         )
@@ -901,3 +958,5 @@ internal class SendDestinationModelTest {
 
     // endregion
 }
+
+private const val VITALIK_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
