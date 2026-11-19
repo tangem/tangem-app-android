@@ -94,6 +94,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
                 userWalletId = fromSwapCurrencyStatus.userWalletId,
                 txData = txData,
                 isRentSponsored = isRentSponsored,
+                isMinAmountRequired = swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled,
             )
             // Cached per quote, so a rate move after the sponsored fee was picked does not refuse it at send
             lastResolution?.takeIf { it.key == key }?.let { return@withLock it.sponsorship }
@@ -223,7 +224,12 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
     }
 
     private data class Resolution(val key: Key, val sponsorship: GaslessProtocolData.Solana?) {
-        data class Key(val userWalletId: UserWalletId, val txData: String, val isRentSponsored: Boolean)
+        data class Key(
+            val userWalletId: UserWalletId,
+            val txData: String,
+            val isRentSponsored: Boolean,
+            val isMinAmountRequired: Boolean,
+        )
     }
 
     private companion object {
