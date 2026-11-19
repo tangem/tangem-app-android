@@ -63,6 +63,7 @@ internal fun RootContent(
     wcContent: @Composable (modifier: Modifier) -> Unit,
     promoContent: @Composable (modifier: Modifier) -> Unit,
     walletLinkContent: @Composable (modifier: Modifier) -> Unit,
+    walletPickerContent: @Composable (modifier: Modifier) -> Unit,
     hotAccessCodeContent: @Composable (modifier: Modifier) -> Unit,
     startupGateContent: @Composable (modifier: Modifier) -> Unit,
     scanFailsContent: @Composable (modifier: Modifier) -> Unit,
@@ -118,6 +119,8 @@ internal fun RootContent(
                         promoContent(Modifier.fillMaxSize())
 
                         walletLinkContent(Modifier.fillMaxSize())
+
+                        walletPickerContent(Modifier.fillMaxSize())
 
                         hotAccessCodeContent(Modifier.fillMaxSize())
 

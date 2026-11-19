@@ -18,6 +18,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -46,6 +47,11 @@ internal class DefaultCollectiblesAccountRepository @Inject constructor(
         runSuspendCatching { collectiblesAccountStore.getSyncOrNull(userWalletId) }
             .onFailure { TangemLogger.e("Failed to read the collectibles account of $userWalletId", it) }
             .getOrNull()
+
+    override suspend fun awaitAccountsDocument(userWalletId: UserWalletId) {
+        runSuspendCatching { walletAccountsFetcher.get(userWalletId).first() }
+            .onFailure { TangemLogger.e("Failed to read the accounts document of $userWalletId", it) }
+    }
 
     override suspend fun registerAccount(userWalletId: UserWalletId): Either<CollectiblesAccountError, Unit> =
         runSuspendCatching { pushRecord(userWalletId) }

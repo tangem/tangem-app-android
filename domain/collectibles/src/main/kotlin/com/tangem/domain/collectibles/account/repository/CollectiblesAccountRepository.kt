@@ -21,6 +21,12 @@ interface CollectiblesAccountRepository {
     /** The recorded status of [userWalletId], answered once. */
     suspend fun getStatusSync(userWalletId: UserWalletId): CollectiblesAccountStatusValue?
 
+    /**
+     * Waits until the wallet's backend accounts document is on this device. A wallet added a moment ago has none
+     * yet, and until it comes its status cannot tell "no account" from "not fetched".
+     */
+    suspend fun awaitAccountsDocument(userWalletId: UserWalletId)
+
     /** Adds the account to the wallet's backend accounts document, unless it is already there. */
     suspend fun registerAccount(userWalletId: UserWalletId): Either<CollectiblesAccountError, Unit>
 
