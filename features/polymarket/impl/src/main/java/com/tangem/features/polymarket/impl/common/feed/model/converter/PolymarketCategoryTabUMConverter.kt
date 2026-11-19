@@ -31,7 +31,6 @@ internal class PolymarketCategoryTabUMConverter(
         }
         .toImmutableList()
 
-    /** @param hasAllTab `false` lists the subcategories alone, without the tab that shows the whole [parent] */
     fun subcategories(
         parent: PolymarketCategory,
         selectedId: Int?,
@@ -61,9 +60,6 @@ internal class PolymarketCategoryTabUMConverter(
     )
 }
 
-/**
- * Crypto is browsed by its subcategories alone: one of them is always selected, on the main screen as well, and
- * there is no tab for the whole category. The categories answer has no sign of that, hence the icon key.
- */
+/** Crypto has no tab for the whole category; the categories answer does not say so, hence the icon key. */
 internal fun PolymarketCategory.isBrowsedBySubcategories(isCryptoUpDownEnabled: Boolean): Boolean =
     isCryptoUpDownEnabled && icon == PolymarketCategoryIcon.CRYPTO && subcategories.isNotEmpty()
