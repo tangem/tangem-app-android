@@ -34,6 +34,10 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
   cause and the UI lies.
 - Main returns to the gate the moment the stored credentials are gone, so an `Unauthorized` placement shows no
   dialog and leaves the gate to explain it.
+- Welcome offers fast trading with the same tap: a switch, on by default, shown only with fast orders on; Reconnect
+  has none. What the run brings goes to `PolymarketOnboardingFastTradingHandover` before Main opens: a signed
+  authorization is sent in the background and silently, anything else is a failure the root model reports with a
+  modal once the feature is visible — over Main, not over the story — unless fast trading already works.
 
 ## Main screen
 
