@@ -7,10 +7,13 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
 
 - `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` gates all D2 behavior through
   `PolymarketFeatureToggles.isPolymarketPhaseTwoEnabled`: sports cards and scores, abbreviated outcome
-  labels, live quotes, crypto screens and charts as they are connected. Gate both UI mapping/navigation
+  labels, live quotes and crypto screens as they are connected. Gate both UI mapping/navigation
   and data subscriptions; hiding a component alone must not leave its D2 socket or polling active.
   With D2 off, preserve the D1 REST presentation and outcome click targets. Test both flag values at
   each integration boundary. Reusable data/socket implementations can remain flag-independent and cold.
+- `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` (`isPolymarketEventChartsEnabled`) alone switches the probability
+  chart and its price-history requests on the event and soccer screens, as on iOS: the event screen shows it
+  with D2 off too. The soccer screen itself stays under phase two.
 - The feed's Predictions block is gated by Amplitude `twi_1576_polymarket = on`. Accounts, balances and the
   wallet-screen row are not gated.
 - Add funds and Withdraw are not screens of this module: they are `AppRoute.Swap` with

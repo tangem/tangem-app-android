@@ -18,6 +18,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
@@ -41,12 +42,15 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketEventDetailsModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val getEventUseCase: GetPolymarketEventUseCase = mockk()
+    private val getPriceHistoryUseCase: GetPolymarketPriceHistoryUseCase = mockk()
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
@@ -116,6 +120,28 @@ internal class PolymarketEventDetailsModelTest {
         coVerify(exactly = 1) { getEventUseCase(any(), eventId = "event-1") }
         assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
         assertThat((model.uiState.value as PolymarketEventDetailsUM.Content).categoryLabel).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, false", "true, true", "false, true", "false, false")
+    fun `GIVEN toggles WHEN an event is shown THEN the chart and its history follow the event charts toggle alone`(
+        eventChartsEnabled: Boolean,
+        phaseTwoEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createEvent().right()
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+        val model = createModel(this, eventChartsEnabled = eventChartsEnabled, phaseTwoEnabled = phaseTwoEnabled)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(isChartShown).isEqualTo(eventChartsEnabled)
+        coVerify(exactly = if (eventChartsEnabled) 1 else 0) { getPriceHistoryUseCase(any(), any(), any()) }
     }
 
     @Test
@@ -575,6 +601,7 @@ internal class PolymarketEventDetailsModelTest {
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
+        eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
@@ -592,8 +619,11 @@ internal class PolymarketEventDetailsModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = urlOpener,
-            polymarketFeatureToggles = mockk { every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled },
-            getPriceHistoryUseCase = mockk(),
+            polymarketFeatureToggles = mockk {
+                every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
+                every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
+            },
+            getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
         ).also { model = it }
     }
