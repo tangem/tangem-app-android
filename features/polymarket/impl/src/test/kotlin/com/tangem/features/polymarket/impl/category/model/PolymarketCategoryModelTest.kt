@@ -62,6 +62,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedContentUM
+import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
+import kotlinx.coroutines.test.currentTime
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketCategoryModelTest {
@@ -441,6 +446,25 @@ internal class PolymarketCategoryModelTest {
         coVerify(exactly = 1) { fastTradingBannerSource.refresh(walletId) }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a crypto window in the feed WHEN loaded THEN it is a window card only with the crypto toggle on`(
+        isCryptoUpDownEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val model = createModel(isCryptoUpDownEnabled = isCryptoUpDownEnabled)
+        runCurrent()
+
+        // Act
+        feeds.single().load(createCryptoEvent(index = 1))
+        runCurrent()
+
+        // Assert
+        val card = model.cards().single()
+        assertThat(card.cryptoWindow != null).isEqualTo(isCryptoUpDownEnabled)
+        assertThat(card.rows.isEmpty()).isEqualTo(isCryptoUpDownEnabled)
+    }
+
     private fun PolymarketCategoryModel.clickFilter(id: String) {
         (uiState.value.filters.single { it.id == id } as TangemTabItemUM.Content).onClick()
     }
@@ -449,6 +473,7 @@ internal class PolymarketCategoryModelTest {
 
     private fun TestScope.createModel(
         parent: PolymarketCategory = category(),
+        isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketCategoryModel {
         every { getEvents(any(), any(), any()) } answers {
             val context = secondArg<PolymarketEventsBatchingContext>()
@@ -466,6 +491,8 @@ internal class PolymarketCategoryModelTest {
             getEvents = getEvents,
             observeSports = observeSports,
             observeQuotes = mockk(),
+            featureToggles = mockk { every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled },
+            serverClock = { duringCryptoWindow(index = 1) + currentTime },
             dispatchers = createTestingCoroutineDispatcherProvider(),
         ).also { model = it }
     }
@@ -493,7 +520,10 @@ internal class PolymarketCategoryModelTest {
         }
 
         fun load(id: String, eventType: String? = null, teams: List<PolymarketTeam>? = null) {
-            val event = createPolymarketEvent(id = id).copy(eventType = eventType, teams = teams)
+            load(createPolymarketEvent(id = id).copy(eventType = eventType, teams = teams))
+        }
+
+        fun load(event: PolymarketEvent) {
             state.value = BatchListState(
                 listOf(Batch(0, PolymarketEventsBatch(listOf(event), requestCursor = null))),
                 PaginationStatus.EndOfPagination,

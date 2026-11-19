@@ -122,6 +122,9 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedContentUM
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
+import kotlinx.coroutines.test.currentTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketMainModelTest {
@@ -2321,10 +2324,12 @@ internal class PolymarketMainModelTest {
         testScope: TestScope,
         isPhaseTwoEnabled: Boolean = false,
         isFastOrdersEnabled: Boolean = false,
+        isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
             every { isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
+            every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
         }
         every { predictionAccountStatusSupplier(any<UserWalletId>()) } returns statusFlow
 
@@ -2397,7 +2402,31 @@ internal class PolymarketMainModelTest {
             fastTradingBannerSource = fastTradingBannerSource,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
+            serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
         ).also { model = it }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a crypto window in the feed WHEN loaded THEN it is a window card only with the crypto toggle on`(
+        isCryptoUpDownEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getCategoriesUseCase(any()) } returns categories().right()
+        val model = createModel(testScope = this, isCryptoUpDownEnabled = isCryptoUpDownEnabled)
+        advanceUntilIdle()
+
+        // Act
+        batchState.value = BatchListState(
+            data = listOf(Batch(key = 0, data = batchOf(createCryptoEvent(index = 1)))),
+            status = PaginationStatus.EndOfPagination,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        val card = (model.uiState.value.content as PolymarketFeedContentUM.Content).events.single()
+        assertThat(card.cryptoWindow != null).isEqualTo(isCryptoUpDownEnabled)
+        assertThat(card.rows.isEmpty()).isEqualTo(isCryptoUpDownEnabled)
     }
 
     private fun loadedState(eventId: String) = BatchListState(
