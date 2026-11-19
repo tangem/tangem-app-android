@@ -82,6 +82,7 @@ internal class SolanaGaslessSwapResolverTest {
         every { swapFeatureToggles.isSolanaGaslessEnabled } returns true
         coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ONE))
         every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns false
+        every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns true
         coEvery {
             solanaGaslessTransactionRepository.simulate(
                 userWalletId = any(), network = any(), transactionData = any(), feePayer = any(),
@@ -516,6 +517,24 @@ internal class SolanaGaslessSwapResolverTest {
 
         // Assert
         assertThat(actual).isEqualTo(sponsorship(from))
+    }
+
+    @Test
+    fun `GIVEN min amount toggle disabled WHEN resolveSponsorship below the minimum THEN sponsored`() = runTest {
+        // Arrange
+        every { swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled } returns false
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns null
+        coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
+        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+            .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
+        val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
+
+        // Act
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = BigDecimal.ONE)
+
+        // Assert
+        assertThat(actual).isEqualTo(sponsorship(from))
+        coVerify(exactly = 0) { quotesRepository.getMultiQuoteSyncOrNull(any()) }
     }
 
     @Test

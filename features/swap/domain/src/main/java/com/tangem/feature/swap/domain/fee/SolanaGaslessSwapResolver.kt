@@ -41,7 +41,7 @@ import javax.inject.Inject
  * or rejects the api key. The sponsored tx is then simulated, because the backend rejects a tx it cannot carry only
  * after the user has signed. Rent for a new token account comes from the user unless the sponsor is allowed to pay it
  * (`isSolanaGaslessRentEnabled`); the simulation catches what the user cannot fund. A swap worth less than
- * [MIN_SPONSORED_AMOUNT_USD] is never sponsored.
+ * [MIN_SPONSORED_AMOUNT_USD] is never sponsored (`isSolanaGaslessMinSwapAmountEnabled`).
  */
 internal class SolanaGaslessSwapResolver @Inject constructor(
     private val swapFeatureToggles: SwapFeatureToggles,
@@ -155,6 +155,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
 
     /** Null without a USD rate, as then the amount cannot be shown to reach the minimum. */
     private suspend fun reachesMinSponsoredAmount(fromCurrency: CryptoCurrency, fromAmount: BigDecimal): Boolean? {
+        if (!swapFeatureToggles.isSolanaGaslessMinSwapAmountEnabled) return true
         val rawCurrencyId = fromCurrency.id.rawCurrencyId
         val quote = rawCurrencyId?.let { quotesRepository.getMultiQuoteSyncOrNull(setOf(it)) }
             ?.firstOrNull()?.value as? QuoteStatus.Data
