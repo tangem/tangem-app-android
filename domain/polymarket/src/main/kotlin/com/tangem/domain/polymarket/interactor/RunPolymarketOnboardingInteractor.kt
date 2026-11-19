@@ -14,6 +14,7 @@ import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
 import com.tangem.domain.polymarket.model.PolymarketSignedOnboarding
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
 import com.tangem.domain.polymarket.signing.PolymarketApprovalsPayload
 import com.tangem.domain.polymarket.signing.PolymarketClobAuthData
 import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
@@ -50,6 +51,11 @@ import java.math.BigInteger
  *
  * The run has no deadline of its own. While the backend reports a non-terminal status the poll continues; the
  * only way it stops waiting is a terminal status, a non-network error, or repeated network failures.
+ *
+ * Fast trading asked for with the run is authorized in the same session: the session key authorization is signed
+ * for the nonce the wallet is expected to have once it is ready to trade and handed back in `Ready`, unsent, if
+ * that nonce did come next. A failure to prepare it leaves the run as it would be without fast trading; the one
+ * thing it adds is a signature to a run that had nothing else to sign.
  */
 @Suppress("LongParameterList")
 class RunPolymarketOnboardingInteractor(
@@ -64,13 +70,19 @@ class RunPolymarketOnboardingInteractor(
     private val syncBalanceAllowance: SyncBalanceAllowanceUseCase,
     private val polymarketOnboardedStore: PolymarketOnboardedStore,
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
+    private val fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
 
-    operator fun invoke(userWalletId: UserWalletId): Flow<PolymarketOnboardingProgress> = flow {
+    operator fun invoke(
+        userWalletId: UserWalletId,
+        isFastTradingRequested: Boolean = false,
+    ): Flow<PolymarketOnboardingProgress> = flow {
         emit(PolymarketOnboardingProgress.AwaitingSignature)
         val credentials = getApiCredentials(userWalletId)
         val wasOnboarded = polymarketOnboardedStore.isOnboardedSync(userWalletId)
+        // The key's address goes into the signed call, so the key exists before the session opens.
+        val fastTradingDevice = if (isFastTradingRequested) fastTradingSigning.device(userWalletId) else null
         val session = signingSession
             .run(userWalletId) { ownerAddress ->
                 prepareInSession(
@@ -78,12 +90,14 @@ class RunPolymarketOnboardingInteractor(
                     ownerAddress = ownerAddress,
                     credentials = credentials,
                     isFreshAccountLikely = credentials == null && !wasOnboarded,
+                    fastTradingDevice = fastTradingDevice,
                 )
             }
             .mapLeft { it.toOnboardingError() }
         val outcome = step { session.flatMap { signed -> signed.value.map { it.toOutcome(signed.signatures) } } }
             ?: return@flow
-        continueAfterSession(outcome = outcome, wasOnboarded = wasOnboarded)
+        fastTradingSigning.handingOver(downstream = this, isFastTradingRequested, outcome.fastTrading)
+            .continueAfterSession(outcome = outcome, wasOnboarded = wasOnboarded)
     }.onEach { progress -> logProgress(progress) }
         .catch { throwable ->
             TangemLogger.e("Onboarding run failed", throwable)
@@ -103,12 +117,14 @@ class RunPolymarketOnboardingInteractor(
         ownerAddress: String,
         credentials: PolymarketApiCredentials?,
         isFreshAccountLikely: Boolean,
+        fastTradingDevice: PolymarketOnboardingAuthorizationSigning.Device?,
     ): PolymarketSignRequest<Either<PolymarketOnboardingError, Prepared>> {
         val prepared = prepare(
             userWalletId = userWalletId,
             ownerAddress = ownerAddress,
             credentials = credentials,
             isFreshAccountLikely = isFreshAccountLikely,
+            fastTradingDevice = fastTradingDevice,
         )
         val payloads = (prepared.getOrNull() as? Prepared.ToSign)?.payloads.orEmpty()
         return PolymarketSignRequest(value = prepared, payloads = payloads)
@@ -119,6 +135,7 @@ class RunPolymarketOnboardingInteractor(
         ownerAddress: String,
         credentials: PolymarketApiCredentials?,
         isFreshAccountLikely: Boolean,
+        fastTradingDevice: PolymarketOnboardingAuthorizationSigning.Device?,
     ): Either<PolymarketOnboardingError, Prepared> = either {
         val addresses = deriveAddresses.fromOwner(userWalletId, ownerAddress).bind()
         val (entry, nonce) = withTimeoutOrNull(NETWORK_IN_SESSION_TIMEOUT_MILLIS) {
@@ -127,7 +144,8 @@ class RunPolymarketOnboardingInteractor(
             .let { it ?: PolymarketOnboardingError.Network.left() }
             .bind()
 
-        if (credentials != null && !entry.owesApprovals()) {
+        val fastTrading = fastTradingDevice?.draft(addresses, entry, approvalsNonce = nonce)
+        if (credentials != null && !entry.owesApprovals() && fastTrading == null) {
             return@either Prepared.NothingToSign(addresses = addresses, entry = entry, credentials = credentials)
         }
 
@@ -148,6 +166,7 @@ class RunPolymarketOnboardingInteractor(
             credentials = credentials,
             clobAuth = clobAuth,
             approvals = approvals,
+            fastTrading = fastTrading,
         )
     }
 
@@ -171,6 +190,7 @@ class RunPolymarketOnboardingInteractor(
                         PolymarketSignedOnboarding.SignedApprovals(batch, ordered.next())
                     },
                 ),
+                fastTrading = fastTrading?.signed(addresses, ordered.next()),
             )
         }
     }
@@ -374,12 +394,14 @@ class RunPolymarketOnboardingInteractor(
             val credentials: PolymarketApiCredentials?,
             val clobAuth: PolymarketClobAuthData?,
             val approvals: PolymarketApprovalsPayload?,
+            val fastTrading: PolymarketOnboardingAuthorizationSigning.Draft?,
         ) : Prepared {
 
             val payloads: List<PolymarketTypedPayload>
                 get() = listOfNotNull(
                     clobAuth?.let(PolymarketTypedPayload::ClobAuth),
                     approvals?.let(PolymarketTypedPayload::RelayedBatch),
+                    fastTrading?.payload?.let(PolymarketTypedPayload::RelayedBatch),
                 )
         }
     }
@@ -387,6 +409,9 @@ class RunPolymarketOnboardingInteractor(
     private sealed interface SessionOutcome {
 
         val entry: PolymarketWalletStatus
+
+        val fastTrading: PolymarketOnboardingAuthorizationSigning.SignedAuthorization?
+            get() = null
 
         data class NothingToSign(
             val addresses: PolymarketAddresses,
@@ -399,6 +424,7 @@ class RunPolymarketOnboardingInteractor(
             override val entry: PolymarketWalletStatus,
             val credentials: PolymarketApiCredentials?,
             val signed: PolymarketSignedOnboarding,
+            override val fastTrading: PolymarketOnboardingAuthorizationSigning.SignedAuthorization?,
         ) : SessionOutcome
     }
 

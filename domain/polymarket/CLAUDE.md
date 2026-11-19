@@ -43,6 +43,11 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - `PolymarketWalletStatus.UNKNOWN` = keep polling. The run has no deadline and resumes from the reported status.
 - Credentials: derive first, create only on "no key yet".
 - `PolymarketOnboardedStore` follows backend reads: `READY_TO_TRADE` records, `NOT_CREATED` clears, others keep.
+- Fast trading asked for with a run is authorized in its one tap: the session key authorization is signed on `n+1`
+  behind the approvals (1140 s — the BFF caps a deadline at 20 min by its own clock, the device sets it by its own)
+  or on the wallet's nonce when none are owed (600 s), and not at all while approvals are in flight. `Ready` hands
+  it over unsent, and only when the wallet nonce read back is the one it was signed for and it is still in time:
+  approvals that were never relayed leave `n+1` unusable. Preparing it never fails the run.
 
 ## Orders
 
