@@ -123,9 +123,10 @@ internal class SpeiBankWithdrawCompletionTest {
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         val heldWhileRequested = mutableListOf<BankOfframpQuote?>()
+        val newerQuote = quote(quoteId = "quote-2", sourceAmount = BigDecimal("606.57"))
         coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } coAnswers {
             heldWhileRequested.add(completion.quote.value)
-            quote(quoteId = "quote-2").right()
+            newerQuote.right()
         }
 
         // Act
@@ -133,7 +134,7 @@ internal class SpeiBankWithdrawCompletionTest {
 
         // Assert
         assertThat(heldWhileRequested).containsExactly(null)
-        assertThat(completion.quote.value).isEqualTo(quote(quoteId = "quote-2"))
+        assertThat(completion.quote.value).isEqualTo(newerQuote)
     }
 
     @Test
@@ -155,16 +156,11 @@ internal class SpeiBankWithdrawCompletionTest {
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
 
-    @ParameterizedTest
-    @MethodSource("provideMismatchModels")
-    fun `GIVEN transfer or quote off the confirmed amount WHEN complete THEN general failure and nothing sent`(
-        model: MismatchModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN transfer off the quoted amount WHEN complete THEN general failure and nothing sent`() = runTest {
         // Arrange
-        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
-            quote(sourceAmount = model.quoteSourceAmount).right()
         coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = model.transferSourceAmount).right()
+            transfer(sourceAmount = BigDecimal("505.50")).right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -180,12 +176,24 @@ internal class SpeiBankWithdrawCompletionTest {
         ).inOrder()
     }
 
-    private fun provideMismatchModels() = listOf(
-        MismatchModel(quoteSourceAmount = BigDecimal("505.56"), transferSourceAmount = BigDecimal("505.50")),
-        MismatchModel(quoteSourceAmount = BigDecimal("505.50"), transferSourceAmount = BigDecimal("505.50")),
-    )
+    @Test
+    fun `GIVEN quote off the requested amount WHEN prepare THEN quote failure and no quote held`() = runTest {
+        // Arrange
+        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
+            quote(sourceAmount = BigDecimal("505.50")).right()
+        val completion = createCompletion()
 
-    data class MismatchModel(val quoteSourceAmount: BigDecimal, val transferSourceAmount: BigDecimal)
+        // Act
+        completion.prepare(draft, states::add)
+
+        // Assert
+        assertThat(completion.quote.value).isNull()
+        assertThat(states).containsExactly(
+            CompletionState.Idle,
+            CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true),
+        ).inOrder()
+        coVerify(exactly = 0) { bankOfframpOrderRepository.createTransfer(any(), any()) }
+    }
 
     @Test
     fun `GIVEN no quote held WHEN complete THEN a quote is requested and nothing is sent`() = runTest {

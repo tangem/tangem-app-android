@@ -22,6 +22,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.model.isRailLocked
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.utils.annotations.RemoveWithToggle
@@ -44,10 +45,7 @@ internal class TangemPayBankWithdrawAmountUMFactory(
         is BankWithdrawSourceAccount.Money -> false
     }
 
-    private val isNetworkFeeCharged = when (sourceAccount) {
-        is BankWithdrawSourceAccount.Payment -> false
-        is BankWithdrawSourceAccount.Money -> true
-    }
+    private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
 
     fun create(
         draft: BankWithdrawDraft,
