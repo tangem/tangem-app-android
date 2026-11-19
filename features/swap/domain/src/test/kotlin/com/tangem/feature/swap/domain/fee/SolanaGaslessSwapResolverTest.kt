@@ -11,7 +11,11 @@ import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.extensions.Result
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.account.status.usecase.GetFeePaidCryptoCurrencyStatusSyncUseCase
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.quote.QuoteStatus
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.SolanaGaslessTransactionRepository
 import com.tangem.domain.transaction.error.SolanaGaslessError
@@ -22,6 +26,7 @@ import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.SwapDataModel
+import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -55,6 +60,7 @@ internal class SolanaGaslessSwapResolverTest {
     private val swapFeatureToggles: SwapFeatureToggles = mockk()
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository = mockk()
     private val getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase = mockk()
+    private val quotesRepository: QuotesRepository = mockk()
 
     private val liFi = buildSwapProvider(providerId = "li-fi")
     private val jupiter = buildSwapProvider(providerId = "jupiter")
@@ -71,8 +77,10 @@ internal class SolanaGaslessSwapResolverTest {
             swapFeatureToggles,
             solanaGaslessTransactionRepository,
             getFeePaidCryptoCurrencyStatusSyncUseCase,
+            quotesRepository,
         )
         every { swapFeatureToggles.isSolanaGaslessEnabled } returns true
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ONE))
         every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns false
         coEvery {
             solanaGaslessTransactionRepository.simulate(
@@ -90,7 +98,7 @@ internal class SolanaGaslessSwapResolverTest {
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -104,7 +112,7 @@ internal class SolanaGaslessSwapResolverTest {
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -117,7 +125,7 @@ internal class SolanaGaslessSwapResolverTest {
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -130,7 +138,7 @@ internal class SolanaGaslessSwapResolverTest {
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_TOO_BIG))
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -144,7 +152,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns SolanaGaslessError.Unauthorized.left()
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -158,10 +166,10 @@ internal class SolanaGaslessSwapResolverTest {
                 .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
             val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
             coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
-            sut.resolveSponsorship(from, jupiter, swapData)
+            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData)
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Assert
             assertThat(actual).isEqualTo(sponsorship(from))
@@ -186,10 +194,10 @@ internal class SolanaGaslessSwapResolverTest {
             val swapData = buildDexSwapData(message = providerMessage(size = SIZE_TOO_BIG))
             mockkObject(SolanaTransactionHelper)
             try {
-                sut.resolveSponsorship(from, jupiter, swapData)
+                sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
                 // Act
-                val actual = sut.resolveSponsorship(from, jupiter, swapData)
+                val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
                 // Assert
                 assertThat(actual).isNull()
@@ -210,10 +218,10 @@ internal class SolanaGaslessSwapResolverTest {
                 SolanaGaslessError.Unauthorized.left(),
                 "FeePayer".right(),
             )
-            sut.resolveSponsorship(from, jupiter, swapData)
+            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData)
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Assert
             assertThat(actual).isEqualTo(sponsorship(from))
@@ -230,7 +238,7 @@ internal class SolanaGaslessSwapResolverTest {
             )
 
             // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData)
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Assert
             assertThat(actual).isNull()
@@ -244,7 +252,7 @@ internal class SolanaGaslessSwapResolverTest {
         val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
 
         // Act
-        val actual = sut.resolveSponsorship(from, liFi, swapData)
+        val actual = sut.resolveSponsorship(from, liFi, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -260,7 +268,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isEqualTo(sponsorship(from))
@@ -279,7 +287,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isEqualTo(sponsorship(from, isRentSponsored = isRentEnabled))
@@ -302,11 +310,11 @@ internal class SolanaGaslessSwapResolverTest {
                 .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
             val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
             coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
-            sut.resolveSponsorship(from, jupiter, swapData)
+            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
             every { swapFeatureToggles.isSolanaGaslessRentEnabled } returns true
 
             // Act
-            val actual = sut.resolveSponsorship(from, jupiter, swapData)
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
             // Assert
             assertThat(actual).isEqualTo(sponsorship(from, isRentSponsored = true))
@@ -336,7 +344,7 @@ internal class SolanaGaslessSwapResolverTest {
         } returns Result.Success(SolanaGaslessSimulation.Failed(error = "InsufficientFundsForRent", logs = emptyList()))
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -360,7 +368,7 @@ internal class SolanaGaslessSwapResolverTest {
         } returns simulation
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isEqualTo(sponsorship(from))
@@ -378,7 +386,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isEqualTo(if (model.isOffered) sponsorship(from) else null)
@@ -393,7 +401,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
 
         // Act
-        val actual = sut.resolveSponsorship(from, jupiter, swapData)
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -407,7 +415,7 @@ internal class SolanaGaslessSwapResolverTest {
         coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
 
         // Act
-        val actual = sut.resolveSponsorship(from, changeNow, swapData = null)
+        val actual = sut.resolveSponsorship(from, changeNow, swapData = null, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isEqualTo(feeOnlySponsorship(from))
@@ -423,7 +431,51 @@ internal class SolanaGaslessSwapResolverTest {
         val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
 
         // Act
-        val actual = sut.resolveSponsorship(from, changeNow, swapData = null)
+        val actual = sut.resolveSponsorship(from, changeNow, swapData = null, fromAmount = AMOUNT_AT_MIN)
+
+        // Assert
+        assertThat(actual).isNull()
+        coVerify(exactly = 0) { solanaGaslessTransactionRepository.getFeePayer() }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMinAmountModels")
+    fun `GIVEN amount worth in USD WHEN resolveSponsorship THEN sponsored only from the minimum`(
+        model: MinAmountModel,
+    ) = runTest {
+        // Arrange
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(model.fiatRateUSD))
+        coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
+        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+            .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
+        val swapData = buildDexSwapData(
+            message = providerMessage(size = SIZE_FITS),
+        ).takeIf { model.provider == jupiter }
+
+        // Act
+        val actual = sut.resolveSponsorship(from, model.provider, swapData, fromAmount = model.fromAmount)
+
+        // Assert
+        val expected = when {
+            !model.isSponsored -> null
+            model.provider == changeNow -> feeOnlySponsorship(from)
+            else -> sponsorship(from)
+        }
+        assertThat(actual).isEqualTo(expected)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideMissingUsdQuotes")
+    fun `GIVEN no USD rate WHEN resolveSponsorship THEN returns null and getFeePayer is not called`(
+        quotes: Set<QuoteStatus>?,
+    ) = runTest {
+        // Arrange
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns quotes
+        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+        val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
+
+        // Act
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
 
         // Assert
         assertThat(actual).isNull()
@@ -431,7 +483,44 @@ internal class SolanaGaslessSwapResolverTest {
     }
 
     @Test
-    fun `GIVEN deposit transfer simulates WHEN resolveTransferSponsorship THEN returns fee-only sponsorship`() = runTest {
+    fun `GIVEN quote sponsored at the minimum WHEN rate drops before send THEN same quote stays sponsored`() =
+        runTest {
+            // Arrange
+            coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
+            val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+                .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
+            val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
+            sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
+            coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal("0.5")))
+
+            // Act
+            val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
+
+            // Assert
+            assertThat(actual).isEqualTo(sponsorship(from))
+        }
+
+    @Test
+    fun `GIVEN no USD rate at first ask WHEN rate arrives for the same quote THEN sponsored`() = runTest {
+        // Arrange
+        coEvery { solanaGaslessTransactionRepository.getFeePayer() } returns "FeePayer".right()
+        val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
+            .copy(userWallet = mockk<UserWallet.Hot>(relaxed = true))
+        val swapData = buildDexSwapData(message = providerMessage(size = SIZE_FITS))
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns null
+        sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
+        coEvery { quotesRepository.getMultiQuoteSyncOrNull(any()) } returns setOf(usdQuote(BigDecimal.ONE))
+
+        // Act
+        val actual = sut.resolveSponsorship(from, jupiter, swapData, fromAmount = AMOUNT_AT_MIN)
+
+        // Assert
+        assertThat(actual).isEqualTo(sponsorship(from))
+    }
+
+    @Test
+    fun `GIVEN deposit transfer simulates WHEN resolveTransferSponsorship THEN returns fee-only sponsorship`() =
+        runTest {
         // Arrange
         val from = buildSwapCurrencyStatus(networkRawId = solanaNetwork, isCoin = false)
         val userWalletId = from.userWalletId
@@ -561,6 +650,43 @@ internal class SolanaGaslessSwapResolverTest {
         swapFeatureToggles = swapFeatureToggles,
         solanaGaslessTransactionRepository = solanaGaslessTransactionRepository,
         getFeePaidCryptoCurrencyStatusSyncUseCase = getFeePaidCryptoCurrencyStatusSyncUseCase,
+        quotesRepository = quotesRepository,
+    )
+
+    private fun usdQuote(fiatRateUSD: BigDecimal) = QuoteStatus(
+        rawCurrencyId = CryptoCurrency.RawID("0"),
+        value = QuoteStatus.Data(
+            source = StatusSource.ACTUAL,
+            fiatRate = BigDecimal.ONE,
+            fiatRateUSD = fiatRateUSD,
+            priceChange = BigDecimal.ZERO,
+        ),
+    )
+
+    private fun provideMinAmountModels() = listOf(
+        MinAmountModel(provider = jupiter, fromAmount = BigDecimal("9.99"), isSponsored = false),
+        MinAmountModel(provider = jupiter, fromAmount = BigDecimal("10"), isSponsored = true),
+        MinAmountModel(
+            provider = jupiter,
+            fromAmount = BigDecimal("1"),
+            fiatRateUSD = BigDecimal("12"),
+            isSponsored = true,
+        ),
+        MinAmountModel(provider = changeNow, fromAmount = BigDecimal("9.99"), isSponsored = false),
+        MinAmountModel(provider = changeNow, fromAmount = BigDecimal("10"), isSponsored = true),
+    )
+
+    private fun provideMissingUsdQuotes() = listOf(
+        null,
+        emptySet(),
+        setOf(QuoteStatus(rawCurrencyId = CryptoCurrency.RawID("0"))),
+    )
+
+    data class MinAmountModel(
+        val provider: SwapProvider,
+        val fromAmount: BigDecimal,
+        val isSponsored: Boolean,
+        val fiatRateUSD: BigDecimal = BigDecimal.ONE,
     )
 
     private fun provideTestModels() = listOf(
@@ -675,6 +801,7 @@ internal class SolanaGaslessSwapResolverTest {
         const val SIZE_FITS = 931 // exactly SolanaTransactionHelper.MAX_GASLESS_MESSAGE_SIZE — boundary case
         const val SIZE_TOO_BIG = 932
         const val PUBLIC_KEY_LENGTH = 32
+        val AMOUNT_AT_MIN: BigDecimal = BigDecimal.TEN
 
         // The card signs up to 930 bytes and the fee payer rewrite adds a 32-byte key
         const val COLD_SIZE_FITS = 898
