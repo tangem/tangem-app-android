@@ -216,6 +216,48 @@ internal class PolymarketFeedControllerTest {
         assertThat(quoteUpdates.subscriptionCount.value).isEqualTo(1)
     }
 
+    @Test
+    fun `GIVEN a live window on screen WHEN it ends THEN the loaded page is asked again two seconds later`() = runTest {
+        // Arrange
+        showWindow(index = 1)
+        val feed = feeds.single()
+        advanceTimeBy(cryptoWindowStart(index = 2) - duringCryptoWindow(index = 1) + 1_999)
+        runCurrent()
+        val askedBeforeTheMoment = feed.actions.toList()
+
+        // Act
+        advanceTimeBy(1)
+        runCurrent()
+
+        // Assert
+        val asked = feed.actions.last() as BatchAction.UpdateBatches<*, *>
+        assertThat(askedBeforeTheMoment.filterIsInstance<BatchAction.UpdateBatches<*, *>>()).isEmpty()
+        assertThat(asked.keys).containsExactly(0)
+        assertThat(asked.isAsync).isTrue()
+    }
+
+    @Test
+    fun `GIVEN no crypto clock WHEN a window on screen ends THEN the feed is not asked again`() = runTest {
+        // Arrange
+        val controller = controller(
+            shouldCache = false,
+            converter = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = false),
+        )
+        controller.select(games)
+        controller.resume()
+        runCurrent()
+        feeds.single().load(createCryptoEvent(index = 0))
+        controller.setVisibleEvents(setOf("w0"))
+        runCurrent()
+
+        // Act
+        advanceTimeBy(cryptoWindowStart(index = 1) + 60_000)
+        runCurrent()
+
+        // Assert
+        assertThat(feeds.single().actions.filterIsInstance<BatchAction.UpdateBatches<*, *>>()).isEmpty()
+    }
+
     /** A controller a minute into window `w1`, resumed, with window `w<index>` loaded and on screen. */
     private fun TestScope.showWindow(index: Int): PolymarketFeedController {
         every { quotesRepository.observeLiveQuotes(any()) } returns quoteUpdates
