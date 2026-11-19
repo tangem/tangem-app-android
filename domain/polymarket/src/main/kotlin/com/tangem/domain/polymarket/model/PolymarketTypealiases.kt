@@ -14,8 +14,11 @@ typealias PolymarketEventsBatchFlow = BatchFlow<Int, PolymarketEventsBatch, Poly
 
 typealias PolymarketEventsBatchListState = BatchListState<Int, PolymarketEventsBatch>
 
-typealias PolymarketSearchBatchingContext = BatchingContext<Int, PolymarketSearchConfig, Nothing>
+typealias PolymarketSearchBatchingContext =
+    BatchingContext<Int, PolymarketSearchConfig, PolymarketSearchUpdateRequest>
 
-typealias PolymarketSearchBatchFlow = BatchFlow<Int, List<PolymarketEvent>, Nothing>
+typealias PolymarketSearchBatchAction = BatchAction<Int, PolymarketSearchConfig, PolymarketSearchUpdateRequest>
+
+typealias PolymarketSearchBatchFlow = BatchFlow<Int, List<PolymarketEvent>, PolymarketSearchUpdateRequest>
 
 typealias PolymarketSearchBatchListState = BatchListState<Int, List<PolymarketEvent>>
