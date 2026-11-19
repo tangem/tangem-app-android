@@ -26,6 +26,8 @@ data class TokenMarketInfo(
         val isExchangeable: Boolean,
         val contractAddress: String?,
         val decimalCount: Int?,
+        val isFeatured: Boolean = false,
+        val isPopular: Boolean = false,
     )
 
     data class Insights(
