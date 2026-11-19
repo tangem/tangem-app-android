@@ -18,21 +18,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.resolveReference
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardIcon
+import com.tangem.features.polymarket.impl.common.ui.PolymarketLiveBadge
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
 
 /** Item_versus content; the event card supplies its 16dp outer padding. */
@@ -90,13 +85,7 @@ private fun MatchStatus(state: PolymarketSportsUM, modifier: Modifier = Modifier
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (state.isLive) {
-            TangemBadge(
-                text = resourceReference(R.string.prediction_event_live),
-                variant = TangemBadge.Variant.Solid,
-                status = TangemBadge.Status.Success,
-                size = TangemBadge.Size.X4,
-                iconStart = TangemIconUM.Icon(Icons.ic_dot_12_filled),
-            )
+            PolymarketLiveBadge()
         }
         state.period?.let { period ->
             Text(
