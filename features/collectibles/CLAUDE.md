@@ -127,19 +127,23 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
 `common/routing/.../entity/CollectiblesStartRoute.kt`). `DefaultCollectiblesEntryComponent` maps it to the
 stack's `initialConfiguration` in one `when`; there is no gate and no loader route.
 
-**The wallet and the start screen are settled outside, in the feed.** `CollectiblesBlockModel`
-(`features/feed/impl`, hosted by `CollectiblesBlockComponent` as `child(key = CollectiblesBlockComponent.KEY)`
-inside `FeedTopBlocksComponent`) takes every unlocked multi-currency wallet on a tap: one → picked silently,
-several → the `PortfolioSelectorComponent` sheet in the block's own slot, none → nothing happens. Then
-`SingleAccountListSupplier` decides the start screen: an `Account.Collectibles` in the wallet's list means
-`Main`, its absence — or an unreadable list — means `Onboarding`. `DefaultSingleAccountListProducer`
-(`data/account`) adds that account once the collectibles account exists and the toggle is on.
+**The wallet and the start screen are decided by `GetCollectiblesEntryUseCase` (`domain/collectibles`) and
+shown by the feed.** The use case takes every unlocked multi-currency wallet and drops those whose account waits
+for the address sync (`MissedDerivation`): none left → `None`, one eligible wallet → `Open`, several →
+`ChooseWallet`; a preferred wallet that can be entered is opened without a choice. `Open` starts on onboarding
+when the account is `NotOnboarded`, on main otherwise. `CollectiblesBlockModel` (`features/feed/impl`, hosted by
+`CollectiblesBlockComponent` inside `FeedTopBlocksComponent`) runs it on a tap and shows the
+`PortfolioSelectorComponent` sheet in the block's own slot for `ChooseWallet`, then runs it again with the
+picked wallet. The region is not checked here — onboarding and main do it.
 
 Why there and not here: `AppRoute.Collectibles` is a full-screen entry of the root stack, and `Children`
 draws only the active child, so a modal sheet raised inside this feature scrims an empty screen.
 
-Reached from two places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
-via `CollectiblesBlockModel.isVisible`) and the wallet screen's account row, whose click goes through
+Reached from three places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
+via `CollectiblesBlockModel.isVisible`); the `tangem://collectibles[?user_wallet_id=…]` deeplink
+(`impl/deeplink/CollectiblesDeepLinkHandler`, enabled by the same toggle), which pops to the wallet screen, runs the same use
+case and pushes the route — for `ChooseWallet` it first asks `WalletPickerRequester`
+(`features/common-features`), whose sheet the root component hosts over any screen; and the wallet screen's account row, whose click goes through
 `DefaultWalletRouter.openCollectibles` with `startRoute = Main`. The row is one of the wallet's account rows
 (`TokensListItemUM2.Collectibles` in `features/wallet`), placed by the account order the user sets in the wallet
 settings; a new collectibles record is stored first, right below the app-only Tangem Pay and Predictions blocks.

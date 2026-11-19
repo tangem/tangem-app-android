@@ -36,6 +36,7 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.models.wallet.isImported
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.onboarding.repository.OnboardingRepository
+import com.tangem.features.commonfeatures.api.portfolioselector.WalletPickerComponent
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
 import com.tangem.features.wallet.WalletLinkComponent
@@ -92,6 +93,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val scanFailsComponentFactory: ScanFailsComponent.Factory,
     private val scanFailsRequesterProxy: ScanFailsRequesterProxy,
     private val walletLinkComponentFactory: WalletLinkComponent.Factory,
+    private val walletPickerComponentFactory: WalletPickerComponent.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val backupServiceProvider: BackupServiceProvider,
@@ -128,6 +130,10 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     /** Created eagerly: it serves link requests from any feature, including before the first frame is drawn */
     private val walletLinkComponent: WalletLinkComponent =
         walletLinkComponentFactory.create(child("walletLinkComponent"), Unit)
+
+    /** Created eagerly: it serves pick requests from deeplinks, which can arrive before the first frame is drawn */
+    private val walletPickerComponent: WalletPickerComponent =
+        walletPickerComponentFactory.create(child("walletPickerComponent"), Unit)
 
     private val navigation = navigationProvider.getOrCreateTyped<AppRoute>()
 
@@ -228,6 +234,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             wcContent = { wcRoutingComponent.Content(it) },
             promoContent = { campaignsComponent.Content(it) },
             walletLinkContent = { walletLinkComponent.Content(it) },
+            walletPickerContent = { walletPickerComponent.Content(it) },
             hotAccessCodeContent = { hotAccessCodeRequestComponent.Content(it) },
             startupGateContent = { appStartupGateComponent.Content(it) },
             scanFailsContent = { scanFailsComponent.Content(it) },
