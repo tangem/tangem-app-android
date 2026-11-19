@@ -60,12 +60,7 @@ internal data class PolymarketEventUM(
     val cryptoWindow: PolymarketCryptoWindowUM? = null,
 )
 
-/**
- * What a crypto Up/Down event shows in place of the market rows: the event is drawn as a card of its own.
- *
- * @property priceToBeat absent until the backend has fixed the price the window starts from
- * @property countdown time to the end of a live window or to the start of an upcoming one, `null` once it is over
- */
+/** @property countdown to the end of a live window or to the start of an upcoming one, `null` once it is over */
 @Immutable
 internal data class PolymarketCryptoWindowUM(
     val priceToBeat: TextReference?,

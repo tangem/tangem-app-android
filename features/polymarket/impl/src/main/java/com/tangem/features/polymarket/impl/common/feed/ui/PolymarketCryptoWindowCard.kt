@@ -39,7 +39,6 @@ internal fun PolymarketCryptoWindowCard(
         iconUrl = state.iconUrl,
         onClick = state.onClick,
         titleMetaSpacing = 0.dp,
-        // The time range that tells one window from the next closes the title, so the title is never cut.
         titleMaxLines = Int.MAX_VALUE,
         meta = window.priceToBeat?.let { priceToBeat ->
             { TangemRowText(text = priceToBeat, role = TangemRowTextRole.Title) }
