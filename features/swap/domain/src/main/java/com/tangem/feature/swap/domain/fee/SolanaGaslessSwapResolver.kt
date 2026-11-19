@@ -13,8 +13,10 @@ import com.tangem.blockchain.extensions.Result
 import com.tangem.domain.account.status.usecase.GetFeePaidCryptoCurrencyStatusSyncUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.quote.QuoteStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.SolanaGaslessTransactionRepository
 import com.tangem.domain.transaction.error.SolanaGaslessError
@@ -29,6 +31,7 @@ import com.tangem.lib.crypto.BlockchainUtils.isSolana
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.math.BigDecimal
 import java.util.Base64
 import javax.inject.Inject
 
@@ -37,12 +40,14 @@ import javax.inject.Inject
  * Calling the fee-payer route doubles as the availability check: it fails while the service has Solana switched off
  * or rejects the api key. The sponsored tx is then simulated, because the backend rejects a tx it cannot carry only
  * after the user has signed. Rent for a new token account comes from the user unless the sponsor is allowed to pay it
- * (`isSolanaGaslessRentEnabled`); the simulation catches what the user cannot fund.
+ * (`isSolanaGaslessRentEnabled`); the simulation catches what the user cannot fund. A swap worth less than
+ * [MIN_SPONSORED_AMOUNT_USD] is never sponsored.
  */
 internal class SolanaGaslessSwapResolver @Inject constructor(
     private val swapFeatureToggles: SwapFeatureToggles,
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
     private val getFeePaidCryptoCurrencyStatusSyncUseCase: GetFeePaidCryptoCurrencyStatusSyncUseCase,
+    private val quotesRepository: QuotesRepository,
 ) {
 
     private val resolutionMutex = Mutex()
@@ -65,6 +70,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
         provider: SwapProvider,
         swapData: SwapDataModel?,
+        fromAmount: BigDecimal,
     ): GaslessProtocolData.Solana? {
         if (!isSponsorable(fromSwapCurrencyStatus.currency) || provider.providerId in UNSUPPORTED_PROVIDER_IDS) {
             return null
@@ -72,6 +78,7 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         // A CEX quote has no deposit address yet, so there is nothing to simulate: the sponsor is offered on its
         // availability alone and resolveTransferSponsorship simulates the real transfer at send
         if (provider.type == ExchangeProviderType.CEX) {
+            if (reachesMinSponsoredAmount(fromSwapCurrencyStatus.currency, fromAmount) != true) return null
             return getFeePayerOrNull()?.let { feeOnly(it, fromSwapCurrencyStatus) }
         }
         val dexTransaction = swapData?.transaction as? ExpressTransactionModel.DEX ?: return null
@@ -88,9 +95,13 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
                 txData = txData,
                 isRentSponsored = isRentSponsored,
             )
+            // Cached per quote, so a rate move after the sponsored fee was picked does not refuse it at send
             lastResolution?.takeIf { it.key == key }?.let { return@withLock it.sponsorship }
 
-            if (!fitsFeePayer(txData, fromSwapCurrencyStatus.userWallet)) {
+            // Not cached without a USD rate: the next ask for the quote may find one
+            val isMinAmountReached = reachesMinSponsoredAmount(fromSwapCurrencyStatus.currency, fromAmount)
+                ?: return@withLock null
+            if (!isMinAmountReached || !fitsFeePayer(txData, fromSwapCurrencyStatus.userWallet)) {
                 lastResolution = Resolution(key = key, sponsorship = null)
                 return@withLock null
             }
@@ -141,6 +152,23 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
     private fun isSponsorable(fromCurrency: CryptoCurrency): Boolean = swapFeatureToggles.isSolanaGaslessEnabled &&
         fromCurrency is CryptoCurrency.Token &&
         isSolana(fromCurrency.network.rawId)
+
+    /** Null without a USD rate, as then the amount cannot be shown to reach the minimum. */
+    private suspend fun reachesMinSponsoredAmount(fromCurrency: CryptoCurrency, fromAmount: BigDecimal): Boolean? {
+        val rawCurrencyId = fromCurrency.id.rawCurrencyId
+        val quote = rawCurrencyId?.let { quotesRepository.getMultiQuoteSyncOrNull(setOf(it)) }
+            ?.firstOrNull()?.value as? QuoteStatus.Data
+        if (quote == null) {
+            TangemLogger.i("Solana gasless swap is not offered, no USD rate for the amount")
+            return null
+        }
+        val amountUsd = quote.fiatRateUSD.multiply(fromAmount)
+        val isReached = amountUsd >= MIN_SPONSORED_AMOUNT_USD
+        if (!isReached) {
+            TangemLogger.i("Solana gasless swap is not offered, amount of $amountUsd USD is below the minimum")
+        }
+        return isReached
+    }
 
     private suspend fun hasCoinForFee(userWalletId: UserWalletId, fromStatus: CryptoCurrencyStatus): Boolean {
         val coinStatus = getFeePaidCryptoCurrencyStatusSyncUseCase(userWalletId, fromStatus).getOrNull()
@@ -200,5 +228,6 @@ internal class SolanaGaslessSwapResolver @Inject constructor(
         const val LI_FI_PROVIDER_ID = "li-fi"
 
         val UNSUPPORTED_PROVIDER_IDS = setOf(LI_FI_PROVIDER_ID)
+        val MIN_SPONSORED_AMOUNT_USD: BigDecimal = BigDecimal.TEN
     }
 }
