@@ -143,6 +143,7 @@ internal class SendDestinationModel @Inject constructor(
     init {
         syncAddressBooks()
         subscribeOnQRScannerResult()
+        resumePendingValidation()
         initialState()
         resetContactOnEdit()
         contactSelectionListener.resultFlow
@@ -231,7 +232,14 @@ internal class SendDestinationModel @Inject constructor(
         if (destinationUM is DestinationUM.Content && destinationUM.isInitialized) {
             validationJobHolder.cancel()
             _uiState.value = destinationUM
+            resumePendingValidation()
         }
+    }
+
+    private fun resumePendingValidation() {
+        val content = uiState.value as? DestinationUM.Content ?: return
+        if (!content.isInitialized || !content.isValidating) return
+        validate(address = content.addressTextField.value, memo = content.memoTextField?.value)
     }
 
     override fun onRecipientAddressValueChange(value: String, type: EnterAddressSource) {
