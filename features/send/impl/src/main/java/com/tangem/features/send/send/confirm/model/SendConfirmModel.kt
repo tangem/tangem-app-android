@@ -665,6 +665,7 @@ internal class SendConfirmModel @Inject constructor(
             memo = confirmData.enteredMemo,
             decimals = cryptoCurrency.decimals,
             networkRawId = cryptoCurrency.network.rawId,
+            enteredRecipient = destinationUM?.addressTextField?.value,
         )
 
         modelScope.launch {
