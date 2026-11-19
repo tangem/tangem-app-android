@@ -19,7 +19,7 @@ internal class DefaultPolymarketFeatureTogglesTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN toggles WHEN crypto up down is read THEN it is on only with phase two and fast orders`(
+    fun `GIVEN toggles WHEN crypto up down is read THEN it follows its own toggle alone`(
         model: CryptoUpDownModel,
     ) {
         // Arrange
@@ -68,8 +68,9 @@ internal class DefaultPolymarketFeatureTogglesTest {
 
     private fun provideTestModels() = listOf(
         CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = false),
-        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = false),
+        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
         CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = false, expected = false),
     )
 }

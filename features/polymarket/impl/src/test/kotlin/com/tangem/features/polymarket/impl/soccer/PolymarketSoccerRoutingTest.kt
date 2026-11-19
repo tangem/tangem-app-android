@@ -52,7 +52,7 @@ internal class PolymarketSoccerRoutingTest {
         val context = context()
 
         // Act
-        val component = route.createEventDetailsComponent(context, enabled)
+        val component = route.createEventDetailsComponent(context, enabled, isCryptoUpDownEnabled = false)
         lifecycle.create()
         lifecycle.start()
         lifecycle.resume()
