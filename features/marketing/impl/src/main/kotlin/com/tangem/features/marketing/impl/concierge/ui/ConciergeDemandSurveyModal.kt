@@ -195,6 +195,7 @@ private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Mod
                         isSelected = option.isSelected,
                         onClick = option.onClick,
                     ),
+                    variant = TangemTabItem.Variant.Transparent,
                 )
             }
         }
