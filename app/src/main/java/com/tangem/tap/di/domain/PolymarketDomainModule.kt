@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.PolymarketRedeemRepository
 import com.tangem.domain.polymarket.PolymarketRepository
+import com.tangem.domain.polymarket.PolymarketCryptoPriceRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -60,6 +61,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationStateUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
+import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
@@ -69,6 +71,7 @@ import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUs
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
+import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStateService
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
@@ -95,6 +98,11 @@ internal object PolymarketDomainModule {
     fun provideObservePolymarketLiveQuotesUseCase(
         repository: PolymarketLiveQuotesRepository,
     ): ObservePolymarketLiveQuotesUseCase = ObservePolymarketLiveQuotesUseCase(repository)
+
+    @Provides
+    fun provideObservePolymarketCryptoPricesUseCase(
+        repository: PolymarketCryptoPriceRepository,
+    ): ObservePolymarketCryptoPricesUseCase = ObservePolymarketCryptoPricesUseCase(repository)
 
     @Provides
     @Singleton
@@ -484,7 +492,9 @@ internal object PolymarketDomainModule {
 
     @Provides
     @Singleton
-    fun providePolymarketDepositWalletLock(): PolymarketDepositWalletLock = PolymarketDepositWalletLock()
+    fun providePolymarketDepositWalletLock(
+        pendingAuthorizations: PolymarketPendingAuthorizationStore,
+    ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations = pendingAuthorizations)
 
     @Provides
     @Singleton
@@ -513,6 +523,7 @@ internal object PolymarketDomainModule {
         getApiCredentials: GetPolymarketApiCredentialsUseCase,
         deriveApiCredentials: DeriveApiCredentialsUseCase,
         depositWalletLock: PolymarketDepositWalletLock,
+        pendingAuthorizations: PolymarketPendingAuthorizationStore,
     ): ManagePolymarketSessionKeyInteractor = ManagePolymarketSessionKeyInteractor(
         signBatches = signBatches,
         sessionKeyRepository = sessionKeyRepository,
@@ -524,6 +535,7 @@ internal object PolymarketDomainModule {
         getApiCredentials = getApiCredentials,
         deriveApiCredentials = deriveApiCredentials,
         depositWalletLock = depositWalletLock,
+        pendingAuthorizations = pendingAuthorizations,
     )
 
     @Provides
@@ -563,12 +575,14 @@ internal object PolymarketDomainModule {
         stateService: PolymarketSessionKeyStateService,
         sessionKeyStore: PolymarketSessionKeyStore,
         bannerStore: PolymarketFastTradingBannerStore,
+        pendingAuthorizations: PolymarketPendingAuthorizationStore,
         appCoroutineScope: AppCoroutineScope,
     ): PolymarketSessionKeyOperationRunner = PolymarketSessionKeyOperationRunner(
         manage = manage,
         stateService = stateService,
         sessionKeyStore = sessionKeyStore,
         bannerStore = bannerStore,
+        pendingAuthorizations = pendingAuthorizations,
         appScope = appCoroutineScope,
     )
 

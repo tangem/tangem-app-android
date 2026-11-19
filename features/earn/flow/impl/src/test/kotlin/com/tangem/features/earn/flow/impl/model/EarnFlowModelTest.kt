@@ -34,6 +34,7 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.BlockchainErrorInfo
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.tokens.IsAmountSubtractAvailableUseCase
@@ -41,6 +42,7 @@ import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.flow.api.EarnFlowComponent
 import com.tangem.features.earn.flow.api.EarnFlowProduct
 import com.tangem.features.earn.flow.impl.EarnSessionFactories
@@ -48,6 +50,7 @@ import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnRow
+import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.Deposit
@@ -67,6 +70,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.mock.yield.MockYieldSupply
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -857,6 +861,74 @@ internal class EarnFlowModelTest {
             PositionAmountModel(entered = "0.5", expected = EarnAmount.Exact(BigDecimal("0.5"))),
         )
 
+        @ParameterizedTest
+        @MethodSource("providePositionPercentModels")
+        fun `GIVEN withdrawal without fee yet WHEN percent THEN share of the position is set right away`(
+            model: PercentModel,
+        ) = runTest {
+            // Arrange
+            val flow = createModel(action = Withdraw())
+            advanceUntilIdle()
+
+            // Act
+            flow.onPercentClick(model.percent)
+
+            // Assert
+            assertThat(flow.state.value.enteredAmount).isEqualToIgnoringScale(BigDecimal(model.expected))
+            flow.onDestroy()
+        }
+
+        private fun providePositionPercentModels() = listOf(
+            PercentModel(percent = 25, expected = "0.5025"),
+            PercentModel(percent = 50, expected = "1.005"),
+            PercentModel(percent = 75, expected = "1.5075"),
+            PercentModel(percent = 100, expected = "2.01"),
+        )
+
+        @Test
+        fun `GIVEN position finer than the currency WHEN 100 percent and submit THEN entire position withdrawn`() =
+            runTest {
+                // Arrange
+                coEvery { session.maxAmount(action = any()) } returns BigDecimal("1.0000000000000000001").right()
+                coEvery { session.loadFee(action = any(), amount = any()) } returns GetFeeError.UnknownError.left()
+                val model = createModel(action = Withdraw())
+                advanceUntilIdle()
+
+                // Act
+                model.onPercentClick(100)
+                model.loadFee()
+                model.onFeeResult(testFeeContent("0.00033"))
+                advanceUntilIdle()
+                model.onSubmit()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    session.prepare(action = Withdraw(), amount = EarnAmount.Entire, fee = testFeeSelection("0.00033"))
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN share rounding to zero WHEN 25 percent after 100 percent THEN amount cleared and not submittable`() =
+            runTest {
+                // Arrange
+                coEvery { session.maxAmount(action = any()) } returns BigDecimal("0.000000000000000003").right()
+                val model = createModel(action = Withdraw())
+                advanceUntilIdle()
+                model.onFeeResult(testFeeContent("0.00033"))
+                advanceUntilIdle()
+                model.onPercentClick(100)
+
+                // Act
+                model.onPercentClick(25)
+
+                // Assert
+                assertThat(model.state.value.enteredAmount).isNull()
+                assertThat(model.amount.value?.primary?.isEnabled).isFalse()
+                model.onDestroy()
+            }
+
         @Test
         fun `GIVEN amount from position WHEN fee arrives THEN subtraction use case is not asked`() = runTest {
             // Arrange
@@ -1042,6 +1114,66 @@ internal class EarnFlowModelTest {
             // Assert
             coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate(any()) }
             model.onDestroy()
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeTokenPick {
+
+        @ParameterizedTest
+        @MethodSource("providePicks")
+        fun `GIVEN fee results WHEN selector asks for a quote THEN session gets the fee token the user picked`(
+            model: FeeTokenPickModel,
+        ) = runTest {
+            // Arrange
+            coEvery {
+                session.loadFeeExtended(action = any(), amount = any(), feeCurrency = any())
+            } returns GetFeeError.UnknownError.left()
+            val flow = createModel(action = Withdraw(isGaslessAllowed = true))
+            advanceUntilIdle()
+            model.results.forEach(flow::onFeeResult)
+
+            // Act
+            flow.loadFeeExtended(feeCurrency = model.requested)
+
+            // Assert
+            coVerify(exactly = 1) {
+                session.loadFeeExtended(action = any(), amount = any(), feeCurrency = model.expected)
+            }
+            flow.onDestroy()
+        }
+
+        private fun providePicks() = listOf(
+            FeeTokenPickModel(
+                name = "token picked, then the selector reset to loading",
+                results = listOf(picked(usdcStatus), FeeSelectorUM.Loading),
+                requested = null,
+                expected = usdcStatus,
+            ),
+            FeeTokenPickModel(
+                name = "token picked, then the coin picked",
+                results = listOf(picked(usdcStatus), picked(testStatus()), FeeSelectorUM.Loading),
+                requested = null,
+                expected = null,
+            ),
+            FeeTokenPickModel(
+                name = "token chosen automatically",
+                results = listOf(testFeeContent("1.5", feeCryptoCurrencyStatus = usdcStatus)),
+                requested = null,
+                expected = null,
+            ),
+            FeeTokenPickModel(
+                name = "token the selector asks for",
+                results = listOf(picked(usdcStatus)),
+                requested = usdtStatus,
+                expected = usdtStatus,
+            ),
+        )
+
+        private fun picked(feeCurrency: CryptoCurrencyStatus): FeeSelectorUM.Content {
+            val content = testFeeContent("1.5", feeCryptoCurrencyStatus = feeCurrency)
+            return content.copy(feeExtraInfo = content.feeExtraInfo.copy(isFeeTokenSelectedByUser = true))
         }
     }
 
@@ -1665,6 +1797,52 @@ internal class EarnFlowModelTest {
         }
     }
 
+    @Nested
+    inner class RowInfo {
+
+        private val info = EarnRowInfo.Text(title = stringReference("Current APY"), text = stringReference("It varies"))
+        private val row = EarnRow(
+            label = stringReference("Current APY"),
+            value = EarnValue.Text(stringReference("5.5%")),
+            info = info,
+        )
+
+        @Test
+        fun `GIVEN a confirm row with info WHEN its info pressed THEN rowInfo holds its sheet`() = runTest {
+            // Arrange
+            coEvery { session.prepare(action = any(), amount = any(), fee = any()) } returns
+                TestPlan(rows = listOf(row)).right()
+            val model = createConfirmedModel()
+
+            // Act
+            model.confirm.value?.rows?.single()?.onInfoClick?.invoke()
+
+            // Assert
+            val expected = EarnRowInfoUM.Text(
+                title = stringReference("Current APY"),
+                text = stringReference("It varies"),
+            )
+            assertThat(model.rowInfo.value).isEqualTo(expected)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an open row info WHEN onRowInfoDismiss THEN rowInfo is cleared`() = runTest {
+            // Arrange
+            coEvery { session.prepare(action = any(), amount = any(), fee = any()) } returns
+                TestPlan(rows = listOf(row)).right()
+            val model = createConfirmedModel()
+            model.confirm.value?.rows?.single()?.onInfoClick?.invoke()
+
+            // Act
+            model.onRowInfoDismiss()
+
+            // Assert
+            assertThat(model.rowInfo.value).isNull()
+            model.onDestroy()
+        }
+    }
+
     private suspend fun TestScope.createConfirmedModel(): EarnFlowModel {
         val model = createModel(action = Deposit())
         advanceUntilIdle()
@@ -1675,6 +1853,20 @@ internal class EarnFlowModelTest {
         advanceUntilIdle()
         assertThat(model.state.value.step).isEqualTo(EarnFlowStep.Confirm)
         return model
+    }
+
+    private val usdcStatus = MockYieldSupply.loadedStatus(currency = MockYieldSupply.token(symbol = "USDC"))
+    private val usdtStatus = MockYieldSupply.loadedStatus(
+        currency = MockYieldSupply.token(contractAddress = "0xdac17f958d2ee523a2206206994597c13d831ec7", symbol = "USDT"),
+    )
+
+    data class FeeTokenPickModel(
+        val name: String,
+        val results: List<FeeSelectorUM>,
+        val requested: CryptoCurrencyStatus?,
+        val expected: CryptoCurrencyStatus?,
+    ) {
+        override fun toString(): String = name
     }
 
     private fun TestScope.createModel(

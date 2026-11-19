@@ -18,7 +18,6 @@ import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfi
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
@@ -32,6 +31,7 @@ import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.ui.EarnHowItWorksUM
+import com.tangem.features.earn.api.ui.EarnRowInfoUM
 import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
@@ -56,10 +56,12 @@ import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnRow
+import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.core.getEmittedValues
 import com.tangem.utils.logging.TangemLogger
@@ -82,6 +84,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -839,13 +842,11 @@ internal class EarnInfoModelTest {
         }
 
         @Test
-        fun `GIVEN a row with info WHEN onInfoClick THEN uiMessageSender gets a modal message`() = runTest {
+        fun `GIVEN a row with info WHEN onInfoClick THEN rowInfo holds its sheet`() = runTest {
             // Arrange
-            val info = EarnTextBlock(stringReference("Risk"), stringReference("How risky"))
+            val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
             val row = EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info)
             product.stateFlow.value = product.readyState().copy(details = listOf(row))
-            val sent = slot<ModalMessage>()
-            every { uiMessageSender.send(capture(sent)) } returns Unit
             val model = createModel()
             advanceUntilIdle()
 
@@ -853,8 +854,27 @@ internal class EarnInfoModelTest {
             requireNotNull(requireNotNull(model.uiState.value).details.single().onInfoClick).invoke()
 
             // Assert
-            verify(exactly = 1) { uiMessageSender.send(any()) }
-            assertThat(sent.isCaptured).isTrue()
+            val expected = EarnRowInfoUM.Text(title = stringReference("Risk"), text = stringReference("How risky"))
+            assertThat(model.rowInfo.value).isEqualTo(expected)
+            verify(exactly = 0) { uiMessageSender.send(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an open row info WHEN onRowInfoDismiss THEN rowInfo is cleared`() = runTest {
+            // Arrange
+            val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
+            val row = EarnRow(stringReference("Risk"), EarnValue.Text(stringReference("Low")), info)
+            product.stateFlow.value = product.readyState().copy(details = listOf(row))
+            val model = createModel()
+            advanceUntilIdle()
+            requireNotNull(requireNotNull(model.uiState.value).details.single().onInfoClick).invoke()
+
+            // Act
+            model.onRowInfoDismiss()
+
+            // Assert
+            assertThat(model.rowInfo.value).isNull()
             model.onDestroy()
         }
 
@@ -903,6 +923,25 @@ internal class EarnInfoModelTest {
                 assertThat(product.refreshCalls).containsExactly(productParams)
                 model.onDestroy()
             }
+
+        @Test
+        fun `GIVEN a refresh in flight WHEN the screen closes THEN the refresh still finishes`() = runTest {
+            // Arrange
+            val gate = CompletableDeferred<Unit>()
+            product.refreshGate = gate
+            val model = createModel()
+            advanceUntilIdle()
+            model.pull()
+            runCurrent()
+
+            // Act
+            model.onDestroy()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(product.refreshesFinished).isEqualTo(1)
+        }
 
         @Test
         fun `GIVEN a refresh in flight WHEN pulled again THEN refresh is not called twice`() = runTest {
@@ -1111,6 +1150,7 @@ internal class EarnInfoModelTest {
         uiMessageSender = uiMessageSender,
         urlOpener = urlOpener,
         singleQuoteStatusFetcher = singleQuoteStatusFetcher,
+        appScope = TestAppCoroutineScope(StandardTestDispatcher(testScheduler)),
         blogUrlBuilder = blogUrlBuilder,
     )
 
@@ -1197,6 +1237,8 @@ internal class EarnInfoModelTest {
 
         var refreshGate: CompletableDeferred<Unit>? = null
 
+        var refreshesFinished: Int = 0
+
         fun readyState(): EarnProductState.Ready = stateFlow.value as EarnProductState.Ready
 
         override fun state(params: EarnProduct.Params): Flow<EarnProductState> = customState ?: stateFlow
@@ -1209,6 +1251,7 @@ internal class EarnInfoModelTest {
         override suspend fun refresh(params: EarnProduct.Params): Either<Throwable, Unit> {
             refreshCalls += params
             refreshGate?.await()
+            refreshesFinished++
             return refreshResult
         }
 
