@@ -180,7 +180,11 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
     private fun createCategory(configuration: PolymarketRoute.Category, factoryContext: AppComponentContext) =
         PolymarketCategoryComponent(
             context = factoryContext,
-            params = PolymarketCategoryComponent.Params(configuration.userWalletId, configuration.category),
+            params = PolymarketCategoryComponent.Params(
+                userWalletId = configuration.userWalletId,
+                category = configuration.category,
+                subcategoryId = configuration.subcategoryId,
+            ),
         )
 
     private fun createFastTrading(
