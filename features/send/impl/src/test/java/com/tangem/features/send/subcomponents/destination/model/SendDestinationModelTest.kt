@@ -53,6 +53,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.*
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -703,6 +704,34 @@ internal class SendDestinationModelTest {
             // Assert
             assertThat(content(sut).addressTextField.actualAddress).isEqualTo(VITALIK_ADDRESS)
         }
+
+        @Test
+        fun `GIVEN ENS validation pending WHEN parent state replaces recipient THEN late resolution does not override it`() =
+            runTest {
+                // Arrange
+                val pendingValidation = CompletableDeferred<AddressValidationResult>()
+                coEvery {
+                    validateWalletAddressUseCase(any(), any(), any(), any<List<CryptoCurrencyAddress>>(), any())
+                } coAnswers { pendingValidation.await() }
+                val predefinedValues = PredefinedValues.Content.QrCode(
+                    amount = "1",
+                    address = "vitalik.eth",
+                    memo = null,
+                    source = PredefinedValues.Source.MAIN_SCREEN,
+                )
+                val sut = buildBlockModel(isAddContactAvailable = false, predefinedValues = predefinedValues)
+                runCurrent()
+
+                // Act
+                sut.updateState(contentState(address = EDITED_ADDRESS))
+                pendingValidation.complete(AddressValidation.Success.ValidNamedAddress(VITALIK_ADDRESS).right())
+                advanceUntilIdle()
+
+                // Assert
+                val field = content(sut).addressTextField
+                assertThat(field.value).isEqualTo(EDITED_ADDRESS)
+                assertThat(field.actualAddress).isEqualTo(EDITED_ADDRESS)
+            }
     }
 
     @Nested
@@ -960,3 +989,4 @@ internal class SendDestinationModelTest {
 }
 
 private const val VITALIK_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"
+private const val EDITED_ADDRESS = "0x0211ff638298adcbdc99c177dc2e95ec69948865"

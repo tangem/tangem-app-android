@@ -229,6 +229,7 @@ internal class SendDestinationModel @Inject constructor(
 
     fun updateState(destinationUM: DestinationUM) {
         if (destinationUM is DestinationUM.Content && destinationUM.isInitialized) {
+            validationJobHolder.cancel()
             _uiState.value = destinationUM
         }
     }
