@@ -21,7 +21,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -63,7 +62,7 @@ internal class McpPairModelTest {
     private val mcpRepository: McpRepository = mockk()
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase = mockk(relaxed = true)
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
-    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
+    private val walletLinkGate: McpWalletLinkGate = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val selectorController: PortfolioSelectorController = mockk(relaxUnitFun = true)
@@ -98,7 +97,7 @@ internal class McpPairModelTest {
             portfolioFetcher,
             portfolioFetcherFactory,
             getSelectedWalletSyncUseCase,
-            ensureWalletLinkedUseCase,
+            walletLinkGate,
         )
         every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
@@ -112,7 +111,7 @@ internal class McpPairModelTest {
             McpDeviceVerificationResult(isSuccess = true).right()
         coEvery { mcpRepository.rejectDeviceVerification(any()) } returns Unit.right()
         every { selectedWalletOfTheApp() } returns wallet.right()
-        coEvery { ensureWalletLinkedUseCase(any()) } returns true
+        coEvery { walletLinkGate.ensureLinked(any()) } returns true
     }
 
     @Nested
@@ -303,7 +302,7 @@ internal class McpPairModelTest {
         fun `GIVEN unlinked wallet WHEN connect clicked THEN linking requested and approval waits for it`() = runTest {
             // Arrange
             val linking = CompletableDeferred<Boolean>()
-            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
+            coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -313,7 +312,7 @@ internal class McpPairModelTest {
 
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isTrue()
-            coVerify(exactly = 1) { ensureWalletLinkedUseCase(wallet) }
+            coVerify(exactly = 1) { walletLinkGate.ensureLinked(wallet) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             model.onDestroy()
         }
@@ -322,7 +321,7 @@ internal class McpPairModelTest {
         fun `GIVEN connection awaiting linking WHEN wallet linked THEN original verification approved once`() = runTest {
             // Arrange
             val linking = CompletableDeferred<Boolean>()
-            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
+            coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
             model.agentInfo().connectButton.onClick()
@@ -362,7 +361,7 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN linking dismissed WHEN connect clicked THEN agent retried later and verification retained`() = runTest {
             // Arrange
-            coEvery { ensureWalletLinkedUseCase(wallet) } returnsMany listOf(false, true)
+            coEvery { walletLinkGate.ensureLinked(wallet) } returnsMany listOf(false, true)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -385,7 +384,7 @@ internal class McpPairModelTest {
         fun `GIVEN linking in progress WHEN connect clicked again THEN single linking request`() = runTest {
             // Arrange
             val linking = CompletableDeferred<Boolean>()
-            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
+            coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
             val onConnect = model.agentInfo().connectButton.onClick
@@ -397,7 +396,7 @@ internal class McpPairModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { ensureWalletLinkedUseCase(wallet) }
+            coVerify(exactly = 1) { walletLinkGate.ensureLinked(wallet) }
             model.onDestroy()
         }
 
@@ -418,7 +417,7 @@ internal class McpPairModelTest {
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isFalse()
             assertThat(model.agentInfo().connectButton.isEnabled).isTrue()
-            coVerify(exactly = 1) { ensureWalletLinkedUseCase(otherWallet) }
+            coVerify(exactly = 1) { walletLinkGate.ensureLinked(otherWallet) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             verify(exactly = 0) { analytics.send(ofType<McpAuthorizationAnalyticsEvent.ButtonApprove>()) }
             model.onDestroy()
@@ -430,7 +429,7 @@ internal class McpPairModelTest {
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
             every { selectorController.selectedAccount } returns selections
-            coEvery { ensureWalletLinkedUseCase(otherWallet) } returnsMany listOf(false, true)
+            coEvery { walletLinkGate.ensureLinked(otherWallet) } returnsMany listOf(false, true)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -441,7 +440,7 @@ internal class McpPairModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 2) { ensureWalletLinkedUseCase(otherWallet) }
+            coVerify(exactly = 2) { walletLinkGate.ensureLinked(otherWallet) }
             assertThat(model.agentInfo().connectButton.isLoading).isFalse()
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             model.onDestroy()
@@ -530,7 +529,7 @@ internal class McpPairModelTest {
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
             every { selectorController.selectedAccount } returns selections
-            coEvery { ensureWalletLinkedUseCase(wallet) } coAnswers { linking.await() }
+            coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
             model.agentInfo().connectButton.onClick()
@@ -542,7 +541,7 @@ internal class McpPairModelTest {
 
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isTrue()
-            coVerify(exactly = 0) { ensureWalletLinkedUseCase(otherWallet) }
+            coVerify(exactly = 0) { walletLinkGate.ensureLinked(otherWallet) }
             linking.complete(true)
             advanceUntilIdle()
             coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
@@ -674,7 +673,7 @@ internal class McpPairModelTest {
         mcpRepository = mcpRepository,
         enableAddressesSharingUseCase = enableAddressesSharingUseCase,
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
-        ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
+        walletLinkGate = walletLinkGate,
         messageSender = messageSender,
         analytics = analytics,
         selectorController = selectorController,
