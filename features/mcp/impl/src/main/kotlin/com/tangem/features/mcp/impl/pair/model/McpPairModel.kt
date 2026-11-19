@@ -23,7 +23,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -47,7 +46,7 @@ internal class McpPairModel @Inject constructor(
     private val mcpRepository: McpRepository,
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
-    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
+    private val walletLinkGate: McpWalletLinkGate,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
     val selectorController: PortfolioSelectorController,
@@ -73,7 +72,7 @@ internal class McpPairModel @Inject constructor(
 
     private val requestPushPermissionChannel = Channel<Unit>(Channel.BUFFERED)
 
-    private var pendingConnect: PendingConnect? = null
+    private val pendingConnect = PendingConnectTracker()
 
     /** One-shot requests to launch the system push permission prompt, consumed by the component. */
     val requestPushPermission: Flow<Unit> = requestPushPermissionChannel.receiveAsFlow()
@@ -114,14 +113,14 @@ internal class McpPairModel @Inject constructor(
     }
 
     fun onPushPermissionResult() {
-        val pending = pendingConnect?.takeIf { it.phase == ConnectPhase.AwaitingPushPermission } ?: return
+        val pendingWalletId = pendingConnect.walletAwaitingPushPermission() ?: return
         // The granted flag alone is unreliable: an already-granted-but-OS-disabled app returns true
         // instantly, and pre-Android 13 there is no runtime permission at all.
         if (systemNotificationsStateProvider.areNotificationsEnabled()) {
             connectState.update { it.copy(isPushDenied = false) }
-            pair(pending.walletId)
+            pair(pendingWalletId)
         } else {
-            pendingConnect = null
+            pendingConnect.clear()
             connectState.value = ConnectState(isConnecting = false, isPushDenied = true)
             analytics.send(McpAuthorizationAnalyticsEvent.NoticePushPermissionRequired())
         }
@@ -151,11 +150,11 @@ internal class McpPairModel @Inject constructor(
 
     private fun onConnect(wallet: UserWallet) {
         if (connectState.value.isConnecting || connectState.value.isConnected) return
-        pendingConnect = PendingConnect(walletId = wallet.walletId, phase = ConnectPhase.Linking)
+        pendingConnect.startLinking(wallet.walletId)
         connectState.update { it.copy(isConnecting = true) }
         verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
         modelScope.launch {
-            if (ensureWalletLinkedUseCase(wallet)) {
+            if (walletLinkGate.ensureLinked(wallet)) {
                 continueConnect(wallet.walletId)
             } else {
                 finishConnect()
@@ -167,13 +166,13 @@ internal class McpPairModel @Inject constructor(
         if (systemNotificationsStateProvider.areNotificationsEnabled()) {
             pair(walletId)
         } else {
-            pendingConnect = PendingConnect(walletId = walletId, phase = ConnectPhase.AwaitingPushPermission)
+            pendingConnect.startAwaitingPushPermission(walletId)
             requestPushPermissionChannel.trySend(Unit)
         }
     }
 
     private fun finishConnect() {
-        pendingConnect = null
+        pendingConnect.clear()
         connectState.update { it.copy(isConnecting = false) }
     }
 
@@ -203,7 +202,7 @@ internal class McpPairModel @Inject constructor(
     private fun onPaired(verification: McpDeviceVerification, walletId: UserWalletId) {
         analytics.send(McpAuthorizationAnalyticsEvent.AgentConnected(verification))
         shareAddresses(walletId)
-        pendingConnect = null
+        pendingConnect.clear()
         connectState.update { it.copy(isConnecting = false, isConnected = true) }
         // Replaces instead of pushing: there is nothing to go back to once the agent is connected.
         stackNavigation.replaceAll(McpPairRoutes.Success)
@@ -268,11 +267,11 @@ internal class McpPairModel @Inject constructor(
         selectorController.selectedAccount.filterNotNull().drop(1)
             .onEach { accountId ->
                 stackNavigation.pop()
-                if (pendingConnect != null) return@onEach
+                if (pendingConnect.isPending) return@onEach
                 val wallet = portfolioFetcher.data.first().balances[accountId.userWalletId]?.userWallet
                     ?: return@onEach
                 connectState.update { it.copy(isConnecting = true) }
-                ensureWalletLinkedUseCase(wallet)
+                walletLinkGate.ensureLinked(wallet)
                 connectState.update { it.copy(isConnecting = false) }
             }
             .launchIn(modelScope)
@@ -328,10 +327,6 @@ internal class McpPairModel @Inject constructor(
             )
         }
     }
-
-    private data class PendingConnect(val walletId: UserWalletId, val phase: ConnectPhase)
-
-    private enum class ConnectPhase { Linking, AwaitingPushPermission }
 
     private data class ConnectState(
         val isConnecting: Boolean = false,
