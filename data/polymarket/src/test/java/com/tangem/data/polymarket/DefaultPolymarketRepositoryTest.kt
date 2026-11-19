@@ -113,6 +113,8 @@ import java.math.BigInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import java.util.Base64 as JavaBase64
+import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
+import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 
 internal class DefaultPolymarketRepositoryTest {
 
@@ -494,7 +496,7 @@ internal class DefaultPolymarketRepositoryTest {
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 2) } returns ApiResponse.Success(
             PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 2, total = 2, hasNext = false),
         )
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
@@ -516,13 +518,92 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a loaded result page WHEN the search flow is asked to refresh it THEN the page is read again in place`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = false)),
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(refreshed), page = 1, total = 1, hasNext = false)),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            val batch = batchFlow.state.value.data.single()
+            assertThat(batch.key).isEqualTo(0)
+            assertThat(batch.data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 2) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) }
+            sourceScope.cancel()
+        }
+
+    @Test
+    fun `GIVEN an answer naming a later page than asked WHEN the search flow refreshes THEN it goes on from that page`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = true)),
+                ApiResponse.Success(PolymarketSearchResponse(events = emptyList(), page = 4, total = 1, hasNext = true)),
+            )
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) } returns ApiResponse.Success(
+                PolymarketSearchResponse(events = listOf(refreshed), page = 5, total = 1, hasNext = false),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(batchFlow.state.value.data.single().data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 1) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) }
+            sourceScope.cancel()
+        }
+
+    @Test
     fun `GIVEN nothing found WHEN search flow reloaded THEN an empty last page is served without an error`() =
         runTest {
             // Arrange
             coEvery { api.searchEvents(walletId = WALLET_ID, query = "nothing", limit = 20, page = 1) } returns ApiResponse.Success(
                 PolymarketSearchResponse(events = emptyList(), page = 1, total = 0, hasNext = false),
             )
-            val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
             val sourceScope = testSourceScope()
             val batchFlow = repository.searchEventsBatchFlow(
                 userWalletId = userWalletId,
@@ -545,7 +626,7 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN failing search WHEN search flow reloaded THEN the error is served without a retry`() = runTest {
         // Arrange
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "boom", limit = 20, page = 1) } returns networkError()
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
