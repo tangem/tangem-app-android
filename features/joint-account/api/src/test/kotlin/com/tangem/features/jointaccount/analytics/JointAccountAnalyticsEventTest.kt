@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.analytics
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.BlockaidResult
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.BlockaidSource
@@ -52,6 +53,18 @@ internal class JointAccountAnalyticsEventTest {
                 AnalyticsParam.TOKEN_PARAM to "POL",
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN a created account WHEN Joint Account Created built THEN it goes to AppsFlyer with the same params`() {
+        // Act
+        val event = JointAccountAnalyticsEvent.JointAccountCreated(membersCount = 3, threshold = 2)
+
+        // Assert
+        assertThat(event).isInstanceOf(AppsFlyerIncludedEvent::class.java)
+        assertThat(event.appsFlyerReplacedEvent).isNull()
+        assertThat(event.id).isEqualTo("[Joint Account] Joint Account Created")
+        assertThat(event.params).isEqualTo(mapOf("Members Count" to "3", "Threshold" to "2"))
     }
 
     data class ErrorModel(val cause: Throwable, val expectedParams: Map<String, String>)
