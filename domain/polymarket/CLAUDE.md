@@ -76,6 +76,10 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   operations are refused. The wallet nonce tells what is left: `n` → send the revocation, `n+1` → the authorization.
 - One lifecycle operation per wallet; the UI starts them only through `PolymarketSessionKeyOperationRunner` (app
   scope — leaving the screen must not drop a pre-signed authorization). `Activate` picks enable / renew / replace.
+- `ActivateSigned` sends the authorization an onboarding run signed and signs nothing. What a signing settles just
+  before its send is checked again under the lock: past the deadline or off the wallet nonce it is `StaleSignature`,
+  for a key the device no longer holds `KeyMissing`, and nothing is sent. Refused, it never resumes a kept renewal
+  pair: that pair belongs to the operation that signed it.
 - Nothing is signed twice without the user: a refused or expired signature → `StaleSignature`. Only an unanswered or
   `502` send is repeated. Exception: the authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says
   `REVOKED` while the revocation is in flight; iOS does not resend).
