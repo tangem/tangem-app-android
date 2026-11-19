@@ -54,5 +54,9 @@
     {
         "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+        "version": "undefined"
     }
 ]
