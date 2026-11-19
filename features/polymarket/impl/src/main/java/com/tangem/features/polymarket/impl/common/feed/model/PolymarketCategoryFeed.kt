@@ -29,7 +29,6 @@ internal class PolymarketCategoryFeed(
 
 private const val PREFETCHED_NEIGHBOURS = 5
 
-/** The events on screen with a few neighbours each side: live data is kept ready for these. */
 internal fun List<PolymarketEvent>.nearScreen(visibleIds: Set<String>): List<PolymarketEvent> {
     val first = indexOfFirst { it.id in visibleIds }
     if (first < 0) return emptyList()

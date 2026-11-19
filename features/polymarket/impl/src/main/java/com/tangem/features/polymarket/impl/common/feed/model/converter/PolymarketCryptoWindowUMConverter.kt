@@ -22,13 +22,6 @@ import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Converts the window of a crypto Up/Down event into what its feed card shows at the moment of the conversion.
- *
- * @property clock the backend's clock; read at a tap as well: a card drawn a moment ago can still offer a window
- * that has just closed
- * @property onOutcomeClick called with the event id, the market id and the outcome asset id
- */
 internal class PolymarketCryptoWindowUMConverter(
     private val clock: PolymarketServerClock,
     private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,

@@ -17,10 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.sample
 
-/**
- * @property isCryptoUpDownEnabled a crypto window is then followed while it is live by the backend's clock: the
- * backend never marks one live
- */
+/** @property isCryptoUpDownEnabled a crypto window is followed by the clock: the backend never marks one live */
 internal class PolymarketFeedQuotes(
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
     private val isPhaseTwoEnabled: Boolean,

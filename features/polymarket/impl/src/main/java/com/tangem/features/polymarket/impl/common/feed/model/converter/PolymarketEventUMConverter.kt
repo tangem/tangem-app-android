@@ -32,8 +32,7 @@ import java.math.BigDecimal
  * Converts a [PolymarketEvent] into the card shown in the Discovery feed.
  *
  * @property onOutcomeClick called with the event id, the market id and the outcome asset id
- * @property cryptoWindowClock the clock crypto Up/Down events are drawn by as cards of their own; without it they
- * are ordinary cards
+ * @property cryptoWindowClock draws crypto Up/Down events as cards of their own; without it they are ordinary cards
  */
 internal class PolymarketEventUMConverter(
     private val onEventClick: (PolymarketEvent) -> Unit,
