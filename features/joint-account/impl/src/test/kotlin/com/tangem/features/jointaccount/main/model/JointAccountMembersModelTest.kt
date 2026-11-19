@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.common.ui.account.AccountIconUM
@@ -35,6 +36,8 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.SlotStatus
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.jointaccount.deeplink.JointAccountInviteLinkBuilder
@@ -46,6 +49,7 @@ import com.tangem.features.jointaccount.main.state.JointAccountMembersStateContr
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.time.CurrentTimeProvider
 import com.tangem.test.mock.MockAccounts
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -70,6 +74,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import com.tangem.core.ui.R as CoreUiR
@@ -94,6 +99,7 @@ internal class JointAccountMembersModelTest {
     private val jointAccountListFetcher: SingleJointAccountListFetcher = mockk(relaxed = true)
     private val pollingCoordinator: JointAccountPollingCoordinator = mockk()
     private val issueJointAccountInviteUseCase: IssueJointAccountInviteUseCase = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     private val userWallet: UserWallet = mockk()
@@ -119,6 +125,7 @@ internal class JointAccountMembersModelTest {
             jointAccountListFetcher,
             pollingCoordinator,
             issueJointAccountInviteUseCase,
+            analyticsEventHandler,
             getUserWalletUseCase,
             ensureWalletLinkedUseCase,
             ownerAddressResolver,
@@ -301,6 +308,39 @@ internal class JointAccountMembersModelTest {
         assertThat(openedSheets).containsExactly(expected)
         verify(exactly = 0) { shareManager.shareTrackedText(text = any()) }
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN slot status WHEN its invite is issued THEN Invite Issued reports the status before the click`(
+        model: InviteIssuedModel,
+    ) = runTest {
+        // Arrange
+        stub(account = pendingAccount(members = listOf(creator)).copy(invites = model.invites))
+        stubAccountRecord()
+        coEvery { issueJointAccountInviteUseCase(accountId = any(), slot = any()) } returns ISSUED_INVITE.right()
+        val membersModel = createModel()
+
+        // Act
+        membersModel.uiState.value.freeSlots.first().action.click()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteIssued(model.expected)) }
+    }
+
+    data class InviteIssuedModel(val invites: List<JointAccountInvite>, val expected: SlotStatus)
+
+    private fun provideTestModels() = listOf(
+        InviteIssuedModel(invites = emptyList(), expected = SlotStatus.NotInvited),
+        InviteIssuedModel(
+            invites = listOf(JointAccountInvite(slot = 1, expiresAtMillis = NOW + 1)),
+            expected = SlotStatus.Invited,
+        ),
+        InviteIssuedModel(
+            invites = listOf(JointAccountInvite(slot = 1, expiresAtMillis = NOW)),
+            expected = SlotStatus.InviteExpired,
+        ),
+    )
 
     @Test
     fun `GIVEN linked wallet WHEN invite clicked THEN the link is ensured before the invite is issued`() = runTest {
@@ -487,6 +527,7 @@ internal class JointAccountMembersModelTest {
 
         // Assert
         verify(exactly = 0) { uiMessageSender.send(any()) }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
         assertThat(openedSheets).isEmpty()
         assertThat(model.uiState.value.freeSlots.first().action)
             .isInstanceOf(JointAccountMembersUM.SlotActionUM.Invite::class.java)
@@ -955,6 +996,7 @@ internal class JointAccountMembersModelTest {
             jointAccountListFetcher = jointAccountListFetcher,
             pollingCoordinator = pollingCoordinator,
             issueJointAccountInviteUseCase = issueJointAccountInviteUseCase,
+            analyticsEventHandler = analyticsEventHandler,
             getUserWalletUseCase = getUserWalletUseCase,
             ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
             ownerAddressResolver = ownerAddressResolver,
