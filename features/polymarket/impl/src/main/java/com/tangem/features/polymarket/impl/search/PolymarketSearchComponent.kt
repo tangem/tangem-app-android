@@ -1,5 +1,7 @@
 package com.tangem.features.polymarket.impl.search
 
+import com.arkivanov.essenty.lifecycle.doOnPause
+import com.arkivanov.essenty.lifecycle.doOnResume
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,6 +21,11 @@ internal class PolymarketSearchComponent(
 
     private val model: PolymarketSearchModel = getOrCreateModel(params = params)
 
+    init {
+        lifecycle.doOnResume { model.onResume() }
+        lifecycle.doOnPause { model.onPause() }
+    }
+
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
@@ -26,6 +33,7 @@ internal class PolymarketSearchComponent(
         PolymarketSearchScreen(
             state = state,
             onLoadMore = model::onLoadMore,
+            onVisibleEventsChange = model::onVisibleEventsChange,
             modifier = modifier,
         )
     }

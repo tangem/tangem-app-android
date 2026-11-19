@@ -6,13 +6,16 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.nearScreen
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
@@ -26,6 +29,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -52,6 +56,7 @@ internal class PolymarketSearchModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     searchPolymarketEventsUseCase: SearchPolymarketEventsUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
+    serverClock: PolymarketServerClock,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketSearchComponent.Params>()
@@ -66,10 +71,15 @@ internal class PolymarketSearchModel @Inject constructor(
             ),
         )
 
+    private val cryptoWindowClock = serverClock.takeIf { polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled }
+    private val isResumed = MutableStateFlow(false)
+    private val visibleEventIds = MutableStateFlow(emptySet<String>())
+
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
         onOutcomeClick = ::onOutcomeClick,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        cryptoWindowClock = cryptoWindowClock,
     )
 
     // Replays the latest action: a Reload can be dispatched while the pagination is still subscribing,
@@ -104,6 +114,18 @@ internal class PolymarketSearchModel @Inject constructor(
         }
     }
 
+    fun onResume() {
+        isResumed.value = true
+    }
+
+    fun onPause() {
+        isResumed.value = false
+    }
+
+    fun onVisibleEventsChange(eventIds: Set<String>) {
+        visibleEventIds.value = eventIds
+    }
+
     private fun onQueryChange(query: String) {
         uiState.update { it.copy(query = query) }
     }
@@ -115,6 +137,7 @@ internal class PolymarketSearchModel @Inject constructor(
             .distinctUntilChanged()
             .debounce(QUERY_DEBOUNCE_MILLIS)
             .onEach { query ->
+                visibleEventIds.value = emptySet()
                 if (query.length >= MIN_QUERY_LENGTH) {
                     actionsFlow.emit(BatchAction.Reload(requestParams = PolymarketSearchConfig(query = query)))
                 } else {
@@ -128,7 +151,11 @@ internal class PolymarketSearchModel @Inject constructor(
     }
 
     private fun observeResults() {
-        searchBatchFlow.state
+        val eventsNearScreen = combine(searchBatchFlow.state, visibleEventIds) { batchState, visibleIds ->
+            batchState.data.flatMap { it.data }.distinctBy(PolymarketEvent::id).nearScreen(visibleIds)
+        }
+        val redraws = PolymarketFeedClock(cryptoWindowClock).observeEvents(eventsNearScreen, isResumed)
+        combine(searchBatchFlow.state, redraws) { batchState, _ -> batchState }
             .onEach { batchState ->
                 val transformer = PolymarketSearchContentTransformer(
                     batchListState = batchState,
