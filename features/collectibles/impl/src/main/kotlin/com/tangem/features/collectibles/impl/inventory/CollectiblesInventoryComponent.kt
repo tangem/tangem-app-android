@@ -10,6 +10,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryModel
 import com.tangem.features.collectibles.impl.inventory.ui.CollectiblesInventoryScreen
 import dagger.assisted.Assisted
@@ -22,9 +23,10 @@ import kotlinx.coroutines.flow.onEach
 
 internal class CollectiblesInventoryComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
+    @Assisted params: Params,
 ) : ComposableContentComponent, AppComponentContext by context {
 
-    private val model: CollectiblesInventoryModel = getOrCreateModel()
+    private val model: CollectiblesInventoryModel = getOrCreateModel(params = params)
     private val closeSearchBackCallback = BackCallback(isEnabled = false, onBack = model::onSearchCloseClick)
 
     init {
@@ -51,8 +53,10 @@ internal class CollectiblesInventoryComponent @AssistedInject constructor(
         )
     }
 
+    data class Params(val userWalletId: UserWalletId)
+
     @AssistedFactory
     interface Factory {
-        fun create(context: AppComponentContext): CollectiblesInventoryComponent
+        fun create(context: AppComponentContext, params: Params): CollectiblesInventoryComponent
     }
 }

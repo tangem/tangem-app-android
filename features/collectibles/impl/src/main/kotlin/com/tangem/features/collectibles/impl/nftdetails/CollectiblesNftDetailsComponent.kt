@@ -34,7 +34,7 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         )
     }
 
-    data class Params(val userWalletId: UserWalletId, val id: String, val ownership: Ownership)
+    data class Params(val userWalletId: UserWalletId, val nftAddress: String, val ownership: Ownership)
 
     @Serializable
     enum class Ownership { Owned, NotOwned }

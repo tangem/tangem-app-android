@@ -5,23 +5,28 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryMockSource
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toKotlinDuration
+import java.time.Duration as JavaDuration
 
 internal class CollectiblesInventoryContentConverter(
-    private val onCardClick: (cardId: String) -> Unit,
+    private val onCardClick: (nftAddress: String) -> Unit,
     private val onReloadClick: () -> Unit,
+    private val now: () -> Instant = Instant::now,
 ) {
 
-    fun convert(tab: CollectiblesInventoryTab, cards: InventoryCards, isReloading: Boolean): ContentUM {
-        return cards?.fold(
+    fun convert(tab: CollectiblesInventoryTab, items: InventoryItems, isReloading: Boolean): ContentUM {
+        return items?.fold(
             ifLeft = {
                 ContentUM.Error(
                     message = resourceReference(R.string.collectibles_inventory_load_error),
@@ -29,21 +34,21 @@ internal class CollectiblesInventoryContentConverter(
                     onReloadClick = onReloadClick,
                 )
             },
-            ifRight = { loadedCards ->
-                if (loadedCards.isEmpty()) {
+            ifRight = { loadedItems ->
+                if (loadedItems.isEmpty()) {
                     ContentUM.Empty(message = convertEmptyMessage(tab))
                 } else {
-                    ContentUM.Items(items = convertItems(tab = tab, cards = loadedCards))
+                    ContentUM.Items(items = convertItems(tab = tab, items = loadedItems))
                 }
             },
         ) ?: ContentUM.Loading(info = convertInfo(tab))
     }
 
-    fun convertSearch(cards: List<CollectiblesInventoryMockSource.Card>): ContentUM {
-        return if (cards.isEmpty()) {
+    fun convertSearch(items: List<CollectibleInventoryItem>): ContentUM {
+        return if (items.isEmpty()) {
             ContentUM.Empty(message = resourceReference(R.string.collectibles_main_search_empty))
         } else {
-            ContentUM.Items(items = cards.map(::convertCard).toImmutableList())
+            ContentUM.Items(items = items.map(::convertCard).toImmutableList())
         }
     }
 
@@ -54,9 +59,9 @@ internal class CollectiblesInventoryContentConverter(
 
     private fun convertItems(
         tab: CollectiblesInventoryTab,
-        cards: List<CollectiblesInventoryMockSource.Card>,
+        items: List<CollectibleInventoryItem>,
     ): ImmutableList<ItemUM> {
-        return (listOfNotNull(convertInfo(tab)) + cards.map(::convertCard)).toImmutableList()
+        return (listOfNotNull(convertInfo(tab)) + items.map(::convertCard)).toImmutableList()
     }
 
     private fun convertInfo(tab: CollectiblesInventoryTab) = when (tab) {
@@ -66,15 +71,22 @@ internal class CollectiblesInventoryContentConverter(
         CollectiblesInventoryTab.Collection -> null
     }
 
-    private fun convertCard(card: CollectiblesInventoryMockSource.Card) = ItemUM.Card(
-        id = card.id,
-        imageUrl = card.imageUrl,
-        title = stringReference(card.title),
-        price = stringReference(card.price),
-        grade = stringReference(card.grade),
-        timeLeft = card.timeLeft?.let(::convertTimeLeft),
-        onClick = { onCardClick(card.id) },
-    )
+    private fun convertCard(item: CollectibleInventoryItem): ItemUM.Card {
+        val nft = item.nft
+        val grade = nft.grade?.let { grade -> listOfNotNull(grade.company, grade.value).joinToString(separator = " ") }
+
+        return ItemUM.Card(
+            id = nft.nftAddress,
+            imageUrl = nft.frontImageUrl.orEmpty(),
+            title = stringReference(nft.title),
+            price = stringReference(nft.insuredValue.formatUsd()),
+            grade = stringReference(grade.orEmpty()),
+            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt -> convertTimeLeft(timeLeftUntil(expiresAt)) },
+            onClick = { onCardClick(nft.nftAddress) },
+        )
+    }
+
+    private fun timeLeftUntil(expiresAt: Instant): Duration = JavaDuration.between(now(), expiresAt).toKotlinDuration()
 
     private fun convertTimeLeft(timeLeft: Duration): TextReference = when {
         timeLeft <= Duration.ZERO -> resourceReference(R.string.collectibles_inventory_timer_expired)
