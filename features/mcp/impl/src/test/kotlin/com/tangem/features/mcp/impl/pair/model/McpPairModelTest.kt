@@ -10,6 +10,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.notifications.SystemNotificationsStateProvider
 import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.mcp.models.McpDeviceVerification
 import com.tangem.domain.mcp.models.McpDeviceVerificationResult
@@ -20,10 +21,12 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.McpPairComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -63,6 +66,7 @@ internal class McpPairModelTest {
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase = mockk(relaxed = true)
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     private val walletLinkGate: McpWalletLinkGate = mockk()
+    private val walletsRepository: WalletsRepository = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val selectorController: PortfolioSelectorController = mockk(relaxUnitFun = true)
@@ -98,6 +102,7 @@ internal class McpPairModelTest {
             portfolioFetcherFactory,
             getSelectedWalletSyncUseCase,
             walletLinkGate,
+            walletsRepository,
         )
         every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
         every { portfolioFetcherFactory.create(any(), any()) } returns portfolioFetcher
@@ -112,6 +117,8 @@ internal class McpPairModelTest {
         coEvery { mcpRepository.rejectDeviceVerification(any()) } returns Unit.right()
         every { selectedWalletOfTheApp() } returns wallet.right()
         coEvery { walletLinkGate.ensureLinked(any()) } returns true
+        every { walletLinkGate.isEnabled } returns true
+        coEvery { walletsRepository.isWalletRegistered(any()) } returns true
     }
 
     @Nested
@@ -290,6 +297,72 @@ internal class McpPairModelTest {
                     analytics.send(ofType<McpAuthorizationAnalyticsEvent.NoticePushPermissionRequired>())
                 }
                 verify(exactly = 1) { analytics.send(McpAuthorizationAnalyticsEvent.AgentConnected(verification())) }
+                model.onDestroy()
+            }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WalletLinkingDisabled {
+
+        @BeforeEach
+        fun disableLinking() {
+            every { walletLinkGate.isEnabled } returns false
+        }
+
+        @Test
+        fun `GIVEN registered wallet WHEN connect clicked THEN approved without linking`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.agentInfo().connectButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { walletLinkGate.ensureLinked(any()) }
+            coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(any(), WALLET_ID) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN wallet not registered WHEN connect clicked THEN alert is shown and approval is not requested`() =
+            runTest {
+                // Arrange
+                coEvery { walletsRepository.isWalletRegistered(WALLET_ID) } returns false
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.agentInfo().connectButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { messageSender.send(needsSyncAlert()) }
+                coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
+                coVerify(exactly = 0) { walletLinkGate.ensureLinked(any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN wallet not registered WHEN picked in selector THEN alert is shown and linking is not requested`() =
+            runTest {
+                // Arrange
+                val selections = MutableSharedFlow<AccountId?>(replay = 1)
+                selections.tryEmit(ACCOUNT_ID)
+                every { selectorController.selectedAccount } returns selections
+                coEvery { walletsRepository.isWalletRegistered(OTHER_WALLET_ID) } returns false
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                selections.emit(OTHER_ACCOUNT_ID)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { messageSender.send(needsSyncAlert()) }
+                coVerify(exactly = 0) { walletLinkGate.ensureLinked(any()) }
                 model.onDestroy()
             }
     }
@@ -674,6 +747,7 @@ internal class McpPairModelTest {
         enableAddressesSharingUseCase = enableAddressesSharingUseCase,
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
         walletLinkGate = walletLinkGate,
+        walletsRepository = walletsRepository,
         messageSender = messageSender,
         analytics = analytics,
         selectorController = selectorController,
@@ -689,6 +763,10 @@ internal class McpPairModelTest {
                 every { userWallet } returns wallet
             }
         }
+    }
+
+    private fun MockKMatcherScope.needsSyncAlert() = match<DialogMessage> { dialog ->
+        (dialog.title as? TextReference.Res)?.id == R.string.mcp_connection_request_wallet_needs_sync_title
     }
 
     private fun MockKMatcherScope.selectedWalletOfTheApp() = getSelectedWalletSyncUseCase()
