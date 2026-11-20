@@ -18,5 +18,5 @@ internal class DefaultRatingFeatureToggles @Inject constructor(
 ) : RatingFeatureToggles {
 
     override val isRateExperienceButtonEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1793_SWAP_IMPROVEMENTS_PHASE_5_ENABLED)
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19144_SWAP_RATE_EXPERIENCE_ENABLED)
 }
