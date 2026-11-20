@@ -8,9 +8,13 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
+import com.tangem.domain.models.account.AccountId
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
-import com.tangem.features.commonfeatures.api.portfolioselector.WalletPickerRequester
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -19,6 +23,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
@@ -35,18 +40,18 @@ internal class CollectiblesDeepLinkHandlerTest {
 
     private val router: Router = mockk()
     private val getCollectiblesEntryUseCase: GetCollectiblesEntryUseCase = mockk()
-    private val walletPickerRequester: WalletPickerRequester = mockk()
+    private val portfolioSelectorRequester: PortfolioSelectorRequester = mockk()
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles = mockk()
 
     private val handler = CollectiblesDeepLinkHandler(
         getCollectiblesEntryUseCase = getCollectiblesEntryUseCase,
-        walletPickerRequester = walletPickerRequester,
+        portfolioSelectorRequester = portfolioSelectorRequester,
         collectiblesFeatureToggles = collectiblesFeatureToggles,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, getCollectiblesEntryUseCase, walletPickerRequester, collectiblesFeatureToggles)
+        clearMocks(router, getCollectiblesEntryUseCase, portfolioSelectorRequester, collectiblesFeatureToggles)
         every { router.push(any(), any()) } just Runs
         stubPopToWallet(isSuccess = true)
         coEvery { getCollectiblesEntryUseCase(any()) } returns Entry.None
@@ -89,14 +94,15 @@ internal class CollectiblesDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { router.push(collectibles(WALLET_A, CollectiblesStartRoute.Onboarding), any()) }
-        coVerify(exactly = 0) { walletPickerRequester.pickWallet(any()) }
+        coVerify(exactly = 0) { portfolioSelectorRequester.select(any()) }
     }
 
     @Test
     fun `GIVEN a choice between wallets WHEN a wallet is picked THEN the collectibles open on it`() = runTest {
         // Arrange
         coEvery { getCollectiblesEntryUseCase(null) } returns CHOICE
-        coEvery { walletPickerRequester.pickWallet(setOf(WALLET_A, WALLET_B)) } returns WALLET_B
+        coEvery { portfolioSelectorRequester.select(any()) } returns
+            setOf(AccountId.forMainCryptoPortfolio(WALLET_B))
 
         // Act
         handle(scope = this)
@@ -108,10 +114,30 @@ internal class CollectiblesDeepLinkHandlerTest {
     }
 
     @Test
+    fun `GIVEN a choice between wallets WHEN handled THEN the selector offers only the enterable wallets`() = runTest {
+        // Arrange
+        val request = slot<PortfolioSelectorRequester.Request>()
+        coEvery { getCollectiblesEntryUseCase(null) } returns
+            Entry.ChooseWallet(options = listOf(Entry.Open(userWalletId = WALLET_B, isOnboardingRequired = false)))
+        coEvery { portfolioSelectorRequester.select(capture(request)) } returns emptySet()
+
+        // Act
+        handle(scope = this)
+        advanceUntilIdle()
+
+        // Assert
+        val account: AccountStatus = mockk()
+        assertThat(request.captured.settings)
+            .isEqualTo(PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true))
+        assertThat(request.captured.isEnabled(wallet(WALLET_A), account)).isFalse()
+        assertThat(request.captured.isEnabled(wallet(WALLET_B), account)).isTrue()
+    }
+
+    @Test
     fun `GIVEN a choice between wallets WHEN the picker is dismissed THEN nothing opens`() = runTest {
         // Arrange
         coEvery { getCollectiblesEntryUseCase(null) } returns CHOICE
-        coEvery { walletPickerRequester.pickWallet(any()) } returns null
+        coEvery { portfolioSelectorRequester.select(any()) } returns emptySet()
 
         // Act
         handle(scope = this)
@@ -129,7 +155,7 @@ internal class CollectiblesDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 0) { router.push(any(), any()) }
-        coVerify(exactly = 0) { walletPickerRequester.pickWallet(any()) }
+        coVerify(exactly = 0) { portfolioSelectorRequester.select(any()) }
     }
 
     @Test
@@ -138,7 +164,7 @@ internal class CollectiblesDeepLinkHandlerTest {
             // Arrange
             var isPickerCancelled = false
             coEvery { getCollectiblesEntryUseCase(null) } returns CHOICE
-            coEvery { walletPickerRequester.pickWallet(any()) } coAnswers {
+            coEvery { portfolioSelectorRequester.select(any()) } coAnswers {
                 try {
                     awaitCancellation()
                 } finally {
@@ -177,6 +203,8 @@ internal class CollectiblesDeepLinkHandlerTest {
     private fun stubPopToWallet(isSuccess: Boolean) {
         every { router.popTo(AppRoute.Wallet, any()) } answers { secondArg<(Boolean) -> Unit>().invoke(isSuccess) }
     }
+
+    private fun wallet(walletId: UserWalletId): UserWallet = mockk { every { this@mockk.walletId } returns walletId }
 
     private fun collectibles(walletId: UserWalletId, startRoute: CollectiblesStartRoute) =
         AppRoute.Collectibles(userWalletId = walletId, startRoute = startRoute)
