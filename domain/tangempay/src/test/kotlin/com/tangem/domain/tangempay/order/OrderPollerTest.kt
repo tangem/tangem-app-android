@@ -225,25 +225,27 @@ internal class OrderPollerTest {
     }
 
     @Test
-    fun `GIVEN active order WHEN account status refreshed THEN the order is in the registry`() = runTest {
-        // Arrange
-        val active = order(status = TangemPayOrder.Status.PROCESSING)
-        val registrySnapshots = mutableListOf<List<TangemPayOrder>>()
-        coEvery { paymentAccountStatusFetcher(any<UserWalletId>()) } answers {
-            registrySnapshots += activeOrdersRegistry.get(USER_WALLET_ID)
-            Unit.right()
+    fun `GIVEN active order WHEN account status refreshed on step change and finish THEN the order is still in the registry`() =
+        runTest {
+            // Arrange
+            val active = order(status = TangemPayOrder.Status.PROCESSING)
+            val registrySnapshots = mutableListOf<List<TangemPayOrder>>()
+            coEvery { paymentAccountStatusFetcher(any<UserWalletId>()) } answers {
+                registrySnapshots += activeOrdersRegistry.get(USER_WALLET_ID)
+                Unit.right()
+            }
+            coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returnsMany listOf(
+                active.right(),
+                order(status = TangemPayOrder.Status.COMPLETED).right(),
+            )
+
+            // Act
+            createPoller().startPolling(ORDER_REF, NEW_ORDER).toList()
+
+            // Assert
+            assertThat(registrySnapshots).containsExactly(listOf(active), listOf(active)).inOrder()
+            assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
         }
-        coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } returnsMany listOf(
-            active.right(),
-            order(status = TangemPayOrder.Status.COMPLETED).right(),
-        )
-
-        // Act
-        createPoller().startPolling(ORDER_REF, NEW_ORDER).toList()
-
-        // Assert
-        assertThat(registrySnapshots).containsExactly(listOf(active), emptyList<TangemPayOrder>()).inOrder()
-    }
 
     @Test
     fun `GIVEN active order WHEN stopPolling for its wallet THEN the order leaves the registry`() = runTest {
