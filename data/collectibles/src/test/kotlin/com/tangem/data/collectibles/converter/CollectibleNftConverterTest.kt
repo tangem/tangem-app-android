@@ -1,7 +1,7 @@
 package com.tangem.data.collectibles.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.data.collectibles.InventoryFactory.createAsset
+import com.tangem.data.collectibles.InventoryFactory.createAssetDto
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
@@ -15,10 +15,10 @@ internal class CollectibleNftConverterTest {
     @Test
     fun `GIVEN a Collector Crypt card WHEN convert THEN its attributes become the card`() {
         // Arrange
-        val asset = createAsset(traits = MORALIS_TRAITS)
+        val card = createAssetDto(traits = MORALIS_TRAITS)
 
         // Act
-        val actual = CollectibleNftConverter.convert(asset)
+        val actual = CollectibleNftConverter.convert(card)
 
         // Assert
         val expected = CollectibleNft(
@@ -48,10 +48,10 @@ internal class CollectibleNftConverterTest {
     @Test
     fun `GIVEN no attributes WHEN convert THEN the card keeps its name and Moralis description only`() {
         // Arrange
-        val asset = createAsset(traits = emptyMap())
+        val card = createAssetDto(traits = emptyMap())
 
         // Act
-        val actual = CollectibleNftConverter.convert(asset)
+        val actual = CollectibleNftConverter.convert(card)
 
         // Assert
         val expected = CollectibleNft(
@@ -76,10 +76,10 @@ internal class CollectibleNftConverterTest {
     @ProvideTestModels
     fun `GIVEN a type attribute WHEN convert THEN the type is mapped`(model: TypeModel) {
         // Arrange
-        val asset = createAsset(traits = mapOf("Type" to model.trait))
+        val card = createAssetDto(traits = mapOf("Type" to model.trait))
 
         // Act
-        val actual = CollectibleNftConverter.convert(asset).type
+        val actual = CollectibleNftConverter.convert(card).type
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -88,10 +88,10 @@ internal class CollectibleNftConverterTest {
     @Test
     fun `GIVEN a malformed insured value WHEN convert THEN it is dropped`() {
         // Arrange
-        val asset = createAsset(traits = mapOf("Insured Value" to "n/a"))
+        val card = createAssetDto(traits = mapOf("Insured Value" to "n/a"))
 
         // Act
-        val actual = CollectibleNftConverter.convert(asset).insuredValue
+        val actual = CollectibleNftConverter.convert(card).insuredValue
 
         // Assert
         assertThat(actual).isNull()

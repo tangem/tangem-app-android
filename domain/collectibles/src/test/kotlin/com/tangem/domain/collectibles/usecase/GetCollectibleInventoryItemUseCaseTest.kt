@@ -29,7 +29,7 @@ internal class GetCollectibleInventoryItemUseCaseTest {
     fun `GIVEN the card is in the inventory WHEN invoke THEN returns it`() = runTest {
         // Arrange
         val item = createInventoryItem(nftAddress = NFT_ADDRESS)
-        coEvery { repository.getByAddress(userWalletId, NFT_ADDRESS) } returns item.right()
+        coEvery { repository.getByAddress(userWalletId, NFT_ADDRESS) } returns item
 
         // Act
         val actual = useCase(userWalletId, NFT_ADDRESS)
@@ -41,7 +41,7 @@ internal class GetCollectibleInventoryItemUseCaseTest {
     @Test
     fun `GIVEN the card is not in the inventory WHEN invoke THEN returns an Unknown error`() = runTest {
         // Arrange
-        coEvery { repository.getByAddress(userWalletId, NFT_ADDRESS) } returns null.right()
+        coEvery { repository.getByAddress(userWalletId, NFT_ADDRESS) } returns null
 
         // Act
         val actual = useCase(userWalletId, NFT_ADDRESS).leftOrNull()
@@ -49,19 +49,6 @@ internal class GetCollectibleInventoryItemUseCaseTest {
         // Assert
         assertThat(actual).isInstanceOf(CollectiblesError.Unknown::class.java)
         assertThat(actual?.cause).isInstanceOf(NoSuchElementException::class.java)
-    }
-
-    @Test
-    fun `GIVEN reading the inventory fails WHEN invoke THEN the error is returned`() = runTest {
-        // Arrange
-        val error = CollectiblesError.Api(IllegalStateException("moralis"))
-        coEvery { repository.getByAddress(userWalletId, NFT_ADDRESS) } returns error.left()
-
-        // Act
-        val actual = useCase(userWalletId, NFT_ADDRESS)
-
-        // Assert
-        assertThat(actual).isEqualTo(error.left())
     }
 
     private companion object {

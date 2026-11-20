@@ -67,8 +67,6 @@ dependencies {
     implementation(projects.domain.quotes)
     implementation(projects.domain.common)
     implementation(projects.domain.models)
-    implementation(projects.domain.nft)
-    implementation(projects.domain.nft.models)
     implementation(projects.domain.wallets)
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)

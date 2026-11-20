@@ -11,7 +11,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 /**
- * Searches both lists at once, over the cards already loaded; a failed load finds nothing. Open buyback windows go
+ * Searches both lists at once, over the stored cards; nothing is found before they are loaded. Open buyback windows go
  * first, closest to their end first; every other card follows by card name.
  */
 class SearchCollectiblesInventoryUseCase @Inject constructor(
@@ -22,9 +22,9 @@ class SearchCollectiblesInventoryUseCase @Inject constructor(
         val trimmedQuery = query.trim()
 
         return repository.observe(userWalletId)
-            .map { result ->
+            .map { items ->
                 val now = Instant.now()
-                result.getOrNull().orEmpty()
+                items.orEmpty()
                     .filter { it.nft.matches(trimmedQuery) }
                     .sortedWith(
                         compareBy<CollectibleInventoryItem> { it.openBuybackEnd(now) == null }

@@ -18,7 +18,7 @@ class GetCollectibleInventoryItemUseCase @Inject constructor(
         userWalletId: UserWalletId,
         nftAddress: String,
     ): Either<CollectiblesError, CollectibleInventoryItem> = either {
-        val item = repository.getByAddress(userWalletId = userWalletId, nftAddress = nftAddress).bind()
+        val item = repository.getByAddress(userWalletId = userWalletId, nftAddress = nftAddress)
         ensureNotNull(item) {
             CollectiblesError.Unknown(NoSuchElementException("Collectible $nftAddress is not in the inventory cache"))
         }
