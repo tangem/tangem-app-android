@@ -14,14 +14,16 @@ import com.tangem.domain.collectibles.usecase.ObserveCollectiblesInventoryUseCas
 import com.tangem.domain.collectibles.usecase.RefreshCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
 import com.tangem.features.collectibles.impl.inventory.model.converter.CollectiblesInventoryContentConverter
 import com.tangem.features.collectibles.impl.inventory.model.converter.CollectiblesInventoryConverter
 import com.tangem.features.collectibles.impl.inventory.model.converter.CollectiblesInventoryTabsConverter
+import com.tangem.features.collectibles.impl.inventory.model.converter.InventoryItems
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.coroutines.combine6
+import com.tangem.utils.coroutines.combine7
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -40,11 +43,12 @@ import javax.inject.Inject
 @ModelScoped
 internal class CollectiblesInventoryModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    observeInventoryUseCase: ObserveCollectiblesInventoryUseCase,
+    private val observeInventoryUseCase: ObserveCollectiblesInventoryUseCase,
     private val searchInventoryUseCase: SearchCollectiblesInventoryUseCase,
     private val refreshInventoryUseCase: RefreshCollectiblesInventoryUseCase,
     private val router: Router,
     private val messageSender: UiMessageSender,
+    private val clock: CollectiblesClock,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -64,16 +68,19 @@ internal class CollectiblesInventoryModel @Inject constructor(
     private val selectedTab = MutableStateFlow(CollectiblesInventoryTab.Buyback)
     private val refreshTrigger = MutableStateFlow<CollectiblesInventoryRefreshTrigger?>(null)
     private val search = MutableStateFlow(CollectiblesInventorySearch(query = "", isActive = false))
+    private val buybackItems = observeInventory(CollectibleInventoryListType.WITH_BUYBACK)
+    private val collectionItems = observeInventory(CollectibleInventoryListType.WITHOUT_BUYBACK)
     private var refreshJob: Job? = null
 
-    val uiState: StateFlow<CollectiblesInventoryUM> = combine6(
+    val uiState: StateFlow<CollectiblesInventoryUM> = combine7(
         flow1 = selectedTab,
-        flow2 = observeInventoryUseCase(params.userWalletId, CollectibleInventoryListType.WITH_BUYBACK),
-        flow3 = observeInventoryUseCase(params.userWalletId, CollectibleInventoryListType.WITHOUT_BUYBACK),
+        flow2 = buybackItems,
+        flow3 = collectionItems,
         flow4 = refreshTrigger,
         flow5 = search,
         flow6 = observeSearchItems(),
-    ) { tab, buybackItems, collectionItems, refreshTrigger, search, searchItems ->
+        flow7 = clock.ticks(),
+    ) { tab, buybackItems, collectionItems, refreshTrigger, search, searchItems, now ->
         converter.convert(
             selectedTab = tab,
             itemsByTab = mapOf(
@@ -83,16 +90,18 @@ internal class CollectiblesInventoryModel @Inject constructor(
             refreshTrigger = refreshTrigger,
             search = search,
             searchItems = searchItems,
+            now = now,
         )
     }.stateIn(
         scope = modelScope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(),
         initialValue = converter.convert(
             selectedTab = selectedTab.value,
             itemsByTab = emptyMap(),
             refreshTrigger = null,
             search = search.value,
             searchItems = emptyList(),
+            now = clock.now(),
         ),
     )
 
@@ -104,8 +113,8 @@ internal class CollectiblesInventoryModel @Inject constructor(
         refresh(trigger = CollectiblesInventoryRefreshTrigger.PullToRefresh)
     }
 
-    fun onSearchCloseClick() {
-        search.value = CollectiblesInventorySearch(query = "", isActive = false)
+    fun onBack() {
+        if (search.value.isSearchMode) onSearchCloseClick() else router.pop()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -117,6 +126,12 @@ internal class CollectiblesInventoryModel @Inject constructor(
                 flowOf(emptyList())
             }
         }
+
+    /** Keeps the last loaded items while nobody collects, so a returning screen shows them instead of loading. */
+    private fun observeInventory(type: CollectibleInventoryListType): StateFlow<InventoryItems> {
+        val items: Flow<InventoryItems> = observeInventoryUseCase(params.userWalletId, type)
+        return items.stateIn(scope = modelScope, started = SharingStarted.WhileSubscribed(), initialValue = null)
+    }
 
     private fun onReloadClick() {
         refresh(trigger = CollectiblesInventoryRefreshTrigger.Reload)
@@ -135,11 +150,12 @@ internal class CollectiblesInventoryModel @Inject constructor(
         }
     }
 
-    /** Without cards on screen the failure already shows as the error state, so the snackbar would repeat it. */
     private suspend fun refreshInventory() {
         refreshInventoryUseCase(params.userWalletId).onLeft { error ->
             TangemLogger.e("Unable to refresh the collectibles inventory", error.cause)
-            if (hasInventoryOnScreen()) {
+            // The error screen already reports it; over cards or an empty tab the failure needs a snackbar
+            val content = uiState.first { it.content !is CollectiblesInventoryUM.ContentUM.Loading }.content
+            if (content !is CollectiblesInventoryUM.ContentUM.Error) {
                 messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
             }
         }
@@ -147,6 +163,10 @@ internal class CollectiblesInventoryModel @Inject constructor(
 
     private fun onTabClick(tab: CollectiblesInventoryTab) {
         selectedTab.value = tab
+    }
+
+    private fun onSearchCloseClick() {
+        search.value = CollectiblesInventorySearch(query = "", isActive = false)
     }
 
     private fun onSearchQueryChange(query: String) {
@@ -164,10 +184,5 @@ internal class CollectiblesInventoryModel @Inject constructor(
                 ownership = CollectiblesNftDetailsComponent.Ownership.Owned,
             ),
         )
-    }
-
-    private fun hasInventoryOnScreen(): Boolean = when (uiState.value.content) {
-        is CollectiblesInventoryUM.ContentUM.Items, is CollectiblesInventoryUM.ContentUM.Empty -> true
-        is CollectiblesInventoryUM.ContentUM.Loading, is CollectiblesInventoryUM.ContentUM.Error -> false
     }
 }
