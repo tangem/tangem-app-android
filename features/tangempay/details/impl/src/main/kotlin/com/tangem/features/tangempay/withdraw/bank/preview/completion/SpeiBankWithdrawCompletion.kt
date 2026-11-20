@@ -16,7 +16,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.isLockTrusted
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toRecipient
-import com.tangem.features.tangempay.withdraw.bank.preview.model.truncatedToCents
+import com.tangem.features.tangempay.withdraw.bank.model.truncatedToCents
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
 import dagger.assisted.Assisted
@@ -35,6 +35,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val onQuoteExpired: () -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
+    @Assisted private val onTransferSent: (BankOfframpTransfer) -> Unit,
     private val bankOfframpOrderRepository: BankOfframpOrderRepository,
     private val moneyAccountTransfer: MoneyAccountTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -196,6 +197,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             ifLeft = { error -> onSendFailed(error = error, onState = onState) },
             ifRight = {
                 attempt = null
+                onTransferSent(transfer)
                 onState(CompletionState.Completed)
             },
         )
@@ -218,8 +220,9 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
 
     private fun BankWithdrawDraft.toQuoteRequest(): QuoteRequest? {
         val amount = amount ?: return null
+        val destination = destination ?: return null
         val recipient = toRecipient() ?: return null
-        return QuoteRequest(amount = amount.truncatedToCents(), recipient = recipient)
+        return QuoteRequest(amount = destination.fee.grossAmountFor(amount.truncatedToCents()), recipient = recipient)
     }
 
     private fun BankOfframpRecipient.unregisteredNew(): BankOfframpRecipient.New? =
@@ -250,6 +253,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             onNetworkFeeChanged: (BigDecimal) -> Unit,
             onQuoteExpired: () -> Unit,
             newRecipientListener: NewRecipientListener,
+            onTransferSent: (BankOfframpTransfer) -> Unit,
         ): SpeiBankWithdrawCompletion
     }
 }

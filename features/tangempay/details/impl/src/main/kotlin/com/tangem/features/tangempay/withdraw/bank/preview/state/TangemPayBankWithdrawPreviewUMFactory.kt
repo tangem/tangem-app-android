@@ -13,6 +13,7 @@ import com.tangem.core.ui.format.bigdecimal.default
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -20,9 +21,10 @@ import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.feeText
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
+import com.tangem.features.tangempay.withdraw.bank.model.railFee
 import com.tangem.features.tangempay.withdraw.bank.amount.state.toEtaReference
 import com.tangem.features.tangempay.withdraw.bank.amount.state.toTitleReference
-import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFee
+import com.tangem.features.tangempay.withdraw.bank.model.totalAmount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFeeText
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
@@ -96,7 +98,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             } ?: persistentListOf(),
             isSending = state.isSending,
             isSendEnabled = draft.toOrderRequest() != null && (!draft.isConverting() || state.quote != null),
-            sendText = createSendText(draft),
+            sendText = createSendText(draft = draft, quote = state.quote?.quote),
             isColdWallet = state.isColdWallet,
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
@@ -208,10 +210,10 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         )
     }
 
-    private fun createSendText(draft: BankWithdrawDraft): TextReference {
-        val total = draft.totalText()
+    private fun createSendText(draft: BankWithdrawDraft, quote: BankOfframpQuote?): TextReference {
+        val total = draft.totalText(quotedSourceAmount = quote?.sourceAmount)
         return if (isNetworkFeeCharged && total != null) {
-            resourceReference(R.string.money_account_send_pay_button, wrappedList(total))
+            resourceReference(R.string.money_account_send_send_button, wrappedList(total))
         } else {
             resourceReference(R.string.common_send)
         }
@@ -219,10 +221,12 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun BankWithdrawDraft.isConverting(): Boolean = isNetworkFeeCharged && destination?.rail == BankRail.SPEI
 
-    private fun BankWithdrawDraft.totalText(): String? {
+    private fun BankWithdrawDraft.totalText(quotedSourceAmount: BigDecimal? = null): String? {
         val amount = amount ?: return null
         val destination = destination ?: return null
-        return (amount + destination.totalFee(networkFee)).formatFiat(Currency.getInstance(destination.fee.currency))
+        val total = quotedSourceAmount?.let { it + networkFee }
+            ?: destination.totalAmount(amount = amount, networkFee = networkFee)
+        return total.formatFiat(Currency.getInstance(destination.fee.currency))
     }
 
     private fun createRecipientCards(
@@ -298,7 +302,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 val terms = quote?.quote ?: return null
                 val quotedFee = terms.feeAmount
                 return ConversionFee(
-                    railFee = quotedFee ?: destination.fee.amountFor(amount),
+                    railFee = quotedFee ?: destination.railFee(amount),
                     isQuoted = quotedFee != null,
                 )
             }
