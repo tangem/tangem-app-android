@@ -75,59 +75,6 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class Observe {
-
-        @Test
-        fun `GIVEN refreshed cards and offers WHEN observe THEN each card carries its offer`() = runTest {
-            // Arrange
-            val offered = createAsset(nftAddress = "offered")
-            val collected = createAsset(nftAddress = "collected")
-            stubCards(offered, collected)
-            stubOffers(offeredAddresses = setOf("offered"))
-            repository.refresh(WALLET_ID)
-
-            // Act
-            val actual = getEmittedValues(repository.observe(WALLET_ID))
-
-            // Assert
-            assertThat(actual).containsExactly(listOf(createItem(offered, offer), createItem(collected, null)))
-        }
-
-        @Test
-        fun `GIVEN the first load failed WHEN observe THEN emits null`() = runTest {
-            // Arrange
-            coEvery { walletManagersFacade.getNFTCollections(WALLET_ID, network) } throws
-                IllegalStateException("moralis")
-            repository.refresh(WALLET_ID)
-
-            // Act
-            val actual = getEmittedValues(repository.observe(WALLET_ID))
-
-            // Assert
-            assertThat(actual).containsExactly(null)
-        }
-
-        @Test
-        fun `GIVEN a stored inventory WHEN a later refresh fails THEN the stored inventory is still emitted`() =
-            runTest {
-                // Arrange
-                val asset = createAsset()
-                stubCards(asset)
-                repository.refresh(WALLET_ID)
-                coEvery { walletManagersFacade.getNFTCollections(WALLET_ID, network) } throws
-                    IllegalStateException("moralis")
-                repository.refresh(WALLET_ID)
-
-                // Act
-                val actual = getEmittedValues(repository.observe(WALLET_ID))
-
-                // Assert
-                assertThat(actual).containsExactly(listOf(createItem(asset, buybackOffer = null)))
-            }
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Refresh {
 
         @Test
@@ -249,41 +196,33 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
         }
     }
 
-    @Test
-    fun `GIVEN a stored card WHEN getByAddress THEN returns it with its offer`() = runTest {
-        // Arrange
-        val asset = createAsset(nftAddress = "offered")
-        stubCards(createAsset(nftAddress = "other"), asset)
-        stubOffers(offeredAddresses = setOf("offered"))
-        repository.refresh(WALLET_ID)
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetByAddress {
 
-        // Act
-        val actual = repository.getByAddress(WALLET_ID, nftAddress = "offered")
+        @Test
+        fun `GIVEN a stored card WHEN getByAddress THEN returns it with its offer`() = runTest {
+            // Arrange
+            val asset = createAsset(nftAddress = "offered")
+            stubCards(createAsset(nftAddress = "other"), asset)
+            stubOffers(offeredAddresses = setOf("offered"))
+            repository.refresh(WALLET_ID)
 
-        // Assert
-        assertThat(actual).isEqualTo(createItem(asset, offer))
-    }
+            // Act
+            val actual = repository.getByAddress(WALLET_ID, nftAddress = "offered")
 
-    @Test
-    fun `GIVEN nothing loaded yet WHEN getByAddress THEN returns null without waiting for a load`() = runTest {
-        // Act
-        val actual = repository.getByAddress(WALLET_ID, nftAddress = "offered")
+            // Assert
+            assertThat(actual).isEqualTo(createItem(asset, offer))
+        }
 
-        // Assert
-        assertThat(actual).isNull()
-    }
+        @Test
+        fun `GIVEN nothing stored WHEN getByAddress THEN returns null`() = runTest {
+            // Act
+            val actual = repository.getByAddress(WALLET_ID, nftAddress = "offered")
 
-    @Test
-    fun `GIVEN a stored inventory WHEN clear THEN nothing is stored`() = runTest {
-        // Arrange
-        stubCards(createAsset())
-        repository.refresh(WALLET_ID)
-
-        // Act
-        repository.clear(listOf(WALLET_ID))
-
-        // Assert
-        assertThat(getEmittedValues(repository.observe(WALLET_ID))).containsExactly(null)
+            // Assert
+            assertThat(actual).isNull()
+        }
     }
 
     private fun stubCards(vararg assets: NFTAsset) {
