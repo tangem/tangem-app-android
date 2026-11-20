@@ -108,8 +108,9 @@ internal class DefaultNativeSurveyRepository @Inject constructor(
     }
 
     override suspend fun isSheetClosed(entry: SurveyEntry): Boolean {
-        return isAnswered(entry) ||
-            stateStore.sheetRefusal(entry.surveyId)?.isActive(currentTimeProvider.nowMillis()) == true
+        val nowMillis = currentTimeProvider.nowMillis()
+        val records = stateStore.sheetRecords(entry.surveyId)
+        return records.answer?.isAnswerActive(nowMillis) == true || records.refusal?.isActive(nowMillis) == true
     }
 
     override suspend fun refuseSheet(entry: SurveyEntry) {
