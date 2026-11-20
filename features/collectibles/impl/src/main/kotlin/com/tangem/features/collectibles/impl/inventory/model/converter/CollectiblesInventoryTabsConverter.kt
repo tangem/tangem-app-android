@@ -14,7 +14,7 @@ internal class CollectiblesInventoryTabsConverter(
 
     fun convert(
         selectedTab: CollectiblesInventoryTab,
-        cardsByTab: Map<CollectiblesInventoryTab, InventoryCards>,
+        itemsByTab: Map<CollectiblesInventoryTab, InventoryItems>,
     ): ImmutableList<TangemTabItemUM> = CollectiblesInventoryTab.entries.map { tab ->
         TangemTabItemUM.Content(
             id = tab.name,
@@ -22,7 +22,7 @@ internal class CollectiblesInventoryTabsConverter(
                 CollectiblesInventoryTab.Buyback -> resourceReference(R.string.collectibles_inventory_buyback_tab)
                 CollectiblesInventoryTab.Collection -> resourceReference(R.string.collectibles_inventory_collection_tab)
             },
-            counter = cardsByTab[tab]?.getOrNull()?.let { cards -> stringReference(cards.size.toString()) },
+            counter = itemsByTab[tab]?.getOrNull()?.let { items -> stringReference(items.size.toString()) },
             isSelected = tab == selectedTab,
             onClick = { onTabClick(tab) },
         )
