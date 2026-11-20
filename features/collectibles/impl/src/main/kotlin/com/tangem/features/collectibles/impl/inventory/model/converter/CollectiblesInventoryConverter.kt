@@ -1,19 +1,17 @@
 package com.tangem.features.collectibles.impl.inventory.model.converter
 
-import arrow.core.Either
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
-import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryRefreshTrigger
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventorySearch
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
 import java.time.Instant
 
-/** `null` while the tab is still loading */
-internal typealias InventoryItems = Either<CollectiblesError, List<CollectibleInventoryItem>>?
+/** `null` until the inventory is loaded once */
+internal typealias InventoryItems = List<CollectibleInventoryItem>?
 
 internal class CollectiblesInventoryConverter(
     private val tabsConverter: CollectiblesInventoryTabsConverter,
@@ -27,6 +25,7 @@ internal class CollectiblesInventoryConverter(
     fun convert(
         selectedTab: CollectiblesInventoryTab,
         itemsByTab: Map<CollectiblesInventoryTab, InventoryItems>,
+        isLoadFailed: Boolean,
         refreshTrigger: CollectiblesInventoryRefreshTrigger?,
         search: CollectiblesInventorySearch,
         searchItems: List<CollectibleInventoryItem>,
@@ -41,6 +40,7 @@ internal class CollectiblesInventoryConverter(
                 contentConverter.convert(
                     tab = selectedTab,
                     items = itemsByTab[selectedTab],
+                    isLoadFailed = isLoadFailed,
                     isReloading = refreshTrigger == CollectiblesInventoryRefreshTrigger.Reload,
                     now = now,
                 )
@@ -60,5 +60,5 @@ internal class CollectiblesInventoryConverter(
     }
 
     private fun hasItems(itemsByTab: Map<CollectiblesInventoryTab, InventoryItems>): Boolean =
-        itemsByTab.values.any { items -> !items?.getOrNull().isNullOrEmpty() }
+        itemsByTab.values.any { items -> !items.isNullOrEmpty() }
 }
