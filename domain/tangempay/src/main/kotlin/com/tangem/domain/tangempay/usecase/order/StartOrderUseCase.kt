@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.order.*
@@ -37,14 +38,12 @@ class StartOrderUseCase(
         )
     }
 
-    private fun OrderLaunch.Track.toInitialSnapshot(): TangemPayOrder? {
-        return details?.let { details ->
-            TangemPayOrder(
-                id = orderId,
-                status = TangemPayOrder.Status.NEW,
-                step = OrderStep.UNKNOWN,
-                details = details,
-            )
-        }
+    private fun OrderLaunch.Track.toInitialSnapshot(): TangemPayOrder {
+        return TangemPayOrder(
+            id = orderId,
+            status = status,
+            step = OrderStep.UNKNOWN,
+            details = details ?: OrderDetails.Unknown,
+        )
     }
 }
