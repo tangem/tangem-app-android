@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.analytics
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
@@ -32,7 +33,7 @@ sealed class JointAccountAnalyticsEvent(
             MEMBERS_COUNT to membersCount.toString(),
             THRESHOLD to threshold.toString(),
         ),
-    )
+    ), AppsFlyerIncludedEvent
 
     class InviteLinkOpened : JointAccountAnalyticsEvent(event = "Invite Link Opened")
 
