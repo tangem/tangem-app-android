@@ -14,7 +14,6 @@ import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.component.UserWalletListComponent
 import com.tangem.features.details.model.DetailsModel
 import com.tangem.features.details.ui.DetailsScreen
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.AddWalletComponent
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -24,7 +23,6 @@ internal class DefaultDetailsComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted params: DetailsComponent.Params,
     userWalletListComponentFactory: UserWalletListComponent.Factory,
-    hotWalletFeatureToggles: HotWalletFeatureToggles,
     addWalletComponentFactory: AddWalletComponent.Factory,
 ) : DetailsComponent, AppComponentContext by context {
 
@@ -39,17 +37,13 @@ internal class DefaultDetailsComponent @AssistedInject constructor(
         params = UserWalletListComponent.Params(onAddWalletSheetRequest = ::openAddWalletSheet),
     )
 
-    private val addWalletComponent: AddWalletComponent? = if (hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
-        addWalletComponentFactory.create(
-            context = child(key = "add_wallet"),
-            params = AddWalletComponent.Params(callbacks = userWalletListComponent.addWalletCallbacks),
-        )
-    } else {
-        null
-    }
+    private val addWalletComponent: AddWalletComponent = addWalletComponentFactory.create(
+        context = child(key = "add_wallet"),
+        params = AddWalletComponent.Params(callbacks = userWalletListComponent.addWalletCallbacks),
+    )
 
     private fun openAddWalletSheet() {
-        addWalletComponent?.open()
+        addWalletComponent.open()
     }
 
     @Composable
@@ -62,7 +56,7 @@ internal class DefaultDetailsComponent @AssistedInject constructor(
                 state = state,
                 userWalletListBlockContent = userWalletListComponent,
             )
-            addWalletComponent?.Content(modifier = Modifier.fillMaxSize())
+            addWalletComponent.Content(modifier = Modifier.fillMaxSize())
         }
     }
 

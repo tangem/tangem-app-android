@@ -2969,7 +2969,6 @@ internal class SwapInteractorImpl @Inject constructor(
 
     /** A Tron approval of a token the gasless service relays is paid in that token, so TRX need not cover it. */
     private suspend fun isTronGaslessApprovalAvailable(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean {
-        if (!swapFeatureToggles.isTronGaslessDexSwapEnabled) return false
         val token = fromSwapCurrencyStatus.currency as? CryptoCurrency.Token ?: return false
         return isTron(token.network.rawId) &&
             isTronGaslessSupportedUseCase(token.network, token)

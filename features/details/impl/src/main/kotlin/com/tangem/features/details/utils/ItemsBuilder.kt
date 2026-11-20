@@ -10,7 +10,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -22,29 +21,18 @@ private const val TANGEM_PAY_ITEM_ID = "get_tangem_pay"
 @ModelScoped
 internal class ItemsBuilder @Inject constructor(
     private val router: Router,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val analyticsEventHandler: AnalyticsEventHandler,
 ) {
 
     @Suppress("LongParameterList")
     fun buildAll(
         isWalletConnectAvailable: Boolean,
-        hasAnyMobileWallet: Boolean,
         userWalletId: UserWalletId,
         onSupportClick: () -> Unit,
         onBuyClick: () -> Unit,
     ): ImmutableList<DetailsItemUM> = buildList {
         buildWalletActionBlock(isWalletConnectAvailable, userWalletId)
         add(buildUserWalletListBlock())
-
-        if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled && hasAnyMobileWallet) {
-            add(
-                DetailsItemUM.UnderSectionText(
-                    id = "only_one_mobile_wallet_explanation",
-                    text = resourceReference(R.string.only_one_mobile_wallet_explanation),
-                ),
-            )
-        }
 
         add(buildShopBlock(onBuyClick))
         add(buildSettingsBlock())

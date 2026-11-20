@@ -7,7 +7,6 @@ import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType
-import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.v2.FeedEntryController
 import com.tangem.features.feed.v2.FeedEntryRequest
 import com.tangem.features.feed.v2.FeedFilterSheet
@@ -16,7 +15,6 @@ import javax.inject.Inject
 
 internal class DiscoverDeepLinkHandler @Inject constructor(
     private val feedEntryController: FeedEntryController,
-    private val feedFeatureToggles: FeedFeatureToggles,
 ) : DeepLinkHandler {
 
     override fun handle(request: DeepLinkRequest) {
@@ -35,8 +33,6 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
             categoryId = queryParams[CATEGORY_KEY]?.takeIf(String::isNotBlank),
             earnType = PreselectedEarnType.parse(queryParams[TYPE_KEY]),
         )
-
-        if (!feedFeatureToggles.isDiscoverDeeplinkFiltersEnabled) return request
 
         if (rawSection == FOR_YOU_SECTION) return FeedEntryRequest(isForYou = true)
 

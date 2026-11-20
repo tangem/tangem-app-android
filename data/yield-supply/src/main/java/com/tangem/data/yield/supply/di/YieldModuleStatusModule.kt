@@ -13,7 +13,6 @@ import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionFetcher
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionProvider
@@ -64,12 +63,8 @@ internal object YieldModuleStatusModule {
     @Provides
     fun provideYieldSupplyBalanceFetcher(
         yieldModuleStatusFetcher: YieldModuleStatusFetcher,
-        tokensFeatureToggles: TokensFeatureToggles,
     ): YieldSupplyBalanceFetcher {
-        return YieldModuleStatusContributionFetcher(
-            yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-            tokensFeatureToggles = tokensFeatureToggles,
-        )
+        return YieldModuleStatusContributionFetcher(yieldModuleStatusFetcher = yieldModuleStatusFetcher)
     }
 
     @Provides
@@ -81,12 +76,10 @@ internal object YieldModuleStatusModule {
     @Provides
     fun provideYieldSupplyBalanceProvider(
         yieldModuleStatusSupplier: YieldModuleStatusSupplier,
-        tokensFeatureToggles: TokensFeatureToggles,
         wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
     ): YieldSupplyBalanceProvider {
         return YieldModuleStatusContributionProvider(
             yieldModuleStatusSupplier = yieldModuleStatusSupplier,
-            tokensFeatureToggles = tokensFeatureToggles,
             wrappedNativeFactory = wrappedNativeFactory,
         )
     }

@@ -20,7 +20,6 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
-import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -102,7 +101,7 @@ internal class EarnAddToPortfolioLauncher(
                 isJointAccountsIncluded = false,
             ),
         ).apply {
-            updateLaunchMode(launchMode())
+            updateLaunchMode(AddToPortfolioManager.LaunchMode.ViaUserPortfolio(shouldScopeToNetworks = true))
         }
 
         manager.onDismiss.receiveAsFlow()
@@ -120,31 +119,19 @@ internal class EarnAddToPortfolioLauncher(
         return manager
     }
 
-    @RemoveWithToggle("AND_18953_EARN_UPDATE_ASSET_SELECTION", description = "Inline ViaUserPortfolio")
-    private fun launchMode(): AddToPortfolioManager.LaunchMode = if (earnFeatureToggles.isUserPortfolioEnabled) {
-        AddToPortfolioManager.LaunchMode.ViaUserPortfolio(shouldScopeToNetworks = true)
-    } else {
-        AddToPortfolioManager.LaunchMode.Preselected
-    }
-
     /**
      * [EarnTokenWithCurrency.cryptoCurrency] is only fit for the icon, so the route is built from the currency the
      * sheet actually added, which carries the chosen account's derivation. The earn list does not know whether the
      * chosen account can stake or enter Yield Mode (joint accounts cannot), so availability is asked for that
      * currency, and its APY is used because the earn list carries a fraction while Yield Mode expects a percent.
      */
-    @RemoveWithToggle("AND_18953_EARN_UPDATE_ASSET_SELECTION", description = "Drop the CurrencyDetails-only branch")
     private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): AppRoute {
         val userWalletId = result.wallet.walletId
         val currency = result.addedCurrency.currency
-        val earnRoute = if (earnFeatureToggles.isUserPortfolioEnabled) {
-            when (earnType) {
-                EarnType.STAKING -> stakingRoute(userWalletId, currency)
-                EarnType.YIELD -> yieldRoute(userWalletId, currency)
-                EarnType.VAULT -> vaultRoute(userWalletId, currency)
-            }
-        } else {
-            null
+        val earnRoute = when (earnType) {
+            EarnType.STAKING -> stakingRoute(userWalletId, currency)
+            EarnType.YIELD -> yieldRoute(userWalletId, currency)
+            EarnType.VAULT -> vaultRoute(userWalletId, currency)
         }
         return earnRoute ?: AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
     }
