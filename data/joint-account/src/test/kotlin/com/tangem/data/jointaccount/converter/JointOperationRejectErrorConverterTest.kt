@@ -30,7 +30,7 @@ internal class JointOperationRejectErrorConverterTest {
 
     private fun provideTestModels(): List<ConvertModel> {
         val serverError = httpException(Code.INTERNAL_SERVER_ERROR)
-        val notLinked = httpException(Code.FORBIDDEN, errorBody = """{"errorCode":"WALLET_NOT_AUTHORIZED"}""")
+        val notLinked = httpException(Code.FORBIDDEN, errorBody = """{"code":"WALLET_NOT_AUTHORIZED"}""")
 
         return listOf(
             ConvertModel(error = httpException(Code.NOT_FOUND), expected = JointOperationRejectError.OperationNotFound),
