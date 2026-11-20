@@ -28,7 +28,7 @@ internal class DefaultTxHistoryDetailsComponent @AssistedInject constructor(
 
     private val model: TxHistoryDetailsModel = getOrCreateModel(params)
 
-    private val isRatingInActionsRow = txHistoryFeatureToggles.isSwapImprovementsPhase5Enabled
+    private val isRatingInActionsRow = txHistoryFeatureToggles.isSwapRateExperienceEnabled
 
     private val ratingSlot = childSlot(
         key = RATING_SLOT_KEY,
