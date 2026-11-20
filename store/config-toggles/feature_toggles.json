@@ -20,6 +20,10 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1555_SOCIAL_LOGIN_ENABLED",
         "version": "undefined"
     },
