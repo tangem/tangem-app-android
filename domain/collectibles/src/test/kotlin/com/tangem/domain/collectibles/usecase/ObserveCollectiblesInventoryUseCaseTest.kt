@@ -43,13 +43,13 @@ internal class ObserveCollectiblesInventoryUseCaseTest {
     @Test
     fun `GIVEN cards with and without offers WHEN with buyback THEN only offered cards newest first and undated last`() = runTest {
         // Arrange
-        every { repository.observe(userWalletId) } returns flowOf(listOf(older, collected, noExpiry, newer).right())
+        every { repository.observe(userWalletId) } returns flowOf(listOf(older, collected, noExpiry, newer))
 
         // Act
         val actual = useCase(userWalletId, CollectibleInventoryListType.WITH_BUYBACK).first()
 
         // Assert
-        assertThat(actual).isEqualTo(listOf(newer, older, noExpiry).right())
+        assertThat(actual).isEqualTo(listOf(newer, older, noExpiry))
     }
 
     @Test
@@ -59,25 +59,24 @@ internal class ObserveCollectiblesInventoryUseCaseTest {
             val zapdos = createInventoryItem(nftAddress = "zapdos", cardName = "Zapdos")
             val abra = createInventoryItem(nftAddress = "abra", cardName = "abra")
             val byName = createInventoryItem(nftAddress = "by_name", name = "Mew", cardName = null)
-            every { repository.observe(userWalletId) } returns flowOf(listOf(zapdos, older, byName, abra).right())
+            every { repository.observe(userWalletId) } returns flowOf(listOf(zapdos, older, byName, abra))
 
             // Act
             val actual = useCase(userWalletId, CollectibleInventoryListType.WITHOUT_BUYBACK).first()
 
             // Assert
-            assertThat(actual).isEqualTo(listOf(abra, byName, zapdos).right())
+            assertThat(actual).isEqualTo(listOf(abra, byName, zapdos))
         }
 
     @Test
-    fun `GIVEN load failed WHEN invoke THEN error passes through`() = runTest {
+    fun `GIVEN nothing loaded yet WHEN invoke THEN null passes through`() = runTest {
         // Arrange
-        val error = CollectiblesError.Api(IllegalStateException("moralis"))
-        every { repository.observe(userWalletId) } returns flowOf(error.left())
+        every { repository.observe(userWalletId) } returns flowOf(null)
 
         // Act
         val actual = useCase(userWalletId, CollectibleInventoryListType.WITHOUT_BUYBACK).first()
 
         // Assert
-        assertThat(actual).isEqualTo(error.left())
+        assertThat(actual).isNull()
     }
 }

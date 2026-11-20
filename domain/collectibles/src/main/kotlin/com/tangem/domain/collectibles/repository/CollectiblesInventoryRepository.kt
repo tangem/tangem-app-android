@@ -9,20 +9,11 @@ import kotlinx.coroutines.flow.Flow
 /** Cards held by the wallet's collectibles owner address, combined with their buyback offers. */
 interface CollectiblesInventoryRepository {
 
-    /**
-     * Emits nothing until the cards are known: neither cached nor loaded yet. A failed load with nothing cached is
-     * a left; a failed load over a cache keeps emitting the cache.
-     */
-    fun observe(userWalletId: UserWalletId): Flow<Either<CollectiblesError, List<CollectibleInventoryItem>>>
+    /** The stored inventory: `null` until it is loaded once. A failed [refresh] leaves it as it was. */
+    fun observe(userWalletId: UserWalletId): Flow<List<CollectibleInventoryItem>?>
 
-    /**
-     * Reads the cache only, without a network request. `null` on the right when the card is not in the inventory or
-     * the cards are not loaded yet.
-     */
-    suspend fun getByAddress(
-        userWalletId: UserWalletId,
-        nftAddress: String,
-    ): Either<CollectiblesError, CollectibleInventoryItem?>
+    /** Reads the stored inventory only; `null` when the card is not in it or nothing is loaded yet. */
+    suspend fun getByAddress(userWalletId: UserWalletId, nftAddress: String): CollectibleInventoryItem?
 
     suspend fun refresh(userWalletId: UserWalletId): Either<CollectiblesError, Unit>
 

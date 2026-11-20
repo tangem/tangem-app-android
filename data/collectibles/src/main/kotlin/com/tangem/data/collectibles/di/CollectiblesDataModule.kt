@@ -12,8 +12,8 @@ import com.tangem.data.collectibles.account.store.CollectiblesAccountStore
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
 import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
-import com.tangem.data.collectibles.store.CollectiblesBuybackOffersDTO
-import com.tangem.data.collectibles.store.CollectiblesBuybackOffersStore
+import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
+import com.tangem.data.collectibles.store.CollectiblesInventoryStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
@@ -166,13 +166,11 @@ internal interface CollectiblesDataModule {
 
         @Provides
         @Singleton
-        fun provideCollectiblesBuybackOffersStore(
-            dataStoreFactory: AppDataStoreFactory,
-        ): CollectiblesBuybackOffersStore {
-            return CollectiblesBuybackOffersStore(
+        fun provideCollectiblesInventoryStore(dataStoreFactory: AppDataStoreFactory): CollectiblesInventoryStore {
+            return CollectiblesInventoryStore(
                 dataStore = dataStoreFactory.create(
-                    defaultValue = CollectiblesBuybackOffersDTO(),
-                    fileName = "collectibles_buyback_offers",
+                    defaultValue = CollectiblesInventoryDTO(),
+                    fileName = "collectibles_inventory",
                 ),
             )
         }

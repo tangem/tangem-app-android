@@ -1,12 +1,12 @@
 package com.tangem.data.collectibles.converter
 
+import com.tangem.data.collectibles.store.CollectiblesInventoryDTO.NFTAssetDto
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.utils.createCollectibleNftTitle
-import com.tangem.domain.nft.models.NFTAsset
 import com.tangem.utils.converter.Converter
 
 /** Reads a Collector Crypt card from the attributes of its on-chain metadata. */
-internal object CollectibleNftConverter : Converter<NFTAsset, CollectibleNft> {
+internal object CollectibleNftConverter : Converter<NFTAssetDto, CollectibleNft> {
 
     private const val TRAIT_TYPE = "Type"
     private const val TRAIT_CARD_NAME = "Card Name"
@@ -24,16 +24,8 @@ internal object CollectibleNftConverter : Converter<NFTAsset, CollectibleNft> {
     private const val TYPE_CARD = "Card"
     private const val TYPE_SEALED = "Sealed"
 
-    private val NFTAsset.nftAddress: String
-        get() = when (val id = id) {
-            is NFTAsset.Identifier.Solana -> id.tokenAddress
-            else -> id.stringValue
-        }
-
-    override fun convert(value: NFTAsset): CollectibleNft {
+    override fun convert(value: NFTAssetDto): CollectibleNft {
         val traits = value.traits
-            .filter { it.value.isNotBlank() }
-            .associate { it.name to it.value }
 
         val cardName = traits[TRAIT_CARD_NAME]
         val year = traits[TRAIT_YEAR]
@@ -54,7 +46,7 @@ internal object CollectibleNftConverter : Converter<NFTAsset, CollectibleNft> {
             grade = traits.toGrade(),
             insuredValue = traits[TRAIT_INSURED_VALUE]?.toBigDecimalOrNull(),
             rarity = null,
-            frontImageUrl = value.media?.imageUrl,
+            frontImageUrl = value.imageUrl,
             backImageUrl = null,
         )
     }
