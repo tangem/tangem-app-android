@@ -8,7 +8,9 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAmountResul
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSource
-import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFee
+import com.tangem.features.tangempay.withdraw.bank.model.maxAmountFor
+import com.tangem.features.tangempay.withdraw.bank.model.maxAmountWithin
+import com.tangem.features.tangempay.withdraw.bank.model.totalFee
 import com.tangem.features.tangempay.withdraw.bank.model.offeredDestinations
 import com.tangem.utils.extensions.orZero
 import kotlinx.collections.immutable.ImmutableList
@@ -48,16 +50,17 @@ internal data class AmountState(
         val displayValue = displayValue(draft = draft, currency = options.currency)
         val amount = displayValue.parseBigDecimalOrNull()
         val networkFee = (networkFee as? NetworkFeeState.Loaded)?.fee.orZero()
-        val fees = destination.totalFee(networkFee)
+        val fees = amount?.let { destination.totalFee(amount = it, networkFee = networkFee) }.orZero()
         val limits = options.amountLimitsFor(destination)
+        val maxAmount = limits.max?.let(destination::maxAmountWithin)
         return AmountSelection(
             currency = options.currency,
             minAmount = limits.min,
-            maxAmount = limits.max,
+            maxAmount = maxAmount,
             maxInputAmount = BankWithdrawAmountValidator.maxInputAmount(
-                maxAmount = limits.max,
+                maxAmount = maxAmount,
                 balance = source.fiatBalance,
-                fee = fees,
+                balanceAfterFees = destination.maxAmountFor(balance = source.fiatBalance, networkFee = networkFee),
             ),
             sources = options.sources,
             destinations = destinations.toImmutableList(),
@@ -70,7 +73,7 @@ internal data class AmountState(
             validation = BankWithdrawAmountValidator.validate(
                 amount = amount,
                 minAmount = limits.min,
-                maxAmount = limits.max,
+                maxAmount = maxAmount,
                 balance = source.fiatBalance,
                 fee = fees,
             ).withNetworkFeeCoverage(),
