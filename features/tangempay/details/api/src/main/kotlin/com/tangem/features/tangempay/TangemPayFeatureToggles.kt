@@ -4,5 +4,6 @@ interface TangemPayFeatureToggles {
     val isGoogleWalletPushProvisioningEnabled: Boolean
     val isGoogleWalletButtonAlwaysShown: Boolean
     val isOrderFrameworkEnabled: Boolean
+    val isCardCloseReissueOrderFrameworkEnabled: Boolean
     val isCardActionsEnabled: Boolean
 }
