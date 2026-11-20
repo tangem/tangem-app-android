@@ -669,7 +669,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     @Test
-    fun `GIVEN locked quote WHEN create THEN Send states the quoted source amount and the network fee`() {
+    fun `GIVEN quote off the requested amount WHEN create THEN its fees stay hidden and Send waits`() {
         // Arrange
         val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
         val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
@@ -678,8 +678,13 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         val actual = moneyAccountFactory().create(draft = speiDraft(), state = state) as Summary
 
         // Assert
+        val transfer = requireNotNull(actual.transfer)
+        assertThat(transfer.route.fee).isNull()
+        assertThat(transfer.conversion?.fees).isEqualTo(speiFees(railFee = null))
+        assertThat(transfer.conversion?.total).isNull()
+        assertThat(actual.isSendEnabled).isFalse()
         assertThat(actual.sendText).isEqualTo(
-            resourceReference(R.string.money_account_send_send_button, wrappedList("$506.03")),
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
         )
     }
 
@@ -762,9 +767,6 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     private fun speiQuote() = bankOfframpQuote(
-        feeAmount = BigDecimal("5.56"),
-        sourceAmount = BigDecimal("505.56"),
-        destinationAmount = BigDecimal("9350.00"),
         expiresAt = DateTime.parse("2026-11-10T10:15:00Z"),
     )
 

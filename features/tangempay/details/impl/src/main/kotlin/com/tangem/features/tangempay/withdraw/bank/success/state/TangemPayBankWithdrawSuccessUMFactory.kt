@@ -9,9 +9,10 @@ import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
-import com.tangem.features.tangempay.withdraw.bank.model.totalAmount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
+import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
+import com.tangem.features.tangempay.withdraw.bank.model.scheduledCharge
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUM.RowUM
 import com.tangem.features.tangempay.withdraw.toFullName
 import kotlinx.collections.immutable.toImmutableList
@@ -28,7 +29,7 @@ internal object TangemPayBankWithdrawSuccessUMFactory {
         onCloseClick: () -> Unit,
     ): TangemPayBankWithdrawSuccessUM {
         val details = draft.recipientDetails()
-        val amount = draft.sentAmount(isFeeIncluded = sourceAccount is BankWithdrawSourceAccount.Money)
+        val amount = draft.sentAmount(isFeeIncluded = sourceAccount.isNetworkFeeCharged)
         val isSpei = details?.rail == BankRail.SPEI
         return TangemPayBankWithdrawSuccessUM(
             title = if (amount == null) {
@@ -64,10 +65,10 @@ internal object TangemPayBankWithdrawSuccessUMFactory {
         val amount = amount ?: return null
         val destination = destination ?: return null
         val currency = runCatching { Currency.getInstance(destination.fee.currency) }.getOrNull() ?: return null
-        val sent = when {
-            !isFeeIncluded -> amount
-            transfer != null -> transfer.sourceAmount + networkFee
-            else -> destination.totalAmount(amount = amount, networkFee = networkFee)
+        val sent = if (isFeeIncluded) {
+            (transfer?.sourceAmount ?: scheduledCharge()?.sourceAmount ?: return null) + networkFee
+        } else {
+            amount
         }
         return sent.formatFiat(currency)
     }
