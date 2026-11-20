@@ -487,6 +487,8 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     }
 
     private suspend fun getCardState(cardId: String, userWalletId: UserWalletId): TangemPayCardState {
+        if (tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled) return TangemPayCardState.Active
+
         val closingOrderId = closeCardRepository.getCloseOrderId(userWalletId, cardId).getOrNull()
         val reissueOrderId = reissueCardRepository.getReissueOrderId(userWalletId, cardId).getOrNull()
         return if (closingOrderId != null) {
