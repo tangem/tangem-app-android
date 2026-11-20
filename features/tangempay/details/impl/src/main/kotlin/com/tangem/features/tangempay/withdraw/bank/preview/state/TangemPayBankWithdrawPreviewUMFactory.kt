@@ -13,7 +13,6 @@ import com.tangem.core.ui.format.bigdecimal.default
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
-import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -21,13 +20,14 @@ import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.amount.state.feeText
 import com.tangem.features.tangempay.withdraw.bank.amount.state.formatFiat
-import com.tangem.features.tangempay.withdraw.bank.model.railFee
 import com.tangem.features.tangempay.withdraw.bank.amount.state.toEtaReference
 import com.tangem.features.tangempay.withdraw.bank.amount.state.toTitleReference
-import com.tangem.features.tangempay.withdraw.bank.model.totalAmount
+import com.tangem.features.tangempay.withdraw.bank.model.charge
+import com.tangem.features.tangempay.withdraw.bank.model.isNetworkFeeCharged
 import com.tangem.features.tangempay.withdraw.bank.amount.state.totalFeeText
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromFactory
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
@@ -74,21 +74,19 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private val from = BankWithdrawFromFactory.create(sourceAccount)
 
-    private val isNetworkFeeCharged = when (sourceAccount) {
-        is BankWithdrawSourceAccount.Payment -> false
-        is BankWithdrawSourceAccount.Money -> true
-    }
+    private val isNetworkFeeCharged = sourceAccount.isNetworkFeeCharged
 
     fun create(draft: BankWithdrawDraft, state: PreviewState): TangemPayBankWithdrawPreviewUM {
         val failure = state.failure
         if (failure != null) return createFailed(failure)
+        val charge = draft.charge(quote = state.quote?.quote)
         return TangemPayBankWithdrawPreviewUM.Summary(
             header = BankWithdrawHeaderFactory.create(
                 draft = draft,
                 step = TangemPayBankWithdrawInnerRoute.Preview,
                 onCloseClick = callbacks.onCloseClick,
             ),
-            transfer = createTransfer(draft = draft, state = state),
+            transfer = createTransfer(draft = draft, state = state, charge = charge),
             recipientCards = draft.recipientDetails()?.let { details ->
                 createRecipientCards(
                     details = details,
@@ -97,8 +95,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 )
             } ?: persistentListOf(),
             isSending = state.isSending,
-            isSendEnabled = draft.toOrderRequest() != null && (!draft.isConverting() || state.quote != null),
-            sendText = createSendText(draft = draft, quote = state.quote?.quote),
+            isSendEnabled = draft.toOrderRequest() != null &&
+                (!draft.isConverting() || charge is BankWithdrawCharge.Quoted),
+            sendText = createSendText(draft = draft, charge = charge),
             isColdWallet = state.isColdWallet,
             onBackClick = callbacks.onBackClick,
             onCloseClick = callbacks.onCloseClick,
@@ -106,17 +105,21 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         )
     }
 
-    private fun createTransfer(draft: BankWithdrawDraft, state: PreviewState): TransferUM? {
+    private fun createTransfer(
+        draft: BankWithdrawDraft,
+        state: PreviewState,
+        charge: BankWithdrawCharge?,
+    ): TransferUM? {
         val amount = draft.amount ?: return null
         val source = draft.source ?: return null
         val destination = draft.destination ?: return null
-        val total = draft.totalText() ?: return null
+        val total = draft.totalText(charge) ?: return null
         val currency = Currency.getInstance(destination.fee.currency)
         val railTitle = destination.toTitleReference()
         val fee = destination.totalFeeText(draft.networkFee)
         val isSending = state.isSending
         val isConverting = draft.isConverting()
-        val conversionFee = if (isConverting) ConversionFee.of(destination, amount, state.quote) else null
+        val quoted = (charge as? BankWithdrawCharge.Quoted)?.takeIf { isConverting }
         return TransferUM(
             amount = AmountCardUM(
                 from = from,
@@ -135,7 +138,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                 title = railTitle,
                 eta = destination.toEtaReference(),
                 fee = if (isConverting) {
-                    conversionFee?.feesTotalText(networkFee = draft.networkFee, currency = currency)
+                    quoted?.feesTotalText(networkFee = draft.networkFee, currency = currency)
                 } else {
                     destination.feeText(amount = amount, networkFee = draft.networkFee)
                 },
@@ -147,7 +150,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                     networkFee = draft.networkFee,
                     networkName = source.network.name,
                     railTitle = railTitle,
-                    conversionFee = conversionFee,
+                    quoted = quoted,
                     lockedQuote = state.quote,
                 )
             } else {
@@ -170,7 +173,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         networkFee: BigDecimal,
         networkName: String,
         railTitle: TextReference,
-        conversionFee: ConversionFee?,
+        quoted: BankWithdrawCharge.Quoted?,
         lockedQuote: LockedQuote?,
     ): ConversionUM {
         val currency = Currency.getInstance(destination.fee.currency)
@@ -188,14 +191,14 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
                         railTitle,
                         stringReference(" ${destination.totalFeeText(networkFee = BigDecimal.ZERO)}"),
                     ),
-                    value = conversionFee?.let { it.railFee.formatFiat(currency).approximateUnless(it.isQuoted) },
+                    value = quoted?.let { it.railFee.formatFiat(currency).approximateUnless(it.isRailFeeQuoted) },
                 ),
                 FeeRowUM(
                     label = resourceReference(R.string.money_account_send_fees_network, wrappedList(networkName)),
                     value = networkFee.formatFiat(currency).approximateUnless(isExact = false),
                 ),
             ),
-            total = conversionFee?.feesTotalText(networkFee = networkFee, currency = currency),
+            total = quoted?.feesTotalText(networkFee = networkFee, currency = currency),
         )
     }
 
@@ -210,8 +213,8 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         )
     }
 
-    private fun createSendText(draft: BankWithdrawDraft, quote: BankOfframpQuote?): TextReference {
-        val total = draft.totalText(quotedSourceAmount = quote?.sourceAmount)
+    private fun createSendText(draft: BankWithdrawDraft, charge: BankWithdrawCharge?): TextReference {
+        val total = draft.totalText(charge)
         return if (isNetworkFeeCharged && total != null) {
             resourceReference(R.string.money_account_send_send_button, wrappedList(total))
         } else {
@@ -221,12 +224,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun BankWithdrawDraft.isConverting(): Boolean = isNetworkFeeCharged && destination?.rail == BankRail.SPEI
 
-    private fun BankWithdrawDraft.totalText(quotedSourceAmount: BigDecimal? = null): String? {
-        val amount = amount ?: return null
+    private fun BankWithdrawDraft.totalText(charge: BankWithdrawCharge?): String? {
         val destination = destination ?: return null
-        val total = quotedSourceAmount?.let { it + networkFee }
-            ?: destination.totalAmount(amount = amount, networkFee = networkFee)
-        return total.formatFiat(Currency.getInstance(destination.fee.currency))
+        return charge?.total(networkFee)?.formatFiat(Currency.getInstance(destination.fee.currency))
     }
 
     private fun createRecipientCards(
@@ -292,23 +292,6 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         onRetryClick = null,
     )
 
-    private data class ConversionFee(val railFee: BigDecimal, val isQuoted: Boolean) {
-
-        fun feesTotalText(networkFee: BigDecimal, currency: Currency): String =
-            (railFee + networkFee).formatFiat(currency).approximateUnless(isQuoted)
-
-        companion object {
-            fun of(destination: OfframpDestination, amount: BigDecimal, quote: LockedQuote?): ConversionFee? {
-                val terms = quote?.quote ?: return null
-                val quotedFee = terms.feeAmount
-                return ConversionFee(
-                    railFee = quotedFee ?: destination.railFee(amount),
-                    isQuoted = quotedFee != null,
-                )
-            }
-        }
-    }
-
     data class Callbacks(
         val onBackClick: () -> Unit,
         val onCloseClick: () -> Unit,
@@ -318,6 +301,9 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
         val onRailClick: () -> Unit,
     )
 }
+
+private fun BankWithdrawCharge.Quoted.feesTotalText(networkFee: BigDecimal, currency: Currency): String =
+    totalFee(networkFee).formatFiat(currency).approximateUnless(isRailFeeQuoted)
 
 private fun String.approximateUnless(isExact: Boolean): String = if (isExact) this else TILDE_SIGN + this
 

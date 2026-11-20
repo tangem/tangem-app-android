@@ -8,9 +8,9 @@ import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawAmountResul
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawSource
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.maxAmountFor
 import com.tangem.features.tangempay.withdraw.bank.model.maxAmountWithin
-import com.tangem.features.tangempay.withdraw.bank.model.totalFee
 import com.tangem.features.tangempay.withdraw.bank.model.offeredDestinations
 import com.tangem.utils.extensions.orZero
 import kotlinx.collections.immutable.ImmutableList
@@ -50,7 +50,8 @@ internal data class AmountState(
         val displayValue = displayValue(draft = draft, currency = options.currency)
         val amount = displayValue.parseBigDecimalOrNull()
         val networkFee = (networkFee as? NetworkFeeState.Loaded)?.fee.orZero()
-        val fees = amount?.let { destination.totalFee(amount = it, networkFee = networkFee) }.orZero()
+        val fees = amount?.let { BankWithdrawCharge.Scheduled(amount = it, fee = destination.fee).totalFee(networkFee) }
+            .orZero()
         val limits = options.amountLimitsFor(destination)
         val maxAmount = limits.max?.let(destination::maxAmountWithin)
         return AmountSelection(

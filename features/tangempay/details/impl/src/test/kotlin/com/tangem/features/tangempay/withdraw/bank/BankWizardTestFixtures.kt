@@ -168,9 +168,9 @@ internal fun speiDestination(): OfframpDestination = offrampDestination(
 internal fun bankOfframpQuote(
     quoteId: String = "quote-1",
     bankAccountId: String = "acc-1",
-    feeAmount: BigDecimal? = BigDecimal("5.50"),
-    sourceAmount: BigDecimal = BigDecimal("500.00"),
-    destinationAmount: BigDecimal = BigDecimal("9247.15"),
+    feeAmount: BigDecimal? = BigDecimal("5.56"),
+    sourceAmount: BigDecimal = BigDecimal("505.56"),
+    destinationAmount: BigDecimal = BigDecimal("9350.00"),
     exchangeRate: BigDecimal = BigDecimal("18.70"),
     expiresAt: DateTime = DateTime.parse("2099-01-01T00:00:00Z"),
 ): BankOfframpQuote = BankOfframpQuote(
