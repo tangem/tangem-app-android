@@ -40,7 +40,7 @@ internal class SearchCollectiblesInventoryUseCaseTest {
     fun `GIVEN a card WHEN query matches a searchable field THEN card is found`(model: FieldModel) = runTest {
         // Arrange
         val miss = createInventoryItem(nftAddress = "miss", name = "Charizard")
-        every { repository.observe(userWalletId) } returns flowOf(listOf(model.item, miss).right())
+        every { repository.observe(userWalletId) } returns flowOf(listOf(model.item, miss))
 
         // Act
         val actual = useCase(userWalletId, query = " ${model.query} ").first()
@@ -71,7 +71,7 @@ internal class SearchCollectiblesInventoryUseCaseTest {
         val openEnded = createInventoryItem(nftAddress = "open_ended", name = "unown D", hasBuyback = true)
         val byCardName = createInventoryItem(nftAddress = "by_card_name", name = "Unown Y", cardName = "Unown B")
         every { repository.observe(userWalletId) } returns
-            flowOf(listOf(noOffer, expired, late, openEnded, byCardName, soon).right())
+            flowOf(listOf(noOffer, expired, late, openEnded, byCardName, soon))
 
         // Act
         val actual = useCase(userWalletId, query = "unown").first()
@@ -81,9 +81,9 @@ internal class SearchCollectiblesInventoryUseCaseTest {
     }
 
     @Test
-    fun `GIVEN load failed WHEN invoke THEN nothing is found`() = runTest {
+    fun `GIVEN nothing loaded yet WHEN invoke THEN nothing is found`() = runTest {
         // Arrange
-        every { repository.observe(userWalletId) } returns flowOf(CollectiblesError.Api(IllegalStateException()).left())
+        every { repository.observe(userWalletId) } returns flowOf(null)
 
         // Act
         val actual = useCase(userWalletId, query = "unown").first()
