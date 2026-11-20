@@ -27,7 +27,7 @@ sealed interface OpenPackStep {
         data class PackUnopened(val txId: String) : Failed
 
         /** The pack cannot be opened: the purchase expired or the gacha refused it, so a retry cannot help. */
-        data object OpenFailed : Failed
+        data class OpenFailed(val txId: String) : Failed
 
         /** The purchase was paid back instead of opened. */
         data object Refunded : Failed
