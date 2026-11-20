@@ -11,7 +11,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.hotwallet.impl.R
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.cloudbackup.models.CloudBackupError
@@ -388,7 +387,6 @@ internal class ForgetWalletModelTest {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(hotWallet)
             every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns false
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
             coEvery { deleteWalletUseCase(walletId) } returns DeleteWalletError.UnableToDelete.left()
             val model = createModel(this, deleteCloudBackup = false, deleteSocialRecovery = true)
             val sentMessages = mutableListOf<UiMessage>()
@@ -406,24 +404,6 @@ internal class ForgetWalletModelTest {
                 )
             }
             verify(exactly = 0) { analyticsEventHandler.send(ofType<WalletSettingsAnalyticEvents.WalletDeleted>()) }
-        }
-
-    @Test
-    fun `GIVEN toggle off AND social deletion AND local deletion fails WHEN confirmed THEN the snackbar shows as before`() =
-        runTest {
-            // Arrange
-            coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(hotWallet)
-            every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns false
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { deleteWalletUseCase(walletId) } returns DeleteWalletError.UnableToDelete.left()
-            val model = createModel(this, deleteCloudBackup = false, deleteSocialRecovery = true)
-            val sentMessages = mutableListOf<UiMessage>()
-
-            // Act
-            confirmForget(model, sentMessages)
-
-            // Assert
-            assertThat(sentMessages.last()).isEqualTo(SnackbarMessage(resourceReference(R.string.common_unknown_error)))
         }
 
     @Test

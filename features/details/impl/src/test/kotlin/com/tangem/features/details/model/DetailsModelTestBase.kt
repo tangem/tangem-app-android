@@ -14,7 +14,6 @@ import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.walletconnect.CheckIsWalletConnectAvailableUseCase
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.utils.ItemsBuilder
@@ -45,14 +44,12 @@ internal abstract class DetailsModelTestBase {
     protected val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxUnitFun = true)
-    protected val getWalletsUseCase: GetWalletsUseCase = mockk()
     protected val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk()
     protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     protected val tangemPayEligibilityManager: TangemPayEligibilityManager = mockk()
 
     // Captured from itemsBuilder.buildAll(...) so the feature buttons can be driven.
     protected val wcSlot = slot<Boolean>()
-    protected val mobileSlot = slot<Boolean>()
     protected val walletIdSlot = slot<UserWalletId>()
     protected val onSupportSlot = slot<() -> Unit>()
     protected val onBuySlot = slot<() -> Unit>()
@@ -62,7 +59,6 @@ internal abstract class DetailsModelTestBase {
     fun setUp() {
         // Defaults sufficient for model construction (init block).
         coEvery { checkIsWalletConnectAvailableUseCase(any()) } returns false.right()
-        every { getWalletsUseCase.invokeSync() } returns emptyList()
         every { socialsBuilder.buildAll() } returns persistentListOf()
         every { appInfoProvider.appVersion } returns "1.2.3"
         every { appInfoProvider.appVersionCode } returns 456
@@ -71,7 +67,6 @@ internal abstract class DetailsModelTestBase {
         every {
             itemsBuilder.buildAll(
                 isWalletConnectAvailable = capture(wcSlot),
-                hasAnyMobileWallet = capture(mobileSlot),
                 userWalletId = capture(walletIdSlot),
                 onSupportClick = capture(onSupportSlot),
                 onBuyClick = capture(onBuySlot),
@@ -93,7 +88,6 @@ internal abstract class DetailsModelTestBase {
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
         getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
-        getWalletsUseCase = getWalletsUseCase,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
         analyticsEventHandler = analyticsEventHandler,
@@ -102,17 +96,13 @@ internal abstract class DetailsModelTestBase {
 
     protected fun stubBuildAllReturns(list: ImmutableList<DetailsItemUM>) {
         every {
-            itemsBuilder.buildAll(any(), any(), any(), any(), any())
+            itemsBuilder.buildAll(any(), any(), any(), any())
         } returns list
     }
 
     protected fun metaInfo(id: UserWalletId = userWalletId): WalletMetaInfo = WalletMetaInfo(userWalletId = id)
 
     protected fun hotWallet(id: UserWalletId): UserWallet.Hot = mockk {
-        every { walletId } returns id
-    }
-
-    protected fun coldWallet(id: UserWalletId): UserWallet.Cold = mockk {
         every { walletId } returns id
     }
 }

@@ -161,7 +161,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelector
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
 import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
-import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.Provider
@@ -231,7 +230,6 @@ internal class SwapModel @Inject constructor(
     private val predictionFundingWindow: PredictionFundingWindow,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val allowPermissionsHandler: AllowPermissionsHandler,
-    private val swapFeatureToggles: SwapFeatureToggles,
     private val getSwapUiModeUseCase: GetSwapUiModeUseCase,
     private val setSwapUiModeUseCase: SetSwapUiModeUseCase,
     private val calculateAmountUseCase: CalculateAmountUseCase,
@@ -4036,7 +4034,7 @@ internal class SwapModel @Inject constructor(
         isTronGaslessDexSwap(fromSwapCurrencyStatus) || isEvmGaslessDexSwap(fromSwapCurrencyStatus)
 
     private fun isTronGaslessDexSwap(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean =
-        swapFeatureToggles.isTronGaslessDexSwapEnabled && isTron(fromSwapCurrencyStatus.currency.network.rawId)
+        isTron(fromSwapCurrencyStatus.currency.network.rawId)
 
     private fun isEvmGaslessDexSwap(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean =
         isEvmGaslessFeeSupportedForNetwork(fromSwapCurrencyStatus.currency.network)
@@ -4112,8 +4110,7 @@ internal class SwapModel @Inject constructor(
             feeFooter = resourceReference(R.string.swap_give_permission_fee_footer),
             isResetApproval = permissionState.isResetApproval,
             isHoldToConfirm = isHoldToConfirm,
-            isTronGaslessSupported = swapFeatureToggles.isTronGaslessDexSwapEnabled &&
-                isTron(fromSwapCurrencyStatus.currency.network.rawId),
+            isTronGaslessSupported = isTron(fromSwapCurrencyStatus.currency.network.rawId),
             callback = approvalFullCallback,
         )
     }
