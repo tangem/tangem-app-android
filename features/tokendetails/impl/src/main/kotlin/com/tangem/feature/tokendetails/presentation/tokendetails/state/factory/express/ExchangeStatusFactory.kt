@@ -14,7 +14,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.feature.swap.domain.SwapTransactionRepository
@@ -40,7 +41,7 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
     private val swapTransactionRepository: SwapTransactionRepository,
     private val swapRepository: SwapRepository,
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
-    private val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase,
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
     private val manageCryptoCurrenciesUseCase: ManageCryptoCurrenciesUseCase,
     private val swapTransactionStatusStore: SwapTransactionStatusStore,
     private val analyticsEventsHandler: AnalyticsEventHandler,
@@ -248,10 +249,10 @@ internal class ExchangeStatusFactory @AssistedInject constructor(
 
                     cryptoPortfolioAccount to currencyStatus
                 }
-                is Account.Payment -> getPaymentAccountCryptoCurrencyStatusUseCase.invokeSync(
-                    userWalletId = account.userWalletId,
-                    cryptoCurrency = cryptoCurrency,
-                ).getOrNull()
+                is Account.Payment -> paymentAccountStatusSupplier.getSyncOrNull(account.userWalletId)
+                    .getCryptoCurrencyStatus(cryptoCurrency)
+                    .getOrNull()
+                    ?.let { status -> account to status }
                 else -> null
             }
         }.groupBy(
