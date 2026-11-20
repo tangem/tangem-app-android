@@ -65,8 +65,8 @@ internal class CollectiblesInventoryModelTest {
     private val ticks = MutableStateFlow(NOW)
     private val clock: CollectiblesClock = mockk()
 
-    private val buybackSource = MutableSharedFlow<InventoryResult>(replay = 1)
-    private val collectionSource = MutableSharedFlow<InventoryResult>(replay = 1)
+    private val buybackSource = MutableSharedFlow<List<CollectibleInventoryItem>?>(replay = 1)
+    private val collectionSource = MutableSharedFlow<List<CollectibleInventoryItem>?>(replay = 1)
 
     private val refreshError = CollectiblesError.Api(IllegalStateException("moralis"))
     private val errorSnackbar = SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong))
@@ -124,8 +124,8 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN buyback cards WHEN loaded THEN buyback tab shows its info and cards`() = runTest {
         // Arrange
         emitInventory(
-            buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right(),
-            collection = listOf(createItem(nftAddress = "nft_2"), createItem(nftAddress = "nft_3")).right(),
+            buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)),
+            collection = listOf(createItem(nftAddress = "nft_2"), createItem(nftAddress = "nft_3")),
         )
 
         // Act
@@ -146,7 +146,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN empty inventory WHEN loaded THEN buyback tab shows empty message and search is hidden`() = runTest {
         // Arrange
-        emitInventory(buyback = emptyList<CollectibleInventoryItem>().right())
+        emitInventory(buyback = emptyList())
 
         // Act
         val model = createModel()
@@ -163,7 +163,8 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN inventory failed to load WHEN loaded THEN error state without reload progress`() = runTest {
         // Arrange
-        emitInventory(buyback = refreshError.left(), collection = refreshError.left())
+        coEvery { refreshInventoryUseCase(WALLET_ID) } returns refreshError.left()
+        emitInventory(buyback = null, collection = null)
 
         // Act
         val model = createModel()
@@ -178,7 +179,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN collection cards WHEN collection tab clicked THEN collection is shown without buyback info`() = runTest {
         // Arrange
-        emitInventory(collection = listOf(createItem(nftAddress = "nft_2")).right())
+        emitInventory(collection = listOf(createItem(nftAddress = "nft_2")))
         val model = createModel()
         advanceUntilIdle()
 
@@ -196,7 +197,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN empty collection WHEN collection tab clicked THEN collection empty message is shown`() = runTest {
         // Arrange
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
 
@@ -213,7 +214,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN card on screen WHEN card clicked THEN owned nft details are opened`() = runTest {
         // Arrange
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
 
@@ -237,7 +238,7 @@ internal class CollectiblesInventoryModelTest {
         // Arrange
         val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
         stubRefreshes(refresh)
-        emitInventory(buyback = emptyList<CollectibleInventoryItem>().right())
+        emitInventory(buyback = emptyList())
 
         // Act
         val model = createModel()
@@ -253,11 +254,11 @@ internal class CollectiblesInventoryModelTest {
     }
 
     @Test
-    fun `GIVEN error state WHEN reload clicked THEN reload button shows progress until it ends`() = runTest {
+    fun `GIVEN error state WHEN reload clicked THEN reload button shows progress until cards load`() = runTest {
         // Arrange
         val reload = CompletableDeferred<Either<CollectiblesError, Unit>>()
         stubRefreshes(CompletableDeferred(refreshError.left()), reload)
-        emitInventory(buyback = refreshError.left(), collection = refreshError.left())
+        emitInventory(buyback = null, collection = null)
         val model = createModel()
         advanceUntilIdle()
 
@@ -266,12 +267,13 @@ internal class CollectiblesInventoryModelTest {
         advanceUntilIdle()
         val stateDuringReload = model.uiState.value
         reload.complete(Unit.right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         advanceUntilIdle()
 
         // Assert
         assertThat(model.errorContent(stateDuringReload).isReloading).isTrue()
         assertThat(stateDuringReload.isRefreshing).isFalse()
-        assertThat(model.errorContent().isReloading).isFalse()
+        assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Items::class.java)
         coVerify(exactly = 2) { refreshInventoryUseCase(WALLET_ID) }
     }
 
@@ -279,8 +281,8 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN refresh in progress WHEN pull to refresh and reload requested THEN no overlapping refresh starts`() =
         runTest {
             // Arrange
-            stubRefreshes(CompletableDeferred())
-            emitInventory(buyback = refreshError.left(), collection = refreshError.left())
+            stubRefreshes(CompletableDeferred(refreshError.left()), CompletableDeferred())
+            emitInventory(buyback = null, collection = null)
             val model = createModel()
             advanceUntilIdle()
 
@@ -290,7 +292,7 @@ internal class CollectiblesInventoryModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { refreshInventoryUseCase(WALLET_ID) }
+            coVerify(exactly = 2) { refreshInventoryUseCase(WALLET_ID) }
             assertThat(model.uiState.value.isRefreshing).isTrue()
             assertThat(model.errorContent().isReloading).isFalse()
         }
@@ -298,7 +300,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN previous refresh finished WHEN pull to refresh THEN a new refresh starts`() = runTest {
         // Arrange
-        emitInventory(buyback = emptyList<CollectibleInventoryItem>().right())
+        emitInventory(buyback = emptyList())
         val model = createModel()
         advanceUntilIdle()
 
@@ -315,7 +317,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN no cards on screen WHEN refresh fails THEN no snackbar repeats the error state`() = runTest {
         // Arrange
         coEvery { refreshInventoryUseCase(WALLET_ID) } returns refreshError.left()
-        emitInventory(buyback = refreshError.left(), collection = refreshError.left())
+        emitInventory(buyback = null, collection = null)
 
         // Act
         createModel()
@@ -329,7 +331,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN cards on screen WHEN pull to refresh fails THEN a snackbar tells about it`() = runTest {
         // Arrange
         coEvery { refreshInventoryUseCase(WALLET_ID) } returnsMany listOf(Unit.right(), refreshError.left())
-        emitInventory(collection = listOf(createItem(nftAddress = "nft_1")).right())
+        emitInventory(collection = listOf(createItem(nftAddress = "nft_1")))
         val model = createModel()
         advanceUntilIdle()
 
@@ -345,7 +347,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN empty inventory on screen WHEN pull to refresh fails THEN a snackbar tells about it`() = runTest {
         // Arrange
         coEvery { refreshInventoryUseCase(WALLET_ID) } returnsMany listOf(Unit.right(), refreshError.left())
-        emitInventory(buyback = emptyList<CollectibleInventoryItem>().right())
+        emitInventory(buyback = emptyList())
         val model = createModel()
         advanceUntilIdle()
 
@@ -360,7 +362,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN cards on screen WHEN refresh succeeds THEN no snackbar is shown`() = runTest {
         // Arrange
-        emitInventory(collection = listOf(createItem(nftAddress = "nft_1")).right())
+        emitInventory(collection = listOf(createItem(nftAddress = "nft_1")))
         val model = createModel()
         advanceUntilIdle()
 
@@ -377,7 +379,7 @@ internal class CollectiblesInventoryModelTest {
         // Arrange
         every { searchInventoryUseCase(WALLET_ID, "") } returns flowOf(emptyList())
         every { searchInventoryUseCase(WALLET_ID, "unown") } returns flowOf(listOf(createItem(nftAddress = "nft_2")))
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
 
@@ -398,7 +400,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN nothing found WHEN search is active THEN search empty message is shown`() = runTest {
         // Arrange
         every { searchInventoryUseCase(WALLET_ID, any()) } returns flowOf(emptyList())
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
 
@@ -416,7 +418,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN search open WHEN search closed THEN query is cleared and the tab content returns`() = runTest {
         // Arrange
         every { searchInventoryUseCase(WALLET_ID, any()) } returns flowOf(emptyList())
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
         model.uiState.value.search.onActiveChange(true)
@@ -492,7 +494,7 @@ internal class CollectiblesInventoryModelTest {
             advanceUntilIdle()
 
             // Act
-            emitInventory(collection = listOf(createItem(nftAddress = "nft_1")).right())
+            emitInventory(collection = listOf(createItem(nftAddress = "nft_1")))
             advanceUntilIdle()
 
             // Assert
@@ -503,7 +505,7 @@ internal class CollectiblesInventoryModelTest {
     fun `GIVEN a buyback card WHEN time passes its expiry THEN its timer shows expired`() = runTest {
         // Arrange
         emitInventory(
-            buyback = listOf(createItem(nftAddress = "nft_1", buybackExpiresAt = NOW.plusSeconds(45 * 60))).right(),
+            buyback = listOf(createItem(nftAddress = "nft_1", buybackExpiresAt = NOW.plusSeconds(45 * 60))),
         )
         val model = createModel()
         advanceUntilIdle()
@@ -524,7 +526,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN cards on screen WHEN screen stops collecting THEN inventory and clock are not collected`() = runTest {
         // Arrange
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         createModel()
         advanceUntilIdle()
 
@@ -541,7 +543,7 @@ internal class CollectiblesInventoryModelTest {
     @Test
     fun `GIVEN cards shown before WHEN screen collects again THEN cards are shown without loading`() = runTest {
         // Arrange
-        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)).right())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
         val model = createModel()
         advanceUntilIdle()
         screen?.cancel()
@@ -559,8 +561,8 @@ internal class CollectiblesInventoryModelTest {
     }
 
     private fun emitInventory(
-        buyback: InventoryResult = emptyList<CollectibleInventoryItem>().right(),
-        collection: InventoryResult = emptyList<CollectibleInventoryItem>().right(),
+        buyback: List<CollectibleInventoryItem>? = emptyList(),
+        collection: List<CollectibleInventoryItem>? = emptyList(),
     ) {
         buybackSource.tryEmit(buyback)
         collectionSource.tryEmit(collection)
@@ -637,5 +639,3 @@ internal class CollectiblesInventoryModelTest {
         val buybackInfo = ItemUM.Info(text = resourceReference(R.string.collectibles_inventory_buyback_description))
     }
 }
-
-private typealias InventoryResult = Either<CollectiblesError, List<CollectibleInventoryItem>>

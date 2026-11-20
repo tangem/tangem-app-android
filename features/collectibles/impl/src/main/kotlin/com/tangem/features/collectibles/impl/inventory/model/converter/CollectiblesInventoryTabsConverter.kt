@@ -22,7 +22,7 @@ internal class CollectiblesInventoryTabsConverter(
                 CollectiblesInventoryTab.Buyback -> resourceReference(R.string.collectibles_inventory_buyback_tab)
                 CollectiblesInventoryTab.Collection -> resourceReference(R.string.collectibles_inventory_collection_tab)
             },
-            counter = itemsByTab[tab]?.getOrNull()?.let { items -> stringReference(items.size.toString()) },
+            counter = itemsByTab[tab]?.let { items -> stringReference(items.size.toString()) },
             isSelected = tab == selectedTab,
             onClick = { onTabClick(tab) },
         )

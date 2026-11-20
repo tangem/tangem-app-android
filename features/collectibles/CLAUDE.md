@@ -293,15 +293,20 @@ in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on sc
 
 ## Inventory
 
-`DefaultCollectiblesInventoryRepository` (`data/collectibles`) combines two sources:
+`DefaultCollectiblesInventoryRepository` (`data/collectibles`) keeps the inventory in its own
+`CollectiblesInventoryStore` (DataStore `collectibles_inventory`); `NFTRepository` is not used.
 
-- **Cards** come from `NFTRepository` (`domain/nft`, used as is) on the collectibles owner network, read through
-  Moralis and cached by the NFT layer. The metadata has no back face: `backImageUrl` stays `null`. `Insured Value` is
-  taken as whole USD; this is an assumption the backend has not confirmed.
-- **Buyback offers** come from `POST /api/v1/buyback/available/bulk` and live in `CollectiblesBuybackOffersStore`.
-  Each refresh replaces the wallet's offers with the backend's answer. `CollectiblesUserWalletDataCleaner` clears
-  them on wallet deletion. The NFT cache of the owner network is not cleared, as for every other NFT network
-  (`NFTCleaner.clear` is a no-op): by the time `clear` runs the `UserWallet` is already deleted.
+- **Cards** come from `WalletManagersFacade.getNFTCollections` on the collectibles owner network (Moralis). They are
+  stored as `NFTAssetDto`, the raw metadata, and read into `CollectibleNft` on every read, so a change in how the
+  attributes are parsed needs no cache reset. The metadata has no back face: `backImageUrl` stays `null`.
+  `Insured Value` is taken as whole USD; this is an assumption the backend has not confirmed.
+- **Buyback offers** come from `POST /api/v1/buyback/available/bulk`, at most 100 NFTs per request.
+- A refresh writes the cards and their offers in one `store()`, so a card never shows up without its offer, and
+  replaces the wallet's whole inventory; there is no removal of one card. Refreshes of one wallet run one at a time.
+- `observe` emits the store only: `null` until the first successful refresh. A failed refresh changes nothing there and
+  is reported by `refresh` alone; `CollectiblesInventoryModel` shows it as the error state while nothing is stored, and
+  as a snackbar over stored cards.
+- `CollectiblesUserWalletDataCleaner` clears the wallet's inventory on wallet deletion.
 
 Collection and the non-buyback part of search go by card name (`cardName`, else `name`), as agreed with the analyst
 in place of INVENTORY-010: neither Moralis (MplCore `blockNumberMinted` is `null`) nor the backend carry the purchase
