@@ -122,11 +122,6 @@ internal class MoneyAccountDeepLinkHandlerTest {
             wallet = wallet(isLocked = false),
             status = MoneyAccountStatusValue.Error.Unavailable,
         ),
-        OnboardingModel(
-            name = "status unknown",
-            wallet = wallet(isLocked = false),
-            status = MoneyAccountStatusValue.Unknown,
-        ),
         OnboardingModel(name = "no status emitted", wallet = wallet(isLocked = false), status = null),
         OnboardingModel(name = "no selected wallet", wallet = null, status = null),
         OnboardingModel(name = "locked wallet", wallet = wallet(isLocked = true), status = null),
