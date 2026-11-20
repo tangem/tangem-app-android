@@ -63,6 +63,7 @@ internal abstract class BasicAccountListSubscriber : BasicWalletSubscriber() {
                 isRedesignedAccountRowsEnabled = walletFeatureToggles.isRedesignedAccountRowsEnabled,
                 isRedesignedTokenRowsEnabled = walletFeatureToggles.isRedesignedTokenRowsEnabled,
                 isTangemPayGroupEnabled = walletFeatureToggles.isTangemPayGroupEnabled,
+                isMoneyAccountYieldModeEnabled = accountDependencies.moneyAccountFeatureToggles.isYieldModeEnabled,
             ),
         )
     }
