@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 internal class StartOrderUseCaseTest {
 
@@ -85,45 +87,53 @@ internal class StartOrderUseCaseTest {
         verify(exactly = 0) { orderPoller.startPolling(any(), any()) }
     }
 
-    @Test
-    fun `GIVEN track launch with details WHEN invoke THEN polls with a new order snapshot without creating`() =
-        runTest {
-            // Arrange
-            val details = OrderDetails.CardFreeze(productInstanceId = "pi-1")
-            val expectedRef = OrderRef(userWalletId = USER_WALLET_ID, id = ORDER_ID)
-            val expectedSnapshot = TangemPayOrder(
-                id = ORDER_ID,
-                status = TangemPayOrder.Status.NEW,
-                step = OrderStep.UNKNOWN,
-                details = details,
-            )
-
-            // Act
-            val result = useCase(
-                userWalletId = USER_WALLET_ID,
-                launch = OrderLaunch.Track(orderId = ORDER_ID, details = details),
-            )
-
-            // Assert
-            assertThat(result.getOrNull()?.ref).isEqualTo(expectedRef)
-            coVerify(exactly = 0) { orderRepository.createOrder(any(), any(), any()) }
-            verify(exactly = 1) { orderPoller.startPolling(expectedRef, expectedSnapshot) }
-        }
-
-    @Test
-    fun `GIVEN track launch without details WHEN invoke THEN polls without a snapshot`() = runTest {
+    @ParameterizedTest
+    @EnumSource(TangemPayOrder.Status::class)
+    fun `GIVEN track launch with details WHEN invoke THEN polls with a snapshot of the launched status without creating`(
+        status: TangemPayOrder.Status,
+    ) = runTest {
         // Arrange
+        val details = OrderDetails.CardFreeze(productInstanceId = "pi-1")
         val expectedRef = OrderRef(userWalletId = USER_WALLET_ID, id = ORDER_ID)
+        val expectedSnapshot = TangemPayOrder(
+            id = ORDER_ID,
+            status = status,
+            step = OrderStep.UNKNOWN,
+            details = details,
+        )
 
         // Act
         val result = useCase(
             userWalletId = USER_WALLET_ID,
-            launch = OrderLaunch.Track(orderId = ORDER_ID, details = null),
+            launch = OrderLaunch.Track(orderId = ORDER_ID, status = status, details = details),
         )
 
         // Assert
         assertThat(result.getOrNull()?.ref).isEqualTo(expectedRef)
-        verify(exactly = 1) { orderPoller.startPolling(expectedRef, null) }
+        coVerify(exactly = 0) { orderRepository.createOrder(any(), any(), any()) }
+        verify(exactly = 1) { orderPoller.startPolling(expectedRef, expectedSnapshot) }
+    }
+
+    @Test
+    fun `GIVEN track launch without details WHEN invoke THEN polls with a snapshot of unknown details`() = runTest {
+        // Arrange
+        val expectedRef = OrderRef(userWalletId = USER_WALLET_ID, id = ORDER_ID)
+        val expectedSnapshot = TangemPayOrder(
+            id = ORDER_ID,
+            status = TangemPayOrder.Status.PROCESSING,
+            step = OrderStep.UNKNOWN,
+            details = OrderDetails.Unknown,
+        )
+
+        // Act
+        val result = useCase(
+            userWalletId = USER_WALLET_ID,
+            launch = OrderLaunch.Track(orderId = ORDER_ID, status = TangemPayOrder.Status.PROCESSING, details = null),
+        )
+
+        // Assert
+        assertThat(result.getOrNull()?.ref).isEqualTo(expectedRef)
+        verify(exactly = 1) { orderPoller.startPolling(expectedRef, expectedSnapshot) }
     }
 
     private fun createdOrder() = TangemPayOrder(
