@@ -103,9 +103,10 @@ data class OpenedCollectiblePack(
     val imageBackUrl: String?,
     val rarity: CollectibleRarity?,
     val gradingCompany: String?,
+    val gradeNum: String?,
     val gradingId: String?,
     val year: String?,
-    val set: String?,
+    val cardName: String?,
     val serialNumber: String?,
     val insuredValue: BigDecimal?,
 )
