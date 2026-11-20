@@ -109,7 +109,6 @@ interface CollectiblesApi {
         @Query("nftAddress") nftAddress: String,
     ): ApiResponse<BuybackAvailabilityResponse>
 
-    /** A failure to check one NFT comes inside the results, not as the response status. */
     @RequiresSessionAuth
     @POST("api/v1/buyback/available/bulk")
     suspend fun getBuybackAvailabilityBulk(
