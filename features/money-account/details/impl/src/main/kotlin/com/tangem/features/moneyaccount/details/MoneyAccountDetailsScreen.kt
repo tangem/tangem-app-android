@@ -44,6 +44,7 @@ import com.tangem.features.moneyaccount.common.ui.TangemBalanceHeaderState
 import com.tangem.features.moneyaccount.common.ui.TangemCircleActionButton
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.tangempay.common.TangemPayEmptyTransactionHistoryState
+import com.tangem.features.tangempay.common.tangemPayTxHistoryCompactEmptyItem
 import com.tangem.features.tangempay.common.tangemPayTxHistoryNonContentItem
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.txhistory.entity.TxHistoryItemsUM
@@ -157,14 +158,13 @@ private fun LazyListScope.body(
     }
     state.messageBanner?.let { banner -> messageBannerItem(key = "messageBanner", state = banner) }
     if (txHistory != null) {
-        item("transactionsSpacer") {
-            SpacerH24()
+        if (txHistory.state !is TxHistoryItemsUM.Empty) {
+            item("transactionsSpacer") {
+                SpacerH24()
+            }
         }
         when (txHistory.state) {
-            is TxHistoryItemsUM.Empty -> tangemPayTxHistoryNonContentItem(
-                listState = listState,
-                state = TangemPayEmptyTransactionHistoryState.Empty,
-            )
+            is TxHistoryItemsUM.Empty -> tangemPayTxHistoryCompactEmptyItem()
             is TxHistoryItemsUM.Error -> tangemPayTxHistoryNonContentItem(
                 listState = listState,
                 state = TangemPayEmptyTransactionHistoryState.FailedToLoad(onReload = state.onTxHistoryReloadClick),
