@@ -263,6 +263,19 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             )
         }
 
+    @Test
+    fun `GIVEN no cache AND fetch throws WHEN invoke THEN empty is stored`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } throws IllegalStateException()
+
+        // Act
+        val actual = fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        assertThat(actual.isLeft()).isTrue()
+        verifyStored(MoneyAccountStatusValue.Empty)
+    }
+
     @ParameterizedTest
     @MethodSource("provideCachedStatusModels")
     fun `GIVEN cached status AND summary request fails WHEN invoke THEN cached status or empty is stored`(

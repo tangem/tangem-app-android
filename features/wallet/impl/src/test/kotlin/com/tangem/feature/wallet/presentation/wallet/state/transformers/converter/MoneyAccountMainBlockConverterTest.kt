@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -95,6 +96,16 @@ internal class MoneyAccountMainBlockConverterTest {
         assertThat(content.isActionRequired).isFalse()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideHiddenStatusValues")
+    fun `GIVEN status without money account block WHEN convert THEN empty`(value: MoneyAccountStatusValue) {
+        // Act
+        val actual = converter.convert(moneyAccount(value))
+
+        // Assert
+        assertThat(actual).isEqualTo(MoneyAccountMainUM.Empty)
+    }
+
     @Test
     fun `GIVEN active account WHEN content clicked THEN money account opened`() {
         // Arrange
@@ -106,6 +117,11 @@ internal class MoneyAccountMainBlockConverterTest {
         // Assert
         verify(exactly = 1) { moneyAccountIntents.onMoneyAccountClicked(USER_WALLET_ID) }
     }
+
+    private fun provideHiddenStatusValues() = listOf(
+        MoneyAccountStatusValue.Empty,
+        MoneyAccountStatusValue.Error.ExposedDevice,
+    )
 
     data class ActivatingModel(
         val step: MoneyAccountStatusValue.Onboarding.Activating.Step,
