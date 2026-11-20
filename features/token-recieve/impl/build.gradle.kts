@@ -28,6 +28,7 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
     implementation(deps.haze)
     implementation(deps.kotlin.coroutines)
@@ -53,7 +54,9 @@ dependencies {
     implementation(projects.domain.tokens.models)
 
     /** Libs */
+    implementation(projects.libs.blockchainSdk)
     implementation(projects.libs.crypto)
+    implementation(tangemDeps.blockchain)
 
     /** Feature Apis */
     implementation(projects.features.tokenRecieve.api)
