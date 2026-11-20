@@ -28,8 +28,9 @@ internal sealed interface CollectiblesRoute : Route {
         val reopenTxId: String? = null,
     ) : CollectiblesRoute
 
+    /** @property txId the purchase that failed, so Get assistance tells support which one */
     @Serializable
-    data object PackOpenFailed : CollectiblesRoute
+    data class PackOpenFailed(val txId: String) : CollectiblesRoute
 
     @Serializable
     data object Inventory : CollectiblesRoute
