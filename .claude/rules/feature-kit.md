@@ -92,6 +92,7 @@ internal interface XModelModule {
 - It writes only its own job's state. Never a `@Singleton` event bus between features.
 - The host creates it with `child(key = "…")`, never its own context (see `codestyle/decompose-child-context.md`).
 - Split by job, never by layer. The owner builds its UM — the host never does.
+- If there is no screen to host the portfolio selector (e.g. in a deeplink handler), use `PortfolioSelectorRequester`, not a new route: it would show the sheet over a blank screen.
 
 **Supplier** — base `FlowSupplier` (`domain/core/.../flow/`)
 - The one place where the toggle, the wallet predicate and the A/B variant meet. Consumers inject the supplier only.
