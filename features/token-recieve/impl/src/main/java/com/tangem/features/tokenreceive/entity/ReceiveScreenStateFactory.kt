@@ -23,12 +23,14 @@ internal class ReceiveScreenStateFactory(
     private val type: TokenReceiveType,
     private val tokenName: String,
     private val shouldShowMemoDisclaimer: Boolean,
+    private val shouldShowReceiveHelper: Boolean,
     private val iconState: CurrencyIconState,
     private val warnings: ImmutableList<NotificationUM>,
 ) {
 
     private val networkName = cryptoCurrency.network.name
     private val networkLabel = cryptoCurrency.receiveNetworkLabel()
+    private val isReceiveHelperShown = shouldShowReceiveHelper && asset == Asset.Currency
 
     fun create(
         addresses: List<ReceiveAddress>,
@@ -36,6 +38,7 @@ internal class ReceiveScreenStateFactory(
         onCopySelectedAddressClick: () -> Unit,
         onCopyEnsClick: (ReceiveAddress) -> Unit,
         onAddressPageChange: (Int) -> Unit,
+        onHowToReceiveClick: () -> Unit,
     ): ReceiveScreenUM {
         val primaries = addresses.filter { it.type is ReceiveAddress.Type.Primary }
         val ens = addresses.firstOrNull { it.type == ReceiveAddress.Type.Ens }
@@ -61,6 +64,7 @@ internal class ReceiveScreenStateFactory(
             onCopyAddressClick = onCopySelectedAddressClick,
             onCopyEnsClick = { ens?.let(onCopyEnsClick) },
             onAddressPageChange = onAddressPageChange,
+            onHowToReceiveClick = onHowToReceiveClick.takeIf { isReceiveHelperShown },
         )
     }
 

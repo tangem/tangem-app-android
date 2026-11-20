@@ -43,6 +43,7 @@ internal class TokenReceiveScreenModel @Inject constructor(
         type = config.type,
         tokenName = params.tokenName,
         shouldShowMemoDisclaimer = config.shouldShowMemoDisclaimer,
+        shouldShowReceiveHelper = config.shouldShowReceiveHelper,
         iconState = params.receiveState.value.iconState,
         warnings = params.warnings,
     )
@@ -89,6 +90,7 @@ internal class TokenReceiveScreenModel @Inject constructor(
         onCopySelectedAddressClick = { selectedAddress()?.let { copy(it, TokenReceiveCopyActionSource.CopyButton) } },
         onCopyEnsClick = { copy(it, TokenReceiveCopyActionSource.Receive) },
         onAddressPageChange = { selectedAddressIndex = it },
+        onHowToReceiveClick = params.callback::onHowToReceiveClick,
     )
 
     private fun selectedAddress(): ReceiveAddress? = params.receiveState.value.addresses

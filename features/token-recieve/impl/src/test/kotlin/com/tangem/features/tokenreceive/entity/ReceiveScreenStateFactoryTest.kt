@@ -27,6 +27,39 @@ internal class ReceiveScreenStateFactoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ReceiveHelper {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN asset and helper flag WHEN create THEN how to receive row shown only for currencies`(
+            model: ReceiveHelperModel,
+        ) {
+            // Arrange
+            val onHowToReceiveClick = {}
+            val factory = createFactory(
+                currency = createCoin(Blockchain.Bitcoin),
+                asset = model.asset,
+                shouldShowReceiveHelper = model.shouldShowReceiveHelper,
+            )
+
+            // Act
+            val actual = factory.createScreen(addresses = emptyList(), onHowToReceiveClick = onHowToReceiveClick)
+
+            // Assert
+            assertThat(actual.onHowToReceiveClick).isEqualTo(onHowToReceiveClick.takeIf { model.isShown })
+        }
+
+        private fun provideTestModels() = listOf(
+            ReceiveHelperModel(asset = Asset.Currency, shouldShowReceiveHelper = true, isShown = true),
+            ReceiveHelperModel(asset = Asset.NFT, shouldShowReceiveHelper = true, isShown = false),
+            ReceiveHelperModel(asset = Asset.Currency, shouldShowReceiveHelper = false, isShown = false),
+        )
+    }
+
+    data class ReceiveHelperModel(val asset: Asset, val shouldShowReceiveHelper: Boolean, val isShown: Boolean)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Texts {
 
         @ParameterizedTest
@@ -275,12 +308,14 @@ internal class ReceiveScreenStateFactoryTest {
         onCopyAddressClick: (ReceiveAddress) -> Unit = {},
         onCopySelectedAddressClick: () -> Unit = {},
         onCopyEnsClick: (ReceiveAddress) -> Unit = {},
+        onHowToReceiveClick: () -> Unit = {},
     ): ReceiveScreenUM = create(
         addresses = addresses,
         onCopyAddressClick = onCopyAddressClick,
         onCopySelectedAddressClick = onCopySelectedAddressClick,
         onCopyEnsClick = onCopyEnsClick,
         onAddressPageChange = {},
+        onHowToReceiveClick = onHowToReceiveClick,
     )
 
     private fun ReceiveScreenUM.texts() = ScreenTexts(
@@ -311,12 +346,14 @@ internal class ReceiveScreenStateFactoryTest {
         asset: Asset = Asset.Currency,
         type: TokenReceiveType = TokenReceiveType.Default,
         tokenName: String = currency.symbol,
+        shouldShowReceiveHelper: Boolean = true,
     ) = ReceiveScreenStateFactory(
         cryptoCurrency = currency,
         asset = asset,
         type = type,
         tokenName = tokenName,
         shouldShowMemoDisclaimer = true,
+        shouldShowReceiveHelper = shouldShowReceiveHelper,
         iconState = CurrencyIconState.Loading,
         warnings = persistentListOf(),
     )

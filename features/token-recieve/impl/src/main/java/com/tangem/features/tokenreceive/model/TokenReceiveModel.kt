@@ -1,5 +1,7 @@
 package com.tangem.features.tokenreceive.model
 
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -65,6 +67,8 @@ internal class TokenReceiveModel @Inject constructor(
 
     val stackNavigation = StackNavigation<TokenReceiveRoutes>()
 
+    val receiveHelperNavigation = SlotNavigation<Unit>()
+
     val warnings = tokenReceiveStateFactory.getWarnings().toImmutableList()
 
     internal val state: StateFlow<TokenReceiveUM>
@@ -96,6 +100,16 @@ internal class TokenReceiveModel @Inject constructor(
 
     override fun onShareClick(address: String) {
         shareManager.shareText(text = address)
+    }
+
+    override fun onHowToReceiveClick() {
+        analyticsEventHandler.send(
+            TokenReceiveNewAnalyticsEvent.ButtonHowToReceive(
+                token = getTokenName(),
+                blockchainName = params.config.cryptoCurrency.network.name,
+            ),
+        )
+        receiveHelperNavigation.activate(Unit)
     }
 
     override fun onWarningAcknowledged() {

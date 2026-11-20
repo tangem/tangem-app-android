@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,11 @@ import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
+import com.tangem.core.ui.ds2.row.TangemRow
+import com.tangem.core.ui.ds2.row.TangemRowText
+import com.tangem.core.ui.ds2.row.TangemRowTextRole
+import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
+import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -34,6 +40,8 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
+import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
+import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperExchangeIcon
 import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
@@ -85,6 +93,39 @@ internal fun TokenReceiveScreenContent(state: ReceiveScreenUM, modifier: Modifie
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        state.onHowToReceiveClick?.let { onClick -> HowToReceiveRow(onClick = onClick) }
+    }
+}
+
+@Composable
+private fun HowToReceiveRow(onClick: () -> Unit) {
+    TangemSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        isMaterial = true,
+        shape = CircleShape,
+        onClick = onClick,
+    ) {
+        TangemRow(
+            verticalAlignment = TangemRowVerticalAlignment.Center,
+            startSlot = { ReceiveHelperExchangeIcon(exchange = ReceiveHelperExchange.Binance) },
+            titleSlot = {
+                TangemRowText(
+                    text = resourceReference(R.string.receive_helper_how_to_receive_row),
+                    role = TangemRowTextRole.Title,
+                    maxLines = 2,
+                )
+            },
+            endSlot = {
+                TangemButton(
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X9,
+                    iconStart = TangemIconUM.Icon(Icons.ic_info_20),
+                    onClick = onClick,
+                )
+            },
         )
     }
 }
@@ -178,6 +219,7 @@ private fun Preview_TokenReceiveScreenContent() {
                 onCopyAddressClick = {},
                 onCopyEnsClick = {},
                 onAddressPageChange = {},
+                onHowToReceiveClick = {},
             ),
         )
     }

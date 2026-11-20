@@ -296,8 +296,18 @@
   </plurals>
   <string name="collectibles_account_collection_empty">Nenhum cartão</string>
   <string name="collectibles_account_collection_row_subtitle">Minha coleção</string>
+  <string name="collectibles_account_collection_row_title">Ver cartões</string>
   <string name="collectibles_account_reconnect_subtitle">Reconectar a conta do Packs</string>
   <string name="collectibles_account_withdraw">Saque</string>
+  <string name="collectibles_card_details_accept_buyback_button">Aceitar recompra por %s</string>
+  <string name="collectibles_card_details_buyback_available_hours">Recompra disponível por %1$dh %2$dmin</string>
+  <string name="collectibles_card_details_buyback_available_minutes">Recompra disponível por %dmin</string>
+  <string name="collectibles_card_details_buyback_available_under_minute">Recompra disponível por menos de um minuto</string>
+  <string name="collectibles_card_details_grade">Nota de avaliação</string>
+  <string name="collectibles_card_details_grading_company">Empresa avaliadora</string>
+  <string name="collectibles_card_details_grading_id">ID da certificação de avaliação</string>
+  <string name="collectibles_card_details_insured_value">Valor segurado</string>
+  <string name="collectibles_card_details_title">Card</string>
   <string name="collectibles_confirm_order_approve_button">Aprovar</string>
   <string name="collectibles_confirm_order_confirming_transaction_button">Confirmando a transação...</string>
   <string name="collectibles_confirm_order_generating_pack_button">Gerando o pacote...</string>
@@ -1864,6 +1874,7 @@
   <string name="money_account_send_pay_button">Pagar %s</string>
   <string name="money_account_send_rate_lock">Taxa de câmbio fixada por %s</string>
   <string name="money_account_send_recipient_gets">O destinatário receberá</string>
+  <string name="money_account_send_send_button">Enviar %s</string>
   <string name="money_account_send_unavailable_description">Tente novamente em 5 minutos</string>
   <string name="money_account_send_unavailable_title">Operação temporariamente indisponível</string>
   <string name="money_account_yield_mode_average_apr">APR Médio %s</string>
@@ -2258,6 +2269,7 @@
   <string name="prediction_match_card_moneyline">Resultado da partida</string>
   <string name="prediction_match_card_result">Resultado</string>
   <string name="prediction_match_card_spreads">Handicap</string>
+  <string name="prediction_match_card_team_offensive_yards">Jardas ofensivas totais de %s</string>
   <string name="prediction_match_card_team_totals">Totais de %s</string>
   <string name="prediction_match_card_totals">Total de gols</string>
   <string name="prediction_match_next_line">Próxima opção</string>
@@ -2574,8 +2586,9 @@
   <string name="receive_helper_bybit_open_title">Abra a tela de saque</string>
   <string name="receive_helper_bybit_paste_description">Permaneça no saque on-chain e cole o endereço no campo Address.\nNão toque em Internal Transfer: essa transferência fica dentro da Bybit.</string>
   <string name="receive_helper_bybit_paste_title">Cole o endereço</string>
-  <string name="receive_helper_bybit_send_description">Insira o valor, toque em Confirm e insira o código do e-mail e o código do Google Authenticator. Toque em Submit.\nSe a janela Travel Rule Verification aparecer, escolha Personal wallet, depois sua própria carteira e Individual, e insira seu nome.</string>
+  <string name="receive_helper_bybit_send_description">Informe o valor, toque em Confirmar e insira o código de verificação recebido por e-mail e, em seguida, o código gerado pelo Google Authenticator. Depois, toque em Enviar.\nSe a janela de verificação da Travel Rule aparecer, selecione Carteira Pessoal, depois sua própria carteira e Pessoa Física, e insira seu nome.</string>
   <string name="receive_helper_bybit_send_title">Insira o valor e envie</string>
+  <string name="receive_helper_choose_exchange_title">Escolha uma corretora</string>
   <string name="receive_helper_coinbase_network_description">A Coinbase pré-seleciona uma rede, então verifique-a. Toque no campo da rede e altere a rede se a corretora tiver escolhido outra.\nEm outra rede, os fundos podem não aparecer no Tangem.</string>
   <string name="receive_helper_coinbase_network_title">Verifique a rede: %1$s</string>
   <string name="receive_helper_coinbase_open_description">Abra o app da Coinbase, vá para a aba Pay, selecione %1$s, insira o valor e toque em Pay.</string>
@@ -2604,6 +2617,8 @@
   <string name="receive_helper_cryptocom_paste_title">Cole o endereço</string>
   <string name="receive_helper_cryptocom_send_description">Toque em Continue e confirme o endereço com seu código de acesso (ou passkey, ou código de acesso e o código do app autenticador em um novo dispositivo). Depois, selecione o endereço na lista de permissões, insira o valor, confira os detalhes e toque em Confirm.\nSe o 24h Withdrawal Lock estiver ativado, um novo endereço só poderá ser usado após 24 horas.</string>
   <string name="receive_helper_cryptocom_send_title">Insira o valor e envie</string>
+  <string name="receive_helper_how_to_receive_row">Como receber de outra carteira ou corretora?</string>
+  <string name="receive_helper_instruction_title">Receber da %s</string>
   <string name="receive_helper_kraken_network_description">Verifique se você selecionou esta mesma rede. Altere a rede se a corretora tiver escolhido outra.\nEm outra rede, os fundos podem não aparecer no Tangem.</string>
   <string name="receive_helper_kraken_network_title">Verifique a rede: %1$s</string>
   <string name="receive_helper_kraken_open_description">Abra o app da Kraken, selecione %1$s no seu saldo, toque em Withdraw e insira o valor.</string>
@@ -2621,6 +2636,7 @@
   <string name="receive_helper_mexc_paste_title">Cole o endereço</string>
   <string name="receive_helper_mexc_send_description">Insira a Withdrawal Quantity e toque em Confirm. Depois, toque em Confirm Withdrawal e insira os códigos do e-mail e do Google Authenticator.</string>
   <string name="receive_helper_mexc_send_title">Insira o valor e envie</string>
+  <string name="receive_helper_need_help_button">Precisa de ajuda?</string>
   <string name="receive_helper_okx_network_description">Abra a seleção de rede e escolha %1$s. Altere a rede se a corretora tiver escolhido outra.\nEm outra rede, os fundos podem não aparecer no Tangem.</string>
   <string name="receive_helper_okx_network_title">Verifique a rede: %1$s</string>
   <string name="receive_helper_okx_open_description">Abra o app da OKX, vá para Assets → Withdraw e escolha %1$s.</string>
@@ -2629,13 +2645,14 @@
   <string name="receive_helper_okx_paste_title">Cole o endereço</string>
   <string name="receive_helper_okx_send_description">Insira o valor, selecione a conta (Funding ou Trading) e toque em Submit. Passe pela verificação 2FA e toque em Confirm.\nNo primeiro saque para um novo endereço, escolha Private wallet em Withdrawal verification.</string>
   <string name="receive_helper_okx_send_title">Insira o valor e envie</string>
-  <string name="receive_helper_other_copy_address_title">Copie seu endereço %1$s</string>
-  <string name="receive_helper_other_network_description">Altere a rede se a corretora tiver escolhido outra. Em outra rede, %1$s pode não aparecer no Tangem.</string>
+  <string name="receive_helper_other_copy_address_title">Copie seu endereço de %1$s</string>
+  <string name="receive_helper_other_instruction_title">Outras carteiras/corretoras</string>
+  <string name="receive_helper_other_network_description">Se a corretora tiver selecionado outra rede, altere-a. Em outra rede, %1$s pode não aparecer na Tangem.</string>
   <string name="receive_helper_other_network_title">Verifique a rede: %1$s</string>
-  <string name="receive_helper_other_paste_description">Abra Send ou Withdraw, escolha %1$s e cole o endereço. Não envie por e-mail, telefone ou ID de usuário: essa transferência fica dentro da corretora.</string>
-  <string name="receive_helper_other_paste_title">Cole-o na corretora</string>
-  <string name="receive_helper_other_tip">Dica: envie primeiro um valor pequeno. Quando ele chegar, envie o restante.</string>
-  <string name="receive_helper_other_tip_reserve">Dica: sua primeira transferência deve ser maior que %1$s: esse valor fica reservado pela rede.</string>
+  <string name="receive_helper_other_paste_description">Abra a opção Enviar ou Sacar, selecione %1$s e cole o endereço. Não envie por e-mail, telefone ou ID de usuário — essa transferência permanece dentro da corretora.</string>
+  <string name="receive_helper_other_paste_title">Cole o endereço na corretora</string>
+  <string name="receive_helper_other_tip">Dica: Envie primeiro um valor pequeno. Assim que ele chegar, envie o restante.</string>
+  <string name="receive_helper_other_tip_reserve">Dica: Sua primeira transferência deve ser superior a %1$s — esse valor permanece reservado pela rede.</string>
   <string name="receive_helper_reserve_note">Sua primeira transferência deve ser maior que %1$s: esse valor fica reservado pela rede.</string>
   <string name="receive_helper_robinhood_network_description">Para a maioria das moedas, a Robinhood oferece suporte a uma única rede. Se puder escolher uma rede, selecione %1$s. Se apenas outra rede for oferecida, não continue.\nEm outra rede, os fundos podem não aparecer no Tangem.</string>
   <string name="receive_helper_robinhood_network_title">Verifique a rede: %1$s</string>
@@ -3157,6 +3174,9 @@
   <string name="swapping_high_price_impact_title">Alto impacto nos preços</string>
   <string name="swapping_insufficient_funds">Fundos insuficientes</string>
   <string name="swapping_insufficient_funds_description">Não há fundos suficientes para concluir esta transação. Reduza o valor a receber ou adicione mais fundos.</string>
+  <string name="swapping_liquidity_exceeded_text">Esta recompra excede a liquidez disponível e resultaria em uma cotação significativamente pior. Tente reduzir o valor, escolher outro provedor ou token.</string>
+  <string name="swapping_liquidity_impact_text">Este valor de troca pode afetar significativamente o preço. Você receberá um valor inferior ao da cotação atual do mercado. Tente reduzir o valor, escolher outro provedor ou token.</string>
+  <string name="swapping_liquidity_impact_title">Impacto na liquidez</string>
   <string name="swapping_permission_header">Conceder permissão</string>
   <string name="swapping_rate_experience_title">Avalie sua experiência com o fornecedor.</string>
   <string name="swapping_rate_feedback_placeholder">Digite seu feedback</string>
