@@ -112,7 +112,7 @@ internal class TangemPayCloseCardConfirmModel @Inject constructor(
 
     private fun confirmModal(): MessageModalUM = closeCardConfirmModalUM(
         cardName = card.name,
-        lastDigits = card.lastDigits,
+        lastDigits = card.card.lastDigits,
         canFreeze = params.canFreeze,
         isClosingInProgress = isClosingInProgress,
         onCloseCardClick = ::onCloseCard,
