@@ -33,11 +33,6 @@ sealed class MoneyAccountStatusValue {
     }
 
     @Serializable
-    data object Unknown : MoneyAccountStatusValue() {
-        override val source: StatusSource = StatusSource.ACTUAL
-    }
-
-    @Serializable
     sealed class Onboarding : MoneyAccountStatusValue() {
 
         abstract val customerId: String
