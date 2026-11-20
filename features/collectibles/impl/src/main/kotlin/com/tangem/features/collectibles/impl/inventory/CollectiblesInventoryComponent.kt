@@ -16,10 +16,6 @@ import com.tangem.features.collectibles.impl.inventory.ui.CollectiblesInventoryS
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 
 internal class CollectiblesInventoryComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
@@ -27,15 +23,9 @@ internal class CollectiblesInventoryComponent @AssistedInject constructor(
 ) : ComposableContentComponent, AppComponentContext by context {
 
     private val model: CollectiblesInventoryModel = getOrCreateModel(params = params)
-    private val closeSearchBackCallback = BackCallback(isEnabled = false, onBack = model::onSearchCloseClick)
 
     init {
-        backHandler.register(closeSearchBackCallback)
-        model.uiState
-            .map { it.isSearchMode }
-            .distinctUntilChanged()
-            .onEach { isSearchMode -> closeSearchBackCallback.isEnabled = isSearchMode }
-            .launchIn(componentScope)
+        backHandler.register(BackCallback(onBack = model::onBack))
     }
 
     @Composable
