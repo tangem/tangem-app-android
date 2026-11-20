@@ -18,7 +18,7 @@ internal data class TangemPayBankWithdrawFormUM(
     val onContinueClick: () -> Unit,
 ) {
 
-    /** A saved recipient whose account number starts with what the user has typed into the account-number field. */
+    /** A saved recipient whose number starts with what the user has typed into the account-number or CLABE field. */
     @Immutable
     data class SuggestionUM(
         val id: String,
@@ -55,14 +55,5 @@ internal data class TangemPayBankWithdrawFormUM(
             override val error: TextReference?,
             val onClick: () -> Unit,
         ) : FieldUM
-
-        data class Locked(
-            override val field: BankWithdrawFormField,
-            override val value: String,
-            override val placeholder: TextReference,
-        ) : FieldUM {
-
-            override val error: TextReference? get() = null
-        }
     }
 }
