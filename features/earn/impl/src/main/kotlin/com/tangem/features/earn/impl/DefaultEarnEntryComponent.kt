@@ -88,6 +88,7 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
                 params = EarnYieldPickerComponent.Params(
                     userWalletId = params.userWalletId,
                     cryptoCurrency = params.cryptoCurrency,
+                    source = params.source,
                     preselected = route.preselected,
                     shouldRedirectToActive = route.shouldRedirectToActive,
                 ),
@@ -98,6 +99,7 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
                     userWalletId = params.userWalletId,
                     cryptoCurrency = params.cryptoCurrency,
                     productId = route.productId,
+                    source = params.source,
                 ),
             )
             is EarnFlowRoute -> createFlowChild(route = route, childContext = childContext)

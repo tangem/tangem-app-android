@@ -28,6 +28,8 @@ import com.tangem.domain.models.account.OwnerKeyIndex
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
 import com.tangem.features.jointaccount.main.JointAccountMembersUM.SlotStatusUM
@@ -365,6 +367,7 @@ internal class JointAccountMembersModel @Inject constructor(
             .onLeft { error ->
                 TangemLogger.e("Failed to issue the invite of slot $slot", error.cause)
                 if (error is JointAccountInviteIssueError.Failed) {
+                    analyticsEventHandler.send(JointAccountError(source = ErrorSource.Invite, cause = error.cause))
                     uiMessageSender.send(
                         SnackbarMessage(message = resourceReference(CoreUiR.string.common_unknown_error)),
                     )

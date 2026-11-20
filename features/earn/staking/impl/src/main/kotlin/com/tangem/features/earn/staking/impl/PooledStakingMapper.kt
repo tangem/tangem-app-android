@@ -1,6 +1,7 @@
 package com.tangem.features.earn.staking.impl
 
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -29,11 +30,15 @@ import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
 import com.tangem.features.earn.product.api.product.EarnRow
+import com.tangem.features.earn.product.api.product.EarnRowInfo
+import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.product.EarnValue
 import com.tangem.features.earn.product.api.product.ProductAvailability
+import com.tangem.features.earn.product.api.product.detailsRow
 import java.math.BigDecimal
 import javax.inject.Inject
+import com.tangem.core.ui.R as CoreUiR
 
 internal class PooledStakingMapper @Inject constructor() {
 
@@ -52,7 +57,7 @@ internal class PooledStakingMapper @Inject constructor() {
                 id = R.string.earn_apy_value,
                 formatArgs = wrappedList(option.apy.format { percent(canBeLower = true) }),
             ),
-            risk = EarnRisk.Low,
+            risk = RISK,
             availability = if (availability is StakingAvailability.Full) {
                 ProductAvailability.Full
             } else {
@@ -82,9 +87,10 @@ internal class PooledStakingMapper @Inject constructor() {
             description = resourceReference(R.string.earn_yield_picker_pooled_staking_description),
             projection = DefaultEarnProjection(netRate = bestVault.netRate()),
             benefits = listOf(
-                textBlock(
+                EarnTextBlock(
                     title = resourceReference(R.string.earn_product_details_staking_benefit_title),
                     description = resourceReference(R.string.earn_product_details_staking_benefit_subtitle),
+                    icon = TangemIconUM.Icon(CoreUiR.drawable.ic_staking_24),
                 ),
             ),
             details = details(feePercent = bestVault.feePercent.stripTrailingZeros().toPlainString()),
@@ -133,43 +139,47 @@ internal class PooledStakingMapper @Inject constructor() {
         val feeLabel = resourceReference(R.string.earn_product_details_performance_fee)
 
         return listOf(
-            row(
-                label = resourceReference(R.string.earn_product_details_risk),
-                value = resourceReference(R.string.earn_risk_level_low),
-            ),
+            RISK.detailsRow(),
             // The p2p.org link needs a link value in the contract; plain text until it exists.
-            row(label = resourceReference(R.string.staking_validator), value = stringReference(VALIDATOR_VALUE)),
+            row(
+                label = resourceReference(R.string.staking_validator),
+                value = stringReference(VALIDATOR_VALUE),
+                kind = EarnRowKind.Protocol,
+            ),
             row(
                 label = withdrawalsLabel,
                 value = resourceReference(R.string.earn_product_details_staking_withdrawals_value),
-                info = textBlock(
+                info = EarnRowInfo.Text(
                     title = withdrawalsLabel,
-                    description = resourceReference(R.string.earn_product_details_staking_withdrawals_info),
+                    text = resourceReference(R.string.earn_product_details_staking_withdrawals_info),
                 ),
+                kind = EarnRowKind.Withdrawals,
             ),
             row(
                 label = feeLabel,
                 value = resourceReference(R.string.earn_product_details_performance_fee_value, wrappedList(percent)),
-                info = textBlock(
+                info = EarnRowInfo.Text(
                     title = feeLabel,
-                    description = resourceReference(
+                    text = resourceReference(
                         id = R.string.earn_product_details_performance_fee_info,
                         formatArgs = wrappedList(percent),
                     ),
                 ),
+                kind = EarnRowKind.PerformanceFee,
             ),
         )
     }
 
-    private fun row(label: TextReference, value: TextReference, info: EarnTextBlock? = null): EarnRow = EarnRow(
+    private fun row(
+        label: TextReference,
+        value: TextReference,
+        info: EarnRowInfo? = null,
+        kind: EarnRowKind,
+    ): EarnRow = EarnRow(
         label = label,
         value = EarnValue.Text(value),
         info = info,
-    )
-
-    private fun textBlock(title: TextReference, description: TextReference): EarnTextBlock = EarnTextBlock(
-        title = title,
-        description = description,
+        kind = kind,
     )
 
     /** A stake that is known or could not be read: "Start earning" must not be offered over a possible balance. */
@@ -185,6 +195,8 @@ internal class PooledStakingMapper @Inject constructor() {
     private companion object {
 
         const val PERCENT_SHIFT = 2
+
+        val RISK = EarnRisk.Low
 
         // The validator is a brand name, not a translated text.
         const val VALIDATOR_VALUE = "P2P"
