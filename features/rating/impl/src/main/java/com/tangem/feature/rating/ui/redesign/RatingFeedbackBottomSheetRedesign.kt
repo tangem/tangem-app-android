@@ -98,7 +98,7 @@ internal fun RatingFeedbackBottomSheetRedesign(config: TangemBottomSheetConfig) 
 
 @Composable
 @Suppress("MagicNumber")
-private fun FeedbackTextField(value: String, onValueChange: (String) -> Unit) {
+internal fun FeedbackTextField(value: String, onValueChange: (String) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 

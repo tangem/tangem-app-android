@@ -11,4 +11,7 @@ internal class DefaultTxHistoryFeatureToggles @Inject constructor(
 
     override val isLendingHistoryEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1676_EARN_ENABLED)
+
+    override val isSwapImprovementsPhase5Enabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1793_SWAP_IMPROVEMENTS_PHASE_5_ENABLED)
 }
