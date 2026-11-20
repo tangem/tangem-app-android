@@ -8,6 +8,7 @@ import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -70,7 +71,7 @@ internal class JointOperationDisplayGateTest {
             verifier.verify(
                 jointAccount = JOINT_ACCOUNT,
                 operation = OPERATION,
-                displayed = DISPLAYED,
+                displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
                 ownerAddress = ALICE,
                 refundBounds = JointOperationVerifier.RefundBounds(
                     refundReceiver = REFUND_RECEIVER,
