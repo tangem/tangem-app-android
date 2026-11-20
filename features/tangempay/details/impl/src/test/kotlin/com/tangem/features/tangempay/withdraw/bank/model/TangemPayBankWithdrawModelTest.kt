@@ -26,6 +26,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.POLYGON_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.USDC_POLYGON
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpTransfer
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponent
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
@@ -507,6 +508,20 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         assertThat(model.draft.value.order).isEqualTo(order)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN draft WHEN transfer sent THEN draft keeps transfer`() {
+        // Arrange
+        val model = createModel(BankWithdrawEntry.NewPersonal)
+        val transfer = bankOfframpTransfer()
+
+        // Act
+        model.onTransferSent(transfer)
+
+        // Assert
+        assertThat(model.draft.value.transfer).isEqualTo(transfer)
         model.onDestroy()
     }
 

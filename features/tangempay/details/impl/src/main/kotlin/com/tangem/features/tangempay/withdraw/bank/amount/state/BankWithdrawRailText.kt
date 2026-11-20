@@ -14,6 +14,7 @@ import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.OfframpEta
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.fees.formatPercentageFee
 import com.tangem.features.tangempay.details.impl.R
+import com.tangem.features.tangempay.withdraw.bank.model.totalFee
 import com.tangem.utils.extensions.isPositive
 import com.tangem.utils.extensions.orZero
 import java.math.BigDecimal
@@ -46,9 +47,6 @@ private fun OfframpEta.toTextReference(): TextReference = when {
     else -> resourceReference(R.string.tangempay_order_type_delivery_eta_range, wrappedList(minDays, maxDays))
 }
 
-internal fun OfframpDestination.totalFee(networkFee: BigDecimal): BigDecimal =
-    if (rail == BankRail.SPEI) networkFee else fee.amount + networkFee
-
 internal fun OfframpDestination.totalFeeText(networkFee: BigDecimal): String = when (fee.calculationType) {
     FeeCalculationType.FIXED -> (fee.amount + networkFee).formatFiat(Currency.getInstance(fee.currency))
     FeeCalculationType.PERCENTAGE -> formatPercentageFee(
@@ -60,7 +58,7 @@ internal fun OfframpDestination.totalFeeText(networkFee: BigDecimal): String = w
 
 internal fun OfframpDestination.feeText(amount: BigDecimal?, networkFee: BigDecimal): String =
     if (amount != null && amount.isPositive() && fee.calculationType == FeeCalculationType.PERCENTAGE) {
-        (fee.amountFor(amount) + networkFee).formatFiat(Currency.getInstance(fee.currency))
+        totalFee(amount = amount, networkFee = networkFee).formatFiat(Currency.getInstance(fee.currency))
     } else {
         totalFeeText(networkFee)
     }
