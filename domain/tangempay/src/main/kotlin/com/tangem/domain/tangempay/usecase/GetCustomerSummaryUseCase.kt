@@ -14,9 +14,8 @@ class GetCustomerSummaryUseCase(
     suspend operator fun invoke(
         userWalletId: UserWalletId,
         cachePolicy: CachePolicy = CachePolicy.CACHE_FIRST,
-    ): Either<TangemPayApiError, CustomerSummary?> {
+    ): Either<TangemPayApiError, CustomerSummary> {
         return when (cachePolicy) {
-            CachePolicy.ONLY_CACHE -> customerSummaryRepository.getFromCache(userWalletId).right()
             CachePolicy.CACHE_FIRST -> {
                 customerSummaryRepository.getFromCache(userWalletId)?.right()
                     ?: customerSummaryRepository.fetch(userWalletId)
