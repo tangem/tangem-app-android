@@ -15,6 +15,7 @@ import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpTransfer
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
@@ -51,6 +52,7 @@ internal class SpeiBankWithdrawCompletionTest {
     private val draft = savedRecipientDraft().copy(destination = SPEI_DESTINATION, networkFee = NETWORK_FEE)
     private val token = requireNotNull(draft.source).token
     private val changedNetworkFees = mutableListOf<BigDecimal>()
+    private val sentTransfers = mutableListOf<BankOfframpTransfer>()
     private val idempotencyKeys = mutableListOf<String>()
     private val states = mutableListOf<CompletionState>()
     private var now: DateTime = NOW
@@ -63,6 +65,7 @@ internal class SpeiBankWithdrawCompletionTest {
         expiredQuoteCount = 0
         now = NOW
         changedNetworkFees.clear()
+        sentTransfers.clear()
         idempotencyKeys.clear()
         states.clear()
         coEvery {
@@ -79,7 +82,7 @@ internal class SpeiBankWithdrawCompletionTest {
     }
 
     @Test
-    fun `GIVEN draft WHEN prepare THEN the amount is quoted for the recipient and the quote is held`() = runTest {
+    fun `GIVEN draft WHEN prepare THEN the amount with its SPEI fee is quoted and the quote is held`() = runTest {
         // Arrange
         val completion = createCompletion()
 
@@ -91,7 +94,7 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.Saved(bankAccountId = "acc-1"),
                 idempotencyKey = any(),
             )
@@ -146,8 +149,9 @@ internal class SpeiBankWithdrawCompletionTest {
         // Assert
         coVerify(exactly = 1) { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) }
         coVerify(exactly = 1) {
-            moneyAccountTransfer.send(userWalletId, token, BigDecimal("500.00"), TRANSFER_ADDRESS, NETWORK_FEE)
+            moneyAccountTransfer.send(userWalletId, token, BigDecimal("505.56"), TRANSFER_ADDRESS, NETWORK_FEE)
         }
+        assertThat(sentTransfers).containsExactly(transfer())
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
 
@@ -177,7 +181,7 @@ internal class SpeiBankWithdrawCompletionTest {
     }
 
     private fun provideMismatchModels() = listOf(
-        MismatchModel(quoteSourceAmount = BigDecimal("500.00"), transferSourceAmount = BigDecimal("505.50")),
+        MismatchModel(quoteSourceAmount = BigDecimal("505.56"), transferSourceAmount = BigDecimal("505.50")),
         MismatchModel(quoteSourceAmount = BigDecimal("505.50"), transferSourceAmount = BigDecimal("505.50")),
     )
 
@@ -251,7 +255,7 @@ internal class SpeiBankWithdrawCompletionTest {
     fun `GIVEN transfer amount equal to the quote in another scale WHEN complete THEN it is sent`() = runTest {
         // Arrange
         coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = BigDecimal("500")).right()
+            transfer(sourceAmount = BigDecimal("505.560")).right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -261,7 +265,7 @@ internal class SpeiBankWithdrawCompletionTest {
 
         // Assert
         coVerify(exactly = 1) {
-            moneyAccountTransfer.send(userWalletId, token, BigDecimal("500"), TRANSFER_ADDRESS, NETWORK_FEE)
+            moneyAccountTransfer.send(userWalletId, token, BigDecimal("505.560"), TRANSFER_ADDRESS, NETWORK_FEE)
         }
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
@@ -402,7 +406,7 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.New(details = SPEI_RECIPIENT_DETAILS),
                 idempotencyKey = any(),
             )
@@ -411,7 +415,7 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.Saved(bankAccountId = "acc-new"),
                 idempotencyKey = any(),
             )
@@ -580,6 +584,7 @@ internal class SpeiBankWithdrawCompletionTest {
         // Assert
         assertThat(states).containsExactly(CompletionState.Sending, model.expected).inOrder()
         assertThat(changedNetworkFees).isEqualTo(model.expectedNetworkFees)
+        assertThat(sentTransfers).isEmpty()
     }
 
     @Test
@@ -694,6 +699,7 @@ internal class SpeiBankWithdrawCompletionTest {
         onNetworkFeeChanged = changedNetworkFees::add,
         onQuoteExpired = { expiredQuoteCount++ },
         newRecipientListener = newRecipientListener,
+        onTransferSent = sentTransfers::add,
         bankOfframpOrderRepository = bankOfframpOrderRepository,
         moneyAccountTransfer = moneyAccountTransfer,
         currentTimeProvider = CurrentTimeProvider { now.millis },
@@ -718,7 +724,7 @@ internal class SpeiBankWithdrawCompletionTest {
         quoteId: String = QUOTE_ID,
         bankAccountId: String = "acc-1",
         expiresAt: DateTime = FAR_EXPIRY,
-        sourceAmount: BigDecimal = BigDecimal("500.00"),
+        sourceAmount: BigDecimal = BigDecimal("505.56"),
     ) =
         bankOfframpQuote(
             quoteId = quoteId,
@@ -729,8 +735,7 @@ internal class SpeiBankWithdrawCompletionTest {
             expiresAt = expiresAt,
         )
 
-    private fun transfer(sourceAmount: BigDecimal = BigDecimal("500.00")) = BankOfframpTransfer(
-        transferId = "transfer-1",
+    private fun transfer(sourceAmount: BigDecimal = BigDecimal("505.56")) = bankOfframpTransfer(
         depositAddress = TRANSFER_ADDRESS,
         sourceAmount = sourceAmount,
         destinationAmount = BigDecimal("8530.13"),

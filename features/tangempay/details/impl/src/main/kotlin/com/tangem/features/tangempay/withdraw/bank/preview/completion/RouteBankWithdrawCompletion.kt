@@ -15,7 +15,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferErr
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toRecipient
-import com.tangem.features.tangempay.withdraw.bank.preview.model.truncatedToCents
+import com.tangem.features.tangempay.withdraw.bank.model.truncatedToCents
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory

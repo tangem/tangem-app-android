@@ -27,12 +27,12 @@ internal object BankWithdrawAmountValidator {
     }
 
     /**
-     * What Max fills in: balance minus the rail fee, capped by [maxAmount] when there is one. A balance that does not
-     * cover the fee is filled in whole, so the amount error explains why it cannot be sent.
+     * What Max fills in: the largest amount whose fees the balance still covers ([balanceAfterFees]), capped by
+     * [maxAmount] when there is one. A balance that does not cover the fees is filled in whole, so the amount error
+     * explains why it cannot be sent.
      */
-    fun maxInputAmount(maxAmount: BigDecimal?, balance: BigDecimal, fee: BigDecimal): BigDecimal {
-        val balanceAfterFee = balance - fee
-        val amount = if (balanceAfterFee.isPositive()) balanceAfterFee else balance
+    fun maxInputAmount(maxAmount: BigDecimal?, balance: BigDecimal, balanceAfterFees: BigDecimal): BigDecimal {
+        val amount = if (balanceAfterFees.isPositive()) balanceAfterFees else balance
         return (maxAmount?.let(amount::min) ?: amount).max(BigDecimal.ZERO)
     }
 }
