@@ -111,7 +111,6 @@ internal class TangemPayBankWithdrawComponent(
             step = config,
             componentContext = componentContext,
             fields = recipientFields(),
-            lockedValues = model.lockedRecipientValues(),
             returnToPreview = false,
         )
         TangemPayBankWithdrawInnerRoute.BankDetails -> formChild(
@@ -128,6 +127,8 @@ internal class TangemPayBankWithdrawComponent(
                 onOrderCreated = model::onOrderCreated,
                 onDestinationChanged = model::onDestinationChanged,
                 onNetworkFeeChanged = model::onNetworkFeeChanged,
+                newRecipientListener = model.newRecipientListener,
+                onQuoteShown = model::onQuoteShown,
                 onCompleted = ::onOrderSigned,
                 onTransferOutcomeUnknown = params.onWithdrawSent,
                 onCloseFlow = params.onCloseFlow,
@@ -156,7 +157,6 @@ internal class TangemPayBankWithdrawComponent(
             step = step,
             componentContext = componentContext,
             fields = recipientFields(),
-            lockedValues = model.lockedRecipientValues(),
             returnToPreview = true,
         )
         BankWithdrawEditTarget.BankDetails -> formChild(
@@ -177,14 +177,13 @@ internal class TangemPayBankWithdrawComponent(
             sourceAccount = params.sourceAccount,
             draft = model.draft,
             options = params.options,
-            customerName = model.customerName,
+            isSavedAccountsLoaded = model.isSavedAccountsLoaded,
             step = step,
             onContinue = { result ->
                 model.onAmountConfirmed(result)
                 onStepConfirmed(step = step, returnToPreview = returnToPreview)
             },
             onCloseFlow = params.onCloseFlow,
-            onRetryCustomerName = model::onRetryCustomerName,
         ),
     )
 
@@ -213,7 +212,6 @@ internal class TangemPayBankWithdrawComponent(
         componentContext: ComponentContext,
         fields: ImmutableList<BankWithdrawFormField>,
         returnToPreview: Boolean,
-        lockedValues: Map<BankWithdrawFormField, String> = emptyMap(),
     ): ComposableContentComponent = TangemPayBankWithdrawFormComponent(
         appComponentContext = childByContext(componentContext = componentContext, router = innerRouter),
         params = TangemPayBankWithdrawFormComponent.Params(
@@ -221,7 +219,6 @@ internal class TangemPayBankWithdrawComponent(
             draft = model.draft,
             step = step,
             fields = fields,
-            lockedValues = lockedValues,
             savedAccounts = model.savedAccounts,
             onBack = model::onDetailsFilled,
             onContinue = { result ->
@@ -229,6 +226,7 @@ internal class TangemPayBankWithdrawComponent(
                 onStepConfirmed(step = step, returnToPreview = returnToPreview)
             },
             onSavedRecipientSelected = ::onSavedRecipientSelected,
+            onRecipientFormOpened = model::onRecipientFormOpened,
             onCloseFlow = params.onCloseFlow,
         ),
         countrySelectorFactory = countrySelectorFactory,
