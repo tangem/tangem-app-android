@@ -7,14 +7,16 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class TokenReceiveConfig(
-    val shouldShowWarning: Boolean,
-    val cryptoCurrency: CryptoCurrency,
-    val userWalletId: UserWalletId,
+    @SerialName("shouldShowWarning") val shouldShowWarning: Boolean,
+    @SerialName("cryptoCurrency") val cryptoCurrency: CryptoCurrency,
+    @SerialName("userWalletId") val userWalletId: UserWalletId,
     @SerialName("showMemoDisclaimer") val shouldShowMemoDisclaimer: Boolean,
-    val receiveAddress: List<ReceiveAddressModel>,
+    @SerialName("receiveAddress") val receiveAddress: List<ReceiveAddressModel>,
+    @SerialName("tokenReceiveNotification")
     val tokenReceiveNotification: List<TokenReceiveNotification> = emptyList(),
-    val asset: Asset = Asset.Currency,
-    val type: TokenReceiveType = TokenReceiveType.Default,
+    @SerialName("asset") val asset: Asset = Asset.Currency,
+    @SerialName("type") val type: TokenReceiveType = TokenReceiveType.Default,
+    @SerialName("shouldShowCustomBadge") val shouldShowCustomBadge: Boolean = true,
 )
 
 @Serializable
