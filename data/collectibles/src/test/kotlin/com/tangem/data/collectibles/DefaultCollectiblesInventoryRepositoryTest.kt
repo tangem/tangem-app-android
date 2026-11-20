@@ -34,6 +34,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -291,6 +292,66 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
                 CollectibleInventoryItem(nft = CollectibleNftConverter.convert(bought), buybackOffer = offer)
             assertThat(emittedWhileRefreshing).containsExactly(listOf(oldItem))
             assertThat(emitted.last()).containsExactly(oldItem, boughtItem).inOrder()
+        }
+
+        @Test
+        fun `GIVEN a refresh cancelled while asking for offers WHEN observe THEN loaded cards are shown`() = runTest {
+            // Arrange
+            val old = createAsset(nftAddress = "old")
+            val bought = createAsset(nftAddress = "bought")
+            val collections = MutableStateFlow(createCollections(assets = listOf(old), source = StatusSource.CACHE))
+            every { nftRepository.observeCollections(WALLET_ID, listOf(network)) } returns collections
+            coEvery { nftRepository.refreshCollections(WALLET_ID, listOf(network)) } answers {
+                collections.value = createCollections(assets = listOf(old, bought))
+            }
+            coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
+                awaitCancellation()
+            }
+            val emitted = mutableListOf<List<CollectibleInventoryItem>>()
+            backgroundScope.launch { repository.observe(WALLET_ID).collect { emitted += it.getOrNull().orEmpty() } }
+            runCurrent()
+            val refresh = launch { repository.refresh(WALLET_ID) }
+            runCurrent()
+
+            // Act
+            refresh.cancel()
+            runCurrent()
+
+            // Assert
+            assertThat(emitted.last()).containsExactly(
+                CollectibleInventoryItem(nft = CollectibleNftConverter.convert(old), buybackOffer = null),
+                CollectibleInventoryItem(nft = CollectibleNftConverter.convert(bought), buybackOffer = null),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN a refresh running WHEN another one starts THEN it waits for the first to finish`() = runTest {
+            // Arrange
+            val firstAnswer = CompletableDeferred<Unit>()
+            val answers = ArrayDeque(listOf(firstAnswer, CompletableDeferred(Unit)))
+            every { nftRepository.observeCollections(WALLET_ID, listOf(network)) } returns
+                flowOf(createCollections(assets = listOf(createAsset())))
+            coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
+                answers.removeFirst().await()
+                ApiResponse.Success(BuybackAvailabilityBulkResponse(results = emptyList()))
+            }
+            val first = async { repository.refresh(WALLET_ID) }
+            runCurrent()
+
+            // Act
+            val second = async { repository.refresh(WALLET_ID) }
+            runCurrent()
+            val requestsWhileFirstRuns = answers.size
+            firstAnswer.complete(Unit)
+            first.await()
+            second.await()
+
+            // Assert
+            assertThat(requestsWhileFirstRuns).isEqualTo(1)
+            coVerify(exactly = 2) {
+                nftRepository.refreshCollections(WALLET_ID, listOf(network))
+                collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any())
+            }
         }
 
         @Test
