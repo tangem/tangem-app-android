@@ -37,9 +37,9 @@ features/collectibles/
     machinedetails/ — One machine: hero, odds, pack facts, paginated prize pool, Turbo switch, pinned CTA footer
     packopening/    — Buy + open one pack: confirm order, pack throw, reveal video, reward card
     packopenfailed/ — "Failed to open pack": the terminal status screen that replaces the confirm order
-    inventory/      — The user's cards, Buyback / Collection tabs. Mock data; search is not wired yet
+    inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
     nftdetails/     — One inventory card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
-                      Mock data from CollectiblesInventoryMockSource; physical delivery is not built
+                      Read from the inventory cache by NFT address; physical delivery is not built
 ```
 
 `packopening/` in detail:
@@ -123,8 +123,8 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
         "Keep card" / a completed "Sell back" → router.pop() to MachineDetails
         OpenPackStep.Failed.OpenFailed → router.replaceCurrent(PackOpenFailed)
   ├─ CollectiblesRoute.Inventory → CollectiblesInventoryComponent → CollectiblesInventoryModel (modal, close → router.pop())
-  │     card tap → router.push(NftDetails(id))
-  ├─ CollectiblesRoute.NftDetails(id) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
+  │     card tap → router.push(NftDetails(nftAddress))
+  ├─ CollectiblesRoute.NftDetails(nftAddress) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
   └─ CollectiblesRoute.PackOpenFailed → CollectiblesPackOpenFailedComponent (no model)
         terminal: close and system back → router.popTo(Main(id)); "Get assistance" is a stub ([REDACTED_TASK_KEY])
 ```
@@ -290,6 +290,22 @@ The reward card's "Sell back" sells the won card for the backend's instant buyba
 `BuybackState` (`Unavailable` / `Available` / `InProgress`) is the model's own;
 `CollectiblesSellBackButtonConverter` turns it into `SellBackButtonUM` (text, `isEnabled`, `isLoading`), which lives
 in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on screen.
+
+## Inventory
+
+`DefaultCollectiblesInventoryRepository` (`data/collectibles`) combines two sources:
+
+- **Cards** come from `NFTRepository` (`domain/nft`, used as is) on the collectibles owner network, read through
+  Moralis and cached by the NFT layer. The metadata has no back face: `backImageUrl` stays `null`. `Insured Value` is
+  taken as whole USD; this is an assumption the backend has not confirmed.
+- **Buyback offers** come from `POST /api/v1/buyback/available/bulk` and live in `CollectiblesBuybackOffersStore`.
+  Each refresh replaces the wallet's offers with the backend's answer. `CollectiblesUserWalletDataCleaner` clears
+  them on wallet deletion. The NFT cache of the owner network is not cleared, as for every other NFT network
+  (`NFTCleaner.clear` is a no-op): by the time `clear` runs the `UserWallet` is already deleted.
+
+Collection and the non-buyback part of search go by card name (`cardName`, else `name`), as agreed with the analyst
+in place of INVENTORY-010: neither Moralis (MplCore `blockNumberMinted` is `null`) nor the backend carry the purchase
+time.
 
 ## Region (geoblock)
 
