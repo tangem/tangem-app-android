@@ -119,11 +119,13 @@ internal class UsedeskModel @Inject constructor(
         ScreensSources.Swap -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SWAP_ADDITIONAL_FIELD_VALUE)
         ScreensSources.SocialLogin -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE)
         ScreensSources.Predictions -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to PREDICTIONS_ADDITIONAL_FIELD_VALUE)
+        ScreensSources.Collectibles -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to COLLECTIBLES_ADDITIONAL_FIELD_VALUE)
         else -> emptyMap()
     }
 
     private fun logsTopicFor(source: ScreensSources): SupportChatTopic? = when (source) {
         ScreensSources.Predictions -> SupportChatTopic.PREDICTIONS
+        ScreensSources.Collectibles -> SupportChatTopic.PACKS
         else -> null
     }
 
@@ -150,5 +152,6 @@ internal class UsedeskModel @Inject constructor(
         const val SWAP_ADDITIONAL_FIELD_VALUE = "swap"
         const val SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE = "social_login"
         const val PREDICTIONS_ADDITIONAL_FIELD_VALUE = "polymarket"
+        const val COLLECTIBLES_ADDITIONAL_FIELD_VALUE = "Packs"
     }
 }
