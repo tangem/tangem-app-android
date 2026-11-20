@@ -22,10 +22,9 @@ import java.time.Duration as JavaDuration
 internal class CollectiblesInventoryContentConverter(
     private val onCardClick: (nftAddress: String) -> Unit,
     private val onReloadClick: () -> Unit,
-    private val now: () -> Instant = Instant::now,
 ) {
 
-    fun convert(tab: CollectiblesInventoryTab, items: InventoryItems, isReloading: Boolean): ContentUM {
+    fun convert(tab: CollectiblesInventoryTab, items: InventoryItems, isReloading: Boolean, now: Instant): ContentUM {
         return items?.fold(
             ifLeft = {
                 ContentUM.Error(
@@ -38,17 +37,17 @@ internal class CollectiblesInventoryContentConverter(
                 if (loadedItems.isEmpty()) {
                     ContentUM.Empty(message = convertEmptyMessage(tab))
                 } else {
-                    ContentUM.Items(items = convertItems(tab = tab, items = loadedItems))
+                    ContentUM.Items(items = convertItems(tab = tab, items = loadedItems, now = now))
                 }
             },
         ) ?: ContentUM.Loading(info = convertInfo(tab))
     }
 
-    fun convertSearch(items: List<CollectibleInventoryItem>): ContentUM {
+    fun convertSearch(items: List<CollectibleInventoryItem>, now: Instant): ContentUM {
         return if (items.isEmpty()) {
             ContentUM.Empty(message = resourceReference(R.string.collectibles_main_search_empty))
         } else {
-            ContentUM.Items(items = items.map(::convertCard).toImmutableList())
+            ContentUM.Items(items = items.map { item -> convertCard(item = item, now = now) }.toImmutableList())
         }
     }
 
@@ -60,8 +59,10 @@ internal class CollectiblesInventoryContentConverter(
     private fun convertItems(
         tab: CollectiblesInventoryTab,
         items: List<CollectibleInventoryItem>,
+        now: Instant,
     ): ImmutableList<ItemUM> {
-        return (listOfNotNull(convertInfo(tab)) + items.map(::convertCard)).toImmutableList()
+        val cards = items.map { item -> convertCard(item = item, now = now) }
+        return (listOfNotNull(convertInfo(tab)) + cards).toImmutableList()
     }
 
     private fun convertInfo(tab: CollectiblesInventoryTab) = when (tab) {
@@ -71,7 +72,7 @@ internal class CollectiblesInventoryContentConverter(
         CollectiblesInventoryTab.Collection -> null
     }
 
-    private fun convertCard(item: CollectibleInventoryItem): ItemUM.Card {
+    private fun convertCard(item: CollectibleInventoryItem, now: Instant): ItemUM.Card {
         val nft = item.nft
         val grade = nft.grade?.let { grade -> listOfNotNull(grade.company, grade.value).joinToString(separator = " ") }
 
@@ -81,12 +82,12 @@ internal class CollectiblesInventoryContentConverter(
             title = stringReference(nft.title),
             price = stringReference(nft.insuredValue.formatUsd()),
             grade = stringReference(grade.orEmpty()),
-            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt -> convertTimeLeft(timeLeftUntil(expiresAt)) },
+            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt ->
+                convertTimeLeft(JavaDuration.between(now, expiresAt).toKotlinDuration())
+            },
             onClick = { onCardClick(nft.nftAddress) },
         )
     }
-
-    private fun timeLeftUntil(expiresAt: Instant): Duration = JavaDuration.between(now(), expiresAt).toKotlinDuration()
 
     private fun convertTimeLeft(timeLeft: Duration): TextReference = when {
         timeLeft <= Duration.ZERO -> resourceReference(R.string.collectibles_inventory_timer_expired)
