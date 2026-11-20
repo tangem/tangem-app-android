@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOptions
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.model.bankofframp.OfframpEta
@@ -182,6 +183,20 @@ internal fun bankOfframpQuote(
     exchangeRate = exchangeRate,
     fee = speiDestination().fee,
     eta = speiDestination().eta,
+    expiresAt = expiresAt,
+)
+
+internal fun bankOfframpTransfer(
+    transferId: String = "transfer-1",
+    depositAddress: String = "0xdeposit",
+    sourceAmount: BigDecimal = BigDecimal("505.56"),
+    destinationAmount: BigDecimal = BigDecimal("9350.00"),
+    expiresAt: DateTime = DateTime.parse("2099-01-01T00:00:00Z"),
+): BankOfframpTransfer = BankOfframpTransfer(
+    transferId = transferId,
+    depositAddress = depositAddress,
+    sourceAmount = sourceAmount,
+    destinationAmount = destinationAmount,
     expiresAt = expiresAt,
 )
 
