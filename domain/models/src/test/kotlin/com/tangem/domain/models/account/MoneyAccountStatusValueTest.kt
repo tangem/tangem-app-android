@@ -11,6 +11,8 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 
 internal class MoneyAccountStatusValueTest {
@@ -193,5 +195,29 @@ internal class MoneyAccountStatusValueTest {
             quoteSource = StatusSource.CACHE,
             stakingBalanceSource = StatusSource.CACHE,
         )
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "25.999999, 25.99",
+        "25.995, 25.99",
+        "25, 25.00",
+        "0.019, 0.01",
+        "0.009, 0.009",
+        "0, 0",
+        "1234.567891, 1234.56",
+    )
+    fun `GIVEN crypto amount WHEN displayedAmount THEN rounded down to cents unless below one cent`(
+        cryptoAmount: String,
+        expected: String,
+    ) {
+        // Arrange
+        val balance = balanceOf(fiatRate = BigDecimal.ONE, cryptoAmount = BigDecimal(cryptoAmount))
+
+        // Act
+        val actual = balance.displayedAmount
+
+        // Assert
+        Truth.assertThat(actual).isEqualTo(BigDecimal(expected))
     }
 }
