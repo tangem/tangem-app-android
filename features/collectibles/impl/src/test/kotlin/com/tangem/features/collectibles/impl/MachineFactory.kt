@@ -159,9 +159,10 @@ internal fun createOpenedPack(
     imageBackUrl: String? = "https://tangem.com/back.png",
     rarity: CollectibleRarity? = CollectibleRarity.UNCOMMON,
     gradingCompany: String? = "PSA",
+    gradeNum: String? = "10",
     gradingId: String? = "00000000",
     year: String? = "2024",
-    set: String? = "Series One",
+    cardName: String? = "Pikachu",
     serialNumber: String? = "216",
     insuredValue: BigDecimal? = BigDecimal("62"),
 ): OpenedCollectiblePack = OpenedCollectiblePack(
@@ -171,9 +172,10 @@ internal fun createOpenedPack(
     imageBackUrl = imageBackUrl,
     rarity = rarity,
     gradingCompany = gradingCompany,
+    gradeNum = gradeNum,
     gradingId = gradingId,
     year = year,
-    set = set,
+    cardName = cardName,
     serialNumber = serialNumber,
     insuredValue = insuredValue,
 )
