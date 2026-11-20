@@ -79,7 +79,6 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
 
         val summary = getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
             .getOrElse { error -> return error.toCachedStatusOrEmpty(userWalletId) }
-            ?: return MoneyAccountStatusValue.Empty
 
         resolveMoneyAccountStatusFromSummaryUseCase(summary)?.let { return it }
 
