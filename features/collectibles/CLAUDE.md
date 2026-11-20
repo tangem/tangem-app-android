@@ -142,7 +142,7 @@ draws only the active child, so a modal sheet raised inside this feature scrims 
 Reached from three places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`
 via `CollectiblesBlockModel.isVisible`); the `tangem://collectibles[?user_wallet_id=…]` deeplink
 (`impl/deeplink/CollectiblesDeepLinkHandler`, enabled by the same toggle), which pops to the wallet screen, runs the same use
-case and pushes the route — for `ChooseWallet` it first asks `WalletPickerRequester`
+case and pushes the route — for `ChooseWallet` it first asks `PortfolioSelectorRequester`
 (`features/common-features`), whose sheet the root component hosts over any screen; and the wallet screen's account row, whose click goes through
 `DefaultWalletRouter.openCollectibles` with `startRoute = Main`. The row is one of the wallet's account rows
 (`TokensListItemUM2.Collectibles` in `features/wallet`), placed by the account order the user sets in the wallet

@@ -9,7 +9,8 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
-import com.tangem.features.commonfeatures.api.portfolioselector.WalletPickerRequester
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
@@ -21,7 +22,7 @@ import javax.inject.Singleton
 @Singleton
 internal class CollectiblesDeepLinkHandler @Inject constructor(
     private val getCollectiblesEntryUseCase: GetCollectiblesEntryUseCase,
-    private val walletPickerRequester: WalletPickerRequester,
+    private val portfolioSelectorRequester: PortfolioSelectorRequester,
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles,
 ) : DeepLinkHandler {
 
@@ -53,8 +54,17 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
     private suspend fun resolveEntry(entry: Entry): Entry.Open? = when (entry) {
         Entry.None -> null
         is Entry.Open -> entry
-        is Entry.ChooseWallet -> walletPickerRequester.pickWallet(enabledWalletIds = entry.enterable)
+        is Entry.ChooseWallet -> pickWallet(enterable = entry.enterable)
             ?.let { pickedWalletId -> entry.options.firstOrNull { it.userWalletId == pickedWalletId } }
+    }
+
+    private suspend fun pickWallet(enterable: Set<UserWalletId>): UserWalletId? {
+        val request = PortfolioSelectorRequester.Request(
+            settings = PortfolioSelectorComponent.Settings(isWalletSelectionOnly = true, isDs3Modal = true),
+            isEnabled = { wallet, _ -> wallet.walletId in enterable },
+        )
+
+        return portfolioSelectorRequester.select(request).firstOrNull()?.userWalletId
     }
 
     private fun Entry.Open.toRoute(): AppRoute.Collectibles = AppRoute.Collectibles(

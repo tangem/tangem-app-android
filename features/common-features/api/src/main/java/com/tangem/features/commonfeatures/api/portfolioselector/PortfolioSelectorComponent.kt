@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.map
  *
  * Note:
  *  - Supports [PortfolioSelectorComponent.BottomSheet] and [PortfolioSelectorComponent.Content] modes
+ *  - No screen to host the sheet (a deeplink handler, a singleton)? Ask [PortfolioSelectorRequester] — the root
+ *    shows the same sheet over the current screen
  */
 interface PortfolioSelectorComponent : ComposableBottomSheetComponent, ComposableContentComponent {
 
