@@ -1,29 +1,25 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
+import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
-import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.domain.tangempay.model.bankofframp.CustomerName
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
-import com.tangem.domain.tangempay.repository.BankOfframpRepository
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponent
-import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
+import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.coroutines.JobHolder
-import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,13 +38,12 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val getTangemPayCountriesUseCase: GetTangemPayCountriesUseCase,
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase,
     private val speiAvailability: BankWithdrawSpeiAvailability,
-    private val bankOfframpRepository: BankOfframpRepository,
-    analytics: AnalyticsEventHandler,
+    withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawComponent.Params>()
 
-    private val withdrawAnalytics = BankWithdrawAnalytics(sourceAccount = params.sourceAccount, analytics = analytics)
+    private val withdrawAnalytics = withdrawAnalyticsFactory.create(sourceAccount = params.sourceAccount)
 
     val draft: StateFlow<BankWithdrawDraft>
         field = MutableStateFlow(BankWithdrawDraft(entry = params.entry))
@@ -57,26 +52,30 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     val savedAccounts: StateFlow<List<BankAccount>>
         field = MutableStateFlow(emptyList<BankAccount>())
 
-    val customerName: StateFlow<CustomerNameState>
-        field = MutableStateFlow<CustomerNameState>(CustomerNameState.NotNeeded)
+    val isSavedAccountsLoaded: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
-    private val customerNameJobHolder = JobHolder()
+    private val savedNewRecipients = mutableSetOf<BankAccountDetails>()
+
+    private val quotedAmounts = mutableSetOf<BigDecimal>()
+
+    private var isRecipientFormReported = false
+
+    val newRecipientListener: NewRecipientListener = object : NewRecipientListener {
+        override fun onSaved(recipient: BankAccountDetails) {
+            val rail = recipient.rail ?: return
+            if (savedNewRecipients.add(recipient)) withdrawAnalytics.onRecipientSaved(rail = rail, draft = draft.value)
+        }
+
+        override fun onRejected(recipient: BankAccountDetails, errorCode: Int?) {
+            val rail = recipient.rail ?: return
+            withdrawAnalytics.onRecipientSaveFailed(rail = rail, errorCode = errorCode)
+        }
+    }
 
     init {
         loadSavedAccounts()
         prefetchResidency()
-        if (isCustomerNameNeeded()) loadCustomerName()
-    }
-
-    /** A SPEI payout goes to the customer's own account, so a CLABE recipient carries the customer's KYC name. */
-    fun lockedRecipientValues(): Map<BankWithdrawFormField, String> {
-        val name = customerName.value as? CustomerNameState.Loaded ?: return emptyMap()
-        if (draft.value.destination?.rail != BankRail.SPEI) return emptyMap()
-        return mapOf(BankWithdrawFormField.FirstName to name.firstName, BankWithdrawFormField.LastName to name.lastName)
-    }
-
-    fun onRetryCustomerName() {
-        if (customerName.value == CustomerNameState.Unreachable) loadCustomerName()
     }
 
     fun onRecipientSelected(account: BankAccount) {
@@ -88,6 +87,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
      * values and picked names go too: the preview would otherwise show them next to the saved account's details.
      */
     fun onSavedRecipientSelected(account: BankAccount) {
+        withdrawAnalytics.onSavedRecipientPicked(rail = account.details.rail)
         draft.update { it.withSavedRecipient(account).copy(newRecipient = NewRecipientDraft.forEntry(it.entry)) }
     }
 
@@ -133,37 +133,21 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         draft.update { it.copy(networkFee = networkFee) }
     }
 
+    fun onRecipientFormOpened() {
+        if (isRecipientFormReported || draft.value.destination == null) return
+        isRecipientFormReported = true
+        withdrawAnalytics.onRecipientFormOpened(draft.value)
+    }
+
+    fun onQuoteShown(quote: BankOfframpQuote) {
+        val destination = draft.value.destination ?: return
+        if (!quotedAmounts.add(quote.sourceAmount.stripTrailingZeros())) return
+        withdrawAnalytics.onQuoteShown(rail = destination.rail, amount = quote.sourceAmount)
+    }
+
     fun onOrderSigned() {
         withdrawAnalytics.onSendSucceeded(rail = draft.value.destination?.rail)
         params.onWithdrawSent()
-    }
-
-    private fun isCustomerNameNeeded(): Boolean = params.entry == BankWithdrawEntry.NewPersonal &&
-        params.options.value.destinations.any { it.rail == BankRail.SPEI }
-
-    private fun loadCustomerName() {
-        customerName.value = CustomerNameState.Loading
-        modelScope.launch {
-            customerName.value = bankOfframpRepository.getCustomerName(params.userWalletId).fold(
-                ifLeft = { error ->
-                    TangemLogger.withTag(TAG).e("Failed to load the customer name: $error")
-                    CustomerNameState.Unreachable
-                },
-                ifRight = { name -> name.toState() },
-            )
-        }.saveIn(customerNameJobHolder)
-    }
-
-    private fun CustomerName.toState(): CustomerNameState {
-        val first = firstName?.trim().orEmpty()
-        val last = lastName?.trim().orEmpty()
-        if (first.isEmpty() || last.isEmpty()) {
-            TangemLogger.withTag(TAG).e(
-                "The customer name misses a part: first=${first.isNotEmpty()}, last=${last.isNotEmpty()}",
-            )
-            return CustomerNameState.Unreachable
-        }
-        return CustomerNameState.Loaded(firstName = first, lastName = last)
     }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */
@@ -189,12 +173,15 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
                     selectEntryRecipient(payable)
                 },
             )
+            isSavedAccountsLoaded.value = true
         }
     }
 
     private fun selectEntryRecipient(accounts: List<BankAccount>) {
         val entry = params.entry as? BankWithdrawEntry.Saved ?: return
-        accounts.firstOrNull { it.id == entry.bankAccountId }?.let(::onRecipientSelected)
+        val account = accounts.firstOrNull { it.id == entry.bankAccountId } ?: return
+        withdrawAnalytics.onSavedRecipientPicked(rail = account.details.rail)
+        onRecipientSelected(account)
     }
 
     private fun BankWithdrawDraft.withSavedRecipient(account: BankAccount): BankWithdrawDraft {

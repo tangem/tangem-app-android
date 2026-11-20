@@ -84,8 +84,6 @@ internal class EarnPickerConverter @Inject constructor(
         selectedId: EarnProductId,
         intents: EarnPickerClickIntents,
     ): ImmutableList<EarnProductCardUM> {
-        if (summaries.size < MIN_SUMMARIES_FOR_CARDS) return persistentListOf()
-
         return summaries.mapNotNull { summary ->
             val product = registry.find(summary.productId) ?: return@mapNotNull null
             EarnProductCardUM(
@@ -107,9 +105,13 @@ internal class EarnPickerConverter @Inject constructor(
                 incentive = state.incentiveRate.toIncentiveUM(onClick = intents::onIncentiveClick),
                 sections = EarnPickerTab.entries.filter { it.isAvailableIn(state) }.toImmutableList(),
                 benefits = state.benefits.map { block -> block.toBenefitUM() }.toImmutableList(),
-                details = state.details.map {
-                    it.toUM(onInfoClick = intents::onInfoClick, onLinkClick = intents::onLinkClick)
+                details = state.details.map { row ->
+                    row.toUM(
+                        onInfoClick = { info -> intents.onInfoClick(info, row.kind) },
+                        onLinkClick = { url -> intents.onLinkClick(url, row.kind) },
+                    )
                 }.toImmutableList(),
+                onTabClick = intents::onTabClick,
             )
         }
     }
@@ -120,10 +122,5 @@ internal class EarnPickerConverter @Inject constructor(
         EarnPickerTab.Calculator -> state.projection != null
         EarnPickerTab.Benefits -> state.benefits.isNotEmpty()
         EarnPickerTab.Details -> state.details.isNotEmpty()
-    }
-
-    private companion object {
-
-        const val MIN_SUMMARIES_FOR_CARDS = 2
     }
 }
