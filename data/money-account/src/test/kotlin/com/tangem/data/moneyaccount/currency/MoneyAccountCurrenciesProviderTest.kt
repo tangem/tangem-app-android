@@ -10,11 +10,11 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.quote.QuoteStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusProducer
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
@@ -27,6 +27,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -38,7 +39,6 @@ import java.math.BigDecimal
 internal class MoneyAccountCurrenciesProviderTest {
 
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
-    private val getMoneyAccountCryptoCurrencyStatusUseCase: GetMoneyAccountCryptoCurrencyStatusUseCase = mockk()
     private val currenciesRepository: CurrenciesRepository = mockk()
     private val walletManagersFacade: WalletManagersFacade = mockk()
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier = mockk()
@@ -46,7 +46,6 @@ internal class MoneyAccountCurrenciesProviderTest {
 
     private val sut = MoneyAccountCurrenciesProvider(
         moneyAccountStatusSupplier = moneyAccountStatusSupplier,
-        getMoneyAccountCryptoCurrencyStatusUseCase = getMoneyAccountCryptoCurrencyStatusUseCase,
         currenciesRepository = currenciesRepository,
         walletManagersFacade = walletManagersFacade,
         singleQuoteStatusSupplier = singleQuoteStatusSupplier,
@@ -57,7 +56,6 @@ internal class MoneyAccountCurrenciesProviderTest {
     fun resetMocks() {
         clearMocks(
             moneyAccountStatusSupplier,
-            getMoneyAccountCryptoCurrencyStatusUseCase,
             currenciesRepository,
             walletManagersFacade,
             singleQuoteStatusSupplier,
@@ -214,6 +212,62 @@ internal class MoneyAccountCurrenciesProviderTest {
         val currencyId: CryptoCurrency.ID,
         val expected: CryptoCurrency?,
     )
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Observe {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN account status WHEN observe THEN emits account with status of requested currency`(
+            model: ObserveModel,
+        ) = runTest {
+            // Arrange
+            givenAccountStatus(model.value)
+
+            // Act
+            val actual = sut.observe(USER_WALLET_ID, model.currency).toList()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels(): List<ObserveModel> {
+            val account = activeAccount()
+            return listOf(
+                ObserveModel(
+                    name = "account token",
+                    value = account,
+                    currency = TOKEN,
+                    expected = listOf(
+                        Account.Money(userWalletId = USER_WALLET_ID) to requireNotNull(account.cryptoCurrencyStatus),
+                    ),
+                ),
+                ObserveModel(name = "network coin", value = account, currency = COIN, expected = emptyList()),
+                ObserveModel(
+                    name = "account without balance",
+                    value = activeAccount(balance = null),
+                    currency = TOKEN,
+                    expected = emptyList(),
+                ),
+                ObserveModel(
+                    name = "no account",
+                    value = MoneyAccountStatusValue.Empty,
+                    currency = TOKEN,
+                    expected = emptyList(),
+                ),
+            )
+        }
+    }
+
+    data class ObserveModel(
+        val name: String,
+        val value: MoneyAccountStatusValue,
+        val currency: CryptoCurrency,
+        val expected: List<Pair<Account, CryptoCurrencyStatus>>,
+    ) {
+        override fun toString(): String = name
+    }
 
     private fun givenAccountStatus(value: MoneyAccountStatusValue) {
         every { moneyAccountStatusSupplier(USER_WALLET_ID) } returns flowOf(
