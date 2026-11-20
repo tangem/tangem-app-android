@@ -65,12 +65,16 @@ internal class MachineNftConverterTest {
     fun `GIVEN every optional field absent WHEN convert THEN the collectible still maps`() {
         // Arrange
         val dto = MachineFactory.createNftDto(
-            description = null,
-            rarity = null,
             gradingCompany = null,
+            grade = null,
             gradeNum = null,
+            gradingId = null,
             imageFront = null,
             imageBack = null,
+            rarity = null,
+            year = null,
+            cardName = null,
+            serialNumber = null,
             insuredValue = null,
         )
 
@@ -80,13 +84,29 @@ internal class MachineNftConverterTest {
         // Assert
         assertThat(actual).isEqualTo(
             MachineFactory.createNft(
-                description = null,
+                year = null,
+                serialNumber = null,
+                cardName = null,
                 rarity = null,
                 grade = null,
                 frontImageUrl = null,
                 backImageUrl = null,
                 insuredValue = null,
             ),
+        )
+    }
+
+    @Test
+    fun `GIVEN card details WHEN convert THEN year, serial number and card name are kept`() {
+        // Arrange
+        val dto = MachineFactory.createNftDto(year = "2007", serialNumber = "101", cardName = "Jolteon-Holo Gold Star")
+
+        // Act
+        val actual = MachineNftConverter.convert(dto)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            MachineFactory.createNft(year = "2007", serialNumber = "101", cardName = "Jolteon-Holo Gold Star"),
         )
     }
 

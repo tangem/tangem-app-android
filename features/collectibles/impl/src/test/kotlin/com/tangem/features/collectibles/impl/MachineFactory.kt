@@ -132,20 +132,20 @@ internal fun createBatchListState(
 )
 
 internal fun createNft(
-    id: String = "nft_1",
     nftAddress: String = "GmnqDr9HsNd7o54YksNHrTQGGpFbY7w7aBugL3heUZhZ",
-    name: String = "Raging Bolt EX",
-    description: String? = "2024 #208 Raging Bolt EX PSA 10",
+    year: String? = "2024",
+    serialNumber: String? = "208",
+    cardName: String? = "Raging Bolt EX",
     rarity: CollectibleRarity? = CollectibleRarity.RARE,
     grade: CollectibleGachaMachineNft.Grade? = CollectibleGachaMachineNft.Grade(company = "PSA", value = "10"),
     frontImageUrl: String? = "https://tangem.com/nft.png",
     backImageUrl: String? = null,
     insuredValue: BigDecimal? = BigDecimal("240"),
 ): CollectibleGachaMachineNft = CollectibleGachaMachineNft(
-    id = id,
     nftAddress = nftAddress,
-    name = name,
-    description = description,
+    year = year,
+    serialNumber = serialNumber,
+    cardName = cardName,
     rarity = rarity,
     grade = grade,
     frontImageUrl = frontImageUrl,

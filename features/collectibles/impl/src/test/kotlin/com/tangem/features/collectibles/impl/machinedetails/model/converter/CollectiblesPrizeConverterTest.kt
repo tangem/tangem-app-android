@@ -22,6 +22,18 @@ internal class CollectiblesPrizeConverterTest {
     }
 
     @Test
+    fun `GIVEN card details WHEN convert THEN the title is year, serial number and card name`() {
+        // Arrange
+        val nft = createNft(year = "2000", serialNumber = "236", cardName = "Tom Brady")
+
+        // Act
+        val actual = CollectiblesPrizeConverter.convert(nft)
+
+        // Assert
+        assertThat(actual.title).isEqualTo(stringReference("2000 #236 Tom Brady"))
+    }
+
+    @Test
     fun `GIVEN an ungraded collectible WHEN convert THEN there is no badge`() {
         // Arrange
         val nft = createNft(grade = null)
