@@ -64,6 +64,15 @@ internal class MoneyAccountStatusValueDMConverterTest {
     }
 
     @Test
+    fun `GIVEN unknown status WHEN convert THEN not cached`() {
+        // Act
+        val actual = converter.convert(MoneyAccountStatusValue.Unknown)
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
     fun `GIVEN failed onboarding WHEN cached and restored THEN failed from cache`() {
         // Arrange
         val failed = MoneyAccountStatusValue.Onboarding.Failed(

@@ -119,7 +119,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     }
 
     @Test
-    fun `GIVEN summary request fails WHEN invoke THEN empty is stored without customer me`() = runTest {
+    fun `GIVEN summary request fails WHEN invoke THEN unknown is stored without customer me`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns TangemPayApiError.Unspecified.left()
 
@@ -127,7 +127,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
 
         // Assert
-        verifyStored(MoneyAccountStatusValue.Empty)
+        verifyStored(MoneyAccountStatusValue.Unknown)
         coVerify(exactly = 0) { resolveMoneyAccountStatusFromSummaryUseCase(any()) }
         coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
     }
@@ -176,7 +176,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     }
 
     @Test
-    fun `GIVEN no cache AND wallet check fails WHEN invoke THEN empty is stored`() = runTest {
+    fun `GIVEN no cache AND wallet check fails WHEN invoke THEN unknown is stored`() = runTest {
         // Arrange
         coEvery {
             onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID)
@@ -186,7 +186,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
 
         // Assert
-        verifyStored(MoneyAccountStatusValue.Empty)
+        verifyStored(MoneyAccountStatusValue.Unknown)
         coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
     }
 
@@ -263,9 +263,22 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             )
         }
 
+    @Test
+    fun `GIVEN no cache AND fetch throws WHEN invoke THEN unknown is stored`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } throws IllegalStateException()
+
+        // Act
+        val actual = fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        assertThat(actual.isLeft()).isTrue()
+        verifyStored(MoneyAccountStatusValue.Unknown)
+    }
+
     @ParameterizedTest
     @MethodSource("provideCachedStatusModels")
-    fun `GIVEN cached status AND summary request fails WHEN invoke THEN cached status or empty is stored`(
+    fun `GIVEN cached status AND summary request fails WHEN invoke THEN cached status or unknown is stored`(
         model: CachedStatusModel,
     ) = runTest {
         // Arrange
@@ -686,9 +699,13 @@ internal class DefaultMoneyAccountStatusFetcherTest {
             ),
         ),
         CachedStatusModel(cached = MoneyAccountStatusValue.Empty, expected = MoneyAccountStatusValue.Empty),
-        CachedStatusModel(cached = MoneyAccountStatusValue.Error.Unavailable, expected = MoneyAccountStatusValue.Empty),
-        CachedStatusModel(cached = MoneyAccountStatusValue.Error.NotSynced, expected = MoneyAccountStatusValue.Empty),
-        CachedStatusModel(cached = MoneyAccountStatusValue.Error.ExposedDevice, expected = MoneyAccountStatusValue.Empty),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Unknown, expected = MoneyAccountStatusValue.Unknown),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Error.Unavailable, expected = MoneyAccountStatusValue.Unknown),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Error.NotSynced, expected = MoneyAccountStatusValue.Unknown),
+        CachedStatusModel(
+            cached = MoneyAccountStatusValue.Error.ExposedDevice,
+            expected = MoneyAccountStatusValue.Unknown,
+        ),
     )
 
     data class CachedStatusModel(

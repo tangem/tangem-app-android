@@ -22,6 +22,7 @@ internal class MoneyAccountMainBlockConverter(
         val userWalletId = value.account.userWalletId
         return when (val statusValue = value.value) {
             is MoneyAccountStatusValue.Empty,
+            is MoneyAccountStatusValue.Unknown,
             is MoneyAccountStatusValue.Error.ExposedDevice,
             -> MoneyAccountMainUM.Empty
             is MoneyAccountStatusValue.Onboarding.NotStarted -> MoneyAccountMainUM.NotStarted(

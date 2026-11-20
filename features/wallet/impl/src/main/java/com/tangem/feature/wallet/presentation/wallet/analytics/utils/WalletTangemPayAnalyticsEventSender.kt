@@ -53,7 +53,7 @@ internal class WalletTangemPayAnalyticsEventSender @Inject constructor(
     @Synchronized
     fun send(status: AccountStatus.Money) {
         val isRequired = when (val value = status.value) {
-            is MoneyAccountStatusValue.Error -> return
+            is MoneyAccountStatusValue.Error, is MoneyAccountStatusValue.Unknown -> return
             is MoneyAccountStatusValue.Account.Active -> value.isKycAdditionalInfoRequired
             else -> false
         }

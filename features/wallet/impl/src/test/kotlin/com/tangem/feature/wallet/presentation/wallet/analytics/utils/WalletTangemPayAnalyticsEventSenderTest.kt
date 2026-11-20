@@ -394,6 +394,7 @@ internal class WalletTangemPayAnalyticsEventSenderTest {
             MoneyAccountStatusValue.Error.Unavailable,
             MoneyAccountStatusValue.Error.NotSynced,
             MoneyAccountStatusValue.Error.ExposedDevice,
+            MoneyAccountStatusValue.Unknown,
         )
     }
 }

@@ -37,6 +37,7 @@ internal class MoneyAccountStatusValueDMConverter @Inject constructor(
             is MoneyAccountStatusValue.Error.ExposedDevice,
             is MoneyAccountStatusValue.Error.Unavailable,
             is MoneyAccountStatusValue.Error.NotSynced,
+            is MoneyAccountStatusValue.Unknown,
             -> null
         }
     }
