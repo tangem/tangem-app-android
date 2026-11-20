@@ -330,7 +330,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             OpenPackStep.Failed.LowInventory -> bottomSheetNavigation.activate(
                 CollectiblesConfirmOrderBottomSheetConfig.LowInventory,
             )
-            OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed)
+            is OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed)
             OpenPackStep.Failed.Refunded,
             OpenPackStep.Failed.Refunding,
             -> bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay)
