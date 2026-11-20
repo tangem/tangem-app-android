@@ -28,6 +28,11 @@ class StartOrderUseCase(
             }
             is OrderLaunch.Track -> launch.orderId to launch.toInitialSnapshot()
         }
+
+        if (initialSnapshot.status == TangemPayOrder.Status.CANCELED) {
+            raise(TangemPayApiError.Unspecified)
+        }
+
         val orderRef = OrderRef(userWalletId = userWalletId, id = orderId)
         RunningOrder(
             ref = orderRef,
