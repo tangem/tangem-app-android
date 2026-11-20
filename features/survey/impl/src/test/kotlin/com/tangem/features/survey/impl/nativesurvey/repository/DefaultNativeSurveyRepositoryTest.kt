@@ -23,6 +23,7 @@ import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyDefinitionStore
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyStateStore
 import com.tangem.features.survey.impl.nativesurvey.store.SavedSurveyDefinition
+import com.tangem.features.survey.impl.nativesurvey.store.SheetRecords
 import com.tangem.features.survey.impl.nativesurvey.store.SheetRefusalRecord
 import com.tangem.features.survey.impl.nativesurvey.store.SurveyDeviceRecord
 import com.tangem.store.datasource.config.StoreEnvironmentConfig
@@ -518,8 +519,7 @@ internal class DefaultNativeSurveyRepositoryTest {
             model: SheetClosedModel,
         ) = runTest {
             // Arrange
-            coEvery { stateStore.deviceRecord(SURVEY_ID) } returns model.answer
-            coEvery { stateStore.sheetRefusal(SURVEY_ID) } returns model.refusal
+            coEvery { stateStore.sheetRecords(SURVEY_ID) } returns SheetRecords(model.answer, model.refusal)
 
             // Act
             val actual = repository.isSheetClosed(entry())
