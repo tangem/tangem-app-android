@@ -64,7 +64,7 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
                     userWalletId = params.userWalletId,
                     status = AccountStatus.Money(
                         account = account,
-                        value = cached ?: MoneyAccountStatusValue.Empty,
+                        value = cached ?: MoneyAccountStatusValue.Unknown,
                     ),
                 )
             }
@@ -81,24 +81,29 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
                         is TangemPayApiError.NotFound -> MoneyAccountStatusValue.Empty
                         else -> error.toCachedStatusOrDefault(
                             userWalletId = userWalletId,
-                            defaultStatus = MoneyAccountStatusValue.Empty,
+                            defaultStatus = MoneyAccountStatusValue.Unknown,
                         )
                     }
                 },
                 ifRight = { hasCustomer ->
-                    if (!hasCustomer) return MoneyAccountStatusValue.Empty
-
-                    val summary = getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
-                        .getOrElse { error ->
-                            return error.toCachedStatusOrDefault(
-                                userWalletId = userWalletId,
-                                defaultStatus = MoneyAccountStatusValue.Empty,
+                    if (hasCustomer) {
+                        getCustomerSummaryUseCase.invoke(userWalletId, CachePolicy.REFRESH)
+                            .fold(
+                                ifLeft = { error ->
+                                    error.toCachedStatusOrDefault(
+                                        userWalletId = userWalletId,
+                                        defaultStatus = MoneyAccountStatusValue.Unknown,
+                                    )
+                                },
+                                ifRight = { summary ->
+                                    when (val status = resolveMoneyAccountStatusFromSummaryUseCase(summary)) {
+                                        null -> fetchAccount(userWalletId)
+                                        else -> status
+                                    }
+                                },
                             )
-                        }
-
-                    when (val status = resolveMoneyAccountStatusFromSummaryUseCase(summary)) {
-                        null -> fetchAccount(userWalletId)
-                        else -> return status
+                    } else {
+                        MoneyAccountStatusValue.Empty
                     }
                 },
             )
@@ -167,7 +172,7 @@ internal class DefaultMoneyAccountStatusFetcher @Inject constructor(
         return when (val cached = moneyAccountStatusesStore.getSyncOrNull(userWalletId)?.value) {
             is MoneyAccountStatusValue.Account -> cached.copySealed(source = StatusSource.ONLY_CACHE, error = error)
             is MoneyAccountStatusValue.Onboarding -> cached.copySealed(source = StatusSource.ONLY_CACHE)
-            is MoneyAccountStatusValue.Error -> null
+            is MoneyAccountStatusValue.Error, is MoneyAccountStatusValue.Unknown -> null
             null, is MoneyAccountStatusValue.Empty -> cached
         }
     }
