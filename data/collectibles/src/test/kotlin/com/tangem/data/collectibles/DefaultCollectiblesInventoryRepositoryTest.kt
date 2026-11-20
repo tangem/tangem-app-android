@@ -1,5 +1,6 @@
 package com.tangem.data.collectibles
 
+import androidx.datastore.core.DataStore
 import arrow.core.left
 import arrow.core.right
 import com.tangem.blockchain.nft.models.NFTAsset
@@ -34,12 +35,14 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.io.IOException
 import java.math.BigDecimal
 
 internal class DefaultCollectiblesInventoryRepositoryTest {
@@ -59,14 +62,7 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
     @BeforeEach
     fun setUp() {
         clearMocks(walletManagersFacade, userWalletsListRepository, ownerNetworkProvider, collectiblesApi)
-        repository = DefaultCollectiblesInventoryRepository(
-            walletManagersFacade = walletManagersFacade,
-            userWalletsListRepository = userWalletsListRepository,
-            ownerNetworkProvider = ownerNetworkProvider,
-            collectiblesApi = collectiblesApi,
-            inventoryStore = CollectiblesInventoryStore(FakeDataStore(CollectiblesInventoryDTO())),
-            dispatchers = TestingCoroutineDispatcherProvider(),
-        )
+        repository = createRepository(FakeDataStore(CollectiblesInventoryDTO()))
         every { userWallet.walletId } returns WALLET_ID
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
         coEvery { ownerNetworkProvider.create(userWallet) } returns network.right()
@@ -167,6 +163,27 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
         }
 
         @Test
+        fun `GIVEN the inventory cannot be written WHEN refresh THEN returns an Unknown error`() = runTest {
+            // Arrange
+            val diskFull = IOException("disk full")
+            val failingDataStore = object : DataStore<CollectiblesInventoryDTO> {
+                override val data = flowOf(CollectiblesInventoryDTO())
+
+                override suspend fun updateData(
+                    transform: suspend (t: CollectiblesInventoryDTO) -> CollectiblesInventoryDTO,
+                ): CollectiblesInventoryDTO = throw diskFull
+            }
+            stubCards(createAsset())
+            val repository = createRepository(failingDataStore)
+
+            // Act
+            val actual = repository.refresh(WALLET_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(CollectiblesError.Unknown(diskFull).left())
+        }
+
+        @Test
         fun `GIVEN a refresh running WHEN another one starts THEN it waits for the first to finish`() = runTest {
             // Arrange
             val firstAnswer = CompletableDeferred<Unit>()
@@ -223,6 +240,19 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
             // Assert
             assertThat(actual).isNull()
         }
+    }
+
+    private fun createRepository(
+        dataStore: DataStore<CollectiblesInventoryDTO>,
+    ): DefaultCollectiblesInventoryRepository {
+        return DefaultCollectiblesInventoryRepository(
+            walletManagersFacade = walletManagersFacade,
+            userWalletsListRepository = userWalletsListRepository,
+            ownerNetworkProvider = ownerNetworkProvider,
+            collectiblesApi = collectiblesApi,
+            inventoryStore = CollectiblesInventoryStore(dataStore),
+            dispatchers = TestingCoroutineDispatcherProvider(),
+        )
     }
 
     private fun stubCards(vararg assets: NFTAsset) {

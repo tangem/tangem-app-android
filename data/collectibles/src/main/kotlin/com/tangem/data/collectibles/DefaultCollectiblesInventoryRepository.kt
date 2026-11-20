@@ -67,7 +67,9 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
                         .mapLeft(CollectiblesError::Api)
                         .bind()
 
-                    inventoryStore.store(userWalletId = userWalletId, assets = assets, offers = offers)
+                    Either.catch { inventoryStore.store(userWalletId = userWalletId, assets = assets, offers = offers) }
+                        .mapLeft(CollectiblesError::Unknown)
+                        .bind()
                 }
             }
         }
