@@ -451,7 +451,7 @@ internal class CollectiblesPackOpeningModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(CollectiblesRoute.PackOpenFailed, any()) }
+        verify(exactly = 1) { router.replaceCurrent(CollectiblesRoute.PackOpenFailed(TX_ID), any()) }
         assertThat(shownSheet).isNull()
     }
 
