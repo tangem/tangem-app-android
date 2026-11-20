@@ -16,18 +16,21 @@ import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.mcp.models.McpDeviceVerification
 import com.tangem.domain.mcp.models.analytics.McpAuthorizationAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.McpPairComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.channels.Channel
@@ -47,6 +50,7 @@ internal class McpPairModel @Inject constructor(
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
     private val walletLinkGate: McpWalletLinkGate,
+    private val walletsRepository: WalletsRepository,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
     val selectorController: PortfolioSelectorController,
@@ -85,7 +89,7 @@ internal class McpPairModel @Inject constructor(
         modelScope.launch {
             if (selectInitialWallet()) {
                 observeSelectedWallet()
-                observeWalletSelection()
+                if (walletLinkGate.isEnabled) observeWalletSelection()
             }
         }
         loadVerification()
@@ -113,12 +117,16 @@ internal class McpPairModel @Inject constructor(
     }
 
     fun onPushPermissionResult() {
-        val pendingWalletId = pendingConnect.walletAwaitingPushPermission() ?: return
+        val walletId = if (walletLinkGate.isEnabled) {
+            pendingConnect.walletAwaitingPushPermission() ?: return
+        } else {
+            selectorController.selectedAccountSync?.userWalletId
+        }
         // The granted flag alone is unreliable: an already-granted-but-OS-disabled app returns true
         // instantly, and pre-Android 13 there is no runtime permission at all.
         if (systemNotificationsStateProvider.areNotificationsEnabled()) {
             connectState.update { it.copy(isPushDenied = false) }
-            pair(pendingWalletId)
+            walletId?.let { pair(it) }
         } else {
             pendingConnect.clear()
             connectState.value = ConnectState(isConnecting = false, isPushDenied = true)
@@ -149,6 +157,42 @@ internal class McpPairModel @Inject constructor(
     }
 
     private fun onConnect(wallet: UserWallet) {
+        if (walletLinkGate.isEnabled) onConnectWithLinking(wallet) else onConnectLegacy(wallet)
+    }
+
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun onConnectLegacy(wallet: UserWallet) {
+        connectState.update { it.copy(isConnecting = true) }
+        verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
+        modelScope.launch {
+            when {
+                !walletsRepository.isWalletRegistered(wallet.walletId) -> {
+                    connectState.update { it.copy(isConnecting = false) }
+                    showWalletNeedsSyncAlert()
+                }
+                systemNotificationsStateProvider.areNotificationsEnabled() -> pair(wallet.walletId)
+                else -> requestPushPermissionChannel.trySend(Unit)
+            }
+        }
+    }
+
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun showWalletNeedsSyncAlert() {
+        messageSender.send(
+            DialogMessage(
+                title = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_title),
+                message = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_description),
+                firstActionBuilder = {
+                    EventMessageAction(
+                        title = resourceReference(R.string.common_got_it),
+                        onClick = onDismissRequest,
+                    )
+                },
+            ),
+        )
+    }
+
+    private fun onConnectWithLinking(wallet: UserWallet) {
         if (connectState.value.isConnecting || connectState.value.isConnected) return
         pendingConnect.startLinking(wallet.walletId)
         connectState.update { it.copy(isConnecting = true) }
@@ -253,14 +297,38 @@ internal class McpPairModel @Inject constructor(
     private fun observeSelectedWallet() {
         combine(
             flow = portfolioFetcher.data,
-            flow2 = selectorController.selectedAccountWithData(portfolioFetcher)
-                .filterNotNull(),
+            flow2 = selectedWalletWithData(),
             flow3 = connectState,
             flow4 = verification,
             transform = ::createState,
         )
             .onEach { state -> uiState.value = state }
             .launchIn(modelScope)
+    }
+
+    private fun selectedWalletWithData(): Flow<Pair<UserWallet, AccountStatus.CryptoPortfolio>> {
+        return if (walletLinkGate.isEnabled) {
+            selectorController.selectedAccountWithData(portfolioFetcher).filterNotNull()
+        } else {
+            selectedWalletWithDataLegacy()
+        }
+    }
+
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun selectedWalletWithDataLegacy(): Flow<Pair<UserWallet, AccountStatus.CryptoPortfolio>> {
+        return selectorController.selectedAccount
+            .filterNotNull()
+            .runningReduce { _, new ->
+                val isWalletRegistered = walletsRepository.isWalletRegistered(new.userWalletId)
+                if (!isWalletRegistered) {
+                    showWalletNeedsSyncAlert()
+                } else {
+                    stackNavigation.pop()
+                }
+                new
+            }
+            .flatMapLatest { selectorController.selectedAccountWithData(portfolioFetcher) }
+            .filterNotNull()
     }
 
     private fun observeWalletSelection() {
