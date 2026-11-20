@@ -8,9 +8,11 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.feature.rating.toggles.RatingFeatureToggles
+import com.tangem.feature.rating.ui.RateExperienceTempTexts
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 import com.tangem.feature.swap.domain.SwapFeedbackUseCase
@@ -177,7 +179,7 @@ internal class RatingModel @Inject constructor(
     private fun showFeedbackSentToast() {
         uiMessageSender.send(
             TangemToastMessage(
-                label = resourceReference(R.string.swapping_rate_feedback_sent),
+                label = stringReference(RateExperienceTempTexts.FEEDBACK_SENT),
                 appearance = TangemToast.Appearance.Success,
             ),
         )
