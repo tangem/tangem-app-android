@@ -139,7 +139,7 @@ internal class OpenCollectiblePackUseCaseTest {
         val actual = useCase(userWallet, OpenPackRequest.Reopen(TX_ID), isTurboEnabled = false).toList().last()
 
         // Assert
-        assertThat(actual).isEqualTo(OpenPackStep.Failed.OpenFailed)
+        assertThat(actual).isEqualTo(OpenPackStep.Failed.OpenFailed(TX_ID))
         coVerify(exactly = 1) { activeTxsFetcher(CollectiblesActiveTxsFetcher.Params(WALLET_ID)) }
     }
 
@@ -517,7 +517,7 @@ internal class OpenCollectiblePackUseCaseTest {
         val actual = useCase(userWallet, OpenPackRequest.Buy(MACHINE_ID), isTurboEnabled = false).toList().last()
 
         // Assert
-        assertThat(actual).isEqualTo(OpenPackStep.Failed.OpenFailed)
+        assertThat(actual).isEqualTo(OpenPackStep.Failed.OpenFailed(TX_ID))
     }
 
     @Test
@@ -563,11 +563,11 @@ internal class OpenCollectiblePackUseCaseTest {
     internal data class ClosedStatusModel(val status: CollectibleTxStatus, val expected: OpenPackStep.Failed)
 
     private fun provideTestModels() = listOf(
-        ClosedStatusModel(CollectibleTxStatus.EXPIRED, OpenPackStep.Failed.OpenFailed),
+        ClosedStatusModel(CollectibleTxStatus.EXPIRED, OpenPackStep.Failed.OpenFailed(TX_ID)),
         ClosedStatusModel(CollectibleTxStatus.REFUNDED, OpenPackStep.Failed.Refunded),
-        ClosedStatusModel(CollectibleTxStatus.PACK_OPENING_ERROR, OpenPackStep.Failed.OpenFailed),
+        ClosedStatusModel(CollectibleTxStatus.PACK_OPENING_ERROR, OpenPackStep.Failed.OpenFailed(TX_ID)),
         ClosedStatusModel(CollectibleTxStatus.REFUNDING, OpenPackStep.Failed.Refunding),
-        ClosedStatusModel(CollectibleTxStatus.PAUSED, OpenPackStep.Failed.OpenFailed),
+        ClosedStatusModel(CollectibleTxStatus.PAUSED, OpenPackStep.Failed.OpenFailed(TX_ID)),
         ClosedStatusModel(CollectibleTxStatus.AUTO_BUYBACKED, OpenPackStep.Failed.Unexpected),
         ClosedStatusModel(CollectibleTxStatus.MANUALLY_BUYBACKED, OpenPackStep.Failed.Unexpected),
     )
