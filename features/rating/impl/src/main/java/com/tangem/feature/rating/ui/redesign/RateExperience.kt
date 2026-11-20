@@ -22,10 +22,12 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.RatingTestTags
+import com.tangem.feature.rating.ui.RateExperienceTempTexts
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 
@@ -40,7 +42,7 @@ internal fun RateExperienceButton(state: RatingUM, modifier: Modifier = Modifier
     TangemButton(
         modifier = modifier.testTag(RatingTestTags.RATE_EXPERIENCE_BUTTON),
         variant = TangemButton.Variant.Secondary,
-        text = resourceReference(R.string.swapping_rate_experience_button),
+        text = stringReference(RateExperienceTempTexts.BUTTON),
         isEnabled = state.state is RatingUM.RatingState.Unrated,
         onClick = state.onRateExperienceClick,
     )
@@ -54,7 +56,7 @@ internal fun RateExperienceBottomSheet(config: TangemBottomSheetConfig) {
         config = config,
         title = { content ->
             TangemModal.TopNavigation(
-                title = resourceReference(R.string.swapping_rate_experience_sheet_title),
+                title = stringReference(RateExperienceTempTexts.SHEET_TITLE),
                 onBack = content.onDismiss,
                 onClose = content.onDismiss,
             )
@@ -81,7 +83,7 @@ internal fun RateExperienceBottomSheet(config: TangemBottomSheetConfig) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = stringResourceSafe(R.string.swapping_rate_feedback_subtitle),
+                    text = RateExperienceTempTexts.FEEDBACK_SUBTITLE,
                     style = TangemTheme.typography3.caption.medium,
                     color = TangemTheme.colors3.text.secondary,
                     textAlign = TextAlign.Center,
