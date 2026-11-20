@@ -9,10 +9,10 @@ import com.tangem.utils.converter.Converter
 internal object MachineNftConverter : Converter<MachineNftDTO, CollectibleGachaMachineNft> {
 
     override fun convert(value: MachineNftDTO): CollectibleGachaMachineNft = CollectibleGachaMachineNft(
-        id = value.id,
         nftAddress = value.nftAddress,
-        name = value.name,
-        description = value.description,
+        year = value.year,
+        serialNumber = value.serialNumber,
+        cardName = value.cardName,
         rarity = value.rarity?.toRarity(),
         grade = value.toGrade(),
         frontImageUrl = value.imageFront,
