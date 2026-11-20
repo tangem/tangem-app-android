@@ -430,7 +430,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
                 R.string.money_account_send_fees_footer,
                 wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
             ),
-            expectedSendText = resourceReference(R.string.money_account_send_pay_button, wrappedList("$501.03")),
+            expectedSendText = resourceReference(R.string.money_account_send_send_button, wrappedList("$501.03")),
         ),
     )
 
@@ -614,7 +614,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     @Test
-    fun `GIVEN money account SPEI draft without a quote yet WHEN create THEN quote values shimmer and Pay waits`() {
+    fun `GIVEN money account SPEI draft without a quote yet WHEN create THEN quote values shimmer and Send waits`() {
         // Act
         val actual = moneyAccountFactory().create(draft = speiDraft(), state = PreviewState()) as Summary
 
@@ -633,12 +633,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
         assertThat(actual.isSendEnabled).isFalse()
         assertThat(actual.sendText).isEqualTo(
-            resourceReference(R.string.money_account_send_pay_button, wrappedList("$500.03")),
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
         )
     }
 
     @Test
-    fun `GIVEN money account SPEI draft and a locked quote WHEN create THEN quote terms shown and Pay enabled`() {
+    fun `GIVEN money account SPEI draft and a locked quote WHEN create THEN quote terms shown and Send enabled`() {
         // Arrange
         val state = PreviewState(quote = LockedQuote(quote = speiQuote(), secondsLeft = 868))
 
@@ -647,16 +647,16 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         val transfer = requireNotNull(actual.transfer)
-        assertThat(transfer.route.fee).isEqualTo("$5.48")
+        assertThat(transfer.route.fee).isEqualTo("$5.59")
         assertThat(transfer.conversion).isEqualTo(
             ConversionUM(
                 rate = "1 USD = 18.7 MXN",
-                recipientGets = "MX$9,247.15",
+                recipientGets = "MX$9,350",
                 rateLock = RateLockUM.Countdown(
                     text = resourceReference(R.string.money_account_send_rate_lock, wrappedList("14:28")),
                 ),
-                fees = speiFees(railFee = "$5.45"),
-                total = "$5.48",
+                fees = speiFees(railFee = "$5.56"),
+                total = "$5.59",
             ),
         )
         assertThat(transfer.sendingSummary).isEqualTo(
@@ -664,7 +664,22 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
         assertThat(actual.isSendEnabled).isTrue()
         assertThat(actual.sendText).isEqualTo(
-            resourceReference(R.string.money_account_send_pay_button, wrappedList("$500.03")),
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
+        )
+    }
+
+    @Test
+    fun `GIVEN locked quote WHEN create THEN Send states the quoted source amount and the network fee`() {
+        // Arrange
+        val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
+        val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
+
+        // Act
+        val actual = moneyAccountFactory().create(draft = speiDraft(), state = state) as Summary
+
+        // Assert
+        assertThat(actual.sendText).isEqualTo(
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$506.03")),
         )
     }
 
@@ -679,9 +694,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         // Assert
         val transfer = requireNotNull(actual.transfer)
         val conversion = requireNotNull(transfer.conversion)
-        assertThat(transfer.route.fee).isEqualTo("~$5.53")
-        assertThat(conversion.fees).isEqualTo(speiFees(railFee = "~$5.50"))
-        assertThat(conversion.total).isEqualTo("~$5.53")
+        assertThat(transfer.route.fee).isEqualTo("~$5.59")
+        assertThat(conversion.fees).isEqualTo(speiFees(railFee = "~$5.56"))
+        assertThat(conversion.total).isEqualTo("~$5.59")
         assertThat(conversion.rateLock).isEqualTo(
             RateLockUM.Countdown(text = resourceReference(R.string.money_account_send_rate_lock, wrappedList("00:05"))),
         )
@@ -704,7 +719,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideNoConversionModels")
-    fun `GIVEN transfer that does not convert WHEN create THEN no conversion block and Pay does not wait`(
+    fun `GIVEN transfer that does not convert WHEN create THEN no conversion block and Send does not wait`(
         model: NoConversionModel,
     ) {
         // Arrange
@@ -747,7 +762,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     private fun speiQuote() = bankOfframpQuote(
-        feeAmount = BigDecimal("5.45"),
+        feeAmount = BigDecimal("5.56"),
+        sourceAmount = BigDecimal("505.56"),
+        destinationAmount = BigDecimal("9350.00"),
         expiresAt = DateTime.parse("2026-11-10T10:15:00Z"),
     )
 
