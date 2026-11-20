@@ -44,6 +44,7 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
                     request.router.popTo(AppRoute.Wallet)
                 }
                 MoneyAccountStatusValue.Empty,
+                MoneyAccountStatusValue.Unknown,
                 is MoneyAccountStatusValue.Error,
                 null,
                 -> onboardDeepLinkHandler.handle(request)

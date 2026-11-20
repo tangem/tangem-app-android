@@ -45,5 +45,6 @@ internal class MoneyAccountBannerActionsTest {
         StatusModel(status = MoneyAccountStatusValue.Error.Unavailable, expected = null),
         StatusModel(status = MoneyAccountStatusValue.Error.NotSynced, expected = null),
         StatusModel(status = MoneyAccountStatusValue.Error.ExposedDevice, expected = null),
+        StatusModel(status = MoneyAccountStatusValue.Unknown, expected = null),
     )
 }
