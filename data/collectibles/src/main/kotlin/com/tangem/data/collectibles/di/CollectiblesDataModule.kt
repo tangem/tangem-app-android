@@ -11,6 +11,9 @@ import com.tangem.data.collectibles.account.entity.CollectiblesAccountDTO
 import com.tangem.data.collectibles.account.store.CollectiblesAccountStore
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
+import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
+import com.tangem.data.collectibles.store.CollectiblesBuybackOffersDTO
+import com.tangem.data.collectibles.store.CollectiblesBuybackOffersStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
@@ -35,6 +38,7 @@ import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDerive
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerKeysRepository
 import com.tangem.domain.collectibles.vault.repository.GachaVaultRepository
 import com.tangem.domain.collectibles.repository.CollectiblesDismissedTxRepository
+import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
@@ -69,6 +73,12 @@ internal interface CollectiblesDataModule {
     @Binds
     @Singleton
     fun bindCollectiblesRepository(impl: DefaultCollectiblesRepository): CollectiblesRepository
+
+    @Binds
+    @Singleton
+    fun bindCollectiblesInventoryRepository(
+        impl: DefaultCollectiblesInventoryRepository,
+    ): CollectiblesInventoryRepository
 
     @Binds
     @Singleton
@@ -150,6 +160,19 @@ internal interface CollectiblesDataModule {
                 store = dataStoreFactory.create(
                     defaultValue = DismissedTxsDTO(),
                     fileName = "collectibles_dismissed_txs",
+                ),
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectiblesBuybackOffersStore(
+            dataStoreFactory: AppDataStoreFactory,
+        ): CollectiblesBuybackOffersStore {
+            return CollectiblesBuybackOffersStore(
+                dataStore = dataStoreFactory.create(
+                    defaultValue = CollectiblesBuybackOffersDTO(),
+                    fileName = "collectibles_buyback_offers",
                 ),
             )
         }

@@ -1,12 +1,14 @@
 package com.tangem.grow.datasource.collectibles
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.grow.datasource.collectibles.models.request.BuybackAvailabilityBulkRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.BuybackTxSentRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.CollectibleTxRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.GenerateBuybackDataRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.GeneratePurchaseTxRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.PurchaseTxSentRequestBody
 import com.tangem.grow.datasource.collectibles.models.response.ActiveTxsResponse
+import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabilityBulkResponse
 import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabilityResponse
 import com.tangem.grow.datasource.collectibles.models.response.BuybackStatusResponse
 import com.tangem.grow.datasource.collectibles.models.response.CollectibleTxResponse
@@ -106,6 +108,14 @@ interface CollectiblesApi {
         @Header("user-id") userWalletId: String,
         @Query("nftAddress") nftAddress: String,
     ): ApiResponse<BuybackAvailabilityResponse>
+
+    /** A failure to check one NFT comes inside the results, not as the response status. */
+    @RequiresSessionAuth
+    @POST("api/v1/buyback/available/bulk")
+    suspend fun getBuybackAvailabilityBulk(
+        @Header("user-id") userWalletId: String,
+        @Body body: BuybackAvailabilityBulkRequestBody,
+    ): ApiResponse<BuybackAvailabilityBulkResponse>
 
     @RequiresSessionAuth
     @POST("api/v1/buyback/buyback-data")
