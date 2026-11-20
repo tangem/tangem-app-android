@@ -25,8 +25,8 @@ internal class JointWalletNotLinkedResolverTest {
 
     private fun provideTestModels() = listOf(
         ResolveModel(error = httpException(Code.FORBIDDEN, NOT_LINKED_BODY), expected = true),
-        ResolveModel(error = httpException(Code.FORBIDDEN, """{"errorCode":"OTHER"}"""), expected = false),
-        ResolveModel(error = httpException(Code.FORBIDDEN, """{"code":"WALLET_NOT_AUTHORIZED"}"""), expected = false),
+        ResolveModel(error = httpException(Code.FORBIDDEN, """{"code":"OTHER"}"""), expected = false),
+        ResolveModel(error = httpException(Code.FORBIDDEN, """{"errorCode":"WALLET_NOT_AUTHORIZED"}"""), expected = false),
         ResolveModel(error = httpException(Code.FORBIDDEN, errorBody = null), expected = false),
         ResolveModel(error = httpException(Code.FORBIDDEN, "<html>Cloudflare</html>"), expected = false),
         ResolveModel(error = httpException(Code.UNAUTHORIZED, NOT_LINKED_BODY), expected = false),
@@ -39,6 +39,6 @@ internal class JointWalletNotLinkedResolverTest {
         ApiResponseError.HttpException(code = code, message = null, errorBody = errorBody)
 
     private companion object {
-        const val NOT_LINKED_BODY = """{"errorCode":"WALLET_NOT_AUTHORIZED","walletId":"wallet"}"""
+        const val NOT_LINKED_BODY = """{"code":"WALLET_NOT_AUTHORIZED","walletId":"wallet"}"""
     }
 }
