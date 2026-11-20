@@ -6,8 +6,13 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.R
+import com.tangem.core.ui.ds2.toast.TangemToast
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.feature.rating.toggles.RatingFeatureToggles
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 import com.tangem.feature.swap.domain.SwapFeedbackUseCase
@@ -26,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import kotlin.coroutines.CoroutineContext
 
@@ -42,9 +48,12 @@ internal class RatingModelTest {
 
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
 
+    private val ratingFeatureToggles: RatingFeatureToggles = mockk()
+
     @BeforeEach
     fun reset() {
-        clearMocks(swapFeedbackUseCase, uiMessageSender)
+        clearMocks(swapFeedbackUseCase, uiMessageSender, ratingFeatureToggles)
+        every { ratingFeatureToggles.isRateExperienceButtonEnabled } returns false
         cacheFlow.value = null
     }
 
@@ -61,6 +70,7 @@ internal class RatingModelTest {
             swapFeedbackUseCase = swapFeedbackUseCase,
             uiMessageSender = uiMessageSender,
             appCoroutineScope = appCoroutineScope,
+            ratingFeatureToggles = ratingFeatureToggles,
         )
     }
 
@@ -291,12 +301,185 @@ internal class RatingModelTest {
     }
 
     @Test
+    fun `GIVEN inline stars WHEN submit succeeds THEN no feedback sent toast is shown`() = runTest {
+        // Arrange
+        val model = buildModel()
+        model.onRatingSelected(4)
+
+        // Act
+        model.feedbackContent!!.onSubmit()
+
+        // Assert
+        verify(exactly = 0) { uiMessageSender.send(any<TangemToastMessage>()) }
+    }
+
+    @Test
     fun `GIVEN no rating selected WHEN onSubmit THEN use case not called`() = runTest {
         // Arrange
         buildModel()
 
         // Assert
         coVerify(exactly = 0) { swapFeedbackUseCase.submit(any()) }
+    }
+
+    @Nested
+    inner class RateExperienceButton {
+
+        @BeforeEach
+        fun enableButton() {
+            every { ratingFeatureToggles.isRateExperienceButtonEnabled } returns true
+        }
+
+        @Test
+        fun `GIVEN nothing stored WHEN model created THEN rating service is not called and state is Unrated`() =
+            runTest {
+                // Act
+                val model = buildModel()
+
+                // Assert
+                coVerify(exactly = 0) { swapFeedbackUseCase.ensureLoaded(any()) }
+                coVerify(exactly = 0) { swapFeedbackUseCase.submit(any()) }
+                assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = null))
+                assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
+            }
+
+        @Test
+        fun `GIVEN rating stored locally WHEN model created THEN state is AlreadyRated without a remote read`() =
+            runTest {
+                // Arrange
+                cacheFlow.value = SwapRating.Rated(rating = 2)
+
+                // Act
+                val model = buildModel()
+
+                // Assert
+                coVerify(exactly = 0) { swapFeedbackUseCase.ensureLoaded(any()) }
+                assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.AlreadyRated(rating = 2))
+            }
+
+        @Test
+        fun `GIVEN Unrated WHEN rate experience clicked THEN sheet opens with no stars selected`() = runTest {
+            // Arrange
+            val model = buildModel()
+
+            // Act
+            model.state.value.onRateExperienceClick()
+
+            // Assert
+            assertThat(model.state.value.feedbackBottomSheet.isShown).isTrue()
+            assertThat(model.feedbackContent!!.selectedRating).isNull()
+            assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = null))
+        }
+
+        @Test
+        fun `GIVEN AlreadyRated WHEN rate experience clicked THEN sheet stays closed`() = runTest {
+            // Arrange
+            cacheFlow.value = SwapRating.Rated(rating = 5)
+            val model = buildModel()
+
+            // Act
+            model.state.value.onRateExperienceClick()
+
+            // Assert
+            assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
+        }
+
+        @Test
+        fun `GIVEN sheet with typed feedback WHEN star selected THEN selection updated and text kept`() = runTest {
+            // Arrange
+            val model = buildModel()
+            model.state.value.onRateExperienceClick()
+            model.feedbackContent!!.onFeedbackChanged("Slow")
+
+            // Act
+            model.feedbackContent!!.onRatingSelected(3)
+
+            // Assert
+            assertThat(model.feedbackContent!!.selectedRating).isEqualTo(3)
+            assertThat(model.feedbackContent!!.feedbackText).isEqualTo("Slow")
+            assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = 3))
+        }
+
+        @Test
+        fun `GIVEN no star selected WHEN send feedback THEN rating service is not called`() = runTest {
+            // Arrange
+            val model = buildModel()
+            model.state.value.onRateExperienceClick()
+
+            // Act
+            model.feedbackContent!!.onSubmit()
+
+            // Assert
+            coVerify(exactly = 0) { swapFeedbackUseCase.submit(any()) }
+        }
+
+        @Test
+        fun `GIVEN stars and feedback WHEN send feedback THEN exactly one request is sent with them`() = runTest {
+            // Arrange
+            val model = buildModel()
+            model.state.value.onRateExperienceClick()
+            model.feedbackContent!!.onRatingSelected(4)
+            model.feedbackContent!!.onFeedbackChanged("Fast")
+
+            // Act
+            model.feedbackContent!!.onSubmit()
+
+            // Assert
+            coVerify(exactly = 1) {
+                swapFeedbackUseCase.submit(
+                    SwapFeedbackUseCase.SubmitParams(
+                        txExternalId = TX_EXTERNAL_ID,
+                        providerName = PROVIDER_NAME,
+                        txExternalUrl = TX_EXTERNAL_URL,
+                        userWalletId = UserWalletId(USER_WALLET_ID_HEX),
+                        rating = 4,
+                        feedback = "Fast",
+                    ),
+                )
+            }
+            coVerify(exactly = 0) { swapFeedbackUseCase.ensureLoaded(any()) }
+        }
+
+        @Test
+        fun `GIVEN submit succeeds WHEN send feedback THEN sheet closes and button disabled and toast shown`() =
+            runTest {
+                // Arrange
+                val model = buildModel()
+                model.state.value.onRateExperienceClick()
+                model.feedbackContent!!.onRatingSelected(5)
+
+                // Act
+                model.feedbackContent!!.onSubmit()
+
+                // Assert
+                assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
+                assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.AlreadyRated(rating = 5))
+                verify(exactly = 1) {
+                    uiMessageSender.send(
+                        TangemToastMessage(
+                            label = resourceReference(R.string.swapping_rate_feedback_sent),
+                            appearance = TangemToast.Appearance.Success,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN submit fails WHEN send feedback THEN sheet stays open with an error and no toast`() = runTest {
+            // Arrange
+            val model = buildModel(onSubmit = { RuntimeException("HTTP 429").left() })
+            model.state.value.onRateExperienceClick()
+            model.feedbackContent!!.onRatingSelected(2)
+
+            // Act
+            model.feedbackContent!!.onSubmit()
+
+            // Assert
+            assertThat(model.state.value.feedbackBottomSheet.isShown).isTrue()
+            assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = 2))
+            verify(exactly = 1) { uiMessageSender.send(any<SnackbarMessage>()) }
+            verify(exactly = 0) { uiMessageSender.send(any<TangemToastMessage>()) }
+        }
     }
 
     private companion object {
