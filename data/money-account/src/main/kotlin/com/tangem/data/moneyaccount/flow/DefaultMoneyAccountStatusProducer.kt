@@ -33,7 +33,7 @@ internal class DefaultMoneyAccountStatusProducer @AssistedInject constructor(
     private val account = Account.Money(userWalletId = params.userWalletId)
 
     override val fallback: Option<AccountStatus.Money>
-        get() = AccountStatus.Money(account = account, value = MoneyAccountStatusValue.Unknown).some()
+        get() = AccountStatus.Money(account = account, value = MoneyAccountStatusValue.Empty).some()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun produce(): Flow<AccountStatus.Money> {
@@ -43,8 +43,8 @@ internal class DefaultMoneyAccountStatusProducer @AssistedInject constructor(
                     logger.i("[${params.userWalletId}] flow emits statusType=${status.value::class.simpleName}")
                     contributionsResolver.withContributions(userWalletId = params.userWalletId, value = status.value)
                 } else {
-                    logger.i("[${params.userWalletId}] status is null: emitting Unknown fallback")
-                    flowOf(MoneyAccountStatusValue.Unknown)
+                    logger.i("[${params.userWalletId}] status is null: emitting Empty fallback")
+                    flowOf(MoneyAccountStatusValue.Empty)
                 }
             }
             .map { value -> AccountStatus.Money(account = account, value = value) }
