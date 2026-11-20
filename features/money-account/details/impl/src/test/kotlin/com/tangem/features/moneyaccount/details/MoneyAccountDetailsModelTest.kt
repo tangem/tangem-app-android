@@ -1616,6 +1616,7 @@ internal class MoneyAccountDetailsModelTest {
         receiveAddress = listOf(
             ReceiveAddressModel(displayType = ReceiveAddressModel.DisplayType.Default, value = DEPOSIT_ADDRESS),
         ),
+        shouldShowCustomBadge = false,
     )
 
     @Suppress("Unused") // need for ParameterizedTest 
