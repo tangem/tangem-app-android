@@ -379,6 +379,7 @@ internal class JointAccountMembersModelTest {
         // Assert
         coVerify(exactly = 0) { issueJointAccountInviteUseCase(accountId = any(), slot = any()) }
         verify(exactly = 0) { uiMessageSender.send(any()) }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
         assertThat(openedSheets).isEmpty()
         assertThat(model.uiState.value.freeSlots.first().action?.isLoading).isFalse()
     }
@@ -510,6 +511,9 @@ internal class JointAccountMembersModelTest {
             )
             verify(exactly = 1) {
                 analyticsEventHandler.send(JointAccountError(source = ErrorSource.Invite, cause = failure))
+            }
+            verify(exactly = 0) {
+                analyticsEventHandler.send(ofType<JointAccountAnalyticsEvent.InviteIssued>())
             }
             assertThat(openedSheets).isEmpty()
             assertThat(model.uiState.value.freeSlots.first().action)
