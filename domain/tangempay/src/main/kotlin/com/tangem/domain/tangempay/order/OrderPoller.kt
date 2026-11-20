@@ -113,8 +113,8 @@ class OrderPoller(
         state: MutableStateFlow<OrderPollingState>,
         terminalState: OrderPollingState,
     ) {
-        activeOrdersRegistry.remove(orderRef)
         refreshAccountStatus(orderRef)
+        activeOrdersRegistry.remove(orderRef)
         state.value = terminalState
         ordersStore.remove(orderRef)
     }
