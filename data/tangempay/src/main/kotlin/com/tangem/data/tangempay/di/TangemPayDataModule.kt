@@ -271,14 +271,6 @@ internal interface TangemPayDataModule {
 
         @Provides
         @Singleton
-        fun provideGetTangemPayCryptoCurrencyStatusUseCase(
-            paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
-        ): GetPaymentAccountCryptoCurrencyStatusUseCase {
-            return GetPaymentAccountCryptoCurrencyStatusUseCase(paymentAccountStatusSupplier)
-        }
-
-        @Provides
-        @Singleton
         fun provideProduceTangemPayInitialDataUseCase(
             repository: OnboardingRepository,
         ): ProduceTangemPayInitialDataUseCase {

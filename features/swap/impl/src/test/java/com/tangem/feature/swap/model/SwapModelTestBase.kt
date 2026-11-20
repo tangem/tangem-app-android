@@ -30,7 +30,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionTopUpMinimumUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
@@ -113,8 +113,7 @@ internal abstract class SwapModelTestBase {
     protected val urlOpener: UrlOpener = mockk(relaxed = true)
     protected val shareManager: ShareManager = mockk(relaxed = true)
     protected val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk(relaxed = true)
-    protected val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase =
-        mockk(relaxed = true)
+    protected val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk(relaxed = true)
     protected val tangemPayWithdrawWithSwapUseCase: TangemPayWithdrawWithSwapUseCase = mockk(relaxed = true)
     protected val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork = mockk(relaxed = true)
     protected val feeSelectorReloadTrigger: FeeSelectorReloadTrigger = mockk(relaxed = true)
@@ -277,7 +276,7 @@ internal abstract class SwapModelTestBase {
         urlOpener = urlOpener,
         shareManager = shareManager,
         getAccountCurrencyStatusUseCase = getAccountCurrencyStatusUseCase,
-        getPaymentAccountCryptoCurrencyStatusUseCase = getPaymentAccountCryptoCurrencyStatusUseCase,
+        paymentAccountStatusSupplier = paymentAccountStatusSupplier,
         tangemPayWithdrawWithSwapUseCase = tangemPayWithdrawWithSwapUseCase,
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         feeSelectorReloadTrigger = feeSelectorReloadTrigger,
