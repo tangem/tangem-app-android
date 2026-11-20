@@ -230,7 +230,7 @@ internal class WalletBackupModel @Inject constructor(
         val repository = cloudBackupRepository.get()
         val walletId = params.userWalletId.stringValue
         // a wallet that remembers its account is not offered another one while that account still works
-        val isAccountKnown = hasRememberedAccount(repository, walletId)
+        val isAccountKnown = repository.hasAccountOf(walletId)
         if (isAccountKnown) {
             val result = loadCloudBackup(interactive = true, isAccountKnown = true)
             if (result.leftOrNull()?.let(::isAccessError) != true) return result
@@ -256,16 +256,13 @@ internal class WalletBackupModel @Inject constructor(
         }
     }
 
-    private suspend fun hasRememberedAccount(repository: CloudBackupRepository, walletId: String): Boolean =
-        hotWalletFeatureToggles.isMultipleHotWalletsEnabled && repository.hasAccountOf(walletId)
-
     private suspend fun findCloudBackup(
         repository: CloudBackupRepository,
         walletId: String,
         interactive: Boolean,
     ): Either<CloudBackupError, CloudBackupInfo?> {
         val wasBackedUp = repository.isBackedUp(walletId)
-        val isLegacyBackup = hotWalletFeatureToggles.isMultipleHotWalletsEnabled && !repository.hasAccountOf(walletId)
+        val isLegacyBackup = !repository.hasAccountOf(walletId)
 
         return repository.findBackups(interactive = interactive)
             .onLeft { error ->
@@ -446,7 +443,7 @@ internal class WalletBackupModel @Inject constructor(
         modelScope.launch {
             val repository = cloudBackupRepository.get()
             // a legacy backup has no account of its own, so the new one must not silently go to the pinned one
-            if (!hasRememberedAccount(repository, params.userWalletId.stringValue)) repository.signOut()
+            if (!repository.hasAccountOf(params.userWalletId.stringValue)) repository.signOut()
             router.push(AppRoute.CreateCloudBackup(params.userWalletId))
         }
     }

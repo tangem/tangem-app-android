@@ -59,7 +59,6 @@ internal class DetailsModelNavigationTest : DetailsModelTestBase() {
         // Arrange
         val wallet = hotWallet(wallet1)
         val meta = metaInfo(wallet1)
-        every { getWalletsUseCase.invokeSync() } returns listOf(wallet)
         every { getSelectedWalletSyncUseCase() } returns wallet.right()
         coEvery { getWalletMetaInfoUseCase(wallet1) } returns meta.right()
 

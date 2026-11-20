@@ -9,7 +9,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.welcome.WelcomeComponent
 import com.tangem.features.welcome.impl.model.WelcomeModel
@@ -22,25 +21,18 @@ import kotlinx.coroutines.launch
 internal class DefaultWelcomeComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted val params: Unit,
-    hotWalletFeatureToggles: HotWalletFeatureToggles,
     addWalletComponentFactory: AddWalletComponent.Factory,
 ) : WelcomeComponent, AppComponentContext by context {
 
     private val model: WelcomeModel = getOrCreateModel()
 
-    private val addWalletComponent: AddWalletComponent? = if (hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
-        addWalletComponentFactory.create(
-            context = child(key = "add_wallet"),
-            params = AddWalletComponent.Params(callbacks = model.addWalletModelCallbacks),
-        )
-    } else {
-        null
-    }
+    private val addWalletComponent: AddWalletComponent = addWalletComponentFactory.create(
+        context = child(key = "add_wallet"),
+        params = AddWalletComponent.Params(callbacks = model.addWalletModelCallbacks),
+    )
 
     init {
-        addWalletComponent?.let { component ->
-            componentScope.launch { model.addWalletSheetRequests.collect { component.open() } }
-        }
+        componentScope.launch { model.addWalletSheetRequests.collect { addWalletComponent.open() } }
     }
 
     @Composable
@@ -52,7 +44,7 @@ internal class DefaultWelcomeComponent @AssistedInject constructor(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
             )
-            addWalletComponent?.Content(modifier = Modifier.fillMaxSize())
+            addWalletComponent.Content(modifier = Modifier.fillMaxSize())
         }
     }
 
