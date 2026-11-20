@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 internal class OrderPollerTest {
 
@@ -336,21 +338,24 @@ internal class OrderPollerTest {
             assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
         }
 
-    @Test
-    fun `GIVEN terminal initial snapshot WHEN startPolling THEN the order is not put in the registry`() = runTest {
+    @ParameterizedTest
+    @EnumSource(TangemPayOrder.Status::class, names = ["COMPLETED", "CANCELED"])
+    fun `GIVEN terminal initial snapshot WHEN startPolling THEN emits it as final without polling and refreshes account status`(
+        status: TangemPayOrder.Status,
+    ) = runTest {
         // Arrange
-        val completed = order(status = TangemPayOrder.Status.COMPLETED)
-        val registryOnFirstRequest = mutableListOf<List<TangemPayOrder>>()
-        coEvery { orderRepository.getOrder(USER_WALLET_ID, ORDER_ID) } answers {
-            registryOnFirstRequest += activeOrdersRegistry.get(USER_WALLET_ID)
-            completed.right()
-        }
+        val terminal = order(status = status)
 
         // Act
-        createPoller().startPolling(ORDER_REF, completed).toList()
+        val states = createPoller().startPolling(ORDER_REF, terminal).toList()
+        runCurrent()
 
         // Assert
-        assertThat(registryOnFirstRequest).containsExactly(emptyList<TangemPayOrder>())
+        assertThat(states).containsExactly(OrderPollingState.Loaded(terminal))
+        assertThat(activeOrdersRegistry.get(USER_WALLET_ID)).isEmpty()
+        coVerify(exactly = 0) { orderRepository.getOrder(any(), any()) }
+        coVerify(exactly = 0) { ordersStore.save(any()) }
+        coVerify(exactly = 1) { paymentAccountStatusFetcher(USER_WALLET_ID) }
     }
 
     private fun TestScope.createPoller() = OrderPoller(

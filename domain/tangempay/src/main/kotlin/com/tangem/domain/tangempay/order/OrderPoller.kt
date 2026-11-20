@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -26,6 +27,10 @@ class OrderPoller(
     private val pollings = mutableMapOf<OrderRef, Polling>()
 
     fun startPolling(orderRef: OrderRef, initialSnapshot: TangemPayOrder?): Flow<OrderPollingState> {
+        if (initialSnapshot != null && initialSnapshot.status.isTerminal) {
+            appCoroutineScope.launch { refreshAccountStatus(orderRef) }
+            return flowOf(OrderPollingState.Loaded(initialSnapshot))
+        }
         return getOrStartPolling(orderRef = orderRef, initialSnapshot = initialSnapshot).state.transformWhile { state ->
             emit(state)
             !state.isTerminal
