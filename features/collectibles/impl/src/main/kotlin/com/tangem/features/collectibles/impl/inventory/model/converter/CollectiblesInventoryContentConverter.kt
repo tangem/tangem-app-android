@@ -24,23 +24,21 @@ internal class CollectiblesInventoryContentConverter(
     private val onReloadClick: () -> Unit,
 ) {
 
-    fun convert(tab: CollectiblesInventoryTab, items: InventoryItems, isReloading: Boolean, now: Instant): ContentUM {
-        return items?.fold(
-            ifLeft = {
-                ContentUM.Error(
-                    message = resourceReference(R.string.collectibles_inventory_load_error),
-                    isReloading = isReloading,
-                    onReloadClick = onReloadClick,
-                )
-            },
-            ifRight = { loadedItems ->
-                if (loadedItems.isEmpty()) {
-                    ContentUM.Empty(message = convertEmptyMessage(tab))
-                } else {
-                    ContentUM.Items(items = convertItems(tab = tab, items = loadedItems, now = now))
-                }
-            },
-        ) ?: ContentUM.Loading(info = convertInfo(tab))
+    fun convert(
+        tab: CollectiblesInventoryTab,
+        items: InventoryItems,
+        isLoadFailed: Boolean,
+        isReloading: Boolean,
+        now: Instant,
+    ): ContentUM = when {
+        items == null && isLoadFailed -> ContentUM.Error(
+            message = resourceReference(R.string.collectibles_inventory_load_error),
+            isReloading = isReloading,
+            onReloadClick = onReloadClick,
+        )
+        items == null -> ContentUM.Loading(info = convertInfo(tab))
+        items.isEmpty() -> ContentUM.Empty(message = convertEmptyMessage(tab))
+        else -> ContentUM.Items(items = convertItems(tab = tab, items = items, now = now))
     }
 
     fun convertSearch(items: List<CollectibleInventoryItem>, now: Instant): ContentUM {

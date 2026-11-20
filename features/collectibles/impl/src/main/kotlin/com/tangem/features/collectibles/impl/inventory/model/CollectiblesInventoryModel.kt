@@ -23,7 +23,7 @@ import com.tangem.features.collectibles.impl.inventory.model.converter.Inventory
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import com.tangem.utils.coroutines.combine7
+import com.tangem.utils.coroutines.combine8
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -68,25 +68,28 @@ internal class CollectiblesInventoryModel @Inject constructor(
     private val selectedTab = MutableStateFlow(CollectiblesInventoryTab.Buyback)
     private val refreshTrigger = MutableStateFlow<CollectiblesInventoryRefreshTrigger?>(null)
     private val search = MutableStateFlow(CollectiblesInventorySearch(query = "", isActive = false))
+    private val isLoadFailed = MutableStateFlow(false)
     private val buybackItems = observeInventory(CollectibleInventoryListType.WITH_BUYBACK)
     private val collectionItems = observeInventory(CollectibleInventoryListType.WITHOUT_BUYBACK)
     private var refreshJob: Job? = null
 
-    val uiState: StateFlow<CollectiblesInventoryUM> = combine7(
+    val uiState: StateFlow<CollectiblesInventoryUM> = combine8(
         flow1 = selectedTab,
         flow2 = buybackItems,
         flow3 = collectionItems,
-        flow4 = refreshTrigger,
-        flow5 = search,
-        flow6 = observeSearchItems(),
-        flow7 = clock.ticks(),
-    ) { tab, buybackItems, collectionItems, refreshTrigger, search, searchItems, now ->
+        flow4 = isLoadFailed,
+        flow5 = refreshTrigger,
+        flow6 = search,
+        flow7 = observeSearchItems(),
+        flow8 = clock.ticks(),
+    ) { tab, buybackItems, collectionItems, isLoadFailed, refreshTrigger, search, searchItems, now ->
         converter.convert(
             selectedTab = tab,
             itemsByTab = mapOf(
                 CollectiblesInventoryTab.Buyback to buybackItems,
                 CollectiblesInventoryTab.Collection to collectionItems,
             ),
+            isLoadFailed = isLoadFailed,
             refreshTrigger = refreshTrigger,
             search = search,
             searchItems = searchItems,
@@ -98,6 +101,7 @@ internal class CollectiblesInventoryModel @Inject constructor(
         initialValue = converter.convert(
             selectedTab = selectedTab.value,
             itemsByTab = emptyMap(),
+            isLoadFailed = false,
             refreshTrigger = null,
             search = search.value,
             searchItems = emptyList(),
@@ -129,8 +133,8 @@ internal class CollectiblesInventoryModel @Inject constructor(
 
     /** Keeps the last loaded items while nobody collects, so a returning screen shows them instead of loading. */
     private fun observeInventory(type: CollectibleInventoryListType): StateFlow<InventoryItems> {
-        val items: Flow<InventoryItems> = observeInventoryUseCase(params.userWalletId, type)
-        return items.stateIn(scope = modelScope, started = SharingStarted.WhileSubscribed(), initialValue = null)
+        return observeInventoryUseCase(params.userWalletId, type)
+            .stateIn(scope = modelScope, started = SharingStarted.WhileSubscribed(), initialValue = null)
     }
 
     private fun onReloadClick() {
@@ -151,15 +155,23 @@ internal class CollectiblesInventoryModel @Inject constructor(
     }
 
     private suspend fun refreshInventory() {
-        refreshInventoryUseCase(params.userWalletId).onLeft { error ->
-            TangemLogger.e("Unable to refresh the collectibles inventory", error.cause)
-            // The error screen already reports it; over cards or an empty tab the failure needs a snackbar
-            val content = uiState.first { it.content !is CollectiblesInventoryUM.ContentUM.Loading }.content
-            if (content !is CollectiblesInventoryUM.ContentUM.Error) {
-                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+        refreshInventoryUseCase(params.userWalletId)
+            .onRight { isLoadFailed.value = false }
+            .onLeft { error ->
+                TangemLogger.e("Unable to refresh the collectibles inventory", error.cause)
+                // Stored cards stay on screen, so only a snackbar tells that they were not refreshed
+                if (hasStoredInventory()) {
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
+                } else {
+                    isLoadFailed.value = true
+                }
             }
-        }
     }
+
+    private suspend fun hasStoredInventory(): Boolean =
+        observeInventoryUseCase(params.userWalletId, CollectibleInventoryListType.WITH_BUYBACK).first() != null
 
     private fun onTabClick(tab: CollectiblesInventoryTab) {
         selectedTab.value = tab
