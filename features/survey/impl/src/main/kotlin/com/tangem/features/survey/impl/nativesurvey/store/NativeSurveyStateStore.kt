@@ -40,11 +40,14 @@ internal class NativeSurveyStateStore @Inject constructor(dataStoreFactory: AppD
         }.onFailure { error -> TangemLogger.e("Native survey: failed to save the answer", error) }
     }
 
-    suspend fun sheetRefusal(surveyId: Long): SheetRefusalRecord? {
-        return runSuspendCatching { dataStore.data.first().sheetRefusals[surveyId.toString()] }
+    /** One read for both: an answer clears the refusal in the same update, so two reads could miss them both. */
+    suspend fun sheetRecords(surveyId: Long): SheetRecords {
+        val key = surveyId.toString()
+        return runSuspendCatching { dataStore.data.first() }
+            .map { state -> SheetRecords(answer = state.device[key], refusal = state.sheetRefusals[key]) }
             .getOrElse { error ->
                 TangemLogger.e("Native survey: failed to read the sheet refusals", error)
-                null
+                SheetRecords(answer = null, refusal = null)
             }
     }
 
@@ -71,6 +74,8 @@ internal data class NativeSurveyState(
     val device: Map<String, SurveyDeviceRecord> = emptyMap(),
     val sheetRefusals: Map<String, SheetRefusalRecord> = emptyMap(),
 )
+
+internal data class SheetRecords(val answer: SurveyDeviceRecord?, val refusal: SheetRefusalRecord?)
 
 /** A null [repeatAfterDays] is left out of the file under some DataStore JSON settings, hence the default. */
 @Serializable

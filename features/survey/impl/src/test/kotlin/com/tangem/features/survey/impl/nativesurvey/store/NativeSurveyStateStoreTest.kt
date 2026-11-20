@@ -64,14 +64,14 @@ internal class NativeSurveyStateStoreTest {
             startNextLaunch()
 
             // Act
-            val actual = stateStore().sheetRefusal(SURVEY_ID)
+            val actual = stateStore().sheetRecords(SURVEY_ID)
 
             // Assert
-            assertThat(actual).isEqualTo(refusal)
+            assertThat(actual).isEqualTo(SheetRecords(answer = null, refusal = refusal))
         }
 
         @Test
-        fun `GIVEN a sheet refusal WHEN the survey is answered THEN the refusal is cleared`() = runTest {
+        fun `GIVEN a sheet refusal WHEN the survey is answered THEN the answer replaces the refusal`() = runTest {
             // Arrange
             val store = stateStore()
             store.updateSheetRefusal(SURVEY_ID) { SheetRefusalRecord(ANSWERED_AT, closedForDays = 30, refusalsInRow = 1) }
@@ -80,7 +80,8 @@ internal class NativeSurveyStateStoreTest {
             store.markAnswered(surveyId = SURVEY_ID, answeredAtMillis = ANSWERED_AT, repeatAfterDays = 180)
 
             // Assert
-            assertThat(store.sheetRefusal(SURVEY_ID)).isNull()
+            val expected = SheetRecords(answer = SurveyDeviceRecord(ANSWERED_AT, repeatAfterDays = 180), refusal = null)
+            assertThat(store.sheetRecords(SURVEY_ID)).isEqualTo(expected)
         }
 
         @Test
