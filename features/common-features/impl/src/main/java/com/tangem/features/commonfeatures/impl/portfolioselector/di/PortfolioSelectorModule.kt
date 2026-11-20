@@ -7,16 +7,16 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
-import com.tangem.features.commonfeatures.api.portfolioselector.WalletPickerComponent
-import com.tangem.features.commonfeatures.api.portfolioselector.WalletPickerRequester
+import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
+import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
 import com.tangem.features.commonfeatures.impl.portfolioselector.DefaultAccountWalletPicker
 import com.tangem.features.commonfeatures.impl.portfolioselector.DefaultPortfolioSelectorComponent
 import com.tangem.features.commonfeatures.impl.portfolioselector.DefaultPortfolioSelectorController
 import com.tangem.features.commonfeatures.impl.portfolioselector.PortfolioSelectorModel
 import com.tangem.features.commonfeatures.impl.portfolioselector.fetcher.DefaultPortfolioFetcher
 import com.tangem.features.commonfeatures.impl.portfolioselector.fetcher.DefaultPortfolioSelectorBridge
-import com.tangem.features.commonfeatures.impl.portfolioselector.walletpicker.DefaultWalletPickerComponent
-import com.tangem.features.commonfeatures.impl.portfolioselector.walletpicker.WalletPickerRequesterProxy
+import com.tangem.features.commonfeatures.impl.portfolioselector.global.DefaultGlobalPortfolioSelectorComponent
+import com.tangem.features.commonfeatures.impl.portfolioselector.global.PortfolioSelectorRequesterProxy
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -58,8 +58,10 @@ internal interface PortfolioSelectorSingletonModule {
     ): PortfolioSelectorComponent.Factory
 
     @Binds
-    fun bindWalletPickerComponentFactory(impl: DefaultWalletPickerComponent.Factory): WalletPickerComponent.Factory
+    fun bindGlobalPortfolioSelectorComponentFactory(
+        impl: DefaultGlobalPortfolioSelectorComponent.Factory,
+    ): GlobalPortfolioSelectorComponent.Factory
 
     @Binds
-    fun bindWalletPickerRequester(impl: WalletPickerRequesterProxy): WalletPickerRequester
+    fun bindPortfolioSelectorRequester(impl: PortfolioSelectorRequesterProxy): PortfolioSelectorRequester
 }
