@@ -21,7 +21,7 @@ import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -282,10 +282,10 @@ internal class AmplitudeABTestsManagerTest {
     @Test
     fun `GIVEN variants fetched for the user WHEN another user is set THEN they are no longer the user's`() = runTest {
         // Arrange
-        val manager = createManager(scope = TestAppCoroutineScope(this))
+        val manager = createManager(scope = TestAppCoroutineScope(backgroundScope.coroutineContext))
         manager.init()
         manager.setWalletUser()
-        advanceUntilIdle()
+        runCurrent()
 
         // Act
         manager.setWalletUser(userId = OTHER_USER_ID)
@@ -312,6 +312,26 @@ internal class AmplitudeABTestsManagerTest {
 
         // Assert
         assertThat(manager.hasFetchedVariants(USER_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN the user switched away and back while its fetch is in flight WHEN it completes THEN it is the user's`() {
+        // Arrange
+        val manager = createManager()
+        manager.init()
+        every { client.fetch(walletUser) } answers {
+            manager.setWalletUser(userId = OTHER_USER_ID)
+            manager.setWalletUser()
+            fetchFuture
+        }
+
+        // Act
+        manager.setWalletUser()
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isTrue()
+        verify(exactly = 1) { client.fetch(walletUser) }
+        verify(exactly = 0) { client.fetch(experimentUser(OTHER_USER_ID)) }
     }
 
     @Test
@@ -350,13 +370,13 @@ internal class AmplitudeABTestsManagerTest {
     fun `GIVEN a fetch queued behind the launch fetch WHEN another user is set THEN only the latest user is fetched`() =
         runTest {
             // Arrange
-            val manager = createManager(scope = TestAppCoroutineScope(this))
+            val manager = createManager(scope = TestAppCoroutineScope(backgroundScope.coroutineContext))
             manager.init()
             manager.setWalletUser()
 
             // Act
             manager.setWalletUser(userId = OTHER_USER_ID)
-            advanceUntilIdle()
+            runCurrent()
 
             // Assert
             verify(exactly = 0) { client.fetch(walletUser) }
