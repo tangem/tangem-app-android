@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
@@ -14,6 +16,7 @@ import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.message.modal.MessageModalContent
 import com.tangem.core.ui.message.modal.messageModalUM
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
@@ -37,7 +40,15 @@ internal fun NativeSurveyInviteSheet(state: NativeSurveyInviteUM) {
         onBack = state.onBack,
         scrollableContent = false,
         title = { content ->
-            TangemModal.TopNavigation(endButton = { TangemButton.Close(onClick = content.onCloseClick) })
+            TangemModal.TopNavigation(
+                endButton = {
+                    val closeLabel = stringResourceSafe(R.string.common_close)
+                    TangemButton.Close(
+                        modifier = Modifier.semantics { contentDescription = closeLabel },
+                        onClick = content.onCloseClick,
+                    )
+                },
+            )
         },
         content = { content ->
             Content(state = content, modifier = Modifier.weight(weight = 1f, fill = false))
