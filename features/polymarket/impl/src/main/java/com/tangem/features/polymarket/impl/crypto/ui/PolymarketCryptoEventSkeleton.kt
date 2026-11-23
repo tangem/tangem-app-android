@@ -29,7 +29,7 @@ private val LoadingTabs = List(size = 4) { index -> TangemTabItemUM.Loading(id =
 @Composable
 internal fun PolymarketCryptoEventSkeleton(modifier: Modifier = Modifier) {
     ProvideTangemShimmer {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CryptoSectionGap)) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -55,7 +55,7 @@ internal fun PolymarketCryptoEventSkeleton(modifier: Modifier = Modifier) {
                 radius = 12.dp,
             )
             TangemTabNavigation(
-                modifier = Modifier.padding(top = TabsTopGap),
+                modifier = Modifier.padding(top = 12.dp),
                 tabs = LoadingTabs,
                 contentPadding = PaddingValues(horizontal = 16.dp),
             )

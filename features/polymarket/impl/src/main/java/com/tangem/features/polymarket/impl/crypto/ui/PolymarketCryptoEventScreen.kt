@@ -27,9 +27,6 @@ import com.tangem.features.polymarket.impl.details.ui.summarySection
 /** How far behind the clock the chart draws; the price shown above it has to lag by the same amount. */
 internal const val CRYPTO_CHART_RENDER_DELAY_MILLIS = 2_500L
 
-internal val CryptoSectionGap = 16.dp
-internal val TabsTopGap = 12.dp
-
 private const val CHART_VISIBLE_MILLIS = 120_000L
 private const val ENDED_TABS_ALPHA = 0.4f
 
@@ -113,7 +110,7 @@ private fun ContentState(
             top = contentPadding.calculateTopPadding(),
             bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(CryptoSectionGap),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = EVENT_DETAILS_HEADER_KEY) { PolymarketCryptoEventHeader(state = state) }
         item(key = "prices") {
@@ -132,7 +129,7 @@ private fun ContentState(
             item(key = "tabs") {
                 TangemTabNavigation(
                     modifier = Modifier
-                        .padding(top = TabsTopGap)
+                        .padding(top = 12.dp)
                         .alpha(if (state.isEnded) ENDED_TABS_ALPHA else 1f),
                     tabs = state.tabs,
                     contentPadding = PaddingValues(horizontal = 16.dp),
