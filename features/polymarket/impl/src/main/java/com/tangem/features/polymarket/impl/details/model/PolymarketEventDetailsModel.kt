@@ -80,7 +80,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         scope = modelScope,
         getHistory = getPriceHistoryUseCase,
         currentTimeProvider = currentTimeProvider,
-        isEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        isEnabled = polymarketFeatureToggles.isPolymarketEventChartsEnabled,
     )
     val chartState = chartController.state
 

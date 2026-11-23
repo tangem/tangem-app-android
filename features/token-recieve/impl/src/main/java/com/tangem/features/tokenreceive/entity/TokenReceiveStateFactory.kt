@@ -27,6 +27,7 @@ internal class TokenReceiveStateFactory(
     private val addresses: List<ReceiveAddressModel>,
     private val tokenReceiveNotification: List<TokenReceiveNotification>,
     private val tokenReceiveType: TokenReceiveType,
+    private val shouldShowCustomBadge: Boolean,
 ) {
 
     private val iconStateConverter by lazy(::CryptoCurrencyToIconStateConverter)
@@ -38,7 +39,7 @@ internal class TokenReceiveStateFactory(
                 cryptoCurrency = cryptoCurrency,
             ),
             iconState = when (tokenReceiveType) {
-                is TokenReceiveType.Default -> iconStateConverter.convert(cryptoCurrency)
+                is TokenReceiveType.Default -> getDefaultCurrencyIconState()
                 is TokenReceiveType.Custom -> getCustomCurrencyIconState(tokenReceiveType)
             },
             network = cryptoCurrency.network.name,
@@ -148,6 +149,11 @@ internal class TokenReceiveStateFactory(
                 ),
             )
         }
+    }
+
+    private fun getDefaultCurrencyIconState(): CurrencyIconState {
+        val iconState = iconStateConverter.convert(cryptoCurrency)
+        return iconState.copySealed(showCustomBadge = iconState.shouldShowCustomBadge && shouldShowCustomBadge)
     }
 
     private fun getCustomCurrencyIconState(type: TokenReceiveType.Custom) = CurrencyIconState.TokenIcon(

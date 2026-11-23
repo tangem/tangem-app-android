@@ -72,7 +72,7 @@ internal class MoneyAccountMainBlockConverter(
         val currency = getJavaCurrencyByCode(currencyCode)
         return MoneyAccountMainUM.BalanceUM(
             amount = stringReference(
-                cryptoAmount.format {
+                displayedAmount.format {
                     fiat(
                         fiatCurrencyCode = currency.currencyCode,
                         fiatCurrencySymbol = currency.symbol,

@@ -19,7 +19,7 @@ internal sealed interface CollectiblesConfirmOrderBottomSheetConfig {
 
     /**
      * @property amount the payout and [price] one more spin, both formatted with their token
-     * @property cardTitle the sold card's `year set #serial`, null when the card is unknown
+     * @property cardTitle the sold card's `year #serial card name`, null when the card is unknown
      */
     @Serializable
     data class AutoBuyback(

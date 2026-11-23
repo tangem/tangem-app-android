@@ -4,11 +4,11 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryMockSource
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM.BuybackUM
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM.DetailRowUM
-import com.tangem.utils.StringsSigns.DOT
 import com.tangem.utils.StringsSigns.NUMBER_SIGN
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.time.Duration
@@ -21,8 +21,18 @@ internal object CollectiblesNftDetailsConverter {
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = card.imageUrl,
             backImageUrl = card.backImageUrl,
-            title = "${card.year} $NUMBER_SIGN${card.serialNumber} ${card.cardName}",
-            subtitle = "${card.gradingCompany} ${card.gradeValue} $DOT ${card.price}",
+            title = CollectibleCardNameFormatter.title(
+                year = card.year,
+                serialNumber = card.serialNumber,
+                cardName = card.cardName,
+            ),
+            subtitle = CollectibleCardNameFormatter.subtitle(
+                grade = CollectibleCardNameFormatter.grade(
+                    gradingCompany = card.gradingCompany,
+                    gradeNum = card.gradeValue,
+                ),
+                insuredValue = card.price,
+            ),
             details = persistentListOf(
                 DetailRowUM(
                     label = resourceReference(R.string.collectibles_card_details_grading_company),

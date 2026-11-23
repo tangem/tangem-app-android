@@ -717,9 +717,10 @@ internal class OpenCollectiblePackUseCaseTest {
             imageBackUrl = null,
             rarity = null,
             gradingCompany = null,
+            gradeNum = null,
             gradingId = "123",
             year = null,
-            set = null,
+            cardName = null,
             serialNumber = null,
             insuredValue = null,
         )
