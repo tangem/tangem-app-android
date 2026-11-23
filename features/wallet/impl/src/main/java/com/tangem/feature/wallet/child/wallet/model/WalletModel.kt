@@ -42,8 +42,7 @@ import com.tangem.domain.models.wallet.*
 import com.tangem.domain.notifications.GetIsHuaweiDeviceWithoutGoogleServicesUseCase
 import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.onboarding.repository.OnboardingRepository as WalletOnboardingRepository
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
-import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.pushnotificationpreferences.PreloadWalletPushNotificationPreferencesUseCase
 import com.tangem.domain.qrscanning.models.ClassifiedQrContent
 import com.tangem.domain.qrscanning.models.QrResultSource
@@ -95,8 +94,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val TANGEM_PAY_UPDATE_INTERVAL = 60_000L
-
 @Suppress("LongParameterList", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 @Stable
@@ -133,7 +130,6 @@ internal class WalletModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val yieldSupplyApyUpdateUseCase: YieldSupplyApyUpdateUseCase,
     private val yieldModePromoTrigger: YieldModePromoTrigger,
-    private val tangemPayOnboardingRepository: OnboardingRepository,
     private val walletOnboardingRepository: WalletOnboardingRepository,
     private val getAppThemeModeUseCase: GetAppThemeModeUseCase,
     private val trackingContextProxy: TrackingContextProxy,
@@ -152,7 +148,7 @@ internal class WalletModel @Inject constructor(
     private val allServicesFeatureToggles: AllServicesFeatureToggles,
     private val resolveQrSendTargetsUseCase: ResolveQrSendTargetsUseCase,
     private val deeplinkLauncher: DeeplinkLauncher,
-    private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+    private val fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
     private val uiMessageSender: UiMessageSender,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val syncAddressBooksUseCase: SyncAddressBooksUseCase,
@@ -171,7 +167,6 @@ internal class WalletModel @Inject constructor(
 
     private val walletsUpdateJobHolder = JobHolder()
     private val refreshWalletJobHolder = JobHolder()
-    private val updateTangemPayJobHolder = JobHolder()
 
     private var shouldRefreshWallet = false
     private val expressTxStatusTaskScheduler = SingleTaskScheduler<Unit>()
@@ -562,42 +557,15 @@ internal class WalletModel @Inject constructor(
     }
 
     private fun subscribeTangemPayOnWalletState() {
-        /**
-         * Update state each time a user opens/returns to wallet screen
-         * and every minute while user stays on the main screen
-         */
-
         combine(
             flow = screenLifecycleProvider.isBackgroundState,
-            flow2 = uiState.mapNotNull {
-                it.wallets.getOrNull(it.selectedWalletIndex)?.walletCardState?.id
-            }.distinctUntilChanged(),
+            flow2 = uiState
+                .mapNotNull { it.wallets.getOrNull(it.selectedWalletIndex)?.walletCardState?.id }
+                .distinctUntilChanged(),
             transform = ::Pair,
         ).onEach { (inBackground, userWalletId) ->
-            if (inBackground) {
-                updateTangemPayJobHolder.cancel()
-                return@onEach
-            }
-
-            val savedCustomerInfo =
-                tangemPayOnboardingRepository.getSavedCustomerInfo(userWalletId)
-
-            val isShouldLaunchPeriodicUpdate = savedCustomerInfo?.cardInfo == null &&
-                tangemPayOnboardingRepository.isTangemPayInitialDataProduced(userWalletId)
-
-            if (isShouldLaunchPeriodicUpdate) {
-                updateTangemPayJobHolder.cancel()
-                modelScope.launch {
-                    paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-                    while (isActive) {
-                        delay(TANGEM_PAY_UPDATE_INTERVAL)
-                        paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-                    }
-                }.saveIn(updateTangemPayJobHolder)
-            } else {
-                // Don't refresh customer info periodically if the card was already issued, only update on swipe to refresh
-                paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-            }
+            if (inBackground) return@onEach
+            fetchTangemPayAccountStatusesUseCase(userWalletId)
         }.launchIn(modelScope)
     }
 
