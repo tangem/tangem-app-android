@@ -10,10 +10,10 @@ import java.math.BigDecimal
 data class CollectibleNft(
     val nftAddress: String,
     val type: Type,
-    val title: String,
     val name: String?,
     val description: String?,
     val cardName: String?,
+    val serialNumber: String?,
     val year: String?,
     val set: String?,
     val grade: Grade?,
