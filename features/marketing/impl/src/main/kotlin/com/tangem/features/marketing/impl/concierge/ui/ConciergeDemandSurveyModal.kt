@@ -1,6 +1,7 @@
 package com.tangem.features.marketing.impl.concierge.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +36,7 @@ import com.tangem.core.ui.ds2.modal.TopNavigation
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItem
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
+import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -149,6 +153,7 @@ private fun Header(modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Modifier = Modifier) {
+    val strokeBrush = selectedChipStrokeBrush()
     Column(modifier = modifier) {
         Column(
             modifier = Modifier.padding(bottom = 6.dp),
@@ -195,11 +200,25 @@ private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Mod
                         isSelected = option.isSelected,
                         onClick = option.onClick,
                     ),
+                    modifier = Modifier.conditional(option.isSelected) {
+                        border(width = 1.dp, brush = strokeBrush, shape = CircleShape)
+                    },
                     variant = TangemTabItem.Variant.Transparent,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun selectedChipStrokeBrush(): Brush {
+    val materialBorder = TangemTheme.colors3.material.border
+    return Brush.linearGradient(
+        0f to materialBorder.start,
+        STROKE_MID_START_STOP to materialBorder.mid,
+        STROKE_MID_END_STOP to materialBorder.mid,
+        1f to materialBorder.end,
+    )
 }
 
 @Composable
@@ -228,6 +247,9 @@ internal fun ConciergeDemandSurveySuccessContent(onDoneClick: () -> Unit, modifi
         }
     }
 }
+
+private const val STROKE_MID_START_STOP = 0.4f
+private const val STROKE_MID_END_STOP = 0.6f
 
 // region Preview
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
