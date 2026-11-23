@@ -7,6 +7,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultErrorCodeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultErrorResponse
 import com.tangem.utils.converter.Converter
 import kotlinx.datetime.Instant
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -15,10 +16,15 @@ internal class EarnVaultErrorConverter @Inject constructor(
     @NetworkJson private val json: Json,
 ) : Converter<ApiResponseError, EarnVaultError> {
 
-    override fun convert(value: ApiResponseError): EarnVaultError {
-        if (value !is ApiResponseError.HttpException) return EarnVaultError.Network(value)
+    override fun convert(value: ApiResponseError): EarnVaultError = when {
+        value is ApiResponseError.HttpException -> value.toVaultError()
+        value is ApiResponseError.UnknownException && value.cause is SerializationException ->
+            EarnVaultError.Parsing(value.cause)
+        else -> EarnVaultError.Network(value)
+    }
 
-        val body = value.errorBody
+    private fun ApiResponseError.HttpException.toVaultError(): EarnVaultError {
+        val body = errorBody
             ?.let { runCatching { json.decodeFromString<EarnVaultErrorResponse>(it) }.getOrNull() }
             ?: EarnVaultErrorResponse()
 
@@ -35,7 +41,7 @@ internal class EarnVaultErrorConverter @Inject constructor(
             )
             EarnVaultErrorCodeDto.GENERIC,
             EarnVaultErrorCodeDto.UNKNOWN,
-            -> EarnVaultError.Unknown(httpCode = value.code.numericCode, message = body.message)
+            -> EarnVaultError.Unknown(httpCode = code.numericCode, message = body.message)
         }
     }
 }

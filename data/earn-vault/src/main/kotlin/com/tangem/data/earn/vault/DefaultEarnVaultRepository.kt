@@ -85,7 +85,7 @@ internal class DefaultEarnVaultRepository @Inject constructor(
         val key = positionsKey(networkId, address)
         // One read per address at a time: a cached answer started first must not overwrite a refreshed one
         positionsLocks.getOrPut(key, ::Mutex).withLock {
-            if (!refresh && key.isReadWithinBackendCache()) return@withLock Unit.right()
+            if (!refresh && key.isReadRecently()) return@withLock Unit.right()
 
             either {
                 val knownMarkets = markets.getSyncOrNull() ?: run {
@@ -117,20 +117,27 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     }
 
     private suspend fun readMarkets(): Either<EarnVaultError, Unit> = either {
-        val converted = bodyOf(api.getMarkets()).items
-            .filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
+        val evmMarkets = bodyOf(api.getMarkets()).items.filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
+        val converted = evmMarkets
             .mapNotNull { dto ->
                 runCatching { marketConverter.convert(dto) }
                     .onFailure { TangemLogger.e("Earn vault market ${dto.vaultId} is malformed and skipped", it) }
                     .getOrNull()
             }
+        // An empty list means "no markets", so a list nothing could be read from must not replace the previous one
+        if (evmMarkets.isNotEmpty() && converted.isEmpty()) {
+            raise(EarnVaultError.Parsing(IllegalStateException("No Earn vault market could be read")))
+        }
         markets.store(converted)
     }
 
-    /** Within the backend's own position cache a request without refresh would return the stored answer again */
-    private fun PositionsKey.isReadWithinBackendCache(): Boolean {
+    /**
+     * Absorbs repeated requests when several readers restart at once. Kept well below the backend's 5-minute cache: its
+     * answer may already be minutes old, and a longer local window would add to that age
+     */
+    private fun PositionsKey.isReadRecently(): Boolean {
         val readAt = positions.get().value[this]?.readAt ?: return false
-        return currentTimeProvider.nowMillis() - readAt < BACKEND_POSITIONS_CACHE_MILLIS
+        return currentTimeProvider.nowMillis() - readAt < POSITIONS_REUSE_MILLIS
     }
 
     private fun <T : Any> Raise<EarnVaultError>.bodyOf(response: ApiResponse<T>): T =
@@ -150,6 +157,6 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private data class StoredPositions(val positions: EarnVaultPositions, val readAt: Long)
 
     private companion object {
-        const val BACKEND_POSITIONS_CACHE_MILLIS = 5 * 60 * 1000L
+        const val POSITIONS_REUSE_MILLIS = 60 * 1000L
     }
 }
