@@ -36,6 +36,8 @@ dependencies {
     /** Project - Domain */
     implementation(projects.domain.collectibles)
     implementation(projects.domain.common)
+    implementation(projects.domain.feedback)
+    implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.collectibles.models)
     implementation(projects.domain.appCurrency)

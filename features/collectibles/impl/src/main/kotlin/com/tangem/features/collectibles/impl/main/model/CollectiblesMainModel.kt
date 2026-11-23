@@ -39,6 +39,7 @@ import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMe
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMenuConverter
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesRelinkConverter
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
+import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.models.CollectiblePendingPack
 import com.tangem.domain.collectibles.usecase.DismissCollectiblePendingPackUseCase
@@ -78,6 +79,7 @@ internal class CollectiblesMainModel @Inject constructor(
     private val getCollectiblePendingPacksUseCase: GetCollectiblePendingPacksUseCase,
     private val dismissCollectiblePendingPackUseCase: DismissCollectiblePendingPackUseCase,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
+    private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -98,7 +100,7 @@ internal class CollectiblesMainModel @Inject constructor(
         onOpenPackClick = { pack ->
             reopenPack(txId = pack.txId, machineId = pack.machineId, isTurboEnabled = pack.isTurboModeEnabled)
         },
-        onGetAssistanceClick = ::onGetAssistanceClick,
+        onGetAssistanceClick = { txId -> openSupportChat(failedTxId = txId) },
         onCloseClick = ::onPendingPackCloseClick,
     )
 
@@ -362,9 +364,16 @@ internal class CollectiblesMainModel @Inject constructor(
         // TODO([REDACTED_TASK_KEY]): the deliveries screen is not built yet.
     }
 
-    @Suppress("EmptyFunctionBlock")
     private fun onGetAssistanceClick() {
-        // TODO([REDACTED_TASK_KEY]): support entry point is not wired yet.
+        onMenuDismiss()
+        openSupportChat(failedTxId = null)
+    }
+
+    private fun openSupportChat(failedTxId: String?) {
+        modelScope.launch {
+            supportChatRouteFactory.create(userWalletId = params.userWalletId, failedTxId = failedTxId)
+                ?.let { route -> router.push(route) }
+        }
     }
 
     private fun isRelinkLoading(): Boolean {
