@@ -1,0 +1,155 @@
+package com.tangem.data.earn.vault
+
+import arrow.core.Either
+import arrow.core.raise.Raise
+import arrow.core.raise.either
+import arrow.core.right
+import com.tangem.core.local.datastore.RuntimeStateStore
+import com.tangem.core.remote.response.ApiResponse
+import com.tangem.data.earn.vault.converter.EarnVaultApyHistoryConverter
+import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
+import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
+import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
+import com.tangem.datasource.api.common.response.fold
+import com.tangem.domain.earn.vault.EarnVaultRepository
+import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
+import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultError
+import com.tangem.domain.earn.vault.models.EarnVaultMarket
+import com.tangem.domain.earn.vault.models.EarnVaultMarketId
+import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.grow.datasource.earnvault.EarnVaultApi
+import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
+import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.logging.TangemLogger
+import com.tangem.utils.time.CurrentTimeProvider
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Keeps markets and positions in memory only: the backend caches them itself and a cold start reads them anew */
+@Suppress("LongParameterList")
+@Singleton
+internal class DefaultEarnVaultRepository @Inject constructor(
+    private val api: EarnVaultApi,
+    private val marketConverter: EarnVaultMarketConverter,
+    private val positionsConverter: EarnVaultPositionsConverter,
+    private val apyHistoryConverter: EarnVaultApyHistoryConverter,
+    private val errorConverter: EarnVaultErrorConverter,
+    private val dispatchers: CoroutineDispatcherProvider,
+    private val currentTimeProvider: CurrentTimeProvider,
+) : EarnVaultRepository {
+
+    private val markets = RuntimeStateStore<List<EarnVaultMarket>?>(defaultValue = null)
+    private val positions = RuntimeStateStore<Map<PositionsKey, StoredPositions>>(defaultValue = emptyMap())
+    private val positionsLocks = ConcurrentHashMap<PositionsKey, Mutex>()
+
+    private val marketsMutex = Mutex()
+
+    @Volatile
+    private var marketsReads = 0
+    private var lastMarketsRead: Either<EarnVaultError, Unit> = Unit.right()
+
+    override fun marketsFlow(): Flow<List<EarnVaultMarket>?> = markets.get()
+
+    /** Every wallet asks for the same list on a cold start: a caller that waited for a read takes its result */
+    override suspend fun updateMarkets(): Either<EarnVaultError, Unit> = withContext(dispatchers.io) {
+        val readsBefore = marketsReads
+        marketsMutex.withLock {
+            if (marketsReads != readsBefore) return@withLock lastMarketsRead
+
+            readMarkets().also { result ->
+                lastMarketsRead = result
+                marketsReads++
+            }
+        }
+    }
+
+    override fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?> {
+        val key = positionsKey(networkId, address)
+        return positions.get().map { stored -> stored[key]?.positions }.distinctUntilChanged()
+    }
+
+    override suspend fun updatePositions(
+        networkId: String,
+        address: String,
+        refresh: Boolean,
+    ): Either<EarnVaultError, Unit> = withContext(dispatchers.io) {
+        val key = positionsKey(networkId, address)
+        // One read per address at a time: a cached answer started first must not overwrite a refreshed one
+        positionsLocks.getOrPut(key, ::Mutex).withLock {
+            if (!refresh && key.isReadWithinBackendCache()) return@withLock Unit.right()
+
+            either {
+                val knownMarkets = markets.getSyncOrNull() ?: run {
+                    updateMarkets().bind()
+                    markets.getSyncOrNull().orEmpty()
+                }
+                val response = bodyOf(api.getPositions(address = address, network = networkId, refresh = refresh))
+                val converted = positionsConverter.convert(EarnVaultPositionsConverter.Input(response, knownMarkets))
+                val stored = StoredPositions(positions = converted, readAt = currentTimeProvider.nowMillis())
+                positions.update { all -> all + (key to stored) }
+            }
+        }
+    }
+
+    override suspend fun getApyHistory(
+        marketId: EarnVaultMarketId,
+        period: EarnVaultApyPeriod,
+    ): Either<EarnVaultError, EarnVaultApyHistory> = withContext(dispatchers.io) {
+        either {
+            val response = bodyOf(
+                api.getApyHistory(vaultId = marketId.vaultId, network = marketId.networkId, period = period.toDto()),
+            )
+            try {
+                apyHistoryConverter.convert(response)
+            } catch (e: IllegalArgumentException) {
+                raise(EarnVaultError.Parsing(e))
+            }
+        }
+    }
+
+    private suspend fun readMarkets(): Either<EarnVaultError, Unit> = either {
+        val converted = bodyOf(api.getMarkets()).items
+            .filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }
+            .mapNotNull { dto ->
+                runCatching { marketConverter.convert(dto) }
+                    .onFailure { TangemLogger.e("Earn vault market ${dto.vaultId} is malformed and skipped", it) }
+                    .getOrNull()
+            }
+        markets.store(converted)
+    }
+
+    /** Within the backend's own position cache a request without refresh would return the stored answer again */
+    private fun PositionsKey.isReadWithinBackendCache(): Boolean {
+        val readAt = positions.get().value[this]?.readAt ?: return false
+        return currentTimeProvider.nowMillis() - readAt < BACKEND_POSITIONS_CACHE_MILLIS
+    }
+
+    private fun <T : Any> Raise<EarnVaultError>.bodyOf(response: ApiResponse<T>): T =
+        response.fold(onSuccess = { it }, onError = { raise(errorConverter.convert(it)) })
+
+    private fun EarnVaultApyPeriod.toDto(): EarnVaultApyPeriodDto = when (this) {
+        EarnVaultApyPeriod.ONE_MONTH -> EarnVaultApyPeriodDto.ONE_MONTH
+        EarnVaultApyPeriod.THREE_MONTHS -> EarnVaultApyPeriodDto.THREE_MONTHS
+        EarnVaultApyPeriod.SIX_MONTHS -> EarnVaultApyPeriodDto.SIX_MONTHS
+    }
+
+    /** EVM addresses come checksummed from one source and lowercased from another */
+    private fun positionsKey(networkId: String, address: String) = PositionsKey(networkId, address.lowercase())
+
+    private data class PositionsKey(val networkId: String, val address: String)
+
+    private data class StoredPositions(val positions: EarnVaultPositions, val readAt: Long)
+
+    private companion object {
+        const val BACKEND_POSITIONS_CACHE_MILLIS = 5 * 60 * 1000L
+    }
+}
