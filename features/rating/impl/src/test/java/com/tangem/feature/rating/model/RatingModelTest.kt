@@ -322,6 +322,32 @@ internal class RatingModelTest {
     }
 
     @Nested
+    inner class FlagOff {
+
+        @Test
+        fun `GIVEN flag off WHEN model created THEN rating is loaded from the service exactly once`() = runTest {
+            // Act
+            buildModel()
+
+            // Assert
+            coVerify(exactly = 1) { swapFeedbackUseCase.ensureLoaded(TX_EXTERNAL_ID) }
+        }
+
+        @Test
+        fun `GIVEN flag off and Unrated WHEN rate experience clicked THEN sheet stays closed`() = runTest {
+            // Arrange
+            val model = buildModel()
+
+            // Act
+            model.state.value.onRateExperienceClick()
+
+            // Assert
+            assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
+            assertThat(model.ratingState).isEqualTo(RatingUM.RatingState.Unrated(selectedRating = null))
+        }
+    }
+
+    @Nested
     inner class RateExperienceButton {
 
         @BeforeEach
