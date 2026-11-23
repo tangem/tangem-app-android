@@ -180,9 +180,10 @@ private fun NftTitle(state: CollectiblesNftDetailsUM.Content) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (state.buyback != null) {
+        val timeLeft = state.buyback?.timeLeft
+        if (timeLeft != null) {
             TangemBadge(
-                text = state.buyback.timeLeft,
+                text = timeLeft,
                 status = TangemBadge.Status.Warning,
                 size = TangemBadge.Size.X6,
                 iconStart = TangemIconUM.Icon(Icons.ic_clock_16),

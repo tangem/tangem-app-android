@@ -114,12 +114,15 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
                 context = childContext,
                 params = CollectiblesPackOpenFailedComponent.Params(userWalletId = params.userWalletId),
             )
-            CollectiblesRoute.Inventory -> inventoryComponentFactory.create(context = childContext)
+            CollectiblesRoute.Inventory -> inventoryComponentFactory.create(
+                context = childContext,
+                params = CollectiblesInventoryComponent.Params(userWalletId = params.userWalletId),
+            )
             is CollectiblesRoute.NftDetails -> nftDetailsComponentFactory.create(
                 context = childContext,
                 params = CollectiblesNftDetailsComponent.Params(
                     userWalletId = params.userWalletId,
-                    id = route.id,
+                    nftAddress = route.nftAddress,
                     ownership = route.ownership,
                 ),
             )
