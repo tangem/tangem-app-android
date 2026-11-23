@@ -32,7 +32,7 @@ internal class ChooseExchangeModel @Inject constructor(
                     stringReference(exchange.exchangeName)
                 },
                 icon = exchange.icon(),
-                onClick = { params.onExchangeClick(exchange) },
+                onClick = { params.callback.onExchangeClick(exchange) },
             )
         }.toImmutableList(),
     )

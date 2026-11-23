@@ -2,6 +2,7 @@ package com.tangem.features.tokenreceive.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -110,6 +111,10 @@ internal class TokenReceiveModel @Inject constructor(
             ),
         )
         receiveHelperNavigation.activate(address)
+    }
+
+    override fun onReceiveHelperDismiss() {
+        receiveHelperNavigation.dismiss()
     }
 
     override fun onWarningAcknowledged() {
