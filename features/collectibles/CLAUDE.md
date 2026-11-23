@@ -38,8 +38,9 @@ features/collectibles/
     packopening/    — Buy + open one pack: confirm order, pack throw, reveal video, reward card
     packopenfailed/ — "Failed to open pack": the terminal status screen that replaces the confirm order
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
-    nftdetails/     — One inventory card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
-                      Read from the inventory cache by NFT address; physical delivery is not built
+    nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
+                      Read by NFT address from the inventory cache (Owned), else from the prize pool cache or the
+                      backend's metadata; physical delivery is not built
 ```
 
 `packopening/` in detail:
@@ -123,8 +124,8 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
         "Keep card" / a completed "Sell back" → router.pop() to MachineDetails
         OpenPackStep.Failed.OpenFailed(txId) → router.replaceCurrent(PackOpenFailed(txId))
   ├─ CollectiblesRoute.Inventory → CollectiblesInventoryComponent → CollectiblesInventoryModel (modal, close → router.pop())
-  │     card tap → router.push(NftDetails(nftAddress))
-  ├─ CollectiblesRoute.NftDetails(nftAddress) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
+  │     card tap → router.push(NftDetails(nftAddress, Owned))
+  ├─ CollectiblesRoute.NftDetails(nftAddress, ownership) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
   └─ CollectiblesRoute.PackOpenFailed(txId) → CollectiblesPackOpenFailedComponent → CollectiblesPackOpenFailedModel
         terminal: close and system back → router.popTo(Main(id)); "Get assistance" → AppRoute.Usedesk (see Get assistance)
 ```
@@ -450,9 +451,18 @@ so indices keep their meaning. Changing what the header emits means revisiting t
 **`getMachine` is served from memory when it can be.** The catalogue endpoint returns a complete machine per
 list entry, so `DefaultCollectiblesRepository` writes every page into `CollectiblesMachineStore` (an in-memory
 `RuntimeSharedStore` keyed by `externalId`) and `getMachine(skipCache = false)` reads it — a pack opened from
-the catalogue paints without a round trip. The prize pool is deliberately *not* cached across entries: it is
-live inventory that shrinks as packs are opened. Do not reach for `CacheRegistry` here — its time-based expiry
+the catalogue paints without a round trip. Do not reach for `CacheRegistry` here — its time-based expiry
 is globally disabled, so `skipCache = false` would degenerate to fetch-once-per-process.
+
+**A prize opens its details from memory too, but only for the last machine.** Every prize pool page goes into
+`CollectiblesMachineNftStore`; a first page, or a page of another machine, replaces what was there, because the
+pool is live inventory that shrinks with every spin; `getPrizePoolNft` reads it. `GetCollectibleNftDetailsUseCase`
+picks the cache by `CollectibleNftOwnership` — the inventory (with the buyback offer) for `Owned`, that prize pool
+store for `NotOwned` — and falls back to `GET /nft-metadata/{nftAddress}` (`getNftMetadata`, any NFT, no rarity),
+so a card just won or a screen restored after process death still opens; an `Owned` card read that way also asks
+`GET /buyback/available` for its offer and opens without one if that fails. `CollectiblesNftDtoConverter` reads the gacha
+API's card straight into `CollectibleNft`, the inventory's card model, so the prize pool, the metadata and the
+inventory share one type. A card that cannot be loaded either way shows a snackbar and closes the screen.
 
 **The prize pool and the catalogue both page by a body-level cursor.** `CollectibleGachaMachineNftsBatchFetcher`
 mirrors `CollectibleGachaMachinesBatchFetcher`: the response's `nextCursor` feeds the next request, and a page
