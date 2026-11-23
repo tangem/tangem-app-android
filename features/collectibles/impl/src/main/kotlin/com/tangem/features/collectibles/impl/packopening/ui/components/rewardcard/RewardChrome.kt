@@ -12,12 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds.image.TangemIconUM
@@ -26,7 +22,6 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
@@ -77,8 +72,9 @@ internal fun RewardTitle(um: RewardCardUM, progress: Float, modifier: Modifier =
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = titleText(um),
+                    text = um.title,
                     style = TangemTheme.typography3.heading.medium,
+                    color = TangemTheme.colors3.text.primary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -89,7 +85,7 @@ internal fun RewardTitle(um: RewardCardUM, progress: Float, modifier: Modifier =
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = stringResourceSafe(R.string.collectibles_open_pack_market_value, um.marketValue),
+                    text = um.subtitle,
                     style = TangemTheme.typography3.caption.medium,
                     color = TangemTheme.colors3.text.secondary,
                     textAlign = TextAlign.Center,
@@ -98,13 +94,6 @@ internal fun RewardTitle(um: RewardCardUM, progress: Float, modifier: Modifier =
             }
         }
     }
-}
-
-@Composable
-private fun titleText(um: RewardCardUM): AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) { append(um.title) }
-    append(" ")
-    withStyle(SpanStyle(color = TangemTheme.colors3.text.secondary)) { append(um.editionNumber) }
 }
 
 @Composable

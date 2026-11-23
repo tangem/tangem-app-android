@@ -8,8 +8,7 @@ internal data class RewardCardUM(
     val rarity: TextReference,
     val accent: RewardCardAccent,
     val title: String,
-    val editionNumber: String,
-    val marketValue: String,
+    val subtitle: String,
     val frontImageUrl: String? = null,
     val backImageUrl: String? = null,
 )
