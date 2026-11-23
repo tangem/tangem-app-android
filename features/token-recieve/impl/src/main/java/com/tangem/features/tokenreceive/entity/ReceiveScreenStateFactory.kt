@@ -10,6 +10,9 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
+import com.tangem.features.tokenreceive.helper.model.icon
+import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
 import com.tangem.lib.crypto.receiveNetworkLabel
@@ -64,7 +67,10 @@ internal class ReceiveScreenStateFactory(
             onCopyAddressClick = onCopySelectedAddressClick,
             onCopyEnsClick = { ens?.let(onCopyEnsClick) },
             onAddressPageChange = onAddressPageChange,
-            onHowToReceiveClick = onHowToReceiveClick.takeIf { isReceiveHelperShown },
+            howToReceive = HowToReceiveUM(
+                icon = ReceiveHelperExchange.Binance.icon(),
+                onClick = onHowToReceiveClick,
+            ).takeIf { isReceiveHelperShown },
         )
     }
 

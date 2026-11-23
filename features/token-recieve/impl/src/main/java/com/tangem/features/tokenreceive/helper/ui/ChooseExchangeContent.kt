@@ -15,24 +15,28 @@ import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
+import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeItemUM
+import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeUM
+import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
+import kotlinx.collections.immutable.persistentListOf
 
 @Composable
-internal fun ChooseExchangeContent(onExchangeClick: (ReceiveHelperExchange) -> Unit, modifier: Modifier = Modifier) {
+internal fun ChooseExchangeContent(state: ChooseExchangeUM, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 8.dp),
     ) {
-        ReceiveHelperExchange.entries.forEach { exchange ->
-            key(exchange) {
+        state.items.forEachIndexed { index, item ->
+            key(index) {
                 TangemRow(
                     verticalAlignment = TangemRowVerticalAlignment.Center,
-                    startSlot = { ReceiveHelperExchangeIcon(exchange) },
-                    titleSlot = { TangemRowText(text = exchange.title(), role = TangemRowTextRole.Title) },
-                    onClick = { onExchangeClick(exchange) },
+                    startSlot = { ReceiveHelperExchangeIcon(icon = item.icon) },
+                    titleSlot = { TangemRowText(text = item.title, role = TangemRowTextRole.Title) },
+                    onClick = item.onClick,
                 )
             }
         }
@@ -44,6 +48,21 @@ internal fun ChooseExchangeContent(onExchangeClick: (ReceiveHelperExchange) -> U
 @Preview(showBackground = true, widthDp = 402, uiMode = Configuration.UI_MODE_NIGHT_YES)
 private fun Preview_ChooseExchangeContent() {
     TangemThemePreviewRedesign {
-        ChooseExchangeContent(onExchangeClick = {})
+        ChooseExchangeContent(
+            state = ChooseExchangeUM(
+                items = persistentListOf(
+                    ChooseExchangeItemUM(
+                        title = stringReference("Coinbase"),
+                        icon = ReceiveHelperExchangeIconUM.Letter("C"),
+                        onClick = {},
+                    ),
+                    ChooseExchangeItemUM(
+                        title = stringReference("Other"),
+                        icon = ReceiveHelperExchangeIconUM.More,
+                        onClick = {},
+                    ),
+                ),
+            ),
+        )
     }
 }

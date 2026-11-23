@@ -40,9 +40,9 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
-import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperExchangeIcon
 import com.tangem.features.tokenreceive.impl.R
+import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
 import kotlinx.collections.immutable.ImmutableList
@@ -94,23 +94,23 @@ internal fun TokenReceiveScreenContent(state: ReceiveScreenUM, modifier: Modifie
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        state.onHowToReceiveClick?.let { onClick -> HowToReceiveRow(onClick = onClick) }
+        state.howToReceive?.let { howToReceive -> HowToReceiveRow(state = howToReceive) }
     }
 }
 
 @Composable
-private fun HowToReceiveRow(onClick: () -> Unit) {
+private fun HowToReceiveRow(state: HowToReceiveUM) {
     TangemSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         isMaterial = true,
         shape = CircleShape,
-        onClick = onClick,
+        onClick = state.onClick,
     ) {
         TangemRow(
             verticalAlignment = TangemRowVerticalAlignment.Center,
-            startSlot = { ReceiveHelperExchangeIcon(exchange = ReceiveHelperExchange.Binance) },
+            startSlot = { ReceiveHelperExchangeIcon(icon = state.icon) },
             titleSlot = {
                 TangemRowText(
                     text = resourceReference(R.string.receive_helper_how_to_receive_row),
@@ -123,7 +123,7 @@ private fun HowToReceiveRow(onClick: () -> Unit) {
                     variant = TangemButton.Variant.Secondary,
                     size = TangemButton.Size.X9,
                     iconStart = TangemIconUM.Icon(Icons.ic_info_20),
-                    onClick = onClick,
+                    onClick = state.onClick,
                 )
             },
         )
@@ -219,7 +219,7 @@ private fun Preview_TokenReceiveScreenContent() {
                 onCopyAddressClick = {},
                 onCopyEnsClick = {},
                 onAddressPageChange = {},
-                onHowToReceiveClick = {},
+                howToReceive = null,
             ),
         )
     }

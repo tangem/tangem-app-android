@@ -8,10 +8,14 @@ import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
 import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperContentModal
+import com.tangem.features.tokenreceive.impl.R
 
 internal class ReceiveHelperComponent(
     appComponentContext: AppComponentContext,
@@ -33,6 +37,7 @@ internal class ReceiveHelperComponent(
     override fun BottomSheet() {
         val stack by contentStack.subscribeAsState()
         ReceiveHelperContentModal(
+            title = stack.active.configuration.title(),
             contentStack = stack,
             onCloseClick = ::dismiss,
             onBackClick = ::onBack,
@@ -45,11 +50,17 @@ internal class ReceiveHelperComponent(
         if (contentStack.value.backStack.isEmpty()) dismiss() else stackNavigation.pop()
     }
 
-    @Suppress("UnusedParameter")
     private fun screenChild(route: ReceiveHelperRoute, componentContext: ComponentContext): ComposableContentComponent =
         when (route) {
-            ReceiveHelperRoute.ChooseExchange -> ChooseExchangeComponent(onExchangeClick = {})
+            ReceiveHelperRoute.ChooseExchange -> ChooseExchangeComponent(
+                appComponentContext = childByContext(componentContext),
+                params = ChooseExchangeComponent.Params(onExchangeClick = {}),
+            )
         }
+
+    private fun ReceiveHelperRoute.title(): TextReference = when (this) {
+        ReceiveHelperRoute.ChooseExchange -> resourceReference(R.string.receive_helper_choose_exchange_title)
+    }
 
     data class Params(val onDismiss: () -> Unit)
 }
