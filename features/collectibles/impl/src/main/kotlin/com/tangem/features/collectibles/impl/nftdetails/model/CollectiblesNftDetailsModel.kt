@@ -22,7 +22,7 @@ import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
-import com.tangem.domain.collectibles.usecase.GetCollectibleInventoryItemUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -54,7 +54,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @ModelScoped
 internal class CollectiblesNftDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    private val getInventoryItemUseCase: GetCollectibleInventoryItemUseCase,
+    private val getNftDetailsUseCase: GetCollectibleNftDetailsUseCase,
     private val getBuybackOfferUseCase: GetCollectibleBuybackOfferUseCase,
     private val buybackCollectibleUseCase: BuybackCollectibleUseCase,
     private val removeFromInventoryUseCase: RemoveCollectibleFromInventoryUseCase,
@@ -137,12 +137,15 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         }
     }
 
-    // TODO([REDACTED_TASK_KEY]): one use case will read the card from both the inventory and the prize pool caches
     private fun loadCard() {
         modelScope.launch {
-            getInventoryItemUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress).fold(
+            getNftDetailsUseCase(
+                userWalletId = params.userWalletId,
+                nftAddress = params.nftAddress,
+                ownership = params.ownership,
+            ).fold(
                 ifLeft = { error ->
-                    TangemLogger.e("Unable to read a collectible", error.cause)
+                    TangemLogger.e("Unable to load a collectible", error.cause)
                     closeWithError()
                 },
                 ifRight = ::showCard,

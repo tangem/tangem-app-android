@@ -133,7 +133,10 @@ class OpenCollectiblePackUseCase @Inject constructor(
         ).getOrElse { error ->
             when (error) {
                 is CollectiblesAccountError.MaybeSent -> {
-                    TangemLogger.e("open pack: payment maybe sent, txHash=${error.txHash}")
+                    TangemLogger.e(
+                        "open pack: payment maybe sent, txId=${purchase.txId}, txHash=${error.txHash}",
+                        shouldSanitize = false,
+                    )
                     return SentPurchase(txId = purchase.txId, txHash = error.txHash)
                 }
                 else -> {
@@ -143,6 +146,7 @@ class OpenCollectiblePackUseCase @Inject constructor(
             }
         }
 
+        TangemLogger.i("open pack: purchase sent, txId=${purchase.txId}, txHash=$txHash", shouldSanitize = false)
         return SentPurchase(txId = purchase.txId, txHash = txHash)
     }
 
@@ -198,7 +202,7 @@ class OpenCollectiblePackUseCase @Inject constructor(
         val state = withTimeoutOrNull(PAYMENT_TIMEOUT) { pollUntilSettled(userWallet, txId, isTurboEnabled) }
             ?: fail(OpenPackStep.Failed.PackUnopened(txId), cause = "payment timeout")
 
-        failIfClosed(state.status)
+        failIfClosed(txId = txId, status = state.status)
 
         return state
     }
@@ -228,7 +232,7 @@ class OpenCollectiblePackUseCase @Inject constructor(
             )
         }.getOrElse { cause ->
             val failure = when (cause) {
-                is CollectibleException.PackOpeningRefused -> OpenPackStep.Failed.OpenFailed
+                is CollectibleException.PackOpeningRefused -> OpenPackStep.Failed.OpenFailed(txId)
                 is CollectibleException.RefundInProgress -> OpenPackStep.Failed.Refunding
                 else -> OpenPackStep.Failed.PackUnopened(txId)
             }
@@ -238,7 +242,7 @@ class OpenCollectiblePackUseCase @Inject constructor(
         if (state.status == CollectibleTxStatus.AUTO_BUYBACKED) return autoBuybacked(state)
 
         val pack = state.pack ?: run {
-            failIfClosed(state.status)
+            failIfClosed(txId = txId, status = state.status)
             fail(OpenPackStep.Failed.PackUnopened(txId), cause = "no nftWon in ${state.status}")
         }
 
@@ -252,12 +256,12 @@ class OpenCollectiblePackUseCase @Inject constructor(
         return OpenPackStep.AutoBuybacked(amount = amount, pack = state.pack)
     }
 
-    private fun Raise<OpenPackStep.Failed>.failIfClosed(status: CollectibleTxStatus) {
+    private fun Raise<OpenPackStep.Failed>.failIfClosed(txId: String, status: CollectibleTxStatus) {
         when (status) {
             CollectibleTxStatus.EXPIRED,
             CollectibleTxStatus.PACK_OPENING_ERROR,
             CollectibleTxStatus.PAUSED,
-            -> fail(OpenPackStep.Failed.OpenFailed, cause = status)
+            -> fail(OpenPackStep.Failed.OpenFailed(txId), cause = status)
             CollectibleTxStatus.REFUNDED -> fail(OpenPackStep.Failed.Refunded, cause = status)
             CollectibleTxStatus.REFUNDING -> fail(OpenPackStep.Failed.Refunding, cause = status)
             CollectibleTxStatus.MANUALLY_BUYBACKED -> fail(OpenPackStep.Failed.Unexpected, cause = status)

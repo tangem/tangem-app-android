@@ -8,10 +8,11 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
@@ -20,7 +21,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchFlow
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
@@ -74,7 +75,7 @@ internal class CollectiblesMachineDetailsModelTest {
     private val batchFlow = object : CollectibleGachaMachineNftsBatchFlow {
         override val state: StateFlow<CollectibleGachaMachineNftsBatchListState> = batchListState
         override val updateResults:
-            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleGachaMachineNft>>>> = MutableSharedFlow()
+            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleNft>>>> = MutableSharedFlow()
     }
 
     private val batchingContextSlot = slot<CollectibleGachaMachineNftsBatchingContext>()
@@ -324,7 +325,13 @@ internal class CollectiblesMachineDetailsModelTest {
 
             // Assert
             verify(exactly = 2) {
-                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                messageSender.send(
+                    TangemToastMessage(
+                        label = resourceReference(R.string.common_something_went_wrong),
+                        appearance = TangemToast.Appearance.Error,
+                        isClosable = false,
+                    ),
+                )
             }
             coVerify(exactly = 2) { getRegionStatusUseCase(USER_WALLET_ID, any()) }
             verify(inverse = true) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }

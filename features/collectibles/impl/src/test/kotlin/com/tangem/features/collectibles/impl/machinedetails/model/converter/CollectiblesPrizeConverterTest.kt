@@ -2,7 +2,7 @@ package com.tangem.features.collectibles.impl.machinedetails.model.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.createNft
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -12,7 +12,7 @@ internal class CollectiblesPrizeConverterTest {
     @Test
     fun `GIVEN a graded collectible WHEN convert THEN the badge joins grader and grade`() {
         // Arrange
-        val nft = createNft(grade = CollectibleGachaMachineNft.Grade(company = "PSA", value = "10"))
+        val nft = createNft(grade = CollectibleNft.Grade(company = "PSA", value = "10", label = null, id = null, gemrate = null))
 
         // Act
         val actual = CollectiblesPrizeConverter.convert(nft)

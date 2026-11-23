@@ -14,4 +14,6 @@ dependencies {
     api(projects.domain.models)
     api(projects.domain.tangempay.models)
     // endregion
+
+    implementation(deps.hilt.core)
 }

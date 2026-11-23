@@ -726,10 +726,9 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
             assertThat(openedSheets).containsExactly(
                 TangemPayCardNavigation.CloseCardConfirm(
                     userWalletId = userWalletId,
-                    cardId = firstCard.id,
+                    card = namedCard,
                     customerId = CUSTOMER_ID,
                     cardName = "Travel",
-                    lastDigits = firstCard.lastDigits,
                     canFreeze = true,
                 ),
             )

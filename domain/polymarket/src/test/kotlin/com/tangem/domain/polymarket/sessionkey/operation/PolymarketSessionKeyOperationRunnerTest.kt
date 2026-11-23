@@ -15,10 +15,12 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyLifecycleError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyProgress
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
@@ -98,6 +100,69 @@ internal class PolymarketSessionKeyOperationRunnerTest {
                     finished = null,
                 ),
             )
+        }
+
+        @Test
+        fun `GIVEN an authorization signed at onboarding WHEN start THEN it runs as an activation past signing`() =
+            runTest {
+                // Arrange
+                val request = PolymarketSessionKeyOperationRequest.ActivateSigned(SIGNED_AUTHORIZATION)
+                every { manage.enableSigned(USER_WALLET_ID, SIGNED_AUTHORIZATION) } returns flow { awaitCancellation() }
+                val runner = runner()
+
+                // Act
+                val start = runner.start(USER_WALLET_ID, request)
+                runCurrent()
+
+                // Assert
+                assertThat(start).isEqualTo(PolymarketSessionKeyOperationStart.Started(id = 1))
+                assertThat(runner.observe(USER_WALLET_ID).value).isEqualTo(
+                    PolymarketSessionKeyOperationState(
+                        running = PolymarketSessionKeyOperation(
+                            id = 1,
+                            request = request,
+                            targetAddress = OWN,
+                            stage = PolymarketSessionKeyOperationStage.AUTHORIZING,
+                        ),
+                        finished = null,
+                    ),
+                )
+                verify(exactly = 1) { manage.enableSigned(USER_WALLET_ID, SIGNED_AUTHORIZATION) }
+                verify(exactly = 0) { manage.enable(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the signed authorization goes through WHEN the operation ends THEN it counts as an authorization`() =
+            runTest {
+                // Arrange
+                val request = PolymarketSessionKeyOperationRequest.ActivateSigned(SIGNED_AUTHORIZATION)
+                every { manage.enableSigned(USER_WALLET_ID, SIGNED_AUTHORIZATION) } returns flowOf(
+                    PolymarketSessionKeyProgress.Finished(key(OWN).right()),
+                )
+                val runner = runner()
+
+                // Act
+                runner.start(USER_WALLET_ID, request)
+                advanceUntilIdle()
+
+                // Assert
+                val outcome = PolymarketSessionKeyOperationOutcome(id = 1, request = request, result = key(OWN).right())
+                assertThat(runner.observe(USER_WALLET_ID).value).isEqualTo(
+                    PolymarketSessionKeyOperationState(running = null, finished = outcome, lastOutcome = outcome),
+                )
+                coVerify(exactly = 1) { bannerStore.clear(USER_WALLET_ID) }
+            }
+
+        @Test
+        fun `GIVEN a signed authorization WHEN its request is printed THEN the signature stays out of the text`() {
+            // Arrange
+            val request = PolymarketSessionKeyOperationRequest.ActivateSigned(SIGNED_AUTHORIZATION)
+
+            // Act
+            val text = request.toString()
+
+            // Assert
+            assertThat(text).isEqualTo("ActivateSigned(nonce=7, deadline=1789430600)")
         }
 
         @Test
@@ -900,6 +965,28 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             }
 
         @Test
+        fun `GIVEN a signed activation is refused while a resumable record waits WHEN finished THEN the record is left alone`() =
+            runTest {
+                // Arrange
+                pendingAuthorizations.store(USER_WALLET_ID, pending())
+                val failure = PolymarketSessionKeyLifecycleError.OperationInProgress
+                every { manage.enableSigned(USER_WALLET_ID, SIGNED_AUTHORIZATION) } returns flowOf(
+                    PolymarketSessionKeyProgress.Finished(failure.left()),
+                )
+                val runner = runner()
+
+                // Act
+                runner.start(USER_WALLET_ID, PolymarketSessionKeyOperationRequest.ActivateSigned(SIGNED_AUTHORIZATION))
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) { manage.resume(any()) }
+                assertThat(runner.observe(USER_WALLET_ID).value.finished?.result).isEqualTo(
+                    PolymarketSessionKeyOperationFailure(error = failure, isAfterRevocation = false).left(),
+                )
+            }
+
+        @Test
         fun `GIVEN revoke fails while a resumable record waits WHEN finished THEN nothing is resumed`() = runTest {
             // Arrange
             pendingAuthorizations.store(USER_WALLET_ID, pending())
@@ -1205,6 +1292,18 @@ internal class PolymarketSessionKeyOperationRunnerTest {
         val USER_WALLET_ID = UserWalletId("011")
         val OTHER_WALLET_ID = UserWalletId("022")
         const val OWN = "0x5e55000000000000000000000000000000000001"
+        val SIGNED_AUTHORIZATION = PolymarketSessionKeyAuthorization(
+            ownerAddress = "0x1111111111111111111111111111111111111111",
+            depositWalletAddress = "0x2222222222222222222222222222222222222222",
+            sessionKeyAddress = OWN,
+            deviceId = "device",
+            deviceName = "Pixel",
+            validUntil = "1804982000",
+            nonce = "7",
+            deadline = "1789430600",
+            call = PolymarketApprovalCall(target = "0x2222222222222222222222222222222222222222", value = "0", data = "0x"),
+            signature = "0xfeedbeef",
+        )
         const val PREVIOUS = "0x5e55000000000000000000000000000000000002"
         const val FOREIGN = "0x5e55000000000000000000000000000000000003"
         val NOW: Instant = Instant.ofEpochSecond(1_789_430_000)

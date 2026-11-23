@@ -158,7 +158,6 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val currentRoute = MutableStateFlow<AppRoute?>(null)
 
     init {
-        appRouterConfig.componentRouter = router
         appRouterConfig.snackbarHandler = this
 
         stack.subscribe(lifecycle) { stack ->

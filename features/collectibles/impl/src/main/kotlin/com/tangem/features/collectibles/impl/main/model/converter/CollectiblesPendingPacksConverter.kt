@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.toImmutableList
 
 internal class CollectiblesPendingPacksConverter(
     private val onOpenPackClick: (CollectiblePendingPack.ReadyToOpen) -> Unit,
-    private val onGetAssistanceClick: () -> Unit,
+    private val onGetAssistanceClick: (txId: String) -> Unit,
     private val onCloseClick: (txId: String) -> Unit,
 ) : Converter<List<CollectiblePendingPack>, ImmutableList<PendingPackUM>> {
 
@@ -49,7 +49,7 @@ internal class CollectiblesPendingPacksConverter(
             onCloseClick = { onCloseClick(pack.txId) },
             button = TangemMessageBanner.Button(
                 text = resourceReference(R.string.collectibles_main_menu_get_assistance),
-                onClick = onGetAssistanceClick,
+                onClick = { onGetAssistanceClick(pack.txId) },
             ),
         )
         is CollectiblePendingPack.Refunding -> PendingPackUM(

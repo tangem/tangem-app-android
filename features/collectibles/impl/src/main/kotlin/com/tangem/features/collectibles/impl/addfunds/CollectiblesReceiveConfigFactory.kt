@@ -15,5 +15,6 @@ internal object CollectiblesReceiveConfigFactory {
         receiveAddress = listOf(
             ReceiveAddressModel(displayType = ReceiveAddressModel.DisplayType.Default, value = vault.vaultAddress),
         ),
+        shouldShowReceiveHelper = false,
     )
 }

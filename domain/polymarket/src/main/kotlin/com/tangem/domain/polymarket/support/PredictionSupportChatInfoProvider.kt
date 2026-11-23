@@ -14,7 +14,7 @@ class PredictionSupportChatInfoProvider(
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
 ) : SupportChatInfoProvider {
 
-    override suspend fun getInfo(userWalletId: UserWalletId): String {
+    override suspend fun getInfo(userWalletId: UserWalletId, subject: String?): String {
         val status = withTimeoutOrNull(READ_TIMEOUT_MILLIS) {
             predictionAccountStatusSupplier(userWalletId = userWalletId).firstOrNull()
         }
