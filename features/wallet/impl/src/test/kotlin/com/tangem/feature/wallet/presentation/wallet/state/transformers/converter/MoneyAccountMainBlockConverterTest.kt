@@ -11,6 +11,8 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
+import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.feature.wallet.child.wallet.model.intents.MoneyAccountIntents
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.test.core.ProvideTestModels
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -29,7 +32,15 @@ internal class MoneyAccountMainBlockConverterTest {
 
     private val moneyAccountIntents: MoneyAccountIntents = mockk(relaxed = true)
 
-    private val converter = MoneyAccountMainBlockConverter(moneyAccountIntents)
+    private val converter = MoneyAccountMainBlockConverter(
+        moneyAccountIntents = moneyAccountIntents,
+        isYieldModeEnabled = false,
+    )
+
+    private val yieldModeConverter = MoneyAccountMainBlockConverter(
+        moneyAccountIntents = moneyAccountIntents,
+        isYieldModeEnabled = true,
+    )
 
     @BeforeEach
     fun resetMocks() {
@@ -99,6 +110,52 @@ internal class MoneyAccountMainBlockConverterTest {
         assertThat(content.isActionRequired).isFalse()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideYieldModeModels")
+    fun `GIVEN yield mode toggle on WHEN convert active account THEN subtitle reflects yield mode status`(
+        model: YieldModeModel,
+    ) {
+        // Arrange
+        val status = moneyAccount(activeValue(yieldSupplyStatus = model.yieldSupplyStatus))
+
+        // Act
+        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
+        assertThat(result.isActionRequired).isFalse()
+    }
+
+    @Test
+    fun `GIVEN yield mode toggle off and active yield WHEN convert THEN content with active subtitle`() {
+        // Arrange
+        val status = moneyAccount(activeValue(yieldSupplyStatus = yieldSupplyStatus(isActive = true)))
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
+    }
+
+    @Test
+    fun `GIVEN yield mode toggle on and kyc additional info WHEN convert THEN action required subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            activeValue(
+                isKycAdditionalInfoRequired = true,
+                yieldSupplyStatus = yieldSupplyStatus(isActive = true),
+            ),
+        )
+
+        // Act
+        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
+        assertThat(result.isActionRequired).isTrue()
+    }
+
     @Test
     fun `GIVEN active account WHEN content clicked THEN money account opened`() {
         // Arrange
@@ -151,12 +208,40 @@ internal class MoneyAccountMainBlockConverterTest {
         ),
     )
 
+    data class YieldModeModel(
+        val yieldSupplyStatus: YieldSupplyStatus?,
+        val expectedSubtitleRes: Int,
+    )
+
+    private fun provideYieldModeModels() = listOf(
+        YieldModeModel(
+            yieldSupplyStatus = yieldSupplyStatus(isActive = true),
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_enabled,
+        ),
+        YieldModeModel(
+            yieldSupplyStatus = yieldSupplyStatus(isActive = false),
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_disabled,
+        ),
+        YieldModeModel(
+            yieldSupplyStatus = null,
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_disabled,
+        ),
+    )
+
+    private fun yieldSupplyStatus(isActive: Boolean) = YieldSupplyStatus(
+        isActive = isActive,
+        isInitialized = true,
+        isAllowedToSpend = true,
+        effectiveProtocolBalance = null,
+    )
+
     private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
         return AccountStatus.Money(account = Account.Money(USER_WALLET_ID), value = value)
     }
 
     private fun activeValue(
         isKycAdditionalInfoRequired: Boolean = false,
+        yieldSupplyStatus: YieldSupplyStatus? = null,
         cryptoAmount: BigDecimal = BigDecimal.TEN,
     ): MoneyAccountStatusValue.Account.Active {
         return MoneyAccountStatusValue.Account.Active(
@@ -167,6 +252,9 @@ internal class MoneyAccountMainBlockConverterTest {
                 depositAddress = "0xdeposit",
                 currencyCode = "USD",
                 fiatRate = BigDecimal.ONE,
+                contributions = listOfNotNull(
+                    yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+                ),
             ),
             customerId = "customer",
             productInstanceId = "instance",
