@@ -84,7 +84,7 @@ internal class MoneyAccountDetailsStateFactory(
             } else {
                 val currency = getJavaCurrencyByCode(balance.currencyCode)
                 MoneyAccountBalanceBlockState.Content(
-                    fiatBalance = balance.cryptoAmount.formatStyled {
+                    fiatBalance = balance.displayedAmount.formatStyled {
                         fiat(
                             fiatCurrencyCode = currency.currencyCode,
                             fiatCurrencySymbol = currency.symbol,

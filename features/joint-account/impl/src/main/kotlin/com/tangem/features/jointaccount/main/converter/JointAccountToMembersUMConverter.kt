@@ -41,7 +41,12 @@ internal class JointAccountToMembersUMConverter(
             name: TextReference,
             address: String,
         ) -> Unit,
-        val onInviteClick: (cryptoAccountId: String, slot: Int, accountName: TextReference) -> Unit,
+        val onInviteClick: (
+            cryptoAccountId: String,
+            slot: Int,
+            accountName: TextReference,
+            slotStatus: SlotStatusUM,
+        ) -> Unit,
         val onConfirmAddressClick: (cryptoAccountId: String) -> Unit,
         val onApprovalsInfoClick: (threshold: Int, total: Int) -> Unit,
         val onCloseClick: () -> Unit,
@@ -230,7 +235,9 @@ internal class JointAccountToMembersUMConverter(
         }
 
         val factory = FreeSlotUMFactory(
-            onInviteClick = { slot, name -> callbacks.onInviteClick(account.cryptoAccountId, slot, name) },
+            onInviteClick = { slot, name, status ->
+                callbacks.onInviteClick(account.cryptoAccountId, slot, name, status)
+            },
         )
 
         return factory.create(
