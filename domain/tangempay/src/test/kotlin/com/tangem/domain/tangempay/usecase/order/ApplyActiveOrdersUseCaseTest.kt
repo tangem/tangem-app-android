@@ -29,7 +29,7 @@ internal class ApplyActiveOrdersUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN active orders WHEN invoke THEN only cards changed by a frozen state order are Pending`(
+    fun `GIVEN active orders WHEN invoke THEN only cards targeted by an order reflect it`(
         model: OverlayModel,
     ) = runTest {
         // Arrange
@@ -129,9 +129,35 @@ internal class ApplyActiveOrdersUseCaseTest {
             expected = paymentStatus(FIRST_CARD, SECOND_CARD),
         ),
         OverlayModel(
+            orders = listOf(order(OrderDetails.Unknown)),
+            expected = paymentStatus(FIRST_CARD, SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(order(OrderDetails.CardClose(productInstanceId = FIRST_CARD.productInstanceId))),
+            expected = paymentStatus(FIRST_CARD.withState(TangemPayCardState.Closing), SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(order(OrderDetails.CardReissueVirtual(productInstanceId = SECOND_CARD.productInstanceId))),
+            expected = paymentStatus(FIRST_CARD, SECOND_CARD.withState(TangemPayCardState.Reissuing)),
+        ),
+        OverlayModel(
             orders = listOf(
+                order(OrderDetails.CardReissueVirtual(productInstanceId = FIRST_CARD.productInstanceId)),
                 order(OrderDetails.CardClose(productInstanceId = FIRST_CARD.productInstanceId)),
-                order(OrderDetails.Unknown),
+            ),
+            expected = paymentStatus(FIRST_CARD.withState(TangemPayCardState.Closing), SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(
+                order(OrderDetails.CardFreeze(productInstanceId = FIRST_CARD.productInstanceId)),
+                order(OrderDetails.CardClose(productInstanceId = FIRST_CARD.productInstanceId)),
+            ),
+            expected = paymentStatus(FIRST_CARD.pending().withState(TangemPayCardState.Closing), SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(
+                order(OrderDetails.CardClose(productInstanceId = "pi-other")),
+                order(OrderDetails.CardReissueVirtual(productInstanceId = "pi-other")),
             ),
             expected = paymentStatus(FIRST_CARD, SECOND_CARD),
         ),
@@ -149,6 +175,8 @@ internal class ApplyActiveOrdersUseCaseTest {
     }
 
     private fun TangemPayCard.pending() = copy(frozenState = TangemPayCardFrozenState.Pending)
+
+    private fun TangemPayCard.withState(state: TangemPayCardState) = copy(state = state)
 
     private fun order(details: OrderDetails) = TangemPayOrder(
         id = "order-1",

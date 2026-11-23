@@ -63,6 +63,17 @@ sealed class TokenReceiveNewAnalyticsEvent(
         ),
     )
 
+    class ButtonHowToReceive(
+        token: String,
+        blockchainName: String,
+    ) : TokenReceiveNewAnalyticsEvent(
+        event = "Button - How To Receive",
+        params = mapOf(
+            TOKEN_PARAM to token,
+            BLOCKCHAIN to blockchainName,
+        ),
+    )
+
     class QrScreenOpened(
         token: String,
         blockchainName: String,

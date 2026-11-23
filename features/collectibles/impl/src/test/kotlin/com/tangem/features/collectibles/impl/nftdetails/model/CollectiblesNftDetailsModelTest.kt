@@ -14,13 +14,16 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
-import com.tangem.domain.collectibles.usecase.GetCollectibleInventoryItemUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -30,7 +33,6 @@ import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
-import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent.Ownership
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -56,6 +58,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
@@ -63,7 +66,7 @@ import java.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesNftDetailsModelTest {
 
-    private val getInventoryItemUseCase: GetCollectibleInventoryItemUseCase = mockk()
+    private val getNftDetailsUseCase: GetCollectibleNftDetailsUseCase = mockk()
     private val getBuybackOfferUseCase: GetCollectibleBuybackOfferUseCase = mockk()
     private val buybackCollectibleUseCase: BuybackCollectibleUseCase = mockk()
     private val removeFromInventoryUseCase: RemoveCollectibleFromInventoryUseCase = mockk()
@@ -81,7 +84,7 @@ internal class CollectiblesNftDetailsModelTest {
     @BeforeEach
     fun setUp() {
         clearMocks(
-            getInventoryItemUseCase,
+            getNftDetailsUseCase,
             getBuybackOfferUseCase,
             buybackCollectibleUseCase,
             removeFromInventoryUseCase,
@@ -95,7 +98,7 @@ internal class CollectiblesNftDetailsModelTest {
         ticks.value = NOW
         every { clock.ticks() } returns ticks
         every { clock.now() } returns NOW
-        coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns ITEM_WITH_OFFER.right()
+        coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns ITEM_WITH_OFFER.right()
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
@@ -122,10 +125,23 @@ internal class CollectiblesNftDetailsModelTest {
                 assertThat(model.content().title).isEqualTo("2002 #88/105 Unown T")
             }
 
+        @ParameterizedTest
+        @EnumSource(CollectibleNftOwnership::class)
+        fun `GIVEN a card WHEN model created THEN it is read by its ownership`(ownership: CollectibleNftOwnership) =
+            runTest {
+                // Act
+                startModel(ownership = ownership)
+
+                // Assert
+                coVerify(exactly = 1) {
+                    getNftDetailsUseCase(userWalletId = USER_WALLET_ID, nftAddress = NFT_ADDRESS, ownership = ownership)
+                }
+            }
+
         @Test
         fun `GIVEN an owned card without an offer WHEN model created THEN no buyback is shown`() = runTest {
             // Arrange
-            coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns createInventoryItem().right()
+            coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns createInventoryItem().right()
 
             // Act
             val model = startModel()
@@ -138,7 +154,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN an offer with a deadline WHEN the clock ticks THEN the countdown follows it`() = runTest {
             // Arrange
             val offer = OFFER.copy(expiresAt = NOW.plusSeconds(10 * 60))
-            coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns
+            coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
                 createInventoryItem(buybackOffer = offer).right()
             val model = startModel()
 
@@ -159,7 +175,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN an offer with a deadline WHEN the clock passes it THEN the buyback is hidden`() = runTest {
             // Arrange
             val offer = OFFER.copy(expiresAt = NOW.plusSeconds(60))
-            coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns
+            coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
                 createInventoryItem(buybackOffer = offer).right()
             val model = startModel()
 
@@ -175,7 +191,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN the card is not in the inventory WHEN model created THEN the screen closes with an error`() =
             runTest {
                 // Arrange
-                coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns
+                coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
                     CollectiblesError.Unknown(NoSuchElementException()).left()
 
                 // Act
@@ -267,7 +283,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN an offer expired before the next tick WHEN buyback tapped THEN no sale starts and it is hidden`() =
             runTest {
                 // Arrange
-                coEvery { getInventoryItemUseCase(USER_WALLET_ID, NFT_ADDRESS) } returns
+                coEvery { getNftDetailsUseCase(USER_WALLET_ID, NFT_ADDRESS, any()) } returns
                     createInventoryItem(buybackOffer = OFFER.copy(expiresAt = NOW.plusSeconds(60))).right()
                 val model = startModel()
                 every { clock.now() } returns NOW.plusSeconds(61)
@@ -334,7 +350,13 @@ internal class CollectiblesNftDetailsModelTest {
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        TangemToastMessage(
+                            label = resourceReference(R.string.common_something_went_wrong),
+                            appearance = TangemToast.Appearance.Error,
+                            isClosable = false,
+                        ),
+                    )
                 }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
             }
@@ -428,16 +450,18 @@ internal class CollectiblesNftDetailsModelTest {
 
     data class FailedSaleModel(val failure: BuybackError, val snackbar: TextReference?)
 
-    private fun TestScope.startModel(): CollectiblesNftDetailsModel {
+    private fun TestScope.startModel(
+        ownership: CollectibleNftOwnership = CollectibleNftOwnership.Owned,
+    ): CollectiblesNftDetailsModel {
         val model = CollectiblesNftDetailsModel(
             paramsContainer = MutableParamsContainer(
                 CollectiblesNftDetailsComponent.Params(
                     userWalletId = USER_WALLET_ID,
                     nftAddress = NFT_ADDRESS,
-                    ownership = Ownership.Owned,
+                    ownership = ownership,
                 ),
             ),
-            getInventoryItemUseCase = getInventoryItemUseCase,
+            getNftDetailsUseCase = getNftDetailsUseCase,
             getBuybackOfferUseCase = getBuybackOfferUseCase,
             buybackCollectibleUseCase = buybackCollectibleUseCase,
             removeFromInventoryUseCase = removeFromInventoryUseCase,
