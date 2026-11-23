@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,12 +28,12 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.assets.il_account_safe
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
 import com.tangem.core.ui.test.MoneyAccountTestTags
 import com.tangem.core.ui.utils.dashedBorder
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.features.moneyaccount.main.impl.R
 import com.tangem.utils.StringsSigns.DASH_SIGN
-import com.tangem.core.ui.R as CoreUiR
 
 @Composable
 internal fun MoneyAccountMainBlockContent(
@@ -240,15 +239,15 @@ private fun MoneyAccountIcon() {
 private fun MoneyAccountFiatAmount(text: String, isBalanceFlickering: Boolean, isBalanceFromCache: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (isBalanceFromCache) {
             Icon(
                 modifier = Modifier
-                    .size(12.dp)
+                    .size(20.dp)
                     .testTag(MoneyAccountTestTags.MAIN_ROW_CACHE_ICON),
-                painter = painterResource(CoreUiR.drawable.ic_error_sync_24),
-                tint = TangemTheme.colors3.icon.secondary,
+                imageVector = Icons.ic_cloud_exclamation_20,
+                tint = TangemTheme.colors3.icon.primary,
                 contentDescription = null,
             )
         }
