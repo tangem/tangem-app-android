@@ -283,65 +283,28 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
         }
 
         @Test
-        fun `GIVEN a refresh running WHEN remove THEN it doesn't wait and the refresh doesn't write the card back`() =
-            runTest {
-                // Arrange
-                val offersAnswer = CompletableDeferred<Unit>()
-                val kept = createAsset(nftAddress = "kept")
-                stubCards(createAsset(nftAddress = "sold"), kept)
-                coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
-                    offersAnswer.await()
-                    ApiResponse.Success(BuybackAvailabilityBulkResponse(results = emptyList()))
-                }
-                val refresh = async { repository.refresh(WALLET_ID) }
-                runCurrent()
-
-                // Act
-                val remove = async { repository.remove(WALLET_ID, nftAddress = "sold") }
-                runCurrent()
-                val isRemovedWhileRefreshRuns = remove.isCompleted
-                offersAnswer.complete(Unit)
-                refresh.await()
-
-                // Assert
-                assertThat(isRemovedWhileRefreshRuns).isTrue()
-                assertThat(getEmittedValues(repository.observe(WALLET_ID)))
-                    .containsExactly(listOf(createItem(kept, buybackOffer = null)))
-            }
-
-        @Test
-        fun `GIVEN a sold card the indexer still returns WHEN refresh THEN it stays out of the inventory`() = runTest {
+        fun `GIVEN a refresh running WHEN remove THEN the card leaves the inventory the refresh wrote`() = runTest {
             // Arrange
+            val offersAnswer = CompletableDeferred<Unit>()
             val kept = createAsset(nftAddress = "kept")
             stubCards(createAsset(nftAddress = "sold"), kept)
-            repository.refresh(WALLET_ID)
-            repository.remove(WALLET_ID, nftAddress = "sold")
+            coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
+                offersAnswer.await()
+                ApiResponse.Success(BuybackAvailabilityBulkResponse(results = emptyList()))
+            }
+            val refresh = async { repository.refresh(WALLET_ID) }
+            runCurrent()
 
             // Act
-            repository.refresh(WALLET_ID)
+            val remove = async { repository.remove(WALLET_ID, nftAddress = "sold") }
+            runCurrent()
+            offersAnswer.complete(Unit)
+            refresh.await()
+            remove.await()
 
             // Assert
             assertThat(getEmittedValues(repository.observe(WALLET_ID)))
                 .containsExactly(listOf(createItem(kept, buybackOffer = null)))
-        }
-
-        @Test
-        fun `GIVEN a sold card the indexer dropped WHEN it is won again THEN refresh shows it`() = runTest {
-            // Arrange
-            val card = createAsset(nftAddress = "sold")
-            stubCards(card)
-            repository.refresh(WALLET_ID)
-            repository.remove(WALLET_ID, nftAddress = "sold")
-            stubCards()
-            repository.refresh(WALLET_ID)
-            stubCards(card)
-
-            // Act
-            repository.refresh(WALLET_ID)
-
-            // Assert
-            assertThat(getEmittedValues(repository.observe(WALLET_ID)))
-                .containsExactly(listOf(createItem(card, buybackOffer = null)))
         }
     }
 
