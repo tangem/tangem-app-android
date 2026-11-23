@@ -353,7 +353,8 @@ bought pack and the catalogue are never gated.
 
 ```
 domain/collectibles/models/  — CollectibleGachaMachine (+ Odds/Stock/TierRanges/RevealAssets), categories,
-                               CollectibleGachaMachineNft, CollectibleRarity, CollectibleTransaction
+                               CollectibleNft (one card model for the prize pool, metadata and inventory),
+                               CollectibleRarity, CollectibleTransaction
                                (purchase tx, tx state/status, OpenedCollectiblePack), OpenPackRequest/Step,
                                CollectibleBuyback (offer, tx, status), BuybackError,
                                CollectibleGachaMachinesPage/Batch/ListConfig, CollectiblesError
