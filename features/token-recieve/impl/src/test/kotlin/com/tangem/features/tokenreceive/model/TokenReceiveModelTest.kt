@@ -1,11 +1,17 @@
 package com.tangem.features.tokenreceive.model
 
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
+import com.tangem.common.routing.AppRoute
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
+import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
@@ -17,6 +23,7 @@ import com.tangem.features.tokenreceive.experiment.GetAddFundsUpdateVariantUseCa
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -31,10 +38,67 @@ internal class TokenReceiveModelTest {
     private val featureToggles: TokenReceiveFeatureToggles = mockk()
     private val abTestsManager: ABTestsManager = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
+    private val router: Router = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(featureToggles, abTestsManager, analyticsEventHandler)
+        clearMocks(featureToggles, abTestsManager, analyticsEventHandler, getWalletMetaInfoUseCase, router)
+    }
+
+    @Test
+    fun `GIVEN wallet meta info WHEN need help clicked THEN support chat opened over receive which stays open`() {
+        // Arrange
+        val metaInfo = givenSupportChatOpens()
+        var dismissCount = 0
+        val receiveModel = createModel(isNewScreenAllowed = true, onDismiss = { dismissCount++ })
+        val helperEvents = receiveModel.collectHelperSlot()
+
+        // Act
+        receiveModel.onNeedHelpClick()
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                route = AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive),
+                onComplete = any(),
+            )
+        }
+        assertThat(dismissCount).isEqualTo(0)
+        assertThat(helperEvents).isEmpty()
+        receiveModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN support chat opened WHEN receive leaves composition THEN helper sheet closes behind the chat`() {
+        // Arrange
+        givenSupportChatOpens()
+        val receiveModel = createModel(isNewScreenAllowed = true)
+        val helperEvents = receiveModel.collectHelperSlot()
+        receiveModel.onNeedHelpClick()
+
+        // Act
+        receiveModel.onBottomSheetLeftComposition()
+
+        // Assert
+        assertThat(helperEvents).containsExactly(null)
+        receiveModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no support chat WHEN receive leaves composition THEN helper sheet stays`() {
+        // Arrange
+        every { featureToggles.isAddFundsReceiveEnabled } returns true
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        val receiveModel = createModel(isNewScreenAllowed = true)
+        val helperEvents = receiveModel.collectHelperSlot()
+
+        // Act
+        receiveModel.onBottomSheetLeftComposition()
+
+        // Assert
+        assertThat(helperEvents).isEmpty()
+        receiveModel.onDestroy()
     }
 
     @Test
@@ -120,7 +184,22 @@ internal class TokenReceiveModelTest {
         val expectedVariantReads: Int,
     )
 
-    private fun createModel(isNewScreenAllowed: Boolean) = TokenReceiveModel(
+    private fun givenSupportChatOpens(): WalletMetaInfo {
+        every { featureToggles.isAddFundsReceiveEnabled } returns true
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        val metaInfo = WalletMetaInfo(userWalletId = UserWalletId("011"))
+        coEvery { getWalletMetaInfoUseCase(UserWalletId("011")) } returns metaInfo.right()
+        every { router.push(any(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        return metaInfo
+    }
+
+    private fun TokenReceiveModel.collectHelperSlot(): List<String?> {
+        val events = mutableListOf<String?>()
+        receiveHelperNavigation.subscribe { event -> events += event.transformer("bc1qreceive") }
+        return events
+    }
+
+    private fun createModel(isNewScreenAllowed: Boolean, onDismiss: () -> Unit = {}) = TokenReceiveModel(
         clipboardManager = mockk(),
         shareManager = mockk(),
         getReverseResolvedEnsAddressUseCase = mockk(),
@@ -134,7 +213,7 @@ internal class TokenReceiveModelTest {
                     shouldShowMemoDisclaimer = false,
                     receiveAddress = emptyList(),
                 ),
-                onDismiss = {},
+                onDismiss = onDismiss,
                 isNewScreenAllowed = isNewScreenAllowed,
             ),
         ),
@@ -142,6 +221,8 @@ internal class TokenReceiveModelTest {
         analyticsEventHandler = analyticsEventHandler,
         featureToggles = featureToggles,
         getAddFundsUpdateVariant = GetAddFundsUpdateVariantUseCase(abTestsManager),
+        getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
+        router = router,
     )
 
     private fun createBitcoin(): CryptoCurrency.Coin {
