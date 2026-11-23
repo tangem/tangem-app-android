@@ -15,6 +15,8 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.features.tokenreceive.createCoin
 import com.tangem.features.tokenreceive.createToken
+import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
+import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf
@@ -27,7 +29,7 @@ internal class ReceiveScreenStateFactoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class ReceiveHelper {
+    inner class HowToReceive {
 
         @ParameterizedTest
         @ProvideTestModels
@@ -46,7 +48,10 @@ internal class ReceiveScreenStateFactoryTest {
             val actual = factory.createScreen(addresses = emptyList(), onHowToReceiveClick = onHowToReceiveClick)
 
             // Assert
-            assertThat(actual.onHowToReceiveClick).isEqualTo(onHowToReceiveClick.takeIf { model.isShown })
+            assertThat(actual.howToReceive).isEqualTo(
+                HowToReceiveUM(icon = ReceiveHelperExchangeIconUM.Letter("B"), onClick = onHowToReceiveClick)
+                    .takeIf { model.isShown },
+            )
         }
 
         private fun provideTestModels() = listOf(

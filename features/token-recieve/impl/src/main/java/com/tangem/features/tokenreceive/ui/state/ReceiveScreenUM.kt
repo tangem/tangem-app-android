@@ -17,7 +17,7 @@ internal data class ReceiveScreenUM(
     val onCopyAddressClick: () -> Unit,
     val onCopyEnsClick: () -> Unit,
     val onAddressPageChange: (Int) -> Unit,
-    val onHowToReceiveClick: (() -> Unit)?,
+    val howToReceive: HowToReceiveUM?,
 )
 
 internal data class ReceiveAddressUM(
