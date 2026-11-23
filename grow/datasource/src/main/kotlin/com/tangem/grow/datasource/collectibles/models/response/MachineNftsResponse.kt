@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Response for GET /api/v1/machine/{externalId}/nfts
+ *
+ * @property nextCursor keyset token of the next page, `null` on the last one
  */
 @Serializable
 data class MachineNftsResponse(
@@ -13,8 +15,8 @@ data class MachineNftsResponse(
     val nfts: List<MachineNftDTO>,
     @SerialName("hasMore")
     val hasMore: Boolean,
-    @SerialName("page")
-    val page: Int,
     @SerialName("limit")
     val limit: Int,
+    @SerialName("nextCursor")
+    val nextCursor: String? = null,
 )
