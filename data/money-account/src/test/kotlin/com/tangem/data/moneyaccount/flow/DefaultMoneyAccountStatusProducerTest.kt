@@ -121,7 +121,7 @@ internal class DefaultMoneyAccountStatusProducerTest {
     }
 
     @Test
-    fun `GIVEN status is not an account WHEN network is lost THEN emits it as is`() = runTest {
+    fun `GIVEN onboarding status WHEN network is lost THEN emits it marked as only cache`() = runTest {
         // Arrange
         val activating = MoneyAccountStatusValue.Onboarding.Activating(
             source = StatusSource.ACTUAL,
@@ -136,7 +136,24 @@ internal class DefaultMoneyAccountStatusProducerTest {
         runCurrent()
 
         // Assert
-        assertThat(emitted).containsExactly(moneyStatus(activating))
+        assertThat(emitted).containsExactly(
+            moneyStatus(activating),
+            moneyStatus(activating.copy(source = StatusSource.ONLY_CACHE)),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN empty status WHEN network is lost THEN emits it as is`() = runTest {
+        // Arrange
+        storedStatus.value = null
+
+        // Act
+        val emitted = getEmittedValues(producer.produce())
+        isOnline.value = false
+        runCurrent()
+
+        // Assert
+        assertThat(emitted).containsExactly(moneyStatus(MoneyAccountStatusValue.Empty))
     }
 
     @Test
