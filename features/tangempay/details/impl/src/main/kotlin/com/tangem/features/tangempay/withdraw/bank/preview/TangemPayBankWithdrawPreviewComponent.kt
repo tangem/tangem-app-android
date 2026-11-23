@@ -13,6 +13,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
@@ -45,6 +46,7 @@ internal class TangemPayBankWithdrawPreviewComponent(
         val sourceAccount: BankWithdrawSourceAccount,
         val draft: StateFlow<BankWithdrawDraft>,
         val onOrderCreated: (BankOfframpOrderResult) -> Unit,
+        val onTransferSent: (BankOfframpTransfer) -> Unit,
         val onDestinationChanged: (OfframpDestination) -> Unit,
         val onNetworkFeeChanged: (BigDecimal) -> Unit,
         val newRecipientListener: NewRecipientListener,

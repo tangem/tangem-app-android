@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -43,8 +44,10 @@ internal class BankWithdrawCompletionFactoryTest {
     private val onNetworkFeeChanged: (BigDecimal) -> Unit = {}
     private val onQuoteExpired: () -> Unit = {}
     private val newRecipientListener: NewRecipientListener = mockk()
+    private val onTransferSent: (BankOfframpTransfer) -> Unit = {}
     private val callbacks = BankWithdrawCompletionFactory.Callbacks(
         onOrderCreated = onOrderCreated,
+        onTransferSent = onTransferSent,
         onDestinationChanged = onDestinationChanged,
         onNetworkFeeChanged = onNetworkFeeChanged,
         onQuoteExpired = onQuoteExpired,
@@ -79,6 +82,7 @@ internal class BankWithdrawCompletionFactoryTest {
                 onNetworkFeeChanged,
                 onQuoteExpired,
                 newRecipientListener,
+                onTransferSent,
             )
         } returns speiCompletion
         coEvery { routeCompletion.complete(any(), any()) } returns Unit
@@ -103,7 +107,7 @@ internal class BankWithdrawCompletionFactoryTest {
         // Assert
         assertThat(actual).isSameInstanceAs(orderCompletion)
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -167,7 +171,7 @@ internal class BankWithdrawCompletionFactoryTest {
         // Assert
         assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.UnsupportedConfiguration))
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any()) }
     }
 
     private fun TestScope.createMoneyAccountCompletion() = factory.create(

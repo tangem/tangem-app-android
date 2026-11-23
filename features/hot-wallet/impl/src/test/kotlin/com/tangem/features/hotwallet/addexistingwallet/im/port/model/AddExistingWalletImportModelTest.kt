@@ -11,12 +11,10 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.MnemonicRepository
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
 import com.tangem.test.core.ProvideTestModels
@@ -44,7 +42,6 @@ internal class AddExistingWalletImportModelTest {
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val callbacks: AddExistingWalletImportComponent.ModelCallbacks = mockk(relaxed = true)
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val mnemonic: Mnemonic = mockk()
 
     @BeforeEach
@@ -55,9 +52,7 @@ internal class AddExistingWalletImportModelTest {
             uiMessageSender,
             analyticsEventHandler,
             callbacks,
-            hotWalletFeatureToggles,
         )
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         every { mnemonicRepository.words } returns WORDS
         every { mnemonicRepository.generateMnemonic(PHRASE) } returns mnemonic
         coEvery { hotWalletImporter.import(any(), any(), any(), any(), any(), any(), any()) } returns WALLET_ID.right()
@@ -169,27 +164,6 @@ internal class AddExistingWalletImportModelTest {
         importModel.onDestroy()
     }
 
-    @Test
-    fun `GIVEN toggle off AND the wallet is already in the app WHEN the phrase imported THEN the snackbar shows as before`() =
-        runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery {
-                hotWalletImporter.import(any(), any(), any(), any(), any(), any(), any())
-            } returns HotWalletImportError.AlreadySaved.left()
-            val importModel = createModel(AddExistingWalletImportComponent.Params(callbacks))
-
-            // Act
-            importPhrase(importModel)
-
-            // Assert
-            val message = slot<SnackbarMessage>()
-            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-            assertThat(message.captured.message)
-                .isEqualTo(resourceReference(R.string.hw_import_seed_phrase_already_imported))
-            importModel.onDestroy()
-        }
-
     private fun provideTestModels() = listOf(
         SourceModel(
             name = "default source",
@@ -219,7 +193,6 @@ internal class AddExistingWalletImportModelTest {
             hotWalletImporter = hotWalletImporter,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
         )
         advanceUntilIdle()
         return model

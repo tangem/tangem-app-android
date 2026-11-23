@@ -1704,7 +1704,7 @@ internal class OnrampMainComponentModelTest {
     )
 
     @Test
-    fun `GIVEN toggle off WHEN model created THEN legacy availability check requested and country not reset`() {
+    fun `GIVEN design system off WHEN model created THEN legacy header shown and country reset`() {
         // Arrange
         val scheduler = TestCoroutineScheduler()
 
@@ -1712,38 +1712,66 @@ internal class OnrampMainComponentModelTest {
         val model = createModel(
             scheduler = scheduler,
             quotesFlow = flowOf(emptyList<OnrampQuote>().right()),
-            isCountryByIpEnabled = false,
+            isNewDesignSystemEnabled = false,
         )
         scheduler.runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { checkOnrampAvailabilityUseCase.invoke(userWallet, false) }
-        coVerify(exactly = 0) { resetOnrampCountryUseCase.invoke() }
+        coVerify(exactly = 1) { checkOnrampAvailabilityUseCase.invoke(userWallet, true, any()) }
+        coVerify(exactly = 1) { resetOnrampCountryUseCase.invoke() }
         assertThat(model.state.value.topBarConfig.countryButtonUM).isNull()
         assertThat(model.state.value.topBarConfig.endButtonUM).isNotNull()
+        model.onDestroy()
     }
 
     @Test
-    fun `GIVEN toggle off WHEN openSettings THEN settings screen opened`() {
+    fun `GIVEN design system off WHEN openSettings THEN country selection opened`() {
         // Arrange
         val scheduler = TestCoroutineScheduler()
         var settingsOpened = false
         val model = createModel(
             scheduler = scheduler,
             quotesFlow = flowOf(emptyList<OnrampQuote>().right()),
-            isCountryByIpEnabled = false,
+            isNewDesignSystemEnabled = false,
             openSettings = { settingsOpened = true },
         )
+        val bottomSheetSlot = model.attachBottomSheetSlot(initial = null)
+        scheduler.runCurrent()
 
         // Act
         model.openSettings()
+        scheduler.runCurrent()
 
         // Assert
-        assertThat(settingsOpened).isTrue()
+        assertThat(bottomSheetSlot.config).isEqualTo(OnrampMainBottomSheetConfig.SelectCountry)
+        assertThat(settingsOpened).isFalse()
+        model.onDestroy()
     }
 
     @Test
-    fun `GIVEN toggle on WHEN model created THEN country button shown and country reset`() {
+    fun `GIVEN design system on WHEN country emitted THEN flag shown`() {
+        // Arrange
+        val scheduler = TestCoroutineScheduler()
+        every { getOnrampCountryUseCase.invoke() } returns
+            flowOf(onrampCountry("USD").copy(name = "Country", image = "https://flag.png").right())
+
+        // Act
+        val model = createModel(
+            scheduler = scheduler,
+            quotesFlow = flowOf(emptyList<OnrampQuote>().right()),
+            isNewDesignSystemEnabled = true,
+        )
+        scheduler.runCurrent()
+
+        // Assert
+        val countryButton = model.state.value.topBarConfig.countryButtonUM
+        assertThat(countryButton?.flagUrl).isEqualTo("https://flag.png")
+        assertThat(countryButton?.countryName).isEqualTo("Country")
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN design system on WHEN model created THEN country button shown and country reset`() {
         // Arrange
         val scheduler = TestCoroutineScheduler()
 
@@ -1759,7 +1787,7 @@ internal class OnrampMainComponentModelTest {
     }
 
     @Test
-    fun `GIVEN toggle on WHEN model destroyed THEN country reset runs outside the cancelled model scope`() {
+    fun `GIVEN model WHEN destroyed THEN country reset runs outside the cancelled model scope`() {
         // Arrange
         val scheduler = TestCoroutineScheduler()
         val model = createModel(scheduler = scheduler, quotesFlow = flowOf(emptyList<OnrampQuote>().right()))
@@ -1770,24 +1798,6 @@ internal class OnrampMainComponentModelTest {
 
         // Assert
         coVerify(exactly = 2) { resetOnrampCountryUseCase.invoke() }
-    }
-
-    @Test
-    fun `GIVEN toggle off WHEN model destroyed THEN country not reset`() {
-        // Arrange
-        val scheduler = TestCoroutineScheduler()
-        val model = createModel(
-            scheduler = scheduler,
-            quotesFlow = flowOf(emptyList<OnrampQuote>().right()),
-            isCountryByIpEnabled = false,
-        )
-        scheduler.runCurrent()
-
-        // Act
-        model.onDestroy()
-
-        // Assert
-        coVerify(exactly = 0) { resetOnrampCountryUseCase.invoke() }
     }
 
     @Test
@@ -1839,7 +1849,7 @@ internal class OnrampMainComponentModelTest {
     private fun createModel(
         scheduler: TestCoroutineScheduler,
         quotesFlow: Flow<Either<OnrampError, List<OnrampQuote>>>,
-        isCountryByIpEnabled: Boolean = true,
+        isNewDesignSystemEnabled: Boolean = true,
         openSettings: () -> Unit = {},
         rampStateManager: RampStateManager = mockk {
             coEvery { availableForBuy(any(), any()) } returns ScenarioUnavailabilityReason.None
@@ -1849,7 +1859,7 @@ internal class OnrampMainComponentModelTest {
         countryByIpUseCase: GetOnrampCountryByIpUseCase = getOnrampCountryByIpUseCase,
     ): OnrampMainComponentModel {
         every { getOnrampQuotesUseCase.invoke() } returns quotesFlow
-        every { onrampFeatureToggles.isCountryByIpEnabled } returns isCountryByIpEnabled
+        every { onrampFeatureToggles.isNewDesignSystemEnabled } returns isNewDesignSystemEnabled
         val params = OnrampMainComponent.Params(
             userWalletId = USER_WALLET_ID,
             cryptoCurrency = cryptoCurrency,

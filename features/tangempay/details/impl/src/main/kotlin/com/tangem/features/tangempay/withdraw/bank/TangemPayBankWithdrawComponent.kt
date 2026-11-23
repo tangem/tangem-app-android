@@ -119,12 +119,26 @@ internal class TangemPayBankWithdrawComponent(
             fields = BankWithdrawFormFields.bankDetails,
             returnToPreview = false,
         )
-        TangemPayBankWithdrawInnerRoute.Preview -> TangemPayBankWithdrawPreviewComponent(
+        TangemPayBankWithdrawInnerRoute.Preview -> previewChild(componentContext = componentContext)
+        TangemPayBankWithdrawInnerRoute.Success -> TangemPayBankWithdrawSuccessComponent(
+            appComponentContext = childByContext(componentContext = componentContext, router = innerRouter),
+            params = TangemPayBankWithdrawSuccessComponent.Params(
+                draft = model.draft,
+                sourceAccount = params.sourceAccount,
+                onDoneClick = params.onCloseFlow,
+            ),
+        )
+        is TangemPayBankWithdrawInnerRoute.Edit -> editChild(step = config, componentContext = componentContext)
+    }
+
+    private fun previewChild(componentContext: ComponentContext): ComposableContentComponent =
+        TangemPayBankWithdrawPreviewComponent(
             appComponentContext = childByContext(componentContext = componentContext, router = innerRouter),
             params = TangemPayBankWithdrawPreviewComponent.Params(
                 sourceAccount = params.sourceAccount,
                 draft = model.draft,
                 onOrderCreated = model::onOrderCreated,
+                onTransferSent = model::onTransferSent,
                 onDestinationChanged = model::onDestinationChanged,
                 onNetworkFeeChanged = model::onNetworkFeeChanged,
                 newRecipientListener = model.newRecipientListener,
@@ -134,15 +148,6 @@ internal class TangemPayBankWithdrawComponent(
                 onCloseFlow = params.onCloseFlow,
             ),
         )
-        TangemPayBankWithdrawInnerRoute.Success -> TangemPayBankWithdrawSuccessComponent(
-            appComponentContext = childByContext(componentContext = componentContext, router = innerRouter),
-            params = TangemPayBankWithdrawSuccessComponent.Params(
-                draft = model.draft,
-                onDoneClick = params.onCloseFlow,
-            ),
-        )
-        is TangemPayBankWithdrawInnerRoute.Edit -> editChild(step = config, componentContext = componentContext)
-    }
 
     private fun editChild(
         step: TangemPayBankWithdrawInnerRoute.Edit,

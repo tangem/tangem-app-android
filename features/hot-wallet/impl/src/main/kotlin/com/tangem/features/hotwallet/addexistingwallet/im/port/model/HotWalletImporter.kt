@@ -22,7 +22,6 @@ import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -74,7 +73,6 @@ internal class HotWalletImporter @Inject constructor(
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase,
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase,
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
@@ -139,8 +137,6 @@ internal class HotWalletImporter @Inject constructor(
         val isAlreadySaved = isWalletAlreadySavedUseCase(mnemonic = mnemonic, passphrase = passphrase?.let(::String))
             .getOrElse { error ->
                 TangemLogger.e("Unable to check whether the wallet is already saved: $error")
-                // Without the toggle the import goes on as before and the save still catches a duplicate
-                if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled) return@getOrElse false
                 raise(HotWalletImportError.Unknown())
             }
         if (isAlreadySaved) raise(HotWalletImportError.AlreadySaved)
@@ -148,7 +144,6 @@ internal class HotWalletImporter @Inject constructor(
         val restriction = runSuspendCatching { getHotWalletAdditionRestrictionUseCase() }
             .getOrElse { error ->
                 TangemLogger.e("Unable to check the hot wallets limit", error)
-                if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled) return@getOrElse null
                 raise(HotWalletImportError.Unknown(error))
             }
         if (restriction == HotWalletAdditionRestriction.LimitReached) raise(HotWalletImportError.LimitReached)
