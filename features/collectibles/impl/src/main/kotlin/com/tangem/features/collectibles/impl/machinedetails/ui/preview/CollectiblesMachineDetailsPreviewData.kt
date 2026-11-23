@@ -13,6 +13,7 @@ internal object CollectiblesMachineDetailsPreviewData {
         grade = stringReference("PSA9"),
         title = stringReference("Raging Bolt EX"),
         value = stringReference("$4,000"),
+        onClick = {},
     )
 
     val content = CollectiblesMachineDetailsUM.Content(

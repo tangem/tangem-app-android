@@ -114,6 +114,7 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
   ├─ CollectiblesRoute.MachineDetails(externalId) → CollectiblesMachineDetailsComponent → CollectiblesMachineDetailsModel
   │     slot: TurboInfo sheet
   │     "Open for N USDC" → router.push(ConfirmOrder(externalId, isTurboEnabled))
+  │     prize tap → router.push(NftDetails(nftAddress, NotOwned))
   └─ CollectiblesRoute.ConfirmOrder(externalId, isTurboEnabled)
         → CollectiblesPackOpeningComponent → CollectiblesPackOpeningModel
         confirm order → throw → video → card, all inside the one route
@@ -463,6 +464,9 @@ so a card just won or a screen restored after process death still opens; an `Own
 `GET /buyback/available` for its offer and opens without one if that fails. `CollectiblesNftDtoConverter` reads the gacha
 API's card straight into `CollectibleNft`, the inventory's card model, so the prize pool, the metadata and the
 inventory share one type. A card that cannot be loaded either way shows a snackbar and closes the screen.
+
+**The prize pool and the inventory draw one tile.** `CollectiblesNftTile` (`impl/common/ui`) is the slab with the
+grade badge, the name and a second line; the inventory passes its buyback timer as `endBadge`.
 
 **The prize pool and the catalogue both page by a body-level cursor.** `CollectibleGachaMachineNftsBatchFetcher`
 mirrors `CollectibleGachaMachinesBatchFetcher`: the response's `nextCursor` feeds the next request, and a page
