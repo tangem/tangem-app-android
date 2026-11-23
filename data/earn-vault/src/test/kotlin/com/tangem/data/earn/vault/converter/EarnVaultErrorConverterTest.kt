@@ -50,6 +50,18 @@ internal class EarnVaultErrorConverterTest {
         assertThat(actual).isEqualTo(EarnVaultError.Parsing(cause))
     }
 
+    @Test
+    fun `GIVEN malformed number in response WHEN convert THEN Parsing`() {
+        // Arrange
+        val cause = NumberFormatException("Character a is neither a decimal digit number")
+
+        // Act
+        val actual = converter.convert(ApiResponseError.UnknownException(cause))
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVaultError.Parsing(cause))
+    }
+
     data class ConvertModel(val error: ApiResponseError, val expected: EarnVaultError)
 
     private fun provideTestModels() = listOf(

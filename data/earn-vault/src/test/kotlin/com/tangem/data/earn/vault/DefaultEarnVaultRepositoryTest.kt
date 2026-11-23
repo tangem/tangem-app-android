@@ -306,6 +306,23 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN clock moved back after read WHEN cached update THEN api called`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto())
+        givenPositions(EarnVaultPositionsResponse(items = emptyList()))
+        val repository = createRepository()
+        now = 60 * MINUTE
+        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+        now = 0L
+
+        // Act
+        repository.updatePositions(NETWORK, ADDRESS, refresh = false)
+
+        // Assert
+        coVerify(exactly = 2) { api.getPositions(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `GIVEN fresh positions WHEN update with refresh THEN api called`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())

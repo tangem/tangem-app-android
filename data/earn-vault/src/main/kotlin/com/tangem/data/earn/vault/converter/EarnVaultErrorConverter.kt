@@ -18,10 +18,13 @@ internal class EarnVaultErrorConverter @Inject constructor(
 
     override fun convert(value: ApiResponseError): EarnVaultError = when {
         value is ApiResponseError.HttpException -> value.toVaultError()
-        value is ApiResponseError.UnknownException && value.cause is SerializationException ->
+        value is ApiResponseError.UnknownException && value.cause.isDecodingFailure() ->
             EarnVaultError.Parsing(value.cause)
         else -> EarnVaultError.Network(value)
     }
+
+    /** Numbers are decoded by `BigDecimal(raw)`, which throws outside the serialization exceptions */
+    private fun Throwable.isDecodingFailure(): Boolean = this is SerializationException || this is NumberFormatException
 
     private fun ApiResponseError.HttpException.toVaultError(): EarnVaultError {
         val body = errorBody

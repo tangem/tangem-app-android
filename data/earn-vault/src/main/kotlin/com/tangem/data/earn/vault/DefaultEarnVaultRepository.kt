@@ -137,7 +137,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
      */
     private fun PositionsKey.isReadRecently(): Boolean {
         val readAt = positions.get().value[this]?.readAt ?: return false
-        return currentTimeProvider.nowMillis() - readAt < POSITIONS_REUSE_MILLIS
+        // A negative age is a clock moved back: it says nothing about freshness
+        return currentTimeProvider.nowMillis() - readAt in 0 until POSITIONS_REUSE_MILLIS
     }
 
     private fun <T : Any> Raise<EarnVaultError>.bodyOf(response: ApiResponse<T>): T =
