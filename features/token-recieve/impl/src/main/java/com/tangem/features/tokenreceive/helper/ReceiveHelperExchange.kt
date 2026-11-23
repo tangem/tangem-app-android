@@ -2,7 +2,9 @@ package com.tangem.features.tokenreceive.helper
 
 import androidx.annotation.StringRes
 import com.tangem.core.ui.R
+import kotlinx.serialization.Serializable
 
+@Serializable
 internal enum class ReceiveHelperExchange(
     val exchangeName: String,
     val texts: ReceiveHelperExchangeTexts?,

@@ -67,7 +67,7 @@ internal class TokenReceiveModel @Inject constructor(
 
     val stackNavigation = StackNavigation<TokenReceiveRoutes>()
 
-    val receiveHelperNavigation = SlotNavigation<Unit>()
+    val receiveHelperNavigation = SlotNavigation<String>()
 
     val warnings = tokenReceiveStateFactory.getWarnings().toImmutableList()
 
@@ -102,14 +102,14 @@ internal class TokenReceiveModel @Inject constructor(
         shareManager.shareText(text = address)
     }
 
-    override fun onHowToReceiveClick() {
+    override fun onHowToReceiveClick(address: String) {
         analyticsEventHandler.send(
             TokenReceiveNewAnalyticsEvent.ButtonHowToReceive(
                 token = getTokenName(),
                 blockchainName = params.config.cryptoCurrency.network.name,
             ),
         )
-        receiveHelperNavigation.activate(Unit)
+        receiveHelperNavigation.activate(address)
     }
 
     override fun onWarningAcknowledged() {
