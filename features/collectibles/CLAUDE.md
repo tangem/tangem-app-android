@@ -156,7 +156,7 @@ case and pushes the route — for `ChooseWallet` it first asks `PortfolioSelecto
 settings; a new collectibles record is stored first, right below the app-only Tangem Pay and Predictions blocks.
 
 Inner navigation is an `InnerRouter<CollectiblesRoute>` — routes of that type go to the inner stack,
-everything else falls through to the app `AppRouter`. `onChildBack()` reads
+everything else falls through to the parent `Router`. `onChildBack()` reads
 `if (stack.value.backStack.isEmpty()) router.pop() else stackNavigation.pop()`, so back from the first
 inner screen leaves the feature entirely. Bottom sheets are per-screen `childSlot`s (main, machine details,
 pack opening), each with `handleBackButton = false`.
