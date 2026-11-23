@@ -8,9 +8,8 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.quote.QuoteStatus
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.quotes.single.SingleQuoteStatusFetcher
 import com.tangem.domain.quotes.single.SingleQuoteStatusProducer
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
@@ -19,14 +18,13 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
 import java.math.BigDecimal
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
 internal class MoneyAccountCurrenciesProvider @Inject constructor(
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
-    private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
-    private val getMoneyAccountCryptoCurrencyStatusUseCase: GetMoneyAccountCryptoCurrencyStatusUseCase,
     private val currenciesRepository: CurrenciesRepository,
     private val walletManagersFacade: WalletManagersFacade,
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
@@ -37,7 +35,11 @@ internal class MoneyAccountCurrenciesProvider @Inject constructor(
         userWalletId: UserWalletId,
         currency: CryptoCurrency,
     ): Flow<Pair<Account, CryptoCurrencyStatus>> {
-        return getMoneyAccountCryptoCurrencyStatusUseCase(userWalletId = userWalletId, currency = currency)
+        return moneyAccountStatusSupplier(userWalletId).mapNotNull { accountStatus ->
+            accountStatus.getCryptoCurrencyStatus(currency)
+                .map { status -> accountStatus.account to status }
+                .getOrNull()
+        }
     }
 
     override suspend fun getStatuses(userWalletId: UserWalletId, network: Network): List<CryptoCurrencyStatus> {
@@ -62,13 +64,6 @@ internal class MoneyAccountCurrenciesProvider @Inject constructor(
 
     override suspend fun findCurrency(userWalletId: UserWalletId, currencyId: CryptoCurrency.ID): CryptoCurrency? {
         return getAccount(userWalletId)?.cryptoCurrency?.takeIf { it.id == currencyId }
-    }
-
-    override suspend fun refresh(userWalletId: UserWalletId, network: Network) {
-        if (getAccount(userWalletId)?.cryptoCurrency?.network?.id != network.id) return
-
-        moneyAccountStatusFetcher(MoneyAccountStatusFetcher.Params(userWalletId))
-            .onLeft { TangemLogger.e("Unable to refresh the Money account status", it) }
     }
 
     private suspend fun getAccount(userWalletId: UserWalletId): MoneyAccountStatusValue.Account? {

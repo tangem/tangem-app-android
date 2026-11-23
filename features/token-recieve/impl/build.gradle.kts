@@ -24,9 +24,11 @@ dependencies {
     implementation(deps.lifecycle.compose)
     implementation(deps.kotlin.serialization)
     implementation(deps.decompose.ext.compose)
+    implementation(deps.zxing.qrCore)
 
     /** DI */
     implementation(deps.hilt.android)
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
     implementation(deps.haze)
     implementation(deps.kotlin.coroutines)
@@ -39,8 +41,10 @@ dependencies {
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
+    implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
 
     /** Domain modules */
@@ -49,6 +53,14 @@ dependencies {
     implementation(projects.domain.tokens)
     implementation(projects.domain.tokens.models)
 
+    /** Libs */
+    implementation(projects.libs.blockchainSdk)
+    implementation(projects.libs.crypto)
+    implementation(tangemDeps.blockchain)
+
     /** Feature Apis */
     implementation(projects.features.tokenRecieve.api)
+
+    /** Tests */
+    testImplementation(projects.test.core)
 }

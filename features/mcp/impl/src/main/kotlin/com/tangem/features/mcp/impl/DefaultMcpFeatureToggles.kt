@@ -8,9 +8,9 @@ internal class DefaultMcpFeatureToggles(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : McpFeatureToggles {
 
-    override val isMcpEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1721_MCP_ENABLED)
-
     override val isWalletLinkingEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19455_MCP_WALLET_LINKING_ENABLED)
+
+    override val isIntentsHistoryEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19454_MCP_INTENTS_HISTORY_ENABLED)
 }

@@ -3,7 +3,6 @@ package com.tangem.domain.yield.supply.status
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.domain.models.currency.balance.ContributionResolver
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.network.NetworkStatus
@@ -11,20 +10,18 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
-import com.tangem.domain.tokens.TokensFeatureToggles
+import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
 import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.yield.MockYieldSupply
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
@@ -33,11 +30,11 @@ import java.math.BigDecimal
 internal class YieldModuleStatusContributionProviderTest {
 
     private val yieldModuleStatusSupplier: YieldModuleStatusSupplier = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
+    private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory = mockk()
 
     private val provider = YieldModuleStatusContributionProvider(
         yieldModuleStatusSupplier = yieldModuleStatusSupplier,
-        tokensFeatureToggles = tokensFeatureToggles,
+        wrappedNativeFactory = wrappedNativeFactory,
     )
 
     private val userWalletId = UserWalletId("011")
@@ -48,23 +45,9 @@ internal class YieldModuleStatusContributionProviderTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(yieldModuleStatusSupplier, tokensFeatureToggles)
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
+        clearMocks(yieldModuleStatusSupplier, wrappedNativeFactory)
+        every { wrappedNativeFactory.create(any()) } returns null
     }
-
-    @Test
-    fun `GIVEN yield contribution disabled WHEN contributions THEN empty resolver without reading statuses`() =
-        runTest {
-            // Arrange
-            every { tokensFeatureToggles.isYieldContributionEnabled } returns false
-
-            // Act
-            val actual = provider.contributions(userWallet).first()
-
-            // Assert
-            assertThat(actual).isSameInstanceAs(ContributionResolver.Empty)
-            verify(exactly = 0) { yieldModuleStatusSupplier(any()) }
-        }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -73,6 +56,7 @@ internal class YieldModuleStatusContributionProviderTest {
         every {
             yieldModuleStatusSupplier(YieldModuleStatusProducer.Params(userWalletId = userWalletId))
         } returns flowOf(model.statuses)
+        every { wrappedNativeFactory.create(any()) } returns model.wrappedNative
 
         // Act
         val actual = provider.contributions(userWallet).first().resolve(
@@ -234,6 +218,26 @@ internal class YieldModuleStatusContributionProviderTest {
             statuses = setOf(status()),
             expected = null,
         ),
+        ResolveModel(
+            name = "active status of the network's wrapped native token",
+            statuses = setOf(status(isActive = true, effectiveProtocolBalance = BigDecimal("7"))),
+            wrappedNative = MockYieldSupply.token(contractAddress = "0xTOKENABC"),
+            expected = null,
+        ),
+        ResolveModel(
+            name = "active status of a token that is not the network's wrapped native token",
+            statuses = setOf(status(isActive = true, effectiveProtocolBalance = BigDecimal("7"))),
+            wrappedNative = MockYieldSupply.token(contractAddress = "0xOtherWrapped"),
+            expected = YieldSupplyContribution(
+                status = YieldSupplyStatus(
+                    isActive = true,
+                    isInitialized = true,
+                    isAllowedToSpend = true,
+                    effectiveProtocolBalance = BigDecimal("7"),
+                ),
+                source = StatusSource.ONLY_CACHE,
+            ),
+        ),
     )
 
     private fun status(
@@ -270,6 +274,7 @@ internal class YieldModuleStatusContributionProviderTest {
         val statuses: Set<YieldModuleStatus>,
         val expected: YieldSupplyContribution?,
         val currency: CryptoCurrency = MockYieldSupply.token(contractAddress = "0xTokenAbC"),
+        val wrappedNative: CryptoCurrency.Token? = null,
     ) {
         override fun toString(): String = name
     }

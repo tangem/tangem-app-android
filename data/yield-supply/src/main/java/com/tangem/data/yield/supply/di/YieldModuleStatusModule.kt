@@ -11,7 +11,9 @@ import com.tangem.datasource.utils.create
 import com.tangem.domain.common.wallets.CryptoCurrencyDataCleaner
 import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
-import com.tangem.domain.tokens.TokensFeatureToggles
+import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
+import com.tangem.domain.models.yield.supply.YieldSupplyBalanceProvider
+import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionFetcher
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionProvider
 import com.tangem.domain.yield.supply.status.YieldModuleStatusFetcher
@@ -59,27 +61,33 @@ internal object YieldModuleStatusModule {
     }
 
     @Provides
-    @IntoSet
-    fun provideYieldModuleStatusContributionFetcher(
+    fun provideYieldSupplyBalanceFetcher(
         yieldModuleStatusFetcher: YieldModuleStatusFetcher,
-        tokensFeatureToggles: TokensFeatureToggles,
-    ): BalanceContributionFetcher {
-        return YieldModuleStatusContributionFetcher(
-            yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-            tokensFeatureToggles = tokensFeatureToggles,
+    ): YieldSupplyBalanceFetcher {
+        return YieldModuleStatusContributionFetcher(yieldModuleStatusFetcher = yieldModuleStatusFetcher)
+    }
+
+    @Provides
+    @IntoSet
+    fun provideYieldSupplyBalanceFetcherIntoSet(fetcher: YieldSupplyBalanceFetcher): BalanceContributionFetcher {
+        return fetcher
+    }
+
+    @Provides
+    fun provideYieldSupplyBalanceProvider(
+        yieldModuleStatusSupplier: YieldModuleStatusSupplier,
+        wrappedNativeFactory: YieldSupplyWrappedNativeFactory,
+    ): YieldSupplyBalanceProvider {
+        return YieldModuleStatusContributionProvider(
+            yieldModuleStatusSupplier = yieldModuleStatusSupplier,
+            wrappedNativeFactory = wrappedNativeFactory,
         )
     }
 
     @Provides
     @IntoSet
-    fun provideYieldModuleStatusContributionProvider(
-        yieldModuleStatusSupplier: YieldModuleStatusSupplier,
-        tokensFeatureToggles: TokensFeatureToggles,
-    ): BalanceContributionProvider {
-        return YieldModuleStatusContributionProvider(
-            yieldModuleStatusSupplier = yieldModuleStatusSupplier,
-            tokensFeatureToggles = tokensFeatureToggles,
-        )
+    fun provideYieldSupplyBalanceProviderIntoSet(provider: YieldSupplyBalanceProvider): BalanceContributionProvider {
+        return provider
     }
 
     @Provides

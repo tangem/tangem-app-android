@@ -50,7 +50,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -102,7 +101,6 @@ internal class WalletBackupModelTest {
         every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns false
         coEvery { cloudBackupRepository.isBackedUp(any()) } returns false
         coEvery { cloudBackupRepository.signOut() } just Runs
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         coEvery { cloudBackupRepository.hasAccountOf(any()) } returns false
         pinnedWalletId = null
         coEvery { cloudBackupRepository.withAccountOf<Any?>(any(), any()) } coAnswers {
@@ -408,7 +406,10 @@ internal class WalletBackupModelTest {
         verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonHardwareUpdate> { true }) }
         verify {
             router.push(
-                route = AppRoute.WalletHardwareBackup(userWalletId = walletId),
+                route = AppRoute.WalletHardwareBackup(
+                    userWalletId = walletId,
+                    source = AppRoute.WalletHardwareBackup.Source.BACKUP,
+                ),
                 onComplete = any(),
             )
         }
@@ -819,87 +820,6 @@ internal class WalletBackupModelTest {
             assertThat(model.uiState.value.googleDriveStatus).isEqualTo(BackupStatus.Done)
             model.onDestroy()
         }
-
-    @Nested
-    inner class MultipleHotWalletsDisabled {
-
-        @BeforeEach
-        fun disableMultipleHotWallets() {
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns true
-            coEvery { cloudBackupRepository.isBackedUp("011") } returns true
-        }
-
-        @Test
-        fun `GIVEN backup without a remembered account AND file not found WHEN model created THEN FileNotFound required`() =
-            runTest {
-                // Arrange
-                coEvery { cloudBackupRepository.findBackups() } returns emptyList<CloudBackupInfo>().right()
-
-                // Act
-                val model = createModel(this)
-                advanceUntilIdle()
-
-                // Assert
-                assertThat(model.uiState.value.googleDriveStatus)
-                    .isEqualTo(BackupStatus.ActionRequired(BackupStatus.ActionRequired.Reason.FileNotFound))
-                model.onDestroy()
-            }
-
-        @Test
-        fun `GIVEN a remembered account AND no access WHEN retry clicked THEN the account is picked again`() = runTest {
-            // Arrange
-            coEvery { cloudBackupRepository.hasAccountOf("011") } returns true
-            coEvery { cloudBackupRepository.findBackups(interactive = false) } returns
-                CloudBackupError.AuthRequired.left()
-            var listedInteractivelyFor: String? = "unset"
-            coEvery { cloudBackupRepository.findBackups(interactive = true) } coAnswers {
-                listedInteractivelyFor = pinnedWalletId
-                listOf(backup(walletId = "011")).right()
-            }
-            val sentMessages = mutableListOf<UiMessage>()
-            every { uiMessageSender.send(capture(sentMessages)) } just Runs
-            val model = createModel(this)
-            advanceUntilIdle()
-
-            // Act
-            model.uiState.value.onGoogleDriveClick()
-            clickSheetButton(sentMessages, R.string.hw_cloud_backup_retry)
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(listedInteractivelyFor).isNull()
-            coVerifyOrder {
-                cloudBackupRepository.signOut()
-                cloudBackupRepository.findBackups(interactive = true)
-            }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN a remembered account AND file not found WHEN create clicked THEN the account is asked again`() =
-            runTest {
-                // Arrange
-                coEvery { cloudBackupRepository.hasAccountOf("011") } returns true
-                coEvery { cloudBackupRepository.findBackups() } returns emptyList<CloudBackupInfo>().right()
-                val sentMessages = mutableListOf<UiMessage>()
-                every { uiMessageSender.send(capture(sentMessages)) } just Runs
-                val model = createModel(this)
-                advanceUntilIdle()
-
-                // Act
-                model.uiState.value.onGoogleDriveClick()
-                clickSheetButton(sentMessages, R.string.hw_cloud_backup_not_found_create)
-                advanceUntilIdle()
-
-                // Assert
-                coVerifyOrder {
-                    cloudBackupRepository.signOut()
-                    router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any())
-                }
-                model.onDestroy()
-            }
-    }
 
     private fun clickSheetButton(sentMessages: List<UiMessage>, textRes: Int) {
         val sheet = sentMessages.filterIsInstance<BottomSheetMessage>().last()

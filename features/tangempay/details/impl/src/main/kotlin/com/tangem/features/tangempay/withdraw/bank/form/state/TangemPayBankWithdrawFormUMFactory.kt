@@ -11,6 +11,7 @@ import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFieldE
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFieldKind
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.form.model.FormState
+import com.tangem.features.tangempay.withdraw.bank.form.model.canSuggestSavedRecipients
 import com.tangem.features.tangempay.withdraw.bank.form.model.kindIn
 import com.tangem.features.tangempay.withdraw.bank.form.model.placeholderIn
 import com.tangem.features.tangempay.withdraw.bank.form.state.TangemPayBankWithdrawFormUM.FieldUM
@@ -36,7 +37,6 @@ internal class TangemPayBankWithdrawFormUMFactory(
         val isFilled = fields.all { field -> !values[field].isNullOrBlank() }
         // A saved account's address may have changed, so Continue next to its suggestion opens the fields to fill.
         val isRevealingFields = !isFilled && suggestions.isNotEmpty()
-        val lastEditableField = fields.lastOrNull { field -> field !in state.locked }
         return TangemPayBankWithdrawFormUM(
             header = BankWithdrawHeaderFactory.create(
                 draft = draft,
@@ -44,18 +44,14 @@ internal class TangemPayBankWithdrawFormUMFactory(
                 onCloseClick = callbacks.onCloseClick,
             ),
             fields = fields
-                .map { field ->
-                    if (field in state.locked) {
-                        FieldUM.Locked(field = field, value = values[field].orEmpty(), placeholder = field.placeholder)
-                    } else {
-                        createField(
-                            field = field,
-                            values = values,
-                            displayNames = displayNames,
-                            error = state.errors[field]?.toText(),
-                            isLast = field == lastEditableField,
-                        )
-                    }
+                .mapIndexed { index, field ->
+                    createField(
+                        field = field,
+                        values = values,
+                        displayNames = displayNames,
+                        error = state.errors[field]?.toText(),
+                        isLast = index == fields.lastIndex,
+                    )
                 }
                 .toImmutableList(),
             suggestions = suggestions,
@@ -70,10 +66,10 @@ internal class TangemPayBankWithdrawFormUMFactory(
         state: FormState,
         accounts: List<BankAccount>,
     ): ImmutableList<SuggestionUM> {
-        val field = BankWithdrawFormField.AccountNumber
-        if (field !in fields || state.focusedField != field) return persistentListOf()
+        val field = state.focusedField?.takeIf { it in fields && it.canSuggestSavedRecipients }
+            ?: return persistentListOf()
         val prefix = values[field].orEmpty().trim()
-        return BankAccountSuggestions.match(accounts = accounts, prefix = prefix)
+        return BankAccountSuggestions.match(accounts = accounts, field = field, prefix = prefix)
             .map { account ->
                 SuggestionUM(
                     id = account.id,

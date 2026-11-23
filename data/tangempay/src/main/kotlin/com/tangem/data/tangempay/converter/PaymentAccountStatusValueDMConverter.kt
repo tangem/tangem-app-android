@@ -65,6 +65,7 @@ internal class PaymentAccountStatusValueDMConverter @Inject constructor(
                         cardType = card.cardType.name,
                     )
                 },
+                isKycAdditionalInfoRequired = value.isKycAdditionalInfoRequired,
             )
             is PaymentAccountStatusValue.Error.CardIssueFailed -> PaymentAccountStatusValueDM.CardIssueFailed(
                 customerId = value.customerId,
@@ -129,6 +130,7 @@ internal class PaymentAccountStatusValueDMConverter @Inject constructor(
                 isBankOfframpAvailable = null,
                 tariffPlan = null,
                 isPaymentAccountIssuing = false,
+                isKycAdditionalInfoRequired = value.isKycAdditionalInfoRequired,
             )
             is PaymentAccountStatusValueDM.KycRequired -> PaymentAccountStatusValue.KycRequired(
                 source = StatusSource.CACHE,

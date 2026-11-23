@@ -7,7 +7,6 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.domain.account.models.AccountList
-import com.tangem.domain.account.status.contribution.YieldSupplyContributionProvider
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
@@ -38,7 +37,6 @@ import com.tangem.domain.staking.contribution.StakingContributionProvider
 import com.tangem.domain.staking.model.*
 import com.tangem.domain.staking.model.stakingBalanceData
 import com.tangem.domain.staking.multi.MultiStakingBalanceSupplier
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.domain.yield.supply.status.YieldModuleStatusContributionProvider
 import com.tangem.domain.yield.supply.status.YieldModuleStatusSupplier
@@ -88,29 +86,9 @@ internal class SingleAccountStatusListProducerContributionsTest {
     }
 
     @Test
-    fun `GIVEN yield positions source disabled WHEN produced THEN yield status comes from the network status`() =
-        runTest {
-            // Act
-            val status = produceCurrencyStatus(currency = yieldToken, isYieldPositionsSourceEnabled = false)
-
-            // Assert
-            val expectedStatus = YieldSupplyStatus(
-                isActive = true,
-                isInitialized = true,
-                isAllowedToSpend = true,
-                effectiveProtocolBalance = BigDecimal("4"),
-            )
-            assertThat(status.value.yieldSupply).isEqualTo(expectedStatus)
-            assertThat(status.value.yieldSupplyStatus).isEqualTo(expectedStatus)
-            assertThat(status.value.contributions).containsExactly(
-                YieldSupplyContribution(status = networkYieldStatus, source = StatusSource.ACTUAL),
-            )
-        }
-
-    @Test
-    fun `GIVEN yield positions source enabled WHEN produced THEN yield status comes from the position`() = runTest {
+    fun `GIVEN a yield position WHEN produced THEN yield status comes from the position`() = runTest {
         // Act
-        val status = produceCurrencyStatus(currency = yieldToken, isYieldPositionsSourceEnabled = true)
+        val status = produceCurrencyStatus(currency = yieldToken)
 
         // Assert
         val expectedStatus = YieldSupplyStatus(
@@ -131,7 +109,7 @@ internal class SingleAccountStatusListProducerContributionsTest {
     fun `GIVEN supplied funds inside the network amount WHEN produced with positions THEN they are not added again`() =
         runTest {
             // Act — today's SDK: amount 10 already holds the supplied funds
-            val status = produceCurrencyStatus(currency = yieldToken, isYieldPositionsSourceEnabled = true)
+            val status = produceCurrencyStatus(currency = yieldToken)
 
             // Assert
             assertThat(status.value.amount).isEqualTo(BigDecimal("10"))
@@ -139,14 +117,10 @@ internal class SingleAccountStatusListProducerContributionsTest {
         }
 
     @Test
-    fun `GIVEN yield positions source enabled and no position WHEN produced THEN network yield status is ignored`() =
+    fun `GIVEN no yield position WHEN produced THEN network yield status is ignored`() =
         runTest {
             // Act
-            val status = produceCurrencyStatus(
-                currency = yieldToken,
-                isYieldPositionsSourceEnabled = true,
-                positions = emptySet(),
-            )
+            val status = produceCurrencyStatus(currency = yieldToken, positions = emptySet())
 
             // Assert
             assertThat(status.value.yieldSupply).isNull()
@@ -169,14 +143,12 @@ internal class SingleAccountStatusListProducerContributionsTest {
         wallet: UserWallet = userWallet,
         currency: CryptoCurrency = this@SingleAccountStatusListProducerContributionsTest.currency,
         contributionProviders: Set<BalanceContributionProvider>? = null,
-        isYieldPositionsSourceEnabled: Boolean = false,
         positions: Set<YieldModuleStatus> = setOf(yieldPosition),
     ): CryptoCurrencyStatus {
         val producer = createProducer(
             wallet = wallet,
             currency = currency,
             contributionProviders = contributionProviders,
-            isYieldPositionsSourceEnabled = isYieldPositionsSourceEnabled,
             positions = positions,
         )
         val emissions = getEmittedValues(producer.produce())
@@ -192,13 +164,9 @@ internal class SingleAccountStatusListProducerContributionsTest {
         wallet: UserWallet,
         currency: CryptoCurrency,
         contributionProviders: Set<BalanceContributionProvider>?,
-        isYieldPositionsSourceEnabled: Boolean,
         positions: Set<YieldModuleStatus>,
     ): DefaultSingleAccountStatusListProducer {
         val id = wallet.walletId
-        val tokensFeatureToggles: TokensFeatureToggles = mockk {
-            every { this@mockk.isYieldContributionEnabled } returns isYieldPositionsSourceEnabled
-        }
         val yieldModuleStatusSupplier: YieldModuleStatusSupplier = mockk {
             every { this@mockk.invoke(any()) } returns flowOf(positions)
         }
@@ -255,13 +223,11 @@ internal class SingleAccountStatusListProducerContributionsTest {
                     stakingIdFactory = stakingIdFactory,
                     analyticsExceptionHandler = analyticsExceptionHandler,
                 ),
-                YieldSupplyContributionProvider(tokensFeatureToggles = tokensFeatureToggles),
                 YieldModuleStatusContributionProvider(
                     yieldModuleStatusSupplier = yieldModuleStatusSupplier,
-                    tokensFeatureToggles = tokensFeatureToggles,
+                    wrappedNativeFactory = mockk { every { create(any()) } returns null },
                 ),
             ),
-            tokensFeatureToggles = tokensFeatureToggles,
         )
     }
 

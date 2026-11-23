@@ -8,6 +8,8 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.crypto.bip39.Mnemonic
@@ -44,7 +46,13 @@ internal class AddExistingWalletImportModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(mnemonicRepository, hotWalletImporter, uiMessageSender, analyticsEventHandler, callbacks)
+        clearMocks(
+            mnemonicRepository,
+            hotWalletImporter,
+            uiMessageSender,
+            analyticsEventHandler,
+            callbacks,
+        )
         every { mnemonicRepository.words } returns WORDS
         every { mnemonicRepository.generateMnemonic(PHRASE) } returns mnemonic
         coEvery { hotWalletImporter.import(any(), any(), any(), any(), any(), any(), any()) } returns WALLET_ID.right()
@@ -131,6 +139,28 @@ internal class AddExistingWalletImportModelTest {
 
         // Assert
         verify(exactly = 0) { analyticsEventHandler.send(ofType<NoticeMobileWalletLimit>()) }
+        importModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the wallet is already in the app WHEN the phrase imported THEN the already added dialog shows`() = runTest {
+        // Arrange
+        coEvery {
+            hotWalletImporter.import(any(), any(), any(), any(), any(), any(), any())
+        } returns HotWalletImportError.AlreadySaved.left()
+        val importModel = createModel(AddExistingWalletImportComponent.Params(callbacks))
+
+        // Act
+        importPhrase(importModel)
+
+        // Assert
+        val message = slot<DialogMessage>()
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        assertThat(message.captured.title)
+            .isEqualTo(resourceReference(R.string.user_wallet_list_error_wallet_already_saved_title))
+        assertThat(message.captured.message)
+            .isEqualTo(resourceReference(R.string.user_wallet_list_error_wallet_already_saved))
+        verify(exactly = 0) { callbacks.onWalletImported(any()) }
         importModel.onDestroy()
     }
 

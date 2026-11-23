@@ -22,7 +22,6 @@ internal class DetailsModelFeedbackTest : DetailsModelTestBase() {
         // Arrange
         val wallet = hotWallet(wallet1)
         val meta = metaInfo(wallet1)
-        every { getWalletsUseCase.invokeSync() } returns listOf(wallet)
         every { getSelectedWalletSyncUseCase() } returns wallet.right()
         coEvery { getWalletMetaInfoUseCase(wallet1) } returns meta.right()
 
@@ -42,7 +41,6 @@ internal class DetailsModelFeedbackTest : DetailsModelTestBase() {
     @Test
     fun `GIVEN meta info missing WHEN support email clicked THEN no email sent`() = runTest {
         val wallet = hotWallet(wallet1)
-        every { getWalletsUseCase.invokeSync() } returns listOf(wallet)
         every { getSelectedWalletSyncUseCase() } returns wallet.right()
         coEvery { getWalletMetaInfoUseCase(wallet1) } returns Throwable().left()
 
