@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +32,7 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.surface.materialStrokeBrush
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItem
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -153,7 +153,7 @@ private fun Header(modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Modifier = Modifier) {
-    val strokeBrush = selectedChipStrokeBrush()
+    val strokeBrush = materialStrokeBrush()
     Column(modifier = modifier) {
         Column(
             modifier = Modifier.padding(bottom = 6.dp),
@@ -211,17 +211,6 @@ private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Mod
 }
 
 @Composable
-private fun selectedChipStrokeBrush(): Brush {
-    val materialBorder = TangemTheme.colors3.material.border
-    return Brush.linearGradient(
-        0f to materialBorder.start,
-        STROKE_MID_START_STOP to materialBorder.mid,
-        STROKE_MID_END_STOP to materialBorder.mid,
-        1f to materialBorder.end,
-    )
-}
-
-@Composable
 internal fun ConciergeDemandSurveySuccessContent(onDoneClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         TangemModalStatus(
@@ -247,9 +236,6 @@ internal fun ConciergeDemandSurveySuccessContent(onDoneClick: () -> Unit, modifi
         }
     }
 }
-
-private const val STROKE_MID_START_STOP = 0.4f
-private const val STROKE_MID_END_STOP = 0.6f
 
 // region Preview
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
