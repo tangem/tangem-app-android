@@ -27,10 +27,10 @@ internal object CollectiblesModelFactory {
         nft = CollectibleNft(
             nftAddress = nftAddress,
             type = CollectibleNft.Type.CARD,
-            title = "",
             name = name,
             description = description,
             cardName = cardName,
+            serialNumber = null,
             year = year,
             set = set,
             grade = grade,

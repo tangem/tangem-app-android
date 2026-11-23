@@ -115,7 +115,7 @@ internal class TokenActionsModel @Inject constructor(
 
     private fun refreshRegion(data: CryptoCurrencyData) {
         lookupJob?.cancel()
-        if (params.context != TokenActionsContext.AddFunds || !onrampRegionRestrictionResolver.isEnabled) {
+        if (params.context != TokenActionsContext.AddFunds) {
             selectedToken.value = SelectedToken(data, OnrampRegionState.Allowed)
             return
         }

@@ -201,7 +201,7 @@ internal class ForgetWalletModel @Inject constructor(
                     }
 
                     uiState.update { it.copy(isInProgress = false) }
-                    if (isSocialDeletion && hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
+                    if (isSocialDeletion) {
                         showDeletionFailedDialog()
                     } else {
                         uiMessageSender.send(

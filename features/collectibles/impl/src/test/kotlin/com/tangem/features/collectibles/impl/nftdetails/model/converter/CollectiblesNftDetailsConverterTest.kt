@@ -23,9 +23,9 @@ import kotlin.time.toJavaDuration
 internal class CollectiblesNftDetailsConverterTest {
 
     @Test
-    fun `GIVEN an ungraded card without a title WHEN convert THEN title is empty and no rows`() {
+    fun `GIVEN an ungraded card without name attributes WHEN convert THEN title is empty and no rows`() {
         // Arrange
-        val item = createItem(nft = createNft(title = "", grade = null, insuredValue = null))
+        val item = createItem(nft = createNft(year = null, serialNumber = null, cardName = null, grade = null, insuredValue = null))
 
         // Act
         val actual = CollectiblesNftDetailsConverter.convert(item, now = NOW)
@@ -36,7 +36,7 @@ internal class CollectiblesNftDetailsConverterTest {
     }
 
     @Test
-    fun `GIVEN a graded card WHEN convert THEN title is the card title and rows follow the grade`() {
+    fun `GIVEN a graded card WHEN convert THEN title is year serial and name and rows follow the grade`() {
         // Arrange
         val item = createItem(nft = createNft())
 
@@ -108,7 +108,9 @@ internal class CollectiblesNftDetailsConverterTest {
         CollectibleInventoryItem(nft = nft, buybackOffer = buybackOffer)
 
     private fun createNft(
-        title: String = "2002 #88/105 Unown T",
+        year: String? = "2002",
+        serialNumber: String? = "88/105",
+        cardName: String? = "Unown T",
         grade: CollectibleNft.Grade? = CollectibleNft.Grade(
             company = "CGC",
             value = "9",
@@ -120,11 +122,11 @@ internal class CollectiblesNftDetailsConverterTest {
     ) = CollectibleNft(
         nftAddress = "nft_1",
         type = CollectibleNft.Type.CARD,
-        title = title,
         name = "2002 Pokemon Neo Destiny Unown T",
         description = null,
-        cardName = "Unown T",
-        year = "2002",
+        cardName = cardName,
+        serialNumber = serialNumber,
+        year = year,
         set = null,
         grade = grade,
         insuredValue = insuredValue,

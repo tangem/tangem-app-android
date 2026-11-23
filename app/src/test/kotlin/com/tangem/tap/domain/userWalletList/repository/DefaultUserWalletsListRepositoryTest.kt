@@ -2,7 +2,6 @@ package com.tangem.tap.domain.userWalletList.repository
 
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemError
 import com.tangem.common.test.domain.card.MockScanResponseFactory
@@ -73,7 +72,6 @@ internal class DefaultUserWalletsListRepositoryTest {
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val walletRegistrationTrigger: WalletRegistrationTrigger = mockk(relaxed = true)
     private val seenWalletCardReporter: SeenWalletCardReporter = mockk(relaxed = true)
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
 
     private val walletA = MockUserWalletFactory.create().copy(walletId = UserWalletId("0011"), name = "Wallet A")
     private val walletB = MockUserWalletFactory.create().copy(walletId = UserWalletId("0022"), name = "Wallet B")
@@ -92,11 +90,9 @@ internal class DefaultUserWalletsListRepositoryTest {
             userWalletSelectedHandler,
             walletRegistrationTrigger,
             seenWalletCardReporter,
-            hotWalletFeatureToggles,
             passwordRequester,
         )
 
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         coEvery { publicInformationRepository.delete(any()) } returns CompletionResult.Success(Unit)
         coEvery { sensitiveInformationRepository.delete(any()) } returns CompletionResult.Success(Unit)
 
@@ -121,7 +117,6 @@ internal class DefaultUserWalletsListRepositoryTest {
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             walletRegistrationTrigger = Lazy { walletRegistrationTrigger },
             seenWalletCardReporter = Lazy { seenWalletCardReporter },
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
         )
     }
 
@@ -579,7 +574,6 @@ internal class DefaultUserWalletsListRepositoryTest {
     fun `GIVEN hot wallets listed WHEN save wallet allowed by limit THEN wallet saved`(model: HotWalletsLimitModel) =
         runTest {
             // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns model.isMultipleHotWalletsEnabled
             repository.userWallets.value = model.listedWallets
             coEvery { publicInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
             coEvery { sensitiveInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
@@ -609,12 +603,6 @@ internal class DefaultUserWalletsListRepositoryTest {
             listedWallets = hotWallets(MAX_HOT_WALLETS_COUNT - 1),
             walletToSave = hotWallet(index = 99),
         ),
-        HotWalletsLimitModel(
-            description = "new hot wallet at the limit with multiple hot wallets disabled",
-            listedWallets = hotWallets(MAX_HOT_WALLETS_COUNT),
-            walletToSave = hotWallet(index = 99),
-            isMultipleHotWalletsEnabled = false,
-        ),
     )
 
     private fun hotWallets(count: Int): List<UserWallet> = List(count) { hotWallet(index = it) }
@@ -631,7 +619,6 @@ internal class DefaultUserWalletsListRepositoryTest {
         val description: String,
         val listedWallets: List<UserWallet>,
         val walletToSave: UserWallet,
-        val isMultipleHotWalletsEnabled: Boolean = true,
     ) {
         override fun toString(): String = description
     }

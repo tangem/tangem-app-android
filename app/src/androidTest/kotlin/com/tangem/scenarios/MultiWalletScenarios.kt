@@ -13,20 +13,10 @@ import io.qameta.allure.kotlin.Allure.step
 
 private fun BaseTestCase.chooseHardwareWalletInAddWalletSheet() {
     step("Assert 'Add wallet' sheet is displayed") {
-        awaitSuccess {
-            onAddWalletBottomSheet {
-                if (!cardOrRingRow.isDisplayedSafely()) legacyAddHardwareWalletButton.assertIsDisplayed()
-            }
-        }
+        awaitSuccess { onAddWalletBottomSheet { cardOrRingRow.assertIsDisplayed() } }
     }
     step("Click on the hardware wallet option") {
-        onAddWalletBottomSheet {
-            if (cardOrRingRow.isDisplayedSafely()) {
-                cardOrRingRow.performClick()
-            } else {
-                legacyAddHardwareWalletButton.performClick()
-            }
-        }
+        onAddWalletBottomSheet { cardOrRingRow.performClick() }
     }
 }
 

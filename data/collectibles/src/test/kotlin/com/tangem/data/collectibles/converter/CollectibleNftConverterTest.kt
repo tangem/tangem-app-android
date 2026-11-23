@@ -24,10 +24,10 @@ internal class CollectibleNftConverterTest {
         val expected = CollectibleNft(
             nftAddress = "nft_1",
             type = CollectibleNft.Type.CARD,
-            title = "2002 #88/105 Unown T",
             name = "2002 Pokemon Neo Destiny Unown T",
             description = "2002 Neo Destiny - Unlimited - English Unown T Common 88/105",
             cardName = "Unown T",
+            serialNumber = "88/105",
             year = "2002",
             set = "Neo Destiny - Unlimited - English",
             grade = CollectibleNft.Grade(
@@ -57,10 +57,10 @@ internal class CollectibleNftConverterTest {
         val expected = CollectibleNft(
             nftAddress = "nft_1",
             type = CollectibleNft.Type.UNKNOWN,
-            title = "",
             name = "2002 Pokemon Neo Destiny Unown T",
             description = "Moralis description",
             cardName = null,
+            serialNumber = null,
             year = null,
             set = null,
             grade = null,

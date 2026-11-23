@@ -1,6 +1,8 @@
 package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -9,14 +11,15 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
+import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawCharge
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
+import com.tangem.features.tangempay.withdraw.bank.model.scheduledCharge
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.isLockTrusted
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toRecipient
-import com.tangem.features.tangempay.withdraw.bank.preview.model.truncatedToCents
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
 import dagger.assisted.Assisted
@@ -35,6 +38,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val onQuoteExpired: () -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
+    @Assisted private val onTransferSent: (BankOfframpTransfer) -> Unit,
     private val bankOfframpOrderRepository: BankOfframpOrderRepository,
     private val moneyAccountTransfer: MoneyAccountTransfer,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -70,7 +74,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         bankOfframpOrderRepository.createTransfer(userWalletId = userWalletId, quoteId = quote.quoteId).fold(
             ifLeft = { error -> onTransferRequestFailed(error = error, request = request, onState = onState) },
             ifRight = { transfer ->
-                if (transfer.matches(quote = quote, amount = request.amount)) {
+                if (transfer.matches(quote)) {
                     send(transfer = transfer, token = token, maxNetworkFee = draft.networkFee, onState = onState)
                 } else {
                     onTransferMismatch(transfer = transfer, quote = quote, onState = onState)
@@ -132,22 +136,33 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             ?: QuoteAttempt(request = request, idempotencyKey = UUID.randomUUID().toString())
         attempt = current
         quote.value = null
-        return bankOfframpOrderRepository.createQuote(
-            userWalletId = userWalletId,
-            productInstanceId = productInstanceId,
-            amount = request.amount,
-            recipient = registeredRecipients[request.recipient] ?: request.recipient,
-            idempotencyKey = current.idempotencyKey,
-        )
+        return either {
+            val newQuote = bankOfframpOrderRepository.createQuote(
+                userWalletId = userWalletId,
+                productInstanceId = productInstanceId,
+                amount = request.charge.sourceAmount,
+                recipient = registeredRecipients[request.recipient] ?: request.recipient,
+                idempotencyKey = current.idempotencyKey,
+            ).bind()
+            request.recipient.unregisteredNew()?.let { recipient ->
+                registeredRecipients[recipient] = BankOfframpRecipient.Saved(newQuote.bankAccountId)
+                newRecipientListener.onSaved(recipient.details)
+            }
+            ensure(BankWithdrawCharge.Quoted.of(requested = request.charge, quote = newQuote) != null) {
+                BankOfframpError.Unknown(
+                    cause = IllegalStateException(
+                        "SPEI quote ${newQuote.quoteId} locks ${newQuote.sourceAmount}, " +
+                            "${request.charge.sourceAmount} was asked",
+                    ),
+                )
+            }
+            newQuote
+        }
             .onRight { newQuote ->
                 attempt = current.copy(
                     quote = newQuote,
                     isLockTrusted = newQuote.isLockTrusted(currentTimeProvider.nowMillis()),
                 )
-                request.recipient.unregisteredNew()?.let { recipient ->
-                    registeredRecipients[recipient] = BankOfframpRecipient.Saved(newQuote.bankAccountId)
-                    newRecipientListener.onSaved(recipient.details)
-                }
                 quote.value = newQuote
             }
             .onLeft { error -> if (!error.isOutcomeUnknown()) attempt = null }
@@ -196,6 +211,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             ifLeft = { error -> onSendFailed(error = error, onState = onState) },
             ifRight = {
                 attempt = null
+                onTransferSent(transfer)
                 onState(CompletionState.Completed)
             },
         )
@@ -217,9 +233,9 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
     }
 
     private fun BankWithdrawDraft.toQuoteRequest(): QuoteRequest? {
-        val amount = amount ?: return null
+        val charge = scheduledCharge() ?: return null
         val recipient = toRecipient() ?: return null
-        return QuoteRequest(amount = amount.truncatedToCents(), recipient = recipient)
+        return QuoteRequest(charge = charge, recipient = recipient)
     }
 
     private fun BankOfframpRecipient.unregisteredNew(): BankOfframpRecipient.New? =
@@ -230,10 +246,10 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
     private fun BankOfframpError.isUnanswered(): Boolean =
         this is BankOfframpError.Unknown && errorCode in UNANSWERED_ERROR_CODES
 
-    private fun BankOfframpTransfer.matches(quote: BankOfframpQuote, amount: BigDecimal): Boolean =
-        sourceAmount.compareTo(quote.sourceAmount) == 0 && quote.sourceAmount.compareTo(amount) == 0
+    private fun BankOfframpTransfer.matches(quote: BankOfframpQuote): Boolean =
+        sourceAmount.compareTo(quote.sourceAmount) == 0
 
-    private data class QuoteRequest(val amount: BigDecimal, val recipient: BankOfframpRecipient)
+    private data class QuoteRequest(val charge: BankWithdrawCharge.Scheduled, val recipient: BankOfframpRecipient)
 
     private data class QuoteAttempt(
         val request: QuoteRequest,
@@ -250,6 +266,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
             onNetworkFeeChanged: (BigDecimal) -> Unit,
             onQuoteExpired: () -> Unit,
             newRecipientListener: NewRecipientListener,
+            onTransferSent: (BankOfframpTransfer) -> Unit,
         ): SpeiBankWithdrawCompletion
     }
 }

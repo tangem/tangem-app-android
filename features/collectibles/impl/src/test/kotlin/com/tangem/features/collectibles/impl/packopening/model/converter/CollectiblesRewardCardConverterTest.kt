@@ -29,9 +29,8 @@ internal class CollectiblesRewardCardConverterTest {
             RewardCardUM(
                 rarity = resourceReference(R.string.collectibles_open_pack_pull_uncommon),
                 accent = RewardCardAccent.Green,
-                title = "2024 Series One",
-                editionNumber = "#216",
-                marketValue = "$62",
+                title = "2024 #216 Pikachu",
+                subtitle = "PSA 10 • $62",
                 frontImageUrl = "https://tangem.com/front.png",
                 backImageUrl = "https://tangem.com/back.png",
             ),
@@ -39,7 +38,7 @@ internal class CollectiblesRewardCardConverterTest {
     }
 
     @Test
-    fun `GIVEN a pack without edition details WHEN convert THEN those fields are empty`() {
+    fun `GIVEN a pack without edition details WHEN convert THEN the title is the card name`() {
         // Arrange
         val pack = createOpenedPack(serialNumber = null, year = null)
 
@@ -47,9 +46,31 @@ internal class CollectiblesRewardCardConverterTest {
         val actual = CollectiblesRewardCardConverter.convert(pack = pack)
 
         // Assert
-        assertThat(listOf(actual.editionNumber, actual.title))
-            .containsExactly("", "Series One")
-            .inOrder()
+        assertThat(actual.title).isEqualTo("Pikachu")
+    }
+
+    @Test
+    fun `GIVEN an ungraded pack WHEN convert THEN the subtitle is the insured value`() {
+        // Arrange
+        val pack = createOpenedPack(gradingCompany = null, gradeNum = null)
+
+        // Act
+        val actual = CollectiblesRewardCardConverter.convert(pack = pack)
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo("$62")
+    }
+
+    @Test
+    fun `GIVEN no insured value WHEN convert THEN the subtitle is the grade`() {
+        // Arrange
+        val pack = createOpenedPack(insuredValue = null)
+
+        // Act
+        val actual = CollectiblesRewardCardConverter.convert(pack = pack)
+
+        // Assert
+        assertThat(actual.subtitle).isEqualTo("PSA 10")
     }
 
     @ParameterizedTest

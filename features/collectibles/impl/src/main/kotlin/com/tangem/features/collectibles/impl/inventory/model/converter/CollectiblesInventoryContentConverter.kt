@@ -6,6 +6,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
@@ -72,12 +73,18 @@ internal class CollectiblesInventoryContentConverter(
 
     private fun convertCard(item: CollectibleInventoryItem, now: Instant): ItemUM.Card {
         val nft = item.nft
-        val grade = nft.grade?.let { grade -> listOfNotNull(grade.company, grade.value).joinToString(separator = " ") }
+        val grade = CollectibleCardNameFormatter.grade(gradingCompany = nft.grade?.company, gradeNum = nft.grade?.value)
 
         return ItemUM.Card(
             id = nft.nftAddress,
             imageUrl = nft.frontImageUrl.orEmpty(),
-            title = stringReference(nft.title),
+            title = stringReference(
+                CollectibleCardNameFormatter.title(
+                    year = nft.year,
+                    serialNumber = nft.serialNumber,
+                    cardName = nft.cardName,
+                ),
+            ),
             price = stringReference(nft.insuredValue.formatUsd()),
             grade = stringReference(grade.orEmpty()),
             timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt ->

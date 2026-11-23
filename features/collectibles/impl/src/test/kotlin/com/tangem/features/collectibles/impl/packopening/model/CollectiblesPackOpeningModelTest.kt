@@ -609,7 +609,7 @@ internal class CollectiblesPackOpeningModelTest {
                 amount = "+" + usdc("42.5"),
                 price = usdc("51", minDecimals = 0),
                 cardImageUrl = "https://tangem.com/front.png",
-                cardTitle = "2024 Series One #216",
+                cardTitle = "2024 #216 Pikachu",
             ),
         )
         verify(exactly = 0) { messageSender.send(any()) }

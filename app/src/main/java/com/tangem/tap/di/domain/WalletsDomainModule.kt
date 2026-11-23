@@ -29,7 +29,6 @@ import com.tangem.domain.yield.supply.usecase.YieldSupplyApyFlowUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyApyUpdateUseCase
 import com.tangem.feature.wallet.presentation.wallet.domain.IsWalletNFTEnabledSyncUseCase
 import com.tangem.feature.wallet.presentation.wallet.domain.WalletNameMigrationUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.operations.attestation.CardArtworksProvider
 import com.tangem.tap.domain.DefaultUserWalletSelectedHandler
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -129,12 +128,8 @@ internal object WalletsDomainModule {
     @Singleton
     fun providesGetHotWalletAdditionRestrictionUseCase(
         userWalletsListRepository: UserWalletsListRepository,
-        hotWalletFeatureToggles: HotWalletFeatureToggles,
     ): GetHotWalletAdditionRestrictionUseCase {
-        return GetHotWalletAdditionRestrictionUseCase(
-            userWalletsListRepository = userWalletsListRepository,
-            isMultipleHotWalletsEnabled = { hotWalletFeatureToggles.isMultipleHotWalletsEnabled },
-        )
+        return GetHotWalletAdditionRestrictionUseCase(userWalletsListRepository = userWalletsListRepository)
     }
 
     @Provides

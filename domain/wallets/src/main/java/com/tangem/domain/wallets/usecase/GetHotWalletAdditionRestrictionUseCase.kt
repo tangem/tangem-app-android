@@ -7,12 +7,9 @@ import com.tangem.domain.wallets.models.HotWalletAdditionRestriction
 
 class GetHotWalletAdditionRestrictionUseCase(
     private val userWalletsListRepository: UserWalletsListRepository,
-    private val isMultipleHotWalletsEnabled: () -> Boolean,
 ) {
 
     suspend operator fun invoke(isSocialLogin: Boolean = false): HotWalletAdditionRestriction? {
-        if (!isMultipleHotWalletsEnabled()) return null
-
         val userWallets = userWalletsListRepository.userWalletsSync()
         return when {
             userWallets.isHotWalletsLimitReached() -> HotWalletAdditionRestriction.LimitReached

@@ -21,9 +21,10 @@ internal object CollectiblesPackOpeningPreviewData {
         imageBackUrl = "https://nft-dev.collectorcrypt.com/back/2026090150C5275487",
         rarity = CollectibleRarity.UNCOMMON,
         gradingCompany = "PSA",
+        gradeNum = "10",
         gradingId = "00000000",
         year = "2024",
-        set = "Series One",
+        cardName = "Pikachu",
         serialNumber = "216",
         insuredValue = BigDecimal("62"),
     )

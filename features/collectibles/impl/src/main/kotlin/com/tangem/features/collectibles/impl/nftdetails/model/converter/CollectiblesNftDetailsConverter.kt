@@ -7,11 +7,11 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM.BuybackUM
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM.DetailRowUM
-import com.tangem.utils.StringsSigns.DOT
 import com.tangem.utils.StringsSigns.NUMBER_SIGN
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
@@ -30,16 +30,23 @@ internal object CollectiblesNftDetailsConverter {
         return CollectiblesNftDetailsUM.Content(
             frontImageUrl = nft.frontImageUrl,
             backImageUrl = nft.backImageUrl,
-            title = nft.title,
-            subtitle = listOfNotNull(nft.grade?.let(::convertGrade), price).joinToString(separator = " $DOT "),
+            title = CollectibleCardNameFormatter.title(
+                year = nft.year,
+                serialNumber = nft.serialNumber,
+                cardName = nft.cardName,
+            ),
+            subtitle = CollectibleCardNameFormatter.subtitle(
+                grade = CollectibleCardNameFormatter.grade(
+                    gradingCompany = nft.grade?.company,
+                    gradeNum = nft.grade?.value,
+                ),
+                insuredValue = price,
+            ),
             details = convertDetails(nft = nft, price = price),
             buyback = item.buybackOffer?.let { offer -> convertBuyback(offer = offer, now = now) },
             cardAspect = null,
         )
     }
-
-    private fun convertGrade(grade: CollectibleNft.Grade): String =
-        listOfNotNull(grade.company, grade.value).joinToString(separator = " ")
 
     private fun convertDetails(nft: CollectibleNft, price: String) = listOfNotNull(
         nft.grade?.company?.let { company ->

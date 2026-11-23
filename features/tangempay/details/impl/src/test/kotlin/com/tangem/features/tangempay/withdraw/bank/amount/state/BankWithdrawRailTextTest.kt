@@ -100,18 +100,6 @@ internal class BankWithdrawRailTextTest {
         assertThat(actual).isEqualTo(model.expected)
     }
 
-    @ParameterizedTest
-    @MethodSource("provideRailTotalFeeModels")
-    fun `GIVEN rail WHEN totalFee THEN a route fee goes on top and a SPEI fee comes out of the amount`(
-        model: RailTotalFeeModel,
-    ) {
-        // Act
-        val actual = offrampDestination(rail = model.rail, fee = BigDecimal("1.00")).totalFee(BigDecimal("0.03"))
-
-        // Assert
-        assertThat(actual).isEqualTo(model.expected)
-    }
-
     private fun provideEtaModels() = listOf(
         EtaModel(
             rail = BankRail.SPEI,
@@ -161,13 +149,13 @@ internal class BankWithdrawRailTextTest {
             calculationType = FeeCalculationType.PERCENTAGE,
             fixedFeeAmount = BigDecimal("0.50"),
             amount = BigDecimal("500"),
-            expected = "$5.51",
+            expected = "$5.57",
         ),
         FeeTextModel(
             railFee = BigDecimal("1"),
             calculationType = FeeCalculationType.PERCENTAGE,
             amount = BigDecimal("500"),
-            expected = "$5.01",
+            expected = "$5.06",
         ),
         FeeTextModel(
             railFee = BigDecimal("1"),
@@ -198,14 +186,6 @@ internal class BankWithdrawRailTextTest {
         val expected: String,
         val fixedFeeAmount: BigDecimal? = null,
     )
-
-    private fun provideRailTotalFeeModels() = listOf(
-        RailTotalFeeModel(rail = BankRail.ACH, expected = BigDecimal("1.03")),
-        RailTotalFeeModel(rail = BankRail.WIRE, expected = BigDecimal("1.03")),
-        RailTotalFeeModel(rail = BankRail.SPEI, expected = BigDecimal("0.03")),
-    )
-
-    internal data class RailTotalFeeModel(val rail: BankRail, val expected: BigDecimal)
 
     private fun provideBuiltInLabelModels() = listOf(
         BuiltInLabelModel(rail = BankRail.ACH, expected = resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
