@@ -1873,6 +1873,8 @@
   <string name="money_account_main_status_dialog_view_status">View status</string>
   <string name="money_account_main_status_failed">Failed</string>
   <string name="money_account_main_status_verification">Verification in progress…</string>
+  <string name="money_account_main_status_yield_mode_disabled">Yield mode disabled</string>
+  <string name="money_account_main_status_yield_mode_enabled">Yield mode enabled</string>
   <string name="money_account_onboarding_currency_card_caption">Account currency</string>
   <string name="money_account_onboarding_description">Works just like a regular bank account. But powered by crypto and fully under your control.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay is not a bank. Account details are provided by SSB Bank. Funds are held as USDC, not as deposits at SSB Bank. USDC is not insured by the FDIC.</string>
