@@ -52,12 +52,6 @@ internal fun BankWithdrawConversion(conversion: TangemPayBankWithdrawPreviewUM.C
             divider = false,
         )
     }
-    Text(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        text = resourceReference(R.string.money_account_send_fees_deducted).resolveReference(),
-        style = TangemTheme.typography3.caption.medium,
-        color = TangemTheme.colors3.text.secondary,
-    )
 }
 
 @Composable

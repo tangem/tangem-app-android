@@ -249,6 +249,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
             receiveAddress = listOf(
                 ReceiveAddressModel(displayType = ReceiveAddressModel.DisplayType.Default, value = depositAddress),
             ),
+            shouldShowCustomBadge = false,
         )
         bottomSheetNavigation.activate(MoneyAccountDetailsNavigation.Receive(config))
     }

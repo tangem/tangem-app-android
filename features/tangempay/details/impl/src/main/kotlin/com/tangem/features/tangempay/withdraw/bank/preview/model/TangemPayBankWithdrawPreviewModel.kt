@@ -71,6 +71,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         scope = modelScope,
         callbacks = BankWithdrawCompletionFactory.Callbacks(
             onOrderCreated = params.onOrderCreated,
+            onTransferSent = params.onTransferSent,
             onDestinationChanged = params.onDestinationChanged,
             onNetworkFeeChanged = params.onNetworkFeeChanged,
             onQuoteExpired = ::reportQuoteExpired,

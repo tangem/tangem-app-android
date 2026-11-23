@@ -24,11 +24,19 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "AND_18247_SOLANA_GASLESS_ENABLED",
         "version": "undefined"
     },
     {
         "name": "AND_19141_SOLANA_GASLESS_RENT_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "TWI_1984_SOLANA_GASLESS_MIN_SWAP_AMOUNT_ENABLED",
         "version": "undefined"
     },
     {
