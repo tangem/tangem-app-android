@@ -327,10 +327,8 @@ recheck that fails on the network keeps the offer, where pack opening hides it.
 - **Buyback offers** come from `POST /api/v1/buyback/available/bulk`, at most 100 NFTs per request.
 - A refresh writes the cards and their offers in one `store()`, so a card never shows up without its offer, and
   replaces the wallet's whole inventory. Refreshes of one wallet run one at a time.
-- `remove(nftAddress)` doesn't take the refresh lock, so a sale never waits for a slow refresh: it marks the address
-  sold, and `refresh` drops sold cards right before `store()`. A sale landing between that filter and the write is
-  accepted (one disk write wide). An address leaves the sold set once the indexer stops returning it, so a card won
-  again shows up.
+- `remove(nftAddress)` takes the same per-wallet lock as `refresh`, so a refresh that read the card before the sale
+  cannot write it back after the removal; a sale outlasts a refresh, so the wait is short.
 - `observe` emits the store only: `null` until the first successful refresh. A failed refresh changes nothing there and
   is reported by `refresh` alone; `CollectiblesInventoryModel` shows it as the error state while nothing is stored, and
   as a snackbar over stored cards.
