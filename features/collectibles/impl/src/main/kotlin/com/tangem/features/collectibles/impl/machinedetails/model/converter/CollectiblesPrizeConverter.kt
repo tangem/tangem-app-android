@@ -1,20 +1,20 @@
 package com.tangem.features.collectibles.impl.machinedetails.model.converter
 
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.utils.converter.Converter
 
 internal object CollectiblesPrizeConverter :
-    Converter<CollectibleGachaMachineNft, CollectiblesMachineDetailsUM.PrizeUM> {
+    Converter<CollectibleNft, CollectiblesMachineDetailsUM.PrizeUM> {
 
-    override fun convert(value: CollectibleGachaMachineNft): CollectiblesMachineDetailsUM.PrizeUM {
+    override fun convert(value: CollectibleNft): CollectiblesMachineDetailsUM.PrizeUM {
         return CollectiblesMachineDetailsUM.PrizeUM(
             id = value.nftAddress,
             imageUrl = value.frontImageUrl,
-            grade = value.grade?.let { stringReference("${it.company}${it.value}") },
+            grade = value.grade?.let { stringReference("${it.company}${it.value.orEmpty()}") },
             title = stringReference(
                 CollectibleCardNameFormatter.title(
                     year = value.year,
