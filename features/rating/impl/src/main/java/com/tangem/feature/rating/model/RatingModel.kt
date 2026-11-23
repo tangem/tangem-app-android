@@ -88,7 +88,9 @@ internal class RatingModel @Inject constructor(
 
     fun onRateExperienceClick() {
         state.update { current ->
-            if (current.state !is RatingUM.RatingState.Unrated) return@update current
+            if (!isRateExperienceButtonEnabled || current.state !is RatingUM.RatingState.Unrated) {
+                return@update current
+            }
             current.copy(
                 state = RatingUM.RatingState.Unrated(selectedRating = null),
                 feedbackBottomSheet = buildFeedbackBottomSheet(rating = null),

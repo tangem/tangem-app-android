@@ -192,12 +192,9 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
-        SwapActionsRow(
-            ratingContent = if (isRatingInActionsRow) ratingContent else null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        )
+        if (isRatingInActionsRow) {
+            SwapActionsRow(ratingContent = ratingContent)
+        }
         // Bottom "Go to provider" / "Go to verification" CTA — only on a provider-actionable terminal with a link.
         state.providerButton?.let { providerButton ->
             TangemButton(
@@ -213,15 +210,19 @@ private fun TwoAssetsContent(
 }
 
 @Composable
-private fun SwapActionsRow(ratingContent: (@Composable (Modifier) -> Unit)?, modifier: Modifier = Modifier) {
+private fun SwapActionsRow(ratingContent: (@Composable (Modifier) -> Unit)?) {
     val lastRatingContent = rememberLastNonNull(ratingContent)
     AnimatedVisibility(
         visible = ratingContent != null,
-        modifier = modifier,
         enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             lastRatingContent?.invoke(Modifier.weight(1f))
         }
     }
