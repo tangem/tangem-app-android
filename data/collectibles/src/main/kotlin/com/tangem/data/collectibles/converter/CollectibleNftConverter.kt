@@ -2,7 +2,6 @@ package com.tangem.data.collectibles.converter
 
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO.NFTAssetDto
 import com.tangem.domain.collectibles.models.CollectibleNft
-import com.tangem.domain.collectibles.utils.createCollectibleNftTitle
 import com.tangem.utils.converter.Converter
 
 /** Reads a Collector Crypt card from the attributes of its on-chain metadata. */
@@ -27,21 +26,14 @@ internal object CollectibleNftConverter : Converter<NFTAssetDto, CollectibleNft>
     override fun convert(value: NFTAssetDto): CollectibleNft {
         val traits = value.traits
 
-        val cardName = traits[TRAIT_CARD_NAME]
-        val year = traits[TRAIT_YEAR]
-
         return CollectibleNft(
             nftAddress = value.nftAddress,
             type = traits[TRAIT_TYPE].toType(),
-            title = createCollectibleNftTitle(
-                year = year,
-                serialNumber = traits[TRAIT_SERIAL_NUMBER],
-                cardName = cardName,
-            ),
             name = value.name,
             description = traits[TRAIT_DESCRIPTION] ?: value.description,
-            cardName = cardName,
-            year = year,
+            cardName = traits[TRAIT_CARD_NAME],
+            serialNumber = traits[TRAIT_SERIAL_NUMBER],
+            year = traits[TRAIT_YEAR],
             set = traits[TRAIT_SET],
             grade = traits.toGrade(),
             insuredValue = traits[TRAIT_INSURED_VALUE]?.toBigDecimalOrNull(),
