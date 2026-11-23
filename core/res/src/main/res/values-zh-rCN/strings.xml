@@ -2755,6 +2755,8 @@
   <string name="tangempay_action_required_description">要继续，我们需要您提供更多信息，通常只需几分钟</string>
   <string name="tangempay_action_required_primary_btn">继续身份验证</string>
   <string name="tangempay_action_required_title">需要操作</string>
+  <string name="tangempay_activate_card_description">收到卡片了？输入卡号最后 4 位数字，即可在应用中激活。</string>
+  <string name="tangempay_activate_card_title">激活您的卡片</string>
   <string name="tangempay_available_balance">可用余额</string>
   <string name="tangempay_bank_transfer_creating_description">通常最多需要 5 分钟，极少数情况下最长需 48 小时</string>
   <string name="tangempay_bank_transfer_creating_title">正在创建您的账户信息</string>
@@ -3065,6 +3067,8 @@
   <string name="tangempay_onboarding_security_title">无与伦比的隐私保护</string>
   <string name="tangempay_onboarding_setup_wallet_description">并将 Tangem Pay 绑定到该钱包</string>
   <string name="tangempay_onboarding_setup_wallet_title">我们将创建新钱包</string>
+  <string name="tangempay_onboarding_success_description">这可能需要几分钟</string>
+  <string name="tangempay_onboarding_success_title">Tangem Pay 正在激活</string>
   <string name="tangempay_onboarding_title">立即获取你的 Tangem Pay 卡</string>
   <string name="tangempay_order_card_error_active_order">卡片订单正在处理中。</string>
   <string name="tangempay_order_card_error_insufficient_balance">余额不足以支付配送费。请增加资金后重试。</string>
