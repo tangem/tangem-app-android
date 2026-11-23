@@ -156,7 +156,6 @@ internal class WalletClickIntents @Inject constructor(
             buildList {
                 add(async { rampStateManager.fetchSellServiceData() })
                 add(async { fetchHotCryptoUseCase() })
-                add(async { tangemPayIntents.onPullToRefresh() })
                 add(async { yieldSupplyApyUpdateUseCase() })
             }
                 .awaitAll()

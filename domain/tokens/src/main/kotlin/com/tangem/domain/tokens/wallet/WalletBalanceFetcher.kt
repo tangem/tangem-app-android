@@ -1,6 +1,7 @@
 package com.tangem.domain.tokens.wallet
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.collectibles.account.CollectiblesVaultCurrencies
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
@@ -32,6 +33,7 @@ import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -163,16 +165,20 @@ class WalletBalanceFetcher internal constructor(
             }
         }
 
-        val currencies = fetcher.getCryptoCurrencies(userWallet = userWallet).ifEmpty {
+        coroutineScope {
+            launchAccountStatusFetching(sources = fetcher.fetchingSources, userWalletId = userWalletId)
+
+            Either.catch { fetcher.fetchBalances(userWalletId = userWalletId, userWallet = userWallet) }
+        }.getOrElse { throw it }
+    }
+
+    private suspend fun BaseWalletBalanceFetcher.fetchBalances(userWalletId: UserWalletId, userWallet: UserWallet) {
+        val currencies = getCryptoCurrencies(userWallet = userWallet).ifEmpty {
             error("UserWallet doesn't contain crypto-currencies: $userWalletId")
         }
 
         fetchExpressAssets(userWallet = userWallet, currencies = currencies)
 
-        fetcher.fetch(userWalletId = userWalletId, currencies = currencies)
-    }
-
-    private suspend fun BaseWalletBalanceFetcher.fetch(userWalletId: UserWalletId, currencies: Set<CryptoCurrency>) {
         coroutineScope {
             // Fetch balance sources in parallel
             val balanceErrors = fetchingSources.filterIsInstance<WalletFetchingSource.Balance>()
@@ -193,41 +199,46 @@ class WalletBalanceFetcher internal constructor(
                 TangemLogger.e(message)
                 message
             }
+        }
+    }
 
-            // Fetch TangemPay separately — may run long-polling, so it must not block balance error checking
-            if (fetchingSources.any { it is WalletFetchingSource.TangemPay }) {
+    private fun CoroutineScope.launchAccountStatusFetching(
+        sources: Set<WalletFetchingSource>,
+        userWalletId: UserWalletId,
+    ) {
+        if (sources.any { it is WalletFetchingSource.TangemPay }) {
+            launch {
                 balanceFetchingOperations.fetchQuotes(rawCurrencyIds = setOf(TangemPayCurrencyFactory.TOKEN_ID))
                 paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
             }
+        }
 
-            if (fetchingSources.any { it is WalletFetchingSource.Prediction }) {
-                launch { balanceFetchingOperations.fetchQuotes(rawCurrencyIds = setOf(PredictionCollateral.RAW_ID)) }
-                launch {
-                    predictionAccountStatusFetcher.invoke(
-                        PredictionAccountStatusFetcher.Params(userWalletId = userWalletId),
-                    )
-                }
+        if (sources.any { it is WalletFetchingSource.Money }) {
+            launch { moneyAccountStatusFetcher.invoke(MoneyAccountStatusFetcher.Params(userWalletId)) }
+        }
+
+        if (sources.any { it is WalletFetchingSource.Prediction }) {
+            launch { balanceFetchingOperations.fetchQuotes(rawCurrencyIds = setOf(PredictionCollateral.RAW_ID)) }
+            launch {
+                predictionAccountStatusFetcher.invoke(
+                    PredictionAccountStatusFetcher.Params(userWalletId = userWalletId),
+                )
             }
+        }
 
-            if (
-                fetchingSources.any { it is WalletFetchingSource.Collectibles } &&
-                collectiblesFeatureToggles.isCollectiblesEnabled
-            ) {
-                launch {
-                    balanceFetchingOperations.fetchQuotes(
-                        rawCurrencyIds = setOf(CollectiblesVaultCurrencies.USDC_RAW_ID),
-                    )
-                }
-                launch {
-                    collectiblesAccountStatusFetcher.invoke(
-                        CollectiblesAccountStatusFetcher.Params(userWalletId),
-                    )
-                }
+        if (
+            sources.any { it is WalletFetchingSource.Collectibles } &&
+            collectiblesFeatureToggles.isCollectiblesEnabled
+        ) {
+            launch {
+                balanceFetchingOperations.fetchQuotes(
+                    rawCurrencyIds = setOf(CollectiblesVaultCurrencies.USDC_RAW_ID),
+                )
             }
-
-            // Fetch Money account separately for the same reason as TangemPay
-            if (fetchingSources.any { it is WalletFetchingSource.Money }) {
-                moneyAccountStatusFetcher.invoke(MoneyAccountStatusFetcher.Params(userWalletId))
+            launch {
+                collectiblesAccountStatusFetcher.invoke(
+                    CollectiblesAccountStatusFetcher.Params(userWalletId),
+                )
             }
         }
     }

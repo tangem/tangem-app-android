@@ -33,7 +33,10 @@ import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.test.core.assertEither
 import com.tangem.test.core.assertEitherRight
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import com.google.common.truth.Truth.assertThat
 import io.mockk.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -189,6 +192,9 @@ internal class WalletBalanceFetcherTest {
 
         mockColdWallet(cardTypesResolver)
         coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } throws exception
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+        )
 
         // Act
         val actual = fetcher(
@@ -226,6 +232,9 @@ internal class WalletBalanceFetcherTest {
 
         mockColdWallet(cardTypesResolver)
         coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } returns emptySet()
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+        )
 
         // Act
         val actual = fetcher(
@@ -1045,6 +1054,90 @@ internal class WalletBalanceFetcherTest {
         // Assert
         assertEither(actual, Unit.right())
         coVerify(exactly = 1) { multiNetworkStatusFetcher(params = any()) }
+    }
+
+    @Test
+    fun `GIVEN TangemPay and Money sources WHEN fetch THEN account statuses are fetched in parallel`() = runTest {
+        // Arrange
+        arrangeTangemPayAndMoneyFetch(currencies = cryptoCurrencyFactory.ethereumAndStellar.toSet())
+        val moneyFetchStarted = CompletableDeferred<Unit>()
+        coEvery { paymentAccountStatusFetcher(params = any()) } coAnswers {
+            moneyFetchStarted.await()
+            Unit.right()
+        }
+        coEvery { moneyAccountStatusFetcher(params = any()) } coAnswers {
+            moneyFetchStarted.complete(Unit)
+            Unit.right()
+        }
+
+        // Act
+        val actual = withTimeout(timeMillis = 1_000) {
+            createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+        }
+
+        // Assert
+        assertEither(actual, Unit.right())
+        coVerify(exactly = 1) {
+            paymentAccountStatusFetcher(params = PaymentAccountStatusFetcher.Params(userWalletId))
+            moneyAccountStatusFetcher(params = MoneyAccountStatusFetcher.Params(userWalletId))
+        }
+    }
+
+    @Test
+    fun `GIVEN balance fetch fails WHEN fetch THEN TangemPay and Money statuses are still fetched`() = runTest {
+        // Arrange
+        val exception = IllegalStateException("Error")
+        arrangeTangemPayAndMoneyFetch(currencies = cryptoCurrencyFactory.ethereumAndStellar.toSet())
+        coEvery { multiNetworkStatusFetcher(params = any()) } returns exception.left()
+        coEvery { paymentAccountStatusFetcher(params = any()) } returns Unit.right()
+        coEvery { moneyAccountStatusFetcher(params = any()) } returns Unit.right()
+
+        // Act
+        val actual = createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+
+        // Assert
+        assertThat(actual.isLeft()).isTrue()
+        coVerify(exactly = 1) {
+            paymentAccountStatusFetcher(params = PaymentAccountStatusFetcher.Params(userWalletId))
+            moneyAccountStatusFetcher(params = MoneyAccountStatusFetcher.Params(userWalletId))
+        }
+    }
+
+    @Test
+    fun `GIVEN no crypto currencies WHEN fetch THEN TangemPay and Money statuses are still fetched`() = runTest {
+        // Arrange
+        arrangeTangemPayAndMoneyFetch(currencies = emptySet())
+        coEvery { paymentAccountStatusFetcher(params = any()) } returns Unit.right()
+        coEvery { moneyAccountStatusFetcher(params = any()) } returns Unit.right()
+
+        // Act
+        val actual = createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+
+        // Assert
+        val expected = IllegalStateException("UserWallet doesn't contain crypto-currencies: $userWalletId").left()
+        assertEither(actual, expected)
+        coVerify(exactly = 1) {
+            paymentAccountStatusFetcher(params = PaymentAccountStatusFetcher.Params(userWalletId))
+            moneyAccountStatusFetcher(params = MoneyAccountStatusFetcher.Params(userWalletId))
+        }
+        coVerify(inverse = true) { multiNetworkStatusFetcher(params = any()) }
+    }
+
+    private fun arrangeTangemPayAndMoneyFetch(currencies: Set<CryptoCurrency>) {
+        val cardTypesResolver = mockk<CardTypesResolver> {
+            every { isMultiwalletAllowed() } returns true
+        }
+
+        mockColdWallet(cardTypesResolver)
+        coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } returns currencies
+        coEvery { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) } returns mockk()
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+            WalletFetchingSource.TangemPay,
+            WalletFetchingSource.Money,
+        )
+        coEvery { multiNetworkStatusFetcher(params = any()) } returns Unit.right()
+        coEvery { multiQuoteStatusFetcher(params = any()) } returns Unit.right()
     }
 
     private fun arrangePredictionFetch() = arrangeSpecialAccountFetch(source = WalletFetchingSource.Prediction)
