@@ -1,19 +1,39 @@
 package com.tangem.features.collectibles.impl.nftdetails.model
 
+import arrow.core.getOrElse
 import coil.request.SuccessResult
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.coil.ImagePreloader
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.collectibles.models.BuybackError
+import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleInventoryItemUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackState
+import com.tangem.features.collectibles.impl.common.formatter.formatUsd
+import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
+import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.features.collectibles.impl.nftdetails.model.converter.CollectiblesNftDetailsConverter
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
@@ -21,49 +41,108 @@ import com.tangem.features.collectibles.impl.packopening.PackOpeningConst
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class CollectiblesNftDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val getInventoryItemUseCase: GetCollectibleInventoryItemUseCase,
+    private val getBuybackOfferUseCase: GetCollectibleBuybackOfferUseCase,
+    private val buybackCollectibleUseCase: BuybackCollectibleUseCase,
+    private val removeFromInventoryUseCase: RemoveCollectibleFromInventoryUseCase,
+    private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
+    private val userWalletsListRepository: UserWalletsListRepository,
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
+    private val clock: CollectiblesClock,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
-    val uiState: StateFlow<CollectiblesNftDetailsUM>
-        field = MutableStateFlow<CollectiblesNftDetailsUM>(CollectiblesNftDetailsUM.Loading)
+    private val nft = MutableStateFlow<CollectibleNft?>(null)
+    private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
+    private val cardAspect = MutableStateFlow<Float?>(null)
+
+    val uiState: StateFlow<CollectiblesNftDetailsUM> = combine(
+        flow = nft,
+        flow2 = buyback,
+        flow3 = cardAspect,
+        flow4 = clock.ticks(),
+    ) { nft, buyback, cardAspect, now ->
+        CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
+    }.stateIn(
+        scope = modelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = CollectiblesNftDetailsUM.Loading,
+    )
+
+    val bottomSheetNavigation = SlotNavigation<CollectiblesNftDetailsBottomSheetConfig>()
 
     init {
         loadCard()
     }
 
     fun onBackClick() {
+        if (isBuybackRunning()) return
+
         router.pop()
     }
 
     fun onCloseClick() {
+        if (isBuybackRunning()) return
+
         router.popTo(CollectiblesRoute.Main(params.userWalletId))
     }
 
-    fun onBuybackClick() {
-        // TODO([REDACTED_TASK_KEY]): accept the buyback
+    fun onDismissBottomSheet() {
+        bottomSheetNavigation.dismiss()
     }
 
+    fun onBuybackClick() {
+        val offer = (buyback.value as? BuybackState.Available)?.offer ?: return
+        // The footer hides on the next clock tick only, so a tap may still land on an offer that just expired
+        if (offer.expiresAt?.isAfter(clock.now()) == false) {
+            buyback.value = BuybackState.Unavailable
+            return
+        }
+
+        buyback.value = BuybackState.InProgress(offer)
+        modelScope.launch {
+            val status = getRegionStatusUseCase(params.userWalletId)
+            val isAllowed = handleRegionStatus(status, messageSender) {
+                bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted)
+            }
+            if (!isAllowed) {
+                buyback.value = BuybackState.Available(offer)
+                return@launch
+            }
+
+            val userWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)
+                ?: return@launch onBuybackFailed(BuybackError.Unexpected, offer)
+
+            buybackCollectibleUseCase(userWallet, params.nftAddress).fold(
+                ifLeft = { error -> onBuybackFailed(error, offer) },
+                ifRight = { onBuybackSucceeded(offer) },
+            )
+        }
+    }
+
+    // TODO([REDACTED_TASK_KEY]): one use case will read the card from both the inventory and the prize pool caches
     private fun loadCard() {
         modelScope.launch {
             getInventoryItemUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress).fold(
                 ifLeft = { error ->
-                    TangemLogger.e("Unable to read collectible ${params.nftAddress} from the inventory", error.cause)
+                    TangemLogger.e("Unable to read a collectible", error.cause)
                     closeWithError()
                 },
                 ifRight = ::showCard,
@@ -72,37 +151,72 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun showCard(item: CollectibleInventoryItem) {
-        val content = CollectiblesNftDetailsConverter.convert(item)
-        uiState.value = content
-        showCaseOncePreloaded(content)
+        buyback.value = item.buybackOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
+        nft.value = item.nft
+        showCaseOncePreloaded(item.nft)
     }
 
-    private fun closeWithError() {
-        messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+    private suspend fun onBuybackSucceeded(offer: CollectibleBuybackOffer) {
+        removeFromInventoryUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress)
+            .onLeft { error -> TangemLogger.e("Unable to remove a sold collectible", error.cause) }
+
+        showSnackbar(
+            resourceReference(
+                id = R.string.collectibles_open_pack_sell_back_success,
+                formatArgs = wrappedList(offer.amount.formatUsd()),
+            ),
+        )
         router.pop()
+    }
+
+    private suspend fun onBuybackFailed(error: BuybackError, offer: CollectibleBuybackOffer) {
+        when (error) {
+            BuybackError.Cancelled, BuybackError.CardRefused -> buyback.value = BuybackState.Available(offer)
+            BuybackError.Unexpected -> {
+                buyback.value = BuybackState.Available(offer)
+                showSnackbar(resourceReference(R.string.unexpected_error_description))
+            }
+            // The sale may have landed, so the offer is asked for once more instead of being re-offered at once
+            BuybackError.NotConfirmed -> {
+                showSnackbar(resourceReference(R.string.common_something_went_wrong))
+                val currentOffer = getBuybackOfferUseCase(params.userWalletId, params.nftAddress)
+                    .onLeft { recheckError ->
+                        TangemLogger.e("Unable to recheck the buyback offer", recheckError.cause)
+                    }
+                    .getOrElse { offer }
+                buyback.value = currentOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
+            }
+        }
+    }
+
+    private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
+
+    private fun closeWithError() {
+        showSnackbar(resourceReference(R.string.common_something_went_wrong))
+        router.pop()
+    }
+
+    private fun showSnackbar(message: TextReference) {
+        messageSender.send(SnackbarMessage(message = message))
     }
 
     /**
      * Like the reward card, the case appears once both faces are in the image cache, or at the timeout; its size
      * comes from the preloaded front face, so it never resizes once shown.
      */
-    private fun showCaseOncePreloaded(content: CollectiblesNftDetailsUM.Content) {
-        val frontLoad = content.frontImageUrl?.let(imagePreloader::preload)
-        val backLoad = content.backImageUrl?.let(imagePreloader::preload)
+    private fun showCaseOncePreloaded(nft: CollectibleNft) {
+        val frontLoad = nft.frontImageUrl?.let(imagePreloader::preload)
+        val backLoad = nft.backImageUrl?.let(imagePreloader::preload)
 
         modelScope.launch {
             val front = withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
                 backLoad?.job?.await()
                 frontLoad?.job?.await()
             }
-            val cardAspect = (front as? SuccessResult)?.drawable
+            cardAspect.value = (front as? SuccessResult)?.drawable
                 ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
                 ?: DEFAULT_CARD_ASPECT
-
-            uiState.update { state ->
-                (state as? CollectiblesNftDetailsUM.Content)?.copy(cardAspect = cardAspect) ?: state
-            }
         }
     }
 }

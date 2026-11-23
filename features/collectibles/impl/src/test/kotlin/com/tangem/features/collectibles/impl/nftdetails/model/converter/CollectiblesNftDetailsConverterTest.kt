@@ -5,9 +5,10 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
-import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
+import com.tangem.features.collectibles.impl.createInventoryNft
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
@@ -23,12 +24,35 @@ import kotlin.time.toJavaDuration
 internal class CollectiblesNftDetailsConverterTest {
 
     @Test
+    fun `GIVEN no card yet WHEN convert THEN loading`() {
+        // Act
+        val actual = CollectiblesNftDetailsConverter.convert(
+            nft = null,
+            buyback = BuybackState.Unavailable,
+            cardAspect = null,
+            now = NOW,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(CollectiblesNftDetailsUM.Loading)
+    }
+
+    @Test
+    fun `GIVEN a card and its aspect WHEN convert THEN content carries the aspect`() {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(), cardAspect = CARD_ASPECT)
+
+        // Assert
+        assertThat(actual.cardAspect).isEqualTo(CARD_ASPECT)
+    }
+
+    @Test
     fun `GIVEN an ungraded card without name attributes WHEN convert THEN title is empty and no rows`() {
         // Arrange
-        val item = createItem(nft = createNft(year = null, serialNumber = null, cardName = null, grade = null, insuredValue = null))
+        val nft = createInventoryNft(year = null, serialNumber = null, cardName = null, grade = null, insuredValue = null)
 
         // Act
-        val actual = CollectiblesNftDetailsConverter.convert(item, now = NOW)
+        val actual = convertContent(nft = nft)
 
         // Assert
         assertThat(actual.title).isEmpty()
@@ -37,11 +61,8 @@ internal class CollectiblesNftDetailsConverterTest {
 
     @Test
     fun `GIVEN a graded card WHEN convert THEN title is year serial and name and rows follow the grade`() {
-        // Arrange
-        val item = createItem(nft = createNft())
-
         // Act
-        val actual = CollectiblesNftDetailsConverter.convert(item, now = NOW)
+        val actual = convertContent(nft = createInventoryNft())
 
         // Assert
         assertThat(actual.title).isEqualTo("2002 #88/105 Unown T")
@@ -56,84 +77,81 @@ internal class CollectiblesNftDetailsConverterTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a buyback offer WHEN convert THEN buyback is shown unless its window is over`(model: BuybackModel) {
-        // Arrange
-        val item = createItem(buybackOffer = model.offer)
-
+    fun `GIVEN a buyback state WHEN convert THEN buyback is shown unless there is no open offer`(model: BuybackModel) {
         // Act
-        val actual = CollectiblesNftDetailsConverter.convert(item, now = NOW).buyback
+        val actual = convertContent(nft = createInventoryNft(), buyback = model.state).buyback
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
     data class BuybackModel(
-        val offer: CollectibleBuybackOffer?,
+        val state: BuybackState,
         val expected: CollectiblesNftDetailsUM.BuybackUM?,
     )
 
     private fun provideTestModels() = listOf(
-        BuybackModel(offer = null, expected = null),
-        BuybackModel(offer = createOffer(expiresAt = NOW.minusSeconds(1)), expected = null),
+        BuybackModel(state = BuybackState.Unavailable, expected = null),
+        BuybackModel(state = BuybackState.Available(createOffer(expiresAt = NOW.minusSeconds(1))), expected = null),
         BuybackModel(
-            offer = createOffer(expiresAt = null),
-            expected = CollectiblesNftDetailsUM.BuybackUM(timeLeft = null, buttonText = BUYBACK_BUTTON_TEXT),
+            state = BuybackState.InProgress(createOffer(expiresAt = NOW.minusSeconds(1))),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = true,
+            ),
         ),
         BuybackModel(
-            offer = createOffer(expiresAt = NOW.plus(45.minutes.toJavaDuration())),
+            state = BuybackState.Available(createOffer(expiresAt = null)),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = false,
+            ),
+        ),
+        BuybackModel(
+            state = BuybackState.InProgress(createOffer(expiresAt = null)),
+            expected = CollectiblesNftDetailsUM.BuybackUM(
+                timeLeft = null,
+                buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = true,
+            ),
+        ),
+        BuybackModel(
+            state = BuybackState.Available(createOffer(expiresAt = NOW.plus(45.minutes.toJavaDuration()))),
             expected = CollectiblesNftDetailsUM.BuybackUM(
                 timeLeft = resourceReference(
                     id = R.string.collectibles_card_details_buyback_available_minutes,
                     formatArgs = wrappedList(45L),
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = false,
             ),
         ),
         BuybackModel(
-            offer = createOffer(expiresAt = NOW.plus((48.hours + 24.minutes).toJavaDuration())),
+            state = BuybackState.Available(
+                createOffer(expiresAt = NOW.plus((48.hours + 24.minutes).toJavaDuration())),
+            ),
             expected = CollectiblesNftDetailsUM.BuybackUM(
                 timeLeft = resourceReference(
                     id = R.string.collectibles_card_details_buyback_available_hours,
                     formatArgs = wrappedList(48L, 24),
                 ),
                 buttonText = BUYBACK_BUTTON_TEXT,
+                isLoading = false,
             ),
         ),
     )
 
+    private fun convertContent(
+        nft: CollectibleNft,
+        buyback: BuybackState = BuybackState.Unavailable,
+        cardAspect: Float? = null,
+    ) = CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = NOW)
+        as CollectiblesNftDetailsUM.Content
+
     private fun createOffer(expiresAt: Instant?) =
         CollectibleBuybackOffer(amount = BUYBACK_AMOUNT, expiresAt = expiresAt)
-
-    private fun createItem(nft: CollectibleNft = createNft(), buybackOffer: CollectibleBuybackOffer? = null) =
-        CollectibleInventoryItem(nft = nft, buybackOffer = buybackOffer)
-
-    private fun createNft(
-        year: String? = "2002",
-        serialNumber: String? = "88/105",
-        cardName: String? = "Unown T",
-        grade: CollectibleNft.Grade? = CollectibleNft.Grade(
-            company = "CGC",
-            value = "9",
-            label = "MINT 9",
-            id = "6165560022",
-            gemrate = "g9",
-        ),
-        insuredValue: BigDecimal? = BigDecimal("13"),
-    ) = CollectibleNft(
-        nftAddress = "nft_1",
-        type = CollectibleNft.Type.CARD,
-        name = "2002 Pokemon Neo Destiny Unown T",
-        description = null,
-        cardName = cardName,
-        serialNumber = serialNumber,
-        year = year,
-        set = null,
-        grade = grade,
-        insuredValue = insuredValue,
-        rarity = null,
-        frontImageUrl = null,
-        backImageUrl = null,
-    )
 
     private companion object {
         val BUYBACK_AMOUNT = BigDecimal("11.05")
@@ -141,6 +159,7 @@ internal class CollectiblesNftDetailsConverterTest {
             id = R.string.collectibles_card_details_accept_buyback_button,
             formatArgs = wrappedList(BUYBACK_AMOUNT.formatUsd()),
         )
+        const val CARD_ASPECT = 1.4f
         val NOW: Instant = Instant.parse("2026-11-20T10:00:00Z")
     }
 }

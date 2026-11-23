@@ -5,8 +5,8 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
-import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
@@ -17,14 +17,28 @@ import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toKotlinDuration
-import java.time.Duration as JavaDuration
 
 internal object CollectiblesNftDetailsConverter {
 
-    fun convert(item: CollectibleInventoryItem, now: Instant = Instant.now()): CollectiblesNftDetailsUM.Content {
-        val nft = item.nft
+    fun convert(
+        nft: CollectibleNft?,
+        buyback: BuybackState,
+        cardAspect: Float?,
+        now: Instant,
+    ): CollectiblesNftDetailsUM {
+        if (nft == null) return CollectiblesNftDetailsUM.Loading
+
+        return convertContent(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
+    }
+
+    private fun convertContent(
+        nft: CollectibleNft,
+        buyback: BuybackState,
+        cardAspect: Float?,
+        now: Instant,
+    ): CollectiblesNftDetailsUM.Content {
         val price = nft.insuredValue.formatUsd()
 
         return CollectiblesNftDetailsUM.Content(
@@ -43,8 +57,8 @@ internal object CollectiblesNftDetailsConverter {
                 insuredValue = price,
             ),
             details = convertDetails(nft = nft, price = price),
-            buyback = item.buybackOffer?.let { offer -> convertBuyback(offer = offer, now = now) },
-            cardAspect = null,
+            buyback = convertBuyback(state = buyback, now = now),
+            cardAspect = cardAspect,
         )
     }
 
@@ -66,9 +80,21 @@ internal object CollectiblesNftDetailsConverter {
         },
     ).toImmutableList()
 
-    private fun convertBuyback(offer: CollectibleBuybackOffer, now: Instant): BuybackUM? {
-        val timeLeft = offer.expiresAt?.let { expiresAt -> JavaDuration.between(now, expiresAt).toKotlinDuration() }
-        if (timeLeft != null && !timeLeft.isPositive()) return null
+    private fun convertBuyback(state: BuybackState, now: Instant): BuybackUM? = when (state) {
+        BuybackState.Unavailable -> null
+        is BuybackState.Available -> convertOffer(offer = state.offer, isLoading = false, now = now)
+        is BuybackState.InProgress -> convertOffer(offer = state.offer, isLoading = true, now = now)
+    }
+
+    private fun convertOffer(offer: CollectibleBuybackOffer, isLoading: Boolean, now: Instant): BuybackUM? {
+        val expiresAt = offer.expiresAt
+        val isExpired = expiresAt != null && !expiresAt.isAfter(now)
+        // A sale started before the window closed keeps its spinner: leaving the screen mid-sale is blocked
+        if (isExpired && !isLoading) return null
+
+        val timeLeft = expiresAt
+            ?.takeIf { it.isAfter(now) }
+            ?.let { (it.toEpochMilli() - now.toEpochMilli()).milliseconds }
 
         return BuybackUM(
             timeLeft = timeLeft?.let(::convertTimeLeft),
@@ -76,6 +102,7 @@ internal object CollectiblesNftDetailsConverter {
                 id = R.string.collectibles_card_details_accept_buyback_button,
                 formatArgs = wrappedList(offer.amount.formatUsd()),
             ),
+            isLoading = isLoading,
         )
     }
 

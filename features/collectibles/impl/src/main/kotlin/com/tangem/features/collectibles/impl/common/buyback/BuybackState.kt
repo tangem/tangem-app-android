@@ -1,4 +1,4 @@
-package com.tangem.features.collectibles.impl.packopening.model
+package com.tangem.features.collectibles.impl.common.buyback
 
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 

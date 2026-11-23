@@ -38,8 +38,9 @@ features/collectibles/
     packopening/    — Buy + open one pack: confirm order, pack throw, reveal video, reward card
     packopenfailed/ — "Failed to open pack": the terminal status screen that replaces the confirm order
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
-    nftdetails/     — One inventory card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
-                      Read from the inventory cache by NFT address; physical delivery is not built
+    nftdetails/     — One inventory card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows,
+                      the buyback footer (see "Card details buyback"). Read from the inventory cache by NFT address;
+                      physical delivery is not built
 ```
 
 `packopening/` in detail:
@@ -291,9 +292,15 @@ The reward card's "Sell back" sells the won card for the backend's instant buyba
   `modelScope` and the tx hash might never reach the backend. "Keep card" is disabled only then
   (`RevealUM.isKeepCardEnabled`), not while the offer is being checked.
 
-`BuybackState` (`Unavailable` / `Available` / `InProgress`) is the model's own;
+`BuybackState` (`Unavailable` / `Available` / `InProgress`, `impl/common/buyback`) is UI-side state, shared with the card details;
 `CollectiblesSellBackButtonConverter` turns it into `SellBackButtonUM` (text, `isEnabled`, `isLoading`), which lives
 in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on screen.
+
+## Card details buyback
+
+`CollectiblesNftDetailsModel` follows the reward card's "Sell back" rules, with two deliberate differences: a sold card
+is removed from the inventory before the snackbar and pop, so the inventory below never shows it; and a `NotConfirmed`
+recheck that fails on the network keeps the offer, where pack opening hides it.
 
 ## Inventory
 
@@ -306,7 +313,11 @@ in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on sc
   `Insured Value` is taken as whole USD; this is an assumption the backend has not confirmed.
 - **Buyback offers** come from `POST /api/v1/buyback/available/bulk`, at most 100 NFTs per request.
 - A refresh writes the cards and their offers in one `store()`, so a card never shows up without its offer, and
-  replaces the wallet's whole inventory; there is no removal of one card. Refreshes of one wallet run one at a time.
+  replaces the wallet's whole inventory. Refreshes of one wallet run one at a time.
+- `remove(nftAddress)` doesn't take the refresh lock, so a sale never waits for a slow refresh: it marks the address
+  sold, and `refresh` drops sold cards right before `store()`. A sale landing between that filter and the write is
+  accepted (one disk write wide). An address leaves the sold set once the indexer stops returning it, so a card won
+  again shows up.
 - `observe` emits the store only: `null` until the first successful refresh. A failed refresh changes nothing there and
   is reported by `refresh` alone; `CollectiblesInventoryModel` shows it as the error state while nothing is stored, and
   as a snackbar over stored cards.
