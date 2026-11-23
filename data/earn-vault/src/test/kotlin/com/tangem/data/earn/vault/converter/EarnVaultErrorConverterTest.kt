@@ -6,6 +6,7 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.datetime.Instant
+import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -35,6 +36,18 @@ internal class EarnVaultErrorConverterTest {
 
         // Assert
         assertThat(actual).isEqualTo(EarnVaultError.Network(error))
+    }
+
+    @Test
+    fun `GIVEN undecodable response WHEN convert THEN Parsing`() {
+        // Arrange
+        val cause = SerializationException("Unexpected JSON token")
+
+        // Act
+        val actual = converter.convert(ApiResponseError.UnknownException(cause))
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVaultError.Parsing(cause))
     }
 
     data class ConvertModel(val error: ApiResponseError, val expected: EarnVaultError)
