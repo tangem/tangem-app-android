@@ -87,7 +87,8 @@ internal fun PolymarketOnboardingFastTradingCard(
                 TangemSwitch(
                     modifier = Modifier.testTag(PredictionTestTags.ONBOARDING_FAST_TRADING_SWITCH),
                     checked = state.isEnabled,
-                    onCheckedChange = state.onToggle.takeUnless { isLocked },
+                    onCheckedChange = state.onToggle,
+                    isEnabled = !isLocked,
                     contentDescription = label,
                 )
             }

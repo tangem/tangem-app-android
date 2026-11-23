@@ -602,7 +602,7 @@ internal class PolymarketModelTest {
         }
 
     @Test
-    fun `GIVEN an operation starts while the overview is read WHEN fast trading failed THEN no modal is sent`() =
+    fun `GIVEN an operation starts while the overview is read WHEN fast trading failed THEN the failure waits`() =
         runTest {
             // Arrange
             every { observeFastTrading(USER_WALLET_ID) } returns flow { awaitCancellation() }
@@ -615,23 +615,63 @@ internal class PolymarketModelTest {
 
             // Assert
             verify(exactly = 0) { messageSender.send(any()) }
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+        }
+
+    @Test
+    fun `GIVEN a revocation is running WHEN it ends without an authorized key THEN main offers activation once`() =
+        runTest {
+            // Arrange
+            createVisibleModel(USER_WALLET_ID)
+            run(USER_WALLET_ID, revocation(PolymarketSessionKeyOperationStage.SIGNING))
+            onboardingFastTrading.reportFailure(USER_WALLET_ID)
+            advanceUntilIdle()
+            assertThat(sentMessages()).isEmpty()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+
+            // Act
+            run(USER_WALLET_ID, null)
+
+            // Assert
+            sentModal()
             assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isFalse()
         }
 
     @Test
-    fun `GIVEN an operation is running and the overview is not read WHEN fast trading failed THEN no modal is sent`() =
+    fun `GIVEN the current key is being revoked remotely WHEN it is revoked THEN main offers activation`() = runTest {
+        // Arrange
+        fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.Revoking(mockk()))
+        createVisibleModel(USER_WALLET_ID)
+        onboardingFastTrading.reportFailure(USER_WALLET_ID)
+        advanceUntilIdle()
+        assertThat(sentMessages()).isEmpty()
+        assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+
+        // Act
+        fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.OfferEnable)
+        advanceUntilIdle()
+
+        // Assert
+        sentModal()
+    }
+
+    @Test
+    fun `GIVEN a previous key is settling WHEN the current key becomes active THEN main clears the failure silently`() =
         runTest {
             // Arrange
-            every { observeFastTrading(USER_WALLET_ID) } returns flow { awaitCancellation() }
+            fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.WaitingForPrevious(mockk()))
             createVisibleModel(USER_WALLET_ID)
-            run(USER_WALLET_ID, EXTEND)
+            onboardingFastTrading.reportFailure(USER_WALLET_ID)
+            advanceUntilIdle()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
 
             // Act
-            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.Active(mockk(), isRenewDue = false))
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 0) { messageSender.send(any()) }
+            assertThat(sentMessages()).isEmpty()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isFalse()
         }
 
     @Test
