@@ -57,6 +57,34 @@ internal class NativeSurveyStateStoreTest {
         }
 
         @Test
+        fun `GIVEN a sheet refusal WHEN read in the next launch THEN the record is kept`() = runTest {
+            // Arrange
+            val refusal = SheetRefusalRecord(refusedAtMillis = ANSWERED_AT, closedForDays = 30, refusalsInRow = 1)
+            stateStore().updateSheetRefusal(SURVEY_ID) { refusal }
+            startNextLaunch()
+
+            // Act
+            val actual = stateStore().sheetRecords(SURVEY_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(SheetRecords(answer = null, refusal = refusal))
+        }
+
+        @Test
+        fun `GIVEN a sheet refusal WHEN the survey is answered THEN the answer replaces the refusal`() = runTest {
+            // Arrange
+            val store = stateStore()
+            store.updateSheetRefusal(SURVEY_ID) { SheetRefusalRecord(ANSWERED_AT, closedForDays = 30, refusalsInRow = 1) }
+
+            // Act
+            store.markAnswered(surveyId = SURVEY_ID, answeredAtMillis = ANSWERED_AT, repeatAfterDays = 180)
+
+            // Assert
+            val expected = SheetRecords(answer = SurveyDeviceRecord(ANSWERED_AT, repeatAfterDays = 180), refusal = null)
+            assertThat(store.sheetRecords(SURVEY_ID)).isEqualTo(expected)
+        }
+
+        @Test
         fun `GIVEN nothing answered WHEN read THEN there is no record`() = runTest {
             // Act
             val actual = stateStore().deviceRecord(SURVEY_ID)
@@ -91,6 +119,59 @@ internal class NativeSurveyStateStoreTest {
             // Assert
             assertThat(actual).isEqualTo(state)
         }
+
+        @Test
+        fun `GIVEN a refusal written without its null term WHEN read with explicit nulls THEN the refusal is kept`() {
+            // Arrange
+            val refusal = SheetRefusalRecord(refusedAtMillis = ANSWERED_AT, closedForDays = null, refusalsInRow = 1)
+            val state = NativeSurveyState(sheetRefusals = mapOf(SURVEY_ID.toString() to refusal))
+            val written = Json { explicitNulls = false }.encodeToString(NativeSurveyState.serializer(), state)
+
+            // Act
+            val actual = Json.decodeFromString(NativeSurveyState.serializer(), written)
+
+            // Assert
+            assertThat(actual).isEqualTo(state)
+        }
+
+        @Test
+        fun `GIVEN a file from before sheet refusals WHEN read THEN the answers stay and there are no refusals`() {
+            // Arrange
+            val written = """{"device":{"$SURVEY_ID":{"answeredAtMillis":$ANSWERED_AT,"repeatAfterDays":180}}}"""
+
+            // Act
+            val actual = Json.decodeFromString(NativeSurveyState.serializer(), written)
+
+            // Assert
+            val expected = NativeSurveyState(mapOf(SURVEY_ID.toString() to SurveyDeviceRecord(ANSWERED_AT, 180)))
+            assertThat(actual).isEqualTo(expected)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsRefusalActive {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a sheet refusal WHEN checked at a moment THEN it is active within its term`(
+            model: RefusalTermModel,
+        ) {
+            // Act
+            val actual = model.record.isActive(model.nowMillis)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            RefusalTermModel("no term", SheetRefusalRecord(ANSWERED_AT, null), ANSWERED_AT + daysMillis(1000), true),
+            RefusalTermModel("within term", SheetRefusalRecord(ANSWERED_AT, 30), ANSWERED_AT + daysMillis(30) - 1, true),
+            RefusalTermModel("term ended", SheetRefusalRecord(ANSWERED_AT, 30), ANSWERED_AT + daysMillis(30), false),
+            RefusalTermModel("zero term", SheetRefusalRecord(ANSWERED_AT, 0), ANSWERED_AT, false),
+        )
+
+        private fun daysMillis(days: Int) = days.days.inWholeMilliseconds
     }
 
     @Nested
@@ -125,6 +206,15 @@ internal class NativeSurveyStateStoreTest {
         val nowMillis: Long,
         val expected: Boolean,
     )
+
+    data class RefusalTermModel(
+        val case: String,
+        val record: SheetRefusalRecord,
+        val nowMillis: Long,
+        val expected: Boolean,
+    ) {
+        override fun toString() = case
+    }
 
     private companion object {
         const val ANSWERED_AT = 1_794_000_000_000L
