@@ -100,7 +100,11 @@ internal class UsedeskModel @Inject constructor(
     fun provideLogsFile(onReady: (File?) -> Unit) {
         modelScope.launch {
             val file = runSuspendCatching {
-                getSupportChatLogsUseCase(walletMetaInfo = params.walletMetaInfo, topic = logsTopic)
+                getSupportChatLogsUseCase(
+                    walletMetaInfo = params.walletMetaInfo,
+                    topic = logsTopic,
+                    subject = params.subject,
+                )
             }.getOrNull()
             withContext(dispatchers.main) { onReady(file) }
         }
