@@ -39,6 +39,12 @@ sealed class MoneyAccountStatusValue {
 
         abstract val customerId: String
 
+        fun copySealed(source: StatusSource): Onboarding = when (this) {
+            is NotStarted -> copy(source = source)
+            is Activating -> copy(source = source)
+            is Failed -> copy(source = source)
+        }
+
         @Serializable
         data class NotStarted(
             @SerialName("source") override val source: StatusSource,
@@ -86,12 +92,12 @@ sealed class MoneyAccountStatusValue {
                 )
             }
 
-        fun copySealed(source: StatusSource, error: Error?): Account = when (this) {
-            is Active -> copy(source = source, error = error)
-        }
-
-        fun copySealed(balance: Balance): Account = when (this) {
-            is Active -> copy(balance = balance)
+        fun copySealed(
+            source: StatusSource = this.source,
+            balance: Balance? = this.balance,
+            error: Error? = this.error,
+        ): Account = when (this) {
+            is Active -> copy(source = source, balance = balance, error = error)
         }
 
         fun statusOf(
