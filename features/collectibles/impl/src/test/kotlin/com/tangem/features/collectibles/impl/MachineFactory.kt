@@ -4,8 +4,8 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchListState
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
 import com.tangem.pagination.Batch
@@ -137,20 +137,30 @@ internal fun createNft(
     serialNumber: String? = "208",
     cardName: String? = "Raging Bolt EX",
     rarity: CollectibleRarity? = CollectibleRarity.RARE,
-    grade: CollectibleGachaMachineNft.Grade? = CollectibleGachaMachineNft.Grade(company = "PSA", value = "10"),
+    grade: CollectibleNft.Grade? = CollectibleNft.Grade(
+        company = "PSA",
+        value = "10",
+        label = null,
+        id = "12345678",
+        gemrate = null,
+    ),
     frontImageUrl: String? = "https://tangem.com/nft.png",
     backImageUrl: String? = null,
     insuredValue: BigDecimal? = BigDecimal("240"),
-): CollectibleGachaMachineNft = CollectibleGachaMachineNft(
+): CollectibleNft = CollectibleNft(
     nftAddress = nftAddress,
-    year = year,
-    serialNumber = serialNumber,
+    type = CollectibleNft.Type.CARD,
+    name = null,
+    description = null,
     cardName = cardName,
-    rarity = rarity,
+    serialNumber = serialNumber,
+    year = year,
+    set = null,
     grade = grade,
+    insuredValue = insuredValue,
+    rarity = rarity,
     frontImageUrl = frontImageUrl,
     backImageUrl = backImageUrl,
-    insuredValue = insuredValue,
 )
 
 internal fun createOpenedPack(
@@ -182,13 +192,13 @@ internal fun createOpenedPack(
 
 internal fun createNftBatch(
     key: Int = 0,
-    nfts: List<CollectibleGachaMachineNft> = listOf(createNft()),
-): Batch<Int, List<CollectibleGachaMachineNft>> = Batch(key = key, data = nfts)
+    nfts: List<CollectibleNft> = listOf(createNft()),
+): Batch<Int, List<CollectibleNft>> = Batch(key = key, data = nfts)
 
 /** Builds the prize-pool pagination state; [batches] is one list of collectibles per page. */
 internal fun createNftsBatchListState(
-    batches: List<List<CollectibleGachaMachineNft>> = listOf(listOf(createNft())),
-    status: PaginationStatus<List<CollectibleGachaMachineNft>> = PaginationStatus.EndOfPagination,
+    batches: List<List<CollectibleNft>> = listOf(listOf(createNft())),
+    status: PaginationStatus<List<CollectibleNft>> = PaginationStatus.EndOfPagination,
     totalCount: Int? = null,
 ): CollectibleGachaMachineNftsBatchListState = CollectibleGachaMachineNftsBatchListState(
     data = batches.mapIndexed { index, nfts -> createNftBatch(key = index, nfts = nfts) },

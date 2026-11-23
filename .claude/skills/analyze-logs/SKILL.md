@@ -93,7 +93,7 @@ Launch ALL Grep calls below in parallel. Steps 2+3 search the **full file** (dev
 - `CardSDK_Tlv.*TAG_ManufacturerName` (head_limit: 20)
 
 **Navigation (offset: START_LINE):**
-- `AppRouter` (head_limit: 200) — if FOCUS_AREA is `all` or navigation-heavy (Wallet, Onboarding, Send/Transactions), also Read `.claude/docs/navigation-graph.md` to cross-reference routes
+- `Router` (head_limit: 200) — if FOCUS_AREA is `all` or navigation-heavy (Wallet, Onboarding, Send/Transactions), also Read `.claude/docs/navigation-graph.md` to cross-reference routes
 
 **Errors (offset: START_LINE, head_limit: 50 each, -n: true):**
 - HTTP errors: `<-- [45]\d{2}`
@@ -151,7 +151,7 @@ For each significant error found above:
 | Tag | Purpose |
 |-----|---------|
 | `MainActivity` | Activity lifecycle, splash screen, onNewIntent |
-| `AppRouter` | Navigation: Push, Pop, Replace |
+| `Router` | Navigation: Push, Pop, Replace |
 | `NetworkLogs` | HTTP requests/responses (OkHttp) |
 | `BlockchainSDK_NETWORK` | Blockchain RPC calls |
 | `CardSDK_Tlv` | NFC card data (firmware, settings) |

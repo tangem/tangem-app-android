@@ -5,13 +5,18 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.coil.ImagePreloader
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.features.collectibles.impl.nftdetails.model.converter.CollectiblesNftDetailsConverter
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
-import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryMockSource
 import com.tangem.features.collectibles.impl.packopening.PackOpeningConst
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -26,9 +31,9 @@ import kotlin.time.Duration.Companion.milliseconds
 @ModelScoped
 internal class CollectiblesNftDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    // TODO([REDACTED_TASK_KEY]): read the card through CollectiblesInventoryRepository.getByAddress
-    private val inventorySource: CollectiblesInventoryMockSource,
+    private val getNftDetailsUseCase: GetCollectibleNftDetailsUseCase,
     private val router: Router,
+    private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
@@ -55,16 +60,30 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun loadCard() {
-        val card = inventorySource.getCard(id = params.id)
-        if (card == null) {
-            TangemLogger.e("Collectible ${params.id} is not in the inventory cache")
-            router.pop()
-            return
+        modelScope.launch {
+            getNftDetailsUseCase(
+                userWalletId = params.userWalletId,
+                nftAddress = params.nftAddress,
+                ownership = params.ownership,
+            ).fold(
+                ifLeft = { error ->
+                    TangemLogger.e("Unable to load collectible ${params.nftAddress}", error.cause)
+                    closeWithError()
+                },
+                ifRight = ::showCard,
+            )
         }
+    }
 
-        val content = CollectiblesNftDetailsConverter.convert(card)
+    private fun showCard(item: CollectibleInventoryItem) {
+        val content = CollectiblesNftDetailsConverter.convert(item)
         uiState.value = content
         showCaseOncePreloaded(content)
+    }
+
+    private fun closeWithError() {
+        messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+        router.pop()
     }
 
     /**

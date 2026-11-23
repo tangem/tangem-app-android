@@ -1,12 +1,14 @@
 package com.tangem.grow.datasource.collectibles
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.grow.datasource.collectibles.models.request.BuybackAvailabilityBulkRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.BuybackTxSentRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.CollectibleTxRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.GenerateBuybackDataRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.GeneratePurchaseTxRequestBody
 import com.tangem.grow.datasource.collectibles.models.request.PurchaseTxSentRequestBody
 import com.tangem.grow.datasource.collectibles.models.response.ActiveTxsResponse
+import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabilityBulkResponse
 import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabilityResponse
 import com.tangem.grow.datasource.collectibles.models.response.BuybackStatusResponse
 import com.tangem.grow.datasource.collectibles.models.response.CollectibleTxResponse
@@ -16,6 +18,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineNftsResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.lib.auth.api.RequiresSessionAuth
 import retrofit2.http.*
@@ -58,6 +61,14 @@ interface CollectiblesApi {
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int? = null,
     ): ApiResponse<MachineNftsResponse>
+
+    /** Card details of one collectible by its mint address. */
+    @RequiresSessionAuth
+    @GET("api/v1/nft-metadata/{nftAddress}")
+    suspend fun getNftMetadata(
+        @Header("user-id") userWalletId: String,
+        @Path("nftAddress") nftAddress: String,
+    ): ApiResponse<CollectiblesNftDTO>
 
     /** Issues the gacha's memo and price for one spin; the app builds, signs and sends the transaction itself. */
     @RequiresSessionAuth
@@ -106,6 +117,13 @@ interface CollectiblesApi {
         @Header("user-id") userWalletId: String,
         @Query("nftAddress") nftAddress: String,
     ): ApiResponse<BuybackAvailabilityResponse>
+
+    @RequiresSessionAuth
+    @POST("api/v1/buyback/available/bulk")
+    suspend fun getBuybackAvailabilityBulk(
+        @Header("user-id") userWalletId: String,
+        @Body body: BuybackAvailabilityBulkRequestBody,
+    ): ApiResponse<BuybackAvailabilityBulkResponse>
 
     @RequiresSessionAuth
     @POST("api/v1/buyback/buyback-data")
