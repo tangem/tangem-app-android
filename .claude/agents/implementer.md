@@ -76,7 +76,7 @@ From the report, determine:
 - `AppPreferencesStore` — key-value persistence
 - `AnalyticsEventHandler` — send analytics
 - `FeatureTogglesManager` — check feature flags
-- `AppRouter` / `InnerRouter` — navigation
+- `Router` / `InnerRouter` — navigation
 
 **UI layer:**
 - Core UI components in `core/ui/`
