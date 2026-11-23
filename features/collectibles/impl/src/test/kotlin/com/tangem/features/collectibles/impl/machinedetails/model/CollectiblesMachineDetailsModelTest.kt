@@ -21,7 +21,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchFlow
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
@@ -75,7 +75,7 @@ internal class CollectiblesMachineDetailsModelTest {
     private val batchFlow = object : CollectibleGachaMachineNftsBatchFlow {
         override val state: StateFlow<CollectibleGachaMachineNftsBatchListState> = batchListState
         override val updateResults:
-            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleGachaMachineNft>>>> = MutableSharedFlow()
+            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleNft>>>> = MutableSharedFlow()
     }
 
     private val batchingContextSlot = slot<CollectibleGachaMachineNftsBatchingContext>()
