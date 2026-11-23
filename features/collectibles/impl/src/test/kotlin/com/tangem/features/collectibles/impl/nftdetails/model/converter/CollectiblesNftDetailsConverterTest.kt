@@ -3,9 +3,11 @@ package com.tangem.features.collectibles.impl.nftdetails.model.converter
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.createInventoryNft
@@ -72,7 +74,25 @@ internal class CollectiblesNftDetailsConverterTest {
             resourceReference(R.string.collectibles_card_details_grading_id),
             resourceReference(R.string.collectibles_card_details_insured_value),
         ).inOrder()
-        assertThat(actual.details.map { it.value }.take(3)).containsExactly("CGC", "MINT 9", "#6165560022").inOrder()
+        assertThat(actual.details.map { it.value }.take(3)).containsExactly(
+            stringReference("CGC"),
+            stringReference("MINT 9"),
+            stringReference("#6165560022"),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN a card with a rarity WHEN convert THEN rarity is the first row`() {
+        // Act
+        val actual = convertContent(nft = createInventoryNft(rarity = CollectibleRarity.UNCOMMON))
+
+        // Assert
+        assertThat(actual.details.first()).isEqualTo(
+            CollectiblesNftDetailsUM.DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_rarity),
+                value = resourceReference(R.string.collectibles_machine_tier_uncommon),
+            ),
+        )
     }
 
     @ParameterizedTest
