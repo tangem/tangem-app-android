@@ -201,7 +201,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
 
         if (!ensureWalletLinked()) return
 
-        confirmJointAccountUseCase(account = account)
+        confirmJointAccountUseCase(account = account, onConfirmed = ::sendAccountConfirmed)
             .onLeft(::onConfirmError)
             .onRight(::onConfirmed)
     }
@@ -223,17 +223,19 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
         }
     }
 
-    /** Only the last signature activates the account; until then the members screen shows who is still due */
-    private fun onConfirmed(account: JointAccount) {
-        val isActivated = account.status == JointAccount.Status.ACTIVE
+    private fun sendAccountConfirmed(account: JointAccount) {
         analyticsEventHandler.send(
             JointAccountAnalyticsEvent.AccountConfirmed(
                 membersCount = account.membersCount,
                 threshold = account.threshold,
-                isAccountActivated = isActivated,
+                isAccountActivated = account.status == JointAccount.Status.ACTIVE,
             ),
         )
-        if (isActivated) {
+    }
+
+    /** Only the last signature activates the account; until then the members screen shows who is still due */
+    private fun onConfirmed(account: JointAccount) {
+        if (account.status == JointAccount.Status.ACTIVE) {
             params.onActivated()
         } else {
             router.pop()
