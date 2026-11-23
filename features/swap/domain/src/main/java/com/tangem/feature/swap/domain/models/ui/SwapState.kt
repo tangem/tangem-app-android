@@ -7,6 +7,7 @@ import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyCheck
 import com.tangem.domain.tokens.model.warnings.CryptoCurrencyWarning
@@ -105,6 +106,15 @@ data class PriceImpact(
 
     fun shouldShowWarning(): Boolean {
         return type.ordinal > Type.LOW.ordinal && amountSignificance.ordinal > AmountSignificance.LOW.ordinal
+    }
+
+    fun warningOrNull(isLiquidityWording: Boolean): PriceImpactWarning? {
+        if (!shouldShowWarning()) return null
+        return PriceImpactWarning.resolve(
+            isSevere = type == Type.HIGH,
+            isHighAmount = amountSignificance == AmountSignificance.HIGH,
+            isLiquidityWording = isLiquidityWording,
+        )
     }
 
     companion object {
