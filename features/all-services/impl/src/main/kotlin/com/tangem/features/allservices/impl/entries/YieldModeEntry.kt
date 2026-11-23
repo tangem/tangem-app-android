@@ -37,7 +37,9 @@ internal class YieldModeEntry(
             subtitle = bestApy?.let { apy ->
                 resourceReference(R.string.all_services_yield_mode_subtitle, wrappedList(apy))
             },
-            onClick = { router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Yield)) },
+            onClick = {
+                router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Yield, isTypeLocked = true))
+            },
             modifier = modifier,
             icon = { AllServicesEntryIcon(imageVector = Icons.ic_chart_bar_vertical_24) },
         )
