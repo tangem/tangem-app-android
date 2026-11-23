@@ -5,4 +5,5 @@ interface SwapFeatureToggles {
     val isTronLowerFeeTypeEnabled: Boolean
     val isSolanaGaslessEnabled: Boolean
     val isSolanaGaslessRentEnabled: Boolean
+    val isSolanaGaslessMinSwapAmountEnabled: Boolean
 }
