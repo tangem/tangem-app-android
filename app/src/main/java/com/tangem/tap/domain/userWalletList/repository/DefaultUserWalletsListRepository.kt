@@ -5,7 +5,6 @@ import arrow.core.left
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.right
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.common.*
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -79,7 +78,6 @@ internal class DefaultUserWalletsListRepository(
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val walletRegistrationTrigger: Lazy<WalletRegistrationTrigger>,
     private val seenWalletCardReporter: Lazy<SeenWalletCardReporter>,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
 ) : UserWalletsListRepository {
 
     override val userWallets = MutableStateFlow<List<UserWallet>?>(null)
@@ -669,7 +667,7 @@ internal class DefaultUserWalletsListRepository(
     }
 
     private suspend fun isHotWalletsLimitReachedFor(userWallet: UserWallet): Boolean {
-        if (userWallet !is UserWallet.Hot || !hotWalletFeatureToggles.isMultipleHotWalletsEnabled) return false
+        if (userWallet !is UserWallet.Hot) return false
 
         val currentWallets = userWalletsSync()
         val isNewWallet = currentWallets.none { it.walletId == userWallet.walletId }

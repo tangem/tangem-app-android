@@ -1,6 +1,5 @@
 package com.tangem.tap.di.domain
 
-import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.tokens.CardCryptoCurrencyFactory
@@ -48,8 +47,8 @@ internal object TokensDomainModule {
 
     @Provides
     @Singleton
-    fun provideTokensFeatureToggles(featureTogglesManager: FeatureTogglesManager): TokensFeatureToggles {
-        return DefaultTokensFeatureToggles(featureTogglesManager)
+    fun provideTokensFeatureToggles(): TokensFeatureToggles {
+        return DefaultTokensFeatureToggles()
     }
 
     @Provides

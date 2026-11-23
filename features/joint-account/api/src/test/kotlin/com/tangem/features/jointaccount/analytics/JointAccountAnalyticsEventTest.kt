@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.analytics
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.BlockaidResult
@@ -53,6 +54,38 @@ internal class JointAccountAnalyticsEventTest {
                 AnalyticsParam.TOKEN_PARAM to "POL",
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN a created account WHEN Joint Account Created built THEN it goes to AppsFlyer with the same params`() {
+        // Act
+        val event = JointAccountAnalyticsEvent.JointAccountCreated(membersCount = 3, threshold = 2)
+
+        // Assert
+        assertThat(event).isInstanceOf(AppsFlyerIncludedEvent::class.java)
+        assertThat(event.appsFlyerReplacedEvent).isNull()
+        assertThat(event.id).isEqualTo("[Joint Account] Joint Account Created")
+        assertThat(event.params).isEqualTo(mapOf("Members Count" to "3", "Threshold" to "2"))
+    }
+
+    @ParameterizedTest
+    @EnumSource(JointAccountAnalyticsEvent.SlotStatus::class)
+    fun `GIVEN a slot status WHEN Invite Issued built THEN id and Slot Status match the spec`(
+        status: JointAccountAnalyticsEvent.SlotStatus,
+    ) {
+        // Arrange
+        val expected = when (status) {
+            JointAccountAnalyticsEvent.SlotStatus.NotInvited -> "Not Invited"
+            JointAccountAnalyticsEvent.SlotStatus.Invited -> "Invited"
+            JointAccountAnalyticsEvent.SlotStatus.InviteExpired -> "Invite Expired"
+        }
+
+        // Act
+        val event = JointAccountAnalyticsEvent.InviteIssued(slotStatus = status)
+
+        // Assert
+        assertThat(event.id).isEqualTo("[Joint Account] Invite Issued")
+        assertThat(event.params).isEqualTo(mapOf("Slot Status" to expected))
     }
 
     @ParameterizedTest
@@ -287,8 +320,8 @@ internal class JointAccountAnalyticsEventTest {
         }
 
         private fun AppRoute.JointAccountCreation.Source.specValue(): String = when (this) {
-            AppRoute.JointAccountCreation.Source.AddAccount -> "Add Account"
-            AppRoute.JointAccountCreation.Source.MainScreen -> "Main Screen"
+            AppRoute.JointAccountCreation.Source.AddAccount -> "Settings"
+            AppRoute.JointAccountCreation.Source.MainScreen -> "Markets"
             AppRoute.JointAccountCreation.Source.AllServices -> "All Services"
         }
     }

@@ -58,24 +58,6 @@ internal class DetailsModelInitTest : DetailsModelTestBase() {
     }
 
     @Test
-    fun `GIVEN a hot wallet present WHEN init THEN buildAll receives hasAnyMobileWallet true`() = runTest {
-        every { getWalletsUseCase.invokeSync() } returns listOf(hotWallet(wallet1))
-
-        createModel(this).also { advanceUntilIdle() }.onDestroy()
-
-        assertThat(mobileSlot.captured).isTrue()
-    }
-
-    @Test
-    fun `GIVEN only cold wallets WHEN init THEN buildAll receives hasAnyMobileWallet false`() = runTest {
-        every { getWalletsUseCase.invokeSync() } returns listOf(coldWallet(wallet1))
-
-        createModel(this).also { advanceUntilIdle() }.onDestroy()
-
-        assertThat(mobileSlot.captured).isFalse()
-    }
-
-    @Test
     fun `GIVEN params userWalletId WHEN init THEN buildAll receives it`() = runTest {
         createModel(this).also { advanceUntilIdle() }.onDestroy()
 

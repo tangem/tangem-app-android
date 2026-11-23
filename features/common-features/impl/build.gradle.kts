@@ -14,7 +14,6 @@ dependencies {
     /** Api */
     api(projects.features.commonFeatures.api)
     implementation(projects.features.jointAccount.api)
-    implementation(projects.features.onramp.api)
     api(projects.features.tokenRecieve.api)
     api(projects.features.wallet.api)
 

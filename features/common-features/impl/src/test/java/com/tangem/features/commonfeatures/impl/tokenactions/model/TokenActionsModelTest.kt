@@ -33,7 +33,7 @@ internal class TokenActionsModelTest {
         every { userWallet } returns this@TokenActionsModelTest.userWallet
     }
     private val data = MutableStateFlow(firstToken)
-    private val resolver: OnrampRegionRestrictionResolver = mockk { every { isEnabled } returns true }
+    private val resolver: OnrampRegionRestrictionResolver = mockk()
     private val restricted = OnrampRegionState.Restricted("United Kingdom")
     private val buyCheck = slot<() -> Boolean>()
     private val builtInputs = mutableListOf<TokenActionsBuildInput>()
@@ -281,23 +281,6 @@ internal class TokenActionsModelTest {
         scheduler.runCurrent()
         assertThat(builtInputs.last().onrampRegion).isEqualTo(restricted)
         coVerify(exactly = 2) { resolver.resolve(userWallet) }
-        model.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN toggle disabled WHEN Add funds opens THEN Buy is available without an IP lookup`() {
-        // Arrange
-        val scheduler = TestCoroutineScheduler()
-        every { resolver.isEnabled } returns false
-        val model = createModel(scheduler)
-
-        // Act
-        model.onStart()
-        scheduler.runCurrent()
-
-        // Assert
-        assertThat(builtInputs.map { it.onrampRegion }).containsExactly(OnrampRegionState.Allowed)
-        coVerify(exactly = 0) { resolver.resolve(any()) }
         model.onDestroy()
     }
 

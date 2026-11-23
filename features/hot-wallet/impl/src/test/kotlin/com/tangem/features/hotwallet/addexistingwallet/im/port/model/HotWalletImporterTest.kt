@@ -22,7 +22,6 @@ import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
 import com.tangem.domain.wallets.usecase.IsWalletAlreadySavedUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.exception.PassphraseTooLongException
 import com.tangem.hot.sdk.model.HotAuth
@@ -63,7 +62,6 @@ internal class HotWalletImporterTest {
     private val isWalletAlreadySavedUseCase: IsWalletAlreadySavedUseCase = mockk()
     private val getHotWalletAdditionRestrictionUseCase: GetHotWalletAdditionRestrictionUseCase = mockk()
     private val discardUnsavedHotWalletUseCase: DiscardUnsavedHotWalletUseCase = mockk()
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val mnemonic: Mnemonic = mockk()
 
     private val importer = HotWalletImporter(
@@ -77,7 +75,6 @@ internal class HotWalletImporterTest {
         isWalletAlreadySavedUseCase = isWalletAlreadySavedUseCase,
         getHotWalletAdditionRestrictionUseCase = getHotWalletAdditionRestrictionUseCase,
         discardUnsavedHotWalletUseCase = discardUnsavedHotWalletUseCase,
-        hotWalletFeatureToggles = hotWalletFeatureToggles,
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
@@ -87,7 +84,6 @@ internal class HotWalletImporterTest {
             tangemHotSdk,
             hotUserWalletBuilderFactory,
             hotUserWalletBuilder,
-            hotWalletFeatureToggles,
             saveUserWalletUseCase,
             syncWalletWithRemoteUseCase,
             isWalletAlreadySavedUseCase,
@@ -103,7 +99,6 @@ internal class HotWalletImporterTest {
         coEvery { hotUserWalletBuilder.build(any()) } returns USER_WALLET
         coEvery { discardUnsavedHotWalletUseCase(any()) } returns false
         coEvery { syncWalletWithRemoteUseCase(any()) } returns WalletSyncResult.AlreadyExists
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
     }
 
     @Nested
@@ -149,19 +144,6 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(HotWalletImportError.Unknown().left())
             coVerify(exactly = 0) { tangemHotSdk.importWallet(any(), any(), any()) }
-        }
-
-        @Test
-        fun `GIVEN toggle off AND already saved check fails WHEN materialize THEN import goes on`() = runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { isWalletAlreadySavedUseCase(mnemonic, null) } returns SaveWalletError.DataError(null).left()
-
-            // Act
-            val actual = importer.materialize(mnemonic, passphrase = null)
-
-            // Assert
-            assertThat(actual).isEqualTo(USER_WALLET.right())
         }
 
         @Test
@@ -217,19 +199,6 @@ internal class HotWalletImporterTest {
             // Assert
             assertThat(actual).isEqualTo(HotWalletImportError.Unknown(cause).left())
             coVerify(exactly = 0) { tangemHotSdk.importWallet(any(), any(), any()) }
-        }
-
-        @Test
-        fun `GIVEN toggle off AND the limit check throws WHEN materialize THEN import goes on`() = runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { getHotWalletAdditionRestrictionUseCase() } throws IllegalStateException("wallets not loaded")
-
-            // Act
-            val actual = importer.materialize(mnemonic, passphrase = null)
-
-            // Assert
-            assertThat(actual).isEqualTo(USER_WALLET.right())
         }
 
         @Test

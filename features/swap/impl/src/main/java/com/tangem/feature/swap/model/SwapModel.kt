@@ -80,8 +80,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.tangempay.WithdrawalResult
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
+import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
@@ -161,7 +162,6 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelector
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
 import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
-import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.Provider
@@ -212,7 +212,7 @@ internal class SwapModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val shareManager: ShareManager,
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
-    private val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase,
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
     private val tangemPayWithdrawWithSwapUseCase: TangemPayWithdrawWithSwapUseCase,
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val feeSelectorReloadTrigger: FeeSelectorReloadTrigger,
@@ -231,7 +231,6 @@ internal class SwapModel @Inject constructor(
     private val predictionFundingWindow: PredictionFundingWindow,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val allowPermissionsHandler: AllowPermissionsHandler,
-    private val swapFeatureToggles: SwapFeatureToggles,
     private val getSwapUiModeUseCase: GetSwapUiModeUseCase,
     private val setSwapUiModeUseCase: SetSwapUiModeUseCase,
     private val calculateAmountUseCase: CalculateAmountUseCase,
@@ -2470,10 +2469,8 @@ internal class SwapModel @Inject constructor(
                 userWalletId = swapCurrencyStatus.userWalletId,
                 currency = swapCurrency,
             ).map { (_, status) -> status }
-            is Account.Payment -> getPaymentAccountCryptoCurrencyStatusUseCase(
-                userWalletId = swapCurrencyStatus.userWalletId,
-                cryptoCurrency = swapCurrency,
-            ).map { (_, status) -> status }
+            is Account.Payment -> paymentAccountStatusSupplier(swapCurrencyStatus.userWalletId)
+                .mapNotNull { accountStatus -> accountStatus.getCryptoCurrencyStatus(swapCurrency).getOrNull() }
             is Account.Money -> moneyAccountStatusUpdates(swapCurrencyStatus)
             is Account.Prediction -> predictionDepositStatusUpdates(swapCurrencyStatus)
             is Account.Collectibles -> collectiblesVaultStatusUpdates(swapCurrencyStatus)
@@ -4036,7 +4033,7 @@ internal class SwapModel @Inject constructor(
         isTronGaslessDexSwap(fromSwapCurrencyStatus) || isEvmGaslessDexSwap(fromSwapCurrencyStatus)
 
     private fun isTronGaslessDexSwap(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean =
-        swapFeatureToggles.isTronGaslessDexSwapEnabled && isTron(fromSwapCurrencyStatus.currency.network.rawId)
+        isTron(fromSwapCurrencyStatus.currency.network.rawId)
 
     private fun isEvmGaslessDexSwap(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean =
         isEvmGaslessFeeSupportedForNetwork(fromSwapCurrencyStatus.currency.network)
@@ -4112,8 +4109,7 @@ internal class SwapModel @Inject constructor(
             feeFooter = resourceReference(R.string.swap_give_permission_fee_footer),
             isResetApproval = permissionState.isResetApproval,
             isHoldToConfirm = isHoldToConfirm,
-            isTronGaslessSupported = swapFeatureToggles.isTronGaslessDexSwapEnabled &&
-                isTron(fromSwapCurrencyStatus.currency.network.rawId),
+            isTronGaslessSupported = isTron(fromSwapCurrencyStatus.currency.network.rawId),
             callback = approvalFullCallback,
         )
     }

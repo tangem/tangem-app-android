@@ -6,23 +6,18 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.isJoint
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.yield.supply.YieldSupplyBalanceFetcher
-import com.tangem.domain.tokens.TokensFeatureToggles
 
 /**
- * Refreshes the Yield Module statuses of the given tokens as part of a balance update. Does nothing unless
- * [TokensFeatureToggles.isYieldContributionEnabled], since nothing reads the statuses until then.
+ * Refreshes the Yield Module statuses of the given tokens as part of a balance update.
  */
 class YieldModuleStatusContributionFetcher(
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher,
-    private val tokensFeatureToggles: TokensFeatureToggles,
 ) : YieldSupplyBalanceFetcher {
 
     override suspend fun fetch(
         userWalletId: UserWalletId,
         currencies: Collection<CryptoCurrency>,
     ): Either<Throwable, Unit> {
-        if (!tokensFeatureToggles.isYieldContributionEnabled) return Unit.right()
-
         // A joint account is a Safe contract and owns no Yield Module
         val tokens = currencies
             .filterIsInstance<CryptoCurrency.Token>()

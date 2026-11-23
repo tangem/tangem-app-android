@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.analytics
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
@@ -32,7 +33,7 @@ sealed class JointAccountAnalyticsEvent(
             MEMBERS_COUNT to membersCount.toString(),
             THRESHOLD to threshold.toString(),
         ),
-    )
+    ), AppsFlyerIncludedEvent
 
     class InviteLinkOpened : JointAccountAnalyticsEvent(event = "Invite Link Opened")
 
@@ -42,6 +43,12 @@ sealed class JointAccountAnalyticsEvent(
             MEMBERS_COUNT to membersCount.toString(),
             THRESHOLD to threshold.toString(),
         ),
+    )
+
+    /** [slotStatus] is the slot's status before the invite was issued */
+    class InviteIssued(slotStatus: SlotStatus) : JointAccountAnalyticsEvent(
+        event = "Invite Issued",
+        params = mapOf(SLOT_STATUS to slotStatus.value),
     )
 
     @Suppress("LongParameterList")
@@ -174,6 +181,12 @@ sealed class JointAccountAnalyticsEvent(
         UnsupportedNetwork("Unsupported Network"),
     }
 
+    enum class SlotStatus(val value: String) {
+        NotInvited("Not Invited"),
+        Invited("Invited"),
+        InviteExpired("Invite Expired"),
+    }
+
     enum class LimitSource(val value: String) {
         Create("Create"),
         Join("Join"),
@@ -198,13 +211,15 @@ sealed class JointAccountAnalyticsEvent(
         const val SIGNATURES_COLLECTED = "Signatures Collected"
         const val THRESHOLD_REACHED = "Threshold Reached"
         const val RESULT = "Result"
+        const val SLOT_STATUS = "Slot Status"
     }
 }
 
+/** Names the place the flow was started from, with the values of `[Settings / Wallet Settings] Button - Add Account` */
 private val AppRoute.JointAccountCreation.Source.value: String
     get() = when (this) {
-        AppRoute.JointAccountCreation.Source.AddAccount -> "Add Account"
-        AppRoute.JointAccountCreation.Source.MainScreen -> "Main Screen"
+        AppRoute.JointAccountCreation.Source.AddAccount -> AnalyticsParam.ScreensSources.Settings.value
+        AppRoute.JointAccountCreation.Source.MainScreen -> AnalyticsParam.ScreensSources.Markets.value
         AppRoute.JointAccountCreation.Source.AllServices -> "All Services"
     }
 

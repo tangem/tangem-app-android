@@ -160,9 +160,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                 ifLeft = { error ->
                     error.toCachedStatusOrNull(userWalletId) ?: error.toStatusValueWhenHasTangemPay(userWalletId)
                 },
-                ifRight = { summary ->
-                    summary?.let { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, it) }
-                },
+                ifRight = { summary -> resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, summary) },
             )
             return summary ?: proceedWithCustomerInfo(account = account)
         }
@@ -214,7 +212,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
     }
 
     private suspend fun isPaymentAccountIssuing(userWalletId: UserWalletId): Boolean {
-        val summary = getCustomerSummaryUseCase(userWalletId, CachePolicy.ONLY_CACHE).getOrNull() ?: return false
+        val summary = getCustomerSummaryUseCase(userWalletId, CachePolicy.CACHE_FIRST).getOrNull() ?: return false
         val state = TangemPayCustomerStateConverter.convert(summary) as? TangemPayCustomerState.Accounts
         return state?.paymentAccount == PaymentAccountActivationState.Issuing(
             step = PaymentAccountActivationState.Issuing.Step.ISSUING,

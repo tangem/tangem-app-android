@@ -40,7 +40,7 @@ internal class JointAccountToMembersUMConverterTest {
 
     private val onMemberInfoClick: (JointAccountMembersUM.MemberAvatarUM, TextReference, String) -> Unit =
         mockk(relaxed = true)
-    private val onInviteClick: (String, Int, TextReference) -> Unit = mockk(relaxed = true)
+    private val onInviteClick: (String, Int, TextReference, SlotStatusUM) -> Unit = mockk(relaxed = true)
     private val onConfirmAddressClick: (String) -> Unit = mockk(relaxed = true)
     private val onApprovalsInfoClick: (Int, Int) -> Unit = mockk(relaxed = true)
     private val onCloseClick: () -> Unit = mockk(relaxed = true)
@@ -121,8 +121,8 @@ internal class JointAccountToMembersUMConverterTest {
 
             // Assert
             assertThat(slots.map { it.action?.javaClass }.distinct()).containsExactly(SlotActionUM.Invite::class.java)
-            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 1, ACCOUNT_NAME_REFERENCE) }
-            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 2, ACCOUNT_NAME_REFERENCE) }
+            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 1, ACCOUNT_NAME_REFERENCE, any()) }
+            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 2, ACCOUNT_NAME_REFERENCE, any()) }
         }
 
         @Test
@@ -134,8 +134,8 @@ internal class JointAccountToMembersUMConverterTest {
             converter.convert(input).freeSlots.single().action.click()
 
             // Assert
-            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 1, ACCOUNT_NAME_REFERENCE) }
-            verify(exactly = 0) { onInviteClick(any(), 2, any()) }
+            verify(exactly = 1) { onInviteClick(ACCOUNT_ID, 1, ACCOUNT_NAME_REFERENCE, any()) }
+            verify(exactly = 0) { onInviteClick(any(), 2, any(), any()) }
         }
 
         @Test
