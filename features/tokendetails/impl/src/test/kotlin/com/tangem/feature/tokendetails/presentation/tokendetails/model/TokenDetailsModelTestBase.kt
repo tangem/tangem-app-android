@@ -70,6 +70,7 @@ import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
+import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.core.getEmittedValues
@@ -121,6 +122,7 @@ internal abstract class TokenDetailsModelTestBase {
     private val getCryptoCurrencyActionsUseCase: GetCryptoCurrencyActionsUseCase = mockk()
     protected val getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase = mockk()
     protected val earnOverviewSupplier: EarnOverviewSupplier = mockk()
+    protected val tokenReceiveFeatureToggles: TokenReceiveFeatureToggles = mockk()
     private val networkHasDerivationUseCase: NetworkHasDerivationUseCase = mockk()
     private val isXpubSupportedUseCase: IsXpubSupportedUseCase = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
@@ -144,8 +146,8 @@ internal abstract class TokenDetailsModelTestBase {
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val vibratorHapticManager: VibratorHapticManager = mockk(relaxed = true)
-    private val clipboardManager: ClipboardManager = mockk(relaxed = true)
-    private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
+    protected val clipboardManager: ClipboardManager = mockk(relaxed = true)
+    protected val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val txHistoryContentUpdateEmitter: TxHistoryContentUpdateEmitter = mockk(relaxed = true)
     private val expressTransactionsEventListener: ExpressTransactionsEventListener = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
@@ -188,6 +190,7 @@ internal abstract class TokenDetailsModelTestBase {
             singleAccountListSupplier,
             dynamicAddressesRepository,
             earnOverviewSupplier,
+            tokenReceiveFeatureToggles,
         )
         extraWarnings = emptySet()
         statusFlows.clear()
@@ -205,6 +208,7 @@ internal abstract class TokenDetailsModelTestBase {
         coEvery { dismissIncompleteTransactionUseCase(any(), any()) } returns Unit.right()
         every { dynamicAddressesRepository.isDynamicAddressesEnabledForNetwork(any(), any()) } returns flowOf(false)
         every { earnOverviewSupplier(any()) } returns flowOf(EarnOverviews.Empty)
+        every { tokenReceiveFeatureToggles.isAddFundsReceiveEnabled } returns false
 
         coEvery {
             getAccountCurrencyStatusUseCase.invokeSync(userWalletId = any(), currency = any<CryptoCurrency>())
@@ -283,6 +287,7 @@ internal abstract class TokenDetailsModelTestBase {
             checkOnrampAvailabilityUseCase = checkOnrampAvailabilityUseCase,
             onrampGetDefaultCurrencyUseCase = onrampGetDefaultCurrencyUseCase,
             earnOverviewSupplier = earnOverviewSupplier,
+            tokenReceiveFeatureToggles = tokenReceiveFeatureToggles,
         )
     }
 

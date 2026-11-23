@@ -31,6 +31,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds.image.DeviceIconUM
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -38,6 +39,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.haptic.VibratorHapticManager
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
@@ -116,6 +118,7 @@ import com.tangem.features.tokendetails.ExpressTransactionsEvent
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
 import com.tangem.features.tokendetails.impl.R
+import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.features.yield.supply.api.YieldSupplyDepositedWarningComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
@@ -198,6 +201,7 @@ internal class TokenDetailsModel @Inject constructor(
     private val checkOnrampAvailabilityUseCase: CheckOnrampAvailabilityUseCase,
     private val onrampGetDefaultCurrencyUseCase: OnrampGetDefaultCurrencyUseCase,
     private val earnOverviewSupplier: EarnOverviewSupplier,
+    private val tokenReceiveFeatureToggles: TokenReceiveFeatureToggles,
 ) : Model(),
     TokenDetailsClickIntents,
     YieldSupplyDepositedWarningComponent.ModelCallback {
@@ -1173,6 +1177,19 @@ internal class TokenDetailsModel @Inject constructor(
         uiState.value = stateFactory.getStateWithRemovedRentNotification()
     }
 
+    private fun onAddFundsLongClick() {
+        val copiedMessage = onCopyAddress() ?: return
+        if (tokenReceiveFeatureToggles.isAddFundsReceiveEnabled) {
+            uiMessageSender.send(
+                TangemToastMessage(
+                    label = copiedMessage,
+                    appearance = TangemToast.Appearance.Success,
+                    isClosable = false,
+                ),
+            )
+        }
+    }
+
     override fun onCopyAddress(): TextReference? {
         val networkAddress = cryptoCurrencyStatus?.value?.networkAddress ?: return null
         val addresses = networkAddress.availableAddresses.mapToAddressModels(cryptoCurrency).toImmutableList()
@@ -1720,7 +1737,12 @@ internal class TokenDetailsModel @Inject constructor(
                 onRefreshSwipe = ::onRefreshSwipe,
             ),
         )
-        redesignStateController.update(BindAddFundsActionButtonTransformer(onClick = ::onAddFundsClick))
+        redesignStateController.update(
+            BindAddFundsActionButtonTransformer(
+                onClick = ::onAddFundsClick,
+                onLongClick = ::onAddFundsLongClick,
+            ),
+        )
         redesignStateController.update(BindTransferActionButtonTransformer(onClick = ::onTransferClick))
     }
 
