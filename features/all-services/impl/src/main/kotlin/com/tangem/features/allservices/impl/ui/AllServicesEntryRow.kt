@@ -2,15 +2,9 @@ package com.tangem.features.allservices.impl.ui
 
 import android.content.res.Configuration
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
@@ -54,26 +48,6 @@ internal fun AllServicesEntryRow(
 @Composable
 internal fun AllServicesEntryIcon(state: TangemAvatar.UiState, modifier: Modifier = Modifier) {
     TangemAvatar(state = state, size = TangemAvatar.Size.X40, modifier = modifier)
-}
-
-/**
- * The X40 rounded account avatar, but blue on blue-subtle: [TangemAvatar] fills accounts only from its
- * palette and tints them white, and the Earn services are drawn in the accent instead.
- */
-@Composable
-internal fun AllServicesAccentEntryIcon(illustration: ImageVector, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .background(color = TangemTheme.colors3.bg.accent.blueSubtle, shape = RoundedCornerShape(12.dp)),
-    ) {
-        Icon(
-            imageVector = illustration,
-            contentDescription = null,
-            tint = TangemTheme.colors3.icon.accent.blue,
-            modifier = Modifier.matchParentSize(),
-        )
-    }
 }
 
 @Composable
