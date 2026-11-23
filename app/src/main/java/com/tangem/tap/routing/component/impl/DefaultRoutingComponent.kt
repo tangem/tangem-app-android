@@ -8,7 +8,6 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
-import com.google.android.material.snackbar.Snackbar
 import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -23,11 +22,9 @@ import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.ui.UiDependencies
-import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.card.repository.CardRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.scan.ScanResponse
@@ -47,7 +44,6 @@ import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.tap.LockUserWalletsTimer
-import com.tangem.tap.common.SnackbarHandler
 import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
 import com.tangem.tap.features.scanfails.ScanFailsComponent
@@ -71,7 +67,6 @@ import kotlinx.coroutines.launch
 @Suppress("LongParameterList", "LargeClass")
 internal class DefaultRoutingComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
-    @Assisted val initialStack: List<AppRoute>?,
     @Assisted val launchMode: InitScreenLaunchMode,
     private val childFactory: ChildFactory,
     private val appRouterConfig: AppRouterConfig,
@@ -100,8 +95,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
 ) : RoutingComponent,
-    AppComponentContext by context,
-    SnackbarHandler {
+    AppComponentContext by context {
 
     private val wcRoutingComponent: WcRoutingComponent by lazy {
         wcRoutingComponentFactory
@@ -139,7 +133,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private val stack: Value<ChildStack<AppRoute, Child>> = childStack(
         source = navigation,
-        initialStack = { getInitialStackOrInit() },
+        initialStack = { listOf(AppRoute.Initial) },
         serializer = null, // AppRoute.serializer(), // Disabled until Nav refactoring completes
         handleBackButton = true,
         childFactory = { route, childContext ->
@@ -158,8 +152,6 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val currentRoute = MutableStateFlow<AppRoute?>(null)
 
     init {
-        appRouterConfig.snackbarHandler = this
-
         stack.subscribe(lifecycle) { stack ->
             // Handle DummyComponent by popping it immediately
             if (stack.active.instance is Child.DummyComponent) {
@@ -167,28 +159,16 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
                 return@subscribe
             }
 
-            val stackItems = stack.items.map { it.configuration }
-
             currentRoute.value = stack.active.configuration
             wcRoutingComponent.onAppRouteChange(stack.active.configuration)
-
-            if (appRouterConfig.stack != stackItems) {
-                appRouterConfig.stack = stackItems
-            }
         }
 
         configureProxies()
-        initializeInitialNavigation()
+        componentScope.launch { resolveAndNavigate() }
         rootDeepLinkDispatcher.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         appsFlyerDeeplinkRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         promoPageRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
         lockUserWalletsTimer.observe(scope = componentScope, router = router)
-    }
-
-    private fun initializeInitialNavigation() {
-        if (initialStack.isNullOrEmpty()) {
-            componentScope.launch { resolveAndNavigate() }
-        }
     }
 
     private suspend fun resolveAndNavigate() {
@@ -240,41 +220,6 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         )
     }
 
-    override fun showSnackbar(text: Int, length: Int, buttonTitle: Int?, action: (() -> Unit)?) {
-        showSnackbar(
-            text = resourceReference(text),
-            length = length,
-            buttonTitle = buttonTitle?.let(::resourceReference),
-            action = action,
-        )
-    }
-
-    override fun showSnackbar(text: TextReference, length: Int, buttonTitle: TextReference?, action: (() -> Unit)?) {
-        val message = SnackbarMessage(
-            message = text,
-            duration = when (length) {
-                Snackbar.LENGTH_SHORT -> SnackbarMessage.Duration.Short
-                Snackbar.LENGTH_LONG -> SnackbarMessage.Duration.Long
-                Snackbar.LENGTH_INDEFINITE -> SnackbarMessage.Duration.Indefinite
-                else -> SnackbarMessage.Duration.Short
-            },
-            actionLabel = buttonTitle,
-            action = action,
-        )
-
-        messageSender.send(message)
-    }
-
-    override fun dismissSnackbar() {
-        messageSender.send(SnackbarMessage(message = TextReference.EMPTY))
-    }
-
-    private fun getInitialStackOrInit(): List<AppRoute> = if (initialStack.isNullOrEmpty()) {
-        listOf(AppRoute.Initial)
-    } else {
-        initialStack
-    }
-
     private fun configureProxies() {
         lifecycle.subscribe(
             onCreate = {
@@ -292,11 +237,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory : RoutingComponent.Factory {
-        override fun create(
-            context: AppComponentContext,
-            initialStack: List<AppRoute>?,
-            launchMode: InitScreenLaunchMode,
-        ): DefaultRoutingComponent
+        override fun create(context: AppComponentContext, launchMode: InitScreenLaunchMode): DefaultRoutingComponent
     }
 
     private fun checkForUnfinishedBackup() {
