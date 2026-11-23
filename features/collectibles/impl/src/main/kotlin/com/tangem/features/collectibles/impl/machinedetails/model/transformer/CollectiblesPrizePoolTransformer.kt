@@ -18,10 +18,12 @@ import kotlinx.collections.immutable.toImmutableList
  *
  * @property batchListState pagination state to render
  * @property onReloadClick retries the pool from its first page
+ * @property onPrizeClick opens a collectible's details by its mint address
  */
 internal class CollectiblesPrizePoolTransformer(
     private val batchListState: CollectibleGachaMachineNftsBatchListState,
     private val onReloadClick: () -> Unit,
+    private val onPrizeClick: (nftAddress: String) -> Unit,
 ) : Transformer<CollectiblesMachineDetailsUM> {
 
     override fun transform(prevState: CollectiblesMachineDetailsUM): CollectiblesMachineDetailsUM {
@@ -68,7 +70,7 @@ internal class CollectiblesPrizePoolTransformer(
         }
 
         val rows = nfts
-            .map(CollectiblesPrizeConverter::convert)
+            .map(CollectiblesPrizeConverter(onPrizeClick = onPrizeClick)::convert)
             .chunked(PRIZES_PER_ROW) { chunk ->
                 CollectiblesMachineDetailsUM.PrizeRowUM(id = chunk.first().id, prizes = chunk.toImmutableList())
             }

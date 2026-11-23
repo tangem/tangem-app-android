@@ -7,8 +7,10 @@ import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.utils.converter.Converter
 
-internal object CollectiblesPrizeConverter :
-    Converter<CollectibleNft, CollectiblesMachineDetailsUM.PrizeUM> {
+/** @property onPrizeClick opens the collectible's details by its mint address */
+internal class CollectiblesPrizeConverter(
+    private val onPrizeClick: (nftAddress: String) -> Unit,
+) : Converter<CollectibleNft, CollectiblesMachineDetailsUM.PrizeUM> {
 
     override fun convert(value: CollectibleNft): CollectiblesMachineDetailsUM.PrizeUM {
         return CollectiblesMachineDetailsUM.PrizeUM(
@@ -23,6 +25,7 @@ internal object CollectiblesPrizeConverter :
                 ),
             ),
             value = stringReference(value.insuredValue.formatUsd()),
+            onClick = { onPrizeClick(value.nftAddress) },
         )
     }
 }
