@@ -221,6 +221,7 @@ internal fun createInventoryNft(
         gemrate = "g9",
     ),
     insuredValue: BigDecimal? = BigDecimal("13"),
+    rarity: CollectibleRarity? = null,
     frontImageUrl: String? = null,
     backImageUrl: String? = null,
 ): CollectibleNft = CollectibleNft(
@@ -234,7 +235,7 @@ internal fun createInventoryNft(
     set = null,
     grade = grade,
     insuredValue = insuredValue,
-    rarity = null,
+    rarity = rarity,
     frontImageUrl = frontImageUrl,
     backImageUrl = backImageUrl,
 )
