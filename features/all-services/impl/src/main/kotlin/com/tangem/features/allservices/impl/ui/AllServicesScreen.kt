@@ -11,16 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.Close
-import com.tangem.core.ui.ds2.button.GroupEntry
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_gift_24
 import com.tangem.features.allservices.impl.entries.AllServicesEntry
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.ui.state.AllServicesUM
@@ -37,13 +33,6 @@ internal fun AllServicesScreen(
         topBar = {
             TangemTopNavigation(
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
-                isEndButtonsGroupBackgroundShown = true,
-                endButtonsGroup = {
-                    TangemButton.GroupEntry(
-                        iconUM = TangemIconUM.Icon(imageVector = Icons.ic_gift_24),
-                        onClick = state.onReferralClick,
-                    )
-                },
                 endButton = {
                     TangemButton.Close(onClick = state.onCloseClick)
                 },
