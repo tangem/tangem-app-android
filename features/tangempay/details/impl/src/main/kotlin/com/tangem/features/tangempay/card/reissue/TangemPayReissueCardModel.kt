@@ -75,7 +75,7 @@ internal class TangemPayReissueCardModel @Inject constructor(
         modelScope.launch {
             reissueTangemPayCardUseCase(
                 userWalletId = params.userWalletId,
-                cardId = params.cardId,
+                card = params.card,
             ).onLeft {
                 uiMessageSender.send(SnackbarMessage(resourceReference(R.string.common_something_went_wrong)))
             }

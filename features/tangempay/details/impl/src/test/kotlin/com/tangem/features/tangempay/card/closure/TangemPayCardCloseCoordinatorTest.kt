@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -78,7 +79,7 @@ internal class TangemPayCardCloseCoordinatorTest {
 
             // Assert
             assertThat(actual).isEqualTo(Unit.right())
-            coVerify(exactly = 1) { closeTangemPayCardUseCase(USER_WALLET_ID, CARD_ID, any()) }
+            coVerify(exactly = 1) { closeTangemPayCardUseCase(USER_WALLET_ID, CARD.card, any()) }
             verify(exactly = 0) { analytics.send(any()) }
         }
 
@@ -256,10 +257,9 @@ internal class TangemPayCardCloseCoordinatorTest {
 
         val CARD = TangemPayClosingCard(
             userWalletId = USER_WALLET_ID,
-            cardId = CARD_ID,
+            card = tangemPayCard(id = CARD_ID, lastDigits = LAST_DIGITS),
             customerId = CUSTOMER_ID,
             name = null,
-            lastDigits = LAST_DIGITS,
         )
 
         val FEATURE_IS_BETA_EMAIL = FeedbackEmailType.TangemPay.FeatureIsBeta(
