@@ -233,6 +233,7 @@ private fun NftBuybackFooter(
             size = TangemButton.Size.X12,
             text = buyback.buttonText,
             iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
+            isLoading = buyback.isLoading,
             onClick = onBuybackClick,
         )
     }
@@ -277,6 +278,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
                 buyback = CollectiblesNftDetailsUM.BuybackUM(
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
+                    isLoading = false,
                 ),
                 cardAspect = DEFAULT_CARD_ASPECT,
             ),

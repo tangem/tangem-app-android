@@ -47,6 +47,12 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
     /** Refreshes of one wallet run one after another, so a later refresh always writes its inventory last. */
     private val refreshMutexes = ConcurrentHashMap<UserWalletId, Mutex>()
 
+    /**
+     * Cards sold per wallet. A refresh that read the cards before the sale would write a sold card back, so every
+     * refresh drops them; a card is forgotten once the indexer no longer returns it.
+     */
+    private val soldAddresses = ConcurrentHashMap<UserWalletId, MutableSet<String>>()
+
     override fun observe(userWalletId: UserWalletId): Flow<List<CollectibleInventoryItem>?> =
         inventoryStore.observe(userWalletId).flowOn(dispatchers.default)
 
@@ -67,16 +73,35 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
                         .mapLeft(CollectiblesError::Api)
                         .bind()
 
-                    Either.catch { inventoryStore.store(userWalletId = userWalletId, assets = assets, offers = offers) }
+                    val sold = soldAddresses(userWalletId)
+                    val unsold = assets.filterNot { asset -> asset.nftAddress in sold }
+                    Either.catch { inventoryStore.store(userWalletId = userWalletId, assets = unsold, offers = offers) }
                         .mapLeft(CollectiblesError::Unknown)
                         .bind()
+
+                    val owned = assets.mapTo(mutableSetOf(), NFTAssetDto::nftAddress)
+                    sold.removeAll { nftAddress -> nftAddress !in owned }
                 }
             }
+        }
+
+    /**
+     * Doesn't wait for a running refresh: the card is marked sold first, so that refresh leaves it out. A sale landing
+     * between the refresh's filter and its write is accepted: the window is one disk write, the next refresh fixes it.
+     */
+    override suspend fun remove(userWalletId: UserWalletId, nftAddress: String): Either<CollectiblesError, Unit> =
+        withContext(dispatchers.io) {
+            soldAddresses(userWalletId).add(nftAddress)
+            Either.catch { inventoryStore.remove(userWalletId = userWalletId, nftAddress = nftAddress) }
+                .mapLeft(CollectiblesError::Unknown)
         }
 
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
         inventoryStore.clear(userWalletIds)
     }
+
+    private fun soldAddresses(userWalletId: UserWalletId): MutableSet<String> =
+        soldAddresses.getOrPut(userWalletId) { ConcurrentHashMap.newKeySet() }
 
     private suspend fun loadAssets(userWalletId: UserWalletId, network: Network): List<NFTAssetDto> {
         return walletManagersFacade.getNFTCollections(userWalletId = userWalletId, network = network)
