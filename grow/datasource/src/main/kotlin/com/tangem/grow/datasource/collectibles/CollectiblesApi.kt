@@ -18,6 +18,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineNftsResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.lib.auth.api.RequiresSessionAuth
 import retrofit2.http.*
@@ -60,6 +61,14 @@ interface CollectiblesApi {
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int? = null,
     ): ApiResponse<MachineNftsResponse>
+
+    /** Card details of one collectible by its mint address. */
+    @RequiresSessionAuth
+    @GET("api/v1/nft-metadata/{nftAddress}")
+    suspend fun getNftMetadata(
+        @Header("user-id") userWalletId: String,
+        @Path("nftAddress") nftAddress: String,
+    ): ApiResponse<CollectiblesNftDTO>
 
     /** Issues the gacha's memo and price for one spin; the app builds, signs and sends the transaction itself. */
     @RequiresSessionAuth

@@ -11,7 +11,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
-import com.tangem.domain.collectibles.usecase.GetCollectibleInventoryItemUseCase
+import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @ModelScoped
 internal class CollectiblesNftDetailsModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    private val getInventoryItemUseCase: GetCollectibleInventoryItemUseCase,
+    private val getNftDetailsUseCase: GetCollectibleNftDetailsUseCase,
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
@@ -61,9 +61,13 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private fun loadCard() {
         modelScope.launch {
-            getInventoryItemUseCase(userWalletId = params.userWalletId, nftAddress = params.nftAddress).fold(
+            getNftDetailsUseCase(
+                userWalletId = params.userWalletId,
+                nftAddress = params.nftAddress,
+                ownership = params.ownership,
+            ).fold(
                 ifLeft = { error ->
-                    TangemLogger.e("Unable to read collectible ${params.nftAddress} from the inventory", error.cause)
+                    TangemLogger.e("Unable to load collectible ${params.nftAddress}", error.cause)
                     closeWithError()
                 },
                 ifRight = ::showCard,
