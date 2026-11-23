@@ -36,6 +36,7 @@ internal class SetTokenListTransformer(
     @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
     private val isRedesignedTokenRowsEnabled: Boolean = false,
     private val isTangemPayGroupEnabled: Boolean = false,
+    private val isMoneyAccountYieldModeEnabled: Boolean = false,
 ) : WalletStateTransformer(userWallet.walletId) {
 
     private val tangemPayConverter by lazy {
@@ -43,7 +44,10 @@ internal class SetTokenListTransformer(
     }
 
     private val moneyAccountConverter by lazy {
-        MoneyAccountMainBlockConverter(moneyAccountIntents = clickIntents)
+        MoneyAccountMainBlockConverter(
+            moneyAccountIntents = clickIntents,
+            isYieldModeEnabled = isMoneyAccountYieldModeEnabled,
+        )
     }
 
     private val polymarketConverter by lazy {

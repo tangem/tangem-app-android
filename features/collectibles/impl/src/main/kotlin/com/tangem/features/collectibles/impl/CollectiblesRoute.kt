@@ -36,7 +36,7 @@ internal sealed interface CollectiblesRoute : Route {
 
     @Serializable
     data class NftDetails(
-        val id: String,
+        val nftAddress: String,
         val ownership: CollectiblesNftDetailsComponent.Ownership,
     ) : CollectiblesRoute
 }
