@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
@@ -12,6 +14,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
+import com.tangem.features.tokenreceive.helper.component.ReceiveHelperComponent
 import com.tangem.features.tokenreceive.model.TokenReceiveModel
 import com.tangem.features.tokenreceive.route.TokenReceiveRoutes
 import com.tangem.features.tokenreceive.ui.TokenReceiveContentModal
@@ -20,6 +23,7 @@ import com.tangem.lib.crypto.receiveNetworkLabel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import kotlinx.serialization.builtins.serializer
 
 internal class DefaultTokenReceiveComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
@@ -42,9 +46,22 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
         childFactory = ::screenChild,
     )
 
+    private val receiveHelperSlot = childSlot(
+        source = model.receiveHelperNavigation,
+        serializer = Unit.serializer(),
+        key = "TokenReceiveHelperSlot",
+        handleBackButton = false,
+    ) { _, componentContext ->
+        ReceiveHelperComponent(
+            appComponentContext = childByContext(componentContext),
+            params = ReceiveHelperComponent.Params(onDismiss = { model.receiveHelperNavigation.dismiss() }),
+        )
+    }
+
     @Composable
     override fun BottomSheet() {
         val content by contentStack.subscribeAsState()
+        val receiveHelper by receiveHelperSlot.subscribeAsState()
         if (isModalPresentation) {
             TokenReceiveContentModal(
                 contentStack = content,
@@ -60,6 +77,7 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
                 contentStack = content,
             )
         }
+        receiveHelper.child?.instance?.BottomSheet()
     }
 
     override fun dismiss() = model.params.onDismiss()

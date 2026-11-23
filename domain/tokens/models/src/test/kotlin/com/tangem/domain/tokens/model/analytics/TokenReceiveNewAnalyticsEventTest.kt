@@ -59,6 +59,11 @@ internal class TokenReceiveNewAnalyticsEventTest {
             expectedId = "[Token / Receive] Button - ENS",
             expectedParams = mapOf("Token" to "ETH", "Blockchain" to "Ethereum"),
         ),
+        EventModel(
+            event = TokenReceiveNewAnalyticsEvent.ButtonHowToReceive(token = "USDT", blockchainName = "Ethereum"),
+            expectedId = "[Token / Receive] Button - How To Receive",
+            expectedParams = mapOf("Token" to "USDT", "Blockchain" to "Ethereum"),
+        ),
     )
 
     private fun copyAddress(source: TokenReceiveCopyActionSource, expectedSource: String) = EventModel(
