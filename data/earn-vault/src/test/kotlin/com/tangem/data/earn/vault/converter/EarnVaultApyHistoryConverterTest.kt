@@ -15,12 +15,12 @@ internal class EarnVaultApyHistoryConverterTest {
     private val converter = EarnVaultApyHistoryConverter()
 
     @Test
-    fun `GIVEN points WHEN convert THEN dates parsed oldest first`() {
+    fun `GIVEN contract timestamps WHEN convert THEN UTC dates oldest first`() {
         // Arrange
         val response = EarnVaultApyHistoryResponse(
             points = listOf(
-                EarnVaultApyPointDto(date = "2026-11-01", apy = BigDecimal("0.05")),
-                EarnVaultApyPointDto(date = "2026-11-02", apy = BigDecimal("0.06")),
+                EarnVaultApyPointDto(date = "2026-11-01T00:00:00.000Z", apy = BigDecimal("0.05")),
+                EarnVaultApyPointDto(date = "2026-11-02T00:00:00.000Z", apy = BigDecimal("0.06")),
             ),
             averageApy = BigDecimal("0.055"),
             asOf = "2026-11-23T10:00:00Z",

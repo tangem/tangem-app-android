@@ -121,6 +121,36 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN every evm market malformed WHEN updateMarkets THEN Parsing and previous list kept`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto(vaultId = "ok"))
+        val repository = createRepository()
+        repository.updateMarkets()
+        givenMarkets(createMarketDto(vaultId = "broken", asOf = "yesterday"))
+
+        // Act
+        val result = repository.updateMarkets()
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
+        assertThat(repository.marketsFlow().first()).containsExactly(createMarket(vaultId = "ok"))
+    }
+
+    @Test
+    fun `GIVEN empty market list WHEN updateMarkets THEN empty list stored`() = runTest {
+        // Arrange
+        givenMarkets()
+        val repository = createRepository()
+
+        // Act
+        val result = repository.updateMarkets()
+
+        // Assert
+        assertThat(result).isEqualTo(Unit.right())
+        assertThat(repository.marketsFlow().first()).isEmpty()
+    }
+
+    @Test
     fun `GIVEN never updated WHEN marketsFlow THEN emits null first`() = runTest {
         // Arrange
         val repository = createRepository()
@@ -243,13 +273,13 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
-    fun `GIVEN positions read less than 5 minutes ago WHEN cached update THEN api not called`() = runTest {
+    fun `GIVEN positions read less than a minute ago WHEN cached update THEN api not called`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
-        now += 5 * MINUTE - 1
+        now += MINUTE - 1
 
         // Act
         val result = repository.updatePositions(NETWORK, ADDRESS, refresh = false)
@@ -260,13 +290,13 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
-    fun `GIVEN positions read 5 minutes ago WHEN cached update THEN api called`() = runTest {
+    fun `GIVEN positions read a minute ago WHEN cached update THEN api called`() = runTest {
         // Arrange
         givenMarkets(createMarketDto())
         givenPositions(EarnVaultPositionsResponse(items = emptyList()))
         val repository = createRepository()
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
-        now += 5 * MINUTE
+        now += MINUTE
 
         // Act
         repository.updatePositions(NETWORK, ADDRESS, refresh = false)
