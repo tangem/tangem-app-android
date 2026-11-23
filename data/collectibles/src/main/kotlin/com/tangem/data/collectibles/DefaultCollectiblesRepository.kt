@@ -3,15 +3,16 @@ package com.tangem.data.collectibles
 import com.tangem.data.collectibles.converter.CollectibleBuybackOfferConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
+import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
-import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStateConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStatusConverter
 import com.tangem.data.collectibles.converter.TurboModeConverter
 import com.tangem.data.collectibles.error.CollectiblesErrorResolver
 import com.tangem.data.collectibles.pagination.CollectibleGachaMachineNftsBatchFetcher
 import com.tangem.data.collectibles.pagination.CollectibleGachaMachinesBatchFetcher
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -39,6 +40,7 @@ import javax.inject.Inject
 internal class DefaultCollectiblesRepository @Inject constructor(
     private val collectiblesApi: CollectiblesApi,
     private val machineStore: CollectiblesMachineStore,
+    private val machineNftStore: CollectiblesMachineNftStore,
     private val regionStore: CollectiblesRegionStore,
     private val errorResolver: CollectiblesErrorResolver,
     private val dispatchers: CoroutineDispatcherProvider,
@@ -56,6 +58,19 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cached ?: MachineConverter.convert(collectiblesApi.getMachine(externalId).getOrThrow())
             .also { machineStore.store(machines = listOf(it)) }
     }
+
+    override suspend fun getPrizePoolNft(nftAddress: String): CollectibleNft? =
+        machineNftStore.getSyncOrNull(nftAddress)
+
+    override suspend fun getNftMetadata(userWalletId: UserWalletId, nftAddress: String): CollectibleNft =
+        withContext(dispatchers.io) {
+            val response = collectiblesApi.getNftMetadata(
+                userWalletId = userWalletId.stringValue,
+                nftAddress = nftAddress,
+            ).getOrThrow()
+
+            CollectiblesNftDtoConverter.convert(response)
+        }
 
     override fun getMachinesBatchFlow(
         context: CollectibleGachaMachinesBatchingContext,
@@ -259,8 +274,11 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             limit = limit,
         ).getOrThrow()
 
+        val nfts = response.nfts.map(CollectiblesNftDtoConverter::convert)
+        machineNftStore.store(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
+
         return CollectibleGachaMachineNftsPage(
-            nfts = response.nfts.map(CollectiblesNftDtoConverter::convert),
+            nfts = nfts,
             nextCursor = response.nextCursor,
             hasMore = response.hasMore,
         )
