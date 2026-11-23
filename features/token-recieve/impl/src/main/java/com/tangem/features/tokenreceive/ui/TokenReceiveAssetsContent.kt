@@ -36,10 +36,10 @@ import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
+import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.TangemButton
-import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -192,7 +192,7 @@ private fun PrimaryAddressesItems(
     }
     SpacerH(8.dp)
     if (addresses.size > 1) {
-        TangemPagerIndicator(pagerState = pagerState)
+        TangemPagination(pagerState = pagerState)
     }
 }
 

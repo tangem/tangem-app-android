@@ -24,7 +24,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 /**
  * Design-system v2 page indicator: a row of dots, one per page, with the current page highlighted.
  *
- * Version: 1.0.0
+ * Version: 1.0.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=13196-2954)
  *
@@ -80,7 +80,7 @@ fun TangemPagination(
  * [TangemPagination] bound to a pager: shows [PagerState.pageCount] dots and follows
  * [PagerState.currentPage], which switches halfway through a swipe.
  *
- * Version: 1.0.0
+ * Version: 1.0.1
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=13196-2954)
  *
@@ -108,7 +108,7 @@ fun TangemPagination(
 /** Public API surface of [TangemPagination]. */
 object TangemPagination {
 
-    val version = DsVersion(major = 1, minor = 0, patch = 0)
+    val version = DsVersion(major = 1, minor = 0, patch = 1)
 
     /** Backdrop drawn behind the dots. */
     enum class Background {
