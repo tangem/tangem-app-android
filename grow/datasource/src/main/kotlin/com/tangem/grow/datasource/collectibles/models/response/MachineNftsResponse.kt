@@ -1,6 +1,6 @@
 package com.tangem.grow.datasource.collectibles.models.response
 
-import com.tangem.grow.datasource.collectibles.models.response.model.MachineNftDTO
+import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MachineNftsResponse(
     @SerialName("nfts")
-    val nfts: List<MachineNftDTO>,
+    val nfts: List<CollectiblesNftDTO>,
     @SerialName("hasMore")
     val hasMore: Boolean,
     @SerialName("limit")

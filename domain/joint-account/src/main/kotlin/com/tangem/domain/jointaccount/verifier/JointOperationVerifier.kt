@@ -8,6 +8,7 @@ import arrow.core.raise.ensureNotNull
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -24,7 +25,7 @@ import java.math.BigInteger
  * 1. the Safe address resolves from the composition the app knows (CREATE2, any supported singleton);
  * 2. this wallet's own owner address is among the members;
  * 3. the `SafeTx` decodes to exactly what the UI shows the user — recipient, amount, asset;
- * 4. the payload has one of the two allowed shapes and never targets the Safe itself;
+ * 4. the payload has one of the shapes allowed for the operation's mode and never targets the Safe itself;
  * 5. the refund fields pay what the operation was built to pay, and no one else;
  * 6. every `approve` vote the backend relays, the initiator's own included, recovers to the member it names.
  */
@@ -51,12 +52,12 @@ class JointOperationVerifier(
     fun verify(
         jointAccount: JointAccount,
         operation: JointOperation,
-        displayed: JointTransferIntent,
+        displayed: JointOperationIntent,
         ownerAddress: String,
         refundBounds: RefundBounds,
     ): Either<JointOperationSignError, Unit> = either {
-        // Nothing allowed is longer than a transfer call: an oversized payload fails before anything touches it
-        ensure(operation.safeTx.data.length <= TRANSFER_CALLDATA_LENGTH) {
+        // Nothing the mode allows is longer: an oversized payload fails before anything touches it
+        ensure(operation.safeTx.data.length <= displayed.maxCalldataLength()) {
             VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM)
         }
         val safeAddress = ensureNotNull(jointAccount.safeAddress) {
@@ -65,10 +66,28 @@ class JointOperationVerifier(
 
         checkSafeAddress(jointAccount = jointAccount, safeAddress = safeAddress)
         checkMembership(ownerAddress = ownerAddress, jointAccount = jointAccount)
-        checkDisplayedPayload(safeTx = operation.safeTx, displayed = displayed)
-        checkForm(safeTx = operation.safeTx, safeAddress = safeAddress)
+        when (displayed) {
+            is JointOperationIntent.Transfer -> checkTransfer(
+                safeTx = operation.safeTx,
+                displayed = displayed.transfer,
+                safeAddress = safeAddress,
+            )
+        }
         checkRefund(safeTx = operation.safeTx, bounds = refundBounds)
         checkVotes(jointAccount = jointAccount, operation = operation, safeAddress = safeAddress)
+    }
+
+    private fun Raise<JointOperationSignError>.checkTransfer(
+        safeTx: SafeTx,
+        displayed: JointTransferIntent,
+        safeAddress: String,
+    ) {
+        checkDisplayedPayload(safeTx = safeTx, displayed = displayed)
+        checkForm(safeTx = safeTx, safeAddress = safeAddress)
+    }
+
+    private fun JointOperationIntent.maxCalldataLength(): Int = when (this) {
+        is JointOperationIntent.Transfer -> TRANSFER_CALLDATA_LENGTH
     }
 
     /**

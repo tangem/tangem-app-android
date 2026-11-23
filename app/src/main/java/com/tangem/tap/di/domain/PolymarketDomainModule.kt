@@ -70,6 +70,7 @@ import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
+import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
 import com.tangem.domain.polymarket.sessionkey.PolymarketOrderSigningRouter
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
@@ -408,6 +409,7 @@ internal object PolymarketDomainModule {
         syncBalanceAllowance: SyncBalanceAllowanceUseCase,
         polymarketOnboardedStore: PolymarketOnboardedStore,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
+        fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -420,6 +422,19 @@ internal object PolymarketDomainModule {
         syncBalanceAllowance = syncBalanceAllowance,
         polymarketOnboardedStore = polymarketOnboardedStore,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
+        fastTradingSigning = fastTradingSigning,
+    )
+
+    @Provides
+    @Singleton
+    fun providePolymarketOnboardingAuthorizationSigning(
+        sessionKeyStore: PolymarketSessionKeyStore,
+        deviceIdProvider: PolymarketDeviceIdProvider,
+        getRelayerNonce: GetPolymarketRelayerNonceUseCase,
+    ): PolymarketOnboardingAuthorizationSigning = PolymarketOnboardingAuthorizationSigning(
+        sessionKeyStore = sessionKeyStore,
+        deviceIdProvider = deviceIdProvider,
+        getRelayerNonce = getRelayerNonce,
     )
 
     @Provides

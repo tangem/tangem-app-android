@@ -11,7 +11,11 @@ import com.tangem.data.collectibles.account.entity.CollectiblesAccountDTO
 import com.tangem.data.collectibles.account.store.CollectiblesAccountStore
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
+import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
+import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
+import com.tangem.data.collectibles.store.CollectiblesInventoryStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
 import com.tangem.data.collectibles.store.DefaultCollectiblesDismissedTxRepository
@@ -35,6 +39,7 @@ import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDerive
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerKeysRepository
 import com.tangem.domain.collectibles.vault.repository.GachaVaultRepository
 import com.tangem.domain.collectibles.repository.CollectiblesDismissedTxRepository
+import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
@@ -69,6 +74,12 @@ internal interface CollectiblesDataModule {
     @Binds
     @Singleton
     fun bindCollectiblesRepository(impl: DefaultCollectiblesRepository): CollectiblesRepository
+
+    @Binds
+    @Singleton
+    fun bindCollectiblesInventoryRepository(
+        impl: DefaultCollectiblesInventoryRepository,
+    ): CollectiblesInventoryRepository
 
     @Binds
     @Singleton
@@ -137,6 +148,12 @@ internal interface CollectiblesDataModule {
 
         @Provides
         @Singleton
+        fun provideCollectiblesMachineNftStore(): CollectiblesMachineNftStore {
+            return CollectiblesMachineNftStore(store = RuntimeSharedStore())
+        }
+
+        @Provides
+        @Singleton
         fun provideCollectiblesRegionStore(): CollectiblesRegionStore {
             return CollectiblesRegionStore(store = RuntimeSharedStore())
         }
@@ -150,6 +167,17 @@ internal interface CollectiblesDataModule {
                 store = dataStoreFactory.create(
                     defaultValue = DismissedTxsDTO(),
                     fileName = "collectibles_dismissed_txs",
+                ),
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectiblesInventoryStore(dataStoreFactory: AppDataStoreFactory): CollectiblesInventoryStore {
+            return CollectiblesInventoryStore(
+                dataStore = dataStoreFactory.create(
+                    defaultValue = CollectiblesInventoryDTO(),
+                    fileName = "collectibles_inventory",
                 ),
             )
         }

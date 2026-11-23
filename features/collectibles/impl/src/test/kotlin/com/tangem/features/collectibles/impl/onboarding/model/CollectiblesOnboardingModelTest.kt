@@ -9,8 +9,9 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
@@ -230,7 +231,13 @@ internal class CollectiblesOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) {
-                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                messageSender.send(
+                    TangemToastMessage(
+                        label = resourceReference(R.string.common_something_went_wrong),
+                        appearance = TangemToast.Appearance.Error,
+                        isClosable = false,
+                    ),
+                )
             }
             coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
             verify { router wasNot Called }

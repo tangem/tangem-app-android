@@ -7,8 +7,9 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.message.modal.MessageModal
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.message.modal.messageModalUM
@@ -31,7 +32,13 @@ internal suspend fun handleRegionStatus(
             false
         }
         CollectiblesRegionStatus.UNKNOWN -> {
-            messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+            messageSender.send(
+                TangemToastMessage(
+                    label = resourceReference(R.string.common_something_went_wrong),
+                    appearance = TangemToast.Appearance.Error,
+                    isClosable = false,
+                ),
+            )
             false
         }
     }
