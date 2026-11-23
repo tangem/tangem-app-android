@@ -8,6 +8,7 @@ import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.utils.StringsSigns.THREE_STARS
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -39,7 +40,7 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import io.mockk.clearMocks
@@ -469,7 +470,13 @@ internal class CollectiblesMainModelTest {
                 assertThat(slot.configuration).isNull()
                 coVerify(exactly = 1) { getRegionStatusUseCase(coldWallet.walletId, skipCache = false) }
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        TangemToastMessage(
+                            label = resourceReference(R.string.common_something_went_wrong),
+                            appearance = TangemToast.Appearance.Error,
+                            isClosable = false,
+                        ),
+                    )
                 }
                 model.onDestroy()
             }
