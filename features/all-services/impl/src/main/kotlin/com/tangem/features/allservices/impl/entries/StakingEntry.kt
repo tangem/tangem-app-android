@@ -10,12 +10,12 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_stack_24
+import com.tangem.core.ui.res.generated.assets.il_account_staking
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.entries.model.EarnOfferEntryModel
-import com.tangem.features.allservices.impl.ui.AllServicesEntryIcon
+import com.tangem.features.allservices.impl.ui.AllServicesAccentEntryIcon
 import com.tangem.features.allservices.impl.ui.AllServicesEntryRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +41,7 @@ internal class StakingEntry(
                 router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Staking, isTypeLocked = true))
             },
             modifier = modifier,
-            icon = { AllServicesEntryIcon(imageVector = Icons.ic_stack_24) },
+            icon = { AllServicesAccentEntryIcon(illustration = Icons.il_account_staking) },
         )
     }
 
