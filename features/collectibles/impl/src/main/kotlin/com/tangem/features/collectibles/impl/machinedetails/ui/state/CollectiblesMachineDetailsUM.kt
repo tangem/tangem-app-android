@@ -93,6 +93,7 @@ internal sealed interface CollectiblesMachineDetailsUM {
         val grade: TextReference?,
         val title: TextReference,
         val value: TextReference,
+        val onClick: () -> Unit,
     )
 
     data class FooterUM(

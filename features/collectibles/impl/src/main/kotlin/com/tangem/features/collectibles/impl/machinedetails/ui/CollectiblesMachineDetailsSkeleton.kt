@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.features.collectibles.impl.machinedetails.ui.components.PRIZE_CARD_ASPECT_RATIO
+import com.tangem.features.collectibles.impl.common.ui.COLLECTIBLES_NFT_TILE_ASPECT_RATIO
 
 private const val TIER_CARDS = 4
 private const val PRIZE_ROWS = 2
@@ -61,7 +61,7 @@ internal fun CollectiblesPrizeGridSkeleton(modifier: Modifier = Modifier) {
                             TangemShimmer(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(PRIZE_CARD_ASPECT_RATIO),
+                                    .aspectRatio(COLLECTIBLES_NFT_TILE_ASPECT_RATIO),
                                 radius = 20.dp,
                             )
                             TangemShimmer(style = TangemTheme.typography3.subheading.medium)

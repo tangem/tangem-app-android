@@ -41,6 +41,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val transformer = CollectiblesPrizePoolTransformer(
             batchListState = model.batchListState,
             onReloadClick = {},
+            onPrizeClick = {},
         )
 
         // Act
@@ -61,7 +62,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}).transform(content)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -82,7 +83,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}).transform(content)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -103,7 +104,8 @@ internal class CollectiblesPrizePoolTransformerTest {
         val batchListState = createNftsBatchListState(status = PaginationStatus.InitialLoading)
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = onReloadClick).transform(error)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = onReloadClick, onPrizeClick = {})
+            .transform(error)
 
         // Assert
         assertThat((actual as CollectiblesMachineDetailsUM.Content).prizePool).isEqualTo(
@@ -121,7 +123,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val loading = CollectiblesMachineDetailsUM.Loading(onCloseClick = {})
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(createNftsBatchListState(), onReloadClick = {})
+        val actual = CollectiblesPrizePoolTransformer(createNftsBatchListState(), onReloadClick = {}, onPrizeClick = {})
             .transform(loading)
 
         // Assert

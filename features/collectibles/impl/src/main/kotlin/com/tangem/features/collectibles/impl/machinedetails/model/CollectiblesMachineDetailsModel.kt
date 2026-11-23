@@ -14,6 +14,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
 import com.tangem.domain.models.wallet.UserWalletId
@@ -114,6 +115,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             CollectiblesPrizePoolTransformer(
                 batchListState = batchListState,
                 onReloadClick = ::reloadPrizePool,
+                onPrizeClick = ::onPrizeClick,
             ).transform(prev)
         }
     }
@@ -240,6 +242,15 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
 
     private fun onCloseClick() {
         router.pop()
+    }
+
+    private fun onPrizeClick(nftAddress: String) {
+        router.push(
+            CollectiblesRoute.NftDetails(
+                nftAddress = nftAddress,
+                ownership = CollectibleNftOwnership.NotOwned,
+            ),
+        )
     }
 
     private companion object {
