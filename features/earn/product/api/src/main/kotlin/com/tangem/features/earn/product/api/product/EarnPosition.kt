@@ -1,6 +1,7 @@
 package com.tangem.features.earn.product.api.product
 
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.network.TxInfo
@@ -49,6 +50,12 @@ data class EarnBlock(
 )
 
 enum class EarnBlockAction { Retry, UpdateApp }
+
+/** Unreachable and MissedDerivation answer ACTUAL with no balance read: it is a failed read, not a loading one */
+fun NetworkStatus.Value.balanceSource(): StatusSource = when (this) {
+    is NetworkStatus.Verified, is NetworkStatus.NoAccount -> source
+    is NetworkStatus.Unreachable, NetworkStatus.MissedDerivation -> StatusSource.ONLY_CACHE
+}
 
 /** An outgoing transaction without confirmation is in flight for the currency. */
 fun NetworkStatus.Value.hasOutgoingPendingTransaction(currencyId: CryptoCurrency.ID): Boolean =
