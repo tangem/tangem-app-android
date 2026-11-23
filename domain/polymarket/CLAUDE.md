@@ -43,6 +43,11 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - `PolymarketWalletStatus.UNKNOWN` = keep polling. The run has no deadline and resumes from the reported status.
 - Credentials: derive first, create only on "no key yet".
 - `PolymarketOnboardedStore` follows backend reads: `READY_TO_TRADE` records, `NOT_CREATED` clears, others keep.
+- Fast trading asked for with a run is authorized in its one tap: the session key authorization is signed on `n+1`
+  behind the approvals (1140 s — the BFF caps a deadline at 20 min by its own clock, the device sets it by its own)
+  or on the wallet's nonce when none are owed (600 s), and not at all while approvals are in flight. `Ready` hands
+  it over unsent, and only when the wallet nonce read back is the one it was signed for and it is still in time:
+  approvals that were never relayed leave `n+1` unusable. Preparing it never fails the run.
 
 ## Orders
 
@@ -71,6 +76,10 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   operations are refused. The wallet nonce tells what is left: `n` → send the revocation, `n+1` → the authorization.
 - One lifecycle operation per wallet; the UI starts them only through `PolymarketSessionKeyOperationRunner` (app
   scope — leaving the screen must not drop a pre-signed authorization). `Activate` picks enable / renew / replace.
+- `ActivateSigned` sends the authorization an onboarding run signed and signs nothing. What a signing settles just
+  before its send is checked again under the lock: past the deadline or off the wallet nonce it is `StaleSignature`,
+  for a key the device no longer holds `KeyMissing`, and nothing is sent. Refused, it never resumes a kept renewal
+  pair: that pair belongs to the operation that signed it.
 - Nothing is signed twice without the user: a refused or expired signature → `StaleSignature`. Only an unanswered or
   `502` send is repeated. Exception: the authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says
   `REVOKED` while the revocation is in flight; iOS does not resend).

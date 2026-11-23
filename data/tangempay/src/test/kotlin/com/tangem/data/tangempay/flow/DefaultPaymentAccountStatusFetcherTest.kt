@@ -260,6 +260,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             TangemPayApiError.Unspecified.left()
         coEvery { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, unresolvedSummary) } returns null
         every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
+        every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
     }
 
     /**
@@ -1271,6 +1272,35 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             assertThat(storedStatuses.lastLoaded().cards.single().frozenState)
                 .isEqualTo(TangemPayCardFrozenState.Unfrozen)
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CardCloseReissueWithOrderFramework {
+
+        @BeforeEach
+        fun enableCardCloseReissueOrderFramework() {
+            every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns true
+        }
+
+        @Test
+        fun `GIVEN close and reissue order ids in the legacy stores WHEN invoke THEN the card is Active and stores are not read`() =
+            runTest {
+                // Arrange
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
+                coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right("close_order")
+                coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right("reissue_order")
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state).isEqualTo(TangemPayCardState.Active)
+                coVerify(exactly = 0) { closeCardRepository.getCloseOrderId(any(), any()) }
+                coVerify(exactly = 0) { reissueCardRepository.getReissueOrderId(any(), any()) }
+                coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
+            }
     }
 
     @Nested

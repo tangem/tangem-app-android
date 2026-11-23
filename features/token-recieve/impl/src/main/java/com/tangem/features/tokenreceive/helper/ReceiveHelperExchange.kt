@@ -2,9 +2,15 @@ package com.tangem.features.tokenreceive.helper
 
 import androidx.annotation.StringRes
 import com.tangem.core.ui.R
+import kotlinx.serialization.Serializable
 
-internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?) {
+@Serializable
+internal enum class ReceiveHelperExchange(
+    val exchangeName: String,
+    val texts: ReceiveHelperExchangeTexts?,
+) {
     Coinbase(
+        exchangeName = "Coinbase",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_coinbase_open_title,
             openDescription = R.string.receive_helper_coinbase_open_description,
@@ -17,6 +23,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Robinhood(
+        exchangeName = "Robinhood",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_robinhood_open_title,
             openDescription = R.string.receive_helper_robinhood_open_description,
@@ -29,6 +36,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Kraken(
+        exchangeName = "Kraken",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_kraken_open_title,
             openDescription = R.string.receive_helper_kraken_open_description,
@@ -41,6 +49,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Binance(
+        exchangeName = "Binance",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_binance_open_title,
             openDescription = R.string.receive_helper_binance_open_description,
@@ -53,6 +62,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     CryptoCom(
+        exchangeName = "Crypto.com",
         texts = ReceiveHelperExchangeTexts(
             intro = R.string.receive_helper_cryptocom_intro,
             openTitle = R.string.receive_helper_cryptocom_open_title,
@@ -66,6 +76,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Uphold(
+        exchangeName = "Uphold",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_uphold_open_title,
             openDescription = R.string.receive_helper_uphold_open_description,
@@ -78,6 +89,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Okx(
+        exchangeName = "OKX",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_okx_open_title,
             openDescription = R.string.receive_helper_okx_open_description,
@@ -90,6 +102,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Mexc(
+        exchangeName = "MEXC",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_mexc_open_title,
             openDescription = R.string.receive_helper_mexc_open_description,
@@ -102,6 +115,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     CoinSpot(
+        exchangeName = "CoinSpot",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_coinspot_open_title,
             openDescription = R.string.receive_helper_coinspot_open_description,
@@ -114,6 +128,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
         ),
     ),
     Bybit(
+        exchangeName = "Bybit",
         texts = ReceiveHelperExchangeTexts(
             openTitle = R.string.receive_helper_bybit_open_title,
             openDescription = R.string.receive_helper_bybit_open_description,
@@ -125,7 +140,7 @@ internal enum class ReceiveHelperExchange(val texts: ReceiveHelperExchangeTexts?
             sendDescription = R.string.receive_helper_bybit_send_description,
         ),
     ),
-    Other(texts = null),
+    Other(exchangeName = "Other", texts = null),
 }
 
 internal data class ReceiveHelperExchangeTexts(

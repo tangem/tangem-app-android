@@ -34,6 +34,7 @@ import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.entity.PredefinedValues
 import com.tangem.features.send.api.subcomponents.amount.SendAmountComponentParams
 import com.tangem.features.send.api.subcomponents.destination.SendDestinationComponentParams.DestinationBlockParams
+import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorBlockComponent
 import com.tangem.features.send.api.subcomponents.feeSelector.params.FeeSelectorParams
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsComponent
@@ -254,5 +255,7 @@ internal class SendConfirmComponent(
 
     interface ModelCallback {
         fun onResult(sendUM: SendUM)
+
+        fun onDestinationResult(destinationUM: DestinationUM)
     }
 }

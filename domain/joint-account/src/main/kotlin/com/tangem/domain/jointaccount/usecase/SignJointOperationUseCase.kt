@@ -11,6 +11,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
@@ -96,7 +97,7 @@ class SignJointOperationUseCase(
             .verify(
                 jointAccount = jointAccount,
                 operation = operation,
-                displayed = displayed,
+                displayed = JointOperationIntent.Transfer(transfer = displayed),
                 ownerAddress = ownerAddress,
                 refundBounds = refundBounds(account = account, network = network, operation = operation),
             )

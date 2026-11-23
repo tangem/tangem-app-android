@@ -1,13 +1,50 @@
 package com.tangem.domain.collectibles
 
+import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
 import com.tangem.domain.models.wallet.UserWalletId
 import java.math.BigDecimal
+import java.time.Instant
 
 internal object CollectiblesModelFactory {
 
     val userWalletId = UserWalletId("011")
+
+    fun createInventoryItem(
+        nftAddress: String = "nft_1",
+        name: String? = "2002 Pokemon Neo Destiny Unown T",
+        description: String? = null,
+        cardName: String? = null,
+        set: String? = null,
+        year: String? = null,
+        grade: CollectibleNft.Grade? = null,
+        buybackExpiresAt: Instant? = null,
+        hasBuyback: Boolean = buybackExpiresAt != null,
+    ) = CollectibleInventoryItem(
+        nft = CollectibleNft(
+            nftAddress = nftAddress,
+            type = CollectibleNft.Type.CARD,
+            name = name,
+            description = description,
+            cardName = cardName,
+            serialNumber = null,
+            year = year,
+            set = set,
+            grade = grade,
+            insuredValue = null,
+            rarity = null,
+            frontImageUrl = null,
+            backImageUrl = null,
+        ),
+        buybackOffer = if (hasBuyback) {
+            CollectibleBuybackOffer(amount = BigDecimal("11.05"), expiresAt = buybackExpiresAt)
+        } else {
+            null
+        },
+    )
 
     fun createMachine(
         id: String = "uid",

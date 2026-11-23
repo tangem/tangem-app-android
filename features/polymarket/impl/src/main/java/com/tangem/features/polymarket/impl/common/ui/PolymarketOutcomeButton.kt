@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -57,6 +58,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * @param appearance accent of the button, see [PolymarketOutcomeButton.Appearance]
  * @param size height preset, see [PolymarketOutcomeButton.Size]
  * @param price share price shown after the title, e.g. "25¢"; `null` shows the title alone
+ * @param isEnabled `false` fades the button and ignores taps
  */
 @Composable
 internal fun PolymarketOutcomeButton(
@@ -66,6 +68,7 @@ internal fun PolymarketOutcomeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     price: TextReference? = null,
+    isEnabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -73,7 +76,9 @@ internal fun PolymarketOutcomeButton(
     val dimensions = size.dimensions()
 
     TangemSurface(
-        modifier = modifier.semantics(mergeDescendants = true) { role = Role.Button },
+        modifier = modifier
+            .alpha(if (isEnabled) 1f else DISABLED_ALPHA)
+            .semantics(mergeDescendants = true) { role = Role.Button },
         color = colors.background,
         border = if (isFocused) {
             BorderStroke(width = FOCUS_RING_WIDTH, color = TangemTheme.colors3.interaction.focusRing.brand)
@@ -82,6 +87,7 @@ internal fun PolymarketOutcomeButton(
         },
         shape = CircleShape,
         onClick = onClick,
+        enabled = isEnabled,
         interactionSource = interactionSource,
     ) {
         CompositionLocalProvider(LocalDensity provides cappedFontScaleDensity()) {
@@ -146,6 +152,7 @@ internal object PolymarketOutcomeButton {
     /** Height preset, named after the design-system button size it matches. */
     enum class Size {
         X9,
+        X10,
         X11,
     }
 }
@@ -173,6 +180,7 @@ private fun PolymarketOutcomeButton.Appearance.colors(): AppearanceColors = when
 
 private fun PolymarketOutcomeButton.Size.dimensions(): SizeDimensions = when (this) {
     PolymarketOutcomeButton.Size.X9 -> SizeDimensions(height = 36.dp, minWidth = 56.dp, horizontalPadding = 14.dp)
+    PolymarketOutcomeButton.Size.X10 -> SizeDimensions(height = 40.dp, minWidth = 64.dp, horizontalPadding = 16.dp)
     PolymarketOutcomeButton.Size.X11 -> SizeDimensions(height = 44.dp, minWidth = 72.dp, horizontalPadding = 18.dp)
 }
 
@@ -205,6 +213,7 @@ private const val PRICE_ANIMATION_DURATION = 300
 private val PriceAnimationEasing = CubicBezierEasing(a = 0.69f, b = 0.07f, c = 0.27f, d = 0.95f)
 private const val PRICE_SEPARATOR = " • "
 private const val MAX_FONT_SCALE = 1.3f
+private const val DISABLED_ALPHA = 0.4f
 private val FOCUS_RING_WIDTH = 2.dp
 
 @Preview(name = "Light", showBackground = true, widthDp = 360)

@@ -93,7 +93,7 @@ internal class TangemPayCardPageScreenComponent(
                 params = TangemPayReissueCardComponent.Params(
                     listener = model,
                     userWalletId = params.initialStatus.userWalletId,
-                    cardId = navigation.cardId,
+                    card = navigation.card,
                 ),
             )
             is TangemPayCardNavigation.ReissuePlasticCard -> TangemPayReissuePlasticCardComponent(
@@ -116,7 +116,7 @@ internal class TangemPayCardPageScreenComponent(
                 params = TangemPayCloseCardComponent.Params(
                     listener = model,
                     userWalletId = navigation.userWalletId,
-                    cardId = navigation.cardId,
+                    card = navigation.card,
                 ),
             )
             is TangemPayCardNavigation.CloseCardConfirm -> TangemPayCloseCardConfirmComponent(
@@ -125,10 +125,9 @@ internal class TangemPayCardPageScreenComponent(
                     listener = model,
                     card = TangemPayClosingCard(
                         userWalletId = navigation.userWalletId,
-                        cardId = navigation.cardId,
+                        card = navigation.card,
                         customerId = navigation.customerId,
                         name = navigation.cardName,
-                        lastDigits = navigation.lastDigits,
                     ),
                     canFreeze = navigation.canFreeze,
                 ),
