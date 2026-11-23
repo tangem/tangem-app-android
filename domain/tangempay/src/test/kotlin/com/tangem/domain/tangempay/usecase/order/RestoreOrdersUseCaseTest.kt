@@ -56,7 +56,7 @@ internal class RestoreOrdersUseCaseTest {
         coEvery { onboardingRepository.isTangemPayInitialDataProduced(USER_WALLET_ID) } returns true
         coEvery { ordersStore.getAll(USER_WALLET_ID) } returns emptyList()
         coEvery { ordersStore.save(any()) } just Runs
-        every { orderPoller.launchPolling(any()) } just Runs
+        every { orderPoller.launchPolling(any(), any()) } just Runs
         coEvery { orderRepository.findOrders(any(), any(), any()) } returns emptyList<TangemPayOrder>().right()
     }
 
@@ -71,7 +71,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerify(exactly = 0) { ordersStore.getAll(any()) }
         coVerify(exactly = 0) { orderRepository.findOrders(any(), any(), any()) }
-        verify(exactly = 0) { orderPoller.launchPolling(any()) }
+        verify(exactly = 0) { orderPoller.launchPolling(any(), any()) }
     }
 
     @Test
@@ -83,15 +83,16 @@ internal class RestoreOrdersUseCaseTest {
         useCase(USER_WALLET_ID)
 
         // Assert
-        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
         coVerify(exactly = 0) { ordersStore.save(any()) }
     }
 
     @Test
-    fun `GIVEN active backend order not stored WHEN invoke THEN it is saved and polled`() = runTest {
+    fun `GIVEN active backend order not stored WHEN invoke THEN it is saved and polled from its snapshot`() = runTest {
         // Arrange
         val backendOrder = OrderRef(userWalletId = USER_WALLET_ID, id = "backend-order")
-        coEvery { orderRepository.findOrders(any(), any(), any()) } returns listOf(order(backendOrder.id)).right()
+        val backendSnapshot = order(backendOrder.id)
+        coEvery { orderRepository.findOrders(any(), any(), any()) } returns listOf(backendSnapshot).right()
 
         // Act
         useCase(USER_WALLET_ID)
@@ -99,7 +100,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerifyOrder {
             ordersStore.save(backendOrder)
-            orderPoller.launchPolling(backendOrder)
+            orderPoller.launchPolling(backendOrder, backendSnapshot)
         }
     }
 
@@ -114,7 +115,7 @@ internal class RestoreOrdersUseCaseTest {
             useCase(USER_WALLET_ID)
 
             // Assert
-            verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+            verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
             coVerify(exactly = 0) { ordersStore.save(any()) }
         }
 
@@ -144,11 +145,12 @@ internal class RestoreOrdersUseCaseTest {
         runTest {
             // Arrange
             val backendOrder = OrderRef(userWalletId = USER_WALLET_ID, id = "backend-order")
+            val backendSnapshot = order(backendOrder.id)
             coEvery { ordersStore.getAll(USER_WALLET_ID) } returns listOf(STORED_ORDER)
             coEvery { orderRepository.findOrders(any(), any(), any()) } returnsMany listOf(
                 TangemPayApiError.ServerUnavailable.left(),
                 TangemPayApiError.UnknownWithoutCode.left(),
-                listOf(order(backendOrder.id)).right(),
+                listOf(backendSnapshot).right(),
             )
 
             // Act
@@ -156,12 +158,12 @@ internal class RestoreOrdersUseCaseTest {
 
             // Assert
             coVerifyOrder {
-                orderPoller.launchPolling(STORED_ORDER)
+                orderPoller.launchPolling(STORED_ORDER, null)
                 orderRepository.findOrders(any(), any(), any())
                 orderRepository.findOrders(any(), any(), any())
                 orderRepository.findOrders(any(), any(), any())
                 ordersStore.save(backendOrder)
-                orderPoller.launchPolling(backendOrder)
+                orderPoller.launchPolling(backendOrder, backendSnapshot)
             }
             assertThat(currentTime).isEqualTo(RETRY_DELAY_MILLIS * 2)
         }
@@ -181,7 +183,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerify(exactly = 1) { orderRepository.findOrders(any(), any(), any()) }
         coVerify(exactly = 0) { ordersStore.save(any()) }
-        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
         assertThat(currentTime).isEqualTo(0)
     }
 
