@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
-import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
@@ -48,13 +47,18 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
 
     private val receiveHelperSlot = childSlot(
         source = model.receiveHelperNavigation,
-        serializer = Unit.serializer(),
+        serializer = String.serializer(),
         key = "TokenReceiveHelperSlot",
         handleBackButton = false,
-    ) { _, componentContext ->
+    ) { address, componentContext ->
         ReceiveHelperComponent(
             appComponentContext = childByContext(componentContext),
-            params = ReceiveHelperComponent.Params(onDismiss = { model.receiveHelperNavigation.dismiss() }),
+            params = ReceiveHelperComponent.Params(
+                config = model.params.config,
+                tokenName = model.getTokenName(),
+                address = address,
+                callback = model,
+            ),
         )
     }
 
@@ -177,4 +181,5 @@ internal interface TokenReceiveModelCallback :
     TokenReceiveAssetsComponent.TokenReceiveAssetsModelCallback,
     TokenReceiveScreenComponent.ModelCallback,
     TokenReceiveQrCodeComponent.TokenReceiveQrCodeModelCallback,
-    TokenReceiveWarningComponent.TokenReceiveWarningModelCallback
+    TokenReceiveWarningComponent.TokenReceiveWarningModelCallback,
+    ReceiveHelperComponent.ModelCallback

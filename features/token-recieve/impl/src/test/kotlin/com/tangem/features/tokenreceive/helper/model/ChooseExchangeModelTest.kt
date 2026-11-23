@@ -31,7 +31,7 @@ internal class ChooseExchangeModelTest {
         )
 
         // Act
-        val actual = createModel(onExchangeClick = {}).state.items.map { it.title to it.icon }
+        val actual = createModel(callback = {}).state.items.map { it.title to it.icon }
 
         // Assert
         assertThat(actual).containsExactlyElementsIn(expected).inOrder()
@@ -41,7 +41,7 @@ internal class ChooseExchangeModelTest {
     fun `GIVEN exchange rows WHEN a row clicked THEN its exchange is passed to the callback`() {
         // Arrange
         val clicked = mutableListOf<ReceiveHelperExchange>()
-        val model = createModel(onExchangeClick = { clicked += it })
+        val model = createModel(callback = { clicked += it })
 
         // Act
         model.state.items.forEach { it.onClick() }
@@ -50,8 +50,8 @@ internal class ChooseExchangeModelTest {
         assertThat(clicked).containsExactlyElementsIn(ReceiveHelperExchange.entries).inOrder()
     }
 
-    private fun createModel(onExchangeClick: (ReceiveHelperExchange) -> Unit) = ChooseExchangeModel(
-        paramsContainer = MutableParamsContainer(ChooseExchangeComponent.Params(onExchangeClick = onExchangeClick)),
+    private fun createModel(callback: ChooseExchangeComponent.ModelCallback) = ChooseExchangeModel(
+        paramsContainer = MutableParamsContainer(ChooseExchangeComponent.Params(callback = callback)),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 }
