@@ -18,11 +18,13 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -41,12 +43,15 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketEventDetailsModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val getEventUseCase: GetPolymarketEventUseCase = mockk()
+    private val getPriceHistoryUseCase: GetPolymarketPriceHistoryUseCase = mockk()
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
@@ -116,6 +121,28 @@ internal class PolymarketEventDetailsModelTest {
         coVerify(exactly = 1) { getEventUseCase(any(), eventId = "event-1") }
         assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
         assertThat((model.uiState.value as PolymarketEventDetailsUM.Content).categoryLabel).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, false", "true, true", "false, true", "false, false")
+    fun `GIVEN toggles WHEN an event is shown THEN the chart and its history follow the event charts toggle alone`(
+        eventChartsEnabled: Boolean,
+        phaseTwoEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createEvent().right()
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+        val model = createModel(this, eventChartsEnabled = eventChartsEnabled, phaseTwoEnabled = phaseTwoEnabled)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(isChartShown).isEqualTo(eventChartsEnabled)
+        coVerify(exactly = if (eventChartsEnabled) 1 else 0) { getPriceHistoryUseCase(any(), any(), any()) }
     }
 
     @Test
@@ -513,9 +540,9 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN unknown soccer type WHEN loaded while paused THEN redirect waits for resume and preserves route context`() = runTest {
+    fun `GIVEN unknown soccer match WHEN loaded while paused THEN redirect waits for resume and preserves route context`() = runTest {
         // Arrange
-        coEvery { getEventUseCase(any(), any()) } returns createEvent().copy(eventType = "soccer").right()
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
         val model = createModel(this, phaseTwoEnabled = true)
         runCurrent()
         verify(exactly = 0) { router.navigate(any(), any()) }
@@ -528,7 +555,7 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(eventType = "soccer"))
+        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
         advanceTimeBy(30_000)
         runCurrent()
         coVerify(exactly = 1) { getEventUseCase(any(), any()) }
@@ -538,7 +565,7 @@ internal class PolymarketEventDetailsModelTest {
     @Test
     fun `GIVEN delayed soccer redirect WHEN another screen is on top THEN stack is unchanged`() = runTest {
         // Arrange
-        coEvery { getEventUseCase(any(), any()) } returns createEvent().copy(eventType = "soccer").right()
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
         val transform = slot<(List<Route>) -> List<Route>>()
         every { router.navigate(capture(transform), any()) } returns Unit
         val model = createModel(this, phaseTwoEnabled = true)
@@ -556,10 +583,31 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN disabled D2 WHEN soccer type is loaded THEN generic content is retained`() = runTest {
+    fun `GIVEN disabled D2 WHEN soccer match is loaded THEN generic content is retained`() = runTest {
         // Arrange
-        coEvery { getEventUseCase(any(), any()) } returns createEvent().copy(eventType = "soccer").right()
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
         val model = createModel(this, phaseTwoEnabled = false)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
+        verify(exactly = 0) { router.navigate(any(), any()) }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @CsvSource(",false", "false,true")
+    fun `GIVEN no soccer match to move to WHEN loaded THEN the event stays on this screen`(
+        routeIsSoccerMatch: Boolean?,
+        hasTeams: Boolean,
+    ) = runTest {
+        // Arrange
+        val event = createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams().takeIf { hasTeams })
+        coEvery { getEventUseCase(any(), any()) } returns event.right()
+        val model = createModel(this, phaseTwoEnabled = true, isSoccerMatch = routeIsSoccerMatch)
 
         // Act
         model.onResume()
@@ -575,7 +623,9 @@ internal class PolymarketEventDetailsModelTest {
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
+        eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
+        isSoccerMatch: Boolean? = null,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -583,6 +633,7 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     userWalletId = UserWalletId("011"),
                     categoryLabel = categoryLabel,
+                    isSoccerMatch = isSoccerMatch,
                 ),
             ),
             router = router,
@@ -592,13 +643,19 @@ internal class PolymarketEventDetailsModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = urlOpener,
-            polymarketFeatureToggles = mockk { every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled },
-            getPriceHistoryUseCase = mockk(),
+            polymarketFeatureToggles = mockk {
+                every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
+                every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
+            },
+            getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
         ).also { model = it }
     }
 
     private fun createEvent(title: String = "Event title"): PolymarketEvent = createPolymarketEvent(title = title)
+
+    private fun createSoccerMatch(): PolymarketEvent =
+        createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams())
 
     private companion object {
         const val POLL_INTERVAL_MILLIS = 10_000L

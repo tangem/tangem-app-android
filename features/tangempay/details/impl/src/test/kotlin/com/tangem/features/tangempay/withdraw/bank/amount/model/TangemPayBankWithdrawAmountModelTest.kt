@@ -63,6 +63,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.util.Locale
@@ -358,7 +359,7 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
     inner class NetworkFee {
 
         @Test
-        fun `GIVEN money account paying by SPEI WHEN max clicked THEN balance minus the network fee only`() {
+        fun `GIVEN money account paying by SPEI WHEN max clicked THEN the most the balance covers with both fees`() {
             // Arrange
             coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
             val draft = BankWithdrawDraft(
@@ -371,7 +372,75 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
             model.content().source.onMaxClick()
 
             // Assert
-            assertThat(model.content().amount.value).isEqualTo("2325.51")
+            assertThat(model.content().amount.value).isEqualTo("2301.75")
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @CsvSource("2301.75, false", "2301.76, true")
+        fun `GIVEN money account paying by SPEI WHEN amount entered THEN the balance must cover both fees`(
+            amount: String,
+            isNotEnoughFunds: Boolean,
+        ) {
+            // Arrange
+            coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
+            val draft = BankWithdrawDraft(
+                entry = BankWithdrawEntry.SeeAll,
+                recipient = bankAccount(rail = BankRail.SPEI),
+            )
+            val model = createModel(draft = draft, options = SPEI_OPTIONS, sourceAccount = moneyAccount)
+
+            // Act
+            model.content().amount.onValueChange(amount)
+
+            // Assert
+            val state = model.content()
+            val expectedError = resourceReference(R.string.tangempay_withdraw_bank_amount_not_enough_funds)
+                .takeIf { isNotEnoughFunds }
+            assertThat(state.amount.error).isEqualTo(expectedError)
+            assertThat(state.isContinueEnabled).isEqualTo(!isNotEnoughFunds)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN SPEI limit below the balance WHEN max clicked THEN the limit less the SPEI fee`() {
+            // Arrange
+            coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
+            val draft = BankWithdrawDraft(
+                entry = BankWithdrawEntry.SeeAll,
+                recipient = bankAccount(rail = BankRail.SPEI),
+            )
+            val model = createModel(draft = draft, options = SPEI_CAPPED_OPTIONS, sourceAccount = moneyAccount)
+
+            // Act
+            model.content().source.onMaxClick()
+
+            // Assert
+            assertThat(model.content().amount.value).isEqualTo("9899.5")
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @CsvSource("9899.50, true", "9899.51, false")
+        fun `GIVEN SPEI limit WHEN amount entered THEN the limit applies to the amount with its SPEI fee`(
+            amount: String,
+            isWithinLimit: Boolean,
+        ) {
+            // Arrange
+            coEvery { networkFeeLoader.load(moneyAccount, any()) } returns NETWORK_FEE.right()
+            val draft = BankWithdrawDraft(
+                entry = BankWithdrawEntry.SeeAll,
+                recipient = bankAccount(rail = BankRail.SPEI),
+            )
+            val model = createModel(draft = draft, options = SPEI_CAPPED_OPTIONS, sourceAccount = moneyAccount)
+
+            // Act
+            model.content().amount.onValueChange(amount)
+
+            // Assert
+            val state = model.content()
+            assertThat(state.amount.error).isEqualTo(SPEI_CAPPED_RANGE_ERROR.takeUnless { isWithinLimit })
+            assertThat(state.isContinueEnabled).isEqualTo(isWithinLimit)
             model.onDestroy()
         }
 
@@ -1631,6 +1700,18 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
         val RANGE_ERROR = resourceReference(
             R.string.tangempay_withdraw_bank_amount_error_range,
             wrappedList("$1", "$10,000"),
+        )
+        val SPEI_CAPPED_OPTIONS = bankWithdrawOptions(
+            sources = listOf(bankWithdrawSource(fiatBalance = BigDecimal("20000"))),
+            destinations = listOf(
+                offrampDestination(),
+                SPEI_DESTINATION.copy(amountLimits = MONEY_ACCOUNT_LIMITS.copy(max = BigDecimal("10000.00"))),
+            ),
+            isLimitedPerRail = true,
+        )
+        val SPEI_CAPPED_RANGE_ERROR = resourceReference(
+            R.string.tangempay_withdraw_bank_amount_error_range,
+            wrappedList("$10", "$9,899.50"),
         )
     }
 }

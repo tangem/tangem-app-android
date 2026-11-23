@@ -9,6 +9,7 @@ import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
@@ -123,6 +124,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
 
     fun onOrderCreated(result: BankOfframpOrderResult) {
         draft.update { it.copy(order = result) }
+    }
+
+    fun onTransferSent(transfer: BankOfframpTransfer) {
+        draft.update { it.copy(transfer = transfer) }
     }
 
     fun onDestinationChanged(destination: OfframpDestination) {
