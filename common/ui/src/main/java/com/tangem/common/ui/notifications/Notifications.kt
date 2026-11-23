@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.notifications.Notification
 import com.tangem.core.ui.components.notifications.NotificationConfig
-import com.tangem.core.ui.ds.TangemPagerIndicator
+import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.image.TangemIcon
 import com.tangem.core.ui.ds2.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
@@ -233,7 +233,7 @@ fun LazyListScope.notificationsCarousel(
                     )
                 }
                 if (notifications.size > 1) {
-                    TangemPagerIndicator(
+                    TangemPagination(
                         pagerState = notificationsPagerState,
                     )
                 }
