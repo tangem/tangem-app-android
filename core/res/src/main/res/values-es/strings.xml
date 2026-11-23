@@ -2806,6 +2806,8 @@
   <string name="tangempay_action_required_description">Para continuar, necesitamos un poco más de información. Normalmente solo lleva un par de minutos</string>
   <string name="tangempay_action_required_primary_btn">Continuar la verificación</string>
   <string name="tangempay_action_required_title">Se requiere acción</string>
+  <string name="tangempay_activate_card_description">¿Ya tienes tu tarjeta? Introduce los últimos 4 dígitos para activarla en la aplicación.</string>
+  <string name="tangempay_activate_card_title">Activa tu tarjeta</string>
   <string name="tangempay_available_balance">Saldo</string>
   <string name="tangempay_bank_transfer_creating_description">Normalmente tarda hasta 5 minutos. En casos poco frecuentes, hasta 48 horas</string>
   <string name="tangempay_bank_transfer_creating_title">Creando tus datos de cuenta</string>
@@ -3118,6 +3120,8 @@
   <string name="tangempay_onboarding_security_title">Privacidad inigualable</string>
   <string name="tangempay_onboarding_setup_wallet_description">Y vincularemos Tangem Pay a esta wallet</string>
   <string name="tangempay_onboarding_setup_wallet_title">Crearemos una nueva wallet</string>
+  <string name="tangempay_onboarding_success_description">Esto puede tardar unos minutos</string>
+  <string name="tangempay_onboarding_success_title">Activando Tangem Pay</string>
   <string name="tangempay_onboarding_title">Obtén tu tarjeta Tangem Pay en minutos</string>
   <string name="tangempay_order_card_error_active_order">Ya hay un pedido de tarjeta en curso.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Fondos insuficientes para el envío. Agrega fondos e inténtalo de nuevo.</string>
