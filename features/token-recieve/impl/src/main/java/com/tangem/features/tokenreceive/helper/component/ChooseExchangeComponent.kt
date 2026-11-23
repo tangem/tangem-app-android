@@ -21,5 +21,9 @@ internal class ChooseExchangeComponent(
         ChooseExchangeContent(state = model.state, modifier = modifier)
     }
 
-    data class Params(val onExchangeClick: (ReceiveHelperExchange) -> Unit)
+    data class Params(val callback: ModelCallback)
+
+    fun interface ModelCallback {
+        fun onExchangeClick(exchange: ReceiveHelperExchange)
+    }
 }
