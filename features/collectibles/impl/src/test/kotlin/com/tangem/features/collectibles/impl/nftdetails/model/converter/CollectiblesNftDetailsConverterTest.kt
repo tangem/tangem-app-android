@@ -82,17 +82,19 @@ internal class CollectiblesNftDetailsConverterTest {
     }
 
     @Test
-    fun `GIVEN a card with a rarity WHEN convert THEN rarity is the first row`() {
+    fun `GIVEN a card with a rarity WHEN convert THEN rarity follows the grading rows`() {
         // Act
         val actual = convertContent(nft = createInventoryNft(rarity = CollectibleRarity.UNCOMMON))
 
         // Assert
-        assertThat(actual.details.first()).isEqualTo(
-            CollectiblesNftDetailsUM.DetailRowUM(
-                label = resourceReference(R.string.collectibles_card_details_rarity),
-                value = resourceReference(R.string.collectibles_machine_tier_uncommon),
-            ),
-        )
+        assertThat(actual.details.map { it.label }).containsExactly(
+            resourceReference(R.string.collectibles_card_details_grading_company),
+            resourceReference(R.string.collectibles_card_details_grade),
+            resourceReference(R.string.collectibles_card_details_grading_id),
+            resourceReference(R.string.collectibles_card_details_rarity),
+            resourceReference(R.string.collectibles_card_details_insured_value),
+        ).inOrder()
+        assertThat(actual.details[3].value).isEqualTo(resourceReference(R.string.collectibles_machine_tier_uncommon))
     }
 
     @ParameterizedTest
