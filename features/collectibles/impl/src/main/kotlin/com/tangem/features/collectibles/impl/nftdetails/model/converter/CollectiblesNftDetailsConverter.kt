@@ -3,9 +3,11 @@ package com.tangem.features.collectibles.impl.nftdetails.model.converter
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
@@ -63,22 +65,44 @@ internal object CollectiblesNftDetailsConverter {
     }
 
     private fun convertDetails(nft: CollectibleNft, price: String) = listOfNotNull(
+        nft.rarity?.let { rarity ->
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_rarity),
+                value = resourceReference(rarity.labelRes()),
+            )
+        },
         nft.grade?.company?.let { company ->
-            DetailRowUM(label = resourceReference(R.string.collectibles_card_details_grading_company), value = company)
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_grading_company),
+                value = stringReference(company),
+            )
         },
         (nft.grade?.label ?: nft.grade?.value)?.let { grade ->
-            DetailRowUM(label = resourceReference(R.string.collectibles_card_details_grade), value = grade)
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_grade),
+                value = stringReference(grade),
+            )
         },
         nft.grade?.id?.let { id ->
             DetailRowUM(
                 label = resourceReference(R.string.collectibles_card_details_grading_id),
-                value = "$NUMBER_SIGN$id",
+                value = stringReference("$NUMBER_SIGN$id"),
             )
         },
         nft.insuredValue?.let {
-            DetailRowUM(label = resourceReference(R.string.collectibles_card_details_insured_value), value = price)
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_insured_value),
+                value = stringReference(price),
+            )
         },
     ).toImmutableList()
+
+    private fun CollectibleRarity.labelRes(): Int = when (this) {
+        CollectibleRarity.COMMON -> R.string.collectibles_machine_tier_common
+        CollectibleRarity.UNCOMMON -> R.string.collectibles_machine_tier_uncommon
+        CollectibleRarity.RARE -> R.string.collectibles_machine_tier_rare
+        CollectibleRarity.EPIC -> R.string.collectibles_machine_tier_epic
+    }
 
     private fun convertBuyback(state: BuybackState, now: Instant): BuybackUM? = when (state) {
         BuybackState.Unavailable -> null
