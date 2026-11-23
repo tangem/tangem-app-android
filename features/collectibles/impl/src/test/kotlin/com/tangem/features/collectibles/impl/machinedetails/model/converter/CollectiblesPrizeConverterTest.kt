@@ -9,13 +9,29 @@ import java.math.BigDecimal
 
 internal class CollectiblesPrizeConverterTest {
 
+    private val clickedAddresses = mutableListOf<String>()
+
+    private val converter = CollectiblesPrizeConverter(onPrizeClick = { clickedAddresses += it })
+
+    @Test
+    fun `GIVEN a collectible WHEN its prize clicked THEN its mint address is passed on`() {
+        // Arrange
+        val nft = createNft(nftAddress = "mint_1")
+
+        // Act
+        converter.convert(nft).onClick()
+
+        // Assert
+        assertThat(clickedAddresses).containsExactly("mint_1")
+    }
+
     @Test
     fun `GIVEN a graded collectible WHEN convert THEN the badge joins grader and grade`() {
         // Arrange
         val nft = createNft(grade = CollectibleNft.Grade(company = "PSA", value = "10", label = null, id = null, gemrate = null))
 
         // Act
-        val actual = CollectiblesPrizeConverter.convert(nft)
+        val actual = converter.convert(nft)
 
         // Assert
         assertThat(actual.grade).isEqualTo(stringReference("PSA10"))
@@ -27,7 +43,7 @@ internal class CollectiblesPrizeConverterTest {
         val nft = createNft(year = "2000", serialNumber = "236", cardName = "Tom Brady")
 
         // Act
-        val actual = CollectiblesPrizeConverter.convert(nft)
+        val actual = converter.convert(nft)
 
         // Assert
         assertThat(actual.title).isEqualTo(stringReference("2000 #236 Tom Brady"))
@@ -39,7 +55,7 @@ internal class CollectiblesPrizeConverterTest {
         val nft = createNft(grade = null)
 
         // Act
-        val actual = CollectiblesPrizeConverter.convert(nft)
+        val actual = converter.convert(nft)
 
         // Assert
         assertThat(actual.grade).isNull()
@@ -51,7 +67,7 @@ internal class CollectiblesPrizeConverterTest {
         val nft = createNft(insuredValue = BigDecimal("4000"))
 
         // Act
-        val actual = CollectiblesPrizeConverter.convert(nft)
+        val actual = converter.convert(nft)
 
         // Assert
         assertThat(actual.value).isEqualTo(stringReference("$4,000"))
@@ -63,7 +79,7 @@ internal class CollectiblesPrizeConverterTest {
         val nft = createNft(insuredValue = null)
 
         // Act
-        val actual = CollectiblesPrizeConverter.convert(nft)
+        val actual = converter.convert(nft)
 
         // Assert
         assertThat(actual.value).isEqualTo(stringReference("—"))
