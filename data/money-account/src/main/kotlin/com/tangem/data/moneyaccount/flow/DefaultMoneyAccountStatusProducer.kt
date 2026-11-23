@@ -2,9 +2,12 @@ package com.tangem.data.moneyaccount.flow
 
 import arrow.core.Option
 import arrow.core.some
+import com.tangem.core.local.connection.NetworkConnectionManager
+import com.tangem.core.local.connection.mapOnConnectionLost
 import com.tangem.data.moneyaccount.contribution.MoneyAccountContributionsResolver
 import com.tangem.data.moneyaccount.store.MoneyAccountStatusesStore
 import com.tangem.domain.core.flow.FlowProducerTools
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -26,6 +29,7 @@ internal class DefaultMoneyAccountStatusProducer @AssistedInject constructor(
     override val flowProducerTools: FlowProducerTools,
     private val moneyAccountStatusesStore: MoneyAccountStatusesStore,
     private val contributionsResolver: MoneyAccountContributionsResolver,
+    private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : MoneyAccountStatusProducer {
 
@@ -38,14 +42,24 @@ internal class DefaultMoneyAccountStatusProducer @AssistedInject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun produce(): Flow<AccountStatus.Money> {
         return moneyAccountStatusesStore.get(userWalletId = params.userWalletId)
-            .flatMapLatest { status ->
+            .map { status ->
                 if (status != null) {
                     logger.i("[${params.userWalletId}] flow emits statusType=${status.value::class.simpleName}")
-                    contributionsResolver.withContributions(userWalletId = params.userWalletId, value = status.value)
+                    status.value
                 } else {
                     logger.i("[${params.userWalletId}] status is null: emitting Empty fallback")
-                    flowOf(MoneyAccountStatusValue.Empty)
+                    MoneyAccountStatusValue.Empty
                 }
+            }
+            .mapOnConnectionLost(networkConnectionManager) { value ->
+                if (value is MoneyAccountStatusValue.Account) {
+                    value.copySealed(source = StatusSource.ONLY_CACHE, error = value.error)
+                } else {
+                    value
+                }
+            }
+            .flatMapLatest { value ->
+                contributionsResolver.withContributions(userWalletId = params.userWalletId, value = value)
             }
             .map { value -> AccountStatus.Money(account = account, value = value) }
             .flowOn(dispatchers.default)

@@ -2,8 +2,11 @@ package com.tangem.data.tangempay.flow
 
 import arrow.core.Option
 import arrow.core.some
+import com.tangem.core.local.connection.NetworkConnectionManager
+import com.tangem.core.local.connection.mapOnConnectionLost
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.domain.core.flow.FlowProducerTools
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
@@ -28,6 +31,7 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
     private val paymentAccountStatusesStore: PaymentAccountStatusesStore,
     private val applyActiveOrdersUseCase: ApplyActiveOrdersUseCase,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
+    private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PaymentAccountStatusProducer {
 
@@ -55,6 +59,9 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
                         value = PaymentAccountStatusValue.Empty,
                     )
                 }
+            }
+            .mapOnConnectionLost(networkConnectionManager) { status ->
+                status.copy(value = status.value.copySealed(source = StatusSource.ONLY_CACHE))
             }
 
         val statusesWithActiveOrders = if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
