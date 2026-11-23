@@ -22,20 +22,23 @@ class RestoreOrdersUseCase(
     suspend operator fun invoke(userWalletId: UserWalletId) {
         if (!onboardingRepository.isTangemPayInitialDataProduced(userWalletId)) return
 
-        ordersStore.getAll(userWalletId).forEach(orderPoller::launchPolling)
+        ordersStore.getAll(userWalletId).forEach { orderRef ->
+            orderPoller.launchPolling(orderRef = orderRef, initialSnapshot = null)
+        }
 
         val activeOrders = findActiveOrders(userWalletId) ?: return
 
         val savedOrders = ordersStore.getAll(userWalletId)
         activeOrders
-            .filterNot { it in savedOrders }
-            .forEach { orderRef ->
+            .associateBy { order -> OrderRef(userWalletId = userWalletId, id = order.id) }
+            .filterKeys { orderRef -> orderRef !in savedOrders }
+            .forEach { (orderRef, order) ->
                 ordersStore.save(orderRef)
-                orderPoller.launchPolling(orderRef)
+                orderPoller.launchPolling(orderRef = orderRef, initialSnapshot = order)
             }
     }
 
-    private suspend fun findActiveOrders(userWalletId: UserWalletId): List<OrderRef>? {
+    private suspend fun findActiveOrders(userWalletId: UserWalletId): List<TangemPayOrder>? {
         while (true) {
             orderRepository.findOrders(
                 userWalletId = userWalletId,
@@ -45,7 +48,7 @@ class RestoreOrdersUseCase(
                     TangemPayOrder.Status.PROCESSING,
                 ),
             ).onRight { orders ->
-                return orders.map { OrderRef(userWalletId = userWalletId, id = it.id) }
+                return orders
             }.onLeft { error ->
                 if (!error.isRetryable()) return null
             }
