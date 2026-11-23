@@ -44,6 +44,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.SwapTokenScreenTestTags
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.feature.swap.domain.models.domain.SwapUIMode
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.states.ProviderState
@@ -408,7 +409,10 @@ private fun SwapNotifications(notifications: List<NotificationUM>, onTronBannerS
                     Notification(
                         config = notification.config,
                         iconTint = when (notification) {
-                            is SwapNotificationUM.Warning.TradeTooHigh -> TangemTheme.colors3.icon.accent.red
+                            is SwapNotificationUM.Warning.TradeTooHigh -> when (notification.variant) {
+                                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> TangemTheme.colors3.icon.accent.red
+                                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> null
+                            }
                             is SwapNotificationUM.Error.UnableToCoverFeeWarning,
                             is NotificationUM.Error.TokenExceedsBalance,
                             is NotificationUM.Error.ExceedsBalance,

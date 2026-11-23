@@ -67,6 +67,7 @@ internal class StateBuilder(
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
     private val isSourceAmountBeforeReceiveTokenEnabled: Boolean = false,
+    private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
 ) {
     private val iconStateConverter = CryptoCurrencyToIconStateConverter()
 
@@ -77,6 +78,7 @@ internal class StateBuilder(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         appCurrencyProvider = appCurrencyProvider,
         predictionTopUpLimitsProvider = predictionTopUpLimitsProvider,
+        isLiquidityWordingProvider = isLiquidityWordingProvider,
     )
 
     fun createInitialLoadingState(swapUIMode: SwapUIMode = SwapUIMode.Detailed): SwapStateHolder {
