@@ -1,7 +1,7 @@
 package com.tangem.features.account.intro.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,7 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
+import com.tangem.features.account.impl.R as AccountR
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
@@ -39,7 +41,6 @@ import kotlinx.collections.immutable.persistentListOf
 
 private const val HERO_ASPECT_RATIO = 402f / 568f
 
-/** Stub: the hero is a gradient until the design ships its illustration. */
 @Composable
 internal fun CryptoAccountIntroScreen(state: CryptoAccountIntroUM, modifier: Modifier = Modifier) {
     TangemTopBarScaffold(
@@ -73,13 +74,16 @@ private fun Hero(title: String, subtitle: String, modifier: Modifier = Modifier)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(HERO_ASPECT_RATIO)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(TangemTheme.colors3.bg.accent.blue, TangemTheme.colors3.bg.primary),
-                ),
-            ),
+            .aspectRatio(HERO_ASPECT_RATIO),
     ) {
+        Image(
+            painter = painterResource(id = AccountR.drawable.img_crypto_account_promo),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize(),
+        )
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
