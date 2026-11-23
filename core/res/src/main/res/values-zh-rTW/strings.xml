@@ -2879,7 +2879,7 @@
   <string name="tangempay_onboarding_security_title">無與倫比的隱私</string>
   <string name="tangempay_onboarding_setup_wallet_description">並將 Tangem Pay 綁定到該錢包</string>
   <string name="tangempay_onboarding_setup_wallet_title">我們將建立新錢包</string>
-  <string name="tangempay_onboarding_success_description">產品啟用可能需要幾分鐘才能完成</string>
+  <string name="tangempay_onboarding_success_description">這可能需要幾分鐘</string>
   <string name="tangempay_onboarding_success_title">Tangem Pay 正在啟用</string>
   <string name="tangempay_onboarding_title">立即獲取你的 Tangem Pay 卡</string>
   <string name="tangempay_order_card_error_active_order">卡片訂單正在處理中。</string>

@@ -3065,6 +3065,8 @@
   <string name="tangempay_onboarding_security_title">无与伦比的隐私保护</string>
   <string name="tangempay_onboarding_setup_wallet_description">并将 Tangem Pay 绑定到该钱包</string>
   <string name="tangempay_onboarding_setup_wallet_title">我们将创建新钱包</string>
+  <string name="tangempay_onboarding_success_description">这可能需要几分钟</string>
+  <string name="tangempay_onboarding_success_title">Tangem Pay 正在激活</string>
   <string name="tangempay_onboarding_title">立即获取你的 Tangem Pay 卡</string>
   <string name="tangempay_order_card_error_active_order">卡片订单正在处理中。</string>
   <string name="tangempay_order_card_error_insufficient_balance">余额不足以支付配送费。请增加资金后重试。</string>

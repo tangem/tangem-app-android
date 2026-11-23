@@ -3065,6 +3065,8 @@
   <string name="tangempay_onboarding_security_title">他に類を見ないプライバシー</string>
   <string name="tangempay_onboarding_setup_wallet_description">Tangem Payをこのウォレットに紐づけます</string>
   <string name="tangempay_onboarding_setup_wallet_title">新しいウォレットを作成します</string>
+  <string name="tangempay_onboarding_success_description">数分かかる場合があります</string>
+  <string name="tangempay_onboarding_success_title">Tangem Payを有効化しています</string>
   <string name="tangempay_onboarding_title">Tangem Pay カードをすぐに手に入れよう</string>
   <string name="tangempay_order_card_error_active_order">カードの注文はすでに処理中です。</string>
   <string name="tangempay_order_card_error_insufficient_balance">配送料の残高が不足しています。資金を追加して、もう一度お試しください。</string>
