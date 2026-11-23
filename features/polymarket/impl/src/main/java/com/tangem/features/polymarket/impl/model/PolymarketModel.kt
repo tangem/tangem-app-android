@@ -5,7 +5,6 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationOutcome
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
@@ -131,31 +131,37 @@ internal class PolymarketModel @Inject constructor(
         }.launchIn(modelScope)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun reportFailedOnboardingActivation(userWalletId: UserWalletId) {
-        val isOnItsWay = isFastTradingOnItsWay(userWalletId)
+        val isAuthorized = observeSessionKeyOperation(userWalletId)
+            .mapLatest { running -> if (running == null) awaitKeyAuthorizationState(userWalletId) else null }
+            .filterNotNull()
+            .first()
 
         // The check takes time: a failure the user is no longer looking at is kept for their return.
         if (!isVisible.value || mainWalletId.value != userWalletId) return
 
         onboardingFastTrading.acknowledgeFailure(userWalletId)
-        if (!isOnItsWay) reportActivationFailed(userWalletId)
+        if (!isAuthorized) reportActivationFailed(userWalletId)
     }
 
-    /** The answer to a send can be lost while the key is authorized, and another try may be running by now. */
-    private suspend fun isFastTradingOnItsWay(userWalletId: UserWalletId): Boolean {
-        val state = withTimeoutOrNull(FAST_TRADING_STATE_TIMEOUT) { observeFastTrading(userWalletId).first() }
+    private suspend fun awaitKeyAuthorizationState(userWalletId: UserWalletId): Boolean {
+        val states = observeFastTrading(userWalletId).map { it.overview.getOrNull()?.assessment?.deviceState }
+        val initial = withTimeoutOrNull(FAST_TRADING_STATE_TIMEOUT) { states.first() }
 
-        return state?.isKeyAuthorized() == true || observeSessionKeyOperation(userWalletId).first() != null
-    }
-
-    private fun PolymarketFastTradingState.isKeyAuthorized(): Boolean =
-        when (overview.getOrNull()?.assessment?.deviceState) {
+        // A pending key change can block activation even after the local runner is idle.
+        val settled = if (initial.isActivationBlocked()) states.first { !it.isActivationBlocked() } else initial
+        return when (settled) {
             is PolymarketSessionKeyDeviceState.Active,
             is PolymarketSessionKeyDeviceState.Disabled,
             is PolymarketSessionKeyDeviceState.Enabling,
             -> true
             else -> false
         }
+    }
+
+    private fun PolymarketSessionKeyDeviceState?.isActivationBlocked(): Boolean =
+        this is PolymarketSessionKeyDeviceState.Revoking || this is PolymarketSessionKeyDeviceState.WaitingForPrevious
 
     private fun reportActivationFailed(userWalletId: UserWalletId) {
         messageSender.send(
