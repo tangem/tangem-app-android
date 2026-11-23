@@ -515,6 +515,7 @@ internal class ChildFactory @Inject constructor(
                         source = route.source,
                         prefilledMessage = route.prefilledMessage,
                         clientEmail = route.clientEmail,
+                        subject = route.subject,
                     ),
                     componentFactory = usedeskComponentFactory,
                 )

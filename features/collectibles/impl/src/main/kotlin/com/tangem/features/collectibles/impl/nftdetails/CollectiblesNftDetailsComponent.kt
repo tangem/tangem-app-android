@@ -13,6 +13,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesRegionRestrictionsSheetComponent
 import com.tangem.features.collectibles.impl.nftdetails.model.CollectiblesNftDetailsModel
@@ -20,7 +21,6 @@ import com.tangem.features.collectibles.impl.nftdetails.ui.CollectiblesNftDetail
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlinx.serialization.Serializable
 
 internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
@@ -73,10 +73,7 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         if (bottomSheetSlot.value.child?.configuration == config) model.onDismissBottomSheet()
     }
 
-    data class Params(val userWalletId: UserWalletId, val nftAddress: String, val ownership: Ownership)
-
-    @Serializable
-    enum class Ownership { Owned, NotOwned }
+    data class Params(val userWalletId: UserWalletId, val nftAddress: String, val ownership: CollectibleNftOwnership)
 
     @AssistedFactory
     interface Factory {
