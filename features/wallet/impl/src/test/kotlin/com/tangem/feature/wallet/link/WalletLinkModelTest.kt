@@ -10,12 +10,14 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.registration.WalletLinkRequester
+import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +25,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -38,6 +42,7 @@ import org.junit.jupiter.params.provider.MethodSource
 internal class WalletLinkModelTest {
 
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase = mockk()
+    private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val userWallet: UserWallet.Hot = mockk()
@@ -47,10 +52,12 @@ internal class WalletLinkModelTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(linkWalletToDeviceUseCase, uiMessageSender, analyticsEventHandler)
+        clearMocks(linkWalletToDeviceUseCase, getWalletLinkStatusUseCase, uiMessageSender, analyticsEventHandler)
+        every { getWalletLinkStatusUseCase(any<UserWallet>()) } returns flowOf(false)
         model = WalletLinkModel(
             dispatchers = TestingCoroutineDispatcherProvider(),
             linkWalletToDeviceUseCase = linkWalletToDeviceUseCase,
+            getWalletLinkStatusUseCase = getWalletLinkStatusUseCase,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
         )
@@ -173,6 +180,46 @@ internal class WalletLinkModelTest {
         assertThat(firstResult.await()).isEqualTo(WalletLinkRequester.Result.Linked)
         assertThat(secondResult.await()).isEqualTo(WalletLinkRequester.Result.Dismissed)
         coVerify(exactly = 0) { linkWalletToDeviceUseCase(otherWallet) }
+    }
+
+    @Test
+    fun `GIVEN two requests for one wallet WHEN first links it THEN second returns Linked without sheet`() = runTest {
+        // Arrange
+        val isLinked = MutableStateFlow(false)
+        every { getWalletLinkStatusUseCase(userWallet) } returns isLinked
+        coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers {
+            isLinked.value = true
+            Unit.right()
+        }
+        val firstResult = requestLink(userWallet)
+        val secondResult = requestLink(userWallet)
+
+        // Act
+        clickLink()
+        runCurrent()
+
+        // Assert
+        assertThat(firstResult.await()).isEqualTo(WalletLinkRequester.Result.Linked)
+        assertThat(secondResult.await()).isEqualTo(WalletLinkRequester.Result.Linked)
+        assertThat(model.uiState.value).isNull()
+        coVerify(exactly = 1) { linkWalletToDeviceUseCase(userWallet) }
+        verify(exactly = 1) { analyticsEventHandler.send(WalletLinkAnalyticsEvent.SheetShown()) }
+    }
+
+    @Test
+    fun `GIVEN two requests for one wallet WHEN first is dismissed THEN second shows the sheet`() = runTest {
+        // Arrange
+        val firstResult = requestLink(userWallet)
+        val secondResult = requestLink(userWallet)
+
+        // Act
+        model.onDismiss()
+        runCurrent()
+
+        // Assert
+        assertThat(firstResult.await()).isEqualTo(WalletLinkRequester.Result.Dismissed)
+        assertThat(secondResult.isCompleted).isFalse()
+        assertThat(model.uiState.value).isNotNull()
     }
 
     @Test
