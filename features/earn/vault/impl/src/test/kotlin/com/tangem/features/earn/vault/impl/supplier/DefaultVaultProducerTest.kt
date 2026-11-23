@@ -1,5 +1,6 @@
 package com.tangem.features.earn.vault.impl.supplier
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -228,7 +229,7 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
-    fun `GIVEN actual status WHEN amounts change without refresh cycle THEN no new request`() = runTest {
+    fun `GIVEN conflated refresh without cached step WHEN actual status arrives THEN positions requested`() = runTest {
         // Arrange
         startCollecting()
         settle()
@@ -238,7 +239,28 @@ internal class DefaultVaultProducerTest {
         settle()
 
         // Assert
-        assertThat(repository.positionUpdates).hasSize(1)
+        assertThat(repository.positionUpdates).hasSize(2)
+    }
+
+    @Test
+    fun `GIVEN own update failed WHEN another reader stores positions THEN they are shown as loaded`() = runTest {
+        // Arrange
+        repository.storePositions(eth.network.rawId, ADDRESS, positions(createPosition()))
+        repository.positionsError = EarnVaultError.VaultUnavailable
+        val producer = createProducer()
+        val fresh = createPosition(balance = BigDecimal("5"))
+
+        // Act
+        var actual: VaultSnapshot? = null
+        producer.produce().test {
+            awaitItemWhere { it.source == StatusSource.ONLY_CACHE }
+            repository.storePositions(eth.network.rawId, ADDRESS, positions(fresh))
+            actual = awaitItemWhere { it.source == StatusSource.ACTUAL }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Assert
+        assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(fresh), StatusSource.ACTUAL))
     }
 
     @Test
@@ -369,6 +391,15 @@ internal class DefaultVaultProducerTest {
             VaultMarketKey(eth.id, second.id.vaultId),
         )
         assertThat(repository.positionUpdates).hasSize(1)
+    }
+
+    private suspend fun ReceiveTurbine<VaultSnapshot>.awaitItemWhere(
+        predicate: (VaultSnapshot) -> Boolean,
+    ): VaultSnapshot {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
+        }
     }
 
     private fun TestScope.startCollecting() {

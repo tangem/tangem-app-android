@@ -10,6 +10,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -21,6 +22,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
 
     var marketsOnUpdate: List<EarnVaultMarket>? = null
     var marketsError: EarnVaultError? = null
+    var marketsGate: CompletableDeferred<Unit>? = null
     var positionsOnUpdate: Map<String, EarnVaultPositions> = emptyMap()
     var positionsError: EarnVaultError? = null
     var apyHistory: Either<EarnVaultError, EarnVaultApyHistory>? = null
@@ -33,6 +35,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
 
     override suspend fun updateMarkets(): Either<EarnVaultError, Unit> {
         marketUpdates += Unit
+        marketsGate?.await()
         marketsError?.let { return it.left() }
         marketsOnUpdate?.let { markets.value = it }
         return Unit.right()

@@ -19,6 +19,7 @@ import com.tangem.test.core.ProvideTestModels
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -47,7 +48,7 @@ internal class VaultApyHistoryLoaderTest {
     }
 
     @Test
-    fun `GIVEN points WHEN load THEN history with UTC midnight instants`() = runTest {
+    fun `GIVEN zone west of UTC WHEN load THEN points at local midnight of their day`() = runTest {
         // Arrange
         repository.apyHistory = history(
             points = listOf(EarnVaultApyPoint(date = LocalDate(2026, 11, 1), apy = BigDecimal("0.05"))),
@@ -55,13 +56,13 @@ internal class VaultApyHistoryLoaderTest {
         ).right()
 
         // Act
-        val actual = VaultApyHistoryLoader(repository).load(marketId, month())
+        val actual = VaultApyHistoryLoader(repository).load(marketId, month(), TimeZone.of("UTC-05:00"))
 
         // Assert
         val expected = EarnApyHistory(
             points = listOf(
                 EarnApyPoint(
-                    at = Instant.parse("2026-11-01T00:00:00Z"),
+                    at = Instant.parse("2026-11-01T05:00:00Z"),
                     rate = EarnProductRate(fraction = BigDecimal("0.05"), type = EarnRateType.APY),
                 ),
             ),

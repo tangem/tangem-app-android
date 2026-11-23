@@ -15,6 +15,7 @@ import com.tangem.features.earn.api.EarnFeatureToggles
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
@@ -41,10 +42,14 @@ internal class DefaultVaultFetcher @Inject constructor(
         return coroutineScope {
             val markets = async { repository.updateMarkets() }
             val positions = async {
-                // The address is read after the network refresh: a network added a moment ago has no status before it
+                // The address is read after the network refresh: a network added a moment ago has no status before it,
+                // and the supplier may first replay a status read before the refresh
                 val networkRefresh = networkStatusFetcher(networkParams)
-                val address = withTimeoutOrNull(ADDRESS_WAIT_MILLIS) { networkStatusSupplier(statusParams).first() }
-                    .getAddress()
+                val address = withTimeoutOrNull(ADDRESS_WAIT_MILLIS) {
+                    networkStatusSupplier(statusParams).mapNotNull { it.getAddress() }.first()
+                }
+                // Positions are decoded with the market list, so a vault added since the last read must be known first
+                markets.join()
                 val positionsRefresh = address
                     ?.let { repository.updatePositions(network.rawId, it, refresh = true) }
                     ?: Unit.right()
