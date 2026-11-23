@@ -14,6 +14,7 @@ import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
@@ -87,6 +88,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val onOrderCreated: (BankOfframpOrderResult) -> Unit = {}
+    private val onTransferSent: (BankOfframpTransfer) -> Unit = {}
     private val onDestinationChanged: (OfframpDestination) -> Unit = {}
     private val onNetworkFeeChanged: (BigDecimal) -> Unit = {}
     private val newRecipientListener: NewRecipientListener = mockk()
@@ -152,6 +154,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 completionFactory.create(sourceAccount = sourceAccount, scope = any(), callbacks = capture(callbacks))
             }
             assertThat(callbacks.captured.onOrderCreated).isSameInstanceAs(onOrderCreated)
+            assertThat(callbacks.captured.onTransferSent).isSameInstanceAs(onTransferSent)
             assertThat(callbacks.captured.onDestinationChanged).isSameInstanceAs(onDestinationChanged)
             assertThat(callbacks.captured.onNetworkFeeChanged).isSameInstanceAs(onNetworkFeeChanged)
             assertThat(callbacks.captured.newRecipientListener).isSameInstanceAs(newRecipientListener)
@@ -1324,6 +1327,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                     sourceAccount = sourceAccount,
                     draft = draftFlow,
                     onOrderCreated = onOrderCreated,
+                    onTransferSent = onTransferSent,
                     onDestinationChanged = onDestinationChanged,
                     onNetworkFeeChanged = onNetworkFeeChanged,
                     newRecipientListener = newRecipientListener,

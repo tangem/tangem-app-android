@@ -592,10 +592,10 @@ internal class CollectiblesInventoryModelTest {
             nft = CollectibleNft(
                 nftAddress = nftAddress,
                 type = CollectibleNft.Type.CARD,
-                title = "",
                 name = "2002 Pokemon Neo Destiny Unown T",
                 description = null,
                 cardName = null,
+                serialNumber = null,
                 year = null,
                 set = null,
                 grade = null,

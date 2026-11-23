@@ -29,7 +29,7 @@ class PollTangemPayAccountStatusesUseCase(
             while (true) {
                 fetchAccountStatuses(userWalletId)
 
-                val state = getCustomerSummaryUseCase(userWalletId, CachePolicy.ONLY_CACHE)
+                val state = getCustomerSummaryUseCase(userWalletId, CachePolicy.CACHE_FIRST)
                     .getOrNull()
                     ?.let(TangemPayCustomerStateConverter::convert)
 

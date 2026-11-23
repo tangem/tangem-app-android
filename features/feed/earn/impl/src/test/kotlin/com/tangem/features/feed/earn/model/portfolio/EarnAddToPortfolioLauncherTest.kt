@@ -88,32 +88,23 @@ internal class EarnAddToPortfolioLauncherTest {
     )
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class LaunchMode {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN the user portfolio toggle WHEN an opportunity is launched THEN the sheet opens in the matching mode`(
-            model: LaunchModeModel,
-        ) = runTest {
+        @Test
+        fun `GIVEN an opportunity WHEN it is launched THEN the sheet opens via the user portfolio`() = runTest {
             // Arrange
-            every { earnFeatureToggles.isUserPortfolioEnabled } returns model.isUserPortfolioEnabled
             val launcher = createLauncher(modelScope = backgroundScope)
 
             // Act
             launcher.launch(createEarnTokenWithCurrency(), EarnSource.BEST_OPPORTUNITIES_SOURCE)
 
             // Assert
-            verify(exactly = 1) { addToPortfolioManager.updateLaunchMode(model.expected) }
+            verify(exactly = 1) {
+                addToPortfolioManager.updateLaunchMode(
+                    AddToPortfolioManager.LaunchMode.ViaUserPortfolio(shouldScopeToNetworks = true),
+                )
+            }
         }
-
-        private fun provideTestModels() = listOf(
-            LaunchModeModel(
-                isUserPortfolioEnabled = true,
-                expected = AddToPortfolioManager.LaunchMode.ViaUserPortfolio(shouldScopeToNetworks = true),
-            ),
-            LaunchModeModel(isUserPortfolioEnabled = false, expected = AddToPortfolioManager.LaunchMode.Preselected),
-        )
     }
 
     @Nested
@@ -122,7 +113,6 @@ internal class EarnAddToPortfolioLauncherTest {
         @Test
         fun `GIVEN an opportunity WHEN it is launched THEN the sheet loads multi-currency wallets without joint accounts`() = runTest {
             // Arrange
-            every { earnFeatureToggles.isUserPortfolioEnabled } returns true
             val launcher = createLauncher(modelScope = backgroundScope)
 
             // Act
@@ -166,7 +156,6 @@ internal class EarnAddToPortfolioLauncherTest {
             model: RouteModel,
         ) = runTest {
             // Arrange
-            every { earnFeatureToggles.isUserPortfolioEnabled } returns model.isUserPortfolioEnabled
             every { earnFeatureToggles.isEarnEnabled } returns model.isEarnEnabled
             coEvery { getStakingAvailabilityUseCase.invokeSync(userWalletId, model.addedCurrency) } returns
                 (model.stakingAvailability?.right() ?: StakingError.DomainError(message = null).left())
@@ -264,37 +253,9 @@ internal class EarnAddToPortfolioLauncherTest {
                     isEarnEnabled = false,
                     expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = ethereum),
                 ),
-                RouteModel(
-                    trigger = trigger,
-                    earnType = EarnType.VAULT,
-                    addedCurrency = ethereum,
-                    isUserPortfolioEnabled = false,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = ethereum),
-                ),
-                RouteModel(
-                    trigger = trigger,
-                    earnType = EarnType.STAKING,
-                    addedCurrency = solana,
-                    isUserPortfolioEnabled = false,
-                    stakingAvailability = StakingAvailability.Available(solanaStaking),
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = solana),
-                ),
-                RouteModel(
-                    trigger = trigger,
-                    earnType = EarnType.YIELD,
-                    addedCurrency = usdt,
-                    isUserPortfolioEnabled = false,
-                    yieldAvailability = YieldSupplyAvailability.Available(apy = AVAILABLE_APY),
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = usdt),
-                ),
             )
         }
     }
-
-    data class LaunchModeModel(
-        val isUserPortfolioEnabled: Boolean,
-        val expected: AddToPortfolioManager.LaunchMode,
-    )
 
     enum class Trigger { SUCCESS_ADDED, ADDED_TOKEN_CLICK }
 
@@ -303,7 +264,6 @@ internal class EarnAddToPortfolioLauncherTest {
         val earnType: EarnType,
         val addedCurrency: CryptoCurrency,
         val expected: AppRoute,
-        val isUserPortfolioEnabled: Boolean = true,
         val isEarnEnabled: Boolean = true,
         /** `null` makes the use case fail. */
         val stakingAvailability: StakingAvailability? = null,

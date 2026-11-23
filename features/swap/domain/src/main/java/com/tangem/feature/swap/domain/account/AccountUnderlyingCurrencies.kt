@@ -2,7 +2,8 @@ package com.tangem.feature.swap.domain.account
 
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatuses
 import javax.inject.Inject
 
 /**
@@ -16,9 +17,9 @@ interface AccountUnderlyingCurrencies {
 }
 
 internal class PaymentAccountUnderlyingCurrencies @Inject constructor(
-    private val getPaymentAccountCryptoCurrencyStatusUseCase: GetPaymentAccountCryptoCurrencyStatusUseCase,
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
 ) : AccountUnderlyingCurrencies {
 
     override suspend fun get(userWalletId: UserWalletId): List<CryptoCurrencyStatus> =
-        getPaymentAccountCryptoCurrencyStatusUseCase.invokeSyncCurrencies(userWalletId)
+        paymentAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatuses()
 }
