@@ -43,14 +43,14 @@ internal class CollectiblesAutoBuybackConverterTest {
         ),
         ConvertModel(
             input = input(pack = createOpenedPack()),
-            expected = autoBuyback(cardImageUrl = "https://tangem.com/front.png", cardTitle = "2024 Series One #216"),
+            expected = autoBuyback(cardImageUrl = "https://tangem.com/front.png", cardTitle = "2024 #216 Pikachu"),
         ),
         ConvertModel(
-            input = input(pack = createOpenedPack(imageFrontUrl = null, set = null)),
+            input = input(pack = createOpenedPack(imageFrontUrl = null, cardName = null)),
             expected = autoBuyback(cardImageUrl = null, cardTitle = "2024 #216"),
         ),
         ConvertModel(
-            input = input(pack = createOpenedPack(year = null, set = null, serialNumber = null)),
+            input = input(pack = createOpenedPack(year = null, cardName = null, serialNumber = null)),
             expected = autoBuyback(cardImageUrl = "https://tangem.com/front.png", cardTitle = null),
         ),
     )

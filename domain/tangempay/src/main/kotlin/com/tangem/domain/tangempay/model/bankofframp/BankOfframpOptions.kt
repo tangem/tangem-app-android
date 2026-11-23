@@ -49,9 +49,31 @@ data class OfframpFee(
             .setScale(CENT_SCALE, RoundingMode.HALF_UP)
     }
 
+    /**
+     * The smallest amount in cents that still leaves [netAmount] once this fee is taken out of it, so a percentage
+     * is charged on the fee too. Mirrors the backend, which computes the fee from the amount it is quoted. A
+     * percentage of 100 or more leaves nothing of any amount, so the fee is then charged on [netAmount] alone.
+     */
+    fun grossAmountFor(netAmount: BigDecimal): BigDecimal = when (calculationType) {
+        FeeCalculationType.FIXED -> netAmount + amount
+        FeeCalculationType.PERCENTAGE -> grossUpByPercentage(netAmount)
+    }
+
+    fun netAmountFor(grossAmount: BigDecimal): BigDecimal = grossAmount - amountFor(grossAmount)
+
+    private fun grossUpByPercentage(netAmount: BigDecimal): BigDecimal {
+        val keptShare = BigDecimal.ONE - amount.movePointLeft(PERCENT_SCALE)
+        if (keptShare.signum() <= 0) return netAmount + amountFor(netAmount)
+        var gross = (netAmount + (fixedAmount ?: BigDecimal.ZERO)).divide(keptShare, CENT_SCALE, RoundingMode.CEILING)
+        while (netAmountFor(gross - CENT) >= netAmount) gross -= CENT
+        while (netAmountFor(gross) < netAmount) gross += CENT
+        return gross
+    }
+
     private companion object {
         const val PERCENT_SCALE = 2
         const val CENT_SCALE = 2
+        val CENT: BigDecimal = BigDecimal("0.01")
     }
 }
 

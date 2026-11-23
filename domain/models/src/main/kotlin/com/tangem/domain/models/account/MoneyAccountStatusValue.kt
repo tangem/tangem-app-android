@@ -9,6 +9,8 @@ import com.tangem.domain.models.serialization.SerializedBigDecimal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 @Serializable
 sealed class MoneyAccountStatusValue {
@@ -148,10 +150,6 @@ sealed class MoneyAccountStatusValue {
         }
     }
 
-    /**
-     * @property cryptoAmount the network amount with the spendable part of [contributions] folded in
-     * @property contributions extra balances of the account currency; not persisted, re-resolved from their own stores
-     */
     @Serializable
     data class Balance(
         @SerialName("crypto_amount") val cryptoAmount: SerializedBigDecimal,
@@ -159,5 +157,17 @@ sealed class MoneyAccountStatusValue {
         @SerialName("currency_code") val currencyCode: String,
         @SerialName("fiat_rate") val fiatRate: SerializedBigDecimal?,
         @Transient val contributions: List<BalanceContribution> = emptyList(),
-    )
+    ) {
+        val displayedAmount: BigDecimal
+            get() = if (cryptoAmount < MIN_DISPLAYED_AMOUNT) {
+                cryptoAmount
+            } else {
+                cryptoAmount.setScale(DISPLAYED_AMOUNT_DECIMALS, RoundingMode.DOWN)
+            }
+
+        private companion object {
+            const val DISPLAYED_AMOUNT_DECIMALS = 2
+            val MIN_DISPLAYED_AMOUNT = BigDecimal("0.01")
+        }
+    }
 }

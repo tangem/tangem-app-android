@@ -5,4 +5,5 @@ interface TangemPayFeatureToggles {
     val isGoogleWalletButtonAlwaysShown: Boolean
     val isOrderFrameworkEnabled: Boolean
     val isCardActionsEnabled: Boolean
+    val isBankDetailsScreenLoadingEnabled: Boolean
 }

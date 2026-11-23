@@ -80,10 +80,10 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             generateNewKey = { keys -> keys.lastOrNull()?.inc() ?: 0 },
             batchFetcher = CollectibleGachaMachineNftsBatchFetcher(
                 batchSize = batchSize,
-                fetchPage = { config, page, limit ->
+                fetchPage = { config, cursor, limit ->
                     fetchMachineNftsPage(
                         config = config,
-                        page = page,
+                        cursor = cursor,
                         limit = limit,
                         userWalletId = userWalletId,
                     )
@@ -248,20 +248,20 @@ internal class DefaultCollectiblesRepository @Inject constructor(
 
     private suspend fun fetchMachineNftsPage(
         config: CollectibleGachaMachineNftsListConfig,
-        page: Int,
+        cursor: String?,
         limit: Int,
         userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsPage {
         val response = collectiblesApi.getMachineNfts(
             userWalletId = userWalletId.stringValue,
             externalId = config.externalId,
-            page = page,
+            cursor = cursor,
             limit = limit,
         ).getOrThrow()
 
         return CollectibleGachaMachineNftsPage(
             nfts = response.nfts.map(MachineNftConverter::convert),
-            page = response.page,
+            nextCursor = response.nextCursor,
             hasMore = response.hasMore,
         )
     }

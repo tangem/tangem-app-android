@@ -60,6 +60,7 @@ internal class TokenReceiveModel @Inject constructor(
         addresses = params.config.receiveAddress,
         tokenReceiveNotification = params.config.tokenReceiveNotification,
         tokenReceiveType = params.config.type,
+        shouldShowCustomBadge = params.config.shouldShowCustomBadge,
     )
 
     val stackNavigation = StackNavigation<TokenReceiveRoutes>()
