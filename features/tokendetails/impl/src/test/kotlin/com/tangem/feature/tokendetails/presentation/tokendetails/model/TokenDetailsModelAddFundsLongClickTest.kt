@@ -6,7 +6,6 @@ import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.StatusSource
 import com.tangem.features.tokendetails.impl.R
 import io.mockk.clearMocks
-import io.mockk.every
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -23,10 +22,9 @@ internal class TokenDetailsModelAddFundsLongClickTest : TokenDetailsModelTestBas
     }
 
     @Test
-    fun `GIVEN add funds receive enabled WHEN add funds long clicked THEN address copied and success toast sent`() =
+    fun `GIVEN loaded token WHEN add funds long clicked THEN address copied and success toast sent`() =
         runTest {
             // Arrange
-            every { tokenReceiveFeatureToggles.isAddFundsReceiveEnabled } returns true
             val model = createModel(testScope = this)
             emitStatus(createLoadedStatus(networkSource = StatusSource.ACTUAL))
             advanceUntilIdle()
@@ -48,21 +46,4 @@ internal class TokenDetailsModelAddFundsLongClickTest : TokenDetailsModelTestBas
             }
             model.onDestroy()
         }
-
-    @Test
-    fun `GIVEN add funds receive disabled WHEN add funds long clicked THEN address copied without toast`() = runTest {
-        // Arrange
-        every { tokenReceiveFeatureToggles.isAddFundsReceiveEnabled } returns false
-        val model = createModel(testScope = this)
-        emitStatus(createLoadedStatus(networkSource = StatusSource.ACTUAL))
-        advanceUntilIdle()
-
-        // Act
-        model.redesignUiState.value.balanceBlockUM.addFundsButton.onLongClick!!()
-
-        // Assert
-        verify(exactly = 1) { clipboardManager.setText(text = "0x1", isSensitive = true) }
-        verify(exactly = 0) { uiMessageSender.send(match { it is TangemToastMessage }) }
-        model.onDestroy()
-    }
 }
