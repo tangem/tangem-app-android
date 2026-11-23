@@ -602,6 +602,27 @@ internal class JointOperationModelTest {
     }
 
     @Test
+    fun `GIVEN the operation is gone WHEN a signature lands afterwards THEN the sheet stays gone`() = runTest {
+        // Arrange
+        val snapshot = MutableStateFlow<JointOperationSnapshot>(heldSnapshot())
+        every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns snapshot
+        coEvery { poller.poll(userWalletId = any(), operationId = any()) } returns
+            JointOperationPoller.End.GONE
+        coEvery { delegate.submitSigning(prepared = any()) } returns null.right()
+        val model = createModel()
+        snapshot.value = JointOperationSnapshot.InFlight(createState(), isHeld = false)
+        advanceUntilIdle()
+
+        // Act
+        model.onSignClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { delegate.submitSigning(prepared = any()) }
+        assertThat(model.uiState.value).isEqualTo(JointOperationUM.Gone)
+    }
+
+    @Test
     fun `GIVEN the sheet is not resumed WHEN created THEN the operation is not polled`() = runTest {
         // Arrange
         every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns
@@ -995,6 +1016,25 @@ internal class JointOperationModelTest {
                 }
                 coVerify(exactly = 1) { delegate.submitSigning(prepared = prepared) }
             }
+
+        @Test
+        fun `GIVEN the risky sheet was closed WHEN its sign anyway fires late THEN nothing is submitted`() = runTest {
+            // Arrange
+            stubPrepared(verdict = Verdict.Warning)
+            val model = createModel()
+            model.onSignClick()
+            advanceUntilIdle()
+            val signAnyway = requireNotNull(model.blockaidSheet.value?.primaryButton?.onClick)
+            model.blockaidSheet.value?.onClose?.invoke()
+            advanceUntilIdle()
+
+            // Act
+            signAnyway()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { delegate.submitSigning(prepared = any()) }
+        }
 
         @ParameterizedTest
         @MethodSource("provideDeclineButtons")

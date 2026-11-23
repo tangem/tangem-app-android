@@ -1,15 +1,17 @@
 ---
 name: prepare-release
-description: Prepare a regular X.Y release end to end — checks the previous release is merged back into develop (stops if not), runs "[RM] Prepare release" in tangem-sdk-android and blockchain-sdk-kotlin, publishes their GitHub Packages artifacts from the new release branches, runs "[RM] Prepare release" in the app repo, then opens a PR into the app's releases/X.Y that pins the release SDK builds in tangem_dependencies.toml and sets the given feature toggles to X.Y. Use when the user asks to "prepare the release", "подготовь релиз", "срежь релиз X.Y", "/prepare-release 6.10".
-allowed-tools: Read, Bash, AskUserQuestion, Monitor, TaskStop
+description: Prepare a regular X.Y release end to end — checks the previous release is merged back into develop (stops if not), runs "[RM] Prepare release" in tangem-sdk-android and blockchain-sdk-kotlin, publishes their GitHub Packages artifacts from the new release branches, runs "[RM] Prepare release" in the app repo, then opens a PR into the app's releases/X.Y that pins the release SDK builds in tangem_dependencies.toml and sets the given feature toggles to X.Y; once that PR is merged, starts the store build and drafts the release post in Slack. Use when the user asks to "prepare the release", "подготовь релиз", "срежь релиз X.Y", "/prepare-release 6.10".
+allowed-tools: Read, Bash, AskUserQuestion, Monitor, TaskStop, mcp__archestra__archestra__search_tools, mcp__archestra__archestra__run_tool
 argument-hint: <X.Y> [TOGGLE_NAME | TOGGLE_NAME=version ...]
 ---
 
-Cut release `X.Y` across the Card SDK, Blockchain SDK and the app, then pin the release SDK builds and
-release toggles on the app's release branch.
+Cut release `X.Y` across the Card SDK, Blockchain SDK and the app, pin the release SDK builds and
+release toggles on the app's release branch, then — after that PR is merged — start the store build
+and draft the release post in Slack.
 
 Every step that dispatches a workflow is **outward-facing** (creates release branches, renames Jira
-versions, publishes packages). Run them only after the confirmation gate in Phase 2.
+versions, publishes packages, uploads to the stores). Run them only after the confirmation gate in
+Phase 2.
 
 ## Constants
 
@@ -17,7 +19,7 @@ versions, publishes packages). Run them only after the confirmation gate in Phas
 |---|---|---|---|---|
 | Card SDK | `tangem-sdk-android` | `prepare_release.yml` | `publish_artifact.yml` | `tangemCardSdk` |
 | Blockchain SDK | `blockchain-sdk-kotlin` | `prepare_release.yml` | `publish_artifact.yml` | `tangemBlockchainSdk` |
-| App | `tangem-app-android` | `prepare_release.yml` | — | — |
+| App | `tangem-app-android` | `prepare_release.yml` | `publish_stores.yml` (store build) | — |
 
 - Prepare workflows are dispatched on `develop` with input `version_name=X.Y`. They create
   `releases/X.Y` from develop's head. The SDK prepare accepts **only `X.Y`** — hotfixes (`X.Y.Z`) are
@@ -28,7 +30,8 @@ versions, publishes packages). Run them only after the confirmation gate in Phas
 - `tangemHotSdk`, `tangemVico`, `tangemUsedeskSdk` are **not** touched.
 - Scripts: `.claude/skills/prepare-release/scripts/` (`SCRIPTS` below). Run them from the repo root:
   `preflight.sh`, `prepare_status.sh`, `publish_status.sh`, `dispatch.sh`, `set_toggles.py`,
-  `pin_release.sh`.
+  `pin_release.sh`, `stores_status.sh`, `wait_pr_merge.sh`.
+- Release Slack channel: `#X-Y-upcoming-release-channel` (dot → dash, e.g. `#6-10-upcoming-release-channel`).
 - **Bash calls share no shell variables.** Carry run ids, versions and paths between calls as literal
   values in the next command — never `$RUN_ID` set in an earlier call.
 - Every skip/resume decision comes from the real state the status scripts report (active runs, job
@@ -78,9 +81,12 @@ Show one plan and ask with `AskUserQuestion` (Proceed / Cancel):
 - version `X.Y`;
 - per repo: the `prepare_status.sh` / `publish_status.sh` state and what will happen;
 - toggles and their planned changes (output of `--check`);
-- the final PR: `tech/X.Y_enable_toggles_sdk` → `releases/X.Y` in the app repo.
+- the final PR: `tech/X.Y_enable_toggles_sdk` → `releases/X.Y` in the app repo;
+- after it is merged: `publish_stores.yml` on `releases/X.Y` (default inputs) and a Slack draft in
+  `#X-Y-upcoming-release-channel`.
 
-Nothing below runs without "Proceed".
+Nothing below runs without "Proceed". That one "Proceed" covers the store build in Phase 8 — it is
+not asked again after the merge.
 
 ## Phase 3 — Prepare both SDKs (in parallel)
 
@@ -163,19 +169,93 @@ What it does:
 
 The last stdout line is the PR URL. Show the diff summary it printed.
 
-## Phase 7 — Report
+## Phase 7 — Wait for the PR to be merged
+
+`bash SCRIPTS/stores_status.sh X.Y` reports the PR and the store build after it:
+
+| State | Action |
+|---|---|
+| `pr-open <url>` | wait for the merge (below) |
+| `pr-closed <url>` | closed without merging → stop and report; don't build |
+| `absent` | merged, no store build since → Phase 8 |
+| `stale <id>` | merged, but a build started **before** the merge is still active — it lacks the merged changes, and `dispatch.sh` would reuse it. Wait for it in the background (`gh run watch <id> -R tangem-developments/tangem-app-android > /dev/null`), then check the status again |
+| `running <id>` / `done <id>` | a build after the merge already exists → reuse it in Phase 8, don't dispatch |
+| `failed <id>` | stop, show `gh run view <id> -R tangem-developments/tangem-app-android --log-failed \| tail -40` |
+| `pr-absent` | Phase 6 didn't open the PR → stop |
+
+The merge waits for a human review and can take hours. Tell the user the PR is waiting for review and
+that the build starts on merge, then wait with **one background Bash call**
+(`run_in_background: true`):
+
+```bash
+bash SCRIPTS/wait_pr_merge.sh X.Y 60
+```
+
+It exits 0 with the post-merge `stores_status.sh` line, or 1 with `pr-closed …` / `pr-absent`. Act on
+that line as in the table.
+
+## Phase 8 — Store build and Slack post
+
+`absent` → `bash SCRIPTS/dispatch.sh tangem-developments/tangem-app-android publish_stores.yml releases/X.Y`
+(no inputs: Huawei off, default DexProtector) → prints the run id. `running <id>` / `done <id>` → use
+that id. The run URL is `https://github.com/tangem-developments/tangem-app-android/actions/runs/<id>`.
+
+Don't wait for the build to finish before posting: the post announces that it started.
+
+Slack goes through archestra (`mcp__archestra__archestra__run_tool`):
+1. `slack__slack_search_channels` with `query: "X-Y-upcoming-release-channel"` → the channel id. No
+   exact match → ask the user for the channel; don't post anywhere else.
+2. The release channels are Slack Connect, and the Slack MCP refuses to post there
+   (`mcp_externally_shared_channel_restricted`), so create a **draft** with
+   `slack__slack_send_message_draft` (`channel_id`, `message`). `attached_draft_exists` → tell the
+   user a draft is already in that channel; don't overwrite it.
+3. Build the toggle list from the **resolved** versions on the merged branch, not from the raw
+   arguments — `NAME=undefined` or `NAME=<later version>` must not be announced as enabled:
+
+   ```bash
+   git fetch origin releases/X.Y
+   python3 SCRIPTS/set_toggles.py --check --ref origin/releases/X.Y X.Y <toggles...>
+   ```
+
+   The resolved version of each toggle is the last version on its line (`already V`,
+   `already enabled since V`, `OLD -> V`). Enabled in the release = a version ≤ `X.Y`; everything
+   else (`undefined`, a later version) goes to the second list with its version.
+4. Message (Russian, `<!channel>` is the `@channel` mention), toggles in the order given:
+
+   ```
+   <!channel> Android X.Y: ветка `releases/X.Y` готова, запущена сборка в сторы: <run URL>
+
+   В релизе включены тогглы:
+   • `TOGGLE_A`
+   • `TOGGLE_B`
+
+   Не включены в этом релизе:
+   • `TOGGLE_C` (undefined)
+   • `TOGGLE_D` (с 6.11)
+   ```
+
+   Drop the second block when it is empty. No toggles in the arguments → replace both blocks with
+   `Тогглы в этом релизе не менялись.`
+
+Show the user the draft text and the channel link, and say it has to be sent from Slack (Drafts & Sent);
+ask them to check that `@channel` rendered as a mention.
+
+## Phase 9 — Report
 
 A short summary:
 - release branches: links to `releases/X.Y` in the three repos, with the final `prepare_status.sh` state
   of each (`done` only);
 - artifacts: `tangemCardSdk = releases-X.Y-N`, `tangemBlockchainSdk = releases-X.Y-M`;
 - toggles set (name → version);
-- the PR link.
+- the PR link and its merge;
+- the store build run link;
+- the Slack draft (channel link).
 
 ## Rules
 
 - Never dispatch a workflow before the Phase 2 confirmation; never push to `releases/X.Y` directly —
-  always the PR.
+  always the PR. The store build starts only after the PR is merged — never on an open PR.
 - A failed or blocked step stops the skill; rerunning it with the same arguments resumes from the
   state the status scripts report (active runs are awaited, not duplicated).
-- Never poll with `sleep` loops in the foreground — wait with `gh run watch` in a background Bash call.
+- Never poll with `sleep` loops in the foreground — wait with `gh run watch` (runs) or
+  `wait_pr_merge.sh` (the PR) in a background Bash call.
