@@ -371,6 +371,6 @@ internal class DefaultJointOperationHistoryRepositoryTest {
         const val CHAIN_ID = 8453L
         const val CREATED_AT = "2026-09-08T09:20:37.000Z"
         const val FINISHED_AT = "2026-09-08T09:24:02.000Z"
-        const val WALLET_NOT_LINKED_BODY = """{"errorCode":"WALLET_NOT_AUTHORIZED","walletId":"wallet"}"""
+        const val WALLET_NOT_LINKED_BODY = """{"code":"WALLET_NOT_AUTHORIZED","walletId":"wallet"}"""
     }
 }

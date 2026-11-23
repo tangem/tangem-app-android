@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUMFactory
 import com.tangem.features.tangempay.withdraw.bank.success.ui.TangemPayBankWithdrawSuccessScreen
@@ -31,6 +32,7 @@ internal class TangemPayBankWithdrawSuccessComponent(
         val state = remember(draft) {
             TangemPayBankWithdrawSuccessUMFactory.create(
                 draft = draft,
+                sourceAccount = params.sourceAccount,
                 shownAt = shownAt,
                 onCloseClick = params.onDoneClick,
             )
@@ -40,6 +42,7 @@ internal class TangemPayBankWithdrawSuccessComponent(
 
     data class Params(
         val draft: StateFlow<BankWithdrawDraft>,
+        val sourceAccount: BankWithdrawSourceAccount,
         val onDoneClick: () -> Unit,
     )
 

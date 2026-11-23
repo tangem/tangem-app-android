@@ -145,18 +145,6 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
         coVerify(exactly = 0) { isMoneyAccountPathOccupiedUseCase(any()) }
     }
 
-    @Test
-    fun `GIVEN customer summary is null WHEN invoke THEN returns error`() = runTest {
-        // Arrange
-        coEvery { getCustomerSummaryUseCase(userWalletId) } returns null.right()
-
-        // Act
-        val result = useCase(userWalletId)
-
-        // Assert
-        assertThat(result).isEqualTo(TangemPayApiError.UnknownWithoutCode.left())
-    }
-
     private fun summary(
         moneyStatus: MoneyAccount.Activation.Status = MoneyAccount.Activation.Status.NOT_STARTED,
         paymentStatus: PaymentAccount.Activation.Status = PaymentAccount.Activation.Status.NOT_STARTED,

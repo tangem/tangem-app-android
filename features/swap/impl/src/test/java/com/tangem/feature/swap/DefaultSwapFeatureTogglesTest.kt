@@ -14,21 +14,6 @@ internal class DefaultSwapFeatureTogglesTest {
     private val featureTogglesManager: FeatureTogglesManager = mockk()
     private val toggles = DefaultSwapFeatureToggles(featureTogglesManager)
 
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN DEX toggle WHEN read isTronGaslessDexSwapEnabled THEN reflects toggle`(isDexEnabled: Boolean) {
-        // Arrange
-        every {
-            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1850_TRON_GASLESS_DEX_SWAP_ENABLED)
-        } returns isDexEnabled
-
-        // Act
-        val actual = toggles.isTronGaslessDexSwapEnabled
-
-        // Assert
-        assertThat(actual).isEqualTo(isDexEnabled)
-    }
-
     @Test
     fun `GIVEN Solana gasless toggle enabled WHEN read isSolanaGaslessEnabled THEN true`() {
         // Arrange
@@ -72,5 +57,22 @@ internal class DefaultSwapFeatureTogglesTest {
 
         // Assert
         assertThat(actual).isEqualTo(isRentEnabled)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN Solana gasless min amount toggle WHEN read isSolanaGaslessMinSwapAmountEnabled THEN reflects toggle`(
+        isEnabled: Boolean,
+    ) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1984_SOLANA_GASLESS_MIN_SWAP_AMOUNT_ENABLED)
+        } returns isEnabled
+
+        // Act
+        val actual = toggles.isSolanaGaslessMinSwapAmountEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isEnabled)
     }
 }

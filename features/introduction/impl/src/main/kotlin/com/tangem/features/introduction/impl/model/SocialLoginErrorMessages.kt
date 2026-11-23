@@ -7,62 +7,34 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import javax.inject.Inject
 import com.tangem.core.res.R as CoreResR
 
-internal class SocialLoginErrorMessages @Inject constructor(
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
-) {
+internal class SocialLoginErrorMessages @Inject constructor() {
 
-    private val isMultipleHotWalletsEnabled: Boolean get() = hotWalletFeatureToggles.isMultipleHotWalletsEnabled
-
-    val backupNotSavedTitle: TextReference?
+    val backupNotSavedTitle: TextReference
         get() = resourceReference(CoreResR.string.social_login_error_backup_not_saved_title)
-            .takeIf { isMultipleHotWalletsEnabled }
 
     val backupNotSavedText: TextReference
-        get() = if (isMultipleHotWalletsEnabled) {
-            resourceReference(CoreResR.string.social_login_error_backup_not_saved_description)
-        } else {
-            resourceReference(CoreResR.string.social_login_error_backup_not_saved)
-        }
+        get() = resourceReference(CoreResR.string.social_login_error_backup_not_saved_description)
 
-    fun walletNotSelected(): UiMessage = if (isMultipleHotWalletsEnabled) {
-        genericErrorDialog()
-    } else {
-        SnackbarMessage(resourceReference(CoreResR.string.common_unknown_error))
-    }
+    fun walletNotSelected(): UiMessage = genericErrorDialog()
 
-    fun walletAlreadySaved(): UiMessage = if (isMultipleHotWalletsEnabled) {
-        Dialogs.walletAlreadyAddedDialog()
-    } else {
-        DialogMessage(message = resourceReference(CoreResR.string.user_wallet_list_error_wallet_already_saved))
-    }
+    fun walletAlreadySaved(): UiMessage = Dialogs.walletAlreadyAddedDialog()
 
-    fun failure(error: SocialLoginError, provider: SocialLoginProvider): UiMessage {
-        if (!isMultipleHotWalletsEnabled) return SnackbarMessage(error.toSnackbarText())
-        return when (error) {
-            SocialLoginError.NetworkError -> gotItDialog(
-                title = resourceReference(CoreResR.string.social_login_error_network_title),
-                message = resourceReference(CoreResR.string.social_login_error_network_description),
-            )
-            SocialLoginError.NoProviderAccount -> gotItDialog(
-                title = providerReference(CoreResR.string.social_login_error_no_account_title, provider),
-                message = providerReference(CoreResR.string.social_login_error_no_account, provider),
-            )
-            else -> genericErrorDialog()
-        }
-    }
-
-    private fun SocialLoginError.toSnackbarText(): TextReference = when (this) {
-        SocialLoginError.NetworkError -> resourceReference(CoreResR.string.hw_cloud_backup_error_network)
-        is SocialLoginError.BackupWriteFailed -> resourceReference(CoreResR.string.social_login_error_backup_not_saved)
-        else -> resourceReference(CoreResR.string.social_login_error_generic)
+    fun failure(error: SocialLoginError, provider: SocialLoginProvider): UiMessage = when (error) {
+        SocialLoginError.NetworkError -> gotItDialog(
+            title = resourceReference(CoreResR.string.social_login_error_network_title),
+            message = resourceReference(CoreResR.string.social_login_error_network_description),
+        )
+        SocialLoginError.NoProviderAccount -> gotItDialog(
+            title = providerReference(CoreResR.string.social_login_error_no_account_title, provider),
+            message = providerReference(CoreResR.string.social_login_error_no_account, provider),
+        )
+        else -> genericErrorDialog()
     }
 
     private fun genericErrorDialog() = gotItDialog(

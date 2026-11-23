@@ -1582,7 +1582,12 @@ internal class SwapInteractorImpl @Inject constructor(
             payInAddress = swapData.transaction.txTo,
         )
 
-        val sponsorship = solanaGaslessSwapResolver.resolveSponsorship(fromSwapCurrencyStatus, provider, swapData)
+        val sponsorship = solanaGaslessSwapResolver.resolveSponsorship(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            provider = provider,
+            swapData = swapData,
+            fromAmount = amountDecimal,
+        )
         if (sponsorship == null) {
             TangemLogger.i("Solana sponsored swap is not sent: no sponsor at send")
             return SwapTransactionState.Error.SolanaGaslessError(SolanaGaslessError.ServiceUnavailable(code = null))
@@ -2333,6 +2338,7 @@ internal class SwapInteractorImpl @Inject constructor(
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                 provider = state.swapProvider,
                 swapData = state.swapDataModel,
+                fromAmount = amount.value,
             )
         } else {
             null
@@ -2380,8 +2386,12 @@ internal class SwapInteractorImpl @Inject constructor(
         lastReducedBalanceBy: BigDecimal,
     ): SponsoredFeeAvailability {
         val fromSwapCurrencyStatus = state.fromTokenInfo.swapCurrencyStatus
-        solanaGaslessSwapResolver.resolveSponsorship(fromSwapCurrencyStatus, state.swapProvider, state.swapDataModel)
-            ?: return SponsoredFeeAvailability.Unavailable
+        solanaGaslessSwapResolver.resolveSponsorship(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            provider = state.swapProvider,
+            swapData = state.swapDataModel,
+            fromAmount = state.fromTokenInfo.tokenAmount.value,
+        ) ?: return SponsoredFeeAvailability.Unavailable
         val userPaidStatus = computeBalanceStatus(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             amount = state.fromTokenInfo.tokenAmount,
@@ -2969,7 +2979,6 @@ internal class SwapInteractorImpl @Inject constructor(
 
     /** A Tron approval of a token the gasless service relays is paid in that token, so TRX need not cover it. */
     private suspend fun isTronGaslessApprovalAvailable(fromSwapCurrencyStatus: SwapCurrencyStatus): Boolean {
-        if (!swapFeatureToggles.isTronGaslessDexSwapEnabled) return false
         val token = fromSwapCurrencyStatus.currency as? CryptoCurrency.Token ?: return false
         return isTron(token.network.rawId) &&
             isTronGaslessSupportedUseCase(token.network, token)

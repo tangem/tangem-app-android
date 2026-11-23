@@ -24,7 +24,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.MnemonicRepository
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImportError
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImporter
@@ -71,7 +70,6 @@ internal class RestoreCloudBackupModelTest {
     private val userWalletsListRepository: UserWalletsListRepository = mockk {
         every { this@mockk.userWallets } returns this@RestoreCloudBackupModelTest.userWallets
     }
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
 
     private val walletId = UserWalletId("011")
     private val mnemonic: Mnemonic = mockk()
@@ -94,7 +92,6 @@ internal class RestoreCloudBackupModelTest {
     @BeforeEach
     fun setUp() {
         userWallets.value = emptyList()
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         every { paramsContainer.require<RestoreCloudBackupComponent.Params>() } returns
             RestoreCloudBackupComponent.Params(callbacks)
     }
@@ -253,33 +250,6 @@ internal class RestoreCloudBackupModelTest {
         }
         model.onDestroy()
     }
-
-    @Test
-    fun `GIVEN multiple hot wallets disabled WHEN restored THEN no account is passed to the read and the state`() =
-        runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { restoreCloudBackupUseCase(backupInfo.fileId, any(), any()) } returns
-                restoredBackup(mnemonic = "word1 word2").right()
-            every { mnemonicRepository.generateMnemonic(any<String>()) } returns mnemonic
-            coEvery {
-                hotWalletImporter.import(any(), mnemonic, null, "My Wallet", isSeedPhraseBackedUp = false)
-            } returns walletId.right()
-            val model = createModel(this, holderOf(backupInfo, accountEmail = OTHER_ACCOUNT_EMAIL))
-            advanceUntilIdle()
-
-            // Act
-            (model.uiState.value as RestoreCloudBackupUM.EnterPassword).onPasswordChange(PASSWORD)
-            (model.uiState.value as RestoreCloudBackupUM.EnterPassword).onRestoreClick()
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 1) {
-                restoreCloudBackupUseCase(fileId = backupInfo.fileId, password = any(), accountName = null)
-            }
-            coVerify(exactly = 1) { setCloudBackupStateUseCase("011", isBackedUp = true, accountName = null) }
-            model.onDestroy()
-        }
 
     @Test
     fun `GIVEN cloud restore WHEN wallet imported THEN seed phrase is not marked as backed up`() = runTest {
@@ -443,34 +413,6 @@ internal class RestoreCloudBackupModelTest {
             verify(exactly = 0) { callbacks.onWalletImported(any()) }
             verify(exactly = 0) { analyticsEventHandler.send(ofType<NoticeMobileWalletLimit>()) }
             coVerify(exactly = 0) { setCloudBackupStateUseCase(any(), any()) }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN toggle off AND wallet already added WHEN restore clicked THEN the untitled dialog shows as before`() =
-        runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            coEvery { restoreCloudBackupUseCase(backupInfo.fileId, any(), any()) } returns
-                restoredBackup(mnemonic = "word1 word2").right()
-            every { mnemonicRepository.generateMnemonic(any<String>()) } returns mnemonic
-            coEvery {
-                hotWalletImporter.import(any(), mnemonic, null, "My Wallet", isSeedPhraseBackedUp = false)
-            } returns HotWalletImportError.AlreadySaved.left()
-
-            val model = createModel(this, holderOf(backupInfo))
-            advanceUntilIdle()
-
-            // Act
-            (model.uiState.value as RestoreCloudBackupUM.EnterPassword).onPasswordChange(PASSWORD)
-            (model.uiState.value as RestoreCloudBackupUM.EnterPassword).onRestoreClick()
-            advanceUntilIdle()
-
-            // Assert
-            val dialog = slot<DialogMessage>()
-            verify(exactly = 1) { uiMessageSender.send(capture(dialog)) }
-            assertThat(dialog.captured.title).isNull()
-            assertThat(dialog.captured.firstAction.title).isEqualTo(resourceReference(R.string.common_ok))
             model.onDestroy()
         }
 
@@ -707,38 +649,6 @@ internal class RestoreCloudBackupModelTest {
             assertThat(model.uiState.value).isInstanceOf(RestoreCloudBackupUM.EnterPassword::class.java)
             model.onDestroy()
         }
-
-        @Test
-        fun `GIVEN toggle off AND the only backup is in the app WHEN model created THEN password step opens`() =
-            runTest {
-                // Arrange
-                every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-                userWallets.value = listOf(walletInApp(id = "011"))
-
-                // Act
-                val model = createModel(this, holderOf(backupInfo))
-                advanceUntilIdle()
-
-                // Assert
-                assertThat(model.uiState.value).isInstanceOf(RestoreCloudBackupUM.EnterPassword::class.java)
-                model.onDestroy()
-            }
-
-        @Test
-        fun `GIVEN toggle off AND backups are in the app WHEN model created THEN no row is marked`() = runTest {
-            // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-            userWallets.value = listOf(walletInApp(id = "011"), walletInApp(id = "012"))
-
-            // Act
-            val model = createModel(this, holderOf(backupInfo, secondBackupInfo))
-            advanceUntilIdle()
-
-            // Assert
-            val list = model.uiState.value as RestoreCloudBackupUM.BackupList
-            assertThat(list.items.map { it.isAlreadyAdded }).containsExactly(false, false)
-            model.onDestroy()
-        }
     }
 
     @Nested
@@ -832,7 +742,6 @@ internal class RestoreCloudBackupModelTest {
             cloudRestoreResultHolder = holder,
             restoreCloudBackupUseCase = restoreCloudBackupUseCase,
             setCloudBackupStateUseCase = setCloudBackupStateUseCase,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
             mnemonicRepository = mnemonicRepository,
             hotWalletImporter = hotWalletImporter,
             uiMessageSender = uiMessageSender,
