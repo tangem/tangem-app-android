@@ -122,6 +122,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         every { cardDetailsRepository.cardFrozenState(any()) } returns emptyFlow()
         every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
         every { tangemPayFeatureToggles.isCardActionsEnabled } returns false
+        every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns false
         every { uiMessageSender.send(capture(sentMessages)) } just Runs
         coEvery { cardDetailsRepository.isAddToWalletDone(any()) } returns true.right()
         every {
@@ -626,6 +627,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         ) = runTest {
             // Arrange
             every { loadedStatus.cards } returns model.cards
+            every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns model.isCloseOnlyCardEnabled
             val pageModel = createModel().destroyAfterTest()
 
             // Act
@@ -644,6 +646,11 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
             CardActionsLayoutModel(
                 cards = listOf(firstCard),
                 expected = cardActionsLayout(actionsMenu(FREEZE_ITEM, REPLACE_ITEM, DIVIDER, LAST_CARD_CLOSE_ITEM)),
+            ),
+            CardActionsLayoutModel(
+                cards = listOf(firstCard),
+                isCloseOnlyCardEnabled = true,
+                expected = cardActionsLayout(actionsMenu(FREEZE_ITEM, REPLACE_ITEM, DIVIDER, CLOSE_ITEM)),
             ),
             CardActionsLayoutModel(
                 cards = listOf(firstCard.copy(frozenState = TangemPayCardFrozenState.Frozen), secondCard),
@@ -703,6 +710,70 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         }
 
         @Test
+        fun `GIVEN closing only card enabled and last active card WHEN actions opened THEN close unavailable not reported`() =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns true
+                every { loadedStatus.cards } returns listOf(firstCard)
+                val pageModel = createModel().destroyAfterTest()
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Act
+                pageModel.actionsSetting().onClick()
+
+                // Assert
+                verify(exactly = 0) { analytics.send(ofType<TangemPayAnalyticsEvents.CloseCardUnavailableShown>()) }
+            }
+
+        @ParameterizedTest
+        @MethodSource("provideOnlyCardConfirmModels")
+        fun `GIVEN closing only card enabled WHEN close item clicked THEN confirmation knows whether the card is the only one`(
+            model: OnlyCardConfirmModel,
+        ) = runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns true
+            every { loadedStatus.cards } returns model.cards
+            val pageModel = createModel().destroyAfterTest()
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+            val openedSheets = pageModel.bottomSheetNavigation.trackSlot()
+
+            // Act
+            pageModel.actionsMenuItem(R.string.tangempay_card_close).onClick()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                TangemPayCardNavigation.CloseCardConfirm(
+                    userWalletId = userWalletId,
+                    card = model.cards.first(),
+                    customerId = CUSTOMER_ID,
+                    cardName = null,
+                    canFreeze = model.expectedCanFreeze,
+                    isOnlyCard = model.expectedIsOnlyCard,
+                ),
+            )
+        }
+
+        private fun provideOnlyCardConfirmModels() = listOf(
+            OnlyCardConfirmModel(
+                cards = listOf(firstCard, secondCard),
+                expectedCanFreeze = true,
+                expectedIsOnlyCard = false,
+            ),
+            OnlyCardConfirmModel(
+                cards = listOf(firstCard),
+                expectedCanFreeze = true,
+                expectedIsOnlyCard = true,
+            ),
+            OnlyCardConfirmModel(
+                cards = listOf(firstCard.copy(frozenState = TangemPayCardFrozenState.Frozen)),
+                expectedCanFreeze = false,
+                expectedIsOnlyCard = true,
+            ),
+        )
+
+        @Test
         fun `GIVEN named card WHEN close item clicked THEN close confirmation opens for the selected card`() = runTest {
             // Arrange
             val namedCard = firstCard.copy(displayName = CardDisplayName("Travel").getOrNull())
@@ -730,6 +801,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
                     customerId = CUSTOMER_ID,
                     cardName = "Travel",
                     canFreeze = true,
+                    isOnlyCard = false,
                 ),
             )
         }
@@ -1050,7 +1122,17 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
     internal data class ButtonState(val isLoading: Boolean)
 
-    internal data class CardActionsLayoutModel(val cards: List<TangemPayCard>, val expected: CardActionsLayout)
+    internal data class CardActionsLayoutModel(
+        val cards: List<TangemPayCard>,
+        val expected: CardActionsLayout,
+        val isCloseOnlyCardEnabled: Boolean = false,
+    )
+
+    internal data class OnlyCardConfirmModel(
+        val cards: List<TangemPayCard>,
+        val expectedCanFreeze: Boolean,
+        val expectedIsOnlyCard: Boolean,
+    )
 
     internal data class CardActionsLayout(
         val settings: List<SettingState>,
@@ -1073,6 +1155,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         statusFlow.resetReplayCache()
         cashbackSummaryFlow.resetReplayCache()
         every { tangemPayFeatureToggles.isCardActionsEnabled } returns true
+        every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns false
         every { loadedStatus.cards } returns listOf(firstCard, secondCard)
         every { loadedStatus.customerId } returns CUSTOMER_ID
         every { loadedStatus.tariffPlan } returns null
