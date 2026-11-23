@@ -38,7 +38,7 @@ internal class CreateAndSendEvmGaslessFeeTokenTest {
         singleAccountListSupplier = singleAccountListSupplier,
         nonPortfolioCurrenciesProvider = nonPortfolioCurrenciesProvider,
         gaslessTransactionRepository = mockk(),
-        gaslessSignerProvider = mockk(),
+        signerProvider = mockk(),
     )
 
     private val userWalletId = UserWalletId(stringValue = "0123456789")
