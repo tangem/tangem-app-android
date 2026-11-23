@@ -1,6 +1,7 @@
 package com.tangem.features.tokenreceive.component
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -64,6 +65,7 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
 
     @Composable
     override fun BottomSheet() {
+        DisposableEffect(Unit) { onDispose(model::onBottomSheetLeftComposition) }
         val content by contentStack.subscribeAsState()
         val receiveHelper by receiveHelperSlot.subscribeAsState()
         if (isModalPresentation) {
