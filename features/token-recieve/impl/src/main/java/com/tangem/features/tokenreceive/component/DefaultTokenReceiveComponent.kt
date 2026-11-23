@@ -48,13 +48,18 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
 
     private val receiveHelperSlot = childSlot(
         source = model.receiveHelperNavigation,
-        serializer = Unit.serializer(),
+        serializer = String.serializer(),
         key = "TokenReceiveHelperSlot",
         handleBackButton = false,
-    ) { _, componentContext ->
+    ) { address, componentContext ->
         ReceiveHelperComponent(
             appComponentContext = childByContext(componentContext),
-            params = ReceiveHelperComponent.Params(onDismiss = { model.receiveHelperNavigation.dismiss() }),
+            params = ReceiveHelperComponent.Params(
+                config = model.params.config,
+                tokenName = model.getTokenName(),
+                address = address,
+                onDismiss = { model.receiveHelperNavigation.dismiss() },
+            ),
         )
     }
 
