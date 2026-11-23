@@ -5,13 +5,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * A collectible sitting in a machine's prize pool, as served by GET /api/v1/machine/{externalId}/nfts.
+ * A collectible card from the gacha API: a prize pool entry or any NFT's metadata (the latter without [rarity]).
  *
  * @property insuredValue appraised value **in cents** — 240 means $2.40.
  * @property gradingCompany grader that slabbed the card (e.g. `PSA`); absent for an ungraded collectible.
  */
 @Serializable
-data class MachineNftDTO(
+data class CollectiblesNftDTO(
     @SerialName("nftAddress")
     val nftAddress: String,
     @SerialName("gradingCompany")

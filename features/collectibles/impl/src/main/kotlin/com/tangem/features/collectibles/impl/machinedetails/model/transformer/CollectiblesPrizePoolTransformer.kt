@@ -3,7 +3,7 @@ package com.tangem.features.collectibles.impl.machinedetails.model.transformer
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesPrizeConverter
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.pagination.PaginationStatus
@@ -57,7 +57,7 @@ internal class CollectiblesPrizePoolTransformer(
         // twice; the copies would collide as lazy-list keys and crash the list.
         val nfts = batchListState.data
             .flatMap { batch -> batch.data }
-            .distinctBy(CollectibleGachaMachineNft::nftAddress)
+            .distinctBy(CollectibleNft::nftAddress)
 
         // An empty pool is not a state the backend is expected to serve, so it is reported as a failure
         if (nfts.isEmpty()) {
