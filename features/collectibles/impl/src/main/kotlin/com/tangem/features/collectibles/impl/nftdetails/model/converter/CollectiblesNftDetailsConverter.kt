@@ -65,12 +65,6 @@ internal object CollectiblesNftDetailsConverter {
     }
 
     private fun convertDetails(nft: CollectibleNft, price: String) = listOfNotNull(
-        nft.rarity?.let { rarity ->
-            DetailRowUM(
-                label = resourceReference(R.string.collectibles_card_details_rarity),
-                value = resourceReference(rarity.labelRes()),
-            )
-        },
         nft.grade?.company?.let { company ->
             DetailRowUM(
                 label = resourceReference(R.string.collectibles_card_details_grading_company),
@@ -87,6 +81,12 @@ internal object CollectiblesNftDetailsConverter {
             DetailRowUM(
                 label = resourceReference(R.string.collectibles_card_details_grading_id),
                 value = stringReference("$NUMBER_SIGN$id"),
+            )
+        },
+        nft.rarity?.let { rarity ->
+            DetailRowUM(
+                label = resourceReference(R.string.collectibles_card_details_rarity),
+                value = resourceReference(rarity.labelRes()),
             )
         },
         nft.insuredValue?.let {
