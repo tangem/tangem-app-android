@@ -19,6 +19,7 @@ import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.features.collectibles.impl.common.ui.COLLECTIBLES_NFT_TILE_ASPECT_RATIO
 import com.tangem.features.collectibles.impl.inventory.ui.preview.CollectiblesInventoryPreviewData
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
 
@@ -54,7 +55,7 @@ private fun CardSkeleton(modifier: Modifier = Modifier) {
         TangemShimmer(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(ratio = INVENTORY_CARD_ASPECT_RATIO),
+                .aspectRatio(ratio = COLLECTIBLES_NFT_TILE_ASPECT_RATIO),
             radius = 20.dp,
         )
         SpacerH(8.dp)
