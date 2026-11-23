@@ -8,6 +8,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.component.ChooseExchangeComponent
 import com.tangem.features.tokenreceive.helper.component.ReceiveHelperComponent
+import com.tangem.features.tokenreceive.helper.component.ReceiveHelperInstructionComponent
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import javax.inject.Inject
@@ -16,7 +17,7 @@ import javax.inject.Inject
 internal class ReceiveHelperModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model(), ChooseExchangeComponent.ModelCallback {
+) : Model(), ChooseExchangeComponent.ModelCallback, ReceiveHelperInstructionComponent.ModelCallback {
 
     val params = paramsContainer.require<ReceiveHelperComponent.Params>()
 
@@ -25,6 +26,8 @@ internal class ReceiveHelperModel @Inject constructor(
     override fun onExchangeClick(exchange: ReceiveHelperExchange) {
         stackNavigation.pushNew(ReceiveHelperRoute.Instruction(exchange))
     }
+
+    override fun onNeedHelpClick() = params.callback.onNeedHelpClick()
 
     fun dismiss() = params.callback.onReceiveHelperDismiss()
 }
