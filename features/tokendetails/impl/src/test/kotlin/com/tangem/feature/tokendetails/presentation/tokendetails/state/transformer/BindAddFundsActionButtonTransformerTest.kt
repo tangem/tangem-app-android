@@ -4,8 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.AddFundsUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenBalanceTypeUM
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.Test
 class BindAddFundsActionButtonTransformerTest {
 
     private val onClick: () -> Unit = mockk(relaxed = true)
-    private val onLongClick: () -> Unit = mockk(relaxed = true)
     private val previousAddFundsClick: () -> Unit = mockk(relaxed = true)
     private val swapClick: () -> Unit = mockk(relaxed = true)
     private val transferClick: () -> Unit = mockk(relaxed = true)
@@ -31,7 +29,7 @@ class BindAddFundsActionButtonTransformerTest {
     @Test
     fun `GIVEN buttons WHEN transform THEN onClick of add-funds button is replaced`() {
         // GIVEN
-        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick, onLongClick = onLongClick)
+        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick)
 
         // WHEN
         val result = transformer.transform(stateWithButtons())
@@ -43,23 +41,9 @@ class BindAddFundsActionButtonTransformerTest {
     }
 
     @Test
-    fun `GIVEN buttons WHEN long-click invoked on Add funds THEN onLongClick fires`() {
-        // GIVEN
-        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick, onLongClick = onLongClick)
-
-        // WHEN
-        val result = transformer.transform(stateWithButtons())
-        result.balanceBlockUM.addFundsButton.onLongClick!!()
-
-        // THEN
-        verify(exactly = 1) { onLongClick.invoke() }
-        verify(exactly = 0) { onClick.invoke() }
-    }
-
-    @Test
     fun `GIVEN buttons WHEN transform THEN Swap and Transfer onClick are untouched`() {
         // GIVEN
-        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick, onLongClick = onLongClick)
+        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick)
 
         // WHEN
         val result = transformer.transform(stateWithButtons())
@@ -75,7 +59,7 @@ class BindAddFundsActionButtonTransformerTest {
     @Test
     fun `GIVEN add-funds button WHEN transform THEN other fields of the button are preserved`() {
         // GIVEN
-        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick, onLongClick = onLongClick)
+        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick)
         val state = stateWithButtons()
 
         // WHEN
@@ -85,15 +69,15 @@ class BindAddFundsActionButtonTransformerTest {
         val original = state.balanceBlockUM.addFundsButton
         val updated = result.balanceBlockUM.addFundsButton
         assertThat(updated.text).isEqualTo(original.text)
-        assertThat(updated.tangemIconUM).isEqualTo(original.tangemIconUM)
-        assertThat(updated.type).isEqualTo(original.type)
+        assertThat(updated.iconStart).isEqualTo(original.iconStart)
+        assertThat(updated.variant).isEqualTo(original.variant)
         assertThat(updated.isEnabled).isEqualTo(original.isEnabled)
     }
 
     @Test
     fun `GIVEN buttons WHEN transform THEN unrelated state fields are preserved`() {
         // GIVEN
-        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick, onLongClick = onLongClick)
+        val transformer = BindAddFundsActionButtonTransformer(onClick = onClick)
         val state = stateWithButtons()
 
         // WHEN
@@ -132,7 +116,6 @@ class BindAddFundsActionButtonTransformerTest {
 
     private fun button(text: String, onClick: () -> Unit) = TangemButtonUM(
         text = stringReference(text),
-        type = TangemButtonType.Secondary,
         onClick = onClick,
     )
 }
