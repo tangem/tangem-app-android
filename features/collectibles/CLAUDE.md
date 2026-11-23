@@ -441,13 +441,13 @@ the catalogue paints without a round trip. The prize pool is deliberately *not* 
 live inventory that shrinks as packs are opened. Do not reach for `CacheRegistry` here — its time-based expiry
 is globally disabled, so `skipCache = false` would degenerate to fetch-once-per-process.
 
-**The prize pool pages by page number, the catalogue by cursor.** `CollectibleGachaMachineNftsBatchFetcher`
-advances from the page it *requested*, not the one the backend echoes, so a backend that repeats a page number
-cannot pin the pagination.
+**The prize pool and the catalogue both page by a body-level cursor.** `CollectibleGachaMachineNftsBatchFetcher`
+mirrors `CollectibleGachaMachinesBatchFetcher`: the response's `nextCursor` feeds the next request, and a page
+without one ends the pagination.
 
 **Card names follow one rule everywhere.** `CollectibleCardNameFormatter` (`impl/common/formatter`) builds
 `{year} #{serial} {card name}` and `{grading company} {grade} • {insured value}` for the reward card, the
-auto-buyback sheet and the card details.
+auto-buyback sheet, the prize pool and the card details.
 
 **The rarity ladder is `common`/`uncommon`/`rare`/`epic`, one vocabulary from the wire to the pixel.**
 `CollectibleRarity` (`domain/collectibles/models`) names it; `MachineDTO`'s nested odds/stock/tierRanges
