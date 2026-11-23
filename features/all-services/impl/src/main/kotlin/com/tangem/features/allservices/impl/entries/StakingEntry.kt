@@ -37,7 +37,9 @@ internal class StakingEntry(
             subtitle = bestApy?.let { apy ->
                 resourceReference(R.string.all_services_staking_subtitle, wrappedList(apy))
             },
-            onClick = { router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Staking)) },
+            onClick = {
+                router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Staking, isTypeLocked = true))
+            },
             modifier = modifier,
             icon = { AllServicesEntryIcon(imageVector = Icons.ic_stack_24) },
         )

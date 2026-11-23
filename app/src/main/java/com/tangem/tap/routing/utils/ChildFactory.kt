@@ -19,6 +19,7 @@ import com.tangem.features.createwalletstart.CreateWalletStartComponent
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.disclaimer.api.components.DisclaimerComponent
 import com.tangem.features.earn.api.EarnEntryComponent
+import com.tangem.features.feed.earn.EarnTypeComponent
 import com.tangem.features.feed.entry.components.FeedEntryComponent
 import com.tangem.features.feed.entry.components.FeedEntryRoute
 import com.tangem.features.hotwallet.*
@@ -142,6 +143,7 @@ internal class ChildFactory @Inject constructor(
     private val earnEntryComponentFactory: EarnEntryComponent.Factory,
     private val polymarketComponentFactory: PolymarketComponent.Factory,
     private val feedEntryComponentFactory: FeedEntryComponent.Factory,
+    private val earnTypeComponentFactory: EarnTypeComponent.Factory,
     private val addressBookComponentFactory: AddressBookComponent.Factory,
     private val promoPageComponentFactory: PromoPageComponent.Factory,
 ) {
@@ -895,14 +897,23 @@ internal class ChildFactory @Inject constructor(
                 )
             }
             is AppRoute.Earn -> {
-                createComponentChild(
-                    context = context,
-                    params = FeedEntryRoute.Earn(
-                        preselectedEarnType = route.preselectedEarnType,
-                        preselectedNetworkId = route.preselectedNetworkId,
-                    ),
-                    componentFactory = feedEntryComponentFactory,
-                )
+                val lockedType = route.preselectedEarnType?.takeIf { route.isTypeLocked }
+                if (lockedType != null) {
+                    createComponentChild(
+                        context = context,
+                        params = EarnTypeComponent.Params(type = lockedType),
+                        componentFactory = earnTypeComponentFactory,
+                    )
+                } else {
+                    createComponentChild(
+                        context = context,
+                        params = FeedEntryRoute.Earn(
+                            preselectedEarnType = route.preselectedEarnType,
+                            preselectedNetworkId = route.preselectedNetworkId,
+                        ),
+                        componentFactory = feedEntryComponentFactory,
+                    )
+                }
             }
             is AppRoute.AddressBook -> {
                 createComponentChild(
