@@ -1,0 +1,58 @@
+package com.tangem.features.earn.vault.impl.supplier
+
+import com.tangem.domain.earn.vault.models.EarnVaultMarket
+import com.tangem.domain.earn.vault.models.EarnVaultPosition
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.currency.CryptoCurrency
+import java.math.BigDecimal
+
+/** @property source the weakest of the markets' sources */
+internal data class VaultSnapshot(
+    val markets: Map<VaultMarketKey, VaultMarketState>,
+    val source: StatusSource,
+) {
+
+    companion object {
+
+        /** No wallet currency has a market, or vaults are off: there is nothing to wait for */
+        val NoMarkets = VaultSnapshot(markets = emptyMap(), source = StatusSource.ACTUAL)
+
+        /** The market list is being read for the first time */
+        val Loading = VaultSnapshot(markets = emptyMap(), source = StatusSource.CACHE)
+
+        /** The market list could not be read: data is missing because of a failure, not because there is no market */
+        val Failed = VaultSnapshot(markets = emptyMap(), source = StatusSource.ONLY_CACHE)
+    }
+}
+
+/** One wallet currency may be offered by several vaults */
+internal data class VaultMarketKey(val currencyId: CryptoCurrency.ID, val vaultId: String)
+
+/**
+ * @property balance network balance of the currency without contributions
+ * @property source  the weakest of the network and the position sources
+ */
+internal data class VaultMarketState(
+    val currency: CryptoCurrency,
+    val market: EarnVaultMarket,
+    val address: String?,
+    val balance: BigDecimal?,
+    val fiatRate: BigDecimal?,
+    val hasPendingTx: Boolean,
+    val position: VaultPositionState,
+    val source: StatusSource,
+)
+
+internal sealed interface VaultPositionState {
+
+    /** The address or the first answer is not there yet */
+    data object Loading : VaultPositionState
+
+    /** The backend answered that the address holds nothing in the vault */
+    data object None : VaultPositionState
+
+    data class Loaded(val position: EarnVaultPosition) : VaultPositionState
+
+    /** The position could not be read; [last] is the last known one, if any. Never read it as "no position" */
+    data class Unknown(val last: EarnVaultPosition?) : VaultPositionState
+}

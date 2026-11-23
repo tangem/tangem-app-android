@@ -327,6 +327,7 @@ dependencies {
     implementation(projects.features.earn.lending.impl)
     implementation(projects.features.earn.flow.impl)
     implementation(projects.features.earn.staking.impl)
+    implementation(projects.features.earn.vault.impl)
     implementation(projects.features.earn.yield.impl)
     implementation(projects.features.forceUpdate.api)
     implementation(projects.features.forceUpdate.impl)
