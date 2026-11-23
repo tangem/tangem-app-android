@@ -426,6 +426,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     private fun onKeepCardClick() {
         if (isBuybackRunning()) return
 
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
         router.pop()
     }
 
