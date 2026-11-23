@@ -21,7 +21,6 @@ import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawFromUM
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawHeaderFactory
-import com.tangem.features.tangempay.withdraw.bank.model.CustomerNameState
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -133,6 +133,27 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         assertThat(sheet.networkFeeNote).isEqualTo(model.expectedNote)
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN route sheet WHEN create THEN the transfer method title only with MXN`(isMxnEnabled: Boolean) {
+        // Arrange
+        val factory = createFactory(account = moneyAccount, isMxnEnabled = isMxnEnabled)
+
+        // Act
+        val actual = factory.createWith(
+            networkFee = NetworkFeeState.Loaded(BigDecimal.ZERO),
+            sheet = AmountSheet.ROUTES,
+        ) as Content
+
+        // Assert
+        val expectedTitle = if (isMxnEnabled) {
+            R.string.tangempay_withdraw_bank_choose_transfer_method
+        } else {
+            R.string.tangempay_withdraw_bank_select_route
+        }
+        assertThat((actual.sheet as SheetUM.Routes).title).isEqualTo(resourceReference(expectedTitle))
+    }
+
     private fun provideRailFeeModels() = listOf(
         RailFeeModel(
             account = BankWithdrawSourceAccount.Payment(userWalletId),
@@ -178,7 +199,6 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
             selection = state.resolve(draft = draft, options = options, isEditing = false),
             sheet = AmountSheet.ROUTES,
             networkFee = networkFee,
-            customerName = CustomerNameState.Loaded(firstName = "José", lastName = "Hernández"),
             isBalanceHidden = false,
         ) as Content
 
@@ -192,48 +212,35 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
     private fun provideSpeiRouteModels() = listOf(
         SpeiRouteModel(value = "", expectedRouteFee = "$0.53 + 1%"),
         SpeiRouteModel(value = "0", expectedRouteFee = "$0.53 + 1%"),
-        SpeiRouteModel(value = "500", expectedRouteFee = "$5.53"),
+        SpeiRouteModel(value = "500", expectedRouteFee = "$5.59"),
     )
 
     internal data class SpeiRouteModel(val value: String, val expectedRouteFee: String)
 
     @ParameterizedTest
     @MethodSource("providePlaceholderModels")
-    fun `GIVEN fee or name not loaded WHEN create THEN placeholder screen instead of the form`(model: PlaceholderModel) {
+    fun `GIVEN fee not loaded WHEN create THEN placeholder screen instead of the form`(model: PlaceholderModel) {
         // Arrange
         val factory = createFactory(moneyAccount)
 
         // Act
-        val actual = factory.createWith(
-            networkFee = model.networkFee,
-            customerName = model.customerName,
-            rail = BankRail.SPEI,
-        )
+        val actual = factory.createWith(networkFee = model.networkFee, rail = BankRail.SPEI)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
     @ParameterizedTest
-    @EnumSource(value = CustomerNameKind::class)
-    fun `GIVEN a US rail picked WHEN the name is not loaded THEN the form shows`(kind: CustomerNameKind) {
+    @EnumSource(value = BankRail::class, names = ["ACH", "SPEI"])
+    fun `GIVEN rail picked WHEN fee loaded THEN the form shows`(rail: BankRail) {
         // Arrange
         val factory = createFactory(moneyAccount)
 
         // Act
-        val actual = factory.createWith(
-            networkFee = NetworkFeeState.Loaded(BigDecimal("0.03")),
-            customerName = kind.state,
-            rail = BankRail.ACH,
-        )
+        val actual = factory.createWith(networkFee = NetworkFeeState.Loaded(BigDecimal("0.03")), rail = rail)
 
         // Assert
         assertThat(actual).isInstanceOf(Content::class.java)
-    }
-
-    enum class CustomerNameKind(val state: CustomerNameState) {
-        LOADING(CustomerNameState.Loading),
-        UNREACHABLE(CustomerNameState.Unreachable),
     }
 
     private fun providePlaceholderModels() = listOf(
@@ -248,58 +255,32 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         ),
         PlaceholderModel(
             networkFee = NetworkFeeState.Unreachable,
-            expected = unreachable(R.string.tangempay_withdraw_bank_network_fee_unreachable),
-        ),
-        PlaceholderModel(
-            networkFee = NetworkFeeState.Loaded(BigDecimal("0.03")),
-            customerName = CustomerNameState.Loading,
-            expected = Loading(
+            expected = Unreachable(
                 header = header,
-                from = moneyAccountFrom,
-                currencySymbol = "$",
+                onRetryClick = onRetryClick,
                 onBackClick = onBackClick,
             ),
-        ),
-        PlaceholderModel(
-            networkFee = NetworkFeeState.Loaded(BigDecimal("0.03")),
-            customerName = CustomerNameState.Unreachable,
-            expected = unreachable(R.string.tangempay_withdraw_bank_data_unreachable),
-        ),
-        PlaceholderModel(
-            networkFee = NetworkFeeState.Unreachable,
-            customerName = CustomerNameState.Loading,
-            expected = unreachable(R.string.tangempay_withdraw_bank_network_fee_unreachable),
-        ),
-        PlaceholderModel(
-            networkFee = NetworkFeeState.Unreachable,
-            customerName = CustomerNameState.Unreachable,
-            expected = unreachable(R.string.tangempay_withdraw_bank_data_unreachable),
         ),
     )
 
     internal data class PlaceholderModel(
         val networkFee: NetworkFeeState,
         val expected: TangemPayBankWithdrawAmountUM,
-        val customerName: CustomerNameState = CustomerNameState.NotNeeded,
     )
 
-    private fun unreachable(messageRes: Int) = Unreachable(
-        header = header,
-        message = resourceReference(messageRes),
-        onRetryClick = onRetryClick,
-        onBackClick = onBackClick,
-    )
-
-    private fun createFactory(account: BankWithdrawSourceAccount) = TangemPayBankWithdrawAmountUMFactory(
+    private fun createFactory(
+        account: BankWithdrawSourceAccount,
+        isMxnEnabled: Boolean = true,
+    ) = TangemPayBankWithdrawAmountUMFactory(
         step = TangemPayBankWithdrawInnerRoute.Amount,
         sourceAccount = account,
         callbacks = callbacks,
+        isMxnEnabled = isMxnEnabled,
     )
 
     private fun TangemPayBankWithdrawAmountUMFactory.createWith(
         networkFee: NetworkFeeState,
         sheet: AmountSheet? = null,
-        customerName: CustomerNameState = CustomerNameState.NotNeeded,
         rail: BankRail? = null,
     ) = create(
         draft = draft,
@@ -314,7 +295,6 @@ internal class TangemPayBankWithdrawAmountUMFactoryTest {
         ),
         sheet = sheet,
         networkFee = networkFee,
-        customerName = customerName,
         isBalanceHidden = false,
     )
 

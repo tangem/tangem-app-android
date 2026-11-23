@@ -12,6 +12,7 @@ import com.tangem.domain.models.account.TangemPayCustomerTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlanTransition
 import com.tangem.domain.models.tangempay.TangemPayProduct
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.model.StartTangemPayOnboardingError
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
@@ -28,6 +29,7 @@ import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -91,6 +93,9 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
             uiMessageSender = uiMessageSender,
             analytics = analytics,
             urlOpener = urlOpener,
+            getUserWalletUseCase = mockk {
+                every { this@mockk(USER_WALLET_ID) } returns mockk<UserWallet.Cold>().right()
+            },
         ).destroyAfterTest()
     }
 
@@ -334,7 +339,7 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
             }
             coVerify(exactly = 0) { submitTariffTransitionUseCase(any(), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayOnboardingSuccess) }
+            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, TANGEM_PAY_SUCCESS_ROUTE) }
         }
 
         @Test
@@ -352,7 +357,7 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
             assertThat(selectContent(model).isProcessing).isFalse()
             verify(exactly = 1) { uiMessageSender.send(any()) }
             verify(exactly = 0) { router.pop() }
-            verify(exactly = 0) { router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayOnboardingSuccess) }
+            verify(exactly = 0) { router.replaceAll(AppRoute.Wallet, TANGEM_PAY_SUCCESS_ROUTE) }
         }
 
         @Test
@@ -639,6 +644,9 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
     }
 
     private companion object {
+        val TANGEM_PAY_SUCCESS_ROUTE = AppRoute.TangemPayOnboardingSuccess(
+            product = AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+        )
         val USER_WALLET_ID = UserWalletId("aabbcc112233")
 
         val AVAILABLE_PRODUCTS = setOf(TangemPayProduct.BANKING_ACCOUNT, TangemPayProduct.PAYMENT_ACCOUNT)

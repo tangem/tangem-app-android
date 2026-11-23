@@ -12,8 +12,10 @@ import com.tangem.domain.express.ExpressServiceFetcher
 import com.tangem.domain.express.models.ExpressAsset
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountCryptoCurrencyStatusUseCase
-import com.tangem.domain.tangempay.usecase.GetPaymentAccountCryptoCurrencyStatusUseCase
+import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.domain.moneyaccount.utils.MoneyAccountStatusOperations.getCryptoCurrencyStatus
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.txhistory.list.HistoryTxListManager
 import com.tangem.domain.txhistory.list.HistoryTxListManager.*
 import com.tangem.domain.txhistory.model.ExpressTx
@@ -40,8 +42,8 @@ import kotlinx.coroutines.flow.*
 internal class DefaultHistoryTxListManager @AssistedInject constructor(
     dispatchers: CoroutineDispatcherProvider,
     private val expressServiceFetcher: ExpressServiceFetcher,
-    private val paymentAccountCurrency: GetPaymentAccountCryptoCurrencyStatusUseCase,
-    private val moneyAccountCurrency: GetMoneyAccountCryptoCurrencyStatusUseCase,
+    private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
+    private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
     private val getAccountCryptoCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
     private val txHistoryItemsCountUseCase: GetTxHistoryItemsCountUseCase,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
@@ -209,7 +211,7 @@ internal class DefaultHistoryTxListManager @AssistedInject constructor(
                 ifRight = { OnChainSource.BSDK },
             )
 
-            paymentAccountCurrency.invokeSync(userWalletId, currency).isSome() -> OnChainSource.TangemPay
+            isPaymentAccountCurrency() -> OnChainSource.TangemPay
             else -> OnChainSource.IndexTable
         }
     }
@@ -217,7 +219,11 @@ internal class DefaultHistoryTxListManager @AssistedInject constructor(
     private fun isCacheShownOffline(): Boolean = shouldUseCacheWhenOffline && !networkConnectionManager.isOnlineSync
 
     private suspend fun isMoneyAccountCurrency(): Boolean {
-        return moneyAccountCurrency.invokeSync(userWalletId, currency).isSome()
+        return moneyAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(currency).isSome()
+    }
+
+    private suspend fun isPaymentAccountCurrency(): Boolean {
+        return paymentAccountStatusSupplier.getSyncOrNull(userWalletId).getCryptoCurrencyStatus(currency).isSome()
     }
 
     /**

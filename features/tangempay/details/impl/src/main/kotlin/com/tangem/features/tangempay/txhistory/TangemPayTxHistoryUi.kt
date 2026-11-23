@@ -30,6 +30,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.common.TangemPayEmptyTransactionHistoryState
+import com.tangem.features.tangempay.common.tangemPayTxHistoryCompactEmptyItem
 import com.tangem.features.tangempay.common.tangemPayTxHistoryNonContentItem
 
 private const val LOAD_ITEMS_BUFFER = 20
@@ -40,7 +41,7 @@ internal fun LazyListScope.tangemPayTxHistoryItems(listState: LazyListState, sta
             contentItems(listState = listState, state = state)
         }
         is TangemPayTxHistoryUM.Empty -> {
-            tangemPayTxHistoryNonContentItem(listState = listState, state = TangemPayEmptyTransactionHistoryState.Empty)
+            tangemPayTxHistoryCompactEmptyItem()
         }
         is TangemPayTxHistoryUM.Error -> {
             tangemPayTxHistoryNonContentItem(

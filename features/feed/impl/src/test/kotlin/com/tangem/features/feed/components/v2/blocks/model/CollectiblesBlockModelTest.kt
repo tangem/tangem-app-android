@@ -5,6 +5,8 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
+import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
+import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
@@ -41,6 +43,7 @@ internal class CollectiblesBlockModelTest {
     private val portfolioFetcherFactory: PortfolioFetcher.Factory = mockk()
     private val featureToggles: CollectiblesFeatureToggles = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
+    private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk(relaxed = true)
     private val isEnabledPredicate = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
 
     private lateinit var selection: MutableStateFlow<Pair<UserWallet, AccountStatus.CryptoPortfolio>?>
@@ -431,6 +434,11 @@ internal class CollectiblesBlockModelTest {
         router = router,
         userWalletsListRepository = userWalletsListRepository,
         collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
+        getCollectiblesEntryUseCase = GetCollectiblesEntryUseCase(
+            userWalletsListRepository = userWalletsListRepository,
+            collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
+            collectiblesAccountRepository = collectiblesAccountRepository,
+        ),
         portfolioSelectorController = portfolioSelectorController,
         portfolioFetcherFactory = portfolioFetcherFactory,
         featureToggles = featureToggles,

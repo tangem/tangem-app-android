@@ -442,7 +442,7 @@ class CryptoCurrencyStatusFactoryTest {
             // Assert
             val expected = CryptoCurrencyStatus.NoQuote(
                 amount = BigDecimal.TEN,
-                yieldSupplyStatus = yieldSupplyStatuses[currency.id]!!,
+                yieldSupplyStatus = null,
                 hasCurrentNetworkTransactions = true,
                 pendingTransactions = pendingTransactions[currency.id]!!,
                 networkAddress = networkAddress,
@@ -728,7 +728,7 @@ class CryptoCurrencyStatusFactoryTest {
 
         @ParameterizedTest
         @MethodSource("provideYieldSourceModels")
-        fun `GIVEN yield status in network and contribution WHEN create THEN yield comes from the toggled source`(
+        fun `GIVEN yield status in network and contribution WHEN create THEN yield comes from the contribution`(
             model: YieldSourceModel,
         ) {
             // Arrange
@@ -749,12 +749,11 @@ class CryptoCurrencyStatusFactoryTest {
                     value = model.quote,
                 ).some(),
                 contributions = model.contributions,
-                isYieldContributionEnabled = model.isYieldPositionsSourceEnabled,
             )
 
             // Assert
             Truth.assertThat(actual.value).isInstanceOf(model.expectedShape)
-            Truth.assertThat(actual.value.yieldSupplyStatus).isEqualTo(model.expectedField)
+            Truth.assertThat(actual.value.yieldSupplyStatus).isNull()
             Truth.assertThat(actual.value.yieldSupply).isEqualTo(model.expectedYieldSupply)
         }
 
@@ -763,74 +762,36 @@ class CryptoCurrencyStatusFactoryTest {
 
             return listOf(
                 YieldSourceModel(
-                    description = "disabled, Loaded: the field carries the network status and wins over a contribution",
+                    description = "Loaded: empty field, yield from the contribution",
                     currency = token,
                     quote = fullQuote,
                     contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = false,
                     expectedShape = CryptoCurrencyStatus.Loaded::class.java,
-                    expectedField = networkYieldStatus,
-                    expectedYieldSupply = networkYieldStatus,
-                ),
-                YieldSourceModel(
-                    description = "enabled, Loaded: empty field, yield from the contribution",
-                    currency = token,
-                    quote = fullQuote,
-                    contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = true,
-                    expectedShape = CryptoCurrencyStatus.Loaded::class.java,
-                    expectedField = null,
                     expectedYieldSupply = positionYieldStatus,
                 ),
                 YieldSourceModel(
-                    description = "enabled, Loaded, no contribution: no fallback to the network status",
+                    description = "Loaded, no contribution: no fallback to the network status",
                     currency = token,
                     quote = fullQuote,
                     contributions = emptyList(),
-                    isYieldPositionsSourceEnabled = true,
                     expectedShape = CryptoCurrencyStatus.Loaded::class.java,
-                    expectedField = null,
                     expectedYieldSupply = null,
                 ),
                 YieldSourceModel(
-                    description = "enabled, NoQuote: empty field, yield from the contribution",
+                    description = "NoQuote: empty field, yield from the contribution",
                     currency = token,
                     quote = QuoteStatus.Empty,
                     contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = true,
                     expectedShape = CryptoCurrencyStatus.NoQuote::class.java,
-                    expectedField = null,
                     expectedYieldSupply = positionYieldStatus,
                 ),
                 YieldSourceModel(
-                    description = "disabled, NoQuote: network status",
-                    currency = token,
-                    quote = QuoteStatus.Empty,
-                    contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = false,
-                    expectedShape = CryptoCurrencyStatus.NoQuote::class.java,
-                    expectedField = networkYieldStatus,
-                    expectedYieldSupply = networkYieldStatus,
-                ),
-                YieldSourceModel(
-                    description = "enabled, Custom: empty field, yield from the contribution",
+                    description = "Custom: empty field, yield from the contribution",
                     currency = customToken,
                     quote = fullQuote,
                     contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = true,
                     expectedShape = CryptoCurrencyStatus.Custom::class.java,
-                    expectedField = null,
                     expectedYieldSupply = positionYieldStatus,
-                ),
-                YieldSourceModel(
-                    description = "disabled, Custom: network status",
-                    currency = customToken,
-                    quote = fullQuote,
-                    contributions = listOf(contribution),
-                    isYieldPositionsSourceEnabled = false,
-                    expectedShape = CryptoCurrencyStatus.Custom::class.java,
-                    expectedField = networkYieldStatus,
-                    expectedYieldSupply = networkYieldStatus,
                 ),
             )
         }
@@ -841,9 +802,7 @@ class CryptoCurrencyStatusFactoryTest {
         val currency: CryptoCurrency,
         val quote: QuoteStatus.Value,
         val contributions: List<BalanceContribution>,
-        val isYieldPositionsSourceEnabled: Boolean,
         val expectedShape: Class<out CryptoCurrencyStatus.Value>,
-        val expectedField: YieldSupplyStatus?,
         val expectedYieldSupply: YieldSupplyStatus?,
     ) {
 
@@ -946,7 +905,6 @@ class CryptoCurrencyStatusFactoryTest {
     data class FoldResult(val amount: BigDecimal?, val fiatAmount: BigDecimal?)
 
     private data class FakeContribution(val total: BigDecimal, val spendable: BigDecimal) : BalanceContribution {
-        override val kind: String = "fake"
         override val source: StatusSource = StatusSource.ACTUAL
         override fun totalDeltaCryptoAmount(): BigDecimal = total
         override fun spendableDeltaCryptoAmount(): BigDecimal = spendable

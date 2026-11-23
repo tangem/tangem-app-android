@@ -46,9 +46,8 @@ internal class SwapModelEvmGaslessDexFeeTest : SwapModelTestBase() {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(swapInteractor, swapFeatureToggles, isEvmGaslessFeeSupportedForNetwork)
+        clearMocks(swapInteractor, isEvmGaslessFeeSupportedForNetwork)
         setUpBase()
-        every { swapFeatureToggles.isEvmGaslessDexSwapEnabled } returns true
         every { isEvmGaslessFeeSupportedForNetwork(any()) } returns true
     }
 

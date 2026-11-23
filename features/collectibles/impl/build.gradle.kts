@@ -20,6 +20,7 @@ dependencies {
     implementation(projects.common.ui)
 
     /** Project - Features */
+    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.tokenRecieve.api)
 
     /** Project - Core */

@@ -26,6 +26,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.currency.balance.ContributionResolver
+import com.tangem.domain.models.currency.balance.resolversFlow
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkStatus
 import com.tangem.domain.models.quote.PriceChange
@@ -40,7 +41,6 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.isPredictionAccountSupported
 import com.tangem.domain.quotes.multi.MultiQuoteStatusSupplier
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.tokens.operations.CryptoCurrencyStatusFactory
 import com.tangem.domain.tokens.operations.PriceChangeCalculator
 import com.tangem.domain.tokens.operations.TokenListFactory
@@ -95,7 +95,6 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
     private val networkStatusSupplier: MultiNetworkStatusSupplier,
     private val quoteStatusSupplier: MultiQuoteStatusSupplier,
     private val balanceContributionProviders: Set<@JvmSuppressWildcards BalanceContributionProvider>,
-    private val tokensFeatureToggles: TokensFeatureToggles,
 ) : SingleAccountStatusListProducer {
 
     private val logger = TangemLogger.withTag(TAG)
@@ -429,8 +428,6 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
     }
 
     private fun Box.toCurrencyStatuses(): Map<AccountCurrencyId, CryptoCurrencyStatus> {
-        val isYieldContributionEnabled = tokensFeatureToggles.isYieldContributionEnabled
-
         return flattenCurrencyMap.mapValues { (acId: AccountCurrencyId, currency) ->
             val (_, id) = acId
             val networkStatus: NetworkStatus? = networkStatusMap[currency.network.id]
@@ -444,22 +441,13 @@ internal class DefaultSingleAccountStatusListProducer @AssistedInject constructo
                 maybeNetworkStatus = networkStatus.toOption(),
                 maybeQuoteStatus = quoteStatus.toOption(),
                 contributions = contributions,
-                isYieldContributionEnabled = isYieldContributionEnabled,
             )
         }
     }
 
-    /** Frames of every registered [BalanceContributionProvider]. */
+    /** Frames of every registered [BalanceContributionProvider]: the portfolio takes every contribution type. */
     private fun contributionResolversFlow(userWallet: UserWallet): Flow<List<ContributionResolver>> {
-        if (balanceContributionProviders.isEmpty()) {
-            return flowOf(emptyList())
-        }
-
-        return combine(
-            balanceContributionProviders.map { provider -> provider.contributions(userWallet) },
-        ) { resolvers ->
-            resolvers.toList()
-        }
+        return balanceContributionProviders.resolversFlow(userWallet = userWallet)
     }
 
     private fun networkStatusFlow(walletId: UserWalletId): Flow<Map<Network.ID, NetworkStatus>> =

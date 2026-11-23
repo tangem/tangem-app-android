@@ -6,12 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
-import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.details.component.UserWalletListComponent
+import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.details.entity.UserWalletListUM
 import com.tangem.features.details.entity.WalletReorderUM
 import com.tangem.features.details.impl.R
@@ -58,9 +58,12 @@ internal class PreviewUserWalletListComponent : UserWalletListComponent {
                 onMove = { _, _ -> },
                 onDragStopped = {},
             ),
-            addWalletBSConfig = TangemBottomSheetConfig.Empty,
         ),
     )
+
+    override val addWalletCallbacks = object : AddWalletComponent.ModelCallbacks {
+        override fun onAddCardClick() = Unit
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {

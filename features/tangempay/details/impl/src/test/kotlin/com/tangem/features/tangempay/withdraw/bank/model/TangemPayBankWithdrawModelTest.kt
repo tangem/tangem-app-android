@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.withdraw.bank.model
 
-import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -9,6 +8,7 @@ import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.domain.moneyaccount.analytics.MoneyAccountAnalyticsEvents
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
@@ -16,8 +16,6 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
-import com.tangem.domain.tangempay.model.bankofframp.CustomerName
-import com.tangem.domain.tangempay.repository.BankOfframpRepository
 import com.tangem.domain.tangempay.usecase.GetTangemPayCountriesUseCase
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.bankofframp.GetBankAccountsUseCase
@@ -27,6 +25,8 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.POLYGON_CHAIN_ID
 import com.tangem.features.tangempay.withdraw.bank.USDC_POLYGON
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpTransfer
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawOptions
 import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponent
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
@@ -34,6 +34,7 @@ import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFi
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.speiDestination
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
@@ -44,7 +45,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
+import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -63,7 +64,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val speiAvailability = BankWithdrawSpeiAvailability(moneyAccountFeatureToggles)
     private val onWithdrawSent: () -> Unit = mockk(relaxed = true)
-    private val bankOfframpRepository: BankOfframpRepository = mockk()
     private val dispatchers = TestingCoroutineDispatcherProvider()
 
     @BeforeEach
@@ -74,115 +74,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             getTangemPayRegionsUseCase,
             analytics,
             onWithdrawSent,
-            bankOfframpRepository,
         )
         coEvery { getBankAccountsUseCase(userWalletId, any()) } returns emptyList<BankAccount>().right()
         coEvery { getTangemPayCountriesUseCase() } returns emptyList<TangemPayCountry>().right()
         coEvery { getTangemPayRegionsUseCase(any()) } returns emptyList<TangemPayRegion>().right()
         every { moneyAccountFeatureToggles.isMxnEnabled } returns false
-        coEvery { bankOfframpRepository.getCustomerName(userWalletId) } returns PROFILE_NAME.right()
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideNameNeedModels")
-    fun `GIVEN entry and offered rails WHEN model created THEN only a new personal SPEI recipient loads the name`(
-        model: NameNeedModel,
-    ) {
-        // Act
-        val withdrawModel = createModel(model.entry, options = model.options)
-
-        // Assert
-        assertThat(withdrawModel.customerName.value).isEqualTo(model.expected)
-        coVerify(exactly = model.expectedRequests) { bankOfframpRepository.getCustomerName(any()) }
-        withdrawModel.onDestroy()
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideNameAnswerModels")
-    fun `GIVEN name answer WHEN loaded THEN a full name is trimmed and anything less is unreachable`(
-        model: NameAnswerModel,
-    ) {
-        // Arrange
-        coEvery { bankOfframpRepository.getCustomerName(userWalletId) } returns model.answer
-
-        // Act
-        val withdrawModel = createModel(BankWithdrawEntry.NewPersonal, options = SPEI_OPTIONS)
-
-        // Assert
-        assertThat(withdrawModel.customerName.value).isEqualTo(model.expected)
-        withdrawModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN unreachable name WHEN retried THEN it is requested again and loads`() {
-        // Arrange
-        coEvery { bankOfframpRepository.getCustomerName(userWalletId) } returnsMany listOf(
-            BankOfframpError.Unknown(cause = null).left(),
-            PROFILE_NAME.right(),
-        )
-        val withdrawModel = createModel(BankWithdrawEntry.NewPersonal, options = SPEI_OPTIONS)
-
-        // Act
-        withdrawModel.onRetryCustomerName()
-
-        // Assert
-        assertThat(withdrawModel.customerName.value).isEqualTo(LOADED_NAME)
-        coVerify(exactly = 2) { bankOfframpRepository.getCustomerName(userWalletId) }
-        withdrawModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN name request pending WHEN opened and when retried THEN the name is loading until it answers`() {
-        // Arrange
-        val firstAnswer = CompletableDeferred<Either<BankOfframpError, CustomerName>>()
-        val secondAnswer = CompletableDeferred<Either<BankOfframpError, CustomerName>>()
-        val answers = ArrayDeque(listOf(firstAnswer, secondAnswer))
-        coEvery { bankOfframpRepository.getCustomerName(userWalletId) } coAnswers { answers.removeFirst().await() }
-        val withdrawModel = createModel(BankWithdrawEntry.NewPersonal, options = SPEI_OPTIONS)
-        val whileOpening = withdrawModel.customerName.value
-        firstAnswer.complete(BankOfframpError.Unknown(cause = null).left())
-
-        // Act
-        withdrawModel.onRetryCustomerName()
-        val whileRetrying = withdrawModel.customerName.value
-        secondAnswer.complete(PROFILE_NAME.right())
-
-        // Assert
-        assertThat(whileOpening).isEqualTo(CustomerNameState.Loading)
-        assertThat(whileRetrying).isEqualTo(CustomerNameState.Loading)
-        assertThat(withdrawModel.customerName.value).isEqualTo(LOADED_NAME)
-        withdrawModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN loaded name WHEN retried THEN nothing is requested again`() {
-        // Arrange
-        val withdrawModel = createModel(BankWithdrawEntry.NewPersonal, options = SPEI_OPTIONS)
-
-        // Act
-        withdrawModel.onRetryCustomerName()
-
-        // Assert
-        coVerify(exactly = 1) { bankOfframpRepository.getCustomerName(userWalletId) }
-        withdrawModel.onDestroy()
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideLockedRecipientModels")
-    fun `GIVEN rail and name WHEN recipient values locked THEN only a SPEI recipient gets the loaded name`(
-        model: LockedRecipientModel,
-    ) {
-        // Arrange
-        coEvery { bankOfframpRepository.getCustomerName(userWalletId) } returns model.answer
-        val withdrawModel = createModel(BankWithdrawEntry.NewPersonal, options = SPEI_OPTIONS)
-        withdrawModel.onAmountConfirmed(achAmountResult().copy(destination = offrampDestination(rail = model.rail)))
-
-        // Act
-        val actual = withdrawModel.lockedRecipientValues()
-
-        // Assert
-        assertThat(actual).isEqualTo(model.expected)
-        withdrawModel.onDestroy()
     }
 
     @Test
@@ -372,6 +268,25 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
 
         // Assert
         assertThat(model.draft.value.destination).isEqualTo(wireDestination())
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN SPEI confirmed WHEN saved CLABE recipient suggested THEN recipient picked and SPEI kept`() {
+        // Arrange
+        val speiOptions = bankWithdrawOptions(
+            destinations = listOf(offrampDestination(), offrampDestination(rail = BankRail.SPEI)),
+        )
+        val model = createModel(BankWithdrawEntry.NewPersonal, options = speiOptions)
+        model.onAmountConfirmed(achAmountResult().copy(destination = offrampDestination(rail = BankRail.SPEI)))
+        val suggested = bankAccount(id = "acc-5", accountNumber = "082520000821400017", rail = BankRail.SPEI)
+
+        // Act
+        model.onSavedRecipientSelected(suggested)
+
+        // Assert
+        assertThat(model.draft.value.recipient).isEqualTo(suggested)
+        assertThat(model.draft.value.destination).isEqualTo(offrampDestination(rail = BankRail.SPEI))
         model.onDestroy()
     }
 
@@ -597,6 +512,20 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
     }
 
     @Test
+    fun `GIVEN draft WHEN transfer sent THEN draft keeps transfer`() {
+        // Arrange
+        val model = createModel(BankWithdrawEntry.NewPersonal)
+        val transfer = bankOfframpTransfer()
+
+        // Act
+        model.onTransferSent(transfer)
+
+        // Assert
+        assertThat(model.draft.value.transfer).isEqualTo(transfer)
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN amount confirmed WHEN destination changed THEN draft keeps amount source and the new destination`() {
         // Arrange
         val model = createModel(BankWithdrawEntry.NewPersonal)
@@ -697,93 +626,6 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
             displayNames = values.associate { (field, _) -> field to "" },
         )
 
-    private fun provideNameNeedModels() = listOf(
-        NameNeedModel(
-            entry = BankWithdrawEntry.NewPersonal,
-            options = SPEI_OPTIONS,
-            expected = LOADED_NAME,
-            expectedRequests = 1,
-        ),
-        NameNeedModel(
-            entry = BankWithdrawEntry.NewPersonal,
-            options = bankWithdrawOptions(),
-            expected = CustomerNameState.NotNeeded,
-            expectedRequests = 0,
-        ),
-        NameNeedModel(
-            entry = BankWithdrawEntry.NewBusiness,
-            options = SPEI_OPTIONS,
-            expected = CustomerNameState.NotNeeded,
-            expectedRequests = 0,
-        ),
-        NameNeedModel(
-            entry = BankWithdrawEntry.Saved(bankAccountId = "acc-1"),
-            options = SPEI_OPTIONS,
-            expected = CustomerNameState.NotNeeded,
-            expectedRequests = 0,
-        ),
-        NameNeedModel(
-            entry = BankWithdrawEntry.SeeAll,
-            options = SPEI_OPTIONS,
-            expected = CustomerNameState.NotNeeded,
-            expectedRequests = 0,
-        ),
-    )
-
-    data class NameNeedModel(
-        val entry: BankWithdrawEntry,
-        val options: BankWithdrawOptions,
-        val expected: CustomerNameState,
-        val expectedRequests: Int,
-    )
-
-    private fun provideNameAnswerModels() = listOf(
-        NameAnswerModel(
-            answer = CustomerName(firstName = " José ", lastName = "Hernández ").right(),
-            expected = LOADED_NAME,
-        ),
-        NameAnswerModel(
-            answer = CustomerName(firstName = "José", lastName = " ").right(),
-            expected = CustomerNameState.Unreachable,
-        ),
-        NameAnswerModel(
-            answer = CustomerName(firstName = null, lastName = "Hernández").right(),
-            expected = CustomerNameState.Unreachable,
-        ),
-        NameAnswerModel(
-            answer = BankOfframpError.Unknown(cause = null).left(),
-            expected = CustomerNameState.Unreachable,
-        ),
-    )
-
-    data class NameAnswerModel(
-        val answer: Either<BankOfframpError, CustomerName>,
-        val expected: CustomerNameState,
-    )
-
-    private fun provideLockedRecipientModels() = listOf(
-        LockedRecipientModel(
-            rail = BankRail.SPEI,
-            answer = PROFILE_NAME.right(),
-            expected = mapOf(
-                BankWithdrawFormField.FirstName to "José",
-                BankWithdrawFormField.LastName to "Hernández",
-            ),
-        ),
-        LockedRecipientModel(rail = BankRail.ACH, answer = PROFILE_NAME.right(), expected = emptyMap()),
-        LockedRecipientModel(
-            rail = BankRail.SPEI,
-            answer = BankOfframpError.Unknown(cause = null).left(),
-            expected = emptyMap(),
-        ),
-    )
-
-    data class LockedRecipientModel(
-        val rail: BankRail,
-        val answer: Either<BankOfframpError, CustomerName>,
-        val expected: Map<BankWithdrawFormField, String>,
-    )
-
     private fun achAmountResult() = BankWithdrawAmountResult(
         amount = BigDecimal("500"),
         source = bankWithdrawSource(),
@@ -818,6 +660,214 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         val expectedIncludeSpei: Boolean,
     )
 
+    @Test
+    fun `GIVEN money account SPEI send WHEN order signed THEN send succesfull carries the SPEI method`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+
+        // Act
+        model.onOrderSigned()
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.SendSucceeded(
+                    method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN money account saved entry WHEN its recipient loads THEN recipient selected sent with its rail`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns
+            listOf(bankAccount(id = "acc-1", rail = BankRail.WIRE)).right()
+
+        // Act
+        val model = createModel(entry = BankWithdrawEntry.Saved("acc-1"), sourceAccount = MONEY_ACCOUNT)
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = BankRail.WIRE))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN money account form WHEN a suggested recipient is picked THEN recipient selected sent with its rail`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+
+        // Act
+        model.onSavedRecipientSelected(bankAccount(id = "acc-2", rail = BankRail.ACH))
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(MoneyAccountAnalyticsEvents.OfframpRecipientSelected(rail = BankRail.ACH))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN MXN toggle off WHEN a saved recipient is picked outside the list THEN recipient selected not sent`() {
+        // Arrange
+        coEvery { getBankAccountsUseCase(userWalletId, any()) } returns
+            listOf(bankAccount(id = "acc-1", rail = BankRail.WIRE)).right()
+
+        // Act
+        val model = createModel(entry = BankWithdrawEntry.Saved("acc-1"), sourceAccount = MONEY_ACCOUNT)
+        model.onSavedRecipientSelected(bankAccount(id = "acc-2", rail = BankRail.ACH))
+
+        // Assert
+        verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.OfframpRecipientSelected>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN recipient form opened twice WHEN reported THEN form opened sent once with the rail and type`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+
+        // Act
+        model.onRecipientFormOpened()
+        model.onRecipientFormOpened()
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.OfframpRecipientFormOpened(
+                    rail = BankRail.SPEI,
+                    recipientType = MoneyAccountAnalyticsEvents.RecipientType.OWN,
+                ),
+            )
+        }
+        verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.OfframpRecipientFormOpened>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no rail picked yet WHEN recipient form reported THEN nothing sent until a rail exists`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        model.onRecipientFormOpened()
+
+        // Act
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+        model.onRecipientFormOpened()
+
+        // Assert
+        verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.OfframpRecipientFormOpened>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN quotes for one amount and then another WHEN shown THEN quote shown sent once per amount`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+
+        // Act
+        model.onQuoteShown(bankOfframpQuote(quoteId = "quote-1", sourceAmount = BigDecimal("500.00")))
+        model.onQuoteShown(bankOfframpQuote(quoteId = "quote-2", sourceAmount = BigDecimal("500")))
+        model.onAmountConfirmed(speiAmount(BigDecimal("60")))
+        model.onQuoteShown(bankOfframpQuote(quoteId = "quote-3", sourceAmount = BigDecimal("60.00")))
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+        model.onQuoteShown(bankOfframpQuote(quoteId = "quote-4", sourceAmount = BigDecimal("500.00")))
+
+        // Assert
+        verifyOrder {
+            analytics.send(quoteShown(band = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K))
+            analytics.send(quoteShown(band = MoneyAccountAnalyticsEvents.AmountBand.FROM_10_TO_100))
+        }
+        verify(exactly = 2) { analytics.send(ofType<MoneyAccountAnalyticsEvents.OfframpQuoteShown>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN new recipient accepted twice and another once WHEN reported THEN recipient saved sent per recipient`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        val recipient = bankAccount(id = "acc-1").details
+        val other = bankAccount(id = "acc-2", accountNumber = "1111111111").details
+
+        // Act
+        model.newRecipientListener.onSaved(recipient)
+        model.newRecipientListener.onSaved(recipient)
+        model.newRecipientListener.onSaved(other)
+
+        // Assert
+        verify(exactly = 2) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.OfframpRecipientSaved(
+                    rail = BankRail.ACH,
+                    recipientType = MoneyAccountAnalyticsEvents.RecipientType.OWN,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN new recipient refused twice WHEN reported THEN recipient save failed sent each time`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+        val recipient = bankAccount().details.copy(rail = BankRail.SPEI)
+
+        // Act
+        model.newRecipientListener.onRejected(recipient = recipient, errorCode = INVALID_RECIPIENT_ERROR_CODE)
+        model.newRecipientListener.onRejected(recipient = recipient, errorCode = INVALID_RECIPIENT_ERROR_CODE)
+
+        // Assert
+        verify(exactly = 2) {
+            analytics.send(
+                MoneyAccountAnalyticsEvents.OfframpRecipientSaveFailed(
+                    rail = BankRail.SPEI,
+                    errorCode = INVALID_RECIPIENT_ERROR_CODE,
+                ),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN payment account WHEN quote and recipient results reported THEN no money account event sent`() {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal)
+        model.onAmountConfirmed(speiAmount(BigDecimal("500")))
+
+        // Act
+        model.onQuoteShown(bankOfframpQuote())
+        model.newRecipientListener.onSaved(bankAccount().details)
+        model.newRecipientListener.onRejected(recipient = bankAccount().details, errorCode = null)
+
+        // Assert
+        verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents>()) }
+        model.onDestroy()
+    }
+
+    private fun speiAmount(amount: BigDecimal) = BankWithdrawAmountResult(
+        amount = amount,
+        source = bankWithdrawSource(),
+        destination = speiDestination(),
+        networkFee = BigDecimal.ZERO,
+    )
+
+    private fun quoteShown(band: MoneyAccountAnalyticsEvents.AmountBand) =
+        MoneyAccountAnalyticsEvents.OfframpQuoteShown(rail = BankRail.SPEI, amountBand = band)
+
     private fun createModel(
         entry: BankWithdrawEntry,
         sourceAccount: BankWithdrawSourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
@@ -837,15 +887,11 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getTangemPayCountriesUseCase = getTangemPayCountriesUseCase,
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
         speiAvailability = speiAvailability,
-        bankOfframpRepository = bankOfframpRepository,
-        analytics = analytics,
+        withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
     )
 
     private companion object {
-        val PROFILE_NAME = CustomerName(firstName = "José", lastName = "Hernández")
-        val LOADED_NAME = CustomerNameState.Loaded(firstName = "José", lastName = "Hernández")
-        val SPEI_OPTIONS = bankWithdrawOptions(
-            destinations = listOf(offrampDestination(), offrampDestination(rail = BankRail.SPEI)),
-        )
+        val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
+        const val INVALID_RECIPIENT_ERROR_CODE = 104_130_100
     }
 }

@@ -12,6 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketClobAsset
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchFlow
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchingContext
@@ -34,6 +35,7 @@ import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import java.math.BigDecimal
 import java.math.BigInteger
 
+@Suppress("TooManyFunctions")
 interface PolymarketRepository {
 
     /**
@@ -72,6 +74,12 @@ interface PolymarketRepository {
      */
     suspend fun getEvent(userWalletId: UserWalletId, eventId: String): Either<PolymarketEventError, PolymarketEvent>
 
+    /** A child event ID returns the main match; NOT_A_MATCH is NotFound without a generic-event fallback. */
+    suspend fun getSoccerEvent(
+        userWalletId: UserWalletId,
+        eventId: String,
+    ): Either<PolymarketEventError, PolymarketSoccerEvent>
+
     /**
      * Preview a fill-and-kill order against the live book (BFF `POST /orders/quote`). Places nothing.
      *
@@ -102,6 +110,17 @@ interface PolymarketRepository {
      * there is no amount to quote yet; callers poll it on a timer the way they poll [getOrderQuote].
      */
     suspend fun getPrice(assetId: String, side: PredictionOrderSide): Either<PredictionPriceError, BigDecimal>
+
+    /**
+     * Batch book-side prices, deduplicated and split to the CLOB request limit.
+     * Every requested asset is present in a successful result; null means a missing quote or an empty book.
+     * A rejected batch does not identify which market failed, so HTTP failures never imply all markets closed.
+     * A malformed price or a failed request fails the whole snapshot; no partial result is returned.
+     */
+    suspend fun getPrices(
+        assetIds: List<String>,
+        side: PredictionOrderSide,
+    ): Either<PredictionPriceError, Map<String, BigDecimal?>>
 
     /**
      * Read the owner's deposit-wallet address and onboarding status (BFF `GET /wallet`).

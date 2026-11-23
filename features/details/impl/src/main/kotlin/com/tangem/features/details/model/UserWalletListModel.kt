@@ -10,23 +10,17 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.DialogMessage
-import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
-import com.tangem.domain.wallets.analytics.toAnalyticsWalletsType
 import com.tangem.domain.wallets.usecase.ApplyUserWalletListSortingUseCase
 import com.tangem.domain.wallets.usecase.UnlockWalletUseCase
-import com.tangem.features.details.entity.AddWalletBS
 import com.tangem.features.details.entity.UserWalletListUM
 import com.tangem.features.details.entity.WalletReorderUM
 import com.tangem.features.details.impl.R
 import com.tangem.features.details.utils.UserWalletSaver
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -45,11 +39,9 @@ internal class UserWalletListModel @Inject constructor(
     private val messageSender: UiMessageSender,
     override val dispatchers: CoroutineDispatcherProvider,
     private val userWalletSaver: UserWalletSaver,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val unlockWalletUseCase: UnlockWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val applyUserWalletListSortingUseCase: ApplyUserWalletListSortingUseCase,
-    private val userWalletsListRepository: UserWalletsListRepository,
 ) : Model() {
 
     private val isWalletSavingInProgress: MutableStateFlow<Boolean> = MutableStateFlow(value = false)
@@ -60,6 +52,11 @@ internal class UserWalletListModel @Inject constructor(
         isClickableIfLocked = true,
         onWalletClick = ::onWalletClicked,
     )
+
+    val addWalletSheetRequests: SharedFlow<Unit>
+        field = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    val addWalletModelCallbacks = AddWalletModelCallbacks()
 
     val state: MutableStateFlow<UserWalletListUM> = MutableStateFlow(
         value = UserWalletListUM(
@@ -72,7 +69,6 @@ internal class UserWalletListModel @Inject constructor(
                 onMove = ::onWalletReorder,
                 onDragStopped = ::onWalletDragStopped,
             ),
-            addWalletBSConfig = TangemBottomSheetConfig.Empty,
         ),
     )
 
@@ -106,61 +102,14 @@ internal class UserWalletListModel @Inject constructor(
 
     private fun onAddNewWalletClick() {
         analyticsEventHandler.send(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.Settings))
-
-        if (!hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
-            showAddWalletBottomSheet()
-        } else {
-            router.push(AppRoute.CreateWalletSelection)
-        }
+        addWalletSheetRequests.tryEmit(Unit)
     }
 
-    private fun showAddWalletBottomSheet() {
-        state.update { value ->
-            value.copy(
-                addWalletBSConfig = TangemBottomSheetConfig(
-                    isShown = true,
-                    onDismissRequest = ::hideAddWalletBottomSheet,
-                    content = AddWalletBS(
-                        onAddHardwareWalletClick = ::onAddHardwareWalletClick,
-                        onAddMobileWalletClick = ::onAddMobileWalletClick,
-                    ),
-                ),
-            )
-        }
-    }
-
-    private fun hideAddWalletBottomSheet() {
-        state.update { value ->
-            value.copy(addWalletBSConfig = value.addWalletBSConfig.copy(isShown = false))
-        }
-    }
-
-    private fun onAddHardwareWalletClick() {
-        analyticsEventHandler.send(Settings.ButtonAddHardwareWallet(getWalletsType()))
-        hideAddWalletBottomSheet()
-
+    private fun scanAndSaveUserWallet() {
         withProgress(isWalletSavingInProgress) {
             userWalletSaver.scanAndSaveUserWallet(modelScope)
         }
     }
-
-    private fun onAddMobileWalletClick() {
-        val walletsType = getWalletsType()
-
-        analyticsEventHandler.send(Settings.ButtonAddMobileWallet(walletsType))
-        hideAddWalletBottomSheet()
-
-        analyticsEventHandler.send(Settings.NoticeMoreMobileWallets(walletsType))
-        messageSender.send(
-            message = DialogMessage(
-                title = resourceReference(R.string.common_coming_soon),
-                message = resourceReference(R.string.user_wallet_coming_soon_dialog_description),
-            ),
-        )
-    }
-
-    private fun getWalletsType(): AnalyticsParam.WalletsType? =
-        userWalletsListRepository.userWallets.value.toAnalyticsWalletsType()
 
     private fun onWalletClicked(userWalletId: UserWalletId) {
         modelScope.launch {
@@ -177,6 +126,11 @@ internal class UserWalletListModel @Inject constructor(
                     )
                 }
         }
+    }
+
+    inner class AddWalletModelCallbacks : AddWalletComponent.ModelCallbacks {
+
+        override fun onAddCardClick() = scanAndSaveUserWallet()
     }
 
     private fun onWalletReorder(fromIndex: Int, toIndex: Int) {

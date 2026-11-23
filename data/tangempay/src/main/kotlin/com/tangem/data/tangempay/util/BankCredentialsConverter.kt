@@ -4,14 +4,14 @@ import com.tangem.domain.tangempay.model.BankCredentials
 import com.tangem.domain.tangempay.model.FeeCalculationType
 import com.tangem.spend.datasource.tangempay.models.response.BankCredentialsResponse
 import com.tangem.spend.datasource.tangempay.models.response.FeesResponse
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import java.util.Locale
 
-internal object BankCredentialsConverter : Converter<BankCredentialsResponse.Result, BankCredentials> {
-
-    private const val LEGACY_FIXED_TYPE = "FLAT"
-    private const val LEGACY_PERCENTAGE_TYPE = "VARIABLE"
+internal class BankCredentialsConverter(
+    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") private val isDepositFeeRead: Boolean,
+) : Converter<BankCredentialsResponse.Result, BankCredentials> {
 
     override fun convert(value: BankCredentialsResponse.Result): BankCredentials {
         return BankCredentials(
@@ -24,7 +24,11 @@ internal object BankCredentialsConverter : Converter<BankCredentialsResponse.Res
             routingNumber = value.routingNumber.orEmpty(),
             rail = value.rail?.takeIf(String::isNotBlank),
             transferMessage = value.transferMessage?.takeIf(String::isNotBlank),
-            depositFee = value.depositFee?.let(::convertDepositFee) ?: value.legacyFee()?.let(::convertLegacyFee),
+            depositFee = if (isDepositFeeRead) {
+                value.depositFee?.let(::convertDepositFee)
+            } else {
+                value.legacyFee()?.let(::convertLegacyFee)
+            },
             depositLimit = convertDepositLimit(value.depositLimit),
             exchangeRate = convertExchangeRate(value.exchangeRate),
             amountLimits = value.amountLimits?.let(AmountLimitsConverter::convert),
@@ -32,23 +36,25 @@ internal object BankCredentialsConverter : Converter<BankCredentialsResponse.Res
     }
 
     private fun convertDepositFee(value: FeesResponse.Fee): BankCredentials.DepositFee? = depositFee(
-        kind = value.calculationType ?: value.type,
+        calculationType = convertCalculationType(value.calculationType),
         amount = value.amount,
         fixedAmount = value.fixedAmount,
         currency = value.currency,
     )
 
-    private fun convertLegacyFee(value: BankCredentialsResponse.LegacyFee): BankCredentials.DepositFee? =
-        depositFee(kind = value.type, amount = value.amount?.toBigDecimalOrNull())
+    private fun convertLegacyFee(value: BankCredentialsResponse.LegacyFee): BankCredentials.DepositFee? = depositFee(
+        calculationType = convertLegacyCalculationType(value.type),
+        amount = value.amount?.toBigDecimalOrNull(),
+    )
 
     private fun depositFee(
-        kind: String?,
+        calculationType: FeeCalculationType?,
         amount: BigDecimal?,
         fixedAmount: BigDecimal? = null,
         currency: String? = null,
     ): BankCredentials.DepositFee? {
         return BankCredentials.DepositFee(
-            calculationType = convertCalculationType(kind) ?: return null,
+            calculationType = calculationType ?: return null,
             amount = amount ?: return null,
             fixedAmount = fixedAmount,
             currency = currency?.takeIf(String::isNotBlank),
@@ -58,8 +64,11 @@ internal object BankCredentialsConverter : Converter<BankCredentialsResponse.Res
     @Suppress("DEPRECATION")
     private fun BankCredentialsResponse.Result.legacyFee(): BankCredentialsResponse.LegacyFee? = fee
 
-    private fun convertCalculationType(kind: String?): FeeCalculationType? {
-        return when (kind?.uppercase(Locale.US)) {
+    private fun convertCalculationType(value: String?): FeeCalculationType? =
+        FeeCalculationType.entries.firstOrNull { type -> type.name.equals(value, ignoreCase = true) }
+
+    private fun convertLegacyCalculationType(type: String?): FeeCalculationType? {
+        return when (type?.uppercase(Locale.US)) {
             FeeCalculationType.FIXED.name, LEGACY_FIXED_TYPE -> FeeCalculationType.FIXED
             FeeCalculationType.PERCENTAGE.name, LEGACY_PERCENTAGE_TYPE -> FeeCalculationType.PERCENTAGE
             else -> null
@@ -82,3 +91,6 @@ internal object BankCredentialsConverter : Converter<BankCredentialsResponse.Res
         return BankCredentials.ExchangeRate(rate = rate, base = base, quote = quote)
     }
 }
+
+private const val LEGACY_FIXED_TYPE = "FLAT"
+private const val LEGACY_PERCENTAGE_TYPE = "VARIABLE"

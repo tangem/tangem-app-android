@@ -4,10 +4,13 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TotalFiatBalance
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.currency.balance.BalanceContribution
 import com.tangem.domain.models.serialization.SerializedBigDecimal
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 @Serializable
 sealed class MoneyAccountStatusValue {
@@ -35,6 +38,12 @@ sealed class MoneyAccountStatusValue {
     sealed class Onboarding : MoneyAccountStatusValue() {
 
         abstract val customerId: String
+
+        @Serializable
+        data class NotStarted(
+            @SerialName("source") override val source: StatusSource,
+            @SerialName("customer_id") override val customerId: String,
+        ) : Onboarding()
 
         @Serializable
         data class Activating(
@@ -81,6 +90,10 @@ sealed class MoneyAccountStatusValue {
             is Active -> copy(source = source, error = error)
         }
 
+        fun copySealed(balance: Balance): Account = when (this) {
+            is Active -> copy(balance = balance)
+        }
+
         fun statusOf(
             currency: CryptoCurrency,
             amount: SerializedBigDecimal,
@@ -94,7 +107,7 @@ sealed class MoneyAccountStatusValue {
                     fiatRate = fiatRate,
                     depositAddress = accountBalance.depositAddress,
                     source = source,
-                    yieldSupplyStatus = accountBalance.yieldSupplyStatus.takeIf { currency.id == cryptoCurrency.id },
+                    contributions = accountBalance.contributions.takeIf { currency.id == cryptoCurrency.id }.orEmpty(),
                 ),
             )
         }
@@ -108,6 +121,7 @@ sealed class MoneyAccountStatusValue {
             @SerialName("product_instance_id") val productInstanceId: String,
             @SerialName("error") override val error: Error?,
             @SerialName("is_bank_offramp_available") val isBankOfframpAvailable: Boolean? = null,
+            @SerialName("is_kyc_additional_info_required") val isKycAdditionalInfoRequired: Boolean,
         ) : Account()
     }
 
@@ -136,6 +150,18 @@ sealed class MoneyAccountStatusValue {
         @SerialName("deposit_address") val depositAddress: String,
         @SerialName("currency_code") val currencyCode: String,
         @SerialName("fiat_rate") val fiatRate: SerializedBigDecimal?,
-        @SerialName("yield_supply_status") val yieldSupplyStatus: YieldSupplyStatus? = null,
-    )
+        @Transient val contributions: List<BalanceContribution> = emptyList(),
+    ) {
+        val displayedAmount: BigDecimal
+            get() = if (cryptoAmount < MIN_DISPLAYED_AMOUNT) {
+                cryptoAmount
+            } else {
+                cryptoAmount.setScale(DISPLAYED_AMOUNT_DECIMALS, RoundingMode.DOWN)
+            }
+
+        private companion object {
+            const val DISPLAYED_AMOUNT_DECIMALS = 2
+            val MIN_DISPLAYED_AMOUNT = BigDecimal("0.01")
+        }
+    }
 }
