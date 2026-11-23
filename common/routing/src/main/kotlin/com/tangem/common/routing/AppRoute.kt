@@ -749,10 +749,15 @@ sealed class AppRoute(val path: String) : Route {
         val categoryId: Int? = null,
     ) : AppRoute(path = "/news")
 
+    /**
+     * With [isTypeLocked] and a [preselectedEarnType], opens Earn for that type only (its intro, then its
+     * assets) instead of the Earn feed with the type preselected.
+     */
     @Serializable
     data class Earn(
         val preselectedEarnType: PreselectedEarnType? = null,
         val preselectedNetworkId: String? = null,
+        val isTypeLocked: Boolean = false,
     ) : AppRoute(path = "/earn")
 
     @Serializable
