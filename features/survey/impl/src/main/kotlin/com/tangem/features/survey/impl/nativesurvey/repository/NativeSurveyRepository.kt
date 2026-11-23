@@ -32,6 +32,15 @@ internal interface NativeSurveyRepository {
 
     /** Whether an answer given on this device is still within its term. */
     suspend fun isAnswered(entry: SurveyEntry): Boolean
+
+    /** Whether the invitation sheet stays away: the survey is answered or the sheet was refused within its term. */
+    suspend fun isSheetClosed(entry: SurveyEntry): Boolean
+
+    /**
+     * The first refusal keeps the sheet away for [SurveyEntry.retryAfterCloseDays], the second in a row for
+     * [SurveyEntry.repeatAfterDays] and starts the count over.
+     */
+    suspend fun refuseSheet(entry: SurveyEntry)
 }
 
 internal data class LoadedNativeSurvey(val survey: NativeSurvey, val isFromCache: Boolean)
