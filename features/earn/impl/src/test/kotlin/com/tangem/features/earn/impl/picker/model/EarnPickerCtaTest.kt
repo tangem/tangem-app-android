@@ -1,8 +1,8 @@
 package com.tangem.features.earn.impl.picker.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -49,7 +49,8 @@ internal class EarnPickerCtaTest {
             isEnabled = model.isEnabled,
             isDimmed = model.isDimmed,
             isLoading = model.isLoading,
-            type = TangemButtonType.Primary,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
             onClick = NoOp,
         )
         assertThat(result.copy(onClick = NoOp)).isEqualTo(expected)

@@ -1,8 +1,8 @@
 package com.tangem.features.earn.impl.picker.model
 
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.earn.impl.guardedBy
@@ -70,7 +70,8 @@ internal class EarnPickerCta @Inject constructor() {
         isEnabled = isEnabled,
         isDimmed = isDimmed,
         isLoading = isLoading,
-        type = TangemButtonType.Primary,
+        variant = TangemButton.Variant.Primary,
+        size = TangemButton.Size.X12,
         onClick = onClick,
     )
 }
