@@ -121,12 +121,12 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
         "Enable Turbo" → router.pop(); "Explore packs" → router.popTo(Main(id))
         AutoBuyback: "Open again", close, scrim tap and back → router.pop() to MachineDetails
         "Keep card" / a completed "Sell back" → router.pop() to MachineDetails
-        OpenPackStep.Failed.OpenFailed → router.replaceCurrent(PackOpenFailed)
+        OpenPackStep.Failed.OpenFailed(txId) → router.replaceCurrent(PackOpenFailed(txId))
   ├─ CollectiblesRoute.Inventory → CollectiblesInventoryComponent → CollectiblesInventoryModel (modal, close → router.pop())
   │     card tap → router.push(NftDetails(nftAddress))
   ├─ CollectiblesRoute.NftDetails(nftAddress) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
-  └─ CollectiblesRoute.PackOpenFailed → CollectiblesPackOpenFailedComponent (no model)
-        terminal: close and system back → router.popTo(Main(id)); "Get assistance" is a stub ([REDACTED_TASK_KEY])
+  └─ CollectiblesRoute.PackOpenFailed(txId) → CollectiblesPackOpenFailedComponent → CollectiblesPackOpenFailedModel
+        terminal: close and system back → router.popTo(Main(id)); "Get assistance" → AppRoute.Usedesk (see Get assistance)
 ```
 
 **The feature decides nothing about where it opens** — the caller does, and the route says so:
@@ -214,6 +214,18 @@ The main model collects it from `onScreenResumed` to `onScreenPaused`, so return
 Each pack is a `TangemMessageBanner` in the header, the backend's order; two or more go into a pager with dots.
 `PaymentInProgress` and `ReadyToOpen` block a new spin: a pack tap opens their sheet instead of the machine.
 `ConfirmOrder(reopenTxId = …)` starts `OpenPackRequest.Reopen` as soon as the screen opens.
+
+## Get assistance
+
+The main menu item, the `OpenFailed` pending-pack banner and the "Failed to open pack" screen open the Usedesk chat
+through `CollectiblesSupportChatRouteFactory`: source `Collectibles`, which Usedesk maps to field 245 = `Packs` and
+to `SupportChatTopic.PACKS`. The banner and the failed screen also pass the failed `txId` as `subject`.
+
+When the user attaches logs, `CollectiblesSupportChatInfoProvider` (`domain/collectibles/support`, bound in
+`data/collectibles/di/CollectiblesSupportChatModule`) adds the Packs block to `infoLogs.txt`: account state, vault
+and USDC token account, the failed `txId` as it came, and every cached `active-txs` purchase. Ids go in full,
+support looks purchases up by `txId`. The buyback (sent, failed) and purchase ids reach `log.txt` through
+`TangemLogger.i(…, shouldSanitize = false)`, as the sanitizer masks hex ids.
 
 ## Pack opening
 
@@ -377,7 +389,7 @@ the config requires updating `CollectiblesConfigTest`, which asserts the exact h
 | Module | Scope | Provides |
 |---|---|---|
 | `CollectiblesComponentModule` | `SingletonComponent` | `CollectiblesEntryComponent.Factory`, `CollectiblesDiscoveryComponent.Factory`, `PackRevealVideoPlayer.Factory` |
-| `CollectiblesModelModule` | **`ModelComponent`** | All six models `@IntoMap @ClassKey` into the model map read by `getOrCreateModel()` |
+| `CollectiblesModelModule` | **`ModelComponent`** | All models `@IntoMap @ClassKey` into the model map read by `getOrCreateModel()` |
 | `CollectiblesFeatureTogglesModule` | `SingletonComponent` | `CollectiblesFeatureToggles` |
 | `CollectiblesDataModule` (in `data/collectibles/`) | `SingletonComponent` | Repositories, owner deriver, account store/supplier/fetcher, machine store, wallet data cleaner |
 | `CollectiblesSessionKeyModule` (in `data/collectibles/`) | `SingletonComponent` | `CollectiblesSessionKey` |
