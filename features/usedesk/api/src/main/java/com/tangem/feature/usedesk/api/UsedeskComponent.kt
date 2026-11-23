@@ -22,6 +22,8 @@ interface UsedeskComponent : ComposableContentComponent {
         val prefilledMessage: String? = null,
         /** Client email for Usedesk, for flows that have no wallet yet. Takes precedence over the wallet id. */
         val clientEmail: String? = null,
+        /** Passed as is to the logs provider of the [source] topic, e.g. a failed tx id. */
+        val subject: String? = null,
     )
 
     interface Factory : ComponentFactory<Params, UsedeskComponent>
