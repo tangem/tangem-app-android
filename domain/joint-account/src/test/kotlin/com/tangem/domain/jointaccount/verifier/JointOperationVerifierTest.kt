@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperation.MemberSignature.State
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
@@ -57,7 +58,7 @@ internal class JointOperationVerifierTest {
         val actual = verifier.verify(
             jointAccount = JOINT_ACCOUNT,
             operation = operation(gasPrice = model.gasPrice),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,
@@ -76,7 +77,7 @@ internal class JointOperationVerifierTest {
         val actual = verifier.verify(
             jointAccount = JOINT_ACCOUNT,
             operation = operation(gasPrice = NETWORK_GAS_PRICE * BigInteger.valueOf(40)),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,
@@ -110,7 +111,7 @@ internal class JointOperationVerifierTest {
                 initiator = model.initiator,
                 signatures = model.votes,
             ),
-            displayed = DISPLAYED,
+            displayed = JointOperationIntent.Transfer(transfer = DISPLAYED),
             ownerAddress = ALICE,
             refundBounds = JointOperationVerifier.RefundBounds(
                 refundReceiver = REFUND_RECEIVER,
