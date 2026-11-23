@@ -50,14 +50,14 @@ interface CollectiblesApi {
     suspend fun getMachine(@Path("externalId") externalId: String): ApiResponse<MachineDTO>
 
     /**
-     * Collectibles currently in the prize pool of the machine [externalId], paged by [page] (1-based).
+     * Collectibles currently in the prize pool of the machine [externalId], paged by the [cursor] of the previous page.
      */
     @RequiresSessionAuth
     @GET("api/v1/machine/{externalId}/nfts")
     suspend fun getMachineNfts(
         @Header("user-id") userWalletId: String,
         @Path("externalId") externalId: String,
-        @Query("page") page: Int? = null,
+        @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int? = null,
     ): ApiResponse<MachineNftsResponse>
 
