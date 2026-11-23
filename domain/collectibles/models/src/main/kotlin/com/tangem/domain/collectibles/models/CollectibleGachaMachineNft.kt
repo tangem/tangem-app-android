@@ -7,11 +7,11 @@ data class CollectibleGachaMachineNftsListConfig(val externalId: String)
 /**
  * One page of a machine's prize pool.
  *
- * @property page 1-based index of this page, as echoed back by the backend
+ * @property nextCursor keyset token of the next page, `null` on the last one
  */
 data class CollectibleGachaMachineNftsPage(
     val nfts: List<CollectibleGachaMachineNft>,
-    val page: Int,
+    val nextCursor: String?,
     val hasMore: Boolean,
 )
 
@@ -24,10 +24,10 @@ data class CollectibleGachaMachineNftsPage(
  * @property grade grader and grade joined for display (e.g. `PSA 10`); `null` when the collectible is ungraded.
  */
 data class CollectibleGachaMachineNft(
-    val id: String,
     val nftAddress: String,
-    val name: String,
-    val description: String?,
+    val year: String?,
+    val serialNumber: String?,
+    val cardName: String?,
     val rarity: CollectibleRarity?,
     val grade: Grade?,
     val frontImageUrl: String?,

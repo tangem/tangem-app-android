@@ -57,7 +57,7 @@ internal class CollectiblesPrizePoolTransformer(
         // twice; the copies would collide as lazy-list keys and crash the list.
         val nfts = batchListState.data
             .flatMap { batch -> batch.data }
-            .distinctBy(CollectibleGachaMachineNft::id)
+            .distinctBy(CollectibleGachaMachineNft::nftAddress)
 
         // An empty pool is not a state the backend is expected to serve, so it is reported as a failure
         if (nfts.isEmpty()) {

@@ -130,20 +130,20 @@ internal object MachineFactory {
     ) = MachinesResponse(machines = machines, hasNext = hasNext, cursor = cursor)
 
     fun createNft(
-        id: String = "nft_1",
         nftAddress: String = "GmnqDr9HsNd7o54YksNHrTQGGpFbY7w7aBugL3heUZhZ",
-        name: String = "2024 #208 Raging Bolt EX PSA 10",
-        description: String? = "2024 #208 Raging Bolt EX PSA 10 Tef EN-Temporal Forces Pokemon",
+        year: String? = "2024",
+        serialNumber: String? = "208",
+        cardName: String? = "Raging Bolt EX",
         rarity: CollectibleRarity? = CollectibleRarity.RARE,
         grade: CollectibleGachaMachineNft.Grade? = CollectibleGachaMachineNft.Grade(company = "PSA", value = "10"),
         frontImageUrl: String? = "https://cdn.tangem.com/nft.png",
         backImageUrl: String? = "https://cdn.tangem.com/nft_back.png",
         insuredValue: BigDecimal? = BigDecimal("2.40"),
     ) = CollectibleGachaMachineNft(
-        id = id,
         nftAddress = nftAddress,
-        name = name,
-        description = description,
+        year = year,
+        serialNumber = serialNumber,
+        cardName = cardName,
         rarity = rarity,
         grade = grade,
         frontImageUrl = frontImageUrl,
@@ -152,35 +152,39 @@ internal object MachineFactory {
     )
 
     fun createNftDto(
-        id: String = "nft_1",
         nftAddress: String = "GmnqDr9HsNd7o54YksNHrTQGGpFbY7w7aBugL3heUZhZ",
-        name: String = "2024 #208 Raging Bolt EX PSA 10",
-        description: String? = "2024 #208 Raging Bolt EX PSA 10 Tef EN-Temporal Forces Pokemon",
-        rarity: String? = "rare",
         gradingCompany: String? = "PSA",
+        grade: String? = "GEM MT 10",
         gradeNum: String? = "10",
+        gradingId: String? = "12345678",
         imageFront: String? = "https://cdn.tangem.com/nft.png",
         imageBack: String? = "https://cdn.tangem.com/nft_back.png",
+        rarity: String? = "rare",
+        year: String? = "2024",
+        cardName: String? = "Raging Bolt EX",
+        serialNumber: String? = "208",
         insuredValue: BigDecimal? = BigDecimal("240"),
     ) = MachineNftDTO(
-        id = id,
         nftAddress = nftAddress,
-        name = name,
-        description = description,
-        rarity = rarity,
         gradingCompany = gradingCompany,
+        grade = grade,
         gradeNum = gradeNum,
+        gradingId = gradingId,
         imageFront = imageFront,
         imageBack = imageBack,
+        rarity = rarity,
+        year = year,
+        cardName = cardName,
+        serialNumber = serialNumber,
         insuredValue = insuredValue,
     )
 
     fun createNftsResponse(
         nfts: List<MachineNftDTO> = listOf(createNftDto()),
         hasMore: Boolean = false,
-        page: Int = 1,
         limit: Int = 50,
-    ) = MachineNftsResponse(nfts = nfts, hasMore = hasMore, page = page, limit = limit)
+        nextCursor: String? = null,
+    ) = MachineNftsResponse(nfts = nfts, hasMore = hasMore, limit = limit, nextCursor = nextCursor)
 
     fun createNftsListConfig(externalId: String = "pokemon_50") =
         CollectibleGachaMachineNftsListConfig(externalId = externalId)
