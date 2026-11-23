@@ -2994,6 +2994,8 @@
   <string name="tangempay_onboarding_security_title">Confidentialité inégalée</string>
   <string name="tangempay_onboarding_setup_wallet_description">Et associerons Tangem Pay à ce wallet</string>
   <string name="tangempay_onboarding_setup_wallet_title">Nous allons créer un nouveau wallet</string>
+  <string name="tangempay_onboarding_success_description">Cela peut prendre quelques minutes</string>
+  <string name="tangempay_onboarding_success_title">Activation de Tangem Pay</string>
   <string name="tangempay_onboarding_title">Obtenez votre carte Tangem Pay en minutes</string>
   <string name="tangempay_order_card_error_active_order">Une commande de carte est déjà en cours.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Fonds insuffisants pour la livraison. Ajoutez des fonds et réessayez.</string>

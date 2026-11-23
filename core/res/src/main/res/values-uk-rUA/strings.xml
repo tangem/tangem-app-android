@@ -3187,6 +3187,8 @@
   <string name="tangempay_onboarding_security_title">Неперевершена конфіденційність</string>
   <string name="tangempay_onboarding_setup_wallet_description">І прив’яжемо Tangem Pay до нього</string>
   <string name="tangempay_onboarding_setup_wallet_title">Ми створимо новий гаманець</string>
+  <string name="tangempay_onboarding_success_description">Це може зайняти кілька хвилин</string>
+  <string name="tangempay_onboarding_success_title">Активуємо Tangem Pay</string>
   <string name="tangempay_onboarding_title">Отримайте картку Tangem Pay за лічені хвилини</string>
   <string name="tangempay_order_card_error_active_order">Замовлення картки вже оформлюється.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Недостатньо коштів для доставки. Поповніть рахунок і спробуйте ще раз.</string>

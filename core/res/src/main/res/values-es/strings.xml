@@ -3118,6 +3118,8 @@
   <string name="tangempay_onboarding_security_title">Privacidad inigualable</string>
   <string name="tangempay_onboarding_setup_wallet_description">Y vincularemos Tangem Pay a esta wallet</string>
   <string name="tangempay_onboarding_setup_wallet_title">Crearemos una nueva wallet</string>
+  <string name="tangempay_onboarding_success_description">Esto puede tardar unos minutos</string>
+  <string name="tangempay_onboarding_success_title">Activando Tangem Pay</string>
   <string name="tangempay_onboarding_title">Obtén tu tarjeta Tangem Pay en minutos</string>
   <string name="tangempay_order_card_error_active_order">Ya hay un pedido de tarjeta en curso.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Fondos insuficientes para el envío. Agrega fondos e inténtalo de nuevo.</string>
