@@ -22,4 +22,7 @@ internal class DefaultTangemPayFeatureToggles(
 
     override val isCardActionsEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19693_PAY_CARD_ACTIONS_ENABLED)
+
+    override val isBankDetailsScreenLoadingEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED)
 }
