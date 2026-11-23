@@ -10,7 +10,6 @@ import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.widgets.chart.EarnApyChartComponent
-import com.tangem.features.earn.impl.widgets.chart.EarnApyChartTexts
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyAverageUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyBarUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyChartUM
@@ -110,7 +109,7 @@ internal class EarnApyChartConverterTest {
         val expected = EarnApyAverageUM(
             value = 5.12,
             text = resourceReference(R.string.yield_module_rate_info_sheet_chart_average, wrappedList("5.12%")),
-            title = EarnApyChartTexts.averageApy,
+            title = resourceReference(R.string.yield_module_incentive_chart_average_apy),
             rate = stringReference("5.12%"),
         )
         assertThat(actual.average).isEqualTo(expected)
@@ -234,10 +233,19 @@ internal class EarnApyChartConverterTest {
     }
 
     @Test
+    fun `GIVEN a callback without a calculator WHEN convert THEN there is no calculator button`() {
+        // Act
+        val actual = convert(history, params = params(callback = mockk(relaxed = true), hasCalculator = false))
+
+        // Assert
+        assertThat(actual.onCalculatorClick).isNull()
+    }
+
+    @Test
     fun `GIVEN a callback WHEN onCalculatorClick THEN the callback is called once`() {
         // Arrange
         val callback = mockk<EarnApyChartComponent.ModelCallback>(relaxed = true)
-        val actual = convert(history, params = params(callback = callback))
+        val actual = convert(history, params = params(callback = callback, hasCalculator = true))
 
         // Act
         requireNotNull(actual.onCalculatorClick).invoke()
@@ -385,13 +393,13 @@ internal class EarnApyChartConverterTest {
         private fun provideTestModels() = listOf(
             RateTitleModel(
                 type = EarnRateType.APY,
-                expectedCurrent = EarnApyChartTexts.currentApy,
-                expectedAverage = EarnApyChartTexts.averageApy,
+                expectedCurrent = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
+                expectedAverage = resourceReference(R.string.yield_module_incentive_chart_average_apy),
             ),
             RateTitleModel(
                 type = EarnRateType.APR,
-                expectedCurrent = EarnApyChartTexts.currentApr,
-                expectedAverage = EarnApyChartTexts.averageApr,
+                expectedCurrent = resourceReference(R.string.earn_chart_current_apr),
+                expectedAverage = resourceReference(R.string.earn_chart_average_apr),
             ),
         )
     }
@@ -422,12 +430,14 @@ internal class EarnApyChartConverterTest {
 
     private fun params(
         callback: EarnApyChartComponent.ModelCallback? = null,
+        hasCalculator: Boolean = false,
         rate: EarnProductRate = rate("0.055", EarnRateType.APY),
     ) = EarnApyChartComponent.Params(
         periods = periods,
         defaultPeriod = periods[2],
         history = { IllegalStateException("unused").left() },
         currentRate = MutableStateFlow(rate),
+        hasCalculator = hasCalculator,
         callback = callback,
     )
 

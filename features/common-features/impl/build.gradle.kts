@@ -33,6 +33,8 @@ dependencies {
     api(projects.domain.manageTokens)
     api(projects.domain.markets)
     implementation(projects.domain.jointAccount)
+    implementation(projects.domain.onramp)
+    implementation(projects.domain.onramp.models)
     api(projects.domain.markets.models)
     api(projects.domain.models)
     api(projects.domain.transaction)

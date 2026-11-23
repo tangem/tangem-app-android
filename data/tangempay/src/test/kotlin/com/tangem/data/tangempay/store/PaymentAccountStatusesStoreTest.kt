@@ -176,7 +176,7 @@ internal class PaymentAccountStatusesStoreTest {
     ) = PaymentAccountStatusesStore(
         runtimeStore = RuntimeSharedStore<WalletIdWithPaymentStatus>(),
         persistenceDataStore = persistenceDataStore,
-        converter = PaymentAccountStatusValueDMConverter(currencyFactory),
+        converter = PaymentAccountStatusValueDMConverter(tangemPayCurrencyFactory = currencyFactory),
         userWalletsListRepository = mockk<UserWalletsListRepository> {
             every { this@mockk.userWallets } returns userWallets
         },

@@ -2,6 +2,7 @@ package com.tangem.features.tangempay.withdraw.bank.preview.completion
 
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
@@ -35,11 +36,15 @@ internal class BankWithdrawCompletionFactory @Inject constructor(
                     productInstanceId = productInstanceId,
                     onDestinationChanged = callbacks.onDestinationChanged,
                     onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
+                    newRecipientListener = callbacks.newRecipientListener,
                 ),
                 spei = speiCompletionFactory.create(
                     userWalletId = sourceAccount.userWalletId,
                     productInstanceId = productInstanceId,
                     onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
+                    onQuoteExpired = callbacks.onQuoteExpired,
+                    newRecipientListener = callbacks.newRecipientListener,
+                    onTransferSent = callbacks.onTransferSent,
                 ),
             )
         } ?: UnavailableBankWithdrawCompletion
@@ -47,8 +52,11 @@ internal class BankWithdrawCompletionFactory @Inject constructor(
 
     data class Callbacks(
         val onOrderCreated: (BankOfframpOrderResult) -> Unit,
+        val onTransferSent: (BankOfframpTransfer) -> Unit,
         val onDestinationChanged: (OfframpDestination) -> Unit,
         val onNetworkFeeChanged: (BigDecimal) -> Unit,
+        val onQuoteExpired: () -> Unit,
+        val newRecipientListener: NewRecipientListener,
     )
 }
 

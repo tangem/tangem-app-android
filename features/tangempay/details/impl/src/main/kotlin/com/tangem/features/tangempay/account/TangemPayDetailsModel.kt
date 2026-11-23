@@ -28,23 +28,32 @@ import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.*
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
+import com.tangem.domain.models.wallet.isColdWallet
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.TangemPayTopUpData
+import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
 import com.tangem.domain.moneyaccount.usecase.RenewTangemPaySessionUseCase
 import com.tangem.domain.tangempay.usecase.*
 import com.tangem.domain.tangempay.usecase.bankofframp.FindActiveBankOfframpOrderUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.AccountType
+import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.NoticeState
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.BankCredentials
+import com.tangem.domain.tangempay.model.KycAdditionalInfoAccount
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
+import com.tangem.domain.tangempay.utils.isKycAdditionalInfoActionRequired
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
 import com.tangem.features.tangempay.account.cashback.withCashback
 import com.tangem.features.tangempay.addfunds.AddFundsListener
 import com.tangem.features.tangempay.common.*
+import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.tangempay.components.TangemPayDetailsContainerComponent
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.multichain.choosenetwork.ChooseNetworkListener
@@ -82,8 +91,11 @@ internal class TangemPayDetailsModel @Inject constructor(
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val findActiveBankOfframpOrderUseCase: FindActiveBankOfframpOrderUseCase,
     private val dismissVirtualAccountOrderFailureUseCase: DismissVirtualAccountOrderFailureUseCase,
+    getUserWalletUseCase: GetUserWalletUseCase,
     cashbackControllerFactory: TangemPayCashbackController.Factory,
     tangemPayCurrencyFactory: TangemPayCurrencyFactory,
+    tangemPayFeatureToggles: TangemPayFeatureToggles,
+    kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
 ) : Model(),
     TangemPayTxHistoryUiActions,
     TangemPayDetailIntents,
@@ -103,6 +115,9 @@ internal class TangemPayDetailsModel @Inject constructor(
         onBack = router::pop,
         onOpenMenu = ::onOpenMenu,
         intents = this,
+        isColdWallet = getUserWalletUseCase(userWalletId).getOrNull()?.isColdWallet == true,
+        isCardRemovalAnimated = tangemPayFeatureToggles.isCardActionsEnabled,
+        isDsMenuEnabled = tangemPayFeatureToggles.isCardActionsEnabled,
     )
 
     private val baseState = MutableStateFlow(
@@ -136,8 +151,22 @@ internal class TangemPayDetailsModel @Inject constructor(
 
     private val isInitialRouteHandled = MutableStateFlow(false)
 
+    private val kycAdditionalInfoNotice = KycAdditionalInfoNotice(
+        account = KycAdditionalInfoAccount(userWalletId = userWalletId, accountType = AccountType.PAYMENT),
+        popupStore = kycAdditionalInfoPopupStore,
+        analytics = analytics,
+        uiMessageSender = uiMessageSender,
+        isOpenedFromPush = params.isOpenedFromKycPush,
+        onProvideInformation = ::openKyc,
+        onContactSupport = ::sendFeatureIsBetaSupportEmail,
+    )
+
     init {
-        analytics.send(TangemPayAnalyticsEvents.MainScreenOpened())
+        analytics.send(
+            TangemPayAnalyticsEvents.MainScreenOpened(
+                additionalVerificationNotice = NoticeState.of(isRequired = isInitialKycAdditionalInfoRequired()),
+            ),
+        )
 
         paymentAccountStatusSupplier.invoke(userWalletId)
             .onEach { status -> currentStatus.update { status } }
@@ -165,8 +194,26 @@ internal class TangemPayDetailsModel @Inject constructor(
                     }
                     else -> baseState.update { stateFactory.getLoadingState() }
                 }
+                handleKycAdditionalInfo(state)
             }
             .launchIn(modelScope)
+    }
+
+    private fun isInitialKycAdditionalInfoRequired(): Boolean =
+        (params.initialStatus.value as? PaymentAccountStatusValue.Loaded)?.isKycAdditionalInfoActionRequired == true
+
+    private suspend fun handleKycAdditionalInfo(state: PaymentAccountStatusValue) {
+        val isRequired = when (state) {
+            is PaymentAccountStatusValue.Loaded -> state.isKycAdditionalInfoActionRequired
+            is PaymentAccountStatusValue.Deactivated,
+            is PaymentAccountStatusValue.Error.CardIssueFailed,
+            -> false
+            else -> return
+        }
+        kycAdditionalInfoNotice.onStatus(
+            isRequired = isRequired,
+            isPopupAllowed = params.initialRoute == TangemPayDetailsInitialRoute.ACCOUNT_DETAILS,
+        )
     }
 
     private fun handleInitialRoute() {
@@ -282,6 +329,10 @@ internal class TangemPayDetailsModel @Inject constructor(
 
     override fun onContactSupportClicked() {
         analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        sendFeatureIsBetaSupportEmail()
+    }
+
+    private fun sendFeatureIsBetaSupportEmail() {
         val customerId = currentStatus.value.customerId ?: return
         modelScope.launch {
             sendFeedbackEmailUseCase.invoke(
@@ -303,6 +354,14 @@ internal class TangemPayDetailsModel @Inject constructor(
 
     override fun onBankTransferOnrampFailedBannerDismissed() {
         modelScope.launch { dismissVirtualAccountOrderFailureUseCase(userWalletId) }
+    }
+
+    override fun onProvideKycInformationClick() {
+        kycAdditionalInfoNotice.onBannerProvideInformationClick()
+    }
+
+    private fun openKyc() {
+        router.push(AppRoute.Kyc(userWalletId = userWalletId))
     }
 
     override fun onCardIssueFailedSupportClick() {

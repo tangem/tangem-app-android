@@ -15,6 +15,7 @@ import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpTransfer
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
@@ -29,6 +30,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -50,15 +52,20 @@ internal class SpeiBankWithdrawCompletionTest {
     private val draft = savedRecipientDraft().copy(destination = SPEI_DESTINATION, networkFee = NETWORK_FEE)
     private val token = requireNotNull(draft.source).token
     private val changedNetworkFees = mutableListOf<BigDecimal>()
+    private val sentTransfers = mutableListOf<BankOfframpTransfer>()
     private val idempotencyKeys = mutableListOf<String>()
     private val states = mutableListOf<CompletionState>()
     private var now: DateTime = NOW
+    private val newRecipientListener: NewRecipientListener = mockk(relaxed = true)
+    private var expiredQuoteCount = 0
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(bankOfframpOrderRepository, moneyAccountTransfer)
+        clearMocks(bankOfframpOrderRepository, moneyAccountTransfer, newRecipientListener)
+        expiredQuoteCount = 0
         now = NOW
         changedNetworkFees.clear()
+        sentTransfers.clear()
         idempotencyKeys.clear()
         states.clear()
         coEvery {
@@ -75,7 +82,7 @@ internal class SpeiBankWithdrawCompletionTest {
     }
 
     @Test
-    fun `GIVEN draft WHEN prepare THEN the amount is quoted for the recipient and the quote is held`() = runTest {
+    fun `GIVEN draft WHEN prepare THEN the amount with its SPEI fee is quoted and the quote is held`() = runTest {
         // Arrange
         val completion = createCompletion()
 
@@ -87,7 +94,7 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.Saved(bankAccountId = "acc-1"),
                 idempotencyKey = any(),
             )
@@ -116,9 +123,10 @@ internal class SpeiBankWithdrawCompletionTest {
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         val heldWhileRequested = mutableListOf<BankOfframpQuote?>()
+        val newerQuote = quote(quoteId = "quote-2", sourceAmount = BigDecimal("606.57"))
         coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } coAnswers {
             heldWhileRequested.add(completion.quote.value)
-            quote(quoteId = "quote-2").right()
+            newerQuote.right()
         }
 
         // Act
@@ -126,7 +134,7 @@ internal class SpeiBankWithdrawCompletionTest {
 
         // Assert
         assertThat(heldWhileRequested).containsExactly(null)
-        assertThat(completion.quote.value).isEqualTo(quote(quoteId = "quote-2"))
+        assertThat(completion.quote.value).isEqualTo(newerQuote)
     }
 
     @Test
@@ -142,21 +150,17 @@ internal class SpeiBankWithdrawCompletionTest {
         // Assert
         coVerify(exactly = 1) { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) }
         coVerify(exactly = 1) {
-            moneyAccountTransfer.send(userWalletId, token, BigDecimal("500.00"), TRANSFER_ADDRESS, NETWORK_FEE)
+            moneyAccountTransfer.send(userWalletId, token, BigDecimal("505.56"), TRANSFER_ADDRESS, NETWORK_FEE)
         }
+        assertThat(sentTransfers).containsExactly(transfer())
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
 
-    @ParameterizedTest
-    @MethodSource("provideMismatchModels")
-    fun `GIVEN transfer or quote off the confirmed amount WHEN complete THEN general failure and nothing sent`(
-        model: MismatchModel,
-    ) = runTest {
+    @Test
+    fun `GIVEN transfer off the quoted amount WHEN complete THEN general failure and nothing sent`() = runTest {
         // Arrange
-        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
-            quote(sourceAmount = model.quoteSourceAmount).right()
         coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = model.transferSourceAmount).right()
+            transfer(sourceAmount = BigDecimal("505.50")).right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -172,12 +176,24 @@ internal class SpeiBankWithdrawCompletionTest {
         ).inOrder()
     }
 
-    private fun provideMismatchModels() = listOf(
-        MismatchModel(quoteSourceAmount = BigDecimal("500.00"), transferSourceAmount = BigDecimal("505.50")),
-        MismatchModel(quoteSourceAmount = BigDecimal("505.50"), transferSourceAmount = BigDecimal("505.50")),
-    )
+    @Test
+    fun `GIVEN quote off the requested amount WHEN prepare THEN quote failure and no quote held`() = runTest {
+        // Arrange
+        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
+            quote(sourceAmount = BigDecimal("505.50")).right()
+        val completion = createCompletion()
 
-    data class MismatchModel(val quoteSourceAmount: BigDecimal, val transferSourceAmount: BigDecimal)
+        // Act
+        completion.prepare(draft, states::add)
+
+        // Assert
+        assertThat(completion.quote.value).isNull()
+        assertThat(states).containsExactly(
+            CompletionState.Idle,
+            CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true),
+        ).inOrder()
+        coVerify(exactly = 0) { bankOfframpOrderRepository.createTransfer(any(), any()) }
+    }
 
     @Test
     fun `GIVEN no quote held WHEN complete THEN a quote is requested and nothing is sent`() = runTest {
@@ -247,7 +263,7 @@ internal class SpeiBankWithdrawCompletionTest {
     fun `GIVEN transfer amount equal to the quote in another scale WHEN complete THEN it is sent`() = runTest {
         // Arrange
         coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = BigDecimal("500")).right()
+            transfer(sourceAmount = BigDecimal("505.560")).right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -257,7 +273,7 @@ internal class SpeiBankWithdrawCompletionTest {
 
         // Assert
         coVerify(exactly = 1) {
-            moneyAccountTransfer.send(userWalletId, token, BigDecimal("500"), TRANSFER_ADDRESS, NETWORK_FEE)
+            moneyAccountTransfer.send(userWalletId, token, BigDecimal("505.560"), TRANSFER_ADDRESS, NETWORK_FEE)
         }
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
@@ -296,6 +312,36 @@ internal class SpeiBankWithdrawCompletionTest {
             coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
             assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Idle).inOrder()
         }
+
+    @Test
+    fun `GIVEN transfer refused as expired WHEN complete THEN the expired quote is reported once`() = runTest {
+        // Arrange
+        coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
+            BankOfframpError.QuoteExpired.left()
+        val completion = createCompletion()
+        completion.prepare(draft, states::add)
+
+        // Act
+        completion.complete(draft, states::add)
+
+        // Assert
+        assertThat(expiredQuoteCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `GIVEN transfer refused for another reason WHEN complete THEN no expired quote is reported`() = runTest {
+        // Arrange
+        coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
+            BankOfframpError.Rejected.left()
+        val completion = createCompletion()
+        completion.prepare(draft, states::add)
+
+        // Act
+        completion.complete(draft, states::add)
+
+        // Assert
+        assertThat(expiredQuoteCount).isEqualTo(0)
+    }
 
     @ParameterizedTest
     @MethodSource("provideTransientFailureModels")
@@ -340,7 +386,7 @@ internal class SpeiBankWithdrawCompletionTest {
             // Assert
             assertThat(states).containsExactly(
                 CompletionState.Idle,
-                CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104110999),
+                CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104110999, isQuoteFailure = true),
             ).inOrder()
             assertThat(testScheduler.currentTime).isEqualTo(120_000L)
             coVerify(exactly = 8) { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) }
@@ -368,7 +414,7 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.New(details = SPEI_RECIPIENT_DETAILS),
                 idempotencyKey = any(),
             )
@@ -377,12 +423,98 @@ internal class SpeiBankWithdrawCompletionTest {
             bankOfframpOrderRepository.createQuote(
                 userWalletId = userWalletId,
                 productInstanceId = PRODUCT_INSTANCE_ID,
-                amount = BigDecimal("500.00"),
+                amount = BigDecimal("505.56"),
                 recipient = BankOfframpRecipient.Saved(bankAccountId = "acc-new"),
                 idempotencyKey = any(),
             )
         }
     }
+
+    @Test
+    fun `GIVEN new recipient WHEN quoted twice THEN recipient saved reported once for SPEI`() = runTest {
+        // Arrange
+        val newRecipientDraft = newSpeiRecipientDraft()
+        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returnsMany listOf(
+            quote(bankAccountId = "acc-new", expiresAt = NOW.plusMinutes(2)).right(),
+            quote(bankAccountId = "acc-new").right(),
+        )
+        val completion = createCompletion()
+        completion.prepare(newRecipientDraft, states::add)
+        now = NOW.plusMinutes(2).minusSeconds(10)
+
+        // Act
+        completion.complete(newRecipientDraft, states::add)
+
+        // Assert
+        coVerify(exactly = 2) { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) }
+        verify(exactly = 1) { newRecipientListener.onSaved(SPEI_RECIPIENT_DETAILS) }
+        verify(exactly = 0) { newRecipientListener.onRejected(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN saved recipient WHEN quoted THEN no recipient result reported`() = runTest {
+        // Arrange
+        val completion = createCompletion()
+
+        // Act
+        completion.prepare(draft, states::add)
+
+        // Assert
+        verify(exactly = 0) { newRecipientListener.onSaved(any()) }
+        verify(exactly = 0) { newRecipientListener.onRejected(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideRecipientRefusalModels")
+    fun `GIVEN new recipient WHEN quote fails THEN only an answered refusal reported with its code`(
+        model: RecipientRefusalModel,
+    ) = runTest {
+        // Arrange
+        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
+            model.error.left()
+        val completion = createCompletion()
+
+        // Act
+        completion.prepare(newSpeiRecipientDraft(), states::add)
+
+        // Assert
+        verify(exactly = model.expectedRejections) {
+            newRecipientListener.onRejected(recipient = SPEI_RECIPIENT_DETAILS, errorCode = model.error.errorCode)
+        }
+        verify(exactly = 0) { newRecipientListener.onSaved(any()) }
+    }
+
+    @Test
+    fun `GIVEN recipient saved by an earlier quote WHEN a later quote is refused THEN no rejection reported`() =
+        runTest {
+            // Arrange
+            val newRecipientDraft = newSpeiRecipientDraft()
+            coEvery {
+                bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any())
+            } returnsMany listOf(
+                quote(bankAccountId = "acc-new", expiresAt = NOW.plusMinutes(2)).right(),
+                INVALID_RECIPIENT.left(),
+            )
+            val completion = createCompletion()
+            completion.prepare(newRecipientDraft, states::add)
+            now = NOW.plusMinutes(2).minusSeconds(10)
+
+            // Act
+            completion.prepare(newRecipientDraft, states::add)
+
+            // Assert
+            coVerify(exactly = 1) {
+                bankOfframpOrderRepository.createQuote(
+                    userWalletId = userWalletId,
+                    productInstanceId = PRODUCT_INSTANCE_ID,
+                    amount = any(),
+                    recipient = BankOfframpRecipient.Saved(bankAccountId = "acc-new"),
+                    idempotencyKey = any(),
+                )
+            }
+            verify(exactly = 1) { newRecipientListener.onSaved(SPEI_RECIPIENT_DETAILS) }
+            verify(exactly = 0) { newRecipientListener.onRejected(any(), any()) }
+        }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -426,6 +558,25 @@ internal class SpeiBankWithdrawCompletionTest {
             assertThat(idempotencyKeys).hasSize(2)
         }
 
+    @Test
+    fun `GIVEN no quote held WHEN complete and the new quote is refused THEN a quote failure and nothing sent`() =
+        runTest {
+            // Arrange
+            coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
+                BankOfframpError.AmountOutOfLimits.left()
+            val completion = createCompletion()
+
+            // Act
+            completion.complete(draft, states::add)
+
+            // Assert
+            assertThat(states).containsExactly(
+                CompletionState.Idle,
+                CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140168, isQuoteFailure = true),
+            ).inOrder()
+            coVerify(exactly = 0) { bankOfframpOrderRepository.createTransfer(any(), any()) }
+        }
+
     @ParameterizedTest
     @MethodSource("provideSendFailureModels")
     fun `GIVEN send fails WHEN complete THEN the state follows the failure`(model: SendFailureModel) = runTest {
@@ -441,6 +592,7 @@ internal class SpeiBankWithdrawCompletionTest {
         // Assert
         assertThat(states).containsExactly(CompletionState.Sending, model.expected).inOrder()
         assertThat(changedNetworkFees).isEqualTo(model.expectedNetworkFees)
+        assertThat(sentTransfers).isEmpty()
     }
 
     @Test
@@ -465,35 +617,35 @@ internal class SpeiBankWithdrawCompletionTest {
     private fun provideTestModels() = listOf(
         RefusalModel(
             error = BankOfframpError.Validation,
-            expected = CompletionState.Failed(failure = PreviewFailure.General),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.SenderRegionUnsupported,
-            expected = CompletionState.Failed(failure = PreviewFailure.SenderRegion, errorCode = 104140165),
+            expected = CompletionState.Failed(failure = PreviewFailure.SenderRegion, errorCode = 104140165, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.AmountOutOfLimits,
-            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140168),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140168, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.VerificationIncomplete,
-            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140166),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140166, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.Unknown(cause = null, errorCode = 104110001),
-            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104110001),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104110001, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.QuoteExpired,
-            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140164),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104140164, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.Unknown(cause = null, isOutcomeUnknown = true, errorCode = 104004001),
-            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104004001),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, errorCode = 104004001, isQuoteFailure = true),
         ),
         RefusalModel(
             error = BankOfframpError.Unknown(cause = null),
-            expected = CompletionState.Failed(failure = PreviewFailure.General),
+            expected = CompletionState.Failed(failure = PreviewFailure.General, isQuoteFailure = true),
         ),
     )
 
@@ -535,10 +687,27 @@ internal class SpeiBankWithdrawCompletionTest {
         val expectedNetworkFees: List<BigDecimal> = emptyList(),
     )
 
+    private fun provideRecipientRefusalModels() = listOf(
+        RecipientRefusalModel(error = INVALID_RECIPIENT, expectedRejections = 1),
+        RecipientRefusalModel(error = BankOfframpError.RecipientRegionUnsupported, expectedRejections = 1),
+        RecipientRefusalModel(error = BankOfframpError.BusinessUnsupported, expectedRejections = 1),
+        RecipientRefusalModel(error = BankOfframpError.AmountOutOfLimits, expectedRejections = 0),
+        RecipientRefusalModel(error = BankOfframpError.SenderRegionUnsupported, expectedRejections = 0),
+        RecipientRefusalModel(error = BankOfframpError.VerificationIncomplete, expectedRejections = 0),
+        RecipientRefusalModel(error = BankOfframpError.Rejected, expectedRejections = 0),
+        RecipientRefusalModel(error = BankOfframpError.Unknown(cause = null), expectedRejections = 0),
+        RecipientRefusalModel(error = OFFLINE, expectedRejections = 0),
+    )
+
+    internal data class RecipientRefusalModel(val error: BankOfframpError, val expectedRejections: Int)
+
     private fun createCompletion() = SpeiBankWithdrawCompletion(
         userWalletId = userWalletId,
         productInstanceId = PRODUCT_INSTANCE_ID,
         onNetworkFeeChanged = changedNetworkFees::add,
+        onQuoteExpired = { expiredQuoteCount++ },
+        newRecipientListener = newRecipientListener,
+        onTransferSent = sentTransfers::add,
         bankOfframpOrderRepository = bankOfframpOrderRepository,
         moneyAccountTransfer = moneyAccountTransfer,
         currentTimeProvider = CurrentTimeProvider { now.millis },
@@ -563,7 +732,7 @@ internal class SpeiBankWithdrawCompletionTest {
         quoteId: String = QUOTE_ID,
         bankAccountId: String = "acc-1",
         expiresAt: DateTime = FAR_EXPIRY,
-        sourceAmount: BigDecimal = BigDecimal("500.00"),
+        sourceAmount: BigDecimal = BigDecimal("505.56"),
     ) =
         bankOfframpQuote(
             quoteId = quoteId,
@@ -574,8 +743,7 @@ internal class SpeiBankWithdrawCompletionTest {
             expiresAt = expiresAt,
         )
 
-    private fun transfer(sourceAmount: BigDecimal = BigDecimal("500.00")) = BankOfframpTransfer(
-        transferId = "transfer-1",
+    private fun transfer(sourceAmount: BigDecimal = BigDecimal("505.56")) = bankOfframpTransfer(
         depositAddress = TRANSFER_ADDRESS,
         sourceAmount = sourceAmount,
         destinationAmount = BigDecimal("8530.13"),
@@ -590,6 +758,7 @@ internal class SpeiBankWithdrawCompletionTest {
         val NOW: DateTime = DateTime.parse("2026-11-10T10:00:00Z")
         val FAR_EXPIRY: DateTime = NOW.plusMinutes(15)
         val OFFLINE = BankOfframpError.Unknown(cause = null, isOutcomeUnknown = true, errorCode = 104110999)
+        val INVALID_RECIPIENT = BankOfframpError.BadRequest
         val SERVER_UNAVAILABLE = BankOfframpError.Unknown(cause = null, isOutcomeUnknown = true, errorCode = 104004006)
         val SPEI_DESTINATION = speiDestination()
         val SPEI_RECIPIENT_DETAILS = BankAccountDetails(

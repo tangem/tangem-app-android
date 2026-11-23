@@ -36,6 +36,7 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.models.wallet.isImported
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.onboarding.repository.OnboardingRepository
+import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
 import com.tangem.features.wallet.WalletLinkComponent
@@ -45,6 +46,7 @@ import com.tangem.features.walletconnect.components.WcRoutingComponent
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.tap.LockUserWalletsTimer
 import com.tangem.tap.common.SnackbarHandler
 import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
@@ -56,8 +58,8 @@ import com.tangem.tap.routing.component.RoutingComponent.Child
 import com.tangem.tap.routing.configurator.AppRouterConfig
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
-import com.tangem.tap.routing.utils.DeepLinkFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
+import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.R
 import dagger.assisted.Assisted
@@ -76,7 +78,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val uiDependencies: UiDependencies,
     private val wcRoutingComponentFactory: WcRoutingComponent.Factory,
     private val campaignsComponentFactory: CampaignsComponent.Factory,
-    private val deeplinkFactory: DeepLinkFactory,
+    private val rootDeepLinkDispatcher: RootDeepLinkDispatcher,
     private val tangemHotSDKProxy: TangemHotSDKProxy,
     private val hotAccessCodeRequestComponentFactory: HotAccessCodeRequestComponent.Factory,
     private val hotAccessCodeRequesterProxy: HotWalletPasswordRequesterProxy,
@@ -86,10 +88,12 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val onboardingRepository: OnboardingRepository,
     private val appsFlyerDeeplinkRouter: AppsFlyerDeeplinkRouter,
     private val promoPageRouter: PromoPageRouter,
+    private val lockUserWalletsTimer: LockUserWalletsTimer,
     private val trackingContextProxy: TrackingContextProxy,
     private val scanFailsComponentFactory: ScanFailsComponent.Factory,
     private val scanFailsRequesterProxy: ScanFailsRequesterProxy,
     private val walletLinkComponentFactory: WalletLinkComponent.Factory,
+    private val globalPortfolioSelectorComponentFactory: GlobalPortfolioSelectorComponent.Factory,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val analyticsExceptionHandler: AnalyticsExceptionHandler,
     private val backupServiceProvider: BackupServiceProvider,
@@ -126,6 +130,10 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     /** Created eagerly: it serves link requests from any feature, including before the first frame is drawn */
     private val walletLinkComponent: WalletLinkComponent =
         walletLinkComponentFactory.create(child("walletLinkComponent"), Unit)
+
+    /** Created eagerly: it serves pick requests from deeplinks, which can arrive before the first frame is drawn */
+    private val globalPortfolioSelectorComponent: GlobalPortfolioSelectorComponent =
+        globalPortfolioSelectorComponentFactory.create(child("globalPortfolioSelectorComponent"), Unit)
 
     private val navigation = navigationProvider.getOrCreateTyped<AppRoute>()
 
@@ -164,7 +172,6 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
             currentRoute.value = stack.active.configuration
             wcRoutingComponent.onAppRouteChange(stack.active.configuration)
-            deeplinkFactory.checkRoutingReadiness(stack.active.configuration)
 
             if (appRouterConfig.stack != stackItems) {
                 appRouterConfig.stack = stackItems
@@ -173,8 +180,10 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
         configureProxies()
         initializeInitialNavigation()
-        appsFlyerDeeplinkRouter.observe(scope = componentScope, currentRoute = currentRoute)
-        promoPageRouter.observe(scope = componentScope, currentRoute = currentRoute)
+        rootDeepLinkDispatcher.observe(scope = componentScope, currentRoute = currentRoute, router = router)
+        appsFlyerDeeplinkRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
+        promoPageRouter.observe(scope = componentScope, currentRoute = currentRoute, router = router)
+        lockUserWalletsTimer.observe(scope = componentScope, router = router)
     }
 
     private fun initializeInitialNavigation() {
@@ -225,6 +234,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             wcContent = { wcRoutingComponent.Content(it) },
             promoContent = { campaignsComponent.Content(it) },
             walletLinkContent = { walletLinkComponent.Content(it) },
+            globalPortfolioSelectorContent = { globalPortfolioSelectorComponent.Content(it) },
             hotAccessCodeContent = { hotAccessCodeRequestComponent.Content(it) },
             startupGateContent = { appStartupGateComponent.Content(it) },
             scanFailsContent = { scanFailsComponent.Content(it) },

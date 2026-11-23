@@ -9,7 +9,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
-import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -20,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import org.junit.jupiter.params.ParameterizedTest
 
 internal class SwapModelTronGaslessDexFeeTest : SwapModelTestBase() {
 
@@ -28,7 +26,7 @@ internal class SwapModelTronGaslessDexFeeTest : SwapModelTestBase() {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(swapInteractor, swapFeatureToggles, isEvmGaslessFeeSupportedForNetwork)
+        clearMocks(swapInteractor, isEvmGaslessFeeSupportedForNetwork)
         setUpBase()
         coEvery {
             swapInteractor.loadSwapFee(
@@ -49,10 +47,9 @@ internal class SwapModelTronGaslessDexFeeTest : SwapModelTestBase() {
     inner class LoadFeeExtended {
 
         @Test
-        fun `GIVEN Tron DEX swap and toggle on WHEN loadFeeExtended THEN loads gasless fee for quoted swap data`() =
+        fun `GIVEN Tron DEX swap WHEN loadFeeExtended THEN loads gasless fee for quoted swap data`() =
             runTest {
                 // Arrange
-                every { swapFeatureToggles.isTronGaslessDexSwapEnabled } returns true
                 val fromStatus = swapCurrencyStatus(currency = token(Blockchain.Tron))
                 val model = createLoadedModel(fromStatus)
 
@@ -75,10 +72,9 @@ internal class SwapModelTronGaslessDexFeeTest : SwapModelTestBase() {
             }
 
         @Test
-        fun `GIVEN EVM DEX swap and EVM gasless toggle on WHEN loadFeeExtended THEN loads gasless fee for quoted swap data`() =
+        fun `GIVEN EVM DEX swap and EVM gasless supported WHEN loadFeeExtended THEN loads gasless fee for quoted swap data`() =
             runTest {
                 // Arrange
-                every { swapFeatureToggles.isEvmGaslessDexSwapEnabled } returns true
                 every { isEvmGaslessFeeSupportedForNetwork(any()) } returns true
                 val fromStatus = swapCurrencyStatus(currency = token(Blockchain.Ethereum))
                 val model = createLoadedModel(fromStatus)
@@ -101,34 +97,24 @@ internal class SwapModelTronGaslessDexFeeTest : SwapModelTestBase() {
                 }
             }
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN DEX swap without Tron gasless WHEN loadFeeExtended THEN network is not supported`(
-            model: UnsupportedModel,
-        ) = runTest {
-            // Arrange
-            every { swapFeatureToggles.isTronGaslessDexSwapEnabled } returns model.isToggleEnabled
-            every { swapFeatureToggles.isEvmGaslessDexSwapEnabled } returns false
-            val fromStatus = swapCurrencyStatus(currency = token(model.blockchain))
-            val swapModel = createLoadedModel(fromStatus)
+        @Test
+        fun `GIVEN EVM DEX swap without EVM gasless support WHEN loadFeeExtended THEN network is not supported`() =
+            runTest {
+                // Arrange
+                every { isEvmGaslessFeeSupportedForNetwork(any()) } returns false
+                val fromStatus = swapCurrencyStatus(currency = token(Blockchain.Ethereum))
+                val swapModel = createLoadedModel(fromStatus)
 
-            // Act
-            val result = swapModel.feeSelectorRepository.loadFeeExtended(selectedToken = null)
+                // Act
+                val result = swapModel.feeSelectorRepository.loadFeeExtended(selectedToken = null)
 
-            // Assert
-            assertThat(result).isEqualTo(GetFeeError.GaslessError.NetworkIsNotSupported.left())
-            coVerify(exactly = 0) {
-                swapInteractor.loadSwapFee(any(), any(), any(), any(), any(), any(), any(), any())
+                // Assert
+                assertThat(result).isEqualTo(GetFeeError.GaslessError.NetworkIsNotSupported.left())
+                coVerify(exactly = 0) {
+                    swapInteractor.loadSwapFee(any(), any(), any(), any(), any(), any(), any(), any())
+                }
             }
-        }
-
-        private fun provideTestModels() = listOf(
-            UnsupportedModel(blockchain = Blockchain.Tron, isToggleEnabled = false),
-            UnsupportedModel(blockchain = Blockchain.Ethereum, isToggleEnabled = true),
-        )
     }
-
-    data class UnsupportedModel(val blockchain: Blockchain, val isToggleEnabled: Boolean)
 
     private fun createLoadedModel(fromStatus: com.tangem.domain.swap.models.SwapCurrencyStatus): SwapModel {
         val provider = swapProvider()

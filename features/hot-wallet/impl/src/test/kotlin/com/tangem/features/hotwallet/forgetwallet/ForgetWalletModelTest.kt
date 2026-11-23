@@ -382,23 +382,29 @@ internal class ForgetWalletModelTest {
         }
 
     @Test
-    fun `GIVEN social deletion AND local deletion fails WHEN confirmed THEN the error is reported`() = runTest {
-        // Arrange
-        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(hotWallet)
-        every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns false
-        coEvery { deleteWalletUseCase(walletId) } returns DeleteWalletError.UnableToDelete.left()
+    fun `GIVEN social deletion AND local deletion fails WHEN confirmed THEN the error is reported in a dialog`() =
+        runTest {
+            // Arrange
+            coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(hotWallet)
+            every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns false
+            coEvery { deleteWalletUseCase(walletId) } returns DeleteWalletError.UnableToDelete.left()
+            val model = createModel(this, deleteCloudBackup = false, deleteSocialRecovery = true)
+            val sentMessages = mutableListOf<UiMessage>()
 
-        // Act
-        confirmForget(createModel(this, deleteCloudBackup = false, deleteSocialRecovery = true))
+            // Act
+            confirmForget(model, sentMessages)
 
-        // Assert
-        verify(exactly = 1) {
-            analyticsEventHandler.send(
-                WalletSettingsAnalyticEvents.DeleteWalletError(errorMessage = "Local deletion error"),
-            )
+            // Assert
+            val dialog = sentMessages.filterIsInstance<DialogMessage>().last()
+            assertThat(dialog.title).isEqualTo(resourceReference(R.string.common_something_went_wrong))
+            assertThat(dialog.message).isEqualTo(resourceReference(R.string.social_wallet_delete_error_description))
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    WalletSettingsAnalyticEvents.DeleteWalletError(errorMessage = "Local deletion error"),
+                )
+            }
+            verify(exactly = 0) { analyticsEventHandler.send(ofType<WalletSettingsAnalyticEvents.WalletDeleted>()) }
         }
-        verify(exactly = 0) { analyticsEventHandler.send(ofType<WalletSettingsAnalyticEvents.WalletDeleted>()) }
-    }
 
     @Test
     fun `GIVEN social deletion WHEN delete clicked THEN the social login texts are shown`() = runTest {
