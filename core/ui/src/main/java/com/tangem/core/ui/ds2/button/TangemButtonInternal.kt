@@ -299,6 +299,7 @@ private fun ContentRow(
 
         AnimatedVisibility(
             visible = text != null,
+            modifier = Modifier.weight(1f, fill = false),
             enter = TangemTransition.SlotEnterHorizontally,
             exit = TangemTransition.SlotExitHorizontally,
         ) {
