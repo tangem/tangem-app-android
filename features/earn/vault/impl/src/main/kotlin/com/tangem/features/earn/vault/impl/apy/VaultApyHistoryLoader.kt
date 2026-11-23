@@ -22,15 +22,19 @@ internal class VaultApyHistoryLoader @Inject constructor(
     private val repository: EarnVaultRepository,
 ) {
 
-    suspend fun load(marketId: EarnVaultMarketId, period: EarnPeriod): Either<Throwable, EarnApyHistory> =
-        repository.getApyHistory(marketId, VaultChartPeriod.of(period).period)
-            .map { history -> history.toEarnHistory() }
-            .mapLeft { IllegalStateException("Earn vault APY history: $it") }
+    /** @param timeZone the chart reads points in this zone, so a day is placed at its local midnight */
+    suspend fun load(
+        marketId: EarnVaultMarketId,
+        period: EarnPeriod,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Either<Throwable, EarnApyHistory> = repository.getApyHistory(marketId, VaultChartPeriod.of(period).period)
+        .map { history -> history.toEarnHistory(timeZone) }
+        .mapLeft { IllegalStateException("Earn vault APY history: $it") }
 
-    private fun EarnVaultApyHistory.toEarnHistory() = EarnApyHistory(
+    private fun EarnVaultApyHistory.toEarnHistory(timeZone: TimeZone) = EarnApyHistory(
         points = points.map { point ->
             EarnApyPoint(
-                at = point.date.atStartOfDayIn(TimeZone.UTC),
+                at = point.date.atStartOfDayIn(timeZone),
                 rate = EarnProductRate(fraction = point.apy, type = EarnRateType.APY),
             )
         },

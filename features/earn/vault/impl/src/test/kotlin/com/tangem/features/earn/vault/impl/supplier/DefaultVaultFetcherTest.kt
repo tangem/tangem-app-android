@@ -21,9 +21,13 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -63,6 +67,41 @@ internal class DefaultVaultFetcherTest {
             PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = true),
         )
         coVerify(exactly = 1) { networkStatusFetcher(SingleNetworkStatusFetcher.Params(userWalletId, eth.network)) }
+    }
+
+    @Test
+    fun `GIVEN replayed status without address WHEN refreshed one arrives THEN positions requested`() = runTest {
+        // Arrange
+        every {
+            networkStatusSupplier(SingleNetworkStatusProducer.Params(userWalletId, eth.network))
+        } returns flowOf(MockNetworkStatusFactory.createMissedDerivation(eth.network), verified())
+
+        // Act
+        val actual = createFetcher().invoke(params)
+
+        // Assert
+        assertEitherRight(actual)
+        assertThat(repository.positionUpdates).containsExactly(
+            PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = true),
+        )
+    }
+
+    @Test
+    fun `GIVEN markets update in flight WHEN invoke THEN positions read only after it`() = runTest {
+        // Arrange
+        val gate = CompletableDeferred<Unit>()
+        repository.marketsGate = gate
+        val fetch = async { createFetcher().invoke(params) }
+        runCurrent()
+        val positionsBeforeMarkets = repository.positionUpdates.toList()
+
+        // Act
+        gate.complete(Unit)
+        fetch.await()
+
+        // Assert
+        assertThat(positionsBeforeMarkets).isEmpty()
+        assertThat(repository.positionUpdates).hasSize(1)
     }
 
     @Test

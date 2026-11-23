@@ -139,8 +139,8 @@ internal class DefaultVaultProducer @AssistedInject constructor(
     }
 
     /**
-     * Positions are re-read once per network refresh cycle, when the status settles after its cached answer, and not
-     * with every change of the amounts: a refresh starts with the cached status and ends with a fresh or a failed one
+     * Positions are re-read with every settled network status. The status store conflates its updates, so a refresh may
+     * skip its cached step, and the repository absorbs repeated requests itself
      */
     private fun positionsRead(network: Network): Flow<PositionsRead> {
         val statuses = networkStatusSupplier(SingleNetworkStatusProducer.Params(params.userWalletId, network))
@@ -150,18 +150,25 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             if (address == null) return@flatMapLatest values.map(PositionsRead::withoutAddress)
 
             channelFlow {
-                val isUpdateFailed = MutableStateFlow(false)
+                val positions = repository.positionsFlow(network.rawId, address)
+                val failure = MutableStateFlow<FailedRead?>(null)
                 launch {
-                    values.map { it.isSettledRead() }.distinctUntilChanged().filter { isSettled -> isSettled }.collect {
-                        isUpdateFailed.value = repository
+                    values.filter { it.isSettledRead() }.collect {
+                        val storedBefore = positions.first()
+                        failure.value = repository
                             .updatePositions(network.rawId, address, refresh = false)
                             .onLeft { error -> TangemLogger.e("Earn vault positions update failed: $error") }
-                            .isLeft()
+                            .fold(ifLeft = { FailedRead(storedBefore) }, ifRight = { null })
                     }
                 }
-                val positions = repository.positionsFlow(network.rawId, address)
-                combine(values, positions, isUpdateFailed) { value, stored, failed ->
-                    PositionsRead(network = value, address = address, positions = stored, isUpdateFailed = failed)
+                combine(values, positions, failure) { value, stored, failed ->
+                    PositionsRead(
+                        network = value,
+                        address = address,
+                        positions = stored,
+                        // Another reader may have stored newer positions since: then this failure no longer applies
+                        isUpdateFailed = failed != null && failed.storedBefore === stored,
+                    )
                 }.collect(::send)
             }
         }
@@ -217,6 +224,8 @@ internal class DefaultVaultProducer @AssistedInject constructor(
                 PositionsRead(network = network, address = null, positions = null, isUpdateFailed = false)
         }
     }
+
+    private class FailedRead(val storedBefore: EarnVaultPositions?)
 
     private sealed interface MarketsRead {
         data object Loading : MarketsRead
