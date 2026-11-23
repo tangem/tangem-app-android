@@ -5,7 +5,7 @@ import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
-import com.tangem.data.collectibles.converter.MachineNftConverter
+import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStateConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStatusConverter
 import com.tangem.data.collectibles.converter.TurboModeConverter
@@ -260,7 +260,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         ).getOrThrow()
 
         return CollectibleGachaMachineNftsPage(
-            nfts = response.nfts.map(MachineNftConverter::convert),
+            nfts = response.nfts.map(CollectiblesNftDtoConverter::convert),
             nextCursor = response.nextCursor,
             hasMore = response.hasMore,
         )
