@@ -118,7 +118,6 @@ import com.tangem.features.tokendetails.ExpressTransactionsEvent
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
 import com.tangem.features.tokendetails.impl.R
-import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.features.yield.supply.api.YieldSupplyDepositedWarningComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
@@ -201,7 +200,6 @@ internal class TokenDetailsModel @Inject constructor(
     private val checkOnrampAvailabilityUseCase: CheckOnrampAvailabilityUseCase,
     private val onrampGetDefaultCurrencyUseCase: OnrampGetDefaultCurrencyUseCase,
     private val earnOverviewSupplier: EarnOverviewSupplier,
-    private val tokenReceiveFeatureToggles: TokenReceiveFeatureToggles,
 ) : Model(),
     TokenDetailsClickIntents,
     YieldSupplyDepositedWarningComponent.ModelCallback {
@@ -1179,15 +1177,13 @@ internal class TokenDetailsModel @Inject constructor(
 
     private fun onAddFundsLongClick() {
         val copiedMessage = onCopyAddress() ?: return
-        if (tokenReceiveFeatureToggles.isAddFundsReceiveEnabled) {
-            uiMessageSender.send(
-                TangemToastMessage(
-                    label = copiedMessage,
-                    appearance = TangemToast.Appearance.Success,
-                    isClosable = false,
-                ),
-            )
-        }
+        uiMessageSender.send(
+            TangemToastMessage(
+                label = copiedMessage,
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
     }
 
     override fun onCopyAddress(): TextReference? {
