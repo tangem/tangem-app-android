@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.onStart
 
 private const val TAG = "PaymentAccountStatusProducer"
 
+@Suppress("LongParameterList")
 internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
     @Assisted private val params: PaymentAccountStatusProducer.Params,
     override val flowProducerTools: FlowProducerTools,
@@ -43,34 +44,29 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
 
     override fun produce(): Flow<AccountStatus.Payment> {
         logger.i("[${params.userWalletId}] produce() called")
-        val statuses = paymentAccountStatusesStore.get(userWalletId = params.userWalletId)
+        return paymentAccountStatusesStore.get(userWalletId = params.userWalletId)
             .onStart { logger.i("[${params.userWalletId}] flow subscribed to store") }
             .map { status ->
                 if (status != null) {
                     logger.i("[${params.userWalletId}] flow emits statusType=${status.value::class.simpleName}")
-                    AccountStatus.Payment(
-                        account = account,
-                        value = status.value,
-                    )
+                    status.value
                 } else {
                     logger.i("[${params.userWalletId}] status is null: emitting Empty fallback")
-                    AccountStatus.Payment(
-                        account = account,
-                        value = PaymentAccountStatusValue.Empty,
-                    )
+                    PaymentAccountStatusValue.Empty
                 }
             }
-            .mapOnConnectionLost(networkConnectionManager) { status ->
-                status.copy(value = status.value.copySealed(source = StatusSource.ONLY_CACHE))
-            }
+            .mapOnConnectionLost(networkConnectionManager) { it.copySealed(source = StatusSource.ONLY_CACHE) }
+            .map { AccountStatus.Payment(account = account, value = it) }
+            .withActiveOrders()
+            .flowOn(dispatchers.default)
+    }
 
-        val statusesWithActiveOrders = if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
-            applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = statuses)
+    private fun Flow<AccountStatus.Payment>.withActiveOrders(): Flow<AccountStatus.Payment> {
+        return if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
+            applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = this)
         } else {
-            statuses
+            this
         }
-
-        return statusesWithActiveOrders.flowOn(dispatchers.default)
     }
 
     @AssistedFactory
