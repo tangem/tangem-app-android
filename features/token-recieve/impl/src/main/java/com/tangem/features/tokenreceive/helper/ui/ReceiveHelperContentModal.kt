@@ -17,13 +17,12 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
-import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.IntrinsicFreeBox
 
 @Composable
 internal fun ReceiveHelperContentModal(
+    title: TextReference,
     contentStack: ChildStack<ReceiveHelperRoute, ComposableContentComponent>,
     onCloseClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -40,7 +39,7 @@ internal fun ReceiveHelperContentModal(
         scrollableContent = false,
         title = {
             TangemTopNavigation(
-                title = contentStack.active.configuration.title(),
+                title = title,
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 windowInsets = WindowInsets(0),
                 fadeEnabled = false,
@@ -59,8 +58,4 @@ internal fun ReceiveHelperContentModal(
             }
         },
     )
-}
-
-private fun ReceiveHelperRoute.title(): TextReference = when (this) {
-    ReceiveHelperRoute.ChooseExchange -> resourceReference(R.string.receive_helper_choose_exchange_title)
 }
