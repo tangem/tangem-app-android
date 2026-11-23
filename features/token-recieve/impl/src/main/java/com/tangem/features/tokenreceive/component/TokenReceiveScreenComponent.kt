@@ -35,6 +35,7 @@ internal class TokenReceiveScreenComponent(
     internal interface ModelCallback {
         fun onCopyClick(address: ReceiveAddress, source: TokenReceiveCopyActionSource)
         fun onShareClick(address: String)
+        fun onHowToReceiveClick()
     }
 
     data class Params(
