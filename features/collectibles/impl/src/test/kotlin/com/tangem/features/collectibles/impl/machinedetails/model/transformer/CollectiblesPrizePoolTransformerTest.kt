@@ -55,8 +55,8 @@ internal class CollectiblesPrizePoolTransformerTest {
         // Arrange
         val batchListState = createNftsBatchListState(
             batches = listOf(
-                listOf(createNft(id = "a"), createNft(id = "b")),
-                listOf(createNft(id = "c")),
+                listOf(createNft(nftAddress = "a"), createNft(nftAddress = "b")),
+                listOf(createNft(nftAddress = "c")),
             ),
         )
 
@@ -75,7 +75,10 @@ internal class CollectiblesPrizePoolTransformerTest {
     fun `GIVEN a collectible served by two pages WHEN transform THEN the copies are dropped`() {
         // Arrange
         val batchListState = createNftsBatchListState(
-            batches = listOf(listOf(createNft(id = "a")), listOf(createNft(id = "a"), createNft(id = "b"))),
+            batches = listOf(
+                listOf(createNft(nftAddress = "a")),
+                listOf(createNft(nftAddress = "a"), createNft(nftAddress = "b")),
+            ),
         )
 
         // Act
