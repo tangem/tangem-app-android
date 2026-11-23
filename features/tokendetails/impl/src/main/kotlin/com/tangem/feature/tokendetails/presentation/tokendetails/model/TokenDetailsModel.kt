@@ -1720,12 +1720,7 @@ internal class TokenDetailsModel @Inject constructor(
                 onRefreshSwipe = ::onRefreshSwipe,
             ),
         )
-        redesignStateController.update(
-            BindAddFundsActionButtonTransformer(
-                onClick = ::onAddFundsClick,
-                onLongClick = { onCopyAddress() },
-            ),
-        )
+        redesignStateController.update(BindAddFundsActionButtonTransformer(onClick = ::onAddFundsClick))
         redesignStateController.update(BindTransferActionButtonTransformer(onClick = ::onTransferClick))
     }
 
