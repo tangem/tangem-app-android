@@ -15,6 +15,7 @@ internal sealed interface TangemPayGroupUM {
         val balance: TextReference?,
         val balanceCaption: TextReference,
         val isBalanceFlickering: Boolean,
+        val shouldShowUpdateWarning: Boolean,
         val isExpanded: Boolean,
         val isActionRequired: Boolean,
         val onClick: () -> Unit,
