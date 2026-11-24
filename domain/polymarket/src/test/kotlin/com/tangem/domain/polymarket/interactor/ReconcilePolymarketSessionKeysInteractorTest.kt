@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
+import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
@@ -222,7 +223,7 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
     }
 
     @Test
-    fun `GIVEN signers are unavailable WHEN reconcile THEN the stored readiness is kept`() = runTest {
+    fun `GIVEN the owner identity is unavailable WHEN reconcile THEN the stored readiness is forgotten`() = runTest {
         // Arrange
         givenWallet(listOf(key()))
         coEvery { getApiCredentials(USER_WALLET_ID) } returns null
@@ -232,8 +233,29 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
         interactor(USER_WALLET_ID)
 
         // Assert
-        coVerify(exactly = 0) { tradingStore.forgetReadyOnExchange(any(), any()) }
+        coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) }
+        coVerify(exactly = 0) { tradingStore.restoreReadyOnExchange(any(), any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a stored readiness and the signers read fails WHEN reconcile THEN the key is not tradable`() =
+        runTest {
+            // Arrange
+            var isReady = true
+            givenWallet(listOf(key()))
+            coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns PolymarketAuthError.Network.left()
+            every { tradingStore.isMissingOnExchange(any(), any()) } returns false
+            coEvery { tradingStore.isReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) } answers { isReady }
+            coEvery { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) } answers { isReady = false }
+
+            // Act
+            val actual = interactor(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual.getOrNull()?.isTradable).isFalse()
+            coVerify(exactly = 1) { tradingStore.forgetReadyOnExchange(USER_WALLET_ID, KEY) }
+            coVerify(exactly = 0) { tradingStore.restoreReadyOnExchange(any(), any(), any()) }
+        }
 
     @Test
     fun `GIVEN the own key is not listed WHEN reconcile THEN the stored readiness is not forgotten`() = runTest {
