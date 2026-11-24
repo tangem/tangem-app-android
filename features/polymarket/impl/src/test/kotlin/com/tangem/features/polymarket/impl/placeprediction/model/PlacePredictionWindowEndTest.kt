@@ -139,7 +139,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
 
         // Assert
         assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.MarketClosed)
-        coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+        coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -161,7 +161,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
             // Assert
             val state = model.uiState.value
             coVerify(exactly = 1) { signOrderInteractor(request = match { it.closesAtMillis == WINDOW_END_MILLIS }) }
-            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any()) }
+            coVerify(exactly = 0) { placeOrderUseCase(any(), any(), any(), any(), any()) }
             verify(exactly = 0) { messageSender.send(any()) }
             assertThat(state.submit).isEqualTo(SubmitUM.Idle)
             assertThat(state.notifications).contains(PredictionNotificationUM.MarketClosed)
@@ -464,6 +464,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
         serverNowMillis = { startMillis + testScheduler.currentTime + clockSkewMillis }
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns isToggleOn
         coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns event.right()
+        coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns createPlaceResult().right()
     }
 
     private fun TestScope.openQuotedOrder(): PlacePredictionOrderModel {
