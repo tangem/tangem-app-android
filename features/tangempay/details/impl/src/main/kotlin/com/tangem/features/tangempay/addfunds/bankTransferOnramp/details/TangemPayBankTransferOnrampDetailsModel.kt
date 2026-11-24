@@ -106,23 +106,21 @@ internal class TangemPayBankTransferOnrampDetailsModel @Inject constructor(
         index: Int,
     ): TangemPayBankTransferOnrampDetailsScreenUM {
         val credentials = params.bankCredentials[index]
+        val isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled
         val selected = copy(
             tabs = createTabs(selectedIndex = index),
             requisites = requisitesConverter.convert(credentials),
             isSwiftWarningShown = !credentials.isSpei,
+            minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)?.takeIf { isMxnEnabled },
         )
         return when (params.feeSource) {
             is FeeSource.Catalogue -> selected.copy(
                 dailyDepositLimit = dailyDepositLimitConverter.convert(credentials),
             )
-            FeeSource.Route -> {
-                val isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled
-                selected.copy(
-                    fees = TangemPayRouteFeeUMConverter.convert(credentials),
-                    minimumDeposit = TangemPayMinimumDepositUMConverter.convert(credentials)?.takeIf { isMxnEnabled },
-                    dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)?.takeUnless { isMxnEnabled },
-                )
-            }
+            FeeSource.Route -> selected.copy(
+                fees = TangemPayRouteFeeUMConverter.convert(credentials),
+                dailyDepositLimit = dailyDepositLimitConverter.convert(credentials)?.takeUnless { isMxnEnabled },
+            )
         }
     }
 

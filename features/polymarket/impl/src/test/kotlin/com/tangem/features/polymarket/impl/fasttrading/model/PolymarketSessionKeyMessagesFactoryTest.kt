@@ -42,6 +42,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
 
         private fun provideTestModels() = listOf(
             OutcomeModel(success(ACTIVATE), expected = null),
+            OutcomeModel(success(ACTIVATE_SIGNED), expected = null),
             OutcomeModel(success(REACTIVATE), expected = null),
             OutcomeModel(success(EXTEND), expected = null),
             OutcomeModel(success(PAUSE), expected = null),
@@ -52,6 +53,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
                 failure(ACTIVATE, isAfterRevocation = true),
                 error(R.string.prediction_session_key_toast_reactivation_failed_revoked),
             ),
+            OutcomeModel(failure(ACTIVATE_SIGNED), error(R.string.prediction_session_key_toast_activation_failed)),
             OutcomeModel(failure(REACTIVATE), error(R.string.prediction_session_key_toast_activation_failed)),
             OutcomeModel(
                 failure(REACTIVATE, isAfterRevocation = true),
@@ -128,6 +130,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.REVOKED, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.CHECKING_READINESS, ACTIVATION_IN_PROGRESS),
+            RunningModel(ACTIVATE_SIGNED, PolymarketSessionKeyOperationStage.AUTHORIZING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
@@ -174,6 +177,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
     private companion object {
         const val ADDRESS = "0x1111111111111111111111111111111111111111"
         val ACTIVATE = PolymarketSessionKeyOperationRequest.Activate
+        val ACTIVATE_SIGNED = PolymarketSessionKeyOperationRequest.ActivateSigned(mockk(relaxed = true))
         val REACTIVATE = PolymarketSessionKeyOperationRequest.Reactivate
         val EXTEND = PolymarketSessionKeyOperationRequest.Extend
         val REVOKE = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = ADDRESS)

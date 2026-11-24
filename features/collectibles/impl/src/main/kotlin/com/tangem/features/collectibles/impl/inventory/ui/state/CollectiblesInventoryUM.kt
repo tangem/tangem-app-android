@@ -10,6 +10,8 @@ import kotlinx.collections.immutable.ImmutableList
  * @property contentKey identity of the list on screen: changes when it is replaced by another one (another tab,
  *   search opened). A new key shows the new list at once, without item animations, scrolled to the top; changes
  *   under the same key (refresh, a card added or removed) animate.
+ * @property isSearchShown the search footer is shown only once the inventory has a card to find, or while search is
+ *   open so it can still be closed
  */
 internal data class CollectiblesInventoryUM(
     val tabs: ImmutableList<TangemTabItemUM>,
@@ -18,6 +20,7 @@ internal data class CollectiblesInventoryUM(
     val isRefreshing: Boolean,
     val search: TangemSearch.State,
     val isSearchMode: Boolean,
+    val isSearchShown: Boolean,
 ) {
 
     @Immutable

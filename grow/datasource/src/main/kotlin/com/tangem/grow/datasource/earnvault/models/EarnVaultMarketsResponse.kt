@@ -11,7 +11,10 @@ data class EarnVaultMarketsResponse(
     val items: List<EarnVaultMarketDto>,
 )
 
-/** APY and fees are fractions: `0.0509` is 5.09 % */
+/**
+ * APY and fees are fractions: `0.0509` is 5.09 %. [currentApy] and [projectionApy] are `null` together until
+ * Gauntlet publishes its 7-day APY.
+ */
 @Serializable
 data class EarnVaultMarketDto(
     @SerialName("vaultId")
@@ -44,10 +47,10 @@ data class EarnVaultMarketDto(
     val isApprovalResetRequired: Boolean,
     @SerialName("currentApy")
     @Serializable(with = BigDecimalSerializer::class)
-    val currentApy: BigDecimal,
+    val currentApy: BigDecimal?,
     @SerialName("projectionApy")
     @Serializable(with = BigDecimalSerializer::class)
-    val projectionApy: BigDecimal,
+    val projectionApy: BigDecimal?,
     @SerialName("performanceFee")
     @Serializable(with = BigDecimalSerializer::class)
     val performanceFee: BigDecimal,

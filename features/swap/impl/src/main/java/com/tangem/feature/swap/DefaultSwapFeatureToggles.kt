@@ -28,4 +28,9 @@ internal class DefaultSwapFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.AND_19141_SOLANA_GASLESS_RENT_ENABLED,
         )
+
+    override val isSolanaGaslessMinSwapAmountEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.TWI_1984_SOLANA_GASLESS_MIN_SWAP_AMOUNT_ENABLED,
+        )
 }

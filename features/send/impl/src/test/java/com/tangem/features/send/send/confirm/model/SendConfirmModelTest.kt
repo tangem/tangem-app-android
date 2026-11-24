@@ -39,6 +39,7 @@ import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationRecipientListUM
+import com.tangem.features.send.api.subcomponents.destination.entity.DestinationTextFieldUM
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeExtraInfo
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
@@ -888,6 +889,58 @@ internal class SendConfirmModelTest : SendModelTestBase() {
             confirmUM = ConfirmUM.Empty,
             confirmData = null,
         )
+    }
+
+    @Nested
+    inner class DestinationResult {
+
+        @Test
+        fun `GIVEN recipient resolved to another address WHEN onDestinationResult THEN parent is told and fee reloaded`() =
+            runTest {
+                // Arrange
+                val callback =
+                    mockk<com.tangem.features.send.send.confirm.SendConfirmComponent.ModelCallback>(relaxed = true)
+                val params = MutableParamsContainer(
+                    defaultSendConfirmParams(state = normalFeeState()).copy(callback = callback),
+                )
+                val sut = createSendConfirmModel(this, params)
+                advanceUntilIdle()
+                val resolved = recipient(actualAddress = "0xRESOLVED")
+
+                // Act
+                sut.onDestinationResult(resolved)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { callback.onDestinationResult(resolved) }
+                coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate() }
+            }
+
+        @Test
+        fun `GIVEN same recipient address WHEN onDestinationResult again THEN fee is not reloaded again`() = runTest {
+            // Arrange
+            val sut = createSendConfirmModel(this, confirmParams(normalFeeState()))
+            advanceUntilIdle()
+            sut.onDestinationResult(recipient(actualAddress = "0xRESOLVED"))
+            advanceUntilIdle()
+
+            // Act
+            sut.onDestinationResult(recipient(actualAddress = "0xRESOLVED"))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate() }
+        }
+
+        private fun recipient(actualAddress: String): DestinationUM.Content {
+            val addressField = mockk<DestinationTextFieldUM.RecipientAddress>(relaxed = true) {
+                every { this@mockk.actualAddress } returns actualAddress
+            }
+            return mockk(relaxed = true) {
+                every { isInitialized } returns true
+                every { addressTextField } returns addressField
+            }
+        }
     }
 
     @Nested

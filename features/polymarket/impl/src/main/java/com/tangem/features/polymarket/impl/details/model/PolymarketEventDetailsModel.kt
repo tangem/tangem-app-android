@@ -80,7 +80,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
         scope = modelScope,
         getHistory = getPriceHistoryUseCase,
         currentTimeProvider = currentTimeProvider,
-        isEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        isEnabled = polymarketFeatureToggles.isPolymarketEventChartsEnabled,
     )
     val chartState = chartController.state
 
@@ -96,7 +96,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
 
     fun onResume() {
         isResumed = true
-        if (redirectToSoccer()) return
+        if (redirectToOwnScreen()) return
         chartController.onResume()
         if (uiState.value is PolymarketEventDetailsUM.Content) startPolling(refreshNow = true)
     }
@@ -116,7 +116,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
                 ifLeft = { uiState.value = PolymarketEventDetailsUM.Error(onRetryClick = ::load) },
                 ifRight = { loaded ->
                     showEvent(loaded)
-                    if (isResumed && !isSoccerEvent()) startPolling(refreshNow = false)
+                    if (isResumed && ownScreenRoute() == null) startPolling(refreshNow = false)
                 },
             )
         }.saveIn(loadJob)
@@ -163,27 +163,41 @@ internal class PolymarketEventDetailsModel @Inject constructor(
 
     private fun showEvent(loaded: PolymarketEvent) {
         event = loaded
-        if (isSoccerEvent()) {
+        if (ownScreenRoute() != null) {
             pollJob.cancel()
             chartController.onPause()
-            redirectToSoccer()
+            redirectToOwnScreen()
             return
         }
         chartController.update(loaded)
         refreshContent()
     }
 
-    private fun isSoccerEvent(): Boolean =
-        polymarketFeatureToggles.isPolymarketPhaseTwoEnabled && params.isSoccerMatch != false &&
-            event?.isSoccerMatch == true
+    /**
+     * The route that opens the loaded event on a screen of its own, when it has one. A caller that knew the kind
+     * of the event opened that screen at once; this is the way there for the callers that did not.
+     */
+    private fun ownScreenRoute(): ((PolymarketRoute.EventDetails) -> PolymarketRoute.EventDetails)? {
+        val loaded = event ?: return null
+        val isSoccerMatch = params.isSoccerMatch != false && loaded.isSoccerMatch
+        return when {
+            polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled && loaded.cryptoWindow != null -> { route ->
+                route.copy(isCryptoUpDown = true)
+            }
+            polymarketFeatureToggles.isPolymarketPhaseTwoEnabled && isSoccerMatch -> { route ->
+                route.copy(isSoccerMatch = true)
+            }
+            else -> null
+        }
+    }
 
-    private fun redirectToSoccer(): Boolean {
-        if (!isSoccerEvent()) return false
+    private fun redirectToOwnScreen(): Boolean {
+        val toOwnScreen = ownScreenRoute() ?: return false
         if (isResumed) {
             router.navigate(transformer = { stack ->
                 val current = stack.lastOrNull() as? PolymarketRoute.EventDetails
                 if (current?.eventId == params.eventId && current.userWalletId == params.userWalletId) {
-                    stack.dropLast(1) + current.copy(isSoccerMatch = true)
+                    stack.dropLast(1) + toOwnScreen(current)
                 } else {
                     stack
                 }

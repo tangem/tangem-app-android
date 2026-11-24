@@ -5,6 +5,8 @@ import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
+import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
 import com.tangem.data.collectibles.error.CollectiblesErrorResolver
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
@@ -37,6 +39,7 @@ import com.tangem.grow.datasource.collectibles.models.response.GeneratePurchaseT
 import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachineCategoriesResponse
 import com.tangem.grow.datasource.collectibles.models.response.MachinesResponse
+import com.tangem.grow.datasource.collectibles.models.response.model.CollectiblesNftDTO
 import com.tangem.grow.datasource.collectibles.models.response.model.MachineDTO
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchingContext
@@ -78,6 +81,7 @@ internal class DefaultCollectiblesRepositoryTest {
         repository = DefaultCollectiblesRepository(
             collectiblesApi = collectiblesApi,
             machineStore = CollectiblesMachineStore(store = RuntimeSharedStore()),
+            machineNftStore = CollectiblesMachineNftStore(store = RuntimeSharedStore()),
             regionStore = CollectiblesRegionStore(store = RuntimeSharedStore()),
             errorResolver = CollectiblesErrorResolver(json = NetworkJsonFactory.create()),
             dispatchers = TestingCoroutineDispatcherProvider(),
@@ -217,6 +221,83 @@ internal class DefaultCollectiblesRepositoryTest {
 
             // Act
             val actual = runCatching { repository.getMachine(externalId = "pokemon_50") }.exceptionOrNull()
+
+            // Assert
+            assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrizePoolNft {
+
+        private val userWalletId = MachineFactory.userWalletId
+        private val nftAddress = MachineFactory.createNftDto().nftAddress
+
+        @Test
+        fun `GIVEN the pool was not paged WHEN getPrizePoolNft THEN returns null`() = runTest {
+            // Act
+            val actual = repository.getPrizePoolNft(nftAddress)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN the pool was paged WHEN getPrizePoolNft THEN the card is served from it`() = runTest {
+            // Arrange
+            coEvery {
+                collectiblesApi.getMachineNfts(userWalletId = any(), externalId = any(), cursor = any(), limit = any())
+            } returns ApiResponse.Success(MachineFactory.createNftsResponse())
+            val actions = MutableSharedFlow<CollectibleGachaMachineNftsBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            repository.getMachineNftsBatchFlow(
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 50,
+                userWalletId = userWalletId,
+            )
+            actions.emit(BatchAction.Reload(requestParams = MachineFactory.createNftsListConfig()))
+            advanceUntilIdle()
+
+            // Act
+            val actual = repository.getPrizePoolNft(nftAddress)
+
+            // Assert
+            assertThat(actual).isEqualTo(MachineFactory.createNft())
+            sourceScope.cancel()
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NftMetadata {
+
+        private val userWalletId = MachineFactory.userWalletId
+        private val nftAddress = MachineFactory.createNftDto().nftAddress
+
+        @Test
+        fun `GIVEN api returns metadata WHEN getNftMetadata THEN it is mapped`() = runTest {
+            // Arrange
+            coEvery { collectiblesApi.getNftMetadata(any(), any()) } returns
+                ApiResponse.Success(MachineFactory.createNftDto(rarity = null))
+
+            // Act
+            val actual = repository.getNftMetadata(userWalletId = userWalletId, nftAddress = nftAddress)
+
+            // Assert
+            assertThat(actual).isEqualTo(MachineFactory.createNft(rarity = null))
+            coVerify(exactly = 1) { collectiblesApi.getNftMetadata(userWalletId.stringValue, nftAddress) }
+        }
+
+        @Test
+        fun `GIVEN api fails WHEN getNftMetadata THEN the api error is thrown`() = runTest {
+            // Arrange
+            coEvery { collectiblesApi.getNftMetadata(any(), any()) } returns networkError<CollectiblesNftDTO>()
+
+            // Act
+            val actual = runCatching {
+                repository.getNftMetadata(userWalletId = userWalletId, nftAddress = nftAddress)
+            }.exceptionOrNull()
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
@@ -404,14 +485,15 @@ internal class DefaultCollectiblesRepositoryTest {
                         nftAddress = "nft",
                         gradingCompany = "PSA",
                         grade = "GEM-MT 10",
+                        gradeNum = "10",
                         gradingId = "123",
                         imageFront = "https://front",
                         imageBack = "https://back",
                         rarity = "common",
                         year = "2024",
-                        set = "Temporal Forces",
+                        cardName = "Latios",
                         serialNumber = "218",
-                        insuredValue = 3500L,
+                        insuredValue = BigDecimal("3500"),
                     ),
                 ),
             )
@@ -430,9 +512,10 @@ internal class DefaultCollectiblesRepositoryTest {
                         imageBackUrl = "https://back",
                         rarity = CollectibleRarity.COMMON,
                         gradingCompany = "PSA",
+                        gradeNum = "10",
                         gradingId = "123",
                         year = "2024",
-                        set = "Temporal Forces",
+                        cardName = "Latios",
                         serialNumber = "218",
                         insuredValue = BigDecimal("35.00"),
                     ),

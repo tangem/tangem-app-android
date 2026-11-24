@@ -444,18 +444,31 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         )
     }
 
-    @Test
-    fun `GIVEN catalogue fee source with amount limits WHEN shown THEN no minimum deposit and the daily limit stays`() =
-        runTest {
-            // Act
-            val model = createModel(bankCredentials = USD_ROUTE, feeSource = FeeSource.Catalogue(product))
-            advanceUntilIdle()
+    @ParameterizedTest
+    @MethodSource("provideCatalogueLimitsModels")
+    fun `GIVEN catalogue amount limits WHEN shown THEN minimum deposit follows MXN toggle and daily limit stays`(
+        model: CatalogueLimitsModel,
+    ) = runTest {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns model.isMxnEnabled
 
-            // Assert
-            val state = model.uiState.value
-            assertThat(state.minimumDeposit).isNull()
-            assertThat(state.dailyDepositLimit).isNotNull()
-        }
+        // Act
+        val detailsModel = createModel(bankCredentials = USD_ROUTE, feeSource = FeeSource.Catalogue(product))
+        advanceUntilIdle()
+
+        // Assert
+        val state = detailsModel.uiState.value
+        assertThat(state.minimumDeposit).isEqualTo(model.expectedMinimumDeposit)
+        assertThat(state.dailyDepositLimit).isEqualTo(
+            DailyDepositLimitUM(
+                value = stringReference("$10,000"),
+                hint = resourceReference(
+                    id = R.string.tangempay_bank_transfer_details_daily_deposits_hint,
+                    formatArgs = wrappedList("$10,000"),
+                ),
+            ),
+        )
+    }
 
     @Test
     fun `GIVEN lowercase spei rail WHEN shown THEN SPEI requisites shown`() = runTest {
@@ -822,6 +835,13 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
     )
 
     data class MinimumDepositModel(val credentials: BankCredentials, val expected: TextReference?)
+
+    private fun provideCatalogueLimitsModels() = listOf(
+        CatalogueLimitsModel(isMxnEnabled = true, expectedMinimumDeposit = stringReference("$2")),
+        CatalogueLimitsModel(isMxnEnabled = false, expectedMinimumDeposit = null),
+    )
+
+    data class CatalogueLimitsModel(val isMxnEnabled: Boolean, val expectedMinimumDeposit: TextReference?)
 
     private fun provideTestModels() = listOf(
         HiddenLimitModel(depositLimit = null),

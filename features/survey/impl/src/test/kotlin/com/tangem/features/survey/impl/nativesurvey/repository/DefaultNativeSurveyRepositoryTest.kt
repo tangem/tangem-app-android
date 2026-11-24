@@ -23,6 +23,8 @@ import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyDefinitionStore
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyStateStore
 import com.tangem.features.survey.impl.nativesurvey.store.SavedSurveyDefinition
+import com.tangem.features.survey.impl.nativesurvey.store.SheetRecords
+import com.tangem.features.survey.impl.nativesurvey.store.SheetRefusalRecord
 import com.tangem.features.survey.impl.nativesurvey.store.SurveyDeviceRecord
 import com.tangem.store.datasource.config.StoreEnvironmentConfig
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
@@ -506,6 +508,114 @@ internal class DefaultNativeSurveyRepositoryTest {
     }
 
     data class IsAnsweredModel(val record: SurveyDeviceRecord?, val expected: Boolean)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsSheetClosed {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN an answer and a refusal WHEN isSheetClosed THEN either keeps the sheet away within its term`(
+            model: SheetClosedModel,
+        ) = runTest {
+            // Arrange
+            coEvery { stateStore.sheetRecords(SURVEY_ID) } returns SheetRecords(model.answer, model.refusal)
+
+            // Act
+            val actual = repository.isSheetClosed(SURVEY_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SheetClosedModel(case = "nothing recorded", answer = null, refusal = null, expected = false),
+            SheetClosedModel(
+                case = "answered within its term",
+                answer = SurveyDeviceRecord(NOW - 1, REPEAT_AFTER_DAYS),
+                refusal = null,
+                expected = true,
+            ),
+            SheetClosedModel(
+                case = "refused within its term",
+                answer = null,
+                refusal = SheetRefusalRecord(NOW - 1, closedForDays = 30),
+                expected = true,
+            ),
+            SheetClosedModel(
+                case = "refusal term ended",
+                answer = null,
+                refusal = SheetRefusalRecord(NOW - 30.days.inWholeMilliseconds, closedForDays = 30),
+                expected = false,
+            ),
+        )
+    }
+
+    data class SheetClosedModel(
+        val case: String,
+        val answer: SurveyDeviceRecord?,
+        val refusal: SheetRefusalRecord?,
+        val expected: Boolean,
+    ) {
+        override fun toString() = case
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RefuseSheet {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the previous refusal WHEN the sheet is refused THEN its term follows the refusals in a row`(
+            model: RefusalModel,
+        ) = runTest {
+            // Arrange
+            val update = slot<(SheetRefusalRecord?) -> SheetRefusalRecord>()
+            coJustRun { stateStore.updateSheetRefusal(SURVEY_ID, capture(update)) }
+
+            // Act
+            repository.refuseSheet(SURVEY_ID, model.retryAfterCloseDays, REPEAT_AFTER_DAYS)
+
+            // Assert
+            assertThat(update.captured(model.previous)).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            RefusalModel(
+                case = "first refusal",
+                previous = null,
+                retryAfterCloseDays = 30,
+                expected = SheetRefusalRecord(NOW, closedForDays = 30, refusalsInRow = 1),
+            ),
+            RefusalModel(
+                case = "first refusal without its own term",
+                previous = null,
+                retryAfterCloseDays = null,
+                expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 1),
+            ),
+            RefusalModel(
+                case = "second refusal in a row, once the first one's term ended",
+                previous = SheetRefusalRecord(NOW - 31.days.inWholeMilliseconds, closedForDays = 30, refusalsInRow = 1),
+                retryAfterCloseDays = 30,
+                expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 0),
+            ),
+            RefusalModel(
+                case = "refusal after the count started over",
+                previous = SheetRefusalRecord(NOW - 1, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 0),
+                retryAfterCloseDays = 30,
+                expected = SheetRefusalRecord(NOW, closedForDays = 30, refusalsInRow = 1),
+            ),
+        )
+    }
+
+    data class RefusalModel(
+        val case: String,
+        val previous: SheetRefusalRecord?,
+        val retryAfterCloseDays: Int?,
+        val expected: SheetRefusalRecord,
+    ) {
+        override fun toString() = case
+    }
 
     private fun entry() = SurveyEntry(
         surveyId = SURVEY_ID,

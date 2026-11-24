@@ -2755,6 +2755,8 @@
   <string name="tangempay_action_required_description">続行するには、追加の情報が必要です。通常、数分で完了します</string>
   <string name="tangempay_action_required_primary_btn">本人確認を続ける</string>
   <string name="tangempay_action_required_title">対応が必要です</string>
+  <string name="tangempay_activate_card_description">カードは届きましたか？カード番号の下4桁を入力して、アプリで有効化してください。</string>
+  <string name="tangempay_activate_card_title">カードを有効化</string>
   <string name="tangempay_available_balance">利用可能残高</string>
   <string name="tangempay_bank_transfer_creating_description">通常は5分ほどかかります。まれに最大48時間かかる場合があります</string>
   <string name="tangempay_bank_transfer_creating_title">口座情報を作成中</string>
@@ -3065,6 +3067,8 @@
   <string name="tangempay_onboarding_security_title">他に類を見ないプライバシー</string>
   <string name="tangempay_onboarding_setup_wallet_description">Tangem Payをこのウォレットに紐づけます</string>
   <string name="tangempay_onboarding_setup_wallet_title">新しいウォレットを作成します</string>
+  <string name="tangempay_onboarding_success_description">数分かかる場合があります</string>
+  <string name="tangempay_onboarding_success_title">Tangem Payを有効化しています</string>
   <string name="tangempay_onboarding_title">Tangem Pay カードをすぐに手に入れよう</string>
   <string name="tangempay_order_card_error_active_order">カードの注文はすでに処理中です。</string>
   <string name="tangempay_order_card_error_insufficient_balance">配送料の残高が不足しています。資金を追加して、もう一度お試しください。</string>
