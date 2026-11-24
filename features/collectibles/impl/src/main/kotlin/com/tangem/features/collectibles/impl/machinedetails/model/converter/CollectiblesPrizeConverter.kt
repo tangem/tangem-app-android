@@ -15,7 +15,7 @@ internal class CollectiblesPrizeConverter(
     override fun convert(value: CollectibleNft): CollectiblesMachineDetailsUM.PrizeUM {
         return CollectiblesMachineDetailsUM.PrizeUM(
             id = value.nftAddress,
-            imageUrl = value.frontImageUrl,
+            imageUrl = value.images.thumbnail,
             grade = value.grade?.let { stringReference("${it.company}${it.value.orEmpty()}") },
             title = stringReference(
                 CollectibleCardNameFormatter.title(
