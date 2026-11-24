@@ -83,6 +83,7 @@ dependencies {
     // endregion
 
     // region Project - Domain models
+    api(projects.domain.moneyAccount.models)
     api(projects.domain.tangempay.models)
     // endregion
 

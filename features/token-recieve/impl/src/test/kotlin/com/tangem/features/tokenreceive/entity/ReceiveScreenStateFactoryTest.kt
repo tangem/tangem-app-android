@@ -2,13 +2,14 @@ package com.tangem.features.tokenreceive.entity
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.core.ui.res.generated.assets.il_exchange_binance
+import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -49,7 +50,7 @@ internal class ReceiveScreenStateFactoryTest {
 
             // Assert
             assertThat(actual.howToReceive).isEqualTo(
-                HowToReceiveUM(icon = ReceiveHelperExchangeIconUM.Letter("B"), onClick = onHowToReceiveClick)
+                HowToReceiveUM(icon = ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_binance), onClick = onHowToReceiveClick)
                     .takeIf { model.isShown },
             )
         }

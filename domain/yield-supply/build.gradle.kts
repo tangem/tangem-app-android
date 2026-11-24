@@ -35,7 +35,6 @@ dependencies {
     api(projects.domain.quotes)
     api(projects.domain.transaction)
     implementation(projects.domain.account.status)
-    implementation(projects.domain.tokens)
     // endregion
 
     // region Domain models

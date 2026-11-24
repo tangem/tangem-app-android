@@ -11,6 +11,7 @@ sealed interface PreparedJointOperation {
     val safeTx: SafeTx
     val verdict: JointOperationBlockaidGate.Verdict
 
+    /** @property innerCalls the calls [call] packs when the operation is a batch; empty for a single call */
     data class Creation(
         override val account: Account.Joint,
         override val network: Network,
@@ -22,6 +23,7 @@ sealed interface PreparedJointOperation {
         val chainId: Long,
         val safeAddress: String,
         val ownerAddress: String,
+        val innerCalls: List<SafeInnerCall> = emptyList(),
         val isRebuilt: Boolean = false,
     ) : PreparedJointOperation
 

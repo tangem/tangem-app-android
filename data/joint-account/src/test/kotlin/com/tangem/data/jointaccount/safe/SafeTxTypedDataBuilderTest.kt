@@ -62,6 +62,30 @@ internal class SafeTxTypedDataBuilderTest {
     }
 
     @Test
+    fun `GIVEN a batch WHEN hashed THEN the delegate call is part of the digest`() {
+        // Arrange
+        val batch = nativeTransfer().copy(
+            to = MULTI_SEND_CALL_ONLY,
+            value = BigInteger.ZERO,
+            data = "0x8d80ff0a" + "20".padStart(length = 64, padChar = '0') + "0".repeat(n = 64),
+            operation = SafeTx.OPERATION_DELEGATE_CALL,
+        )
+
+        // Act
+        val actual = SafeTxTypedDataBuilder.digest(batch, CHAIN_ID, SAFE_ADDRESS)
+        val json = SafeTxTypedDataBuilder.buildJson(batch, CHAIN_ID, SAFE_ADDRESS)
+        val asPlainCall = SafeTxTypedDataBuilder.digest(
+            safeTx = batch.copy(operation = SafeTx.OPERATION_CALL),
+            chainId = CHAIN_ID,
+            verifyingContract = SAFE_ADDRESS,
+        )
+
+        // Assert
+        assertThat(actual.toHexString()).isEqualTo(StructuredDataEncoder(json).hashStructuredData().toHexString())
+        assertThat(actual.toHexString()).isNotEqualTo(asPlainCall.toHexString())
+    }
+
+    @Test
     fun `GIVEN two chain ids WHEN hashed THEN the digest differs`() {
         // Act
         val mainnet = SafeTxTypedDataBuilder.digest(nativeTransfer(), chainId = 1, verifyingContract = SAFE_ADDRESS)
@@ -184,6 +208,7 @@ internal class SafeTxTypedDataBuilderTest {
         const val CHAIN_ID = 1L
         const val SAFE_ADDRESS = "0x5afe000000000000000000000000000000000001"
         const val RECIPIENT = "0x1111111111111111111111111111111111111111"
+        const val MULTI_SEND_CALL_ONLY = "0xa83c336b20401af773b6219ba5027174338d1836"
         const val TOKEN_ADDRESS = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
         const val TREASURY = "0x2222222222222222222222222222222222222222"
         const val ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"

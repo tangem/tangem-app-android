@@ -64,4 +64,6 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(deps.kotlin.serialization)
+    testImplementation(deps.okHttp)
 }
