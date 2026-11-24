@@ -206,49 +206,56 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private fun onSendClick() {
         if (isSending) return
-        withdrawAnalytics.onSendClicked(params.draft.value)
-        complete()
+        withdrawAnalytics.onSendClicked()
+        complete(isRetry = false)
     }
 
     /** Retry after terms that never arrived only asks for them again: nothing was sent, so no send is reported. */
     private fun onRetryClick() {
         if (isSending) return
-        if (isQuoteFailure) prepare() else complete()
+        if (isQuoteFailure) prepare() else complete(isRetry = true)
     }
 
-    private fun complete() {
+    private fun complete(isRetry: Boolean) {
         isQuoteFailure = false
         val draft = params.draft.value
         modelScope.launch {
-            completion.complete(draft = draft) { completionState -> onCompletionState(completionState, draft) }
+            completion.complete(draft = draft) { completionState ->
+                onCompletionState(completionState = completionState, draft = draft, isRetry = isRetry)
+            }
         }.saveIn(completionJobHolder)
     }
 
-    private fun onCompletionState(completionState: CompletionState, draft: BankWithdrawDraft) {
+    private fun onCompletionState(completionState: CompletionState, draft: BankWithdrawDraft, isRetry: Boolean) {
         state.update { it.copy(completion = completionState) }
         when (completionState) {
             CompletionState.Completed -> {
-                withdrawAnalytics.onSendAttempted(draft)
+                reportSendAttempt(draft = draft, isRetry = isRetry)
                 params.onCompleted()
             }
             CompletionState.WithdrawalInProgress -> uiMessageSender.send(
                 TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.WithdrawInProgress),
             )
-            is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
+            is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft, isRetry = isRetry)
             CompletionState.Idle,
             CompletionState.Sending,
             -> Unit
         }
     }
 
-    private fun onCompletionFailed(failed: CompletionState.Failed, draft: BankWithdrawDraft) {
+    private fun onCompletionFailed(failed: CompletionState.Failed, draft: BankWithdrawDraft, isRetry: Boolean) {
         if (failed.isQuoteFailure) {
             reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
         } else {
-            withdrawAnalytics.onSendAttempted(draft)
+            reportSendAttempt(draft = draft, isRetry = isRetry)
             withdrawAnalytics.onSendFailed(errorCode = failed.errorCode, rail = draft.destination?.rail)
         }
         if (failed.failure == PreviewFailure.TransferOutcomeUnknown) params.onTransferOutcomeUnknown()
+    }
+
+    private fun reportSendAttempt(draft: BankWithdrawDraft, isRetry: Boolean) {
+        if (!isRetry) withdrawAnalytics.onTransferConfirmed(draft)
+        withdrawAnalytics.onSendAttempted(draft)
     }
 
     private fun onBackClick() {

@@ -87,11 +87,17 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         ).ifMxnEnabled(),
     )
 
-    fun onSendClicked(draft: BankWithdrawDraft) = send(
+    fun onSendClicked() = send(
         paymentAccountEvent = TangemPayAnalyticsEvents.Offramp.SendOnConfirmationClicked(),
+        moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = null)
+            .takeUnless { moneyAccountFeatureToggles.isMxnEnabled },
+    )
+
+    fun onTransferConfirmed(draft: BankWithdrawDraft) = send(
+        paymentAccountEvent = null,
         moneyAccountEvent = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(
-            rail = draft.destination?.rail.ifMxnEnabled(),
-        ),
+            rail = draft.destination?.rail,
+        ).ifMxnEnabled(),
     )
 
     fun onSendAttempted(draft: BankWithdrawDraft) =
@@ -129,7 +135,10 @@ internal class BankWithdrawAnalytics @AssistedInject constructor(
         val amount = amount ?: return null
         val rail = destination?.rail ?: return null
         if (rail == BankRail.SPEI && !moneyAccountFeatureToggles.isMxnEnabled) return null
-        return MoneyAccountAnalyticsEvents.SendConfirmed(amountUsdc = amount, method = SendMethod.of(rail))
+        return MoneyAccountAnalyticsEvents.SendConfirmed(
+            amountBand = MoneyAccountAnalyticsEvents.AmountBand.of(amount),
+            method = SendMethod.of(rail),
+        )
     }
 
     @AssistedFactory
