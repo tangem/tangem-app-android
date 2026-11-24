@@ -4,6 +4,7 @@ import com.tangem.common.CompletionResult
 import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.lib.auth.session.WalletNonce
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -48,6 +49,7 @@ internal fun interface InSessionColdWalletRegistration {
 internal class RegisterColdWalletRunnable<T>(
     private val inner: CardSessionRunnable<T>,
     private val launcher: WalletRegistrationLauncher,
+    private val source: Source,
     private val shouldForceRegistration: Boolean = false,
 ) : CardSessionRunnable<T> by inner {
 
@@ -73,7 +75,7 @@ internal class RegisterColdWalletRunnable<T>(
         // the "tap your card" wait instead of the fast card command; a null/timed-out nonce simply
         // skips registration in run(). runSuspendCatching keeps a stray throw from failing the child.
         val job = session.scope.launch {
-            nonce = runSuspendCatching { launcher.prefetchColdNonce() }.getOrNull()
+            nonce = runSuspendCatching { launcher.prefetchColdNonce(source) }.getOrNull()
         }
         // Always forward prepare's result — even if the fetch was cancelled — so the session never hangs.
         job.invokeOnCompletion { callback(innerResult) }
@@ -114,6 +116,7 @@ internal class RegisterColdWalletRunnable<T>(
                     session = session,
                     card = card,
                     nonce = prefetchedNonce,
+                    source = source,
                     shouldForce = shouldForceRegistration,
                 )
             }

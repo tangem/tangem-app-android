@@ -9,6 +9,7 @@ import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.registration.WalletLinkError.Failed.Stage
 import com.tangem.domain.wallets.registration.WalletLinkRequester
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
@@ -143,7 +144,7 @@ internal class WalletLinkModelTest {
         verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
     }
 
-    private fun provideTestModels() = listOf(WalletLinkError.Failed(reason = "api"), WalletLinkError.NotSupported)
+    private fun provideTestModels() = listOf(LINK_FAILED, WalletLinkError.NotSupported)
 
     private fun provideSilentErrors() = listOf(WalletLinkError.Cancelled, WalletLinkError.WrongCard)
 
@@ -316,7 +317,56 @@ internal class WalletLinkModelTest {
         Arguments.of(WalletLinkError.Cancelled, true),
         Arguments.of(WalletLinkError.WrongCard, false),
         Arguments.of(WalletLinkError.NotSupported, false),
-        Arguments.of(WalletLinkError.Failed(reason = "api"), false),
+        Arguments.of(LINK_FAILED, false),
+    )
+
+    @Test
+    fun `GIVEN sheet shown WHEN link succeeds THEN the link is reported with Bottom Sheet`() = runTest {
+        // Arrange
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+        requestLink(userWallet)
+
+        // Act
+        clickLink()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                WalletLinkAnalyticsEvent.WalletLinked(WalletLinkAnalyticsEvent.Source.BottomSheet),
+            )
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideReportedFailures")
+    fun `GIVEN link fails WHEN link clicked THEN only a real failure is reported with Bottom Sheet`(
+        error: WalletLinkError,
+        isFailureReported: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns error.left()
+        requestLink(userWallet)
+
+        // Act
+        clickLink()
+
+        // Assert
+        verify(exactly = if (isFailureReported) 1 else 0) {
+            analyticsEventHandler.send(
+                WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                    userWallet = userWallet,
+                    error = LINK_FAILED,
+                    source = WalletLinkAnalyticsEvent.Source.BottomSheet,
+                ),
+            )
+        }
+    }
+
+    private fun provideReportedFailures() = listOf(
+        Arguments.of(LINK_FAILED, true),
+        Arguments.of(WalletLinkError.Cancelled, false),
+        Arguments.of(WalletLinkError.WrongCard, false),
+        Arguments.of(WalletLinkError.NotSupported, false),
     )
 
     @Test
@@ -340,5 +390,9 @@ internal class WalletLinkModelTest {
     private fun clickLink() {
         val button = requireNotNull(model.uiState.value).modal.buttons.single()
         button.onClick(actionScope)
+    }
+
+    private companion object {
+        val LINK_FAILED = WalletLinkError.Failed(stage = Stage.Register, reason = "api")
     }
 }
