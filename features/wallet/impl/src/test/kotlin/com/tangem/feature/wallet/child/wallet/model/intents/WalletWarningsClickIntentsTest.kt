@@ -20,6 +20,7 @@ import com.tangem.domain.staking.multi.MultiStakingBalanceFetcher
 import com.tangem.domain.wallets.usecase.DerivationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.registration.WalletLinkError.Failed.Stage
 import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.feature.wallet.link.WalletLinkAnalyticsEvent
@@ -53,6 +54,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -233,7 +236,7 @@ internal class WalletWarningsClickIntentsTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnLinkWalletClick {
 
-        private val userWallet: UserWallet = mockk { every { walletId } returns userWalletId }
+        private val userWallet: UserWallet.Hot = mockk { every { walletId } returns userWalletId }
 
         private val walletLinkProgressHolder = WalletLinkProgressHolder()
 
@@ -299,11 +302,60 @@ internal class WalletWarningsClickIntentsTest {
             LinkFailureModel(error = WalletLinkError.Cancelled, isErrorShown = false, isCanceledReported = true),
             LinkFailureModel(error = WalletLinkError.WrongCard, isErrorShown = false, isCanceledReported = false),
             LinkFailureModel(
-                error = WalletLinkError.Failed(reason = "api"),
+                error = LINK_FAILED,
                 isErrorShown = true,
                 isCanceledReported = false,
             ),
             LinkFailureModel(error = WalletLinkError.NotSupported, isErrorShown = true, isCanceledReported = false),
+        )
+
+        @Test
+        fun `GIVEN link succeeds WHEN link wallet click THEN the link is reported with Banner`() = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    WalletLinkAnalyticsEvent.WalletLinked(WalletLinkAnalyticsEvent.Source.Banner),
+                )
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideReportedFailures")
+        fun `GIVEN link fails WHEN link wallet click THEN only a real failure is reported with Banner`(
+            error: WalletLinkError,
+            isFailureReported: Boolean,
+        ) = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns error.left()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = if (isFailureReported) 1 else 0) {
+                analyticsEventHandler.send(
+                    WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                        userWallet = userWallet,
+                        error = LINK_FAILED,
+                        source = WalletLinkAnalyticsEvent.Source.Banner,
+                    ),
+                )
+            }
+        }
+
+        private fun provideReportedFailures() = listOf(
+            Arguments.of(LINK_FAILED, true),
+            Arguments.of(WalletLinkError.Cancelled, false),
+            Arguments.of(WalletLinkError.WrongCard, false),
+            Arguments.of(WalletLinkError.NotSupported, false),
         )
     }
 
@@ -354,5 +406,9 @@ internal class WalletWarningsClickIntentsTest {
         implementor.initialize(router = mockk(relaxed = true), coroutineScope = scope)
 
         return implementor
+    }
+
+    private companion object {
+        val LINK_FAILED = WalletLinkError.Failed(stage = Stage.Register, reason = "api")
     }
 }

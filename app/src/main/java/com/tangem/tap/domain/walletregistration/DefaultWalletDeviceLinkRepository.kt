@@ -6,16 +6,14 @@ import arrow.core.raise.either
 import arrow.core.left
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.core.TangemSdkError
-import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.registration.WalletLinkError.Failed.Stage
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
-import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
-import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.Stage
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,7 +25,6 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
     private val walletRegistrar: WalletRegistrar,
     private val mobileSigner: MobileWalletRegistrationSigner,
     private val coldSigner: ColdWalletRegistrationSigner,
-    private val analyticsEventHandler: AnalyticsEventHandler,
 ) : WalletDeviceLinkRepository {
 
     override fun isLinked(userWallet: UserWallet): Flow<Boolean> {
@@ -52,17 +49,9 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
         }
 
         return result
-            .onRight { registrationResult ->
-                if (registrationResult == WalletRegistrationResult.Registered) {
-                    analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked())
-                }
-            }
             .mapLeft { (stage, error) ->
-                error.toLinkError().also { linkError ->
-                    if (linkError is WalletLinkError.Failed) {
-                        TangemLogger.e("Wallet linking failed at $stage: $error")
-                        sendRegistrationFailed(userWallet, stage, linkError)
-                    }
+                error.toLinkError(stage).also { linkError ->
+                    if (linkError is WalletLinkError.Failed) TangemLogger.e("Wallet linking failed at $stage: $error")
                 }
             }
             .map { }
@@ -89,16 +78,6 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
             .bind()
     }
 
-    private fun sendRegistrationFailed(userWallet: UserWallet, stage: Stage, error: WalletLinkError.Failed) {
-        val walletType = when (userWallet) {
-            is UserWallet.Cold -> WalletRegistrationFailed.WalletType.Cold
-            is UserWallet.Hot -> WalletRegistrationFailed.WalletType.Mobile
-        }
-        analyticsEventHandler.send(
-            WalletRegistrationFailed(walletType = walletType, stage = stage, reason = error.reason),
-        )
-    }
-
     /**
      * The cold signer signs with the card's first wallet and rejects any curve but secp256k1, so a card whose first
      * wallet is on another curve (an Ed25519-only card) could never be linked and would keep the banner forever.
@@ -113,12 +92,12 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
         }
     }
 
-    private fun WalletRegistrationError.toLinkError(): WalletLinkError {
+    private fun WalletRegistrationError.toLinkError(stage: Stage): WalletLinkError {
         return when ((this as? WalletRegistrationError.SigningFailed)?.cause) {
             is TangemSdkError.UserCancelled -> WalletLinkError.Cancelled
             // UserWalletIdPreflightReadFilter rejects a card of another wallet with this error
             is TangemSdkError.WalletNotFound -> WalletLinkError.WrongCard
-            else -> WalletLinkError.Failed(reason = toString())
+            else -> WalletLinkError.Failed(stage = stage, reason = toString())
         }
     }
 
