@@ -10,7 +10,7 @@ import java.math.BigInteger
  * contract for an ERC-20 one
  * @property value          the native amount the Safe sends with the call, in wei
  * @property data           the calldata of the inner call as a `0x`-prefixed hex string; `0x` when empty
-
+ * @property operation      the Safe operation type: [OPERATION_CALL], or [OPERATION_DELEGATE_CALL] for a batch
  * @property safeTxGas      the gas limit of the inner call
  * @property baseGas        the gas the Safe machinery itself burns, deployment included
  * @property gasPrice       the gas price the account refunds the executor at
@@ -32,8 +32,10 @@ data class SafeTx(
 ) {
 
     companion object {
-        /** The only Safe operation type the app creates or signs: a plain CALL */
         const val OPERATION_CALL = 0
+
+        /** Only for a batch: the Safe runs `MultiSendCallOnly` in its own context */
+        const val OPERATION_DELEGATE_CALL = 1
     }
 }
 
