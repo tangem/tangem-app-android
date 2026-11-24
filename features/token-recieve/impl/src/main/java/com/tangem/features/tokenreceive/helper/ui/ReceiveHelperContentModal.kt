@@ -15,10 +15,10 @@ import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.ds2.modal.TangemModal
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
-import com.tangem.features.tokenreceive.ui.IntrinsicFreeBox
 
 @Composable
 internal fun ReceiveHelperContentModal(
@@ -49,14 +49,14 @@ internal fun ReceiveHelperContentModal(
             )
         },
         content = {
-            IntrinsicFreeBox(isFullHeight = true) {
-                Children(
-                    stack = contentStack,
-                    animation = stackAnimation(fade(animationSpec = tween(durationMillis = 100))),
-                    modifier = Modifier.fillMaxSize(),
-                ) { child ->
-                    child.instance.Content(Modifier.fillMaxSize())
-                }
+            Children(
+                stack = contentStack,
+                animation = stackAnimation(fade(animationSpec = tween(durationMillis = 100))),
+                modifier = Modifier
+                    .modalHeightFromMeasure(isFullHeight = true)
+                    .fillMaxSize(),
+            ) { child ->
+                child.instance.Content(Modifier.fillMaxSize())
             }
         },
     )
