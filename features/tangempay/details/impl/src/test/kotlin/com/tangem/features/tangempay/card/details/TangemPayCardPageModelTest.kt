@@ -587,6 +587,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Delivery {
 
         private val placeholderCard = firstCard.copy(state = TangemPayCardState.Delivering, isPlaceholder = true)
@@ -594,6 +595,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
         @BeforeEach
         fun enablePlasticOnItsWay() {
+            clearMocks(analytics, answers = false)
             every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns true
         }
 
@@ -708,6 +710,36 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
                 val delivery = pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.Legacy
                 assertThat(delivery.email).isEqualTo(DELIVERY_EMAIL)
             }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN delivering card WHEN actual status emitted THEN in transit details reported unless issuing placeholder`(
+            model: InTransitDetailsModel,
+        ) = runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns model.isPlasticOnItsWayEnabled
+            every { loadedStatus.cards } returns listOf(
+                firstCard.copy(state = TangemPayCardState.Delivering, isPlaceholder = model.isPlaceholder),
+                secondCard,
+            )
+            createModel().destroyAfterTest()
+
+            // Act
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Assert
+            verify(exactly = model.expectedReports) {
+                analytics.send(TangemPayAnalyticsEvents.Plastic.CardInTransitDetailsShowed())
+            }
+        }
+
+        private fun provideTestModels() = listOf(
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = true, isPlaceholder = false, expectedReports = 1),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = true, isPlaceholder = true, expectedReports = 0),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = false, isPlaceholder = false, expectedReports = 1),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = false, isPlaceholder = true, expectedReports = 1),
+        )
     }
 
     @Nested
@@ -1261,6 +1293,12 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     internal data class PlanMenuModel(val tariffPlan: TangemPayTariffPlanState?, val expected: TangemMenu.UiState)
 
     internal data class MenuItemsModel(val cardState: TangemPayCardState, val expected: List<TextReference>)
+
+    internal data class InTransitDetailsModel(
+        val isPlasticOnItsWayEnabled: Boolean,
+        val isPlaceholder: Boolean,
+        val expectedReports: Int,
+    )
 
     internal data class AddToWalletBlocksModel(val entry: GoogleWalletEntry, val expected: AddToWalletBlocks)
 
