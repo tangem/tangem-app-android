@@ -10,6 +10,7 @@ import com.tangem.domain.polymarket.PolymarketRedeemRepository
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketCryptoPriceRepository
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketWithdrawRepository
@@ -363,11 +364,13 @@ internal object PolymarketDomainModule {
         placeOrder: PlacePredictionOrderUseCase,
         router: PolymarketOrderSigningRouter,
         stateService: PolymarketSessionKeyStateService,
+        clock: PolymarketServerClock,
     ): SubmitPredictionOrderInteractor = SubmitPredictionOrderInteractor(
         signOrder = signOrder,
         placeOrder = placeOrder,
         router = router,
         stateService = stateService,
+        clock = clock,
     )
 
     @Provides

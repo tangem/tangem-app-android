@@ -2,9 +2,11 @@ package com.tangem.features.collectibles.impl
 
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchListState
+import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
@@ -205,3 +207,40 @@ internal fun createNftsBatchListState(
     status = status,
     totalCount = totalCount,
 )
+
+internal fun createInventoryNft(
+    nftAddress: String = "nft_1",
+    year: String? = "2002",
+    serialNumber: String? = "88/105",
+    cardName: String? = "Unown T",
+    grade: CollectibleNft.Grade? = CollectibleNft.Grade(
+        company = "CGC",
+        value = "9",
+        label = "MINT 9",
+        id = "6165560022",
+        gemrate = "g9",
+    ),
+    insuredValue: BigDecimal? = BigDecimal("13"),
+    rarity: CollectibleRarity? = null,
+    frontImageUrl: String? = null,
+    backImageUrl: String? = null,
+): CollectibleNft = CollectibleNft(
+    nftAddress = nftAddress,
+    type = CollectibleNft.Type.CARD,
+    name = "2002 Pokemon Neo Destiny Unown T",
+    description = null,
+    cardName = cardName,
+    serialNumber = serialNumber,
+    year = year,
+    set = null,
+    grade = grade,
+    insuredValue = insuredValue,
+    rarity = rarity,
+    frontImageUrl = frontImageUrl,
+    backImageUrl = backImageUrl,
+)
+
+internal fun createInventoryItem(
+    nft: CollectibleNft = createInventoryNft(),
+    buybackOffer: CollectibleBuybackOffer? = null,
+): CollectibleInventoryItem = CollectibleInventoryItem(nft = nft, buybackOffer = buybackOffer)

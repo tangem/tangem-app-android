@@ -5,6 +5,10 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
+import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
+import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
@@ -23,6 +27,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketCollateralCurrencyUseCa
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.endInstantOrNull
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
@@ -55,6 +60,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.transformers.Se
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetResolutionDateTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSellPositionStateTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetTradingPermissionTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -84,6 +90,7 @@ import java.math.BigDecimal
 internal const val QUOTE_DEBOUNCE_MILLIS = 500L
 internal const val QUOTE_POLL_INTERVAL_MILLIS = 3_000L
 internal const val RESOLUTION_DATE_WAIT_MILLIS = 3_000L
+internal const val WINDOW_END_CHECK_MILLIS = 1_000L
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class PlacePredictionQuoteEngine @AssistedInject constructor(
@@ -104,6 +111,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
     private val predictionBalancePoller: PredictionBalancePoller,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val serverClock: PolymarketServerClock,
+    private val featureToggles: PolymarketFeatureToggles,
     refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
     receiveSheetFactory: PolymarketReceiveSheetFactory,
 ) {
@@ -113,6 +122,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val positionJobHolder = JobHolder()
     private val resolutionDateJobHolder = JobHolder()
     private val balancePollJobHolder = JobHolder()
+    private val windowEndJobHolder = JobHolder()
 
     private val activeStatus = MutableStateFlow<PredictionAccountStatusValue.Active?>(value = null)
 
@@ -144,6 +154,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private var isHeld = false
 
     private var isResumeSkipped = false
+
+    private var watchedWindow: WatchedWindow? = null
+
+    private var isWindowEnded = false
 
     init {
         uiState.update(SetCollateralTransformer(currency = getPolymarketCollateralCurrencyUseCase()))
@@ -220,6 +234,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             state = state,
             isNegRisk = isNegRisk,
             positionId = positionId,
+            closesAtMillis = watchedWindow?.endMillis,
             awaitLiveResolutionDateMillis = ::awaitResolutionDateMillis,
         )
     }
@@ -324,9 +339,48 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             positionId = market.conditionId?.let { PolymarketPositionId(conditionId = it, assetId = outcome.assetId) }
 
             uiState.update(SetMarketTransformer(market = market, outcome = outcome))
+            watchWindowEnd(event = event)
 
             restartQuoteLoop(withDebounce = false)
         }
+    }
+
+    /**
+     * The market of a crypto Up/Down window goes on accepting orders after the window has ended, so the form is
+     * closed by the backend's clock; the order itself is refused by the same moment when it is submitted.
+     *
+     * The clock is read again every second and whenever quoting is about to start: a single wait to the end would
+     * be late after the device has slept or the clock has been corrected.
+     */
+    private fun watchWindowEnd(event: PolymarketEvent) {
+        val window = event.cryptoWindow?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled } ?: return
+        val watched = WatchedWindow(
+            eventId = event.id,
+            window = window,
+            isOverWhenRead = serverClock.nowMillis() >= window.end.toEpochMilli(),
+        )
+        watchedWindow = watched
+
+        scope.launch {
+            while (!endWindowIfDue()) {
+                val leftMillis = watched.endMillis - serverClock.nowMillis()
+                delay(timeMillis = leftMillis.coerceIn(minimumValue = 1, maximumValue = WINDOW_END_CHECK_MILLIS))
+            }
+        }.saveIn(windowEndJobHolder)
+    }
+
+    /** @return whether the window of the order is over; the first time it is found so, the form is closed */
+    private fun endWindowIfDue(): Boolean {
+        val watched = watchedWindow ?: return false
+        if (isWindowEnded) return true
+
+        val nowMillis = serverClock.nowMillis()
+        if (nowMillis < watched.endMillis) return false
+
+        isWindowEnded = true
+        cancelQuote()
+        uiState.update(SetWindowEndedTransformer(liveWindowEventId = watched.liveEventIdAt(nowMillis)))
+        return true
     }
 
     /** @return whether a fresh read was started, in which case it — not the caller — restarts the loop. */
@@ -399,6 +453,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             val event = withContext(dispatchers.default) {
                 getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = eventId).getOrNull()
             } ?: return@launch
+            watchWindowEnd(event = event)
             val endInstant = event.findMarket(position)?.endInstantOrNull() ?: return@launch
             isResolutionDateRead = true
             uiState.update(SetResolutionDateTransformer(resolutionDateMillis = endInstant.toEpochMilli()))
@@ -412,6 +467,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private fun restartQuoteLoop(withDebounce: Boolean) {
         cancelQuote()
 
+        if (endWindowIfDue()) return
         if (!isResumed || !isTradedAssetResolved || isHeld) return
         if (!uiState.value.canPollPrice()) return
 
@@ -502,5 +558,25 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private companion object {
         val logger = TangemLogger.withTag(tag = "PlacePredictionQuoteEngine")
+    }
+}
+
+/**
+ * @property isOverWhenRead the window had ended before the backend named the live one, so that name is of a window
+ *  after it; named while this window was still to end, it is this window or an earlier one
+ */
+private class WatchedWindow(
+    private val eventId: String,
+    private val window: PolymarketCryptoWindow,
+    private val isOverWhenRead: Boolean,
+) {
+
+    val endMillis: Long = window.end.toEpochMilli()
+
+    fun liveEventIdAt(nowMillis: Long): String? {
+        val live = window.nextWindows.firstOrNull { next ->
+            PolymarketCryptoWindowPhase.at(next.start, next.end, nowMillis) == PolymarketCryptoWindowPhase.LIVE
+        }
+        return live?.eventId ?: window.liveEventId?.takeIf { isOverWhenRead && it != eventId }
     }
 }

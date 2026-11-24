@@ -25,7 +25,7 @@ internal object PlacePredictionNotificationsFactory {
     fun build(state: PlacePredictionUM): ImmutableList<PredictionNotificationUM> = buildList {
         if (state.isAwaitingFunds) add(PredictionNotificationUM.AwaitingFunds)
 
-        if (!state.isMarketAcceptingOrders) add(PredictionNotificationUM.MarketClosed)
+        if (!state.isMarketAcceptingOrders || state.isWindowEnded) add(PredictionNotificationUM.MarketClosed)
 
         addAll(state.quoteNotifications())
 

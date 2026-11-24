@@ -2,6 +2,7 @@ package com.tangem.features.survey.impl.nativesurvey.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyAnswer
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
@@ -12,6 +13,20 @@ internal sealed class NativeSurveyAnalyticsEvent(
     event: String,
     params: Map<String, String>,
 ) : AnalyticsEvent(category = "Survey", event = event, params = params) {
+
+    class EntryShown(invite: NativeSurveyInvite, flagKey: String) : NativeSurveyAnalyticsEvent(
+        event = "Entry Shown",
+        params = entryParams(invite, flagKey),
+    )
+
+    class EntryClosed(
+        invite: NativeSurveyInvite,
+        flagKey: String,
+        closeMethod: CloseMethod,
+    ) : NativeSurveyAnalyticsEvent(
+        event = "Entry Closed",
+        params = entryParams(invite, flagKey) + ("Close Method" to closeMethod.value),
+    )
 
     class SurveySubmitted(
         entry: SurveyEntry,
@@ -66,6 +81,7 @@ internal sealed class NativeSurveyAnalyticsEvent(
     enum class CloseMethod(val value: String) {
         CROSS("X"),
         SYSTEM_BACK("System Back"),
+        SWIPE("Swipe"),
         LOCK("Lock"),
         DEEPLINK("Deeplink"),
         ERROR("Error"),
@@ -76,6 +92,12 @@ internal sealed class NativeSurveyAnalyticsEvent(
         SUBMIT("Submit"),
     }
 }
+
+private fun entryParams(invite: NativeSurveyInvite, flagKey: String) = mapOf(
+    "Flag Key" to flagKey,
+    "Survey Id" to invite.surveyId.toString(),
+    "Lifecycle Stage" to invite.stage,
+)
 
 private fun baseParams(entry: SurveyEntry, surveyType: NativeSurvey.Type?) = mapOf(
     "Survey Id" to entry.surveyId.toString(),

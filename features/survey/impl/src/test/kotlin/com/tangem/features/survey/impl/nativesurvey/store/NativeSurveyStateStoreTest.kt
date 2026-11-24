@@ -74,7 +74,7 @@ internal class NativeSurveyStateStoreTest {
         fun `GIVEN a sheet refusal WHEN the survey is answered THEN the answer replaces the refusal`() = runTest {
             // Arrange
             val store = stateStore()
-            store.updateSheetRefusal(SURVEY_ID) { SheetRefusalRecord(ANSWERED_AT, closedForDays = 30, refusalsInRow = 1) }
+            store.updateSheetRefusal(SURVEY_ID) { SheetRefusalRecord(ANSWERED_AT, 30, refusalsInRow = 1) }
 
             // Act
             store.markAnswered(surveyId = SURVEY_ID, answeredAtMillis = ANSWERED_AT, repeatAfterDays = 180)
@@ -82,6 +82,23 @@ internal class NativeSurveyStateStoreTest {
             // Assert
             val expected = SheetRecords(answer = SurveyDeviceRecord(ANSWERED_AT, repeatAfterDays = 180), refusal = null)
             assertThat(store.sheetRecords(SURVEY_ID)).isEqualTo(expected)
+        }
+
+        @Test
+        fun `GIVEN two surveys WHEN one is answered and refused THEN the other keeps its refusal`() = runTest {
+            // Arrange
+            val store = stateStore()
+            val otherRefusal = SheetRefusalRecord(ANSWERED_AT, 30, refusalsInRow = 1)
+            store.updateSheetRefusal(OTHER_SURVEY_ID) { otherRefusal }
+
+            // Act
+            store.markAnswered(surveyId = SURVEY_ID, answeredAtMillis = ANSWERED_AT, repeatAfterDays = 180)
+            store.updateSheetRefusal(SURVEY_ID) { SheetRefusalRecord(ANSWERED_AT, 30, refusalsInRow = 1) }
+
+            // Assert
+            assertThat(listOf(store.deviceRecord(SURVEY_ID), store.sheetRecords(OTHER_SURVEY_ID).refusal))
+                .containsExactly(SurveyDeviceRecord(ANSWERED_AT, 180), otherRefusal)
+                .inOrder()
         }
 
         @Test
@@ -108,23 +125,12 @@ internal class NativeSurveyStateStoreTest {
     inner class FileFormat {
 
         @Test
-        fun `GIVEN a record written without its null term WHEN read with explicit nulls THEN the record is kept`() {
+        fun `GIVEN records written without their null terms WHEN read with explicit nulls THEN they are kept`() {
             // Arrange
-            val state = NativeSurveyState(mapOf(SURVEY_ID.toString() to SurveyDeviceRecord(ANSWERED_AT, null)))
-            val written = Json { explicitNulls = false }.encodeToString(NativeSurveyState.serializer(), state)
-
-            // Act
-            val actual = Json.decodeFromString(NativeSurveyState.serializer(), written)
-
-            // Assert
-            assertThat(actual).isEqualTo(state)
-        }
-
-        @Test
-        fun `GIVEN a refusal written without its null term WHEN read with explicit nulls THEN the refusal is kept`() {
-            // Arrange
-            val refusal = SheetRefusalRecord(refusedAtMillis = ANSWERED_AT, closedForDays = null, refusalsInRow = 1)
-            val state = NativeSurveyState(sheetRefusals = mapOf(SURVEY_ID.toString() to refusal))
+            val state = NativeSurveyState(
+                device = mapOf(SURVEY_ID.toString() to SurveyDeviceRecord(ANSWERED_AT, null)),
+                sheetRefusals = mapOf(SURVEY_ID.toString() to SheetRefusalRecord(ANSWERED_AT, null, 1)),
+            )
             val written = Json { explicitNulls = false }.encodeToString(NativeSurveyState.serializer(), state)
 
             // Act
@@ -218,5 +224,6 @@ internal class NativeSurveyStateStoreTest {
 
     private companion object {
         const val ANSWERED_AT = 1_794_000_000_000L
+        const val OTHER_SURVEY_ID = 999L
     }
 }

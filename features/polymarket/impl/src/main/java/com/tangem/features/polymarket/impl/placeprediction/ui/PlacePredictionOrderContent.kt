@@ -167,6 +167,7 @@ private fun OrderBody(
                 notifications = state.notifications,
                 side = state.order.side,
                 onRetryClick = intents::onQuoteRetryClick.takeIf { isIdle },
+                onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
         }
         Spacer(modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() }))

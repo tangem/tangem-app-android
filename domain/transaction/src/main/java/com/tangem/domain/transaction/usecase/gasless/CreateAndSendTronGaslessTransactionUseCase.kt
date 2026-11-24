@@ -27,6 +27,7 @@ import com.tangem.domain.transaction.models.tron.TronGaslessQuote
 import com.tangem.domain.transaction.models.tron.TronGaslessSubmitResult
 import com.tangem.domain.transaction.models.tron.TronGaslessSwap
 import com.tangem.domain.transaction.models.tron.TronGaslessSwapEstimateParams
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import com.tangem.utils.logging.TangemLogger
 
 /**
@@ -41,7 +42,7 @@ class CreateAndSendTronGaslessTransactionUseCase(
     private val transactionRepository: TransactionRepository,
     private val tronGaslessTransactionRepository: TronGaslessTransactionRepository,
     private val singleAccountListSupplier: SingleAccountListSupplier,
-    private val gaslessSignerProvider: GaslessSignerProvider,
+    private val signerProvider: TransactionSignerProvider,
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -183,7 +184,7 @@ class CreateAndSendTronGaslessTransactionUseCase(
             userWalletId = userWallet.walletId,
             network = network,
             transactionDataList = legs,
-            signer = gaslessSignerProvider(userWallet),
+            signer = signerProvider(userWallet),
         ) ?: error("Tron gasless signing failed")
         require(signed.size == legs.size) { "Expected ${legs.size} signed transactions, got ${signed.size}" }
         return signed
