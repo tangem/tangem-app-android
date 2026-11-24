@@ -23,13 +23,11 @@ import com.tangem.common.ui.charts.state.MarketChartRawData
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.marketprice.PriceChangeState
 import com.tangem.core.ui.components.marketprice.PriceChangeType
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
 import com.tangem.core.ui.ds.row.token.internal.TokenRowPriceChangeContent
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
@@ -103,15 +101,14 @@ internal fun TokenMarketBlock(tokenMarketBlockUM: TokenMarketBlockUM, modifier: 
             }
         }
 
-        SecondaryTangemButton(
-            onClick = tokenMarketBlockUM.onClick,
-            tangemIconUM = TangemIconUM.Icon(iconRes = CoreR.drawable.ic_arrow_expand_24),
-            shape = TangemButtonShape.Rounded,
-            size = TangemButtonSize.X10,
-            withHazeEffect = false,
+        TangemButton(
             modifier = Modifier
                 .layoutId(TangemRowLayoutId.TAIL)
                 .padding(start = 12.dp),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X10,
+            iconStart = TangemIconUM.Icon(iconRes = CoreR.drawable.ic_arrow_expand_24),
+            onClick = tokenMarketBlockUM.onClick,
         )
     }
 }

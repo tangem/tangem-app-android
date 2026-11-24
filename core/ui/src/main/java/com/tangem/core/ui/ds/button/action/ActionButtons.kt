@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -35,8 +34,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.BaseActionButtonsBlockTestTags
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import com.tangem.core.ui.ds.button.TangemButtonUM as Ds2TangemButtonUM
 
 private val ACTION_BUTTONS_SPACING = 10.dp
 
@@ -93,25 +90,6 @@ fun ActionButtons(buttons: ImmutableList<TangemButtonUM>, modifier: Modifier = M
             }
         }
     }
-}
-
-@JvmName("ActionButtonsDs2")
-@Composable
-fun ActionButtons(buttons: ImmutableList<Ds2TangemButtonUM>, modifier: Modifier = Modifier) {
-    ActionButtons(
-        buttons = remember(buttons) {
-            buttons.map { button ->
-                TangemButtonUM(
-                    text = button.text,
-                    isEnabled = button.isEnabled,
-                    isDimmed = button.isDimmed,
-                    iconStart = button.tangemIconUM,
-                    onClick = button.onClick,
-                )
-            }.toImmutableList()
-        },
-        modifier = modifier,
-    )
 }
 
 @Composable
