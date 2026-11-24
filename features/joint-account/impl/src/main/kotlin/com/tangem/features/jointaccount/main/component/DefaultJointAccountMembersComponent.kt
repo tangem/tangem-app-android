@@ -13,11 +13,12 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
+import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
-import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.jointaccount.main.JointAccountMembersComponent
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
+import com.tangem.features.jointaccount.main.model.JointAccountMembersFlowModel
 import com.tangem.features.jointaccount.main.model.JointAccountMembersListParams
 import com.tangem.features.jointaccount.main.navigation.JointAccountMembersRoute
 import dagger.assisted.Assisted
@@ -28,7 +29,6 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
     @Assisted private val params: JointAccountMembersComponent.Params,
     private val childFactory: JointAccountMembersChildFactory,
-    jointAccountCompromisedAlert: JointAccountCompromisedAlert,
 ) : JointAccountMembersComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<JointAccountMembersRoute>()
@@ -38,11 +38,7 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
         closeFlow = { router.pop() },
     )
 
-    private val compromiseExit = JointAccountCompromiseExit(
-        userWalletId = params.userWalletId,
-        alert = jointAccountCompromisedAlert,
-        closeFlow = { router.pop() },
-    )
+    private val model: JointAccountMembersFlowModel = getOrCreateModel(params = params)
 
     private val innerRouter = InnerRouter<JointAccountMembersRoute>(
         stackNavigation = stackNavigation,
@@ -86,8 +82,8 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
                 userWalletId = params.userWalletId,
                 cryptoAccountId = params.cryptoAccountId,
                 onCloseFlow = { router.pop() },
-                onCompromised = compromiseExit::exit,
                 onActivated = activationExit::exit,
+                compromiseCallback = model,
             ),
             childFactory = childFactory,
         )
@@ -97,7 +93,7 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
                 userWalletId = params.userWalletId,
                 cryptoAccountId = route.cryptoAccountId,
                 onActivated = activationExit::exit,
-                onCompromised = compromiseExit::exit,
+                compromiseCallback = model,
             ),
         )
     }

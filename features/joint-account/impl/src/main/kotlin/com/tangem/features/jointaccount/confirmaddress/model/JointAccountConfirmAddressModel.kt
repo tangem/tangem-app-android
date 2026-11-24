@@ -107,7 +107,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
             accounts = jointAccountListSupplier(userWalletId = params.userWalletId)
                 .map { accounts -> accounts.firstOrNull { it.cryptoAccountId == params.cryptoAccountId } }
                 .distinctUntilChanged(),
-            onCompromised = params.onCompromised,
+            onCompromised = params.compromiseCallback::onCompromised,
         )
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
 
