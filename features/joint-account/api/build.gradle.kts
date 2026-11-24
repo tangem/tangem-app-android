@@ -9,9 +9,6 @@ android {
 }
 
 dependencies {
-    /** Kotlin */
-    api(deps.kotlin.coroutines)
-
     /** Core */
     implementation(projects.core.analytics)
     api(projects.core.analytics.models)
@@ -33,6 +30,7 @@ dependencies {
     implementation(deps.compose.ui)
 
     /** Other */
+    api(deps.hilt.android)
     api(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization)
 

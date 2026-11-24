@@ -427,6 +427,7 @@ dependencies {
     implementation(projects.domain.socialLogin)
     implementation(projects.domain.staking.models)
     implementation(projects.domain.moneyAccount)
+    implementation(projects.domain.moneyAccount.models)
     implementation(projects.domain.tangempay.models)
     implementation(projects.features.rating.api)
     implementation(projects.features.referral.api)

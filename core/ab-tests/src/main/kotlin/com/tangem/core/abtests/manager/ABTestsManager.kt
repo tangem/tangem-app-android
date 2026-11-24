@@ -21,4 +21,10 @@ interface ABTestsManager {
      * exposure, if there is none yet.
      */
     fun getCachedValue(key: String): String?
+
+    /**
+     * Whether the variants on the device were fetched for [userId] in this launch and no other user was set since.
+     * Until then they may be another user's, left by an earlier launch.
+     */
+    fun hasFetchedVariants(userId: String): Boolean
 }
