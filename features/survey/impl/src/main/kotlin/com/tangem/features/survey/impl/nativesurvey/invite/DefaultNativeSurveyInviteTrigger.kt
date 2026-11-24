@@ -2,6 +2,7 @@ package com.tangem.features.survey.impl.nativesurvey.invite
 
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.hashedStringValue
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteTrigger
@@ -36,6 +37,10 @@ internal class DefaultNativeSurveyInviteTrigger @Inject constructor(
         if (!isChecked.compareAndSet(false, true)) return null
         // The survey opens only for an unlocked wallet, so the sheet would lead nowhere
         if (isSlotTaken() || userWallet.isLocked) return null
+        if (!abTestsManager.hasFetchedVariants(userWallet.walletId.hashedStringValue)) {
+            TangemLogger.i("Native survey: the AB test variants are not fetched for the selected wallet yet")
+            return null
+        }
 
         // Reading the variant for real records the exposure, so it waits for an assigned variant with a valid payload
         abTestsManager.peekValue(FLAG_KEY) ?: return null
