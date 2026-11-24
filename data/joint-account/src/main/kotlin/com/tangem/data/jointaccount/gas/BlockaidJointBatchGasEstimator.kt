@@ -1,16 +1,10 @@
 package com.tangem.data.jointaccount.gas
 
 import com.domain.blockaid.models.transaction.GasEstimationResult
-import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
-import com.tangem.blockchain.common.Amount
-import com.tangem.blockchain.common.Blockchain
-import com.tangem.blockchain.common.HEX_PREFIX
-import com.tangem.blockchain.common.TransactionData
-import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.blockchainsdk.utils.toBlockchain
-import com.tangem.common.extensions.hexToBytes
 import com.tangem.data.common.currency.CryptoCurrencyFactory
+import com.tangem.data.jointaccount.safe.toTransactionData
 import com.tangem.domain.blockaid.BlockAidGasEstimate
 import com.tangem.domain.jointaccount.address.JointAccountSafeAddressResolver
 import com.tangem.domain.jointaccount.gas.JointBatchGasEstimate
@@ -74,17 +68,6 @@ internal class BlockaidJointBatchGasEstimator @Inject constructor(
         GasEstimationResult.Reverted -> JointBatchGasEstimate.Reverted
         GasEstimationResult.Unavailable -> JointBatchGasEstimate.Unavailable
     }
-
-    private fun SafeInnerCall.toTransactionData(safeAddress: String, blockchain: Blockchain) =
-        TransactionData.Uncompiled(
-            amount = Amount(value = value.toBigDecimal().movePointLeft(blockchain.decimals()), blockchain = blockchain),
-            fee = null,
-            sourceAddress = safeAddress,
-            destinationAddress = to,
-            extras = EthereumTransactionExtras(
-                callData = CompiledSmartContractCallData(data.removePrefix(HEX_PREFIX).hexToBytes()),
-            ),
-        )
 
     private companion object {
         val BLOCKAID_TIMEOUT = 10.seconds
