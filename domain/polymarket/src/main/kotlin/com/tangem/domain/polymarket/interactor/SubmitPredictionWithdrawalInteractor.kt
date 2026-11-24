@@ -71,7 +71,7 @@ class SubmitPredictionWithdrawalInteractor(
      * holds the recipient and amount as read out of the calldata
      */
     suspend fun prepare(params: Params): Either<PredictionWithdrawalFailure, PreparedPredictionWithdrawal> = either {
-        ensure(readStoredRecord(params.userWalletId)?.takeUnless { it.isAbandoned() } == null) {
+        ensure(readStoredRecord(params.userWalletId)?.takeUnless { it.isAbandoned(clock.millis()) } == null) {
             PredictionWithdrawalFailure.AlreadyInFlight
         }
 
@@ -196,18 +196,12 @@ class SubmitPredictionWithdrawalInteractor(
         userWalletId: UserWalletId,
     ): PredictionWithdrawalRecord? {
         val record = readStoredRecord(userWalletId)
-        if (record == null || !record.isAbandoned()) return record
+        if (record == null || !record.isAbandoned(clock.millis())) return record
 
         TangemLogger.i("The unacknowledged withdrawal passed its deadline and settlement grace, clearing it")
         clearRecord(userWalletId)
         return null
     }
-
-    private fun PredictionWithdrawalRecord.isAbandoned(): Boolean = transactionId == null &&
-        PolymarketRelayerDeadline.isExpired(
-            deadline = batch.deadline,
-            nowMillis = clock.millis() - SETTLEMENT_GRACE_MILLIS,
-        )
 
     private suspend fun clearRecord(userWalletId: UserWalletId) {
         runSuspendCatching { store.clear(userWalletId) }
@@ -227,8 +221,4 @@ class SubmitPredictionWithdrawalInteractor(
         val toTokenAddress: String,
         val recipientAddress: String,
     )
-
-    private companion object {
-        const val SETTLEMENT_GRACE_MILLIS = 180_000L
-    }
 }
