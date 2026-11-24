@@ -1,0 +1,45 @@
+package com.tangem.features.polymarket.impl.crypto
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.essenty.lifecycle.doOnPause
+import com.arkivanov.essenty.lifecycle.doOnResume
+import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
+import com.tangem.features.polymarket.impl.crypto.ui.PolymarketCryptoEventScreen
+
+internal class PolymarketCryptoEventComponent(
+    appComponentContext: AppComponentContext,
+    params: Params,
+) : ComposableContentComponent, AppComponentContext by appComponentContext {
+
+    private val model: PolymarketCryptoEventModel = getOrCreateModel(params)
+
+    init {
+        lifecycle.doOnResume { model.onResume() }
+        lifecycle.doOnPause { model.onPause() }
+    }
+
+    @Composable
+    override fun Content(modifier: Modifier) {
+        val state by model.uiState.collectAsStateWithLifecycle()
+        PolymarketCryptoEventScreen(
+            modifier = modifier,
+            state = state,
+            chartSetup = model.chartSetup,
+            onBackClick = model::onBackClick,
+            onRetryClick = model::onRetryClick,
+            onGoToLiveClick = model::onGoToLiveClick,
+            onOutcomeClick = model::onOutcomeClick,
+            onReadMoreClick = model::onReadMoreClick,
+            onResolutionSourceClick = model::onResolutionSourceClick,
+        )
+    }
+
+    data class Params(val eventId: String, val userWalletId: UserWalletId, val categoryLabel: String?)
+}
