@@ -91,6 +91,9 @@ internal class RatingModel @Inject constructor(
             if (!isRateExperienceButtonEnabled || current.state !is RatingUM.RatingState.Unrated) {
                 return@update current
             }
+            if ((current.feedbackBottomSheet.content as? RatingFeedbackBS)?.isSubmitting == true) {
+                return@update current
+            }
             current.copy(
                 state = RatingUM.RatingState.Unrated(selectedRating = null),
                 feedbackBottomSheet = buildFeedbackBottomSheet(rating = null),
