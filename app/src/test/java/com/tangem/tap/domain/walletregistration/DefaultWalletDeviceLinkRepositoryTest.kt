@@ -71,6 +71,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
     private val nonce: WalletNonce = mockk()
     private val hotWallet: UserWallet.Hot = mockk {
         every { walletId } returns UserWalletId(HOT_WALLET_ID_HEX)
+        every { isLocked } returns false
     }
 
     @BeforeEach
@@ -152,6 +153,18 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
 
             // Assert
             assertThat(actual).containsExactly(true, true)
+        }
+
+        @Test
+        fun `GIVEN locked hot wallet WHEN canBeLinked THEN false`() {
+            // Arrange
+            val lockedHotWallet = mockk<UserWallet.Hot> { every { isLocked } returns true }
+
+            // Act
+            val actual = repository.canBeLinked(lockedHotWallet)
+
+            // Assert
+            assertThat(actual).isFalse()
         }
 
         @ParameterizedTest

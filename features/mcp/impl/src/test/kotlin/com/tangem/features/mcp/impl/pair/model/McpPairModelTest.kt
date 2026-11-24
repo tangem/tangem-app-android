@@ -121,6 +121,7 @@ internal class McpPairModelTest {
         coEvery { walletLinkGate.ensureLinked(any()) } returns Result.Linked
         every { walletLinkGate.isEnabled } returns true
         every { walletLinkGate.canBeLinked(any()) } returns true
+        coEvery { walletLinkGate.relink(any()) } returns Result.Linked
         coEvery { walletsRepository.isWalletRegistered(any()) } returns true
     }
 
@@ -209,7 +210,30 @@ internal class McpPairModelTest {
             ErrorCodeModel(error = ApiResponseError.NetworkException(), expected = "network"),
             ErrorCodeModel(error = ApiResponseError.TimeoutException(), expected = "timeout"),
             ErrorCodeModel(error = IOException(), expected = "unknown"),
+            ErrorCodeModel(error = McpWalletNotLinkedException(), expected = "403"),
         )
+
+        @Test
+        fun `GIVEN linking toggle off WHEN approval refused as not linked THEN failure reports 403 without relink`() =
+            runTest {
+                // Arrange
+                every { walletLinkGate.isEnabled } returns false
+                coEvery { mcpRepository.approveDeviceVerification(any(), WALLET_ID) } returns
+                    McpWalletNotLinkedException().left()
+                val pairModel = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                pairModel.agentInfo().connectButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analytics.send(McpAuthorizationAnalyticsEvent.AuthorizationFailed(errorCode = "403"))
+                }
+                coVerify(exactly = 0) { walletLinkGate.relink(any()) }
+                pairModel.onDestroy()
+            }
     }
 
     @Nested
