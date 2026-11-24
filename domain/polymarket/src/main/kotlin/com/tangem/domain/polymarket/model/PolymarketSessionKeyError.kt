@@ -28,6 +28,8 @@ sealed interface PolymarketSessionKeyError : PolymarketError {
 
     data object Unauthorized : PolymarketSessionKeyError
 
+    data object WalletNotAuthorized : PolymarketSessionKeyError
+
     data object WalletNotOwned : PolymarketSessionKeyError
 
     data object SessionKeyNotFound : PolymarketSessionKeyError
