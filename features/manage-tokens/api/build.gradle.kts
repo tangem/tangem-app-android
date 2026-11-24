@@ -15,6 +15,10 @@ dependencies {
 
     /* Project - Domain */
     api(projects.domain.models)
+    api(projects.domain.manageTokens.models)
+
+    /* Project - Libs */
+    implementation(projects.libs.crypto)
 
     /* Project - Core */
     api(projects.core.analytics.models)
@@ -23,4 +27,8 @@ dependencies {
 
     /* Compose */
     implementation(deps.compose.runtime)
+    implementation(deps.compose.material3)
+
+    /* Test */
+    testImplementation(projects.test.core)
 }
