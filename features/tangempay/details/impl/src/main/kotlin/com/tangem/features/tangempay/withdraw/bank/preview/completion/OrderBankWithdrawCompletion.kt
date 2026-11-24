@@ -32,30 +32,42 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
 ) : BankWithdrawCompletion {
 
     /**
-     * Generated on the first Send and shared by every call of that attempt — creating the order and signing it — so
-     * neither a retry nor a resubmitted signature can produce a second withdrawal. Cleared once the attempt can no
-     * longer be resumed with it: the transfer is signed, the order was abandoned, or the backend refused the order
-     * the key belongs to. The next Send then starts a new attempt with a new key.
+     * Started on the first Send of a request, and its key is shared by every call of that attempt — creating the
+     * order and signing it — so neither a retry nor a resubmitted signature can produce a second withdrawal. Dropped
+     * once it can no longer be resumed: the transfer is signed, the order was abandoned, the backend refused the order,
+     * or the draft now asks for something else. The next Send then starts a new attempt with a new key.
      */
-    private var idempotencyKey: String? = null
-
-    /** Set when a failure left a live order behind, so Retry resumes that order instead of creating a second one. */
-    private var resumableOrderId: String? = null
+    private var attempt: OrderAttempt? = null
 
     override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         val request = draft.toOrderRequest() ?: return
         onState(CompletionState.Sending)
-        val orderId = resumableOrderId
+        val current = attemptFor(request)
+        val orderId = current.resumableOrderId
         if (orderId == null) {
-            createOrder(request = request, onState = onState)
+            createOrder(request = request, idempotencyKey = current.idempotencyKey, onState = onState)
         } else {
             awaitSignature(orderId = orderId, request = request, onState = onState)
         }
     }
 
-    private suspend fun createOrder(request: BankOfframpOrderRequest, onState: (CompletionState) -> Unit) {
-        val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
-        createBankOfframpOrderUseCase(userWalletId = userWalletId, request = request, idempotencyKey = key).fold(
+    private suspend fun attemptFor(request: BankOfframpOrderRequest): OrderAttempt {
+        val previous = attempt
+        if (previous != null && previous.request == request) return previous
+        previous?.resumableOrderId?.let { orderId -> scope.launch { cancelOrder(orderId = orderId) }.join() }
+        return OrderAttempt(request = request, idempotencyKey = UUID.randomUUID().toString()).also { attempt = it }
+    }
+
+    private suspend fun createOrder(
+        request: BankOfframpOrderRequest,
+        idempotencyKey: String,
+        onState: (CompletionState) -> Unit,
+    ) {
+        createBankOfframpOrderUseCase(
+            userWalletId = userWalletId,
+            request = request,
+            idempotencyKey = idempotencyKey,
+        ).fold(
             ifLeft = { error -> onOrderCreationFailed(error = error, onState = onState) },
             ifRight = { result ->
                 onOrderCreated(result)
@@ -70,7 +82,7 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
         request: BankOfframpOrderRequest,
         onState: (CompletionState) -> Unit,
     ) {
-        resumableOrderId = null
+        attempt = attempt?.copy(resumableOrderId = null)
         awaitBankOfframpSignatureUseCase(userWalletId = userWalletId, orderId = orderId, request = request).fold(
             ifLeft = { error -> onOrderFailed(error = error, orderId = orderId, onState = onState) },
             ifRight = { payloadHash -> sign(orderId = orderId, payloadHash = payloadHash, onState = onState) },
@@ -82,7 +94,9 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
             userWalletId = userWalletId,
             orderId = orderId,
             payloadHash = payloadHash,
-            idempotencyKey = requireNotNull(idempotencyKey) { "Signing an order created without an idempotency key" },
+            idempotencyKey = requireNotNull(attempt?.idempotencyKey) {
+                "Signing an order created without an idempotency key"
+            },
         ).fold(
             ifLeft = { error -> onOrderFailed(error = error, orderId = orderId, onState = onState) },
             ifRight = { result ->
@@ -95,13 +109,13 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
     }
 
     private fun onOrderSigned(onState: (CompletionState) -> Unit) {
-        idempotencyKey = null
+        attempt = null
         onState(CompletionState.Completed)
     }
 
     /** Aborting the card prompt abandons the transfer, so the order is cancelled and the summary becomes editable. */
     private suspend fun onSignatureCancelled(orderId: String, onState: (CompletionState) -> Unit) {
-        idempotencyKey = null
+        attempt = null
         cancelOrder(orderId = orderId)
         onState(CompletionState.Idle)
     }
@@ -115,12 +129,12 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
     private fun onOrderCreationFailed(error: BankOfframpError, onState: (CompletionState) -> Unit) {
         TangemLogger.withTag(TAG).e("Bank withdraw order creation failed: $error")
         if (error == BankOfframpError.WithdrawalInProgress) {
-            idempotencyKey = null
+            attempt = null
             onState(CompletionState.WithdrawalInProgress)
             return
         }
         val isOutcomeUnknown = error is BankOfframpError.Unknown && error.isOutcomeUnknown
-        if (!isOutcomeUnknown) idempotencyKey = null
+        if (!isOutcomeUnknown) attempt = null
         fail(error = error, resumableOrderId = null, onState = onState)
     }
 
@@ -133,16 +147,23 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
         TangemLogger.withTag(TAG).e("Bank withdraw order $orderId failed: $error")
         val isResumable = error == BankOfframpError.PollingTimeout
         if (!isResumable) {
-            idempotencyKey = null
+            attempt = null
             scope.launch { cancelOrder(orderId = orderId) }
         }
         fail(error = error, resumableOrderId = orderId.takeIf { isResumable }, onState = onState)
     }
 
     private fun fail(error: BankOfframpError, resumableOrderId: String?, onState: (CompletionState) -> Unit) {
-        this.resumableOrderId = resumableOrderId
+        attempt = attempt?.copy(resumableOrderId = resumableOrderId)
         onState(CompletionState.Failed(error.toFailure()))
     }
+
+    /** [resumableOrderId] is set when a failure left a live order behind, so Retry resumes it instead of a new one. */
+    private data class OrderAttempt(
+        val request: BankOfframpOrderRequest,
+        val idempotencyKey: String,
+        val resumableOrderId: String? = null,
+    )
 
     @AssistedFactory
     interface Factory {

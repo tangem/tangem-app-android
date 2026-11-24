@@ -5,8 +5,10 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.blockchain.blockchains.ethereum.EthereumUtils
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.HEX_PREFIX
 import com.tangem.common.extensions.toHexString
+import com.tangem.domain.models.network.isBurnAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -62,14 +64,19 @@ internal object TangemPayWithdrawDataVerifier {
             val asset = message[ASSET_KEY]
             ensure(asset.equals(expectation.tokenContractAddress, ignoreCase = true)) { Mismatch.NETWORK }
         }
+        val recipient = message[RECIPIENT_KEY]
         if (expectation.recipientAddress != null) {
-            val recipient = message[RECIPIENT_KEY]
             ensure(recipient.equals(expectation.recipientAddress, ignoreCase = true)) { Mismatch.RECIPIENT }
+        } else {
+            ensure(recipient.isSpendableEvmAddress()) { Mismatch.RECIPIENT }
         }
         val amount = message[AMOUNT_KEY]?.toBigDecimalOrNull()
         ensure(amount != null && amount.compareTo(expectation.tokenAmount()) == 0) { Mismatch.AMOUNT }
         ensure(isDigestOf(hash = hash, structuredData = structuredData)) { Mismatch.HASH }
     }
+
+    private fun String?.isSpendableEvmAddress(): Boolean =
+        this != null && Blockchain.Ethereum.validateAddress(this) && !isBurnAddress()
 
     private fun Expectation.tokenAmount(): BigDecimal =
         amountInCents.movePointLeft(CENTS_SCALE).movePointRight(tokenDecimals)

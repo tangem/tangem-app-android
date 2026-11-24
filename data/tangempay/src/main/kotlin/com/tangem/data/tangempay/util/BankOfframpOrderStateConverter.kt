@@ -31,6 +31,10 @@ internal object BankOfframpOrderStateConverter :
 
     private fun convertActiveOrder(value: Input): BankOfframpOrderState {
         val result = value.result
+        val bankAccountId = result.data.bankAccountId?.takeIf(String::isNotBlank)
+        if (bankAccountId != null && !value.request.recipient.matchesBankAccount(bankAccountId)) {
+            return failed(orderId = result.id, reason = "order is for bank account $bankAccountId")
+        }
         val step = OrderStep.fromString(result.step)
         if (step != OrderStep.AWAITING_SIGNATURE) return BankOfframpOrderState.Processing(step)
 
