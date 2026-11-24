@@ -3,12 +3,12 @@ package com.tangem.tap.domain.scanCard
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRouter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.card.ScanFailsCounter
@@ -53,7 +53,7 @@ internal class DefaultScanCardProcessorTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val scanFailsCounter: ScanFailsCounter = mockk(relaxed = true)
-    private val appRouter: AppRouter = mockk()
+    private val router: Router = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk()
     private val wasTwinsOnboardingShownUseCase: WasTwinsOnboardingShownUseCase = mockk()
     private val onboardingHelper: OnboardingHelper = mockk()
@@ -79,13 +79,13 @@ internal class DefaultScanCardProcessorTest {
             analyticsEventHandler,
             trackingContextProxy,
             scanFailsCounter,
-            appRouter,
+            router,
             sendFeedbackEmailUseCase,
             wasTwinsOnboardingShownUseCase,
             onboardingHelper,
             tangemSdkManager,
         )
-        every { appRouter.push(any(), any()) } just runs
+        every { router.push(any(), any()) } just runs
         coEvery { sendFeedbackEmailUseCase(any()) } just runs
         coEvery { onboardingHelper.isOnboardingCase(any()) } returns false
         coEvery { wasTwinsOnboardingShownUseCase.invokeSync() } returns true
@@ -175,7 +175,7 @@ internal class DefaultScanCardProcessorTest {
             }
             coVerify(exactly = 0) { callback.onSuccess(any()) }
             verify(exactly = 1) {
-                appRouter.push(
+                router.push(
                     AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.Onboarding),
                     any(),
                 )
@@ -217,7 +217,7 @@ internal class DefaultScanCardProcessorTest {
                 callback.onProgressStateChange(showProgress = false)
             }
             verify(exactly = 1) {
-                appRouter.push(
+                router.push(
                     AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.WelcomeOnlyTwin),
                     any(),
                 )
@@ -353,7 +353,7 @@ internal class DefaultScanCardProcessorTest {
                 )
             }
             coVerify(exactly = 0) { onboardingHelper.isOnboardingCase(any()) }
-            verify(exactly = 0) { appRouter.push(any(), any()) }
+            verify(exactly = 0) { router.push(any(), any()) }
             verify(exactly = 0) { scanFailsCounter.reset() }
             verify(exactly = 0) { tangemSdkManager.changeDisplayedCardIdNumbersCount(any()) }
         }
@@ -405,7 +405,7 @@ internal class DefaultScanCardProcessorTest {
             analyticsEventHandler = analyticsEventHandler,
             trackingContextProxy = trackingContextProxy,
             scanFailsCounter = scanFailsCounter,
-            appRouter = appRouter,
+            router = router,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
             wasTwinsOnboardingShownUseCase = wasTwinsOnboardingShownUseCase,
             onboardingHelper = onboardingHelper,

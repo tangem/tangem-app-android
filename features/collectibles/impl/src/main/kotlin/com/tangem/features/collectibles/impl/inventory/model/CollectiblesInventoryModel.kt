@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleInventoryListType
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.ObserveCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.RefreshCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
@@ -21,7 +22,6 @@ import com.tangem.features.collectibles.impl.inventory.model.converter.Collectib
 import com.tangem.features.collectibles.impl.inventory.model.converter.CollectiblesInventoryTabsConverter
 import com.tangem.features.collectibles.impl.inventory.model.converter.InventoryItems
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
-import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.combine8
 import com.tangem.utils.logging.TangemLogger
@@ -193,7 +193,7 @@ internal class CollectiblesInventoryModel @Inject constructor(
         router.push(
             CollectiblesRoute.NftDetails(
                 nftAddress = nftAddress,
-                ownership = CollectiblesNftDetailsComponent.Ownership.Owned,
+                ownership = CollectibleNftOwnership.Owned,
             ),
         )
     }

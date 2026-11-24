@@ -5,6 +5,7 @@ import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.network.Network
@@ -58,7 +59,7 @@ class JointOperationDisplayGate(
         val result = verifier.verify(
             jointAccount = jointAccount,
             operation = operation,
-            displayed = transfer.intent,
+            displayed = JointOperationIntent.Transfer(transfer = transfer.intent),
             ownerAddress = ownerAddress,
             refundBounds = refundBounds,
         )

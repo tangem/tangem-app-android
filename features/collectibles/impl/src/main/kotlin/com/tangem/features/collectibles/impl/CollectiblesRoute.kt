@@ -1,8 +1,8 @@
 package com.tangem.features.collectibles.impl
 
 import com.tangem.core.decompose.navigation.Route
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,8 +28,9 @@ internal sealed interface CollectiblesRoute : Route {
         val reopenTxId: String? = null,
     ) : CollectiblesRoute
 
+    /** @property txId the purchase that failed, so Get assistance tells support which one */
     @Serializable
-    data object PackOpenFailed : CollectiblesRoute
+    data class PackOpenFailed(val txId: String) : CollectiblesRoute
 
     @Serializable
     data object Inventory : CollectiblesRoute
@@ -37,6 +38,6 @@ internal sealed interface CollectiblesRoute : Route {
     @Serializable
     data class NftDetails(
         val nftAddress: String,
-        val ownership: CollectiblesNftDetailsComponent.Ownership,
+        val ownership: CollectibleNftOwnership,
     ) : CollectiblesRoute
 }

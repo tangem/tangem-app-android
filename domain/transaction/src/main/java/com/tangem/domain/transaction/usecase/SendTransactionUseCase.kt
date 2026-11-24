@@ -19,8 +19,6 @@ import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.format.bigdecimal.simple
 import com.tangem.domain.account.status.utils.BalanceContributionsRefresher
 import com.tangem.domain.card.common.TapWorkarounds.isStart2Coin
-import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
-import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.domain.demo.DemoTransactionSender
@@ -48,7 +46,7 @@ class SendTransactionUseCase(
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
     private val balanceContributionsRefresher: BalanceContributionsRefresher,
     private val parallelUpdatingScope: AppCoroutineScope,
-    private val getHotWalletSigner: (UserWallet.Hot) -> TransactionSigner,
+    private val signerProvider: TransactionSignerProvider,
     private val pushNotificationsRepository: PushNotificationsRepository,
 ) {
     suspend operator fun invoke(
@@ -57,23 +55,7 @@ class SendTransactionUseCase(
         network: Network,
         sendMode: TransactionSender.MultipleTransactionSendMode,
     ): Either<SendTransactionError, List<String>> {
-        val signer = when (userWallet) {
-            is UserWallet.Cold -> {
-                val card = userWallet.scanResponse.card
-                val isCardNotBackedUp = card.backupStatus?.isActive != true && !card.isTangemTwins
-
-                val coldSigner = cardSdkConfigRepository.getCommonSigner(
-                    cardId = card.cardId.takeIf { isCardNotBackedUp },
-                    twinKey = TwinKey.getOrNull(scanResponse = userWallet.scanResponse),
-                    userWalletId = userWallet.walletId,
-                )
-
-                coldSigner
-            }
-            is UserWallet.Hot -> {
-                getHotWalletSigner(userWallet)
-            }
-        }
+        val signer = signerProvider(userWallet)
 
         val isLinkedTerminal = cardSdkConfigRepository.isLinkedTerminal()
         if (userWallet is UserWallet.Cold && userWallet.scanResponse.card.isStart2Coin) {

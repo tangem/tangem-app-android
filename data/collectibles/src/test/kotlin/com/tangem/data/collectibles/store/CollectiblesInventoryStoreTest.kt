@@ -87,6 +87,35 @@ internal class CollectiblesInventoryStoreTest {
         )
     }
 
+    @Test
+    fun `GIVEN a stored inventory WHEN remove a card THEN only that card leaves it`() = runTest {
+        // Arrange
+        val sold = createAssetDto(nftAddress = "sold")
+        val kept = createAssetDto(nftAddress = "kept")
+        val store = CollectiblesInventoryStore(FakeDataStore(CollectiblesInventoryDTO()))
+        store.store(WALLET_ID, assets = listOf(sold, kept), offers = emptyMap())
+
+        // Act
+        store.remove(WALLET_ID, nftAddress = "sold")
+
+        // Assert
+        assertThat(getEmittedValues(store.observe(WALLET_ID))).containsExactly(
+            listOf(CollectibleInventoryItem(nft = CollectibleNftConverter.convert(kept), buybackOffer = null)),
+        )
+    }
+
+    @Test
+    fun `GIVEN nothing stored WHEN remove a card THEN the inventory stays not loaded`() = runTest {
+        // Arrange
+        val store = CollectiblesInventoryStore(FakeDataStore(CollectiblesInventoryDTO()))
+
+        // Act
+        store.remove(WALLET_ID, nftAddress = "sold")
+
+        // Assert
+        assertThat(getEmittedValues(store.observe(WALLET_ID))).containsExactly(null)
+    }
+
     private companion object {
         val WALLET_ID = UserWalletId("011")
         val EXPIRES_AT: Instant = Instant.parse("2026-11-20T10:00:00Z")

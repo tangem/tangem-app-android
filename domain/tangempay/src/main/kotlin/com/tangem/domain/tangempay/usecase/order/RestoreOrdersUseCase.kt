@@ -7,6 +7,8 @@ import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -15,34 +17,38 @@ class RestoreOrdersUseCase(
     private val ordersStore: OrdersStore,
     private val orderPoller: OrderPoller,
     private val onboardingRepository: OnboardingRepository,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) {
     suspend operator fun invoke(userWalletId: UserWalletId) {
         if (!onboardingRepository.isTangemPayInitialDataProduced(userWalletId)) return
 
-        ordersStore.getAll(userWalletId).forEach(orderPoller::launchPolling)
+        ordersStore.getAll(userWalletId).forEach { orderRef ->
+            orderPoller.launchPolling(orderRef = orderRef, initialSnapshot = null)
+        }
 
         val activeOrders = findActiveOrders(userWalletId) ?: return
 
         val savedOrders = ordersStore.getAll(userWalletId)
         activeOrders
-            .filterNot { it in savedOrders }
-            .forEach { orderRef ->
+            .associateBy { order -> OrderRef(userWalletId = userWalletId, id = order.id) }
+            .filterKeys { orderRef -> orderRef !in savedOrders }
+            .forEach { (orderRef, order) ->
                 ordersStore.save(orderRef)
-                orderPoller.launchPolling(orderRef)
+                orderPoller.launchPolling(orderRef = orderRef, initialSnapshot = order)
             }
     }
 
-    private suspend fun findActiveOrders(userWalletId: UserWalletId): List<OrderRef>? {
+    private suspend fun findActiveOrders(userWalletId: UserWalletId): List<TangemPayOrder>? {
         while (true) {
             orderRepository.findOrders(
                 userWalletId = userWalletId,
-                types = SUPPORTED_TYPES,
+                types = supportedTypes(),
                 statuses = setOf(
                     TangemPayOrder.Status.NEW,
                     TangemPayOrder.Status.PROCESSING,
                 ),
             ).onRight { orders ->
-                return orders.map { OrderRef(userWalletId = userWalletId, id = it.id) }
+                return orders
             }.onLeft { error ->
                 if (!error.isRetryable()) return null
             }
@@ -50,10 +56,24 @@ class RestoreOrdersUseCase(
         }
     }
 
+    private fun supportedTypes(): Set<TangemPayOrder.Type> {
+        return if (tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled) {
+            FROZEN_STATE_TYPES + CARD_CLOSE_REISSUE_TYPES
+        } else {
+            FROZEN_STATE_TYPES
+        }
+    }
+
     private companion object {
-        val SUPPORTED_TYPES = setOf(
+        val FROZEN_STATE_TYPES = setOf(
             TangemPayOrder.Type.CARD_FREEZE,
             TangemPayOrder.Type.CARD_UNFREEZE,
+        )
+
+        @RemoveWithToggle(toggleName = "AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED")
+        val CARD_CLOSE_REISSUE_TYPES = setOf(
+            TangemPayOrder.Type.CARD_CLOSE,
+            TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,
         )
     }
 }

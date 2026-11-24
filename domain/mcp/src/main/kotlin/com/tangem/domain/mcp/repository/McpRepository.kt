@@ -84,12 +84,12 @@ interface McpRepository {
     suspend fun revokeAllSessions()
 
     /**
-     * Reads one page of the intents agents raised for [walletId], newest first; [page] starts at 1.
-     *
-     * The service lists intents of every agent connected to the wallet and cannot filter them by session.
+     * Reads one page of the intents the agent session [sessionId] raised for [walletId], newest first; [page] starts
+     * at 1. The service filters by session.
      */
     suspend fun getIntentHistory(
         walletId: UserWalletId,
+        sessionId: String,
         page: Int,
         limit: Int,
     ): Either<Throwable, McpIntentHistoryPage>

@@ -522,7 +522,7 @@ internal class DefaultNativeSurveyRepositoryTest {
             coEvery { stateStore.sheetRecords(SURVEY_ID) } returns SheetRecords(model.answer, model.refusal)
 
             // Act
-            val actual = repository.isSheetClosed(entry())
+            val actual = repository.isSheetClosed(SURVEY_ID)
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
@@ -574,7 +574,7 @@ internal class DefaultNativeSurveyRepositoryTest {
             coJustRun { stateStore.updateSheetRefusal(SURVEY_ID, capture(update)) }
 
             // Act
-            repository.refuseSheet(entry().copy(retryAfterCloseDays = model.retryAfterCloseDays))
+            repository.refuseSheet(SURVEY_ID, model.retryAfterCloseDays, REPEAT_AFTER_DAYS)
 
             // Assert
             assertThat(update.captured(model.previous)).isEqualTo(model.expected)
@@ -594,8 +594,8 @@ internal class DefaultNativeSurveyRepositoryTest {
                 expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 1),
             ),
             RefusalModel(
-                case = "second refusal in a row",
-                previous = SheetRefusalRecord(NOW - 1, closedForDays = 30, refusalsInRow = 1),
+                case = "second refusal in a row, once the first one's term ended",
+                previous = SheetRefusalRecord(NOW - 31.days.inWholeMilliseconds, closedForDays = 30, refusalsInRow = 1),
                 retryAfterCloseDays = 30,
                 expected = SheetRefusalRecord(NOW, closedForDays = REPEAT_AFTER_DAYS, refusalsInRow = 0),
             ),

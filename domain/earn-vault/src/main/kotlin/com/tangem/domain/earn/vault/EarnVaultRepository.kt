@@ -1,0 +1,34 @@
+package com.tangem.domain.earn.vault
+
+import arrow.core.Either
+import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
+import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultError
+import com.tangem.domain.earn.vault.models.EarnVaultMarket
+import com.tangem.domain.earn.vault.models.EarnVaultMarketId
+import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import kotlinx.coroutines.flow.Flow
+
+/** Only EVM markets: the backend's other chain families are not supported by the app */
+interface EarnVaultRepository {
+
+    /** Emits null while the list has not been read by this process: an empty list means "no markets" */
+    fun marketsFlow(): Flow<List<EarnVaultMarket>?>
+
+    suspend fun updateMarkets(): Either<EarnVaultError, Unit>
+
+    /** Emits null while the positions of [address] have not been read by this process */
+    fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?>
+
+    /**
+     * A failure keeps the previously stored positions.
+     *
+     * @param refresh skips the backend's 5-minute position cache: for a pull-to-refresh and after own transactions
+     */
+    suspend fun updatePositions(networkId: String, address: String, refresh: Boolean): Either<EarnVaultError, Unit>
+
+    suspend fun getApyHistory(
+        marketId: EarnVaultMarketId,
+        period: EarnVaultApyPeriod,
+    ): Either<EarnVaultError, EarnVaultApyHistory>
+}
