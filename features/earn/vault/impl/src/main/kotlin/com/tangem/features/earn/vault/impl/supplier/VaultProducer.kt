@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
@@ -136,7 +137,20 @@ internal class DefaultVaultProducer @AssistedInject constructor(
         return combine(positionsRead(network), quotes) { read, fiatRates ->
             matches.map { match -> marketState(match, read, fiatRates[match.currency.id]) }
         }
+            // A network without a stored status emits nothing, which would hold back the markets of every other network
+            .onStart { emit(matches.map(::loadingState)) }
     }
+
+    private fun loadingState(match: VaultMatch) = VaultMarketState(
+        currency = match.currency,
+        market = match.market,
+        address = null,
+        balance = null,
+        fiatRate = null,
+        hasPendingTx = false,
+        position = VaultPositionState.Loading,
+        source = StatusSource.CACHE,
+    )
 
     /**
      * Positions are re-read with every settled network status. The status store conflates its updates, so a refresh may
