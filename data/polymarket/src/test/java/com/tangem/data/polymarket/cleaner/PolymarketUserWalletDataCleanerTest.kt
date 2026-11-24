@@ -23,6 +23,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationSto
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
 import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import arrow.core.left
 import arrow.core.right
@@ -244,6 +245,10 @@ internal class PolymarketUserWalletDataCleanerTest {
 
                 override suspend fun clear(userWalletId: UserWalletId) {
                     records.remove(userWalletId)
+                }
+
+                override suspend fun clearBatch(userWalletId: UserWalletId, batch: PredictionWithdrawalBatch) {
+                    if (records[userWalletId]?.batch == batch) records.remove(userWalletId)
                 }
             }
 
