@@ -2,6 +2,7 @@ package com.tangem.data.collectibles.account.cleaner
 
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.delegate.CollectiblesSessionKey
+import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWalletId
@@ -18,10 +19,12 @@ import javax.inject.Inject
  *
  * @property accountRepository record of whether the wallet has a collectibles account
  * @property sessionKey        custodian of the vault's `session_key`
+ * @property inventoryRepository keeper of the inventory's buyback offers
  */
 internal class CollectiblesUserWalletDataCleaner @Inject constructor(
     private val accountRepository: CollectiblesAccountRepository,
     private val sessionKey: CollectiblesSessionKey,
+    private val inventoryRepository: CollectiblesInventoryRepository,
 ) : UserWalletDataCleaner {
 
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
@@ -36,5 +39,8 @@ internal class CollectiblesUserWalletDataCleaner @Inject constructor(
             runSuspendCatching { accountRepository.clearAccount(userWalletId) }
                 .onFailure { TangemLogger.e("Failed to clear the collectibles account of $userWalletId", it) }
         }
+
+        runSuspendCatching { inventoryRepository.clear(userWalletIds) }
+            .onFailure { TangemLogger.e("Failed to clear the collectibles inventory of $userWalletIds", it) }
     }
 }

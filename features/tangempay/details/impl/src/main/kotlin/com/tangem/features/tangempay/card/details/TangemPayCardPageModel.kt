@@ -716,15 +716,15 @@ internal class TangemPayCardPageModel @Inject constructor(
 
     private fun onClickReissueCard() {
         analytics.send(TangemPayAnalyticsEvents.ReplaceCardClicked())
-        val card = selectedCard()
-        val navigation = if (card != null && card.cardType == TangemPayCardType.PHYSICAL) {
+        val card = selectedCard() ?: return
+        val navigation = if (card.cardType == TangemPayCardType.PHYSICAL) {
             TangemPayCardNavigation.ReissuePlasticCard(
                 userWalletId = userWalletId,
                 sourceProductInstanceId = card.productInstanceId,
                 sourceCardId = card.id,
             )
         } else {
-            TangemPayCardNavigation.ReissueCard(cardId = selectedCardId.value)
+            TangemPayCardNavigation.ReissueCard(card = card)
         }
         bottomSheetNavigation.activate(navigation)
     }
@@ -762,10 +762,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.CloseCardClicked())
         val card = selectedCard() ?: return
         bottomSheetNavigation.activate(
-            TangemPayCardNavigation.CloseCard(
-                userWalletId = userWalletId,
-                cardId = card.id,
-            ),
+            TangemPayCardNavigation.CloseCard(userWalletId = userWalletId, card = card),
         )
     }
 
@@ -775,10 +772,9 @@ internal class TangemPayCardPageModel @Inject constructor(
         bottomSheetNavigation.activate(
             TangemPayCardNavigation.CloseCardConfirm(
                 userWalletId = userWalletId,
-                cardId = card.id,
+                card = card,
                 customerId = currentStatus.value.ifLoadedOrNull { it.customerId },
                 cardName = card.displayName?.value?.takeIf { it.isNotBlank() },
-                lastDigits = card.lastDigits,
                 canFreeze = !card.isFrozen,
             ),
         )

@@ -20,6 +20,13 @@ internal class DefaultTangemPayFeatureToggles(
     override val isOrderFrameworkEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_15342_ORDER_FRAMEWORK_ENABLED)
 
+    override val isCardCloseReissueOrderFrameworkEnabled: Boolean
+        get() = isOrderFrameworkEnabled &&
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED)
+
     override val isCardActionsEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19693_PAY_CARD_ACTIONS_ENABLED)
+
+    override val isBankDetailsScreenLoadingEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED)
 }

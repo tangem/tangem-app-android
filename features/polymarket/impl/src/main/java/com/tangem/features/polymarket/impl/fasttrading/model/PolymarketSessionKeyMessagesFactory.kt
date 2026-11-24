@@ -40,6 +40,7 @@ internal object PolymarketSessionKeyMessagesFactory {
         is PolymarketSessionKeyOperationRequest.Revoke -> R.string.prediction_session_key_toast_revoking
             .takeIf { operation.stage == PolymarketSessionKeyOperationStage.REVOKING }
             ?.let(::infoToast)
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
         -> null
@@ -52,6 +53,7 @@ internal object PolymarketSessionKeyMessagesFactory {
             isIconTinted = false,
         )
         PolymarketSessionKeyOperationRequest.Activate,
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Reactivate,
         PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
@@ -76,6 +78,8 @@ internal object PolymarketSessionKeyMessagesFactory {
             } else {
                 R.string.prediction_session_key_toast_activation_failed
             }
+            is PolymarketSessionKeyOperationRequest.ActivateSigned ->
+                R.string.prediction_session_key_toast_activation_failed
             PolymarketSessionKeyOperationRequest.Reactivate -> if (isAfterRevocation) {
                 R.string.prediction_session_key_toast_reactivation_failed_revoked
             } else {

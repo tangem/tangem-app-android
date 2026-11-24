@@ -515,6 +515,7 @@ internal class ChildFactory @Inject constructor(
                         source = route.source,
                         prefilledMessage = route.prefilledMessage,
                         clientEmail = route.clientEmail,
+                        subject = route.subject,
                     ),
                     componentFactory = usedeskComponentFactory,
                 )
@@ -838,6 +839,7 @@ internal class ChildFactory @Inject constructor(
                         userWalletId = route.userWalletId,
                         isAlreadyAnswered = route.isAlreadyAnswered,
                         isFromCache = route.isFromCache,
+                        retryAfterCloseDays = route.retryAfterCloseDays,
                     ),
                     componentFactory = nativeSurveyComponentFactory,
                 )

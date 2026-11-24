@@ -43,6 +43,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.transformers.Se
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetPositionTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSellPositionStateTransformer
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSubmitTransformer
+import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetWindowEndedTransformer
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.transformer.update
@@ -55,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
-@Suppress("LongParameterList", "TooManyFunctions")
+@Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
 internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     @Assisted private val params: PlacePredictionComponent.Params,
     @Assisted private val uiState: MutableStateFlow<PlacePredictionUM>,
@@ -142,6 +143,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                     assetId = frozen.assetId,
                     side = params.side,
                     isNegRisk = prepared.isNegRisk,
+                    closesAtMillis = prepared.closesAtMillis,
                 ),
                 preference = preference,
                 onStep = ::onSubmitStep,
@@ -154,6 +156,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 }
                 is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error)
                 PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
+                PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
             }
         }
 
@@ -169,6 +172,14 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             quote = frozen.quote,
             route = submitted.route,
         )
+    }
+
+    /** Nothing reached the exchange, so there is nothing to report as a failure: the form closes instead. */
+    private fun onWindowEnded(): PlaceResultUM? {
+        logger.i("The window ended before the order was signed or sent, the order is dropped")
+        uiState.update(SetWindowEndedTransformer(liveWindowEventId = null))
+        returnToIdle()
+        return null
     }
 
     private fun onSessionKeyLost(onKeyLost: () -> Unit): PlaceResultUM? {

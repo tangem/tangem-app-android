@@ -2,10 +2,12 @@ package com.tangem.features.collectibles.impl
 
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchListState
+import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
 import com.tangem.pagination.Batch
@@ -132,25 +134,35 @@ internal fun createBatchListState(
 )
 
 internal fun createNft(
-    id: String = "nft_1",
     nftAddress: String = "GmnqDr9HsNd7o54YksNHrTQGGpFbY7w7aBugL3heUZhZ",
-    name: String = "Raging Bolt EX",
-    description: String? = "2024 #208 Raging Bolt EX PSA 10",
+    year: String? = "2024",
+    serialNumber: String? = "208",
+    cardName: String? = "Raging Bolt EX",
     rarity: CollectibleRarity? = CollectibleRarity.RARE,
-    grade: CollectibleGachaMachineNft.Grade? = CollectibleGachaMachineNft.Grade(company = "PSA", value = "10"),
+    grade: CollectibleNft.Grade? = CollectibleNft.Grade(
+        company = "PSA",
+        value = "10",
+        label = null,
+        id = "12345678",
+        gemrate = null,
+    ),
     frontImageUrl: String? = "https://tangem.com/nft.png",
     backImageUrl: String? = null,
     insuredValue: BigDecimal? = BigDecimal("240"),
-): CollectibleGachaMachineNft = CollectibleGachaMachineNft(
-    id = id,
+): CollectibleNft = CollectibleNft(
     nftAddress = nftAddress,
-    name = name,
-    description = description,
-    rarity = rarity,
+    type = CollectibleNft.Type.CARD,
+    name = null,
+    description = null,
+    cardName = cardName,
+    serialNumber = serialNumber,
+    year = year,
+    set = null,
     grade = grade,
+    insuredValue = insuredValue,
+    rarity = rarity,
     frontImageUrl = frontImageUrl,
     backImageUrl = backImageUrl,
-    insuredValue = insuredValue,
 )
 
 internal fun createOpenedPack(
@@ -159,9 +171,10 @@ internal fun createOpenedPack(
     imageBackUrl: String? = "https://tangem.com/back.png",
     rarity: CollectibleRarity? = CollectibleRarity.UNCOMMON,
     gradingCompany: String? = "PSA",
+    gradeNum: String? = "10",
     gradingId: String? = "00000000",
     year: String? = "2024",
-    set: String? = "Series One",
+    cardName: String? = "Pikachu",
     serialNumber: String? = "216",
     insuredValue: BigDecimal? = BigDecimal("62"),
 ): OpenedCollectiblePack = OpenedCollectiblePack(
@@ -171,25 +184,63 @@ internal fun createOpenedPack(
     imageBackUrl = imageBackUrl,
     rarity = rarity,
     gradingCompany = gradingCompany,
+    gradeNum = gradeNum,
     gradingId = gradingId,
     year = year,
-    set = set,
+    cardName = cardName,
     serialNumber = serialNumber,
     insuredValue = insuredValue,
 )
 
 internal fun createNftBatch(
     key: Int = 0,
-    nfts: List<CollectibleGachaMachineNft> = listOf(createNft()),
-): Batch<Int, List<CollectibleGachaMachineNft>> = Batch(key = key, data = nfts)
+    nfts: List<CollectibleNft> = listOf(createNft()),
+): Batch<Int, List<CollectibleNft>> = Batch(key = key, data = nfts)
 
 /** Builds the prize-pool pagination state; [batches] is one list of collectibles per page. */
 internal fun createNftsBatchListState(
-    batches: List<List<CollectibleGachaMachineNft>> = listOf(listOf(createNft())),
-    status: PaginationStatus<List<CollectibleGachaMachineNft>> = PaginationStatus.EndOfPagination,
+    batches: List<List<CollectibleNft>> = listOf(listOf(createNft())),
+    status: PaginationStatus<List<CollectibleNft>> = PaginationStatus.EndOfPagination,
     totalCount: Int? = null,
 ): CollectibleGachaMachineNftsBatchListState = CollectibleGachaMachineNftsBatchListState(
     data = batches.mapIndexed { index, nfts -> createNftBatch(key = index, nfts = nfts) },
     status = status,
     totalCount = totalCount,
 )
+
+internal fun createInventoryNft(
+    nftAddress: String = "nft_1",
+    year: String? = "2002",
+    serialNumber: String? = "88/105",
+    cardName: String? = "Unown T",
+    grade: CollectibleNft.Grade? = CollectibleNft.Grade(
+        company = "CGC",
+        value = "9",
+        label = "MINT 9",
+        id = "6165560022",
+        gemrate = "g9",
+    ),
+    insuredValue: BigDecimal? = BigDecimal("13"),
+    rarity: CollectibleRarity? = null,
+    frontImageUrl: String? = null,
+    backImageUrl: String? = null,
+): CollectibleNft = CollectibleNft(
+    nftAddress = nftAddress,
+    type = CollectibleNft.Type.CARD,
+    name = "2002 Pokemon Neo Destiny Unown T",
+    description = null,
+    cardName = cardName,
+    serialNumber = serialNumber,
+    year = year,
+    set = null,
+    grade = grade,
+    insuredValue = insuredValue,
+    rarity = rarity,
+    frontImageUrl = frontImageUrl,
+    backImageUrl = backImageUrl,
+)
+
+internal fun createInventoryItem(
+    nft: CollectibleNft = createInventoryNft(),
+    buybackOffer: CollectibleBuybackOffer? = null,
+): CollectibleInventoryItem = CollectibleInventoryItem(nft = nft, buybackOffer = buybackOffer)

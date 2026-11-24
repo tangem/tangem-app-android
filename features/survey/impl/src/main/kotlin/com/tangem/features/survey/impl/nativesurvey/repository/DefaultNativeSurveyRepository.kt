@@ -14,6 +14,7 @@ import com.tangem.features.survey.impl.nativesurvey.model.SurveyAnswer
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyDefinitionStore
 import com.tangem.features.survey.impl.nativesurvey.store.NativeSurveyStateStore
+import com.tangem.features.survey.impl.nativesurvey.store.SheetRefusalRecord
 import com.tangem.features.survey.impl.nativesurvey.store.SavedSurveyDefinition
 import com.tangem.store.datasource.config.StoreEnvironmentConfig
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
@@ -104,6 +105,24 @@ internal class DefaultNativeSurveyRepository @Inject constructor(
 
     override suspend fun isAnswered(entry: SurveyEntry): Boolean {
         return stateStore.deviceRecord(entry.surveyId)?.isAnswerActive(currentTimeProvider.nowMillis()) == true
+    }
+
+    override suspend fun isSheetClosed(surveyId: Long): Boolean {
+        val nowMillis = currentTimeProvider.nowMillis()
+        val records = stateStore.sheetRecords(surveyId)
+        return records.answer?.isAnswerActive(nowMillis) == true || records.refusal?.isActive(nowMillis) == true
+    }
+
+    override suspend fun refuseSheet(surveyId: Long, retryAfterCloseDays: Int?, repeatAfterDays: Int?) {
+        val refusedAtMillis = currentTimeProvider.nowMillis()
+        stateStore.updateSheetRefusal(surveyId) { previous ->
+            if (previous?.refusalsInRow == 1) {
+                SheetRefusalRecord(refusedAtMillis, closedForDays = repeatAfterDays, refusalsInRow = 0)
+            } else {
+                val closedForDays = retryAfterCloseDays ?: repeatAfterDays
+                SheetRefusalRecord(refusedAtMillis, closedForDays = closedForDays, refusalsInRow = 1)
+            }
+        }
     }
 
     private suspend fun savedSurvey(surveyId: Long, askedLanguage: String): NativeSurvey? {

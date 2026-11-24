@@ -64,7 +64,7 @@ internal class GetSupportChatLogsUseCaseTest {
         assertThat(infoLogs.captured).isEqualTo(expectedInfoLogs)
         assertThat(infoLogs.captured).contains("CB00000000000001")
         assertThat(infoLogs.captured).contains("Pixel 9")
-        coVerify(exactly = 0) { predictionsInfoProvider.getInfo(any()) }
+        coVerify(exactly = 0) { predictionsInfoProvider.getInfo(any(), any()) }
     }
 
     @Test
@@ -87,7 +87,7 @@ internal class GetSupportChatLogsUseCaseTest {
         val metaInfo = WalletMetaInfo(userWalletId = walletId)
         val expectedInfoLogs = EmailMessageBodyResolver(feedbackRepository)
             .resolve(FeedbackEmailType.DirectUserRequest(metaInfo))
-        coEvery { predictionsInfoProvider.getInfo(walletId) } returns PREDICTIONS_INFO
+        coEvery { predictionsInfoProvider.getInfo(walletId, null) } returns PREDICTIONS_INFO
         val infoLogs = slot<String>()
         coEvery { feedbackRepository.getZipLogFile(infoLogs = capture(infoLogs)) } returns File("log.zip")
 
@@ -99,12 +99,31 @@ internal class GetSupportChatLogsUseCaseTest {
     }
 
     @Test
+    fun `GIVEN a subject WHEN invoke THEN the provider reads it`() = runTest {
+        // Arrange
+        coEvery { predictionsInfoProvider.getInfo(walletId, SUBJECT) } returns PREDICTIONS_INFO
+        val infoLogs = slot<String>()
+        coEvery { feedbackRepository.getZipLogFile(infoLogs = capture(infoLogs)) } returns File("log.zip")
+
+        // Act
+        useCase(
+            walletMetaInfo = WalletMetaInfo(userWalletId = walletId),
+            topic = SupportChatTopic.PREDICTIONS,
+            subject = SUBJECT,
+        )
+
+        // Assert
+        assertThat(infoLogs.captured).endsWith("\n----------\n$PREDICTIONS_INFO")
+        coVerify(exactly = 1) { predictionsInfoProvider.getInfo(walletId, SUBJECT) }
+    }
+
+    @Test
     fun `GIVEN the provider fails WHEN invoke THEN archives logs with the info block only`() = runTest {
         // Arrange
         val metaInfo = WalletMetaInfo(userWalletId = walletId)
         val expectedInfoLogs = EmailMessageBodyResolver(feedbackRepository)
             .resolve(FeedbackEmailType.DirectUserRequest(metaInfo))
-        coEvery { predictionsInfoProvider.getInfo(walletId) } throws IllegalStateException("No status")
+        coEvery { predictionsInfoProvider.getInfo(walletId, null) } throws IllegalStateException("No status")
         val infoLogs = slot<String>()
         coEvery { feedbackRepository.getZipLogFile(infoLogs = capture(infoLogs)) } returns File("log.zip")
 
@@ -120,7 +139,7 @@ internal class GetSupportChatLogsUseCaseTest {
         // Arrange
         val archive = File("log.zip")
         coEvery { feedbackRepository.getBlockchainInfoList(any()) } throws IllegalStateException("No wallet managers")
-        coEvery { predictionsInfoProvider.getInfo(walletId) } throws IllegalStateException("No status")
+        coEvery { predictionsInfoProvider.getInfo(walletId, null) } throws IllegalStateException("No status")
         coEvery { feedbackRepository.getZipLogFile(infoLogs = null) } returns archive
 
         // Act
@@ -136,5 +155,6 @@ internal class GetSupportChatLogsUseCaseTest {
     private companion object {
         val walletId = UserWalletId("011")
         const val PREDICTIONS_INFO = "Polymarket account state: active"
+        const val SUBJECT = "tx-1"
     }
 }

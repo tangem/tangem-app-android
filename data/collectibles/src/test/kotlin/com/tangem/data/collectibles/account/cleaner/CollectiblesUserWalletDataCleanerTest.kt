@@ -2,6 +2,7 @@ package com.tangem.data.collectibles.account.cleaner
 
 import com.tangem.domain.collectibles.delegate.CollectiblesSessionKey
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
+import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWalletId
 import io.mockk.coEvery
@@ -14,10 +15,12 @@ internal class CollectiblesUserWalletDataCleanerTest {
 
     private val accountRepository: CollectiblesAccountRepository = mockk(relaxUnitFun = true)
     private val sessionKey: CollectiblesSessionKey = mockk(relaxUnitFun = true)
+    private val inventoryRepository: CollectiblesInventoryRepository = mockk(relaxUnitFun = true)
 
     private val cleaner = CollectiblesUserWalletDataCleaner(
         accountRepository = accountRepository,
         sessionKey = sessionKey,
+        inventoryRepository = inventoryRepository,
     )
 
     private val walletIds = listOf(UserWalletId("011"), UserWalletId("022"))
@@ -33,6 +36,7 @@ internal class CollectiblesUserWalletDataCleanerTest {
             accountRepository.clearAccount(walletIds[1])
             sessionKey.forget(AccountId.forCollectiblesAccount(userWalletId = walletIds[0]))
             sessionKey.forget(AccountId.forCollectiblesAccount(userWalletId = walletIds[1]))
+            inventoryRepository.clear(walletIds)
         }
     }
 
@@ -49,6 +53,7 @@ internal class CollectiblesUserWalletDataCleanerTest {
             coVerify(exactly = 1) {
                 sessionKey.forget(AccountId.forCollectiblesAccount(userWalletId = walletIds[0]))
                 accountRepository.clearAccount(walletIds[1])
+                inventoryRepository.clear(walletIds)
             }
         }
 }

@@ -4,11 +4,13 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.abtests.manager.ABTestsManager
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.experiment.GetAddFundsUpdateVariantUseCase
@@ -19,6 +21,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -27,10 +30,30 @@ internal class TokenReceiveModelTest {
 
     private val featureToggles: TokenReceiveFeatureToggles = mockk()
     private val abTestsManager: ABTestsManager = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(featureToggles, abTestsManager)
+        clearMocks(featureToggles, abTestsManager, analyticsEventHandler)
+    }
+
+    @Test
+    fun `GIVEN new receive screen WHEN how to receive clicked THEN how to receive event sent`() {
+        // Arrange
+        every { featureToggles.isAddFundsReceiveEnabled } returns true
+        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
+        val receiveModel = createModel(isNewScreenAllowed = true)
+
+        // Act
+        receiveModel.onHowToReceiveClick(address = "bc1qreceive")
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                TokenReceiveNewAnalyticsEvent.ButtonHowToReceive(token = "BTC", blockchainName = "Bitcoin"),
+            )
+        }
+        receiveModel.onDestroy()
     }
 
     @ParameterizedTest
@@ -116,7 +139,7 @@ internal class TokenReceiveModelTest {
             ),
         ),
         dispatchers = TestingCoroutineDispatcherProvider(),
-        analyticsEventHandler = mockk(),
+        analyticsEventHandler = analyticsEventHandler,
         featureToggles = featureToggles,
         getAddFundsUpdateVariant = GetAddFundsUpdateVariantUseCase(abTestsManager),
     )

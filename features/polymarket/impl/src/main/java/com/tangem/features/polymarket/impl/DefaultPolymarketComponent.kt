@@ -84,6 +84,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
     init {
         childStack.subscribe(lifecycle) { stack ->
             model.onSettledWalletChanged(stack.items.map { it.configuration }.settledUserWalletId)
+            model.onMainWalletChanged((stack.active.configuration as? PolymarketRoute.Main)?.userWalletId)
         }
         lifecycle.subscribe(
             onStart = { model.onVisibilityChanged(isVisible = true) },
@@ -135,6 +136,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         is PolymarketRoute.EventDetails -> configuration.createEventDetailsComponent(
             context = factoryContext,
             isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+            isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled,
         )
         is PolymarketRoute.PlacePrediction -> PlacePredictionComponent(
             appComponentContext = factoryContext,

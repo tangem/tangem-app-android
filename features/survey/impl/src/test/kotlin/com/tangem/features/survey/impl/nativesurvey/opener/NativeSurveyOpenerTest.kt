@@ -140,6 +140,19 @@ internal class NativeSurveyOpenerTest {
         }
 
     @Test
+    fun `GIVEN a request from the sheet WHEN opened THEN the survey keeps the term of a refusal`() = runTest {
+        // Arrange
+        val request = REQUEST.copy(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+
+        // Act
+        createOpener().open(request, router)
+
+        // Assert
+        val expected = route().copy(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        assertThat(stack).containsExactly(AppRoute.Wallet, expected).inOrder()
+    }
+
+    @Test
     fun `GIVEN the survey cannot be loaded WHEN opened THEN the alert is shown instead`() = runTest {
         // Arrange
         coEvery { repository.load(any()) } returns null

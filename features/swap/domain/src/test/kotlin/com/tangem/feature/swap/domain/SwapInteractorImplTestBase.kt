@@ -159,7 +159,7 @@ internal open class SwapInteractorImplTestBase {
      */
     @BeforeEach
     open fun setupSolanaGaslessSwapResolverDefault() {
-        coEvery { solanaGaslessSwapResolver.resolveSponsorship(any(), any(), any()) } returns null
+        coEvery { solanaGaslessSwapResolver.resolveSponsorship(any(), any(), any(), any()) } returns null
         coEvery { solanaGaslessSwapResolver.resolveTransferSponsorship(any(), any()) } returns
             SolanaGaslessError.ServiceUnavailable(code = null).left()
         coEvery { solanaGaslessSwapResolver.excludeUnsupportedProviders(any(), any(), any()) } answers { thirdArg() }

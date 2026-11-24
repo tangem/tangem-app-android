@@ -163,6 +163,7 @@ internal class PolymarketSearchModel @Inject constructor(
                 eventId = event.id,
                 userWalletId = params.userWalletId,
                 isSoccerMatch = event.isSoccerMatch,
+                isCryptoUpDown = event.cryptoWindow != null,
             ),
         )
     }

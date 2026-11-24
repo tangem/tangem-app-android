@@ -591,8 +591,11 @@ internal class SwapInteractorImpl @Inject constructor(
         } else {
             isAllowanceSatisfied && maybeQuote.isRight()
         }
+        // Express refuses exchange-data for a restricted token (code 2336), which would replace the
+        // restricted quote with a generic error.
+        val isRestricted = maybeQuote.getOrNull()?.isRestricted == true
 
-        return if (isAllowedToSpend && isBalanceWithoutFeeEnough) {
+        return if (isAllowedToSpend && isBalanceWithoutFeeEnough && !isRestricted) {
             loadDexSwapDataNoFee(
                 provider = provider,
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -603,7 +606,6 @@ internal class SwapInteractorImpl @Inject constructor(
                 spenderAddress = spenderAddress,
                 dexRouterSpenderAddress = dexRouterSpenderAddress,
                 yieldModuleAddress = yieldModuleAddress,
-                isRestricted = maybeQuote.getOrNull()?.isRestricted == true,
                 customSlippage = customSlippage,
                 quoteSlippage = maybeQuote.getOrNull()?.slippage,
                 intentId = intentId,
@@ -684,7 +686,10 @@ internal class SwapInteractorImpl @Inject constructor(
         } else {
             SwapBalanceStatus.InsufficientAmount
         }
-        return if (quoteBalanceStatus != SwapBalanceStatus.InsufficientAmount && maybeQuotes.isRight()) {
+        val isRestricted = maybeQuotes.getOrNull()?.isRestricted == true
+        return if (
+            quoteBalanceStatus != SwapBalanceStatus.InsufficientAmount && maybeQuotes.isRight() && !isRestricted
+        ) {
             loadDexSwapDataNoFee(
                 provider = provider,
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -695,7 +700,6 @@ internal class SwapInteractorImpl @Inject constructor(
                 spenderAddress = null,
                 dexRouterSpenderAddress = null,
                 yieldModuleAddress = null,
-                isRestricted = maybeQuotes.getOrNull()?.isRestricted == true,
                 customSlippage = customSlippage,
                 quoteSlippage = maybeQuotes.getOrNull()?.slippage,
                 intentId = intentId,
@@ -1582,7 +1586,12 @@ internal class SwapInteractorImpl @Inject constructor(
             payInAddress = swapData.transaction.txTo,
         )
 
-        val sponsorship = solanaGaslessSwapResolver.resolveSponsorship(fromSwapCurrencyStatus, provider, swapData)
+        val sponsorship = solanaGaslessSwapResolver.resolveSponsorship(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            provider = provider,
+            swapData = swapData,
+            fromAmount = amountDecimal,
+        )
         if (sponsorship == null) {
             TangemLogger.i("Solana sponsored swap is not sent: no sponsor at send")
             return SwapTransactionState.Error.SolanaGaslessError(SolanaGaslessError.ServiceUnavailable(code = null))
@@ -2333,6 +2342,7 @@ internal class SwapInteractorImpl @Inject constructor(
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                 provider = state.swapProvider,
                 swapData = state.swapDataModel,
+                fromAmount = amount.value,
             )
         } else {
             null
@@ -2380,8 +2390,12 @@ internal class SwapInteractorImpl @Inject constructor(
         lastReducedBalanceBy: BigDecimal,
     ): SponsoredFeeAvailability {
         val fromSwapCurrencyStatus = state.fromTokenInfo.swapCurrencyStatus
-        solanaGaslessSwapResolver.resolveSponsorship(fromSwapCurrencyStatus, state.swapProvider, state.swapDataModel)
-            ?: return SponsoredFeeAvailability.Unavailable
+        solanaGaslessSwapResolver.resolveSponsorship(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            provider = state.swapProvider,
+            swapData = state.swapDataModel,
+            fromAmount = state.fromTokenInfo.tokenAmount.value,
+        ) ?: return SponsoredFeeAvailability.Unavailable
         val userPaidStatus = computeBalanceStatus(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             amount = state.fromTokenInfo.tokenAmount,
@@ -2737,7 +2751,6 @@ internal class SwapInteractorImpl @Inject constructor(
         spenderAddress: String?,
         dexRouterSpenderAddress: String?,
         yieldModuleAddress: String?,
-        isRestricted: Boolean,
         customSlippage: BigDecimal?,
         quoteSlippage: BigDecimal?,
         intentId: String?,
@@ -2834,7 +2847,6 @@ internal class SwapInteractorImpl @Inject constructor(
                         feeValue = BigDecimal.ZERO,
                     ),
                     preparedSwapConfigState = preparedSwapConfigState,
-                    isRestricted = isRestricted,
                     slippage = swapData.slippage ?: quoteSlippage,
                 )
             },

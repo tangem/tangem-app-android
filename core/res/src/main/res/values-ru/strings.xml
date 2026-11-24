@@ -2873,6 +2873,8 @@
   <string name="tangempay_action_required_description">Чтобы продолжить, нам нужно немного больше информации от вас. Обычно это занимает пару минут</string>
   <string name="tangempay_action_required_primary_btn">Продолжить верификацию</string>
   <string name="tangempay_action_required_title">Требуется действие</string>
+  <string name="tangempay_activate_card_description">Карта пришла? Введите последние 4 цифры номера, чтобы активировать её в приложении.</string>
+  <string name="tangempay_activate_card_title">Активируйте карту</string>
   <string name="tangempay_available_balance">Баланс</string>
   <string name="tangempay_bank_transfer_creating_description">Обычно занимает до 5 минут. В редких случаях — до 48 часов</string>
   <string name="tangempay_bank_transfer_creating_title">Создаём ваши реквизиты счёта</string>
@@ -3189,6 +3191,8 @@
   <string name="tangempay_onboarding_security_title">Абсолютная приватность</string>
   <string name="tangempay_onboarding_setup_wallet_description">И привяжем Tangem Pay к нему</string>
   <string name="tangempay_onboarding_setup_wallet_title">Настроим новый кошелёк</string>
+  <string name="tangempay_onboarding_success_description">Это может занять несколько минут</string>
+  <string name="tangempay_onboarding_success_title">Активируем Tangem Pay</string>
   <string name="tangempay_onboarding_title">Откройте виртуальную\nTangem Pay Card</string>
   <string name="tangempay_order_card_error_active_order">Заказ карты уже оформляется.</string>
   <string name="tangempay_order_card_error_insufficient_balance">Недостаточно средств для доставки. Пополните баланс и попробуйте снова.</string>

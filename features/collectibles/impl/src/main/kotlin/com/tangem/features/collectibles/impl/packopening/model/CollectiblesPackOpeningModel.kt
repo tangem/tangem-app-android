@@ -12,10 +12,11 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.VideoLoadState
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.account.covers
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
@@ -36,6 +37,7 @@ import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.packopening.CollectiblesConfirmOrderBottomSheetConfig
 import com.tangem.features.collectibles.impl.packopening.CollectiblesPackOpeningComponent
@@ -255,7 +257,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     private fun onApproveClick() {
         // Re-checked on tap, the same rule the button is drawn by
         if (!hasEnoughFunds()) {
-            showSnackbar(resourceReference(R.string.collectibles_confirm_order_not_enough_funds_button))
+            showErrorToast(resourceReference(R.string.collectibles_confirm_order_not_enough_funds_button))
             return
         }
 
@@ -330,13 +332,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             OpenPackStep.Failed.LowInventory -> bottomSheetNavigation.activate(
                 CollectiblesConfirmOrderBottomSheetConfig.LowInventory,
             )
-            OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed)
+            is OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed(failure.txId))
             OpenPackStep.Failed.Refunded,
             OpenPackStep.Failed.Refunding,
             -> bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay)
             OpenPackStep.Failed.PurchaseFailed,
             OpenPackStep.Failed.Unexpected,
-            -> showSnackbar(resourceReference(R.string.common_something_went_wrong))
+            -> showErrorToast(resourceReference(R.string.common_something_went_wrong))
         }
     }
 
@@ -354,8 +356,10 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         )
     }
 
-    private fun showSnackbar(message: TextReference) {
-        messageSender.send(SnackbarMessage(message = message))
+    private fun showErrorToast(label: TextReference) {
+        messageSender.send(
+            TangemToastMessage(label = label, appearance = TangemToast.Appearance.Error, isClosable = false),
+        )
     }
 
     fun onReopenPack(txId: String) {
@@ -422,6 +426,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     private fun onKeepCardClick() {
         if (isBuybackRunning()) return
 
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
         router.pop()
     }
 
@@ -483,10 +494,14 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             buybackCollectibleUseCase(userWallet, pack.nftAddress).fold(
                 ifLeft = { error -> onBuybackFailed(error, offer, pack) },
                 ifRight = {
-                    showSnackbar(
-                        resourceReference(
-                            id = R.string.collectibles_open_pack_sell_back_success,
-                            formatArgs = wrappedList(offer.amount.formatUsd()),
+                    messageSender.send(
+                        TangemToastMessage(
+                            label = resourceReference(
+                                id = R.string.collectibles_open_pack_sell_back_success,
+                                formatArgs = wrappedList(offer.amount.formatUsd()),
+                            ),
+                            appearance = TangemToast.Appearance.Success,
+                            isClosable = false,
                         ),
                     )
                     router.pop()
@@ -502,11 +517,11 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             }
             BuybackError.Unexpected -> {
                 buyback.value = BuybackState.Available(offer)
-                showSnackbar(resourceReference(R.string.unexpected_error_description))
+                showErrorToast(resourceReference(R.string.unexpected_error_description))
             }
             // The sale may have landed, so the offer is asked for once more instead of being polled
             BuybackError.NotConfirmed -> {
-                showSnackbar(resourceReference(R.string.common_something_went_wrong))
+                showErrorToast(resourceReference(R.string.common_something_went_wrong))
                 recheckBuybackOffer(pack)
             }
         }

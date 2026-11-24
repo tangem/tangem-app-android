@@ -14,6 +14,7 @@ import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.SendTransactionUseCase
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import com.tangem.utils.logging.TangemLogger
 
 /**
@@ -23,7 +24,7 @@ import com.tangem.utils.logging.TangemLogger
 class CreateAndSendSolanaGaslessTransactionUseCase(
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
-    private val gaslessSignerProvider: GaslessSignerProvider,
+    private val signerProvider: TransactionSignerProvider,
 ) {
 
     /** @param fee must carry [GaslessProtocolData.Solana], which names the sponsor and the signing network. */
@@ -41,7 +42,7 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
                 network = network,
                 transactionData = transactionData,
                 feePayer = sponsorship.feePayer,
-                signer = gaslessSignerProvider(userWallet),
+                signer = signerProvider(userWallet),
                 sponsorsRent = sponsorship.isRentSponsored,
             )
         ) {

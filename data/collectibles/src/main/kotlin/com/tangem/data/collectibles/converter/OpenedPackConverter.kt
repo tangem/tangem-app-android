@@ -16,11 +16,12 @@ internal object OpenedPackConverter : Converter<OpenedPackConverter.Input, Opene
             imageBackUrl = imageBack,
             rarity = CollectibleRarity.entries.firstOrNull { it.name.equals(other = rarity, ignoreCase = true) },
             gradingCompany = gradingCompany,
+            gradeNum = gradeNum,
             gradingId = gradingId,
             year = year,
-            set = set,
+            cardName = cardName,
             serialNumber = serialNumber,
-            insuredValue = insuredValue?.toBigDecimal()?.movePointLeft(CENTS_SCALE),
+            insuredValue = insuredValue?.movePointLeft(CENTS_SCALE),
         )
     }
 
