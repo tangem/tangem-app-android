@@ -17,6 +17,7 @@ import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.filter.TangemFilterItem
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
+import com.tangem.core.ui.ds2.walleticon.TangemWalletIcon
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.menu.TangemMenu
@@ -143,6 +144,22 @@ internal data class TangemLoaderStory(
     val selectedSize: TangemLoaderSize,
     val onSizeChange: (TangemLoaderSize) -> Unit,
 ) : DsStoryBookPage
+
+internal data class TangemWalletIconStory(
+    val type: Type,
+    val size: TangemWalletIcon.Size,
+    val cardsCount: Int,
+    val isFallback: Boolean,
+    val isColored: Boolean,
+    val onTypeChange: (Type) -> Unit,
+    val onSizeChange: (TangemWalletIcon.Size) -> Unit,
+    val onCardsCountChange: (Int) -> Unit,
+    val onFallbackToggle: () -> Unit,
+    val onColoredToggle: () -> Unit,
+) : DsStoryBookPage {
+
+    enum class Type { Card, Ring, MobileWallet }
+}
 
 internal data class TangemPaginationStory(
     val background: TangemPagination.Background,
