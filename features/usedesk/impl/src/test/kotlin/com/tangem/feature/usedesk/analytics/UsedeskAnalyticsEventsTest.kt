@@ -25,4 +25,13 @@ internal class UsedeskAnalyticsEventsTest {
         // Assert
         assertThat(event.id to event.params).isEqualTo("[Support] Chat Screen Opened" to mapOf("Source" to "Receive"))
     }
+
+    @Test
+    fun `GIVEN swap source WHEN chat screen opened event created THEN id and params match the spec`() {
+        // Act
+        val event = UsedeskAnalyticsEvents.ChatScreenOpened(source = AnalyticsParam.ScreensSources.Swap)
+
+        // Assert
+        assertThat(event.id to event.params).isEqualTo("[Support] Chat Screen Opened" to mapOf("Source" to "Swap"))
+    }
 }
