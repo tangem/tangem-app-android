@@ -130,6 +130,7 @@ internal object PlacePredictionPreviewIntents :
     override fun onFeeClick() = Unit
     override fun onAddFundsClick() = Unit
     override fun onQuoteRetryClick() = Unit
+    override fun onLiveMarketClick() = Unit
     override fun onPolymarketTermsClick() = Unit
     override fun onTangemTermsClick() = Unit
     override fun onNextClick() = Unit

@@ -58,4 +58,21 @@ internal class DefaultSwapFeatureTogglesTest {
         // Assert
         assertThat(actual).isEqualTo(isRentEnabled)
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN Solana gasless min amount toggle WHEN read isSolanaGaslessMinSwapAmountEnabled THEN reflects toggle`(
+        isEnabled: Boolean,
+    ) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1984_SOLANA_GASLESS_MIN_SWAP_AMOUNT_ENABLED)
+        } returns isEnabled
+
+        // Act
+        val actual = toggles.isSolanaGaslessMinSwapAmountEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isEnabled)
+    }
 }

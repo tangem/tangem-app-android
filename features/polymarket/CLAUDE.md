@@ -6,11 +6,18 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
 ## Across the feature
 
 - `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` gates all D2 behavior through
-  `PolymarketFeatureToggles.isPolymarketPhaseTwoEnabled`: sports cards and scores, abbreviated outcome
-  labels, live quotes, crypto screens and charts as they are connected. Gate both UI mapping/navigation
+  `PolymarketFeatureToggles.isPolymarketPhaseTwoEnabled`: sports cards and scores, the soccer screen, abbreviated outcome
+  labels, live quotes. Gate both UI mapping/navigation
   and data subscriptions; hiding a component alone must not leave its D2 socket or polling active.
   With D2 off, preserve the D1 REST presentation and outcome click targets. Test both flag values at
   each integration boundary. Reusable data/socket implementations can remain flag-independent and cold.
+- `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` (`isPolymarketEventChartsEnabled`) alone switches the probability
+  chart and its price-history requests on the event and soccer screens, as on iOS: the event screen shows it
+  with D2 off too. The soccer screen itself stays under phase two.
+- `TWI_1882_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` (`isPolymarketCryptoUpDownEnabled`) alone switches the crypto
+  Up/Down event screen with its price stream and quotes: it needs neither phase two nor fast orders, as on
+  iOS. The order that screen opens still follows the fast-orders toggle. An event is Up/Down by its
+  `cryptoWindow`, never by `eventType`, which is `crypto` for every crypto event.
 - The feed's Predictions block is gated by Amplitude `twi_1576_polymarket = on`. Accounts, balances and the
   wallet-screen row are not gated.
 - Add funds and Withdraw are not screens of this module: they are `AppRoute.Swap` with
@@ -31,6 +38,10 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
   cause and the UI lies.
 - Main returns to the gate the moment the stored credentials are gone, so an `Unauthorized` placement shows no
   dialog and leaves the gate to explain it.
+- Welcome offers fast trading with the same tap: a switch, on by default, shown only with fast orders on; Reconnect
+  has none. What the run brings goes to `PolymarketOnboardingFastTradingHandover` before Main opens: a signed
+  authorization is sent in the background and silently, anything else is a failure the root model reports with a
+  modal once the feature is visible — over Main, not over the story — unless fast trading already works.
 
 ## Main screen
 

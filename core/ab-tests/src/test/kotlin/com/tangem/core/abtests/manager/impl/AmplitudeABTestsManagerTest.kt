@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.json.JSONObject
 import java.util.concurrent.Future
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -200,6 +201,44 @@ internal class AmplitudeABTestsManagerTest {
         assertThat(actual).isNull()
     }
 
+    @Test
+    fun `GIVEN a variant with a payload WHEN peekPayload THEN its JSON text is returned`() {
+        // Arrange
+        val payload = JSONObject().put("survey_id", 283996)
+        every { client.all() } returns mapOf(KEY to Variant(value = "funded_30d", payload = payload))
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.peekPayload(KEY)
+
+        // Assert
+        assertThat(actual).isEqualTo(PAYLOAD)
+    }
+
+    @Test
+    fun `GIVEN a variant without a payload WHEN peekPayload THEN there is none`() {
+        // Arrange
+        every { client.all() } returns mapOf(KEY to Variant(value = "funded_30d"))
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.peekPayload(KEY)
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
+    @Test
+    fun `GIVEN a manager not initialized WHEN peekPayload THEN there is none`() {
+        // Act
+        val actual = createManager().peekPayload(KEY)
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
     private fun AmplitudeABTestsManager.setWalletUser() {
         setUserProperties(userId = USER_ID, batch = BATCH, productType = PRODUCT_TYPE, firmware = FIRMWARE)
     }
@@ -217,5 +256,7 @@ internal class AmplitudeABTestsManagerTest {
         const val PRODUCT_TYPE = "Wallet"
         const val FIRMWARE = "4.52r"
         const val FLAG_KEY = "flag_key"
+        const val KEY = "twi_1898_nps_survey"
+        const val PAYLOAD = """{"survey_id":283996}"""
     }
 }

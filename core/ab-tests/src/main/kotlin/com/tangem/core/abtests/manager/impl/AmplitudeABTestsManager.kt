@@ -87,6 +87,11 @@ internal class AmplitudeABTestsManager(
         return client.all()[key]?.value
     }
 
+    override fun peekPayload(key: String): String? {
+        if (!::client.isInitialized) return null
+        return client.all()[key]?.payload?.toString()
+    }
+
     override fun getCachedValue(key: String): String? {
         if (peekValue(key) == null) return null
         return client.variant(key).value

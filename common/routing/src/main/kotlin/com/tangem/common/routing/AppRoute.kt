@@ -118,6 +118,7 @@ sealed class AppRoute(val path: String) : Route {
      *                            analytics and the Usedesk additional fields mapped by the component.
      * @property prefilledMessage optional message sent to the chat on behalf of the user right after init
      * @property clientEmail      client email for Usedesk, for flows that have no wallet yet
+     * @property subject          passed as is to the logs provider of the [source] topic, e.g. a failed tx id
      */
     @Serializable
     data class Usedesk(
@@ -125,6 +126,7 @@ sealed class AppRoute(val path: String) : Route {
         val source: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.Settings,
         val prefilledMessage: String? = null,
         val clientEmail: String? = null,
+        val subject: String? = null,
     ) : AppRoute(path = "/usedesk/${walletMetaInfo.userWalletId}")
 
     @Serializable
@@ -668,6 +670,8 @@ sealed class AppRoute(val path: String) : Route {
      * @property repeatAfterDays how long an answer closes the survey on this device; null closes it for good
      * @property isAlreadyAnswered opens straight on the thank-you screen, for a survey answered within its term
      * @property isFromCache the entry point got the survey from the cache, without a request to the vendor
+     * @property retryAfterCloseDays how long a first refusal keeps the invitation sheet away; null falls back to
+     *                               [repeatAfterDays]
      */
     @Serializable
     data class NativeSurvey(
@@ -678,6 +682,7 @@ sealed class AppRoute(val path: String) : Route {
         val userWalletId: UserWalletId,
         val isAlreadyAnswered: Boolean,
         val isFromCache: Boolean,
+        val retryAfterCloseDays: Int? = null,
     ) : AppRoute(path = "/native_survey/$surveyId") {
 
         enum class Source { SHEET, PUSH, BANNER, LINK }

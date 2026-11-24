@@ -18,12 +18,14 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createSoccerMatchTeams
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -50,6 +52,7 @@ internal class PolymarketEventDetailsModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val getEventUseCase: GetPolymarketEventUseCase = mockk()
+    private val getPriceHistoryUseCase: GetPolymarketPriceHistoryUseCase = mockk()
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
@@ -119,6 +122,28 @@ internal class PolymarketEventDetailsModelTest {
         coVerify(exactly = 1) { getEventUseCase(any(), eventId = "event-1") }
         assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
         assertThat((model.uiState.value as PolymarketEventDetailsUM.Content).categoryLabel).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource("true, false", "true, true", "false, true", "false, false")
+    fun `GIVEN toggles WHEN an event is shown THEN the chart and its history follow the event charts toggle alone`(
+        eventChartsEnabled: Boolean,
+        phaseTwoEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns createEvent().right()
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+        val model = createModel(this, eventChartsEnabled = eventChartsEnabled, phaseTwoEnabled = phaseTwoEnabled)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(isChartShown).isEqualTo(eventChartsEnabled)
+        coVerify(exactly = if (eventChartsEnabled) 1 else 0) { getPriceHistoryUseCase(any(), any(), any()) }
     }
 
     @Test
@@ -595,12 +620,69 @@ internal class PolymarketEventDetailsModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN Up or Down event loaded WHEN resumed THEN its own screen replaces this one on the same route`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 1).right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, cryptoUpDownEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"), categoryLabel = "Crypto")
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isCryptoUpDown = true))
+        advanceTimeBy(30_000)
+        runCurrent()
+        coVerify(exactly = 1) { getEventUseCase(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN both toggles on WHEN a soccer event is loaded THEN the soccer screen takes it`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, phaseTwoEnabled = true, cryptoUpDownEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"))
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN Up or Down toggle off WHEN such an event is loaded THEN it stays on this screen`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 1).right()
+        val model = createModel(this, cryptoUpDownEnabled = false)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
+        verify(exactly = 0) { router.navigate(any(), any()) }
+        model.onDestroy()
+    }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
         categoryLabel: String? = null,
+        eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         isSoccerMatch: Boolean? = null,
+        cryptoUpDownEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -618,8 +700,12 @@ internal class PolymarketEventDetailsModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = urlOpener,
-            polymarketFeatureToggles = mockk { every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled },
-            getPriceHistoryUseCase = mockk { coEvery { this@mockk(any(), any(), any()) } returns emptyMap() },
+            polymarketFeatureToggles = mockk {
+                every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
+                every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
+                every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
+            },
+            getPriceHistoryUseCase = getPriceHistoryUseCase,
             currentTimeProvider = { testScope.testScheduler.currentTime },
         ).also { model = it }
     }
