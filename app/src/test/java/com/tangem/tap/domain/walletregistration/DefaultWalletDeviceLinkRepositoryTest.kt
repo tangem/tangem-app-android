@@ -143,6 +143,44 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CanBeLinkedAndForget {
+
+        @Test
+        fun `GIVEN supported wallets WHEN canBeLinked THEN true`() {
+            // Act
+            val actual = listOf(coldWallet, hotWallet).map(repository::canBeLinked)
+
+            // Assert
+            assertThat(actual).containsExactly(true, true)
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideUnsupportedWallets")
+        fun `GIVEN unsupported cold wallet WHEN canBeLinked THEN false`(wallet: UserWallet.Cold) {
+            // Act
+            val actual = repository.canBeLinked(wallet)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN wallet WHEN forgetLink THEN its Base64 registration mark is forgotten`() = runTest {
+            // Arrange
+            coEvery { walletRegistrar.forgetRegistration(any()) } returns Unit.right()
+
+            // Act
+            repository.forgetLink(coldWallet)
+
+            // Assert
+            coVerify(exactly = 1) { walletRegistrar.forgetRegistration(coldWallet.base64Id()) }
+        }
+
+        private fun provideUnsupportedWallets() = unsupportedColdWallets
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Link {
 
         @Test
