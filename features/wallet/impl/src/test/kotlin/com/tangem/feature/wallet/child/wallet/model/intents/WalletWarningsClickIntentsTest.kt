@@ -8,12 +8,15 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.review.ReviewManager
+import com.tangem.core.navigation.url.AppStoreOpener
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
+import com.tangem.domain.settings.NeverToSuggestRateAppUseCase
 import com.tangem.domain.quotes.multi.MultiQuoteStatusFetcher
 import com.tangem.domain.staking.StakingIdFactory
 import com.tangem.domain.staking.multi.MultiStakingBalanceFetcher
@@ -71,6 +74,9 @@ internal class WalletWarningsClickIntentsTest {
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles = mockk()
     private val stateHolder: WalletStateController = mockk(relaxUnitFun = true)
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase = mockk()
+    private val neverToSuggestRateAppUseCase: NeverToSuggestRateAppUseCase = mockk(relaxUnitFun = true)
+    private val reviewManager: ReviewManager = mockk()
+    private val appStoreOpener: AppStoreOpener = mockk(relaxUnitFun = true)
 
     private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
     private val currencies = listOf<CryptoCurrency>(mockk(relaxed = true))
@@ -89,6 +95,9 @@ internal class WalletWarningsClickIntentsTest {
             collectiblesAccountStatusFetcher,
             stateHolder,
             linkWalletToDeviceUseCase,
+            neverToSuggestRateAppUseCase,
+            reviewManager,
+            appStoreOpener,
         )
         screenLifecycleProvider.onResume()
         every { collectiblesFeatureToggles.isCollectiblesEnabled } returns true
@@ -307,6 +316,41 @@ internal class WalletWarningsClickIntentsTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OnLikeAppClick {
+
+        @Test
+        fun `GIVEN review flow started WHEN like clicked THEN banner never suggested again and store not opened`() =
+            runTest {
+                // Arrange
+                every { reviewManager.request(onUnavailable = any()) } just runs
+
+                // Act
+                createImplementor(scope = this).onLikeAppClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { neverToSuggestRateAppUseCase() }
+                verify(exactly = 0) { appStoreOpener.openStorePage() }
+            }
+
+        @Test
+        fun `GIVEN review flow unavailable WHEN like clicked THEN banner never suggested again and store opened`() =
+            runTest {
+                // Arrange
+                every { reviewManager.request(onUnavailable = any()) } answers { firstArg<() -> Unit>().invoke() }
+
+                // Act
+                createImplementor(scope = this).onLikeAppClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { neverToSuggestRateAppUseCase() }
+                verify(exactly = 1) { appStoreOpener.openStorePage() }
+            }
+    }
+
     data class LinkFailureModel(
         val error: WalletLinkError,
         val isErrorShown: Boolean,
@@ -322,7 +366,7 @@ internal class WalletWarningsClickIntentsTest {
             walletEventSender = mockk(relaxed = true),
             deriveCurrencyAndOwnerKeysUseCase = deriveCurrencyAndOwnerKeysUseCase,
             setCardWasScannedUseCase = mockk(relaxed = true),
-            neverToSuggestRateAppUseCase = mockk(relaxed = true),
+            neverToSuggestRateAppUseCase = neverToSuggestRateAppUseCase,
             remindToRateAppLaterUseCase = mockk(relaxed = true),
             getUserWalletUseCase = mockk(relaxed = true),
             nonBiometricUnlockWalletUseCase = mockk(relaxed = true),
@@ -330,7 +374,7 @@ internal class WalletWarningsClickIntentsTest {
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             getWalletMetaInfoUseCase = mockk(relaxed = true),
             sendFeedbackEmailUseCase = mockk(relaxed = true),
-            appStoreOpener = mockk(relaxed = true),
+            appStoreOpener = appStoreOpener,
             multiNetworkStatusFetcher = multiNetworkStatusFetcher,
             multiQuoteStatusFetcher = multiQuoteStatusFetcher,
             multiStakingBalanceFetcher = multiStakingBalanceFetcher,
@@ -340,7 +384,7 @@ internal class WalletWarningsClickIntentsTest {
             setShouldShowNotificationUseCase = mockk(relaxed = true),
             notificationsRepository = mockk(relaxed = true),
             uiMessageSender = uiMessageSender,
-            reviewManager = mockk(relaxed = true),
+            reviewManager = reviewManager,
             closeHotWalletUpgradeBannerUseCase = mockk(relaxed = true),
             acknowledgeAssetsDiscoveryCompletionUseCase = mockk(relaxed = true),
             yieldSupplySetShouldShowMainPromoUseCase = mockk(relaxed = true),
