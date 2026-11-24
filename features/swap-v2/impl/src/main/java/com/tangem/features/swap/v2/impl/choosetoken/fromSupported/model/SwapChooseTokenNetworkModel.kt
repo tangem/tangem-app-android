@@ -117,6 +117,7 @@ internal class SwapChooseTokenNetworkModel @Inject constructor(
                     pairs = pairs,
                     onNetworkClick = ::onSwapTokenClick,
                     tokenName = params.token.name,
+                    sourceNetworks = params.token.availableNetworks,
                     onDismiss = params.onDismiss,
                     onSwapClick = params.onSwapClick,
                 ),
