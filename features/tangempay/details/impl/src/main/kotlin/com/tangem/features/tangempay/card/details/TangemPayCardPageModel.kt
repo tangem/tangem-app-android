@@ -369,7 +369,7 @@ internal class TangemPayCardPageModel @Inject constructor(
                     isProgressStatusUnderCard = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
                 )
             }
-            sendDeliveryDetailsAnalytics(cardState = card.state)
+            sendDeliveryDetailsAnalytics(card = card)
         } else {
             googleWalletController.selectCard(null)
             uiState.update { it.copy(dailyLimitState = buildDailyLimitState(state)) }
@@ -400,8 +400,9 @@ internal class TangemPayCardPageModel @Inject constructor(
         }
     }
 
-    private fun sendDeliveryDetailsAnalytics(cardState: TangemPayCardState) {
-        val isShown = cardState == TangemPayCardState.Delivering
+    private fun sendDeliveryDetailsAnalytics(card: TangemPayCard) {
+        val isIssuingPlaceholder = tangemPayFeatureToggles.isPlasticOnItsWayEnabled && card.isPlaceholder
+        val isShown = card.state == TangemPayCardState.Delivering && !isIssuingPlaceholder
 
         if (isShown == isDeliveryDetailsShown) return
         isDeliveryDetailsShown = isShown
