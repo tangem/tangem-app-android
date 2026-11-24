@@ -51,7 +51,6 @@ import com.tangem.tap.features.scanfails.ScanFailsRequesterProxy
 import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
 import com.tangem.tap.routing.component.RoutingComponent.Child
-import com.tangem.tap.routing.configurator.AppRouterConfig
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
@@ -62,6 +61,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @Suppress("LongParameterList", "LargeClass")
@@ -69,7 +69,6 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted val launchMode: InitScreenLaunchMode,
     private val childFactory: ChildFactory,
-    private val appRouterConfig: AppRouterConfig,
     private val uiDependencies: UiDependencies,
     private val wcRoutingComponentFactory: WcRoutingComponent.Factory,
     private val campaignsComponentFactory: CampaignsComponent.Factory,
@@ -112,8 +111,14 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             .create(child("hotAccessCodeRequestComponent"), Unit)
     }
 
+    override val isInitialized: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
     private val appStartupGateComponent: AppStartupGateComponent by lazy {
-        appStartupGateComponentFactory.create(child("appStartupGate"))
+        appStartupGateComponentFactory.create(
+            context = child("appStartupGate"),
+            onGateShown = { isInitialized.value = true },
+        )
     }
 
     private val scanFailsComponent: ScanFailsComponent by lazy {
@@ -193,7 +198,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     }
 
     private suspend fun onInitialRouteResolved(route: AppRoute) {
-        appRouterConfig.initializedState.value = true
+        isInitialized.value = true
         if (route is AppRoute.Wallet) trackSignInEvent()
         checkForUnfinishedBackup()
     }
