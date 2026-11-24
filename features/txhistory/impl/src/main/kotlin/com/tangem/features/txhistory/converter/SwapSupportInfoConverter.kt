@@ -13,11 +13,8 @@ import org.joda.time.format.ISODateTimeFormat
 import java.math.BigDecimal
 
 /**
- * Builds what the support chat gets about a swap: the swap id and five groups, each one line of `Key: value` pairs
- * joined by `; `.
- *
- * Support reads the groups in the ticket card, and iOS sends the very same lines, so the keys stay in English, their
- * order is fixed, a missing value keeps its key with `-` and a value is cut to what a Usedesk field holds.
+ * Support reads these lines in the ticket card and iOS sends the same ones, so keys, their order and the `-` for a
+ * missing value must not change. Every value is cut to the length of a Usedesk field.
  */
 internal class SwapSupportInfoConverter : Converter<ExchangeTransaction, SupportChatSwapInfo> {
 

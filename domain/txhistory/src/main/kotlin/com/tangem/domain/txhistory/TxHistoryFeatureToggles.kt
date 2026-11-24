@@ -8,6 +8,5 @@ interface TxHistoryFeatureToggles {
     /** Swap details show a "Rate experience" button in an actions row instead of the inline rating card */
     val isSwapRateExperienceEnabled: Boolean
 
-    /** The swap details sheet offers "Get help", which opens the support chat with the swap's data attached */
     val isSwapGetHelpEnabled: Boolean
 }
