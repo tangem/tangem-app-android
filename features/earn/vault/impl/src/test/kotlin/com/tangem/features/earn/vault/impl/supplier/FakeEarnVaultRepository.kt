@@ -6,15 +6,19 @@ import arrow.core.right
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
+import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.math.BigDecimal
 
 internal class FakeEarnVaultRepository : EarnVaultRepository {
 
@@ -63,6 +67,20 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
         apyHistoryRequests += marketId to period
         return requireNotNull(apyHistory)
     }
+
+    override suspend fun prepareDeposit(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal,
+    ): Either<EarnVaultError, EarnVaultDepositPreparation> = EarnVaultError.MarketNotFound.left()
+
+    override suspend fun prepareWithdraw(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal?,
+    ): Either<EarnVaultError, EarnVaultWithdrawPreparation> = EarnVaultError.MarketNotFound.left()
 
     fun storePositions(networkId: String, address: String, value: EarnVaultPositions) {
         positions.value += key(networkId, address) to StoredRead(value)
