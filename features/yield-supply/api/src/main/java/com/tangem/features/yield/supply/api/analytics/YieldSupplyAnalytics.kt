@@ -270,6 +270,7 @@ sealed class YieldSupplyAnalytics(
         Interrupted("Interrupted"),
         DataNotReady("Data Not Ready"),
         NoEligibleToken("No Eligible Token"),
+        VariantNotReady("Variant Not Ready"),
     }
 
     companion object {
