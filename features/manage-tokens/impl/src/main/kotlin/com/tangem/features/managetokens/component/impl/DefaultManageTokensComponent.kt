@@ -24,7 +24,9 @@ import com.tangem.features.managetokens.component.AddCustomTokenMode
 import com.tangem.features.managetokens.component.ManageTokensComponent
 import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.model.ManageTokensModel
+import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.features.managetokens.ui.ManageTokensScreen
+import com.tangem.features.managetokens.ui.ManageTokensScreenDs
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -33,9 +35,11 @@ internal class DefaultManageTokensComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: ManageTokensComponent.Params,
     private val addCustomTokenComponentFactory: AddCustomTokenComponent.Factory,
+    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : ManageTokensComponent, AppComponentContext by context {
 
     private val model: ManageTokensModel = getOrCreateModel(params)
+    private val isRedesignEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val bottomSheetSlot = childSlot(
         source = model.bottomSheetNavigation,
@@ -49,10 +53,11 @@ internal class DefaultManageTokensComponent @AssistedInject constructor(
         val state by model.state.collectAsStateWithLifecycle()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
 
-        ManageTokensScreen(
-            modifier = modifier,
-            state = state,
-        )
+        if (isRedesignEnabled) {
+            ManageTokensScreenDs(modifier = modifier, state = state)
+        } else {
+            ManageTokensScreen(modifier = modifier, state = state)
+        }
 
         bottomSheet.child?.instance?.BottomSheet()
     }
