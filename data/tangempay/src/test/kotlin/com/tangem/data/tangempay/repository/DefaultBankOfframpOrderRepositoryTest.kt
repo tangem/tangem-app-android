@@ -287,20 +287,7 @@ internal class DefaultBankOfframpOrderRepositoryTest {
                 )
 
                 // Assert
-                assertThat(actual).isEqualTo(
-                    BankOfframpRoute(
-                        depositAddress = DEPOSIT_ADDRESS,
-                        fee = OfframpFee(
-                            name = "ACH",
-                            calculationType = FeeCalculationType.FIXED,
-                            amount = BigDecimal("1.50"),
-                            currency = "USD",
-                            description = "ACH offramp fee",
-                        ),
-                        eta = OfframpEta(minDays = 1, maxDays = 3),
-                        bankAccountId = BANK_ACCOUNT_ID,
-                    ).right(),
-                )
+                assertThat(actual).isEqualTo(expectedRoute().right())
                 assertThat(body.captured).isEqualTo(
                     BankOfframpRouteRequest(productInstanceId = PRODUCT_INSTANCE_ID, bankAccountId = BANK_ACCOUNT_ID),
                 )
@@ -398,6 +385,29 @@ internal class DefaultBankOfframpOrderRepositoryTest {
                 .isEqualTo(BankOfframpError.Unknown(cause = null, isOutcomeUnknown = false).left())
         }
 
+        @ParameterizedTest
+        @MethodSource("provideAcceptedBankAccounts")
+        fun `GIVEN route for the requested recipient WHEN createRoute THEN the route returned`(
+            model: AcceptedBankAccountModel,
+        ) = runTest {
+            // Arrange
+            coEvery { tangemPayApi.createBankOfframpRoute(AUTH_HEADER, KEY, any()) } returns ApiResponse.Success(
+                BankOfframpRouteResponse(result = routeResult().copy(bankAccountId = model.returnedBankAccountId)),
+            )
+
+            // Act
+            val actual = repository.createRoute(
+                userWalletId = WALLET_ID,
+                productInstanceId = PRODUCT_INSTANCE_ID,
+                rail = BankRail.WIRE,
+                recipient = model.recipient,
+                idempotencyKey = KEY,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(expectedRoute(bankAccountId = model.returnedBankAccountId).right())
+        }
+
         private suspend fun createSavedRecipientRoute() = repository.createRoute(
             userWalletId = WALLET_ID,
             productInstanceId = PRODUCT_INSTANCE_ID,
@@ -408,7 +418,19 @@ internal class DefaultBankOfframpOrderRepositoryTest {
 
         private fun provideApiErrorModels() = accountOfframpApiErrorModels()
 
+        private fun provideAcceptedBankAccounts() = listOf(
+            AcceptedBankAccountModel(
+                recipient = BankOfframpRecipient.Saved(bankAccountId = BANK_ACCOUNT_ID),
+                returnedBankAccountId = BANK_ACCOUNT_ID.uppercase(),
+            ),
+            AcceptedBankAccountModel(
+                recipient = BankOfframpRecipient.New(details()),
+                returnedBankAccountId = OTHER_BANK_ACCOUNT_ID,
+            ),
+        )
+
         private fun provideUnusableResponses() = listOf(
+            BankOfframpRouteResponse(result = routeResult().copy(bankAccountId = OTHER_BANK_ACCOUNT_ID)),
             BankOfframpRouteResponse(result = null),
             BankOfframpRouteResponse(result = routeResult().copy(depositAddress = null)),
             BankOfframpRouteResponse(result = routeResult().copy(depositAddress = " ")),
@@ -417,6 +439,19 @@ internal class DefaultBankOfframpOrderRepositoryTest {
             BankOfframpRouteResponse(result = routeResult().copy(eta = null)),
             BankOfframpRouteResponse(result = routeResult().copy(eta = routeEta().copy(maxDays = null))),
             BankOfframpRouteResponse(result = routeResult().copy(bankAccountId = null)),
+        )
+
+        private fun expectedRoute(bankAccountId: String = BANK_ACCOUNT_ID) = BankOfframpRoute(
+            depositAddress = DEPOSIT_ADDRESS,
+            fee = OfframpFee(
+                name = "ACH",
+                calculationType = FeeCalculationType.FIXED,
+                amount = BigDecimal("1.50"),
+                currency = "USD",
+                description = "ACH offramp fee",
+            ),
+            eta = OfframpEta(minDays = 1, maxDays = 3),
+            bankAccountId = bankAccountId,
         )
 
         private fun routeResult() = BankOfframpRouteResponse.Result(
@@ -566,12 +601,46 @@ internal class DefaultBankOfframpOrderRepositoryTest {
                 .isEqualTo(BankOfframpError.Unknown(cause = null, isOutcomeUnknown = false).left())
         }
 
+        @ParameterizedTest
+        @MethodSource("provideAcceptedBankAccounts")
+        fun `GIVEN quote for the requested recipient WHEN createQuote THEN the quote returned`(
+            model: AcceptedBankAccountModel,
+        ) = runTest {
+            // Arrange
+            coEvery { tangemPayApi.createBankOfframpQuote(AUTH_HEADER, KEY, any()) } returns ApiResponse.Success(
+                BankOfframpQuoteResponse(result = quoteResult().copy(bankAccountId = model.returnedBankAccountId)),
+            )
+
+            // Act
+            val actual = repository.createQuote(
+                userWalletId = WALLET_ID,
+                productInstanceId = PRODUCT_INSTANCE_ID,
+                amount = BigDecimal("100"),
+                recipient = model.recipient,
+                idempotencyKey = KEY,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(expectedQuote().copy(bankAccountId = model.returnedBankAccountId).right())
+        }
+
         private suspend fun createSavedRecipientQuote() = repository.createQuote(
             userWalletId = WALLET_ID,
             productInstanceId = PRODUCT_INSTANCE_ID,
             amount = BigDecimal("100"),
             recipient = BankOfframpRecipient.Saved(bankAccountId = BANK_ACCOUNT_ID),
             idempotencyKey = KEY,
+        )
+
+        private fun provideAcceptedBankAccounts() = listOf(
+            AcceptedBankAccountModel(
+                recipient = BankOfframpRecipient.Saved(bankAccountId = BANK_ACCOUNT_ID),
+                returnedBankAccountId = BANK_ACCOUNT_ID.uppercase(),
+            ),
+            AcceptedBankAccountModel(
+                recipient = BankOfframpRecipient.New(speiBankAccountDetails()),
+                returnedBankAccountId = OTHER_BANK_ACCOUNT_ID,
+            ),
         )
 
         private fun provideInvalidRequests() = listOf(
@@ -589,6 +658,7 @@ internal class DefaultBankOfframpOrderRepositoryTest {
         private fun provideApiErrorModels() = accountOfframpApiErrorModels()
 
         private fun provideUnusableResponses() = listOf(
+            BankOfframpQuoteResponse(result = quoteResult().copy(bankAccountId = OTHER_BANK_ACCOUNT_ID)),
             BankOfframpQuoteResponse(result = null),
             BankOfframpQuoteResponse(result = quoteResult().copy(quoteId = " ")),
             BankOfframpQuoteResponse(result = quoteResult().copy(bankAccountId = null)),
@@ -739,6 +809,8 @@ internal class DefaultBankOfframpOrderRepositoryTest {
         val amount: BigDecimal,
         val recipient: BankOfframpRecipient = BankOfframpRecipient.Saved(bankAccountId = "acc-1"),
     )
+
+    data class AcceptedBankAccountModel(val recipient: BankOfframpRecipient, val returnedBankAccountId: String)
 
     private fun withoutCause(error: BankOfframpError): BankOfframpError {
         return if (error is BankOfframpError.Unknown) error.copy(cause = null) else error
@@ -902,6 +974,7 @@ internal class DefaultBankOfframpOrderRepositoryTest {
         const val ORDER_ID = "order-1"
         const val PRODUCT_INSTANCE_ID = "123e4567-e89b-12d3-a456-426614174000"
         const val BANK_ACCOUNT_ID = "7b0f7d70-ec8f-4d4d-b3f1-41f52b6f4d10"
+        const val OTHER_BANK_ACCOUNT_ID = "c2a9e4f1-3b6d-4e8a-9f0c-5d7b1a3e6c24"
         const val DEPOSIT_ADDRESS = "0x1234567890abcdef1234567890abcdef12345678"
         const val QUOTE_ID = "0d1f3b5a-7c9e-4b2d-8f6a-1e3c5b7d9f0a"
         const val TRANSFER_ID = "9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b"

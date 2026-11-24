@@ -19,6 +19,9 @@ import io.mockk.unmockkAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import java.util.Locale
 
 internal class DefaultTangemPayCurrencyFactoryNetworksTest {
@@ -55,22 +58,14 @@ internal class DefaultTangemPayCurrencyFactoryNetworksTest {
         unmockkAll()
     }
 
-    @Test
-    fun `GIVEN enabled network without deposit address WHEN createNetworkStatuses THEN it is skipped`() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["0xDEPOSIT", "0x059dbd5f24a000d28f83268db1c85c9c3ab6a1", TRON_ADDRESS])
+    fun `GIVEN enabled network without a valid deposit address WHEN createNetworkStatuses THEN it is skipped`(
+        depositAddress: String?,
+    ) {
         // Arrange
-        val networks = listOf(networkInfo(depositAddress = null))
-
-        // Act
-        val statuses = factory.createNetworkStatuses(USER_WALLET_ID, networks, fiatRate = null)
-
-        // Assert
-        assertThat(statuses).isEmpty()
-    }
-
-    @Test
-    fun `GIVEN enabled network with blank deposit address WHEN createNetworkStatuses THEN it is skipped`() {
-        // Arrange
-        val networks = listOf(networkInfo(depositAddress = ""))
+        val networks = listOf(networkInfo(depositAddress = depositAddress))
 
         // Act
         val statuses = factory.createNetworkStatuses(USER_WALLET_ID, networks, fiatRate = null)
@@ -82,14 +77,14 @@ internal class DefaultTangemPayCurrencyFactoryNetworksTest {
     @Test
     fun `GIVEN enabled network with deposit address WHEN createNetworkStatuses THEN it maps to Available`() {
         // Arrange
-        val networks = listOf(networkInfo(depositAddress = "0xDEPOSIT"))
+        val networks = listOf(networkInfo(depositAddress = DEPOSIT_ADDRESS))
 
         // Act
         val statuses = factory.createNetworkStatuses(USER_WALLET_ID, networks, fiatRate = null)
 
         // Assert
         val available = statuses.single() as PaymentNetworkStatus.Available
-        assertThat(available.depositAddress).isEqualTo("0xDEPOSIT")
+        assertThat(available.depositAddress).isEqualTo(DEPOSIT_ADDRESS)
         assertThat(available.chainId).isEqualTo(POLYGON_CHAIN_ID)
     }
 
@@ -113,7 +108,7 @@ internal class DefaultTangemPayCurrencyFactoryNetworksTest {
         // compare contracts as plain lowercase strings.
         val networks = listOf(
             networkInfo(
-                depositAddress = "0xDEPOSIT",
+                depositAddress = DEPOSIT_ADDRESS,
                 tokens = listOf(
                     CustomerInfo.NetworkInfo.Token(
                         symbol = "USDC",
@@ -150,5 +145,7 @@ internal class DefaultTangemPayCurrencyFactoryNetworksTest {
         val USER_WALLET_ID = UserWalletId("011")
         const val POLYGON_CHAIN_ID = 137L
         const val CHECKSUM_CONTRACT = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+        const val DEPOSIT_ADDRESS = "0x059dbd5f24a000d28f83268db1c85c9c3ab6a123"
+        const val TRON_ADDRESS = "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
     }
 }

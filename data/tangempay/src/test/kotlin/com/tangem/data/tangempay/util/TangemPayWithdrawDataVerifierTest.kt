@@ -91,6 +91,28 @@ internal class TangemPayWithdrawDataVerifierTest {
             expected = Mismatch.RECIPIENT.left(),
         ),
         VerifyModel(
+            structuredData = typedData(recipient = BURN_ADDRESS),
+            expectation = expectation(recipientAddress = null),
+            expected = Mismatch.RECIPIENT.left(),
+        ),
+        VerifyModel(
+            structuredData = typedData(recipient = "0x059dbd5f24a000d28f83268db1c85c9c3ab6a1"),
+            hash = "0xdeadbeef",
+            expectation = expectation(recipientAddress = null),
+            expected = Mismatch.RECIPIENT.left(),
+        ),
+        VerifyModel(
+            structuredData = typedData(chainId = TRON_CHAIN_ID.toString()),
+            expectation = expectation(chainId = TRON_CHAIN_ID, tokenContractAddress = null, recipientAddress = null),
+            expected = Unit.right(),
+        ),
+        VerifyModel(
+            structuredData = UNDECLARED_RECIPIENT,
+            hash = "0xdeadbeef",
+            expectation = expectation(recipientAddress = null),
+            expected = Mismatch.RECIPIENT.left(),
+        ),
+        VerifyModel(
             structuredData = typedData(amount = "8470000"),
             expected = Mismatch.AMOUNT.left(),
         ),
@@ -158,6 +180,8 @@ internal class TangemPayWithdrawDataVerifierTest {
         const val ASSET = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913"
         const val RECIPIENT = "0x059dbd5f24a000d28f83268db1c85c9c3ab6a123"
         const val FOREIGN_ADDRESS = "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2"
+        const val BURN_ADDRESS = "0x000000000000000000000000000000000000dEaD"
+        const val TRON_CHAIN_ID = 728_126_428L
 
         val UNDECLARED_RECIPIENT = """
             {

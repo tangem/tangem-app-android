@@ -2,6 +2,7 @@ package com.tangem.data.tangempay.repository
 
 import arrow.core.Either
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.data.tangempay.util.BankOfframpErrorConverter
 import com.tangem.data.tangempay.util.BankOfframpOrderRequestConverter
@@ -117,7 +118,13 @@ internal class DefaultBankOfframpOrderRepository @Inject constructor(
         }.mapLeft { error -> error.toAccountOfframpError(operation = "createRoute") }.bind()
 
         val result = ensureNotNull(response.result) { emptyResult(operation = "createRoute") }
-        ensureNotNull(BankOfframpRouteConverter.convert(result)) { incompleteResult(operation = "createRoute") }
+        val route = ensureNotNull(BankOfframpRouteConverter.convert(result)) {
+            incompleteResult(operation = "createRoute")
+        }
+        ensure(recipient.matchesBankAccount(route.bankAccountId)) {
+            foreignBankAccount(operation = "createRoute", recipient = recipient, returned = route.bankAccountId)
+        }
+        route
     }
 
     override suspend fun createQuote(
@@ -143,7 +150,13 @@ internal class DefaultBankOfframpOrderRepository @Inject constructor(
         }.mapLeft { error -> error.toAccountOfframpError(operation = "createQuote") }.bind()
 
         val result = ensureNotNull(response.result) { emptyResult(operation = "createQuote") }
-        ensureNotNull(BankOfframpQuoteConverter.convert(result)) { incompleteResult(operation = "createQuote") }
+        val quote = ensureNotNull(BankOfframpQuoteConverter.convert(result)) {
+            incompleteResult(operation = "createQuote")
+        }
+        ensure(recipient.matchesBankAccount(quote.bankAccountId)) {
+            foreignBankAccount(operation = "createQuote", recipient = recipient, returned = quote.bankAccountId)
+        }
+        quote
     }
 
     override suspend fun createTransfer(
@@ -189,6 +202,17 @@ internal class DefaultBankOfframpOrderRepository @Inject constructor(
     private fun incompleteResult(operation: String) = BankOfframpError.Unknown(
         cause = IllegalStateException("Bank off-ramp $operation returned an incomplete result"),
     )
+
+    private fun foreignBankAccount(
+        operation: String,
+        recipient: BankOfframpRecipient,
+        returned: String,
+    ): BankOfframpError {
+        val requested = (recipient as? BankOfframpRecipient.Saved)?.bankAccountId
+        return BankOfframpError.Unknown(
+            cause = IllegalStateException("Bank off-ramp $operation returned bank account $returned for $requested"),
+        )
+    }
 }
 
 private const val FORBIDDEN_ERROR_CODE = 104_120_100
