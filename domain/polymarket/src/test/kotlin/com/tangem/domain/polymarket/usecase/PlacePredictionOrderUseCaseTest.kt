@@ -31,6 +31,7 @@ import java.math.BigInteger
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.test.core.ProvideTestModels
 
 internal class PlacePredictionOrderUseCaseTest {
@@ -39,6 +40,7 @@ internal class PlacePredictionOrderUseCaseTest {
     private val credentialsStore: PolymarketCredentialsStore = mockk()
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider = mockk(relaxUnitFun = true)
     private val signedOrder = signedOrder(PredictionOrderSide.BUY)
+    private var nowMillis = 0L
 
     private val useCase = PlacePredictionOrderUseCase(
         polymarketRepository = repository,
@@ -46,11 +48,13 @@ internal class PlacePredictionOrderUseCaseTest {
         invalidateCredentials = InvalidatePolymarketCredentialsUseCase(credentialsStore = credentialsStore),
         credentialsLock = PolymarketCredentialsLock(),
         sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = { nowMillis },
     )
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(repository, credentialsStore, sessionCredentialsProvider)
+        nowMillis = 0L
 
         coEvery { credentialsStore.clear(any()) } returns Unit
     }
@@ -181,6 +185,122 @@ internal class PlacePredictionOrderUseCaseTest {
         coVerify(exactly = 0) { credentialsStore.clear(any()) }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideRoutes")
+    fun `GIVEN the window of a SELL ends during the shares refresh WHEN invoke THEN the order is not sent`(
+        route: PredictionOrderSigningRoute,
+    ) = runTest {
+        // Arrange
+        val sell = signedOrder(PredictionOrderSide.SELL)
+        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
+        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } coAnswers {
+            nowMillis = DEADLINE_MILLIS
+            Unit.right()
+        }
+
+        // Act
+        val actual = useCase(
+            addresses = ADDRESSES,
+            signedOrder = sell,
+            version = V1,
+            route = route,
+            closesAtMillis = DEADLINE_MILLIS,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionPlaceOrderError.MarketClosed.left())
+        coVerify(exactly = 1) { repository.syncBalanceAllowance(any(), any(), any()) }
+        coVerify(exactly = 0) { repository.placeOrder(any(), any()) }
+        coVerify(exactly = 0) { credentialsStore.clear(any()) }
+        coVerify(exactly = 0) { sessionCredentialsProvider.invalidate(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the window of a BUY ends while the credentials are being read WHEN invoke THEN the order is not sent`() =
+        runTest {
+            // Arrange
+            coEvery { credentialsStore.get(USER_WALLET_ID) } coAnswers {
+                nowMillis = DEADLINE_MILLIS
+                CREDENTIALS
+            }
+
+            // Act
+            val actual = useCase(
+                addresses = ADDRESSES,
+                signedOrder = signedOrder,
+                version = V1,
+                closesAtMillis = DEADLINE_MILLIS,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionPlaceOrderError.MarketClosed.left())
+            coVerify(exactly = 0) { repository.placeOrder(any(), any()) }
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideRoutes")
+    fun `GIVEN a millisecond is left to the end of the window after the shares refresh WHEN invoke THEN the SELL is sent`(
+        route: PredictionOrderSigningRoute,
+    ) = runTest {
+        // Arrange
+        val sell = signedOrder(PredictionOrderSide.SELL)
+        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
+        coEvery { repository.syncBalanceAllowance(any(), any(), any()) } coAnswers {
+            nowMillis = DEADLINE_MILLIS - 1
+            Unit.right()
+        }
+        coEvery { repository.placeOrder(any(), sell) } returns RESULT.right()
+
+        // Act
+        val actual = useCase(
+            addresses = ADDRESSES,
+            signedOrder = sell,
+            version = V1,
+            route = route,
+            closesAtMillis = DEADLINE_MILLIS,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(RESULT.right())
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideRoutes")
+    fun `GIVEN the window of a BUY has ended WHEN invoke THEN the order is not sent`(
+        route: PredictionOrderSigningRoute,
+    ) = runTest {
+        // Arrange
+        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
+        nowMillis = DEADLINE_MILLIS
+
+        // Act
+        val actual = useCase(
+            addresses = ADDRESSES,
+            signedOrder = signedOrder,
+            version = V1,
+            route = route,
+            closesAtMillis = DEADLINE_MILLIS,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionPlaceOrderError.MarketClosed.left())
+        coVerify(exactly = 0) { repository.placeOrder(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN an order with no window WHEN invoke at any moment THEN it is sent`() = runTest {
+        // Arrange
+        coEvery { credentialsStore.get(USER_WALLET_ID) } returns CREDENTIALS
+        coEvery { repository.placeOrder(OWNER_IDENTITY, signedOrder) } returns RESULT.right()
+        nowMillis = Long.MAX_VALUE
+
+        // Act
+        val actual = useCase(addresses = ADDRESSES, signedOrder = signedOrder, version = V1)
+
+        // Assert
+        assertThat(actual).isEqualTo(RESULT.right())
+    }
+
     @Test
     fun `GIVEN the session route WHEN invoke THEN places the order under the session identity`() = runTest {
         // Arrange
@@ -263,6 +383,10 @@ internal class PlacePredictionOrderUseCaseTest {
         val SESSION_IDENTITY = PolymarketClobIdentity.Session(address = SESSION_KEY, credentials = SESSION_CREDENTIALS)
         val SESSION_ROUTE = PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY)
         val TOKEN_ID = BigInteger("123456789")
+        const val DEADLINE_MILLIS = 1_800_000_000_000L
+
+        @JvmStatic
+        fun provideRoutes() = listOf(PredictionOrderSigningRoute.Owner, SESSION_ROUTE)
         val RESULT = PredictionPlaceOrderResult(
             isSuccess = true,
             orderId = "order-1",
