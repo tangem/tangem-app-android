@@ -62,5 +62,9 @@
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
+        "version": "undefined"
     }
 ]
