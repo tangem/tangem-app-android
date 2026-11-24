@@ -1,9 +1,8 @@
 package com.tangem.domain.swap.models
 
 /**
- * Wording of the price impact banner. Whether the swap is blocked is decided by the price impact itself, not here.
- *
- * Analytics report every [Moderate] variant as the high price impact notice and every [Severe] one as trade too large.
+ * Wording of the price impact banner; blocking is decided by the price impact itself.
+ * Analytics report every [Moderate] variant as high price impact and every [Severe] one as trade too large.
  */
 sealed interface PriceImpactWarning {
 
@@ -22,11 +21,7 @@ sealed interface PriceImpactWarning {
 
     companion object {
 
-        /**
-         * @param isSevere            the receive value is below 50% of the send value
-         * @param isHighAmount        the send amount is over the blocking threshold (5000 USD)
-         * @param isLiquidityWording  the liquidity impact wording of swap improvements phase 5 is enabled
-         */
+        /** Above 5000 USD ([isHighAmount]) a severe price impact blocks the swap; below it only warns. */
         fun resolve(isSevere: Boolean, isHighAmount: Boolean, isLiquidityWording: Boolean): PriceImpactWarning {
             return when {
                 !isLiquidityWording && isSevere -> Severe.TRADE_TOO_LARGE

@@ -52,7 +52,6 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
 
     @Suppress("LongMethod")
     private fun provideTestModels() = listOf(
-        // Liquidity impact wording on: amount 5000 USD or less
         PriceImpactModel(fromUsd = "1000", toUsd = "950", isLiquidityWording = true, expected = noWarning),
         PriceImpactModel(
             fromUsd = "1000",
@@ -84,7 +83,6 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             isLiquidityWording = true,
             expected = warning(PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED),
         ),
-        // Liquidity impact wording on: amount over 5000 USD
         PriceImpactModel(
             fromUsd = "5000.01",
             toUsd = "3500",
@@ -110,9 +108,7 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             isLiquidityWording = true,
             expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true),
         ),
-        // 25 USD or less never warns
         PriceImpactModel(fromUsd = "20", toUsd = "5", isLiquidityWording = true, expected = noWarning),
-        // Liquidity impact wording off: the current warnings
         PriceImpactModel(fromUsd = "1000", toUsd = "950", isLiquidityWording = false, expected = noWarning),
         PriceImpactModel(fromUsd = "20", toUsd = "5", isLiquidityWording = false, expected = noWarning),
         PriceImpactModel(
