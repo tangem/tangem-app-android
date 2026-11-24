@@ -19,10 +19,10 @@ dependencies {
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
+    implementation(projects.core.decompose.ui)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
-    implementation(projects.common.routing)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)
@@ -61,4 +61,7 @@ dependencies {
     /* DI */
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
+
+    /* Test */
+    testImplementation(projects.test.core)
 }

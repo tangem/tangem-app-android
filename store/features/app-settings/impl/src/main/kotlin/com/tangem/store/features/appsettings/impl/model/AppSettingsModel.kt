@@ -6,7 +6,6 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.doOnFailure
 import com.tangem.common.doOnSuccess
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -31,6 +30,7 @@ import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.store.features.appsettings.impl.AppSettingsDialogsFactory
 import com.tangem.store.features.appsettings.impl.AppSettingsItemsFactory
+import com.tangem.store.features.appsettings.impl.AppSettingsRoute
 import com.tangem.store.features.appsettings.impl.AppSettingsScreenState
 import com.tangem.store.features.appsettings.impl.analytics.AppSettingsAnalyticsEvent
 import com.tangem.store.features.appsettings.impl.analytics.AppSettingsItemsAnalyticsSender
@@ -195,7 +195,7 @@ internal class AppSettingsModel @Inject constructor(
     }
 
     private fun showAppCurrencySelector() {
-        router.push(AppRoute.AppCurrencySelector)
+        router.push(AppSettingsRoute.CurrencySelector)
     }
 
     private fun showThemeModeSelector(selectedMode: AppThemeMode) {

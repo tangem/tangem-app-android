@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appcurrency.model
+package com.tangem.store.features.appsettings.impl.currencyselector.model
 
 import androidx.compose.runtime.Stable
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -8,10 +8,10 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.appcurrency.GetAvailableCurrenciesUseCase
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.SelectAppCurrencyUseCase
-import com.tangem.tap.common.analytics.events.Settings
-import com.tangem.tap.features.details.ui.appcurrency.AppCurrencySelectorIntents
-import com.tangem.tap.features.details.ui.appcurrency.AppCurrencySelectorState
-import com.tangem.tap.features.details.ui.appcurrency.AppCurrencySelectorStateHolder
+import com.tangem.store.features.appsettings.impl.analytics.AppSettingsAnalyticsEvent
+import com.tangem.store.features.appsettings.impl.currencyselector.AppCurrencySelectorIntents
+import com.tangem.store.features.appsettings.impl.currencyselector.AppCurrencySelectorState
+import com.tangem.store.features.appsettings.impl.currencyselector.AppCurrencySelectorStateHolder
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -54,7 +54,7 @@ internal class AppCurrencySelectorModel @Inject constructor(
             selectAppCurrencyUseCase(currency.id)
                 .onRight {
                     analyticsEventHandler.send(
-                        event = Settings.AppSettings.MainCurrencyChanged(currencyType = currency.name),
+                        event = AppSettingsAnalyticsEvent.MainCurrencyChanged(currencyType = currency.name),
                     )
                     router.pop()
                 }
