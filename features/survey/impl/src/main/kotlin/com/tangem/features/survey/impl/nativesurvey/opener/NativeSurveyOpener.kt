@@ -121,6 +121,7 @@ internal class NativeSurveyOpener @Inject constructor(
             userWalletId = userWallet.walletId,
             isAlreadyAnswered = isAlreadyAnswered,
             isFromCache = isFromCache,
+            retryAfterCloseDays = retryAfterCloseDays,
         )
 
     private sealed interface Outcome {
@@ -134,5 +135,6 @@ internal class NativeSurveyOpener @Inject constructor(
         val source: AppRoute.NativeSurvey.Source,
         val stage: String,
         val repeatAfterDays: Int?,
+        val retryAfterCloseDays: Int? = null,
     )
 }

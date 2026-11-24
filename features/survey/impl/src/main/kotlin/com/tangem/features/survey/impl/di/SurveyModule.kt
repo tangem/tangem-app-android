@@ -4,6 +4,8 @@ import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkKey
 import com.tangem.features.survey.NativeSurveyComponent
+import com.tangem.features.survey.NativeSurveyInviteComponent
+import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.survey.SurveyComponent
 import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.SurveySparrowLauncher
@@ -12,6 +14,8 @@ import com.tangem.features.survey.impl.DefaultSurveyFeatureToggles
 import com.tangem.features.survey.impl.DefaultSurveySparrowLauncher
 import com.tangem.features.survey.impl.deeplink.NativeSurveyDeepLinkHandler
 import com.tangem.features.survey.impl.deeplink.SurveyDeepLinkHandler
+import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteComponent
+import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
 import com.tangem.features.survey.impl.nativesurvey.repository.DefaultNativeSurveyRepository
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.features.survey.impl.nativesurvey.screen.DefaultNativeSurveyComponent
@@ -52,6 +56,16 @@ internal interface SurveyModule {
     @Binds
     @Singleton
     fun bindNativeSurveyComponentFactory(impl: DefaultNativeSurveyComponent.Factory): NativeSurveyComponent.Factory
+
+    @Binds
+    @Singleton
+    fun bindNativeSurveyInviteTrigger(impl: DefaultNativeSurveyInviteTrigger): NativeSurveyInviteTrigger
+
+    @Binds
+    @Singleton
+    fun bindNativeSurveyInviteComponentFactory(
+        impl: DefaultNativeSurveyInviteComponent.Factory,
+    ): NativeSurveyInviteComponent.Factory
 
     companion object {
 

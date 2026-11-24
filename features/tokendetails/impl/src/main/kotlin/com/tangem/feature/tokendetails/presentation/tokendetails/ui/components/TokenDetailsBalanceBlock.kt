@@ -31,8 +31,8 @@ import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.text.TextAnimatedCounter
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.button.action.ActionButtons
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.*
@@ -310,35 +310,32 @@ private class PreviewProvider : PreviewParameterProvider<TokenDetailsBalanceBloc
 
     private val previewAddFundsButton = TangemButtonUM(
         text = stringReference("Add funds"),
-        tangemIconUM = TangemIconUM.Icon(
+        iconStart = TangemIconUM.Icon(
             iconRes = R.drawable.ic_arrow_down_24,
-            tintReference = { TangemTheme.colors3.icon.primary },
         ),
         onClick = { },
         isEnabled = true,
-        type = TangemButtonType.Secondary,
+        variant = TangemButton.Variant.Material,
     )
 
     private val previewSwapButton = TangemButtonUM(
         text = stringReference("Swap"),
-        tangemIconUM = TangemIconUM.Icon(
+        iconStart = TangemIconUM.Icon(
             iconRes = R.drawable.ic_exchange_default_24,
-            tintReference = { TangemTheme.colors3.icon.primary },
         ),
         onClick = { },
         isEnabled = true,
-        type = TangemButtonType.Secondary,
+        variant = TangemButton.Variant.Material,
     )
 
     private val previewTransferButton = TangemButtonUM(
         text = stringReference("Transfer"),
-        tangemIconUM = TangemIconUM.Icon(
+        iconStart = TangemIconUM.Icon(
             iconRes = R.drawable.ic_arrow_up_24,
-            tintReference = { TangemTheme.colors3.icon.primary },
         ),
         onClick = { },
         isEnabled = true,
-        type = TangemButtonType.Secondary,
+        variant = TangemButton.Variant.Material,
     )
 
     override val values: Sequence<TokenDetailsBalanceBlockUM>

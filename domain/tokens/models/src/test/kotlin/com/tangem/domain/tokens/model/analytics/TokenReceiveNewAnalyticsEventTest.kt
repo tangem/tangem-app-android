@@ -45,6 +45,31 @@ internal class TokenReceiveNewAnalyticsEventTest {
         copyAddress(source = TokenReceiveCopyActionSource.QR, expectedSource = "QR"),
         copyAddress(source = TokenReceiveCopyActionSource.CopyButton, expectedSource = "Copy button"),
         copyAddress(source = TokenReceiveCopyActionSource.QrCode, expectedSource = "QR code"),
+        copyAddress(source = TokenReceiveCopyActionSource.Instruction, expectedSource = "Instruction"),
+        EventModel(
+            event = TokenReceiveNewAnalyticsEvent.ButtonCopyAddress(
+                token = "USDT",
+                blockchainName = "Ethereum",
+                tokenReceiveSource = TokenReceiveCopyActionSource.Instruction,
+                exchange = "Binance",
+            ),
+            expectedId = "[Token / Receive] Button - Copy Address",
+            expectedParams = mapOf(
+                "Token" to "USDT",
+                "Blockchain" to "Ethereum",
+                "Source" to "Instruction",
+                "Exchange" to "Binance",
+            ),
+        ),
+        EventModel(
+            event = TokenReceiveNewAnalyticsEvent.InstructionOpened(
+                token = "USDT",
+                blockchainName = "Ethereum",
+                exchange = "Crypto.com",
+            ),
+            expectedId = "[Token / Receive] Instruction Opened",
+            expectedParams = mapOf("Token" to "USDT", "Blockchain" to "Ethereum", "Exchange" to "Crypto.com"),
+        ),
         EventModel(
             event = TokenReceiveNewAnalyticsEvent.ButtonShareAddress(
                 token = "BTC",

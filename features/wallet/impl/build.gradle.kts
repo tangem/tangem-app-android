@@ -146,6 +146,7 @@ dependencies {
     api(projects.features.promoBanners.api)
     api(projects.features.pushNotifications.api)
     api(projects.features.send.api)
+    implementation(projects.features.survey.api)
     api(projects.features.tangempay.details.api)
     api(projects.features.tangempay.main.api)
     api(projects.features.tokenRecieve.api)

@@ -120,6 +120,26 @@ The app uses [Decompose](https://github.com/arkivanov/Decompose) for lifecycle-a
 - Exposes `StateFlow<{Name}UM>` (UM = UI Model, state class in `ui/state/` subpackage)
 - Has `modelScope` (SupervisorJob + mainImmediate), auto-cancelled on destroy
 
+**Component inputs and outputs — no lambdas in `Params`:** a component's `Params` carries only data and,
+for results of its model's work, a `ModelCallback` interface that the parent's **model** implements.
+`Params` is retained by the model and outlives the component, so a lambda inside it that captures a
+component (its `StackNavigation`, `dismiss`, …) keeps calling a destroyed instance after recreation. A
+result tied to the component's own lifecycle goes as a separate factory/constructor argument
+(`onResult: (T) -> Unit`), never inside `Params`. Any other way of talking to a component is not allowed
+([Decompose интерфейс](https://app.notion.com/p/tangem/Decompose-1ab5d34eb67880e08c67f160f83bc932)).
+
+```kotlin
+data class Params(val config: FooConfig, val callback: ModelCallback)
+
+interface ModelCallback {
+    fun onItemClick(id: String)
+}
+// ❌ data class Params(val config: FooConfig, val onItemClick: (String) -> Unit)
+```
+
+Reference: `TokenReceiveScreenComponent.ModelCallback`, implemented by `TokenReceiveModel` (which also
+owns the child stack the callbacks navigate).
+
 **State exposure (preferred pattern):** expose a public read-only `StateFlow` backed by a Kotlin
 **explicit backing field** rather than a separate `private val _state` + `asStateFlow()`. The project
 enables the `ExplicitBackingFields` compiler feature, so write:
