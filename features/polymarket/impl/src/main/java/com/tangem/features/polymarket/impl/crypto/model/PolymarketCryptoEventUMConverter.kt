@@ -12,7 +12,6 @@ import com.tangem.domain.polymarket.model.PolymarketCryptoWindow
 import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketCryptoWinner
 import com.tangem.domain.polymarket.model.PolymarketEvent
-import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.formatEasternDate
 import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketCountdown
@@ -53,9 +52,11 @@ internal class PolymarketCryptoEventUMConverter(
     private var tabKeys: List<TabKey> = emptyList()
     private var tabs: ImmutableList<TangemTabItemUM> = persistentListOf()
 
+    /** @param quickBetAssetId outcome whose menu is open */
     fun convert(
         state: PolymarketCryptoEventState.Content,
         isDescriptionExpanded: Boolean,
+        quickBetAssetId: String? = null,
     ): PolymarketCryptoEventUM.Content {
         val event = state.windows.shown
         val window = state.windows.window
@@ -92,7 +93,7 @@ internal class PolymarketCryptoEventUMConverter(
             footer = PolymarketCryptoFooterUM(
                 result = result?.title.takeIf { resultInBody == null },
                 liveLink = convertLiveLink(state),
-                outcomes = convertOutcomes(event, phase, state.quotes),
+                outcomes = convertOutcomes(state, quickBetAssetId),
             ),
             description = event.description.takeIf(String::isNotBlank)?.let(::stringReference),
             isDescriptionExpanded = isDescriptionExpanded,
@@ -252,20 +253,23 @@ internal class PolymarketCryptoEventUMConverter(
     }
 
     private fun convertOutcomes(
-        event: PolymarketEvent,
-        phase: PolymarketCryptoWindowPhase,
-        quotes: Map<String, PolymarketLiveQuote>,
+        state: PolymarketCryptoEventState.Content,
+        quickBetAssetId: String?,
     ): ImmutableList<PolymarketCryptoOutcomeUM> {
-        val market = event.markets.firstOrNull()?.takeIf { phase != PolymarketCryptoWindowPhase.ENDED }
+        val market = state.windows.shown.markets.firstOrNull()
+            ?.takeIf { state.phase != PolymarketCryptoWindowPhase.ENDED }
             ?: return persistentListOf()
         return market.outcomes.mapIndexed { index, outcome ->
-            val price = quotes[outcome.assetId].buyPrice(restPrice = outcome.probability)
+            val price = state.quotes[outcome.assetId].buyPrice(restPrice = outcome.probability)
+            val options = state.quickBetOptions(outcome.assetId)
+            val isMenuOpen = options.isNotEmpty() && outcome.assetId == quickBetAssetId
             PolymarketCryptoOutcomeUM(
                 assetId = outcome.assetId,
                 title = stringReference(outcome.title),
                 price = stringReference(price.formatPolymarketPrice()),
                 accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
-                isEnabled = market.isAcceptingOrders && price != null,
+                isEnabled = options.isNotEmpty() && !isMenuOpen,
+                quickBet = options.takeIf { isMenuOpen }?.let(PolymarketCryptoQuickBetUMConverter::convert),
             )
         }.toImmutableList()
     }
