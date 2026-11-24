@@ -839,6 +839,7 @@ internal class ChildFactory @Inject constructor(
                         userWalletId = route.userWalletId,
                         isAlreadyAnswered = route.isAlreadyAnswered,
                         isFromCache = route.isFromCache,
+                        retryAfterCloseDays = route.retryAfterCloseDays,
                     ),
                     componentFactory = nativeSurveyComponentFactory,
                 )
