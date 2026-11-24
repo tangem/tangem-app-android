@@ -37,6 +37,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -343,7 +344,7 @@ internal class DefaultVaultProducerTest {
         ethStatus.value = verified(eth.network, ADDRESS, StatusSource.CACHE)
 
         // Act
-        val actual = createProducer().produce().first { it.markets.isNotEmpty() }
+        val actual = createProducer().produce().first { it.isNetworkRead() }
 
         // Assert
         assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loading, StatusSource.CACHE))
@@ -356,7 +357,7 @@ internal class DefaultVaultProducerTest {
         ethStatus.value = MockNetworkStatusFactory.createUnreachable(eth.network)
 
         // Act
-        val actual = createProducer().produce().first { it.markets.isNotEmpty() }
+        val actual = createProducer().produce().first { it.isNetworkRead() }
 
         // Assert
         val expected = ethSnapshot(
@@ -375,7 +376,7 @@ internal class DefaultVaultProducerTest {
         ethStatus.value = MockNetworkStatusFactory.createMissedDerivation(eth.network)
 
         // Act
-        val actual = createProducer().produce().first { it.markets.isNotEmpty() }
+        val actual = createProducer().produce().first { it.isNetworkRead() }
 
         // Assert
         val expected = ethSnapshot(
@@ -402,6 +403,28 @@ internal class DefaultVaultProducerTest {
             PositionsUpdate(networkId = eth.network.rawId, address = ADDRESS, refresh = false),
             PositionsUpdate(networkId = pol.network.rawId, address = OTHER_ADDRESS, refresh = false),
         )
+    }
+
+    @Test
+    fun `GIVEN network without stored status WHEN produce THEN other network markets shown`() = runTest {
+        // Arrange
+        val polMarket = createMarket(networkId = pol.network.rawId)
+        val position = createPosition()
+        accountCurrencies.value = listOf(eth, pol)
+        repository.markets.value = listOf(ethMarket, polMarket)
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        every { networkStatusSupplier(SingleNetworkStatusProducer.Params(userWalletId, pol.network)) } returns
+            emptyFlow()
+
+        // Act
+        val actual = createProducer().produce().first { snapshot ->
+            snapshot.markets[VaultMarketKey(eth.id, ethMarket.id.vaultId)]?.position == VaultPositionState.Loaded(position)
+        }
+
+        // Assert
+        assertThat(actual.markets[VaultMarketKey(pol.id, polMarket.id.vaultId)]?.position)
+            .isEqualTo(VaultPositionState.Loading)
+        assertThat(actual.source).isEqualTo(StatusSource.CACHE)
     }
 
     @Test
@@ -461,6 +484,9 @@ internal class DefaultVaultProducerTest {
         ),
         source = source,
     )
+
+    /** Skips the loading state every network starts with */
+    private fun VaultSnapshot.isNetworkRead() = markets.isNotEmpty() && markets.values.none { it.fiatRate == null }
 
     private fun VaultSnapshot.single(): VaultMarketState = markets.values.single()
 
