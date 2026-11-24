@@ -6,6 +6,7 @@ import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.core.flow.FlowProducer
 import com.tangem.domain.core.flow.FlowProducerTools
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.equalsEvmAddress
 import com.tangem.domain.models.getResultStatusSource
@@ -18,7 +19,6 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusProducer
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.features.earn.lending.impl.provider.LendingAsset
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
-import com.tangem.features.earn.product.api.product.balanceSource
 import com.tangem.features.earn.product.api.product.hasOutgoingPendingTransaction
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.assisted.Assisted
@@ -123,3 +123,8 @@ internal class DefaultLendingProducer @AssistedInject constructor(
 
 private fun CryptoCurrency.isSameToken(token: CryptoCurrency.Token): Boolean =
     this is CryptoCurrency.Token && network == token.network && contractAddress.equalsEvmAddress(token.contractAddress)
+
+private fun NetworkStatus.Value.balanceSource(): StatusSource = when (this) {
+    is NetworkStatus.Verified, is NetworkStatus.NoAccount -> source
+    is NetworkStatus.Unreachable, NetworkStatus.MissedDerivation -> StatusSource.ONLY_CACHE
+}
