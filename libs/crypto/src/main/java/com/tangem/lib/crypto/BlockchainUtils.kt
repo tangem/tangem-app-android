@@ -171,7 +171,7 @@ object BlockchainUtils {
         return BlockchainInfo(
             blockchainId = blockchain.id,
             name = getNetworkNameWithoutTestnet(blockchain),
-            protocolName = getNetworkStandardName(blockchain),
+            protocolName = getTokenStandardName(blockchain).orEmpty(),
         )
     }
 
@@ -212,15 +212,24 @@ object BlockchainUtils {
         return blockchain?.isEvm() == true
     }
 
-    private fun getNetworkStandardName(blockchain: Blockchain): String {
+    /**
+     * The one blockchain → token standard mapping (ERC20, BEP20, …): network labels and the domain
+     * `Network.StandardType` both derive from it. `null` when the chain's tokens have no named standard.
+     */
+    fun getTokenStandardName(blockchain: Blockchain): String? {
         return when (blockchain) {
             Blockchain.Ethereum, Blockchain.EthereumTestnet -> "ERC20"
             Blockchain.BSC, Blockchain.BSCTestnet -> "BEP20"
             Blockchain.Binance, Blockchain.BinanceTestnet -> "BEP2"
             Blockchain.Tron, Blockchain.TronTestnet -> "TRC20"
+            Blockchain.Chiliz, Blockchain.ChilizTestnet -> "CAP20"
             Blockchain.TON -> "TON"
-            else -> ""
+            else -> null
         }
+    }
+
+    fun getTokenStandardName(networkId: String): String? {
+        return Blockchain.fromNetworkId(networkId)?.let(::getTokenStandardName)
     }
 
     private fun getNetworkNameWithoutTestnet(blockchain: Blockchain): String {
