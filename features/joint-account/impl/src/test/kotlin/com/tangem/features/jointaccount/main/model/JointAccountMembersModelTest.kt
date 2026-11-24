@@ -40,6 +40,7 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.SlotStatus
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.deeplink.JointAccountInviteLinkBuilder
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
@@ -109,7 +110,7 @@ internal class JointAccountMembersModelTest {
     private val singleAccountSupplier: SingleAccountSupplier = mockk()
     private val compositionVerifier: JointAccountCompositionVerifier = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val onCompromised: () -> Unit = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val pushPermissionPrompt: JointAccountPushPermissionPrompt = mockk(relaxed = true)
 
     @BeforeEach
@@ -132,7 +133,7 @@ internal class JointAccountMembersModelTest {
             ownerAddressResolver,
             singleAccountSupplier,
             compositionVerifier,
-            onCompromised,
+            compromiseCallback,
             singleAccountListSupplier,
             pushPermissionPrompt,
         )
@@ -837,7 +838,7 @@ internal class JointAccountMembersModelTest {
         val model = createModel()
 
         // Assert
-        verify(exactly = 1) { onCompromised() }
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
         verify(exactly = 0) { closeFlow() }
         verify(exactly = 0) { router.pop() }
         assertThat(model.uiState.value.joined).isEmpty()
@@ -994,7 +995,7 @@ internal class JointAccountMembersModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = cryptoAccountId,
                     onCloseFlow = closeFlow,
-                    onCompromised = onCompromised,
+                    compromiseCallback = compromiseCallback,
                     onActivated = onActivated,
                 ),
             ),

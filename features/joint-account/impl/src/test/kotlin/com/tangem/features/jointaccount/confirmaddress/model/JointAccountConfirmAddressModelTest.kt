@@ -39,6 +39,7 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.But
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ConfirmAddressScreenOpened
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
 import com.tangem.test.core.ProvideTestModels
@@ -74,7 +75,7 @@ internal class JointAccountConfirmAddressModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val onActivated: () -> Unit = mockk(relaxed = true)
-    private val onCompromised: () -> Unit = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val supplier: SingleJointAccountListSupplier = mockk()
@@ -108,7 +109,7 @@ internal class JointAccountConfirmAddressModelTest {
             userWalletsListRepository,
             getWalletMetaInfoUseCase,
             pollingCoordinator,
-            onCompromised,
+            compromiseCallback,
             compositionVerifier,
             singleAccountListSupplier,
         )
@@ -164,7 +165,7 @@ internal class JointAccountConfirmAddressModelTest {
             // Assert
             assertThat(model.uiState.value.address).isNull()
             assertThat(model.uiState.value.shareMessage).isNull()
-            verify(exactly = 1) { onCompromised() }
+            verify(exactly = 1) { compromiseCallback.onCompromised() }
         }
 
     @ParameterizedTest
@@ -187,7 +188,7 @@ internal class JointAccountConfirmAddressModelTest {
 
         // Assert
         assertThat(model.uiState.value.address).isEqualTo(SAFE_ADDRESS)
-        verify(exactly = 1) { onCompromised() }
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
     }
 
     private fun provideCompromisedUpdates() = listOf(
@@ -681,7 +682,7 @@ internal class JointAccountConfirmAddressModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = ACCOUNT_ID,
                     onActivated = onActivated,
-                    onCompromised = onCompromised,
+                    compromiseCallback = compromiseCallback,
                 ),
             ),
             compromiseWatcher = JointAccountCompromiseWatcher(
