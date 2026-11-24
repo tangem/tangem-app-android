@@ -5,7 +5,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
-import com.tangem.features.collectibles.impl.packopening.model.BuybackState
+import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.packopening.ui.state.CollectiblesPackOpeningUM.SellBackButtonUM
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance

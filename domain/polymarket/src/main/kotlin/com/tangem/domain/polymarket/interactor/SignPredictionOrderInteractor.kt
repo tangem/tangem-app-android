@@ -80,6 +80,10 @@ class SignPredictionOrderInteractor(
     }
 }
 
+/**
+ * @property closesAtMillis the moment, by the backend's clock, from which the order may be neither signed nor sent.
+ *  Set for a crypto Up/Down window: its market goes on accepting orders after the window has ended
+ */
 data class PredictionSignRequest(
     val addresses: PolymarketAddresses,
     val quote: PredictionOrderQuote,
@@ -87,4 +91,5 @@ data class PredictionSignRequest(
     val side: PredictionOrderSide,
     val isNegRisk: Boolean,
     val route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner,
+    val closesAtMillis: Long? = null,
 )

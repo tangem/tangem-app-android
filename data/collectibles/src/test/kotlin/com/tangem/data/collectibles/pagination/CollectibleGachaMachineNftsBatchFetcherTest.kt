@@ -2,9 +2,9 @@ package com.tangem.data.collectibles.pagination
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.collectibles.MachineFactory
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsPage
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.exception.EndOfPaginationException
 import kotlinx.coroutines.test.runTest
@@ -28,7 +28,7 @@ internal class CollectibleGachaMachineNftsBatchFetcherTest {
     )
 
     private fun createPage(
-        nfts: List<CollectibleGachaMachineNft> = listOf(MachineFactory.createNft()),
+        nfts: List<CollectibleNft> = listOf(MachineFactory.createNft()),
         nextCursor: String? = null,
         hasMore: Boolean = false,
     ) = CollectibleGachaMachineNftsPage(nfts = nfts, nextCursor = nextCursor, hasMore = hasMore)

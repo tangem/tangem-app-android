@@ -238,7 +238,7 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN the reward card WHEN keep card tapped THEN machine details opens`() = runTest {
+    fun `GIVEN the reward card WHEN keep card tapped THEN machine details opens with a success toast`() = runTest {
         // Arrange
         val model = startModel()
 
@@ -246,7 +246,10 @@ internal class CollectiblesPackOpeningModelTest {
         model.reveal().onKeepCardClick()
 
         // Assert
-        verify(exactly = 1) { router.pop() }
+        verify(exactly = 1) {
+            messageSender.send(KEEP_CARD_TOAST)
+            router.pop()
+        }
     }
 
     @Test
@@ -1406,6 +1409,7 @@ internal class CollectiblesPackOpeningModelTest {
             assertThat(model.reveal().sellBack).isEqualTo(IN_PROGRESS_BUTTON)
             assertThat(model.reveal().isKeepCardEnabled).isFalse()
             verify(exactly = 0) {
+                messageSender.send(KEEP_CARD_TOAST)
                 router.pop()
                 router.popTo(any<Route>(), any())
             }
@@ -1546,7 +1550,7 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN no offer yet WHEN keep card tapped THEN machine details opens`() = runTest {
+        fun `GIVEN no offer yet WHEN keep card tapped THEN machine details opens with a success toast`() = runTest {
             // Arrange
             coEvery { getBuybackOfferUseCase(any(), any()) } returns null.right()
             val model = openPack(isOfferSettled = false)
@@ -1556,7 +1560,10 @@ internal class CollectiblesPackOpeningModelTest {
 
             // Assert
             assertThat(model.reveal().isKeepCardEnabled).isTrue()
-            verify(exactly = 1) { router.pop() }
+            verify(exactly = 1) {
+                messageSender.send(KEEP_CARD_TOAST)
+                router.pop()
+            }
             model.onDestroy()
         }
 
@@ -1685,6 +1692,12 @@ internal class CollectiblesPackOpeningModelTest {
 }
 
 private typealias MachineResult = Either<CollectiblesError, CollectibleGachaMachine>
+
+private val KEEP_CARD_TOAST = TangemToastMessage(
+    label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
+    appearance = TangemToast.Appearance.Success,
+    isClosable = false,
+)
 
 private fun errorToast(label: TextReference) =
     TangemToastMessage(label = label, appearance = TangemToast.Appearance.Error, isClosable = false)

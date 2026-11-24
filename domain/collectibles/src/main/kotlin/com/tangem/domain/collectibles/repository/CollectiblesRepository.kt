@@ -13,6 +13,12 @@ interface CollectiblesRepository {
 
     suspend fun getMachine(externalId: String, skipCache: Boolean = false): CollectibleGachaMachine
 
+    /** A collectible of the prize pool last paged in this process; `null` for any other one. */
+    suspend fun getPrizePoolNft(nftAddress: String): CollectibleNft?
+
+    /** Card details of any collectible by its mint address, read from the backend, with no rarity. */
+    suspend fun getNftMetadata(userWalletId: UserWalletId, nftAddress: String): CollectibleNft
+
     fun getMachinesBatchFlow(
         context: CollectibleGachaMachinesBatchingContext,
         batchSize: Int,
