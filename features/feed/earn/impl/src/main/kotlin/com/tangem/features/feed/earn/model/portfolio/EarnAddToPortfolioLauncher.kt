@@ -2,6 +2,7 @@ package com.tangem.features.feed.earn.model.portfolio
 
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
@@ -36,6 +37,7 @@ import kotlinx.coroutines.job
  * the two hosts model different sets of sheets: the tab also has the two filter sheets, the search page
  * has only this one.
  *
+ * @param screenSource sent as the `Source` of the staking / Yield Mode info screen the route opens
  * @param showSheet presents the sheet for a freshly built manager
  * @param dismissSheet closes whatever the host currently shows
  */
@@ -49,6 +51,7 @@ internal class EarnAddToPortfolioLauncher(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
     private val modelScope: CoroutineScope,
+    private val screenSource: AnalyticsParam.ScreensSources?,
     private val showSheet: (source: EarnSource, manager: AddToPortfolioManager) -> Unit,
     private val dismissSheet: () -> Unit,
 ) {
@@ -143,6 +146,7 @@ internal class EarnAddToPortfolioLauncher(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             integrationId = option.integrationId,
+            source = screenSource,
         )
     }
 
@@ -158,6 +162,11 @@ internal class EarnAddToPortfolioLauncher(
     private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
         val available = yieldSupplyGetAvailabilityUseCase(currency).getOrNull() as? YieldSupplyAvailability.Available
             ?: return null
-        return AppRoute.YieldSupplyEntry(userWalletId = userWalletId, cryptoCurrency = currency, apy = available.apy)
+        return AppRoute.YieldSupplyEntry(
+            userWalletId = userWalletId,
+            cryptoCurrency = currency,
+            apy = available.apy,
+            source = screenSource,
+        )
     }
 }

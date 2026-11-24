@@ -23,6 +23,7 @@ import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.onboarding.impl.R
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
@@ -468,7 +469,12 @@ internal class TangemPayOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = model.expectedChannel))
+            analytics.send(
+                TangemPayAnalyticsEvents.ActivationScreenOpened(
+                    entryChannel = model.expectedChannel,
+                    entryPoint = model.expectedEntryPoint,
+                ),
+            )
         }
         onboardingModel.onDestroy()
     }
@@ -579,32 +585,44 @@ internal class TangemPayOnboardingModelTest {
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.FromBannerOnMain,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.BANNER,
+            expectedEntryPoint = TangemPayEntryPoint.BANNER,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.FromBannerInSettings,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DETAILS,
+            expectedEntryPoint = TangemPayEntryPoint.DETAILS,
+        ),
+        EntryChannelModel(
+            params = TangemPayOnboardingComponent.Params.FromAllServices,
+            expectedChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
+            expectedEntryPoint = TangemPayEntryPoint.ALL_SERVICES,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.Deeplink(deeplink),
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK,
+            expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK,
+            expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID),
             expectedChannel = null,
+            expectedEntryPoint = null,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.HotWalletOnboarding(OFFER_WALLET_ID),
             expectedChannel = null,
+            expectedEntryPoint = null,
         ),
     )
 
     data class EntryChannelModel(
         val params: TangemPayOnboardingComponent.Params,
         val expectedChannel: TangemPayAnalyticsEvents.EntryChannel?,
+        val expectedEntryPoint: TangemPayEntryPoint?,
     )
 
     private fun TestScope.createModel(params: TangemPayOnboardingComponent.Params): TangemPayOnboardingModel {
