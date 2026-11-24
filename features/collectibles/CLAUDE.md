@@ -30,7 +30,7 @@ features/collectibles/
                       CardSlab, CardChoreography, RewardCardTiming, state/RewardCardAccent
     di/             — Component, Model and FeatureToggles Hilt modules
     onboarding/     — First screen; marketing copy, FAQ, "Create Gacha account"
-    stories/        — Slide-based explainer, reachable again from the main menu
+    stories/        — Slide-based explainer with a video per slide (see "Stories"), reachable again from the main menu
     main/           — Account chrome: balance, actions, pending pack banners, collection widget, context menu, the LazyColumn
     addfunds/       — "Add funds" sheet opened from main (swap from a Tangem wallet / receive from another)
     discovery/      — The packs catalogue: tabs, search, paginated pack rows
@@ -202,6 +202,22 @@ by their first pack's id.
 The backend pages with a body-level keyset `cursor`, which is why `data/collectibles` carries a custom
 `CollectibleGachaMachinesBatchFetcher` instead of the stock `CursorBatchFetcher` (the latter derives the
 cursor from the last item) and signals exhaustion with `BatchFetchResult.Error(EndOfPaginationException())`.
+
+## Stories
+
+The "How it works" story is the feature's own: texts from `collectibles_stories_*`, Next on slides 1–4, Browse packs
+on the last one, which holds its last frame. The S3 clips (`stories/video/CollectiblesStoriesVideos`) play through
+`CollectiblesStoryVideoPlayer` (deprecated stopgap, modelled on stories-v2's `StoryVideoPlayer`): one ExoPlayer and
+one `SurfaceView` for the whole story, the clips as one playlist, so a slide change is a seek onto a buffered item and
+the previous frame stays until the next one replaces it — no black frame. Each clip pauses on its last frame
+(`pauseAtEndOfMediaItems`); the progress bar pages the slides and waits while the clip buffers; a hold or the
+background pauses both. A failed clip leaves the slide without video.
+
+The clips live in their own `DiskRemoteClipCache` (`collectibles-stories/`, `@CollectiblesStoriesClip`).
+`CollectiblesStoriesPreloader` downloads them on the app scope from the `init` of onboarding and main; onboarding
+opens the story over Main only if every clip is already on disk (`isReady`), otherwise the story waits for the menu.
+Stories v2 (`:features:stories-v2`) is the intended home once its contract has per-slide actions, next/close targets
+and a hold end behaviour.
 
 ## Pending packs
 
