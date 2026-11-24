@@ -18,7 +18,9 @@ import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.*
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
+import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.state.EarnStateController
 import com.tangem.features.feed.earn.ui.state.EarnListUM
 import com.tangem.pagination.*
@@ -39,6 +41,7 @@ internal class EarnTypeModelTest {
     private val getTopEarnTokensUseCase: GetTopEarnTokensUseCase = mockk()
     private val fetchTopEarnTokensUseCase: FetchTopEarnTokensUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val earnFeatureToggles: EarnFeatureToggles = mockk(relaxed = true)
 
     private val networksFlow = MutableStateFlow<EarnNetworks?>(null)
@@ -79,6 +82,30 @@ internal class EarnTypeModelTest {
 
         // Assert
         assertThat(underTest.state.value.filters.map(TangemFilterItemUM::id)).containsExactly("network")
+    }
+
+    @Test
+    fun `GIVEN the list WHEN it opens THEN the Earn page opened event is sent once`() = runTest {
+        // Act
+        createModel(testScope = this, type = PreselectedEarnType.Staking)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(ofType<EarnAnalyticsEvent.EarnOpened>()) }
+    }
+
+    @Test
+    fun `GIVEN cached top tokens WHEN the list opens THEN Featured shows them instead of loading`() = runTest {
+        // Arrange — a refresh returning the same tokens would not re-emit, so a late Loading would stick
+        topTokensFlow.value = listOf(topToken(currencyId = "usdc", type = EarnType.YIELD)).right()
+
+        // Act
+        val underTest = createModel(testScope = this, type = PreselectedEarnType.Yield)
+        advanceUntilIdle()
+
+        // Assert
+        val featured = underTest.state.value.mostlyUsed as EarnListUM.Content
+        assertThat(featured.items.map { it.id }).containsExactly("usdc_YIELD")
     }
 
     @Test
@@ -199,7 +226,7 @@ internal class EarnTypeModelTest {
             fetchTopEarnTokensUseCase = fetchTopEarnTokensUseCase,
             router = router,
             stateController = EarnStateController(),
-            analyticsEventHandler = mockk(relaxed = true),
+            analyticsEventHandler = analyticsEventHandler,
             addToPortfolioManagerFactory = mockk(relaxed = true),
             portfolioSelectorBridgeFactory = mockk(relaxed = true),
             earnFeatureToggles = earnFeatureToggles,
