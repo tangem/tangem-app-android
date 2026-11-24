@@ -21,8 +21,9 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchFlow
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
+import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
@@ -75,7 +76,7 @@ internal class CollectiblesMachineDetailsModelTest {
     private val batchFlow = object : CollectibleGachaMachineNftsBatchFlow {
         override val state: StateFlow<CollectibleGachaMachineNftsBatchListState> = batchListState
         override val updateResults:
-            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleGachaMachineNft>>>> = MutableSharedFlow()
+            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleNft>>>> = MutableSharedFlow()
     }
 
     private val batchingContextSlot = slot<CollectibleGachaMachineNftsBatchingContext>()
@@ -202,6 +203,29 @@ internal class CollectiblesMachineDetailsModelTest {
             val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
             assertThat(content.prizePool).isInstanceOf(CollectiblesMachineDetailsUM.PrizePoolUM.Content::class.java)
         }
+
+    @Test
+    fun `GIVEN a loaded pool WHEN a prize tapped THEN its details open as not owned`() = runModelTest {
+        // Arrange
+        val model = startModel()
+        batchListState.value = loadedPool()
+        runCurrent()
+        val pool = (model.uiState.value as CollectiblesMachineDetailsUM.Content).prizePool
+        val prize = (pool as CollectiblesMachineDetailsUM.PrizePoolUM.Content).rows.first().prizes.first()
+
+        // Act
+        prize.onClick()
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                CollectiblesRoute.NftDetails(
+                    nftAddress = prize.id,
+                    ownership = CollectibleNftOwnership.NotOwned,
+                ),
+            )
+        }
+    }
 
     @Test
     fun `GIVEN the pool loads before the machine WHEN the machine arrives THEN the pool is shown`() = runModelTest {

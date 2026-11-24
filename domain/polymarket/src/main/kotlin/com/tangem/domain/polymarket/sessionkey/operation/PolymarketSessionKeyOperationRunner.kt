@@ -59,7 +59,7 @@ class PolymarketSessionKeyOperationRunner(
         request: PolymarketSessionKeyOperationRequest,
     ): PolymarketSessionKeyOperationStart = launch(userWalletId, request) { tracker ->
         val result = execute(userWalletId, request, tracker)
-        if (result.isLeft() && request.isAuthorization && hasResumable(userWalletId)) {
+        if (result.isLeft() && request.canResumeKeptAuthorization && hasResumable(userWalletId)) {
             resumeWithRetries(userWalletId, tracker)
         } else {
             result
@@ -174,6 +174,9 @@ class PolymarketSessionKeyOperationRunner(
         tracker: Tracker,
     ): OperationResult = when (request) {
         PolymarketSessionKeyOperationRequest.Activate -> activate(userWalletId, tracker)
+        is PolymarketSessionKeyOperationRequest.ActivateSigned -> {
+            tracker.follow(manage.enableSigned(userWalletId, request.authorization))
+        }
         PolymarketSessionKeyOperationRequest.Reactivate -> {
             sessionKeyStore.heldAddress(userWalletId)?.let(tracker::target)
             tracker.follow(manage.enable(userWalletId))
@@ -321,6 +324,7 @@ class PolymarketSessionKeyOperationRunner(
 private val PolymarketSessionKeyOperationRequest.kind: String
     get() = when (this) {
         PolymarketSessionKeyOperationRequest.Activate -> "activation"
+        is PolymarketSessionKeyOperationRequest.ActivateSigned -> "activation signed at onboarding"
         PolymarketSessionKeyOperationRequest.Reactivate -> "reactivation"
         PolymarketSessionKeyOperationRequest.Extend -> "extension"
         is PolymarketSessionKeyOperationRequest.Revoke -> "revocation of $sessionKeyAddress"
@@ -330,6 +334,7 @@ private val PolymarketSessionKeyOperationRequest.kind: String
 private val PolymarketSessionKeyOperationRequest.isAuthorization: Boolean
     get() = when (this) {
         PolymarketSessionKeyOperationRequest.Activate,
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Reactivate,
         PolymarketSessionKeyOperationRequest.Extend,
         -> true
@@ -338,9 +343,14 @@ private val PolymarketSessionKeyOperationRequest.isAuthorization: Boolean
         -> false
     }
 
+/** A request that only sends the authorization it carries leaves a renewal pair kept by another operation alone. */
+private val PolymarketSessionKeyOperationRequest.canResumeKeptAuthorization: Boolean
+    get() = isAuthorization && this !is PolymarketSessionKeyOperationRequest.ActivateSigned
+
 private fun PolymarketSessionKeyOperationRequest.addressOrNull(): String? = when (this) {
     is PolymarketSessionKeyOperationRequest.Revoke -> sessionKeyAddress
     is PolymarketSessionKeyOperationRequest.SetEnabled -> sessionKeyAddress
+    is PolymarketSessionKeyOperationRequest.ActivateSigned -> authorization.sessionKeyAddress
     PolymarketSessionKeyOperationRequest.Activate,
     PolymarketSessionKeyOperationRequest.Reactivate,
     PolymarketSessionKeyOperationRequest.Extend,
@@ -355,12 +365,11 @@ private val PolymarketPendingAuthorization.Purpose.request: PolymarketSessionKey
 
 private val RESUME_RETRY_DELAYS = listOf(10.seconds, 20.seconds, 40.seconds)
 
-private fun PolymarketSessionKeyOperationRequest.initialStage(): PolymarketSessionKeyOperationStage =
-    if (this is PolymarketSessionKeyOperationRequest.SetEnabled) {
-        PolymarketSessionKeyOperationStage.TOGGLING
-    } else {
-        PolymarketSessionKeyOperationStage.SIGNING
-    }
+private fun PolymarketSessionKeyOperationRequest.initialStage(): PolymarketSessionKeyOperationStage = when (this) {
+    is PolymarketSessionKeyOperationRequest.SetEnabled -> PolymarketSessionKeyOperationStage.TOGGLING
+    is PolymarketSessionKeyOperationRequest.ActivateSigned -> PolymarketSessionKeyOperationStage.AUTHORIZING
+    else -> PolymarketSessionKeyOperationStage.SIGNING
+}
 
 private fun PolymarketSessionKeyDeviceState.ownAddress(): String? = when (this) {
     PolymarketSessionKeyDeviceState.OfferEnable -> null

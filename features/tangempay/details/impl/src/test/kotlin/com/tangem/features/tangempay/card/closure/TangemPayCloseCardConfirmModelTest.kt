@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -382,10 +383,9 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
 
         val CARD = TangemPayClosingCard(
             userWalletId = USER_WALLET_ID,
-            cardId = "card_1",
+            card = tangemPayCard(id = "card_1", lastDigits = "1234"),
             customerId = CUSTOMER_ID,
             name = null,
-            lastDigits = "1234",
         )
     }
 }

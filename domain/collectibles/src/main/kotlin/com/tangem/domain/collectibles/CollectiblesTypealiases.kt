@@ -1,9 +1,9 @@
 package com.tangem.domain.collectibles
 
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchFlow
 import com.tangem.pagination.BatchListState
@@ -22,6 +22,6 @@ typealias CollectibleGachaMachineNftsBatchingContext =
 
 typealias CollectibleGachaMachineNftsBatchAction = BatchAction<Int, CollectibleGachaMachineNftsListConfig, Nothing>
 
-typealias CollectibleGachaMachineNftsBatchFlow = BatchFlow<Int, List<CollectibleGachaMachineNft>, Nothing>
+typealias CollectibleGachaMachineNftsBatchFlow = BatchFlow<Int, List<CollectibleNft>, Nothing>
 
-typealias CollectibleGachaMachineNftsBatchListState = BatchListState<Int, List<CollectibleGachaMachineNft>>
+typealias CollectibleGachaMachineNftsBatchListState = BatchListState<Int, List<CollectibleNft>>

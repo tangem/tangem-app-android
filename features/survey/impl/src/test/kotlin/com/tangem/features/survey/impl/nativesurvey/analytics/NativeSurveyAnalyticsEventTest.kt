@@ -1,6 +1,7 @@
 package com.tangem.features.survey.impl.nativesurvey.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.Request
 import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
@@ -16,6 +17,59 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 internal class NativeSurveyAnalyticsEventTest {
+
+    @Nested
+    inner class EntryShown {
+
+        @Test
+        fun `GIVEN an invitation WHEN built THEN id and params match the spec`() {
+            // Act
+            val event = NativeSurveyAnalyticsEvent.EntryShown(invite(), flagKey = "twi_1898_nps_survey")
+
+            // Assert
+            assertThat(event.id).isEqualTo("[Survey] Entry Shown")
+            assertThat(event.params).isEqualTo(
+                mapOf(
+                    "Flag Key" to "twi_1898_nps_survey",
+                    "Survey Id" to "123456",
+                    "Lifecycle Stage" to "funded_30d",
+                ),
+            )
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class EntryClosed {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a close method WHEN built THEN id and params match the spec`(model: EntryCloseModel) {
+            // Act
+            val event = NativeSurveyAnalyticsEvent.EntryClosed(
+                invite = invite(),
+                flagKey = "twi_1898_nps_survey",
+                closeMethod = model.closeMethod,
+            )
+
+            // Assert
+            assertThat(event.id).isEqualTo("[Survey] Entry Closed")
+            assertThat(event.params).isEqualTo(
+                mapOf(
+                    "Flag Key" to "twi_1898_nps_survey",
+                    "Survey Id" to "123456",
+                    "Lifecycle Stage" to "funded_30d",
+                    "Close Method" to model.expected,
+                ),
+            )
+        }
+
+        private fun provideTestModels() = listOf(
+            EntryCloseModel(CloseMethod.CROSS, "X"),
+            EntryCloseModel(CloseMethod.SYSTEM_BACK, "System Back"),
+            EntryCloseModel(CloseMethod.SWIPE, "Swipe"),
+        )
+    }
 
     @Nested
     inner class SurveySubmitted {
@@ -294,6 +348,15 @@ internal class NativeSurveyAnalyticsEventTest {
     )
 
     data class SourceModel(val source: SurveySource, val expected: String)
+
+    data class EntryCloseModel(val closeMethod: CloseMethod, val expected: String)
+
+    private fun invite() = NativeSurveyInvite(
+        surveyId = 123456,
+        stage = "funded_30d",
+        repeatAfterDays = 180,
+        retryAfterCloseDays = 30,
+    )
 
     private fun entry(source: SurveySource = SurveySource.SHEET, stage: String = "funded_30d") = SurveyEntry(
         surveyId = 123456,

@@ -115,6 +115,9 @@ internal abstract class PlacePredictionModelTestBase {
     protected var nowMillis = START_MILLIS
     private val currentTimeProvider = CurrentTimeProvider { nowMillis }
 
+    /** The backend's clock; a test of a crypto window ties it to its scheduler. */
+    protected var serverNowMillis: () -> Long = { nowMillis }
+
     protected val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(value = activeStatus())
     protected val isFundingOpen = MutableStateFlow(false)
 
@@ -148,6 +151,7 @@ internal abstract class PlacePredictionModelTestBase {
         )
 
         nowMillis = START_MILLIS
+        serverNowMillis = { nowMillis }
         statusFlow.value = activeStatus()
         isFundingOpen.value = false
         every { statusSupplier(userWalletId = USER_WALLET_ID) } returns statusFlow
@@ -166,6 +170,7 @@ internal abstract class PlacePredictionModelTestBase {
         coEvery { placeOrderUseCase(any(), any(), any()) } returns createPlaceResult().right()
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
         every { featureToggles.isPolymarketPhaseTwoEnabled } returns false
+        every { featureToggles.isPolymarketCryptoUpDownEnabled } returns false
         coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } returns null
         coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
             createPosition().right()
@@ -215,6 +220,8 @@ internal abstract class PlacePredictionModelTestBase {
                 predictionAccountStatusSupplier = statusSupplier,
                 predictionBalancePoller = balancePoller,
                 currentTimeProvider = currentTimeProvider,
+                serverClock = { serverNowMillis() },
+                featureToggles = featureToggles,
                 refreshPredictionDepositRequisitesInteractor = refreshRequisites,
                 receiveSheetFactory = PolymarketReceiveSheetFactory(
                     featureToggles = featureToggles,
@@ -288,6 +295,7 @@ internal abstract class PlacePredictionModelTestBase {
                 placeOrder = placeOrderUseCase,
                 router = signingRouter,
                 stateService = mockk(relaxed = true),
+                clock = { serverNowMillis() },
             ),
             awaitDelayedPredictionOrderUseCase = awaitDelayedOrderUseCase,
             positionsRepository = positionsRepository,

@@ -38,8 +38,9 @@ features/collectibles/
     packopening/    — Buy + open one pack: confirm order, pack throw, reveal video, reward card
     packopenfailed/ — "Failed to open pack": the terminal status screen that replaces the confirm order
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
-    nftdetails/     — One inventory card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
-                      Read from the inventory cache by NFT address; physical delivery is not built
+    nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows,
+                      the buyback footer (see "Card details buyback"). Read by NFT address from the inventory cache (Owned),
+                      else from the prize pool cache or the backend's metadata; physical delivery is not built
 ```
 
 `packopening/` in detail:
@@ -113,6 +114,7 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
   ├─ CollectiblesRoute.MachineDetails(externalId) → CollectiblesMachineDetailsComponent → CollectiblesMachineDetailsModel
   │     slot: TurboInfo sheet
   │     "Open for N USDC" → router.push(ConfirmOrder(externalId, isTurboEnabled))
+  │     prize tap → router.push(NftDetails(nftAddress, NotOwned))
   └─ CollectiblesRoute.ConfirmOrder(externalId, isTurboEnabled)
         → CollectiblesPackOpeningComponent → CollectiblesPackOpeningModel
         confirm order → throw → video → card, all inside the one route
@@ -121,12 +123,12 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
         "Enable Turbo" → router.pop(); "Explore packs" → router.popTo(Main(id))
         AutoBuyback: "Open again", close, scrim tap and back → router.pop() to MachineDetails
         "Keep card" / a completed "Sell back" → router.pop() to MachineDetails
-        OpenPackStep.Failed.OpenFailed → router.replaceCurrent(PackOpenFailed)
+        OpenPackStep.Failed.OpenFailed(txId) → router.replaceCurrent(PackOpenFailed(txId))
   ├─ CollectiblesRoute.Inventory → CollectiblesInventoryComponent → CollectiblesInventoryModel (modal, close → router.pop())
-  │     card tap → router.push(NftDetails(nftAddress))
-  ├─ CollectiblesRoute.NftDetails(nftAddress) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
-  └─ CollectiblesRoute.PackOpenFailed → CollectiblesPackOpenFailedComponent (no model)
-        terminal: close and system back → router.popTo(Main(id)); "Get assistance" is a stub ([REDACTED_TASK_KEY])
+  │     card tap → router.push(NftDetails(nftAddress, Owned))
+  ├─ CollectiblesRoute.NftDetails(nftAddress, ownership) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
+  └─ CollectiblesRoute.PackOpenFailed(txId) → CollectiblesPackOpenFailedComponent → CollectiblesPackOpenFailedModel
+        terminal: close and system back → router.popTo(Main(id)); "Get assistance" → AppRoute.Usedesk (see Get assistance)
 ```
 
 **The feature decides nothing about where it opens** — the caller does, and the route says so:
@@ -156,7 +158,7 @@ case and pushes the route — for `ChooseWallet` it first asks `PortfolioSelecto
 settings; a new collectibles record is stored first, right below the app-only Tangem Pay and Predictions blocks.
 
 Inner navigation is an `InnerRouter<CollectiblesRoute>` — routes of that type go to the inner stack,
-everything else falls through to the app `AppRouter`. `onChildBack()` reads
+everything else falls through to the parent `Router`. `onChildBack()` reads
 `if (stack.value.backStack.isEmpty()) router.pop() else stackNavigation.pop()`, so back from the first
 inner screen leaves the feature entirely. Bottom sheets are per-screen `childSlot`s (main, machine details,
 pack opening), each with `handleBackButton = false`.
@@ -214,6 +216,18 @@ The main model collects it from `onScreenResumed` to `onScreenPaused`, so return
 Each pack is a `TangemMessageBanner` in the header, the backend's order; two or more go into a pager with dots.
 `PaymentInProgress` and `ReadyToOpen` block a new spin: a pack tap opens their sheet instead of the machine.
 `ConfirmOrder(reopenTxId = …)` starts `OpenPackRequest.Reopen` as soon as the screen opens.
+
+## Get assistance
+
+The main menu item, the `OpenFailed` pending-pack banner and the "Failed to open pack" screen open the Usedesk chat
+through `CollectiblesSupportChatRouteFactory`: source `Collectibles`, which Usedesk maps to field 245 = `Packs` and
+to `SupportChatTopic.PACKS`. The banner and the failed screen also pass the failed `txId` as `subject`.
+
+When the user attaches logs, `CollectiblesSupportChatInfoProvider` (`domain/collectibles/support`, bound in
+`data/collectibles/di/CollectiblesSupportChatModule`) adds the Packs block to `infoLogs.txt`: account state, vault
+and USDC token account, the failed `txId` as it came, and every cached `active-txs` purchase. Ids go in full,
+support looks purchases up by `txId`. The buyback (sent, failed) and purchase ids reach `log.txt` through
+`TangemLogger.i(…, shouldSanitize = false)`, as the sanitizer masks hex ids.
 
 ## Pack opening
 
@@ -291,9 +305,15 @@ The reward card's "Sell back" sells the won card for the backend's instant buyba
   `modelScope` and the tx hash might never reach the backend. "Keep card" is disabled only then
   (`RevealUM.isKeepCardEnabled`), not while the offer is being checked.
 
-`BuybackState` (`Unavailable` / `Available` / `InProgress`) is the model's own;
+`BuybackState` (`Unavailable` / `Available` / `InProgress`, `impl/common/buyback`) is UI-side state, shared with the card details;
 `CollectiblesSellBackButtonConverter` turns it into `SellBackButtonUM` (text, `isEnabled`, `isLoading`), which lives
 in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on screen.
+
+## Card details buyback
+
+`CollectiblesNftDetailsModel` follows the reward card's "Sell back" rules, with two deliberate differences: a sold card
+is removed from the inventory before the snackbar and pop, so the inventory below never shows it; and a `NotConfirmed`
+recheck that fails on the network keeps the offer, where pack opening hides it.
 
 ## Inventory
 
@@ -306,7 +326,9 @@ in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on sc
   `Insured Value` is taken as whole USD; this is an assumption the backend has not confirmed.
 - **Buyback offers** come from `POST /api/v1/buyback/available/bulk`, at most 100 NFTs per request.
 - A refresh writes the cards and their offers in one `store()`, so a card never shows up without its offer, and
-  replaces the wallet's whole inventory; there is no removal of one card. Refreshes of one wallet run one at a time.
+  replaces the wallet's whole inventory. Refreshes of one wallet run one at a time.
+- `remove(nftAddress)` takes the same per-wallet lock as `refresh`, so a refresh that read the card before the sale
+  cannot write it back after the removal; a sale outlasts a refresh, so the wait is short.
 - `observe` emits the store only: `null` until the first successful refresh. A failed refresh changes nothing there and
   is reported by `refresh` alone; `CollectiblesInventoryModel` shows it as the error state while nothing is stored, and
   as a snackbar over stored cards.
@@ -341,7 +363,8 @@ bought pack and the catalogue are never gated.
 
 ```
 domain/collectibles/models/  — CollectibleGachaMachine (+ Odds/Stock/TierRanges/RevealAssets), categories,
-                               CollectibleGachaMachineNft, CollectibleRarity, CollectibleTransaction
+                               CollectibleNft (one card model for the prize pool, metadata and inventory),
+                               CollectibleRarity, CollectibleTransaction
                                (purchase tx, tx state/status, OpenedCollectiblePack), OpenPackRequest/Step,
                                CollectibleBuyback (offer, tx, status), BuybackError,
                                CollectibleGachaMachinesPage/Batch/ListConfig, CollectiblesError
@@ -377,7 +400,7 @@ the config requires updating `CollectiblesConfigTest`, which asserts the exact h
 | Module | Scope | Provides |
 |---|---|---|
 | `CollectiblesComponentModule` | `SingletonComponent` | `CollectiblesEntryComponent.Factory`, `CollectiblesDiscoveryComponent.Factory`, `PackRevealVideoPlayer.Factory` |
-| `CollectiblesModelModule` | **`ModelComponent`** | All six models `@IntoMap @ClassKey` into the model map read by `getOrCreateModel()` |
+| `CollectiblesModelModule` | **`ModelComponent`** | All models `@IntoMap @ClassKey` into the model map read by `getOrCreateModel()` |
 | `CollectiblesFeatureTogglesModule` | `SingletonComponent` | `CollectiblesFeatureToggles` |
 | `CollectiblesDataModule` (in `data/collectibles/`) | `SingletonComponent` | Repositories, owner deriver, account store/supplier/fetcher, machine store, wallet data cleaner |
 | `CollectiblesSessionKeyModule` (in `data/collectibles/`) | `SingletonComponent` | `CollectiblesSessionKey` |
@@ -437,9 +460,21 @@ so indices keep their meaning. Changing what the header emits means revisiting t
 **`getMachine` is served from memory when it can be.** The catalogue endpoint returns a complete machine per
 list entry, so `DefaultCollectiblesRepository` writes every page into `CollectiblesMachineStore` (an in-memory
 `RuntimeSharedStore` keyed by `externalId`) and `getMachine(skipCache = false)` reads it — a pack opened from
-the catalogue paints without a round trip. The prize pool is deliberately *not* cached across entries: it is
-live inventory that shrinks as packs are opened. Do not reach for `CacheRegistry` here — its time-based expiry
+the catalogue paints without a round trip. Do not reach for `CacheRegistry` here — its time-based expiry
 is globally disabled, so `skipCache = false` would degenerate to fetch-once-per-process.
+
+**A prize opens its details from memory too, but only for the last machine.** Every prize pool page goes into
+`CollectiblesMachineNftStore`; a first page, or a page of another machine, replaces what was there, because the
+pool is live inventory that shrinks with every spin; `getPrizePoolNft` reads it. `GetCollectibleNftDetailsUseCase`
+picks the cache by `CollectibleNftOwnership` — the inventory (with the buyback offer) for `Owned`, that prize pool
+store for `NotOwned` — and falls back to `GET /nft-metadata/{nftAddress}` (`getNftMetadata`, any NFT, no rarity),
+so a card just won or a screen restored after process death still opens; an `Owned` card read that way also asks
+`GET /buyback/available` for its offer and opens without one if that fails. `CollectiblesNftDtoConverter` reads the gacha
+API's card straight into `CollectibleNft`, the inventory's card model, so the prize pool, the metadata and the
+inventory share one type. A card that cannot be loaded either way shows a snackbar and closes the screen.
+
+**The prize pool and the inventory draw one tile.** `CollectiblesNftTile` (`impl/common/ui`) is the slab with the
+grade badge, the name and a second line; the inventory passes its buyback timer as `endBadge`.
 
 **The prize pool and the catalogue both page by a body-level cursor.** `CollectibleGachaMachineNftsBatchFetcher`
 mirrors `CollectibleGachaMachinesBatchFetcher`: the response's `nextCursor` feeds the next request, and a page

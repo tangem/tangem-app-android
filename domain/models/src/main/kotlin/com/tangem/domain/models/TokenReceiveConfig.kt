@@ -17,6 +17,7 @@ data class TokenReceiveConfig(
     @SerialName("asset") val asset: Asset = Asset.Currency,
     @SerialName("type") val type: TokenReceiveType = TokenReceiveType.Default,
     @SerialName("shouldShowCustomBadge") val shouldShowCustomBadge: Boolean = true,
+    @SerialName("shouldShowReceiveHelper") val shouldShowReceiveHelper: Boolean = true,
 )
 
 @Serializable

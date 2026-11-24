@@ -1,8 +1,8 @@
 package com.tangem.data.collectibles.pagination
 
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsPage
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.exception.EndOfPaginationException
 import com.tangem.pagination.fetcher.BatchFetcher
@@ -22,14 +22,14 @@ internal class CollectibleGachaMachineNftsBatchFetcher(
         cursor: String?,
         limit: Int,
     ) -> CollectibleGachaMachineNftsPage,
-) : BatchFetcher<CollectibleGachaMachineNftsListConfig, List<CollectibleGachaMachineNft>> {
+) : BatchFetcher<CollectibleGachaMachineNftsListConfig, List<CollectibleNft>> {
 
     private var lastConfig: CollectibleGachaMachineNftsListConfig? = null
     private var nextCursor: String? = null
 
     override suspend fun fetchFirst(
         requestParams: CollectibleGachaMachineNftsListConfig,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> {
+    ): BatchFetchResult<List<CollectibleNft>> {
         lastConfig = requestParams
         nextCursor = null
         return runFetch(config = requestParams, cursor = null)
@@ -37,8 +37,8 @@ internal class CollectibleGachaMachineNftsBatchFetcher(
 
     override suspend fun fetchNext(
         overrideRequestParams: CollectibleGachaMachineNftsListConfig?,
-        lastResult: BatchFetchResult<List<CollectibleGachaMachineNft>>,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> {
+        lastResult: BatchFetchResult<List<CollectibleNft>>,
+    ): BatchFetchResult<List<CollectibleNft>> {
         val config = overrideRequestParams
             ?: lastConfig
             ?: error("fetchFirst() must be called before fetchNext()")
@@ -58,7 +58,7 @@ internal class CollectibleGachaMachineNftsBatchFetcher(
     private suspend fun runFetch(
         config: CollectibleGachaMachineNftsListConfig,
         cursor: String?,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> = runSuspendCatching { fetchPage(config, cursor, batchSize) }
+    ): BatchFetchResult<List<CollectibleNft>> = runSuspendCatching { fetchPage(config, cursor, batchSize) }
         .fold(
             onSuccess = { fetched ->
                 nextCursor = fetched.nextCursor
