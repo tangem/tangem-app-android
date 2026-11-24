@@ -34,9 +34,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 
 private const val TAG = "MCP"
+private const val WALLET_NOT_AUTHORIZED_CODE = "WALLET_NOT_AUTHORIZED"
 
 internal class DefaultMcpRepository @Inject constructor(
     private val mcpApi: McpApi,
@@ -91,6 +96,7 @@ internal class DefaultMcpRepository @Inject constructor(
         )
 
         return response.toEither()
+            .mapLeft { error -> error.asWalletNotLinkedOrSelf() }
             .map { it.toDomain() }
             .onRight { if (it.isSuccess) loadSessions(force = true) }
     }
@@ -197,6 +203,16 @@ internal class DefaultMcpRepository @Inject constructor(
 
     /** The auth service addresses wallets by the Base64 form of the id, the same one wallet registration uses. */
     private fun UserWalletId.toAuthWalletId(): String = Base64.encodeToString(value, Base64.NO_WRAP)
+
+    /** The backend refuses an approval for a wallet not linked to this device with a 403 problem detail. */
+    private fun Throwable.asWalletNotLinkedOrSelf(): Throwable {
+        val httpError = this as? ApiResponseError.HttpException ?: return this
+        if (httpError.code != ApiResponseError.HttpException.Code.FORBIDDEN) return this
+        val code = httpError.errorBody?.let { body ->
+            runCatching { Json.parseToJsonElement(body).jsonObject["code"]?.jsonPrimitive?.content }.getOrNull()
+        }
+        return if (code == WALLET_NOT_AUTHORIZED_CODE) McpWalletNotLinkedException() else this
+    }
 
     private fun <T : Any> ApiResponse<T>.toEither(): Either<Throwable, T> = when (this) {
         is ApiResponse.Success -> Either.Right(data)

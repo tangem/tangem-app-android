@@ -1,5 +1,8 @@
 package com.tangem.features.mcp.impl.pair.model
 
+import org.junit.jupiter.api.Test
+import io.mockk.coVerifyOrder
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -24,14 +27,15 @@ internal class McpWalletLinkGateTest {
     private val mcpFeatureToggles: McpFeatureToggles = mockk()
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     private val walletsRepository: WalletsRepository = mockk()
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk(relaxed = true)
     private val walletId = UserWalletId("aabbcc")
     private val wallet: UserWallet = mockk()
 
-    private val gate = McpWalletLinkGate(mcpFeatureToggles, walletsRepository, ensureWalletLinkedUseCase)
+    private val gate = McpWalletLinkGate(mcpFeatureToggles, walletsRepository, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
 
     @BeforeEach
     fun setup() {
-        clearMocks(mcpFeatureToggles, walletsRepository, ensureWalletLinkedUseCase)
+        clearMocks(mcpFeatureToggles, walletsRepository, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
         every { wallet.walletId } returns walletId
     }
 
@@ -51,6 +55,24 @@ internal class McpWalletLinkGateTest {
         // Assert
         assertThat(actual).isEqualTo(model.expected)
         coVerify(exactly = if (model.isEnabled) 1 else 0) { ensureWalletLinkedUseCase.requestIfNeeded(wallet) }
+    }
+
+    @Test
+    fun `GIVEN backend refused the wallet WHEN relink THEN link mark dropped before linking again`() = runTest {
+        // Arrange
+        every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Result.Linked
+        coEvery { walletsRepository.isWalletRegistered(walletId) } returns true
+
+        // Act
+        val actual = gate.relink(wallet)
+
+        // Assert
+        assertThat(actual).isEqualTo(Result.Linked)
+        coVerifyOrder {
+            walletDeviceLinkRepository.forgetLink(wallet)
+            ensureWalletLinkedUseCase.requestIfNeeded(wallet)
+        }
     }
 
     private fun provideTestModels() = listOf(

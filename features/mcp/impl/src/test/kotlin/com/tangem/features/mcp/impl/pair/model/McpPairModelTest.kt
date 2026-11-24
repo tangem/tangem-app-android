@@ -12,6 +12,7 @@ import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import com.tangem.domain.mcp.models.McpDeviceVerification
 import com.tangem.domain.mcp.models.McpDeviceVerificationResult
 import com.tangem.domain.mcp.models.McpRequest
@@ -119,6 +120,7 @@ internal class McpPairModelTest {
         every { selectedWalletOfTheApp() } returns wallet.right()
         coEvery { walletLinkGate.ensureLinked(any()) } returns Result.Linked
         every { walletLinkGate.isEnabled } returns true
+        every { walletLinkGate.canBeLinked(any()) } returns true
         coEvery { walletsRepository.isWalletRegistered(any()) } returns true
     }
 
@@ -514,7 +516,7 @@ internal class McpPairModelTest {
         }
 
         @Test
-        fun `GIVEN another wallet selected WHEN linked THEN connect still requires explicit approval`() = runTest {
+        fun `GIVEN another wallet selected WHEN selection completes THEN linking waits for connect`() = runTest {
             // Arrange
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
@@ -530,32 +532,9 @@ internal class McpPairModelTest {
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isFalse()
             assertThat(model.agentInfo().connectButton.isEnabled).isTrue()
-            coVerify(exactly = 1) { walletLinkGate.ensureLinked(otherWallet) }
+            coVerify(exactly = 0) { walletLinkGate.ensureLinked(any()) }
             coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             verify(exactly = 0) { analytics.send(ofType<McpAuthorizationAnalyticsEvent.ButtonApprove>()) }
-            model.onDestroy()
-        }
-
-        @Test
-        fun `GIVEN selection linking dismissed WHEN another selection arrives THEN observer remains active`() = runTest {
-            // Arrange
-            val selections = MutableSharedFlow<AccountId?>(replay = 1)
-            selections.tryEmit(ACCOUNT_ID)
-            every { selectorController.selectedAccount } returns selections
-            coEvery { walletLinkGate.ensureLinked(otherWallet) } returnsMany listOf(Result.Dismissed, Result.Linked)
-            val model = createModel(testScope = this)
-            advanceUntilIdle()
-
-            // Act
-            selections.emit(OTHER_ACCOUNT_ID)
-            advanceUntilIdle()
-            selections.emit(OTHER_ACCOUNT_ID)
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 2) { walletLinkGate.ensureLinked(otherWallet) }
-            assertThat(model.agentInfo().connectButton.isLoading).isFalse()
-            coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
             model.onDestroy()
         }
 
@@ -697,6 +676,72 @@ internal class McpPairModelTest {
             }
 
         @Test
+        fun `GIVEN no linkable wallet WHEN model created THEN no compatible alert shown and sheet closed`() = runTest {
+            // Arrange
+            every { walletLinkGate.canBeLinked(any()) } returns false
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                messageSender.send(
+                    match<DialogMessage> { dialog ->
+                        (dialog.title as? TextReference.Res)?.id ==
+                            R.string.mcp_connection_request_no_compatible_wallet_title
+                    },
+                )
+            }
+            verify(exactly = 1) { router.pop(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN backend says wallet not linked WHEN connect clicked THEN wallet relinked and approval retried`() =
+            runTest {
+                // Arrange
+                coEvery { mcpRepository.approveDeviceVerification(any(), WALLET_ID) } returnsMany listOf(
+                    McpWalletNotLinkedException().left(),
+                    McpDeviceVerificationResult(isSuccess = true).right(),
+                )
+                coEvery { walletLinkGate.relink(wallet) } returns Result.Linked
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.agentInfo().connectButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value).isInstanceOf(McpPairUM.Success::class.java)
+                coVerify(exactly = 1) { walletLinkGate.relink(wallet) }
+                coVerify(exactly = 2) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN relink dismissed WHEN backend says wallet not linked THEN connect stops and sheet stays`() =
+            runTest {
+                // Arrange
+                coEvery { mcpRepository.approveDeviceVerification(any(), WALLET_ID) } returns
+                    McpWalletNotLinkedException().left()
+                coEvery { walletLinkGate.relink(wallet) } returns Result.Dismissed
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.agentInfo().connectButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.agentInfo().connectButton.isLoading).isFalse()
+                coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(any(), any()) }
+                verify(exactly = 0) { router.pop(any()) }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN no wallet is offered WHEN model created THEN the sheet is closed`() = runTest {
             // Arrange
             every { portfolioFetcher.data } returns flowOf(portfolioData(wallets = emptyList()))
@@ -795,15 +840,18 @@ internal class McpPairModelTest {
         paramsContainer = MutableParamsContainer(McpPairComponent.Params(McpRequest.Pair(userCode = USER_CODE))),
     )
 
-    private fun portfolioData(wallets: List<UserWallet> = listOf(wallet, otherWallet)): PortfolioFetcher.Data = mockk {
-        every { balances } returns wallets.associate { wallet ->
+    private fun portfolioData(wallets: List<UserWallet> = listOf(wallet, otherWallet)) = PortfolioFetcher.Data(
+        appCurrency = mockk(),
+        isBalanceHidden = false,
+        balances = wallets.associate { wallet ->
             wallet.walletId to mockk<PortfolioFetcher.PortfolioBalance> {
                 every { accountsBalance.mainAccount.accountId } returns
                     AccountId.forMainCryptoPortfolio(wallet.walletId)
+                every { accountsBalance.accountStatuses } returns emptyList()
                 every { userWallet } returns wallet
             }
-        }
-    }
+        },
+    )
 
     private fun MockKMatcherScope.needsSyncAlert() = match<DialogMessage> { dialog ->
         (dialog.title as? TextReference.Res)?.id == R.string.mcp_connection_request_wallet_needs_sync_title
