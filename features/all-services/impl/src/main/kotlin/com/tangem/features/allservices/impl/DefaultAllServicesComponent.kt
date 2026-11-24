@@ -19,6 +19,7 @@ import com.tangem.features.allservices.api.AllServicesComponent
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.entries.CryptoAccountEntry
 import com.tangem.features.allservices.impl.entries.JointAccountEntry
+import com.tangem.features.allservices.impl.entries.PaymentCardEntry
 import com.tangem.features.allservices.impl.entries.StakingEntry
 import com.tangem.features.allservices.impl.entries.YieldModeEntry
 import com.tangem.features.allservices.impl.model.AllServicesModel
@@ -50,6 +51,13 @@ internal class DefaultAllServicesComponent @AssistedInject constructor(
             entries = listOf(
                 CryptoAccountEntry(context = child(key = CryptoAccountEntry.KEY)),
                 JointAccountEntry(context = child(key = JointAccountEntry.KEY)),
+            ),
+        ),
+        AllServicesSection(
+            key = "payments",
+            title = resourceReference(R.string.tangempay_unified_onboarding_payments_caption),
+            entries = listOf(
+                PaymentCardEntry(context = child(key = PaymentCardEntry.KEY)),
             ),
         ),
         AllServicesSection(
