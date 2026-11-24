@@ -95,6 +95,30 @@ internal class DefaultAppLogsStoreTest {
     }
 
     @Test
+    fun `GIVEN log file and info logs WHEN app log excluded THEN archive contains only info logs`() = runTest {
+        // Arrange
+        writeLogFile()
+
+        // Act
+        val archive = store.getZipFile(infoLogs = INFO_CONTENT, includeAppLog = false)
+
+        // Assert
+        assertThat(archive?.readEntries()).isEqualTo(mapOf(INFO_LOGS_FILE_NAME to INFO_CONTENT))
+    }
+
+    @Test
+    fun `GIVEN log file and no info logs WHEN app log excluded THEN returns null`() = runTest {
+        // Arrange
+        writeLogFile()
+
+        // Act
+        val archive = store.getZipFile(includeAppLog = false)
+
+        // Assert
+        assertThat(archive).isNull()
+    }
+
+    @Test
     fun `GIVEN log file in legacy location WHEN getZipFile THEN log is moved into logs directory`() = runTest {
         // Arrange
         File(filesDir, LOG_FILE_NAME).writeText(LOG_CONTENT)
