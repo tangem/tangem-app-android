@@ -27,6 +27,7 @@ import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
+import java.time.Clock
 
 sealed interface PredictionWithdrawalFailure {
 
@@ -62,6 +63,7 @@ class SubmitPredictionWithdrawalInteractor(
     private val store: PredictionWithdrawalStore,
     private val codec: PredictionTransferCallCodec,
     private val depositWalletLock: PolymarketDepositWalletLock,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
 
     /**
@@ -185,8 +187,21 @@ class SubmitPredictionWithdrawalInteractor(
 
     private suspend fun Raise<PredictionWithdrawalFailure>.readRecord(
         userWalletId: UserWalletId,
-    ): PredictionWithdrawalRecord? = runSuspendCatching { store.get(userWalletId) }
-        .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+    ): PredictionWithdrawalRecord? {
+        val record = runSuspendCatching { store.get(userWalletId) }
+            .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+        if (record == null || !record.isAbandoned()) return record
+
+        TangemLogger.i("The unacknowledged withdrawal passed its deadline and settlement grace, clearing it")
+        clearRecord(userWalletId)
+        return null
+    }
+
+    private fun PredictionWithdrawalRecord.isAbandoned(): Boolean = transactionId == null &&
+        PolymarketRelayerDeadline.isExpired(
+            deadline = batch.deadline,
+            nowMillis = clock.millis() - SETTLEMENT_GRACE_MILLIS,
+        )
 
     private suspend fun clearRecord(userWalletId: UserWalletId) {
         runSuspendCatching { store.clear(userWalletId) }
@@ -206,4 +221,8 @@ class SubmitPredictionWithdrawalInteractor(
         val toTokenAddress: String,
         val recipientAddress: String,
     )
+
+    private companion object {
+        const val SETTLEMENT_GRACE_MILLIS = 180_000L
+    }
 }
