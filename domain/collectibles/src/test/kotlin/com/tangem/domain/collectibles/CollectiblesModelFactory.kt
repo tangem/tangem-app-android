@@ -3,6 +3,7 @@ package com.tangem.domain.collectibles
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.models.CollectibleImages
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
 import com.tangem.domain.models.wallet.UserWalletId
@@ -36,8 +37,7 @@ internal object CollectiblesModelFactory {
             grade = grade,
             insuredValue = null,
             rarity = null,
-            frontImageUrl = null,
-            backImageUrl = null,
+            images = CollectibleImages(front = "front", back = "back", thumbnail = "thumbnail"),
         ),
         buybackOffer = if (hasBuyback) {
             CollectibleBuybackOffer(amount = BigDecimal("11.05"), expiresAt = buybackExpiresAt)

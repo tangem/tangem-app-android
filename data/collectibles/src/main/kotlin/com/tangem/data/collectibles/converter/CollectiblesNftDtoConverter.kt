@@ -7,7 +7,9 @@ import com.tangem.grow.datasource.collectibles.models.response.model.Collectible
 import com.tangem.utils.converter.Converter
 
 /** A card as the gacha API describes it: a prize pool entry, or any NFT's metadata. */
-internal object CollectiblesNftDtoConverter : Converter<CollectiblesNftDTO, CollectibleNft> {
+internal class CollectiblesNftDtoConverter(
+    private val imagesFactory: CollectibleImagesFactory,
+) : Converter<CollectiblesNftDTO, CollectibleNft> {
 
     override fun convert(value: CollectiblesNftDTO): CollectibleNft = CollectibleNft(
         nftAddress = value.nftAddress,
@@ -21,8 +23,7 @@ internal object CollectiblesNftDtoConverter : Converter<CollectiblesNftDTO, Coll
         grade = value.toGrade(),
         insuredValue = value.insuredValue?.movePointLeft(CENTS_SCALE),
         rarity = value.rarity?.toRarity(),
-        frontImageUrl = value.imageFront,
-        backImageUrl = value.imageBack,
+        images = imagesFactory.create(value.nftAddress),
     )
 
     private fun String.toRarity(): CollectibleRarity? =
