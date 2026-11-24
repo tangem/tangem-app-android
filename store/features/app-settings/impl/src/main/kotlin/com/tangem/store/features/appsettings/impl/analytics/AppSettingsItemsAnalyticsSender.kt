@@ -1,11 +1,10 @@
-package com.tangem.tap.features.details.ui.appsettings.analytics
+package com.tangem.store.features.appsettings.impl.analytics
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.tap.common.analytics.events.Settings
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsItemsFactory
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsScreenState
+import com.tangem.store.features.appsettings.impl.AppSettingsItemsFactory
+import com.tangem.store.features.appsettings.impl.AppSettingsScreenState
 import javax.inject.Inject
 
 @ModelScoped
@@ -25,7 +24,7 @@ internal class AppSettingsItemsAnalyticsSender @Inject constructor(
 
     private fun getEvent(item: AppSettingsScreenState.Item): AnalyticsEvent? {
         return when (item.id) {
-            AppSettingsItemsFactory.ID_ENROLL_BIOMETRICS_CARD -> Settings.AppSettings.EnableBiometrics()
+            AppSettingsItemsFactory.ID_ENROLL_BIOMETRICS_CARD -> AppSettingsAnalyticsEvent.EnableBiometrics()
             else -> null
         }
     }

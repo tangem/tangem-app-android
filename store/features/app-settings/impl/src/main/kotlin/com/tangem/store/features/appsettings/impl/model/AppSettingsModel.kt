@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings.model
+package com.tangem.store.features.appsettings.impl.model
 
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
@@ -8,11 +8,13 @@ import com.tangem.common.doOnFailure
 import com.tangem.common.doOnSuccess
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.settings.SettingsManager
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -27,18 +29,16 @@ import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.sdk.api.TangemSdkManager
-import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.tap.common.analytics.events.Settings
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsDialogsFactory
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsItemsFactory
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsScreenState
-import com.tangem.tap.features.details.ui.appsettings.analytics.AppSettingsItemsAnalyticsSender
+import com.tangem.store.features.appsettings.impl.AppSettingsDialogsFactory
+import com.tangem.store.features.appsettings.impl.AppSettingsItemsFactory
+import com.tangem.store.features.appsettings.impl.AppSettingsScreenState
+import com.tangem.store.features.appsettings.impl.analytics.AppSettingsAnalyticsEvent
+import com.tangem.store.features.appsettings.impl.analytics.AppSettingsItemsAnalyticsSender
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.extensions.addIf
 import com.tangem.utils.logging.TangemLogger
-import com.tangem.wallet.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
@@ -186,7 +186,7 @@ internal class AppSettingsModel @Inject constructor(
     }
 
     private fun enrollBiometrics() {
-        analyticsEventHandler.send(Settings.AppSettings.ButtonEnableBiometricAuthentication())
+        analyticsEventHandler.send(AppSettingsAnalyticsEvent.ButtonEnableBiometricAuthentication())
         settingsManager.openBiometricSettings()
     }
 
@@ -205,7 +205,7 @@ internal class AppSettingsModel @Inject constructor(
     fun onThemeModeSelected(index: Int) {
         val mode = AppThemeMode.available[index]
         analyticsEventHandler.send(
-            event = Settings.AppSettings.ThemeSwitched(
+            event = AppSettingsAnalyticsEvent.ThemeSwitched(
                 theme = mode.toAnalyticsTheme(),
             ),
         )
@@ -341,7 +341,7 @@ internal class AppSettingsModel @Inject constructor(
         tangemSdkManager.clearSavedUserCodes()
             .doOnSuccess {
                 analyticsEventHandler.send(
-                    Settings.AppSettings.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.Off),
+                    AppSettingsAnalyticsEvent.SaveAccessCodeSwitcherChanged(AnalyticsParam.OnOffState.Off),
                 )
                 settingsRepository.setShouldSaveAccessCodes(value = false)
                 cardSdkConfigRepository.setAccessCodeRequestPolicy(isBiometricsRequestPolicy = false)
@@ -353,7 +353,7 @@ internal class AppSettingsModel @Inject constructor(
 
     private fun onFlipToHideBalanceToggled(enable: Boolean) {
         val param = if (enable) AnalyticsParam.OnOffState.On else AnalyticsParam.OnOffState.Off
-        analyticsEventHandler.send(Settings.AppSettings.HideBalanceChanged(param))
+        analyticsEventHandler.send(AppSettingsAnalyticsEvent.HideBalanceChanged(param))
 
         modelScope.launch {
             val settings = balanceHidingRepository.getBalanceHidingSettings().copy(
@@ -405,8 +405,8 @@ internal class AppSettingsModel @Inject constructor(
     )
 }
 
-private fun AppThemeMode.toAnalyticsTheme(): Settings.AppSettings.ThemeSwitched.Theme = when (this) {
-    AppThemeMode.FORCE_DARK -> Settings.AppSettings.ThemeSwitched.Theme.Dark
-    AppThemeMode.FORCE_LIGHT -> Settings.AppSettings.ThemeSwitched.Theme.Light
-    AppThemeMode.FOLLOW_SYSTEM -> Settings.AppSettings.ThemeSwitched.Theme.System
+private fun AppThemeMode.toAnalyticsTheme(): AppSettingsAnalyticsEvent.ThemeSwitched.Theme = when (this) {
+    AppThemeMode.FORCE_DARK -> AppSettingsAnalyticsEvent.ThemeSwitched.Theme.Dark
+    AppThemeMode.FORCE_LIGHT -> AppSettingsAnalyticsEvent.ThemeSwitched.Theme.Light
+    AppThemeMode.FOLLOW_SYSTEM -> AppSettingsAnalyticsEvent.ThemeSwitched.Theme.System
 }

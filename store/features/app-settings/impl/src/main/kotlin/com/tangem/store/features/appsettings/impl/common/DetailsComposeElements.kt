@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.common
+package com.tangem.store.features.appsettings.impl.common
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
@@ -10,10 +10,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.utils.WindowInsetsZero
-import com.tangem.wallet.R
 
 @Composable
 internal fun SettingsScreensScaffold(
@@ -78,7 +78,7 @@ internal fun SettingsScreensScaffold(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EmptyTopBarWithNavigation(
+private fun EmptyTopBarWithNavigation(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundColor: Color = TangemTheme.colors3.bg.primary,
