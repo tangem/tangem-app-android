@@ -5,23 +5,9 @@ import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.utils.converter.Converter
 
 /** Reads a Collector Crypt card from the attributes of its on-chain metadata. */
-internal object CollectibleNftConverter : Converter<NFTAssetDto, CollectibleNft> {
-
-    private const val TRAIT_TYPE = "Type"
-    private const val TRAIT_CARD_NAME = "Card Name"
-    private const val TRAIT_DESCRIPTION = "Description"
-    private const val TRAIT_YEAR = "Year"
-    private const val TRAIT_SET = "Set"
-    private const val TRAIT_SERIAL_NUMBER = "Serial Number"
-    private const val TRAIT_INSURED_VALUE = "Insured Value"
-    private const val TRAIT_GRADING_COMPANY = "Grading Company"
-    private const val TRAIT_GRADE_NUM = "GradeNum"
-    private const val TRAIT_THE_GRADE = "The Grade"
-    private const val TRAIT_GRADING_ID = "Grading ID"
-    private const val TRAIT_GEMRATE_GRADE = "Gemrate Grade"
-
-    private const val TYPE_CARD = "Card"
-    private const val TYPE_SEALED = "Sealed"
+internal class CollectibleNftConverter(
+    private val imagesFactory: CollectibleImagesFactory,
+) : Converter<NFTAssetDto, CollectibleNft> {
 
     override fun convert(value: NFTAssetDto): CollectibleNft {
         val traits = value.traits
@@ -38,8 +24,7 @@ internal object CollectibleNftConverter : Converter<NFTAssetDto, CollectibleNft>
             grade = traits.toGrade(),
             insuredValue = traits[TRAIT_INSURED_VALUE]?.toBigDecimalOrNull(),
             rarity = null,
-            frontImageUrl = value.imageUrl,
-            backImageUrl = null,
+            images = imagesFactory.create(value.nftAddress),
         )
     }
 
@@ -59,5 +44,23 @@ internal object CollectibleNftConverter : Converter<NFTAssetDto, CollectibleNft>
             id = get(TRAIT_GRADING_ID),
             gemrate = get(TRAIT_GEMRATE_GRADE),
         )
+    }
+
+    private companion object {
+        const val TRAIT_TYPE = "Type"
+        const val TRAIT_CARD_NAME = "Card Name"
+        const val TRAIT_DESCRIPTION = "Description"
+        const val TRAIT_YEAR = "Year"
+        const val TRAIT_SET = "Set"
+        const val TRAIT_SERIAL_NUMBER = "Serial Number"
+        const val TRAIT_INSURED_VALUE = "Insured Value"
+        const val TRAIT_GRADING_COMPANY = "Grading Company"
+        const val TRAIT_GRADE_NUM = "GradeNum"
+        const val TRAIT_THE_GRADE = "The Grade"
+        const val TRAIT_GRADING_ID = "Grading ID"
+        const val TRAIT_GEMRATE_GRADE = "Gemrate Grade"
+
+        const val TYPE_CARD = "Card"
+        const val TYPE_SEALED = "Sealed"
     }
 }

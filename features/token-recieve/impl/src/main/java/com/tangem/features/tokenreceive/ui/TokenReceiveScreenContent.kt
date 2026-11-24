@@ -1,10 +1,13 @@
 package com.tangem.features.tokenreceive.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -119,12 +122,19 @@ private fun HowToReceiveRow(state: HowToReceiveUM) {
                 )
             },
             endSlot = {
-                TangemButton(
-                    variant = TangemButton.Variant.Secondary,
-                    size = TangemButton.Size.X9,
-                    iconStart = TangemIconUM.Icon(Icons.ic_info_20),
-                    onClick = state.onClick,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(color = TangemTheme.colors3.bg.transparent.primary, shape = CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TangemIcon(
+                        TangemIconUM.Icon(
+                            imageVector = Icons.ic_info_20,
+                            tintReference = { TangemTheme.colors3.icon.primary },
+                        ),
+                    )
+                }
             },
         )
     }
