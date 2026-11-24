@@ -17,7 +17,6 @@ dependencies {
     // region Other libraries
     api(deps.arrow.core)
     api(deps.jodatime)
-    implementation(deps.kotlin.datetime)
     // endregion
 
     // region Core modules

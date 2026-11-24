@@ -34,13 +34,14 @@ internal class ReceiveHelperInstructionModelTest {
     private val clipboardManager: ClipboardManager = mockk(relaxUnitFun = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val callback: ReceiveHelperInstructionComponent.ModelCallback = mockk(relaxUnitFun = true)
 
     private val xrp = createCoin(Blockchain.XRP, extrasType = Network.TransactionExtrasType.DESTINATION_TAG)
     private val userWalletId = UserWalletId(stringValue = "011")
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getReceiveHelperReserveUseCase, clipboardManager, messageSender, analyticsEventHandler)
+        clearMocks(getReceiveHelperReserveUseCase, clipboardManager, messageSender, analyticsEventHandler, callback)
     }
 
     @Test
@@ -97,6 +98,30 @@ internal class ReceiveHelperInstructionModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN opened instruction WHEN need help clicked THEN need help event sent and parent notified`() = runTest {
+        // Arrange
+        coEvery { getReceiveHelperReserveUseCase(userWalletId, xrp) } returns null
+        val model = createModel(exchange = ReceiveHelperExchange.Kraken)
+        advanceUntilIdle()
+
+        // Act
+        requireNotNull(model.state.value).onNeedHelpClick()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                TokenReceiveNewAnalyticsEvent.ButtonNeedHelp(
+                    token = "XRP",
+                    blockchainName = "XRP Ledger",
+                    exchange = "Kraken",
+                ),
+            )
+        }
+        verify(exactly = 1) { callback.onNeedHelpClick() }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel(exchange: ReceiveHelperExchange) = ReceiveHelperInstructionModel(
         paramsContainer = MutableParamsContainer(
             ReceiveHelperInstructionComponent.Params(
@@ -110,6 +135,7 @@ internal class ReceiveHelperInstructionModelTest {
                 tokenName = "XRP",
                 address = ADDRESS,
                 exchange = exchange,
+                callback = callback,
             ),
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),

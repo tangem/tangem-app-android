@@ -16,8 +16,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonSize
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
@@ -68,11 +67,12 @@ internal fun SwapSourceFilteredOutEmpty(onSeeAllClick: () -> Unit, modifier: Mod
                 textAlign = TextAlign.Center,
             )
         }
-        SecondaryTangemButton(
-            onClick = onSeeAllClick,
-            text = resourceReference(R.string.common_see_all),
-            size = TangemButtonSize.X9,
+        TangemButton(
             modifier = Modifier.testTag(SwapSelectTokenScreenTestTags.FILTERED_OUT_SEE_ALL_BUTTON),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X9,
+            text = resourceReference(R.string.common_see_all),
+            onClick = onSeeAllClick,
         )
     }
 }
