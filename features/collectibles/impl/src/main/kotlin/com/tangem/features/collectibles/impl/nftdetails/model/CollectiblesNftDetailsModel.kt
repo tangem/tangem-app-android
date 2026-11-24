@@ -212,10 +212,11 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         val backLoad = imagePreloader.preload(nft.images.back)
 
         modelScope.launch {
-            val front = withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
+            withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
                 backLoad.job.await()
                 frontLoad.job.await()
             }
+            val front = frontLoad.job.takeIf { it.isCompleted }?.await()
             cardAspect.value = (front as? SuccessResult)?.drawable
                 ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
