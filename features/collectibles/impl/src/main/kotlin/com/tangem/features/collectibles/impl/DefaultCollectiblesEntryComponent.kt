@@ -110,9 +110,12 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
                     reopenTxId = route.reopenTxId,
                 ),
             )
-            CollectiblesRoute.PackOpenFailed -> CollectiblesPackOpenFailedComponent(
+            is CollectiblesRoute.PackOpenFailed -> CollectiblesPackOpenFailedComponent(
                 context = childContext,
-                params = CollectiblesPackOpenFailedComponent.Params(userWalletId = params.userWalletId),
+                params = CollectiblesPackOpenFailedComponent.Params(
+                    userWalletId = params.userWalletId,
+                    txId = route.txId,
+                ),
             )
             CollectiblesRoute.Inventory -> inventoryComponentFactory.create(
                 context = childContext,
