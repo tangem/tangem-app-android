@@ -17,11 +17,14 @@ class EnsureWalletLinkedUseCase @Inject constructor(
 ) {
 
     /** Returns `false` when the user closed the sheet or linking failed, so the action must not go on. */
-    suspend operator fun invoke(userWallet: UserWallet): Boolean {
+    suspend operator fun invoke(userWallet: UserWallet): Boolean =
+        requestIfNeeded(userWallet) == WalletLinkRequester.Result.Linked
+
+    suspend fun requestIfNeeded(userWallet: UserWallet): WalletLinkRequester.Result {
         // An unknown status lets the action go: asking every time would nag a wallet that is most likely linked
         val isLinked = walletDeviceLinkRepository.isLinked(userWallet).firstOrNull()
-        if (isLinked != false) return true
+        if (isLinked != false) return WalletLinkRequester.Result.Linked
 
-        return walletLinkRequester.requestLink(userWallet) == WalletLinkRequester.Result.Linked
+        return walletLinkRequester.requestLink(userWallet)
     }
 }

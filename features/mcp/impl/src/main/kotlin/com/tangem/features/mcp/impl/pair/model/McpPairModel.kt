@@ -23,6 +23,7 @@ import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -198,12 +199,20 @@ internal class McpPairModel @Inject constructor(
         connectState.update { it.copy(isConnecting = true) }
         verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
         modelScope.launch {
-            if (walletLinkGate.ensureLinked(wallet)) {
+            if (linkWallet(wallet)) {
                 continueConnect(wallet.walletId)
             } else {
                 finishConnect()
             }
         }
+    }
+
+    private suspend fun linkWallet(wallet: UserWallet): Boolean {
+        val result = walletLinkGate.ensureLinked(wallet)
+        if (result == Result.Unavailable) {
+            messageSender.send(retryLaterDialog())
+        }
+        return result == Result.Linked
     }
 
     private fun continueConnect(walletId: UserWalletId) {
@@ -271,12 +280,7 @@ internal class McpPairModel @Inject constructor(
     private fun onPairFailed(errorCode: String) {
         analytics.send(McpAuthorizationAnalyticsEvent.AuthorizationFailed(errorCode))
         finishConnect()
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(R.string.common_something_went_wrong),
-                message = resourceReference(R.string.common_try_again_later),
-            ),
-        )
+        messageSender.send(retryLaterDialog())
         router.pop()
     }
 
@@ -339,7 +343,7 @@ internal class McpPairModel @Inject constructor(
                 val wallet = portfolioFetcher.data.first().balances[accountId.userWalletId]?.userWallet
                     ?: return@onEach
                 connectState.update { it.copy(isConnecting = true) }
-                walletLinkGate.ensureLinked(wallet)
+                linkWallet(wallet)
                 connectState.update { it.copy(isConnecting = false) }
             }
             .launchIn(modelScope)
@@ -364,7 +368,9 @@ internal class McpPairModel @Inject constructor(
                 isAccountMode = false,
                 isMultiChoice = portfolios.balances.size > 1,
                 onClick = {
-                    if (!connectState.value.isConnecting) stackNavigation.pushNew(McpPairRoutes.PortfolioSelector)
+                    if (!walletLinkGate.isEnabled || !connectState.value.isConnecting) {
+                        stackNavigation.pushNew(McpPairRoutes.PortfolioSelector)
+                    }
                 },
             ),
             notificationsWarning = if (connect.isPushDenied) notificationsWarning else null,
@@ -402,3 +408,8 @@ internal class McpPairModel @Inject constructor(
         val isConnected: Boolean = false,
     )
 }
+
+private fun retryLaterDialog() = DialogMessage(
+    title = resourceReference(R.string.common_something_went_wrong),
+    message = resourceReference(R.string.common_try_again_later),
+)
