@@ -24,6 +24,7 @@ import com.tangem.domain.collectibles.usecase.ObserveCollectiblesInventoryUseCas
 import com.tangem.domain.collectibles.usecase.RefreshCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.SearchCollectiblesInventoryUseCase
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
@@ -601,8 +602,7 @@ internal class CollectiblesInventoryModelTest {
                 grade = null,
                 insuredValue = null,
                 rarity = null,
-                frontImageUrl = null,
-                backImageUrl = null,
+                images = createImages(),
             ),
             buybackOffer = if (hasBuyback || buybackExpiresAt != null) {
                 CollectibleBuybackOffer(amount = BigDecimal.TEN, expiresAt = buybackExpiresAt)
