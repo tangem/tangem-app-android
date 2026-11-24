@@ -30,6 +30,7 @@ import com.tangem.core.ui.ds2.filter.TangemFilterGroup
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.loader.TangemLoader
+import com.tangem.core.ui.ds2.walleticon.TangemWalletIcon
 import com.tangem.core.ui.ds2.scorescale.TangemScoreScale
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
@@ -68,6 +69,7 @@ import com.tangem.feature.tester.presentation.storybook.page.ds.filter.tangemFil
 import com.tangem.feature.tester.presentation.storybook.page.ds.footer.tangemFooterStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.glowring.tangemGlowRingStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.loader.tangemLoaderStoryFactory
+import com.tangem.feature.tester.presentation.storybook.page.ds.walleticon.tangemWalletIconStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.pagination.tangemPaginationStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.messagebanner.tangemMessageBannerStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.toast.tangemToastStoryFactory
@@ -96,6 +98,7 @@ private data class DsStoryItem(val title: String, val version: DsVersion?, val f
 
 private fun buildDsStories() = listOf(
     DsStoryItem("⏳ TangemLoader", TangemLoader.version, tangemLoaderStoryFactory),
+    DsStoryItem("💳 TangemWalletIcon", TangemWalletIcon.version, tangemWalletIconStoryFactory),
     DsStoryItem("🔘 TangemButton", TangemButton.version, tangemButtonStoryFactory),
     DsStoryItem("🔘 TangemButtonGroup", TangemButtonGroup.version, tangemButtonGroupStoryFactory),
     DsStoryItem("🔘 TangemButtonStack", TangemButtonStack.version, tangemButtonStackStoryFactory),
