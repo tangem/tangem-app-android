@@ -18,7 +18,6 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
 import com.tangem.domain.tangempay.TangemPayCurrencyFactory
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.model.PredictionCollateral
 import com.tangem.domain.quotes.multi.MultiQuoteStatusFetcher
@@ -29,7 +28,7 @@ import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.tokens.wallet.implementor.MultiWalletBalanceFetcher
 import com.tangem.domain.tokens.wallet.implementor.SingleWalletBalanceFetcher
 import com.tangem.domain.tokens.wallet.implementor.SingleWalletWithTokenBalanceFetcher
-import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -50,7 +49,7 @@ import kotlinx.coroutines.launch
  * @property singleWalletWithTokenBalanceFetcher balance fetcher of single-currency wallet with token
  * @property singleWalletBalanceFetcher          balance fetcher of single-currency wallet
  * @property balanceFetchingOperations           shared operations for fetching balance data
- * @property paymentAccountStatusFetcher         payment account status fetcher
+ * @property fetchTangemPayAccountStatusesUseCase use case that fetches TangemPay and Money account statuses
  * @property dispatchers                         dispatchers
  *
 [REDACTED_AUTHOR]
@@ -63,8 +62,7 @@ class WalletBalanceFetcher internal constructor(
     private val singleWalletWithTokenBalanceFetcher: BaseWalletBalanceFetcher,
     private val singleWalletBalanceFetcher: BaseWalletBalanceFetcher,
     private val balanceFetchingOperations: BalanceFetchingOperations,
-    private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-    private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+    private val fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
     private val collectiblesAccountStatusFetcher: CollectiblesAccountStatusFetcher,
     private val collectiblesFeatureToggles: CollectiblesFeatureToggles,
@@ -81,8 +79,7 @@ class WalletBalanceFetcher internal constructor(
         multiNetworkStatusFetcher: MultiNetworkStatusFetcher,
         multiQuoteStatusFetcher: MultiQuoteStatusFetcher,
         balanceContributionFetchers: Set<BalanceContributionFetcher>,
-        paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-        moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher: CollectiblesAccountStatusFetcher,
         collectiblesFeatureToggles: CollectiblesFeatureToggles,
@@ -98,8 +95,7 @@ class WalletBalanceFetcher internal constructor(
             multiQuoteStatusFetcher = multiQuoteStatusFetcher,
             contributionFetchers = balanceContributionFetchers,
         ),
-        paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-        moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         collectiblesFeatureToggles = collectiblesFeatureToggles,
@@ -116,8 +112,7 @@ class WalletBalanceFetcher internal constructor(
         multiNetworkStatusFetcher: MultiNetworkStatusFetcher,
         multiQuoteStatusFetcher: MultiQuoteStatusFetcher,
         balanceContributionFetchers: Set<BalanceContributionFetcher>,
-        paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-        moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher: CollectiblesAccountStatusFetcher,
         collectiblesFeatureToggles: CollectiblesFeatureToggles,
@@ -140,8 +135,7 @@ class WalletBalanceFetcher internal constructor(
             multiQuoteStatusFetcher = multiQuoteStatusFetcher,
             contributionFetchers = balanceContributionFetchers,
         ),
-        paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-        moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         collectiblesFeatureToggles = collectiblesFeatureToggles,
@@ -206,15 +200,11 @@ class WalletBalanceFetcher internal constructor(
         sources: Set<WalletFetchingSource>,
         userWalletId: UserWalletId,
     ) {
-        if (sources.any { it is WalletFetchingSource.TangemPay }) {
+        if (sources.any { it is WalletFetchingSource.TangemPay || it is WalletFetchingSource.Money }) {
             launch {
                 balanceFetchingOperations.fetchQuotes(rawCurrencyIds = setOf(TangemPayCurrencyFactory.TOKEN_ID))
-                paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
+                fetchTangemPayAccountStatusesUseCase(userWalletId)
             }
-        }
-
-        if (sources.any { it is WalletFetchingSource.Money }) {
-            launch { moneyAccountStatusFetcher.invoke(MoneyAccountStatusFetcher.Params(userWalletId)) }
         }
 
         if (sources.any { it is WalletFetchingSource.Prediction }) {
