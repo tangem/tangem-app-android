@@ -3,10 +3,12 @@ package com.tangem.data.collectibles
 import com.tangem.data.collectibles.converter.CollectibleBuybackOfferConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackStatusConverter
 import com.tangem.data.collectibles.converter.CollectibleBuybackTxConverter
+import com.tangem.data.collectibles.converter.CollectibleImagesFactory
 import com.tangem.data.collectibles.converter.CollectiblesNftDtoConverter
 import com.tangem.data.collectibles.converter.MachineCategoriesConverter
 import com.tangem.data.collectibles.converter.MachineConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStateConverter
+import com.tangem.data.collectibles.converter.OpenedPackConverter
 import com.tangem.data.collectibles.converter.CollectibleTxStatusConverter
 import com.tangem.data.collectibles.converter.TurboModeConverter
 import com.tangem.data.collectibles.error.CollectiblesErrorResolver
@@ -37,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 internal class DefaultCollectiblesRepository @Inject constructor(
     private val collectiblesApi: CollectiblesApi,
     private val machineStore: CollectiblesMachineStore,
@@ -44,7 +47,11 @@ internal class DefaultCollectiblesRepository @Inject constructor(
     private val regionStore: CollectiblesRegionStore,
     private val errorResolver: CollectiblesErrorResolver,
     private val dispatchers: CoroutineDispatcherProvider,
+    imagesFactory: CollectibleImagesFactory,
 ) : CollectiblesRepository {
+
+    private val nftConverter = CollectiblesNftDtoConverter(imagesFactory)
+    private val txStateConverter = CollectibleTxStateConverter(OpenedPackConverter(imagesFactory))
 
     private val regionMutex = Mutex()
 
@@ -69,7 +76,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
                 nftAddress = nftAddress,
             ).getOrThrow()
 
-            CollectiblesNftDtoConverter.convert(response)
+            nftConverter.convert(response)
         }
 
     override fun getMachinesBatchFlow(
@@ -157,7 +164,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             includeAutoBuyback = includeAutoBuyback,
         ).getOrThrow()
 
-        CollectibleTxStateConverter.convert(response)
+        txStateConverter.convert(response)
     }
 
     override suspend fun openPack(
@@ -174,7 +181,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             ),
         )
 
-        CollectibleTxStateConverter.convert(response)
+        txStateConverter.convert(response)
     }
 
     override suspend fun getBuybackOffer(userWalletId: UserWalletId, nftAddress: String): CollectibleBuybackOffer? =
@@ -274,7 +281,7 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             limit = limit,
         ).getOrThrow()
 
-        val nfts = response.nfts.map(CollectiblesNftDtoConverter::convert)
+        val nfts = response.nfts.map(nftConverter::convert)
         machineNftStore.store(externalId = config.externalId, nfts = nfts, isFirstPage = cursor == null)
 
         return CollectibleGachaMachineNftsPage(

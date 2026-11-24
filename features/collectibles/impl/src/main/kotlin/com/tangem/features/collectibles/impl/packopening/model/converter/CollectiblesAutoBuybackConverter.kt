@@ -14,7 +14,7 @@ internal object CollectiblesAutoBuybackConverter :
     override fun convert(value: Input) = CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
         amount = StringsSigns.PLUS + value.amount.formatUsdc(),
         price = value.price.formatUsdc(minDecimals = 0),
-        cardImageUrl = value.pack?.imageFrontUrl,
+        cardImageUrl = value.pack?.images?.thumbnail,
         cardTitle = value.pack?.toTitle(),
     )
 

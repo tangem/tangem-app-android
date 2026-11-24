@@ -76,7 +76,7 @@ internal class CollectiblesInventoryContentConverter(
 
         return ItemUM.Card(
             id = nft.nftAddress,
-            imageUrl = nft.frontImageUrl.orEmpty(),
+            imageUrl = nft.images.thumbnail,
             title = stringReference(
                 CollectibleCardNameFormatter.title(
                     year = nft.year,

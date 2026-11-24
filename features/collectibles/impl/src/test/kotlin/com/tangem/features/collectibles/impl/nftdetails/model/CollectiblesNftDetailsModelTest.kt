@@ -1,6 +1,9 @@
 package com.tangem.features.collectibles.impl.nftdetails.model
 
 import arrow.core.left
+import coil.request.Disposable
+import coil.request.ErrorResult
+import coil.request.ImageResult
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
@@ -43,6 +46,7 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collect
@@ -102,6 +106,13 @@ internal class CollectiblesNftDetailsModelTest {
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
+        stubFailedImageLoads()
+    }
+
+    private fun stubFailedImageLoads() {
+        val load = mockk<Disposable>()
+        every { load.job } returns CompletableDeferred<ImageResult>(mockk<ErrorResult>())
+        every { imagePreloader.preload(any()) } returns load
     }
 
     @AfterEach
