@@ -44,6 +44,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -83,6 +84,7 @@ internal class CollectiblesMainModelTest {
     private val getPendingPacksUseCase: GetCollectiblePendingPacksUseCase = mockk()
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
+    private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
     private val supportChatRoute: AppRoute.Usedesk = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
@@ -111,6 +113,7 @@ internal class CollectiblesMainModelTest {
             dismissPendingPackUseCase,
             getRegionStatusUseCase,
             supportChatRouteFactory,
+            storiesPreloader,
         )
         coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
@@ -262,6 +265,16 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             assertThat(model.uiState.value.menu.isShown).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN main screen WHEN model created THEN the story clips are preloaded`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            verify(exactly = 1) { storiesPreloader.preload() }
             model.onDestroy()
         }
 
@@ -905,6 +918,7 @@ internal class CollectiblesMainModelTest {
             dismissCollectiblePendingPackUseCase = dismissPendingPackUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
             supportChatRouteFactory = supportChatRouteFactory,
+            storiesPreloader = storiesPreloader,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }
