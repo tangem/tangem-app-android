@@ -2,6 +2,9 @@ package com.tangem.features.mcp.impl.pair.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
+import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.test.core.ProvideTestModels
@@ -20,13 +23,16 @@ internal class McpWalletLinkGateTest {
 
     private val mcpFeatureToggles: McpFeatureToggles = mockk()
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
+    private val walletsRepository: WalletsRepository = mockk()
+    private val walletId = UserWalletId("aabbcc")
     private val wallet: UserWallet = mockk()
 
-    private val gate = McpWalletLinkGate(mcpFeatureToggles, ensureWalletLinkedUseCase)
+    private val gate = McpWalletLinkGate(mcpFeatureToggles, walletsRepository, ensureWalletLinkedUseCase)
 
     @BeforeEach
     fun setup() {
-        clearMocks(mcpFeatureToggles, ensureWalletLinkedUseCase)
+        clearMocks(mcpFeatureToggles, walletsRepository, ensureWalletLinkedUseCase)
+        every { wallet.walletId } returns walletId
     }
 
     @ParameterizedTest
@@ -36,21 +42,24 @@ internal class McpWalletLinkGateTest {
     ) = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns model.isEnabled
-        coEvery { ensureWalletLinkedUseCase(wallet) } returns model.isLinked
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns model.result
+        coEvery { walletsRepository.isWalletRegistered(walletId) } returns model.registered
 
         // Act
         val actual = gate.ensureLinked(wallet)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
-        coVerify(exactly = if (model.isEnabled) 1 else 0) { ensureWalletLinkedUseCase(wallet) }
+        coVerify(exactly = if (model.isEnabled) 1 else 0) { ensureWalletLinkedUseCase.requestIfNeeded(wallet) }
     }
 
     private fun provideTestModels() = listOf(
-        GateModel(isEnabled = false, isLinked = false, expected = true),
-        GateModel(isEnabled = true, isLinked = true, expected = true),
-        GateModel(isEnabled = true, isLinked = false, expected = false),
+        GateModel(false, Result.Dismissed, false, Result.Linked),
+        GateModel(true, Result.Linked, true, Result.Linked),
+        GateModel(true, Result.Linked, false, Result.Unavailable),
+        GateModel(true, Result.Dismissed, false, Result.Dismissed),
+        GateModel(true, Result.Unavailable, false, Result.Unavailable),
     )
 
-    data class GateModel(val isEnabled: Boolean, val isLinked: Boolean, val expected: Boolean)
+    data class GateModel(val isEnabled: Boolean, val result: Result, val registered: Boolean, val expected: Result)
 }
