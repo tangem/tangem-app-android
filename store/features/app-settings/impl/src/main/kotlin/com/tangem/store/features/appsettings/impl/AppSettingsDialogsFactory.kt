@@ -1,10 +1,10 @@
-package com.tangem.tap.features.details.ui.appsettings
+package com.tangem.store.features.appsettings.impl
 
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
-import com.tangem.wallet.R
 
 internal class AppSettingsDialogsFactory {
 
