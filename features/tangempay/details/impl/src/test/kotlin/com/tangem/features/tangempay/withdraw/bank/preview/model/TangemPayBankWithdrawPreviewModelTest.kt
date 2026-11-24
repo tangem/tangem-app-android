@@ -683,7 +683,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @Test
-        fun `GIVEN money account WHEN send completes THEN send confirmed carries the draft amount and rail`() {
+        fun `GIVEN money account WHEN send completes THEN send confirmed carries the amount band and rail`() {
             // Arrange
             completionReports(CompletionState.Sending, CompletionState.Completed)
             val model = createModel(sourceAccount = MONEY_ACCOUNT)
@@ -695,7 +695,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             verify(exactly = 1) {
                 analytics.send(
                     MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
+                        amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
                         method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_ACH,
                     ),
                 )
@@ -704,8 +704,9 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @Test
-        fun `GIVEN money account WHEN preview opened and Pay tapped THEN both events carry the rail`() {
+        fun `GIVEN money account WHEN preview opened and Pay sends THEN both events carry the rail`() {
             // Arrange
+            completionReports(CompletionState.Sending, CompletionState.Completed)
             val model = createModel(sourceAccount = MONEY_ACCOUNT)
 
             // Act
@@ -727,7 +728,16 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                     listOf(CompletionState.Sending, CompletionState.Completed),
                 ),
                 actions = listOf(SendAction.PAY, SendAction.PAY),
-                expectedEvents = listOf(TRANSFER_CONFIRMED, TRANSFER_CONFIRMED, SEND_CONFIRMED),
+                expectedEvents = listOf(TRANSFER_CONFIRMED, SEND_CONFIRMED),
+            ),
+            MoneyAccountSendModel(
+                name = "expired quote refreshed on Pay, then sent",
+                attempts = listOf(
+                    listOf(CompletionState.Idle),
+                    listOf(CompletionState.Sending, CompletionState.Completed),
+                ),
+                actions = listOf(SendAction.PAY, SendAction.PAY),
+                expectedEvents = listOf(TRANSFER_CONFIRMED, SEND_CONFIRMED),
             ),
             MoneyAccountSendModel(
                 name = "requoted twice, never sent",
@@ -736,7 +746,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                     listOf(CompletionState.Sending, CompletionState.Idle),
                 ),
                 actions = listOf(SendAction.PAY, SendAction.PAY),
-                expectedEvents = listOf(TRANSFER_CONFIRMED, TRANSFER_CONFIRMED),
+                expectedEvents = emptyList(),
             ),
             MoneyAccountSendModel(
                 name = "failed, then retried and sent",
@@ -1096,7 +1106,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 expectedEvents = listOf(
                     MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SPEI),
                     MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
+                        amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
                         method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
                     ),
                 ),
@@ -1106,7 +1116,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 expectedEvents = listOf(
                     MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SPEI),
                     MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
+                        amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
                         method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
                     ),
                     MoneyAccountAnalyticsEvents.SendFailed(
@@ -1132,7 +1142,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(model).onSendClick()
 
             // Assert
-            assertThat(sentEvents.map { it.event }).containsNoneOf(SEND_CONFIRMED, SEND_FAILED)
+            assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
             assertThat(sentEvents).contains(
                 MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
                     rail = BankRail.SPEI,
