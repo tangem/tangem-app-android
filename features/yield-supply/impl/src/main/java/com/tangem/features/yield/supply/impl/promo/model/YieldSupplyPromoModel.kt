@@ -48,6 +48,7 @@ internal class YieldSupplyPromoModel @Inject constructor(
             YieldSupplyAnalytics.EarningScreenInfoOpened(
                 token = params.currency.symbol,
                 blockchain = params.currency.network.name,
+                source = params.source,
             ),
         )
         modelScope.launch(dispatchers.io) { boostStoryPreloader.preload() }
