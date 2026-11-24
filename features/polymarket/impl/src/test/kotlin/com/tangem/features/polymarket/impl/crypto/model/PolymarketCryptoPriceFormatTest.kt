@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.crypto.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
@@ -60,6 +61,15 @@ internal class PolymarketCryptoPriceFormatTest {
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
+        }
+
+        @Test
+        fun `GIVEN no price WHEN format THEN dash`() {
+            // Act
+            val actual = PolymarketCryptoPriceFormat.format(price = null, fractionDigits = 2, locale = Locale.US)
+
+            // Assert
+            assertThat(actual).isEqualTo("—")
         }
 
         private fun provideTestModels() = listOf(

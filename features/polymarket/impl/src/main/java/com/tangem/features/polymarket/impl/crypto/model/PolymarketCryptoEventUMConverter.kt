@@ -27,7 +27,6 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoFoote
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoOutcomeUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoPriceUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoResultUM
-import com.tangem.utils.StringsSigns.DASH_SIGN
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -120,8 +119,9 @@ internal class PolymarketCryptoEventUMConverter(
         state.phase == PolymarketCryptoWindowPhase.ENDED -> PolymarketCryptoPriceUM.Value(
             formatPrice(state.windows.window.finalPrice, digits),
         )
-        shownPrice != null -> PolymarketCryptoPriceUM.Value(formatPrice(shownPrice, digits))
-        state.isPriceUnavailable -> PolymarketCryptoPriceUM.Value(stringReference(DASH_SIGN))
+        shownPrice != null || state.isPriceUnavailable -> PolymarketCryptoPriceUM.Value(
+            formatPrice(shownPrice, digits),
+        )
         else -> PolymarketCryptoPriceUM.Loading
     }
 
@@ -137,9 +137,8 @@ internal class PolymarketCryptoEventUMConverter(
         return PolymarketCryptoPriceFormat.fractionDigits(reference ?: priceReference)
     }
 
-    private fun formatPrice(price: BigDecimal?, digits: Int): TextReference {
-        return stringReference(price?.let { PolymarketCryptoPriceFormat.format(it, digits) } ?: DASH_SIGN)
-    }
+    private fun formatPrice(price: BigDecimal?, digits: Int): TextReference =
+        stringReference(PolymarketCryptoPriceFormat.format(price, digits))
 
     private fun convertCountdown(
         window: PolymarketCryptoWindow,
