@@ -30,93 +30,37 @@ internal class GetMcpIntentHistoryUseCaseTest {
     }
 
     @Test
-    fun `GIVEN page with other sessions WHEN invoke THEN only the session intents are returned`() = runTest {
+    fun `GIVEN history page WHEN invoke THEN the session page is requested once and returned as is`() = runTest {
         // Arrange
-        coEvery { repository.getIntentHistory(WALLET_ID, 1, PAGE_SIZE) } returns Either.Right(
-            McpIntentHistoryPage(
-                items = listOf(item("mine", SESSION_ID), item("other", "other-session")),
-                nextPage = null,
-            ),
-        )
+        val expected = McpIntentHistoryPage(items = listOf(item("first"), item("second")), nextPage = 3)
+        coEvery { repository.getIntentHistory(WALLET_ID, SESSION_ID, 2, PAGE_SIZE) } returns Either.Right(expected)
+
+        // Act
+        val actual = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 2)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Right(expected))
+        coVerify(exactly = 1) { repository.getIntentHistory(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN last page WHEN invoke THEN there is no next page`() = runTest {
+        // Arrange
+        val expected = McpIntentHistoryPage(items = listOf(item("mine")), nextPage = null)
+        coEvery { repository.getIntentHistory(WALLET_ID, SESSION_ID, 1, PAGE_SIZE) } returns Either.Right(expected)
 
         // Act
         val actual = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 1)
 
         // Assert
-        assertThat(actual).isEqualTo(
-            Either.Right(McpIntentHistoryPage(items = listOf(item("mine", SESSION_ID)), nextPage = null)),
-        )
-    }
-
-    @Test
-    fun `GIVEN only other sessions WHEN invoke THEN empty page retains continuation after one read`() = runTest {
-        // Arrange
-        coEvery { repository.getIntentHistory(WALLET_ID, 1, PAGE_SIZE) } returns Either.Right(
-            McpIntentHistoryPage(
-                items = List(PAGE_SIZE) { item("other-$it", "other-session") },
-                nextPage = 2,
-            ),
-        )
-
-        // Act
-        val actual = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 1)
-
-        // Assert
-        assertThat(actual).isEqualTo(
-            Either.Right(McpIntentHistoryPage(items = emptyList(), nextPage = 2)),
-        )
-        coVerify(exactly = 1) { repository.getIntentHistory(any(), any(), any()) }
-    }
-
-    @Test
-    fun `GIVEN consecutive matching pages WHEN invoked THEN pages do not overfill or skip intents`() = runTest {
-        // Arrange
-        val firstItems = List(PAGE_SIZE - 1) { item("mine-$it", SESSION_ID) }
-        val nextItems = List(PAGE_SIZE) { item("next-$it", SESSION_ID) }
-        coEvery { repository.getIntentHistory(WALLET_ID, 1, PAGE_SIZE) } returns Either.Right(
-            McpIntentHistoryPage(
-                items = firstItems + item("other", "other-session"),
-                nextPage = 2,
-            ),
-        )
-        coEvery { repository.getIntentHistory(WALLET_ID, 2, PAGE_SIZE) } returns Either.Right(
-            McpIntentHistoryPage(items = nextItems, nextPage = 3),
-        )
-
-        // Act
-        val first = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 1)
-        val next = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = first.getOrNull()!!.nextPage!!)
-
-        // Assert
-        assertThat(listOf(first, next)).containsExactly(
-            Either.Right(McpIntentHistoryPage(items = firstItems, nextPage = 2)),
-            Either.Right(McpIntentHistoryPage(items = nextItems, nextPage = 3)),
-        ).inOrder()
-        coVerify(exactly = 1) { repository.getIntentHistory(WALLET_ID, 1, PAGE_SIZE) }
-        coVerify(exactly = 1) { repository.getIntentHistory(WALLET_ID, 2, PAGE_SIZE) }
-    }
-
-    @Test
-    fun `GIVEN history ends before the page is filled WHEN invoke THEN reading stops without a next page`() = runTest {
-        // Arrange
-        coEvery { repository.getIntentHistory(WALLET_ID, 1, PAGE_SIZE) } returns Either.Right(
-            McpIntentHistoryPage(items = listOf(item("mine", SESSION_ID)), nextPage = null),
-        )
-
-        // Act
-        val actual = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 1)
-
-        // Assert
-        assertThat(actual).isEqualTo(
-            Either.Right(McpIntentHistoryPage(items = listOf(item("mine", SESSION_ID)), nextPage = null)),
-        )
+        assertThat(actual).isEqualTo(Either.Right(expected))
     }
 
     @Test
     fun `GIVEN backend page fails WHEN invoke THEN the failure is returned`() = runTest {
         // Arrange
         val error = IOException()
-        coEvery { repository.getIntentHistory(WALLET_ID, 2, PAGE_SIZE) } returns Either.Left(error)
+        coEvery { repository.getIntentHistory(WALLET_ID, SESSION_ID, 2, PAGE_SIZE) } returns Either.Left(error)
 
         // Act
         val actual = useCase(walletId = WALLET_ID, sessionId = SESSION_ID, page = 2)
@@ -125,11 +69,11 @@ internal class GetMcpIntentHistoryUseCaseTest {
         assertThat(actual).isEqualTo(Either.Left(error))
     }
 
-    private fun item(id: String, sessionId: String) = McpIntentHistoryItem(
+    private fun item(id: String) = McpIntentHistoryItem(
         intentId = id,
         source = McpRequest.Intent.Source.Transaction(McpRequest.Intent.Source.Transaction.Type.SEND),
         status = McpIntentStatus.Created,
-        sessionId = sessionId,
+        sessionId = SESSION_ID,
         createdAtMillis = 0L,
     )
 

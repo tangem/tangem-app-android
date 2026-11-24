@@ -59,7 +59,7 @@ internal class SendTransactionUseCaseTest {
         singleNetworkStatusFetcher = singleNetworkStatusFetcher,
         balanceContributionsRefresher = balanceContributionsRefresher,
         parallelUpdatingScope = TestAppCoroutineScope(),
-        getHotWalletSigner = { signer },
+        signerProvider = mockk { every { this@mockk(any()) } returns signer },
         pushNotificationsRepository = pushNotificationsRepository,
     )
 

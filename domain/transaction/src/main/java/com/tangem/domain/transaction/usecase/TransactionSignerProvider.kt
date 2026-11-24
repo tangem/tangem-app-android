@@ -1,4 +1,4 @@
-package com.tangem.domain.transaction.usecase.gasless
+package com.tangem.domain.transaction.usecase
 
 import com.tangem.blockchain.common.TransactionSigner
 import com.tangem.domain.card.common.TapWorkarounds.isTangemTwins
@@ -6,7 +6,7 @@ import com.tangem.domain.card.models.TwinKey
 import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.models.wallet.UserWallet
 
-class GaslessSignerProvider(
+class TransactionSignerProvider(
     private val cardSdkConfigRepository: CardSdkConfigRepository,
     private val getHotWalletSigner: (UserWallet.Hot) -> TransactionSigner,
 ) {
