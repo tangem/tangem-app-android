@@ -38,6 +38,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
+import com.tangem.core.ui.res.generated.icons.ic_share_android_24
 import com.tangem.core.ui.test.VirtualAccountRequisitesBottomSheetTestTags
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.DailyDepositLimitUM
 import com.tangem.features.tangempay.addfunds.bankTransferOnramp.details.TangemPayBankTransferOnrampDetailsScreenUM.RequisiteUM
@@ -95,6 +96,7 @@ internal fun TangemPayBankTransferOnrampDetailsScreen(
                     .testTag(VirtualAccountRequisitesBottomSheetTestTags.SHARE_BUTTON),
                 size = TangemButton.Size.X12,
                 text = resourceReference(R.string.common_share),
+                iconStart = TangemIconUM.Icon(imageVector = Icons.ic_share_android_24),
                 onClick = state.onShareClick,
             )
         }
