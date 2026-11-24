@@ -3,8 +3,7 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.transfor
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.AddFundsUM
@@ -165,7 +164,6 @@ class InitializeWithCryptoCurrencyTransformerTest {
 
     private fun placeholderButton(): TangemButtonUM = TangemButtonUM(
         text = stringReference(""),
-        type = TangemButtonType.Secondary,
         onClick = {},
     )
 
