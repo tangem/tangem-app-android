@@ -130,6 +130,7 @@ internal class TangemPayCardPageScreenComponent(
                         name = navigation.cardName,
                     ),
                     canFreeze = navigation.canFreeze,
+                    isOnlyCard = navigation.isOnlyCard,
                 ),
             )
             is TangemPayCardNavigation.AddFunds -> TangemPayAddFundsComponent(
