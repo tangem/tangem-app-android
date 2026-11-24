@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.polymarket.interactor.PredictionWithdrawalFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
 import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
 import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.model.PredictionWithdrawalTrackingConfig
@@ -33,15 +34,17 @@ class PredictionWithdrawalTracker(
     }
 
     private suspend fun run(userWalletId: UserWalletId) {
-        val transactionId = awaitTransactionId(userWalletId) ?: return
-        poll(userWalletId = userWalletId, transactionId = transactionId)
+        var tracked = awaitTransactionId(userWalletId)
+        while (tracked != null) {
+            tracked = poll(userWalletId = userWalletId, tracked = tracked)
+        }
     }
 
-    private suspend fun awaitTransactionId(userWalletId: UserWalletId): String? {
+    private suspend fun awaitTransactionId(userWalletId: UserWalletId): TrackedWithdrawal? {
         repeat(config.maxAttempts) { attempt ->
             if (attempt > 0) delay(config.interval)
             val record = readRecord(userWalletId) ?: return null
-            record.transactionId?.let { return it }
+            record.transactionId?.let { return TrackedWithdrawal(batch = record.batch, transactionId = it) }
             val resent = submitInteractor.resend(userWalletId = userWalletId, walletId = userWalletId.stringValue)
             if (resent.leftOrNull() != PredictionWithdrawalFailure.WalletBusy) {
                 return resent.fold(
@@ -49,7 +52,10 @@ class PredictionWithdrawalTracker(
                         TangemLogger.e("The recorded withdrawal could not be resent: $failure")
                         null
                     },
-                    ifRight = { receipt -> receipt.transactionId.takeUnless { release(userWalletId, receipt) } },
+                    ifRight = { receipt ->
+                        TrackedWithdrawal(batch = record.batch, transactionId = receipt.transactionId)
+                            .takeUnless { release(userWalletId, record.batch, receipt) }
+                    },
                 )
             }
             TangemLogger.i("The recorded withdrawal waits for a session key operation to release the wallet")
@@ -64,23 +70,34 @@ class PredictionWithdrawalTracker(
             null
         }
 
-    private suspend fun poll(userWalletId: UserWalletId, transactionId: String) {
+    private suspend fun poll(userWalletId: UserWalletId, tracked: TrackedWithdrawal): TrackedWithdrawal? {
+        val transactionId = tracked.transactionId
         repeat(config.maxAttempts) {
             delay(config.interval)
+            val stored = readRecord(userWalletId) ?: return null
+            if (stored.batch != tracked.batch) {
+                TangemLogger.i("Withdrawal $transactionId was replaced by a new batch, tracking the new one")
+                return awaitTransactionId(userWalletId)
+            }
             val isDone = getState(walletId = userWalletId.stringValue, transactionId = transactionId).fold(
                 ifLeft = { error -> error.stopsTracking(transactionId) },
-                ifRight = { receipt -> release(userWalletId, receipt) },
+                ifRight = { receipt -> release(userWalletId, tracked.batch, receipt) },
             )
-            if (isDone) return
+            if (isDone) return null
         }
         TangemLogger.e("Withdrawal $transactionId is still in progress after ${config.maxAttempts} polls")
+        return null
     }
 
     /** @return true when [receipt] is terminal and the record has been released, so polling must stop */
-    private suspend fun release(userWalletId: UserWalletId, receipt: PredictionWithdrawalReceipt): Boolean {
+    private suspend fun release(
+        userWalletId: UserWalletId,
+        batch: PredictionWithdrawalBatch,
+        receipt: PredictionWithdrawalReceipt,
+    ): Boolean {
         if (!receipt.state.isTerminal) return false
         TangemLogger.i("Withdrawal ${receipt.transactionId} reached ${receipt.state}")
-        return runSuspendCatching { store.clear(userWalletId) }
+        return runSuspendCatching { store.clearBatch(userWalletId, batch) }
             .onFailure { TangemLogger.e("The finished withdrawal record could not be cleared", it) }
             .isSuccess
     }
@@ -105,4 +122,6 @@ class PredictionWithdrawalTracker(
         }
         return shouldStop
     }
+
+    private data class TrackedWithdrawal(val batch: PredictionWithdrawalBatch, val transactionId: String)
 }

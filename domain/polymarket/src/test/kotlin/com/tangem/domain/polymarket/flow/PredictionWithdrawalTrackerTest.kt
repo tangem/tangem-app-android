@@ -39,7 +39,7 @@ internal class PredictionWithdrawalTrackerTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(store, submitInteractor, getState)
-        coEvery { store.clear(any()) } returns Unit
+        coEvery { store.clearBatch(any(), any()) } returns Unit
     }
 
     @Test
@@ -60,11 +60,11 @@ internal class PredictionWithdrawalTrackerTest {
 
             // Assert
             coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 0) { store.clear(WALLET_ID) }
+            coVerify(exactly = 0) { store.clearBatch(WALLET_ID, BATCH) }
             advanceTimeBy(5.seconds)
             runCurrent()
             coVerify(exactly = 2) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
             advanceTimeBy(5.seconds)
             runCurrent()
             coVerify(exactly = 2) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
@@ -89,7 +89,7 @@ internal class PredictionWithdrawalTrackerTest {
         // Assert
         coVerify(exactly = 1) { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) }
         coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-        coVerify(exactly = 1) { store.clear(WALLET_ID) }
+        coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
     }
 
     @Test
@@ -107,7 +107,7 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 0) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
@@ -139,7 +139,7 @@ internal class PredictionWithdrawalTrackerTest {
             runCurrent()
             coVerify(exactly = 2) { submitInteractor.resend(any(), any()) }
             coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
         }
 
     @Test
@@ -158,7 +158,7 @@ internal class PredictionWithdrawalTrackerTest {
             // Assert
             coVerify(exactly = 3) { submitInteractor.resend(any(), any()) }
             coVerify(exactly = 0) { getState(any(), any()) }
-            coVerify(exactly = 0) { store.clear(any()) }
+            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
         }
 
     @Test
@@ -200,7 +200,7 @@ internal class PredictionWithdrawalTrackerTest {
             runCurrent()
 
             // Assert
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
             coVerify(exactly = 0) { getState(any(), any()) }
         }
 
@@ -234,26 +234,27 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
-        coVerify(exactly = 1) { store.clear(WALLET_ID) }
+        coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
     }
 
     @Test
-    fun `GIVEN the finished record cannot be cleared WHEN polled THEN the clear is retried on the next poll`() = runTest {
-        // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
-        coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.CONFIRMED).right()
-        coEvery { store.clear(WALLET_ID) } throws IllegalStateException("disk full") andThen Unit
-        val tracker = createTracker()
+    fun `GIVEN the finished record cannot be cleared WHEN polled THEN the clear is retried on the next poll`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+            coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.CONFIRMED).right()
+            coEvery { store.clearBatch(WALLET_ID, BATCH) } throws IllegalStateException("disk full") andThen Unit
+            val tracker = createTracker()
 
-        // Act
-        tracker.track(WALLET_ID)
-        advanceTimeBy(20.seconds)
-        runCurrent()
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
 
-        // Assert
-        coVerify(exactly = 2) { getState(any(), any()) }
-        coVerify(exactly = 2) { store.clear(WALLET_ID) }
-    }
+            // Assert
+            coVerify(exactly = 2) { getState(any(), any()) }
+            coVerify(exactly = 2) { store.clearBatch(WALLET_ID, BATCH) }
+        }
 
     @Test
     fun `GIVEN the id is not this wallet's WHEN polled THEN polling stops and the record stays`() = runTest {
@@ -269,7 +270,7 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
@@ -286,7 +287,7 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 3) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
@@ -303,8 +304,45 @@ internal class PredictionWithdrawalTrackerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { store.get(WALLET_ID) }
         coVerify(exactly = 1) { getState(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a new batch replaced the tracked one WHEN polled THEN the new id is tracked and only its record is cleared`() =
+        runTest {
+            // Arrange
+            val replacement = PredictionWithdrawalRecord(batch = BATCH.copy(nonce = "10"), transactionId = NEW_TX_ID)
+            coEvery { store.get(WALLET_ID) } returnsMany listOf(record(transactionId = TX_ID), replacement)
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) } returns
+                receipt(PredictionWithdrawalState.CONFIRMED).copy(transactionId = NEW_TX_ID).right()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 0) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
+            coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) }
+            coVerify(exactly = 0) { store.clearBatch(WALLET_ID, BATCH) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, replacement.batch) }
+        }
+
+    @Test
+    fun `GIVEN the record was cleared elsewhere WHEN polled THEN polling stops`() = runTest {
+        // Arrange
+        coEvery { store.get(WALLET_ID) } returnsMany listOf(record(transactionId = TX_ID), null)
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 0) { getState(any(), any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     private fun TestScope.createTracker() = PredictionWithdrawalTracker(
@@ -316,14 +354,7 @@ internal class PredictionWithdrawalTrackerTest {
     )
 
     private fun record(transactionId: String?) = PredictionWithdrawalRecord(
-        batch = PredictionWithdrawalBatch(
-            ownerAddress = "0x00000000000000000000000000000000000000a1",
-            depositWalletAddress = "0x00000000000000000000000000000000000000d2",
-            nonce = "9",
-            deadline = "4102444800",
-            call = PolymarketApprovalCall(target = PolymarketContracts.COLLATERAL, value = "0", data = "0xa9059cbb"),
-            signature = "0xsig",
-        ),
+        batch = BATCH,
         transactionId = transactionId,
     )
 
@@ -336,5 +367,15 @@ internal class PredictionWithdrawalTrackerTest {
     private companion object {
         val WALLET_ID = UserWalletId("011")
         const val TX_ID = "0x4f2c"
+        const val NEW_TX_ID = "0x7b10"
+
+        val BATCH = PredictionWithdrawalBatch(
+            ownerAddress = "0x00000000000000000000000000000000000000a1",
+            depositWalletAddress = "0x00000000000000000000000000000000000000d2",
+            nonce = "9",
+            deadline = "4102444800",
+            call = PolymarketApprovalCall(target = PolymarketContracts.COLLATERAL, value = "0", data = "0xa9059cbb"),
+            signature = "0xsig",
+        )
     }
 }
