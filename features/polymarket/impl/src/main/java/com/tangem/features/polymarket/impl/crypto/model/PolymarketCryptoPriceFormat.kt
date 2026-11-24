@@ -21,7 +21,7 @@ internal object PolymarketCryptoPriceFormat {
         return (SIGNIFICANT_DIGITS - integerDigits).coerceIn(MIN_FRACTION_DIGITS, MAX_FRACTION_DIGITS)
     }
 
-    fun format(price: BigDecimal, fractionDigits: Int, locale: Locale = Locale.getDefault()): String = price.format {
+    fun format(price: BigDecimal?, fractionDigits: Int, locale: Locale = Locale.getDefault()): String = price.format {
         fiat(
             fiatCurrencyCode = PolymarketConst.USD_CODE,
             fiatCurrencySymbol = PolymarketConst.USD_SYMBOL,
