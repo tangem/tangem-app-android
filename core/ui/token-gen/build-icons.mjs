@@ -103,14 +103,19 @@ function parseSvg(filePath) {
     throw new Error('<g transform="…"> is not supported by the current generator');
   }
 
-  // <path .../> elements
+  // <path .../> and <rect .../> elements, in document order. A <rect> inside <defs>, <clipPath> or <mask>
+  // only defines a region and is not drawn.
+  const hiddenRanges = [...src.matchAll(/<(defs|clipPath|mask)\b[\s\S]*?<\/\1>/g)]
+    .map(h => [h.index, h.index + h[0].length]);
+  const isHidden = index => hiddenRanges.some(([start, end]) => index >= start && index < end);
   const paths = [];
-  const pathRe = /<path\b([^>]*?)\/?>/g;
+  const shapeRe = /<(path|rect)\b([^>]*?)\/?>/g;
   let m;
-  while ((m = pathRe.exec(src)) !== null) {
-    const a = m[1];
+  while ((m = shapeRe.exec(src)) !== null) {
+    const a = m[2];
+    if (m[1] === 'rect' && isHidden(m.index)) continue;
     paths.push({
-      d: attr(a, 'd'),
+      d: m[1] === 'rect' ? rectToPathData(a) : attr(a, 'd'),
       fill: attr(a, 'fill'),
       fillRule: attr(a, 'fill-rule'),
       fillOpacity: attr(a, 'fill-opacity'),
@@ -129,6 +134,33 @@ function parseSvg(filePath) {
   }
 
   return { viewportW, viewportH, defaultW, defaultH, paths, gradients: parseLinearGradients(src) };
+}
+
+/** <rect x y width height rx ry> → equivalent path data, rounded corners drawn with arcs. */
+function rectToPathData(a) {
+  if (attr(a, 'transform') != null) throw new Error('<rect transform="…"> is not supported');
+  const x = parseFloat(attr(a, 'x') ?? '0');
+  const y = parseFloat(attr(a, 'y') ?? '0');
+  const w = parseFloat(attr(a, 'width'));
+  const h = parseFloat(attr(a, 'height'));
+  if (!(w > 0) || !(h > 0)) throw new Error('A <rect> needs a positive width and height');
+  const rxAttr = attr(a, 'rx');
+  const ryAttr = attr(a, 'ry');
+  const rx = Math.min(parseFloat(rxAttr ?? ryAttr ?? '0'), w / 2);
+  const ry = Math.min(parseFloat(ryAttr ?? rxAttr ?? '0'), h / 2);
+  if (rx <= 0 || ry <= 0) return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+  return [
+    `M${x + rx} ${y}`,
+    `H${x + w - rx}`,
+    `A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}`,
+    `V${y + h - ry}`,
+    `A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}`,
+    `H${x + rx}`,
+    `A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}`,
+    `V${y + ry}`,
+    `A${rx} ${ry} 0 0 1 ${x + rx} ${y}`,
+    'Z',
+  ].join('');
 }
 
 function parseLinearGradients(src) {
@@ -270,9 +302,19 @@ function renderPath(p, indent, config, gradients) {
     args.push(`fillAlpha = ${parseFloat(p.opacity)}f`);
   }
 
-  const strokeKt = svgColorToKotlin(p.stroke, config.tintPlaceholders);
-  if (strokeKt) args.push(`stroke = SolidColor(${strokeKt})`);
-  if (strokeKt && p.strokeOpacity != null) args.push(`strokeAlpha = ${parseFloat(p.strokeOpacity)}f`);
+  const strokeGradientId = gradientRef(p.stroke);
+  let hasStrokePaint = false;
+  if (strokeGradientId) {
+    const gradient = gradients.get(strokeGradientId);
+    if (!gradient) throw new Error(`Stroke references unknown gradient "${strokeGradientId}"`);
+    args.push(`stroke = ${renderLinearGradient(gradient, pad1)}`);
+    hasStrokePaint = true;
+  } else {
+    const strokeKt = svgColorToKotlin(p.stroke, config.tintPlaceholders);
+    if (strokeKt) args.push(`stroke = SolidColor(${strokeKt})`);
+    hasStrokePaint = !!strokeKt;
+  }
+  if (hasStrokePaint && p.strokeOpacity != null) args.push(`strokeAlpha = ${parseFloat(p.strokeOpacity)}f`);
   if (p.strokeWidth != null) args.push(`strokeLineWidth = ${parseFloat(p.strokeWidth)}f`);
   if (p.strokeLinecap) args.push(`strokeLineCap = StrokeCap.${capitalize(p.strokeLinecap)}`);
   if (p.strokeLinejoin) args.push(`strokeLineJoin = StrokeJoin.${capitalize(p.strokeLinejoin)}`);
@@ -288,7 +330,7 @@ function renderPath(p, indent, config, gradients) {
 
 function renderIconFile({ propName, fileName }, icon, config) {
   const usesStroke = icon.paths.some(p => p.stroke && p.stroke !== 'none');
-  const usesGradient = icon.paths.some(p => gradientRef(p.fill) != null);
+  const usesGradient = icon.paths.some(p => gradientRef(p.fill) != null || gradientRef(p.stroke) != null);
 
   const imports = [
     'androidx.compose.material3.Icon',
