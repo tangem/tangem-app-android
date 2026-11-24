@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appcurrency
+package com.tangem.store.features.appsettings.impl.currencyselector
 
 import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.event.StateEvent

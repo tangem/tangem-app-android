@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appcurrency
+package com.tangem.store.features.appsettings.impl.currencyselector
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -7,8 +7,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.components.NavigationBar3ButtonsScrim
-import com.tangem.tap.features.details.ui.appcurrency.api.AppCurrencySelectorComponent
-import com.tangem.tap.features.details.ui.appcurrency.model.AppCurrencySelectorModel
+import com.tangem.store.features.appsettings.impl.currencyselector.api.AppCurrencySelectorComponent
+import com.tangem.store.features.appsettings.impl.currencyselector.model.AppCurrencySelectorModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

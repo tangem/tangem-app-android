@@ -274,9 +274,6 @@ sealed class AppRoute(val path: String) : Route {
     }
 
     @Serializable
-    data object AppCurrencySelector : AppRoute(path = "/app_currency_selector")
-
-    @Serializable
     data class Staking(
         val userWalletId: UserWalletId,
         val cryptoCurrency: CryptoCurrency,
