@@ -154,6 +154,8 @@ internal class PolymarketOnboardingComponentTest {
         shouldShowStoriesInteractor = mockk { coEvery { invokeSync(any()) } returns false },
         getStoryContentUseCase = mockk { coEvery { invokeSync(id = any(), refresh = any()) } returns null.right() },
         imagePreloader = mockk(relaxed = true),
+        featureToggles = mockk(relaxed = true),
+        fastTradingHandover = mockk(relaxed = true),
         videoFactory = mockk { every { create(any(), any(), any(), any(), any()) } returns mockk(relaxed = true) },
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

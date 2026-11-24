@@ -4,8 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.yield.supply.models.YieldSupplyRewardBalance
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.AddFundsUM
@@ -140,7 +139,6 @@ class SetYieldSupplyBalanceTransformerTest {
 
     private fun placeholderButton(): TangemButtonUM = TangemButtonUM(
         text = stringReference(""),
-        type = TangemButtonType.Secondary,
         onClick = {},
     )
 }

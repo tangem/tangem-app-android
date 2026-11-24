@@ -1,7 +1,9 @@
 package com.tangem.data.transaction
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.blockchains.ethereum.EthereumSignedTransaction
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
+import com.tangem.blockchain.blockchains.ethereum.EthereumWalletManager
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.AmountType
 import com.tangem.blockchain.common.Blockchain
@@ -14,6 +16,7 @@ import com.tangem.blockchain.common.Wallet
 import com.tangem.blockchain.common.WalletManager
 import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
+import com.tangem.blockchain.common.transaction.TransactionSendResult
 import com.tangem.blockchain.common.transaction.TransactionsSendResult
 import com.tangem.blockchain.extensions.Result
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplySendCallData
@@ -21,6 +24,7 @@ import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldS
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.unwrapYieldModuleUpgrade
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.transaction.models.SignedEvmTransaction
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -176,6 +180,141 @@ internal class DefaultTransactionRepositoryTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SignEvmBatch {
+
+        private val ethereumWalletManager: EthereumWalletManager = mockk()
+        private val signer: TransactionSigner = mockk()
+        private val transactions: List<TransactionData> = listOf(mockk(), mockk())
+
+        @BeforeEach
+        fun resetMocks() {
+            clearMocks(walletManagersFacade, walletManager, ethereumWalletManager)
+        }
+
+        @Test
+        fun `GIVEN EVM wallet manager WHEN signEvmBatch THEN returns the signed batch in order`() = runTest {
+            // Arrange
+            stubWalletManager(ethereumWalletManager)
+            coEvery { ethereumWalletManager.signMultipleForBroadcast(transactions, signer) } returns Result.Success(
+                listOf(
+                    EthereumSignedTransaction(rawTransaction = "0x01", txHash = "0xaa", nonce = 7.toBigInteger()),
+                    EthereumSignedTransaction(rawTransaction = "0x02", txHash = "0xbb", nonce = 8.toBigInteger()),
+                ),
+            )
+
+            // Act
+            val actual = createRepository().signEvmBatch(transactions, signer, userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                Result.Success(
+                    listOf(
+                        SignedEvmTransaction(rawTransaction = "0x01", txHash = "0xaa", nonce = 7.toBigInteger()),
+                        SignedEvmTransaction(rawTransaction = "0x02", txHash = "0xbb", nonce = 8.toBigInteger()),
+                    ),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN signing fails WHEN signEvmBatch THEN returns the SDK failure`() = runTest {
+            // Arrange
+            val failure = Result.Failure(BlockchainSdkError.FailedToBuildTx)
+            stubWalletManager(ethereumWalletManager)
+            coEvery { ethereumWalletManager.signMultipleForBroadcast(transactions, signer) } returns failure
+
+            // Act
+            val actual = createRepository().signEvmBatch(transactions, signer, userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(failure)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no EVM wallet manager WHEN signEvmBatch THEN fails without throwing`(model: FailureModel) =
+            runTest {
+                // Arrange
+                stubWalletManager(model.walletManager)
+
+                // Act
+                val actual = createRepository().signEvmBatch(transactions, signer, userWalletId, network)
+
+                // Assert
+                assertThat(actual).isInstanceOf(Result.Failure::class.java)
+                assertThat((actual as Result.Failure).error).isInstanceOf(model.expectedError)
+            }
+
+        private fun provideTestModels() = listOf(
+            FailureModel(walletManager = walletManager, expectedError = BlockchainSdkError.UnsupportedOperation::class.java),
+            FailureModel(walletManager = null, expectedError = BlockchainSdkError.CustomError::class.java),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class BroadcastSignedTransaction {
+
+        @BeforeEach
+        fun resetMocks() {
+            clearMocks(walletManagersFacade, walletManager)
+        }
+
+        @Test
+        fun `GIVEN broadcast succeeds WHEN broadcastSignedTransaction THEN returns the transaction hash`() = runTest {
+            // Arrange
+            stubWalletManager(walletManager)
+            coEvery { walletManager.broadcastTransaction(RAW_TRANSACTION) } returns
+                Result.Success(TransactionSendResult(hash = TX_HASH))
+
+            // Act
+            val actual = createRepository().broadcastSignedTransaction(RAW_TRANSACTION, userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(Result.Success(TX_HASH))
+        }
+
+        @Test
+        fun `GIVEN broadcast fails WHEN broadcastSignedTransaction THEN returns the SDK failure`() = runTest {
+            // Arrange
+            val failure = Result.Failure(BlockchainSdkError.FailedToSendException)
+            stubWalletManager(walletManager)
+            coEvery { walletManager.broadcastTransaction(RAW_TRANSACTION) } returns failure
+
+            // Act
+            val actual = createRepository().broadcastSignedTransaction(RAW_TRANSACTION, userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(failure)
+        }
+
+        @Test
+        fun `GIVEN no wallet manager WHEN broadcastSignedTransaction THEN fails without throwing`() = runTest {
+            // Arrange
+            stubWalletManager(null)
+
+            // Act
+            val actual = createRepository().broadcastSignedTransaction(RAW_TRANSACTION, userWalletId, network)
+
+            // Assert
+            assertThat(actual).isInstanceOf(Result.Failure::class.java)
+            assertThat((actual as Result.Failure).error).isInstanceOf(BlockchainSdkError.CustomError::class.java)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stubWalletManager(manager: WalletManager?) {
+        coEvery { walletManagersFacade.getOrCreateWalletManager(userWalletId = userWalletId, network = network) } returns
+            manager
+    }
+
+    data class FailureModel(
+        val walletManager: WalletManager?,
+        val expectedError: Class<out BlockchainSdkError>,
+    )
+
     data class SendModel(
         val callData: SmartContractCallData,
         val sendResult: Result<TransactionsSendResult>,
@@ -207,6 +346,8 @@ internal class DefaultTransactionRepositoryTest {
         const val MODULE_ADDRESS = "0x2222222222222222222222222222222222222222"
         const val DESTINATION_ADDRESS = "0x3333333333333333333333333333333333333333"
         const val LATEST_IMPLEMENTATION = "0x5555555555555555555555555555555555555555"
+        const val RAW_TRANSACTION = "0x02f8"
+        const val TX_HASH = "0xabc"
 
         val userWalletId = UserWalletId(stringValue = "011")
 

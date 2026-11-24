@@ -43,6 +43,7 @@ import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.pushnotifications.api.PushNotificationsBottomSheetComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
+import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
@@ -79,6 +80,7 @@ internal class WalletComponent @AssistedInject constructor(
     private val manageFundsComponentFactory: ManageFundsComponent.Factory,
     private val yieldModePromoBottomSheetComponentFactory: YieldModePromoBottomSheetComponent.Factory,
     private val moneyAccountActivationComponentFactory: MoneyAccountActivationComponent.Factory,
+    private val nativeSurveyInviteComponentFactory: NativeSurveyInviteComponent.Factory,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: WalletModel = getOrCreateModel()
@@ -120,7 +122,7 @@ internal class WalletComponent @AssistedInject constructor(
     init {
         lifecycle.subscribe(model.screenLifecycleProvider)
         doOnResume { model.onResume() }
-        doOnResume(isOneTime = true) { model.suggestYieldModePromo() }
+        doOnResume(isOneTime = true) { model.suggestPromoSheet() }
         componentScope.launch { model.innerWalletRouter.navigateToFlow.collect { navigate(it) } }
     }
 
@@ -197,6 +199,15 @@ internal class WalletComponent @AssistedInject constructor(
                         context = childByContext(componentContext),
                         params = YieldModePromoBottomSheetComponent.Params(
                             offer = dialogConfig.offer,
+                            onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                        ),
+                    )
+                }
+                is WalletDialogConfig.SurveyInvite -> {
+                    nativeSurveyInviteComponentFactory.create(
+                        context = childByContext(componentContext),
+                        params = NativeSurveyInviteComponent.Params(
+                            invite = dialogConfig.invite,
                             onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
                         ),
                     )

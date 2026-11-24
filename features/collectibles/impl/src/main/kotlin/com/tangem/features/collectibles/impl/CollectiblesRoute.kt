@@ -1,8 +1,8 @@
 package com.tangem.features.collectibles.impl
 
 import com.tangem.core.decompose.navigation.Route
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -38,6 +38,6 @@ internal sealed interface CollectiblesRoute : Route {
     @Serializable
     data class NftDetails(
         val nftAddress: String,
-        val ownership: CollectiblesNftDetailsComponent.Ownership,
+        val ownership: CollectibleNftOwnership,
     ) : CollectiblesRoute
 }

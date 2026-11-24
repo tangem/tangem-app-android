@@ -45,7 +45,7 @@ internal class TokenReceiveModelTest {
         val receiveModel = createModel(isNewScreenAllowed = true)
 
         // Act
-        receiveModel.onHowToReceiveClick()
+        receiveModel.onHowToReceiveClick(address = "bc1qreceive")
 
         // Assert
         verify(exactly = 1) {

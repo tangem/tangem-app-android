@@ -23,6 +23,7 @@ import com.tangem.features.tokenreceive.ui.IntrinsicFreeBox
 @Composable
 internal fun ReceiveHelperContentModal(
     title: TextReference,
+    isBackShown: Boolean,
     contentStack: ChildStack<ReceiveHelperRoute, ComposableContentComponent>,
     onCloseClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -43,6 +44,7 @@ internal fun ReceiveHelperContentModal(
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 windowInsets = WindowInsets(0),
                 fadeEnabled = false,
+                onBack = onBackClick.takeIf { isBackShown },
                 onClose = onCloseClick,
             )
         },

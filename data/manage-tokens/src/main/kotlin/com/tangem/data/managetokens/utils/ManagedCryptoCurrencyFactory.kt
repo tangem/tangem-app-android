@@ -25,6 +25,7 @@ import com.tangem.domain.wallets.derivations.derivationStyleProvider
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.logging.TangemLogger
 
+@Suppress("LargeClass")
 internal class ManagedCryptoCurrencyFactory(
     private val networkFactory: NetworkFactory,
     private val excludedBlockchains: ExcludedBlockchains,
@@ -213,6 +214,8 @@ internal class ManagedCryptoCurrencyFactory(
                     accountDerivation = accountDerivation,
                     allowedNetworkIds = allowedNetworkIds,
                     addedNetworkIds = addedNetworkIds,
+                    isFeatured = network.featured == true,
+                    isPopular = network.popular == true,
                 )
             }
             .ifEmpty { return null }
@@ -242,6 +245,8 @@ internal class ManagedCryptoCurrencyFactory(
         accountDerivation: AccountDerivation,
         allowedNetworkIds: Set<Network.RawID>?,
         addedNetworkIds: Set<Network.RawID> = emptySet(),
+        isFeatured: Boolean = false,
+        isPopular: Boolean = false,
     ): SourceNetwork? {
         val blockchain = Blockchain.fromNetworkId(networkId)
             ?.takeUnless { it in excludedBlockchains }
@@ -265,6 +270,8 @@ internal class ManagedCryptoCurrencyFactory(
                 network = network,
                 decimals = blockchain.decimals(),
                 isL2Network = l2BlockchainsList.contains(blockchain),
+                isFeatured = isFeatured,
+                isPopular = isPopular,
             )
             // use general check from blockchain, check availability for card in place of use
             blockchain.canHandleTokens() -> {
@@ -277,6 +284,8 @@ internal class ManagedCryptoCurrencyFactory(
                     network = network,
                     decimals = decimals ?: return null,
                     contractAddress = formattedContractAddress,
+                    isFeatured = isFeatured,
+                    isPopular = isPopular,
                 )
             }
             else -> null

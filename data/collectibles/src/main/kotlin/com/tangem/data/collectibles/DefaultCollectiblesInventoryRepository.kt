@@ -44,8 +44,11 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
     private val dispatchers: CoroutineDispatcherProvider,
 ) : CollectiblesInventoryRepository {
 
-    /** Refreshes of one wallet run one after another, so a later refresh always writes its inventory last. */
-    private val refreshMutexes = ConcurrentHashMap<UserWalletId, Mutex>()
+    /**
+     * Writes of one wallet run one after another: a later refresh always writes its inventory last, and a removal
+     * never lands under a refresh that read the card before it left.
+     */
+    private val writeMutexes = ConcurrentHashMap<UserWalletId, Mutex>()
 
     override fun observe(userWalletId: UserWalletId): Flow<List<CollectibleInventoryItem>?> =
         inventoryStore.observe(userWalletId).flowOn(dispatchers.default)
@@ -57,7 +60,7 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
 
     override suspend fun refresh(userWalletId: UserWalletId): Either<CollectiblesError, Unit> =
         withContext(dispatchers.io) {
-            refreshMutexes.getOrPut(userWalletId) { Mutex() }.withLock {
+            writeMutex(userWalletId).withLock {
                 either {
                     val network = getOwnerNetwork(userWalletId).mapLeft(CollectiblesError::Unknown).bind()
                     val assets = Either.catch { loadAssets(userWalletId, network) }
@@ -74,9 +77,19 @@ internal class DefaultCollectiblesInventoryRepository @Inject constructor(
             }
         }
 
+    override suspend fun remove(userWalletId: UserWalletId, nftAddress: String): Either<CollectiblesError, Unit> =
+        withContext(dispatchers.io) {
+            writeMutex(userWalletId).withLock {
+                Either.catch { inventoryStore.remove(userWalletId = userWalletId, nftAddress = nftAddress) }
+                    .mapLeft(CollectiblesError::Unknown)
+            }
+        }
+
     override suspend fun clear(userWalletIds: List<UserWalletId>) {
         inventoryStore.clear(userWalletIds)
     }
+
+    private fun writeMutex(userWalletId: UserWalletId): Mutex = writeMutexes.getOrPut(userWalletId) { Mutex() }
 
     private suspend fun loadAssets(userWalletId: UserWalletId, network: Network): List<NFTAssetDto> {
         return walletManagersFacade.getNFTCollections(userWalletId = userWalletId, network = network)

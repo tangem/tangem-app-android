@@ -17,5 +17,7 @@ interface CollectiblesInventoryRepository {
 
     suspend fun refresh(userWalletId: UserWalletId): Either<CollectiblesError, Unit>
 
+    suspend fun remove(userWalletId: UserWalletId, nftAddress: String): Either<CollectiblesError, Unit>
+
     suspend fun clear(userWalletIds: List<UserWalletId>)
 }

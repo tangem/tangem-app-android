@@ -18,6 +18,7 @@ import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleInventoryListType
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.usecase.ObserveCollectiblesInventoryUseCase
 import com.tangem.domain.collectibles.usecase.RefreshCollectiblesInventoryUseCase
@@ -29,7 +30,6 @@ import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComp
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
-import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -227,7 +227,7 @@ internal class CollectiblesInventoryModelTest {
             router.push(
                 CollectiblesRoute.NftDetails(
                     nftAddress = "nft_1",
-                    ownership = CollectiblesNftDetailsComponent.Ownership.Owned,
+                    ownership = CollectibleNftOwnership.Owned,
                 ),
             )
         }
