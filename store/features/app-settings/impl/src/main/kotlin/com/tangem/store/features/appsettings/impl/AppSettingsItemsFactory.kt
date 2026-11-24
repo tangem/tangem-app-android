@@ -1,11 +1,11 @@
-package com.tangem.tap.features.details.ui.appsettings
+package com.tangem.store.features.appsettings.impl
 
+import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.apptheme.model.AppThemeMode
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsScreenState.Item
-import com.tangem.wallet.R
+import com.tangem.store.features.appsettings.impl.AppSettingsScreenState.Item
 
 internal class AppSettingsItemsFactory {
 

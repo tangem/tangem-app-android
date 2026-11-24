@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings.model
+package com.tangem.store.features.appsettings.impl.model
 
 import kotlinx.serialization.Serializable
 

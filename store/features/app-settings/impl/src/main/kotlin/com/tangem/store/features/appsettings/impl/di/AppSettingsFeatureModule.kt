@@ -1,9 +1,9 @@
-package com.tangem.tap.features.details.ui.appsettings.di
+package com.tangem.store.features.appsettings.impl.di
 
 import com.tangem.core.decompose.model.Model
-import com.tangem.tap.features.details.ui.appsettings.DefaultAppSettingsComponent
-import com.tangem.tap.features.details.ui.appsettings.api.AppSettingsComponent
-import com.tangem.tap.features.details.ui.appsettings.model.AppSettingsModel
+import com.tangem.store.features.appsettings.impl.DefaultAppSettingsComponent
+import com.tangem.store.features.appsettings.api.AppSettingsComponent
+import com.tangem.store.features.appsettings.impl.model.AppSettingsModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
