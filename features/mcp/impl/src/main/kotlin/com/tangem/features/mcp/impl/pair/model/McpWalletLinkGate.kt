@@ -1,6 +1,7 @@
 package com.tangem.features.mcp.impl.pair.model
 
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
@@ -11,19 +12,22 @@ import javax.inject.Inject
 internal class McpWalletLinkGate @Inject constructor(
     private val mcpFeatureToggles: McpFeatureToggles,
     private val walletsRepository: WalletsRepository,
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
 ) {
 
     val isEnabled: Boolean
         get() = mcpFeatureToggles.isWalletLinkingEnabled
 
+    /** Wallets that can't be linked are not offered to an agent at all. */
+    fun canBeLinked(wallet: UserWallet): Boolean = walletDeviceLinkRepository.canBeLinked(wallet)
+
     /**
-     * Opens the linking sheet for a wallet that is not linked, then confirms the result against
-     * [WalletsRepository.isWalletRegistered], which is what the backend checks on approval.
+     * Opens the linking sheet for a wallet that is not linked, then re-checks the registration marker.
      *
-     * The link status reports a wallet as linked when it cannot be linked at all (a card without cold registration
-     * support, or whose first wallet is not secp256k1) and while the status is unknown. No sheet is shown for it, yet
-     * the backend does not know the wallet and would refuse the approval, so [Result.Unavailable] is returned instead.
+     * The link status lets a wallet through without the sheet when its markers can't be read, while
+     * [WalletsRepository.isWalletRegistered] reads the same markers as "not registered" then, so such a wallet gets
+     * [Result.Unavailable] instead of an approval the backend would refuse.
      */
     suspend fun ensureLinked(wallet: UserWallet): Result {
         if (!isEnabled) return Result.Linked
@@ -33,5 +37,11 @@ internal class McpWalletLinkGate @Inject constructor(
         } else {
             result
         }
+    }
+
+    /** Links [wallet] again after the backend refused an approval because it is not linked to this device. */
+    suspend fun relink(wallet: UserWallet): Result {
+        walletDeviceLinkRepository.forgetLink(wallet)
+        return ensureLinked(wallet)
     }
 }
