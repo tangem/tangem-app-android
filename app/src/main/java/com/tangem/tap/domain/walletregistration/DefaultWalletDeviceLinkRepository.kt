@@ -89,7 +89,10 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
             .bind()
     }
 
-    override fun canBeLinked(userWallet: UserWallet): Boolean = userWallet.isLinkable()
+    /** A locked hot wallet has no key to sign the registration with until it is unlocked. */
+    override fun canBeLinked(userWallet: UserWallet): Boolean {
+        return userWallet.isLinkable() && !(userWallet is UserWallet.Hot && userWallet.isLocked)
+    }
 
     override suspend fun forgetLink(userWallet: UserWallet) {
         walletRegistrar.forgetRegistration(userWallet.walletId.toBase64())

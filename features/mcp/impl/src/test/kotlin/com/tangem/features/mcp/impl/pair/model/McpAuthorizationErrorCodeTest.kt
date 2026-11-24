@@ -2,6 +2,7 @@ package com.tangem.features.mcp.impl.pair.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -31,6 +32,7 @@ internal class McpAuthorizationErrorCodeTest {
         ErrorCodeModel(error = ApiResponseError.TimeoutException(), expected = "timeout"),
         ErrorCodeModel(error = ApiResponseError.UnknownException(IOException()), expected = "unknown"),
         ErrorCodeModel(error = IOException(), expected = "unknown"),
+        ErrorCodeModel(error = McpWalletNotLinkedException(), expected = "403"),
     )
 
     private fun httpException(code: ApiResponseError.HttpException.Code) =
