@@ -14,6 +14,7 @@ import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRe
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
@@ -166,6 +167,7 @@ internal object JointAccountDomainModule {
         compositionChecker: SafeCompositionChecker,
         networkReader: JointNetworkReader,
         payloadCodec: JointTransferPayloadCodec,
+        batchCodec: JointBatchPayloadCodec,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
     ): CreateJointOperationUseCase {
@@ -178,6 +180,7 @@ internal object JointAccountDomainModule {
             compositionChecker = compositionChecker,
             networkReader = networkReader,
             payloadCodec = payloadCodec,
+            batchCodec = batchCodec,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
         )
