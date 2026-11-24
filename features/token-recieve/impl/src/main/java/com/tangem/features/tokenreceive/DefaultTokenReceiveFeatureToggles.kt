@@ -8,5 +8,8 @@ internal class DefaultTokenReceiveFeatureToggles(
 ) : TokenReceiveFeatureToggles {
 
     override val isAddFundsReceiveEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1958_ADD_FUNDS_RECEIVE_ENABLED)
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1958_ADD_FUNDS_RECEIVE_STAGE_1_ENABLED)
+
+    override val isReceiveHelperEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1958_ADD_FUNDS_RECEIVE_STAGE_2_ENABLED)
 }
