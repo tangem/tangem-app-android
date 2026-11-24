@@ -352,6 +352,7 @@ sealed class AnalyticsParam {
         const val PERIOD = "Period"
         const val INFO = "Info"
         const val SOURCE = "Source"
+        const val DESTINATION = "Destination"
         const val BALANCE = "Balance"
         const val TOKENS_COUNT = "Tokens Count"
         const val APY = "APY"

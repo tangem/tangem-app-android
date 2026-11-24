@@ -14,6 +14,8 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -36,6 +38,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
     private val analytics: AnalyticsEventHandler,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
     private val appCoroutineScope: AppCoroutineScope,
+    private val paySupportRouting: PaySupportRouting,
 ) {
 
     val closedCards: SharedFlow<TangemPayClosedCard>
@@ -54,15 +57,24 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.CloseCardErrorDismissed())
     }
 
-    fun contactSupport(userWalletId: UserWalletId, customerId: String?) {
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
-        if (customerId == null) return
+    fun contactSupport(card: TangemPayClosingCard) {
+        val paySupportContext = paySupportRouting.context(
+            source = PaySupportSource.CLOSE_CARD_ERROR,
+            customerId = card.customerId,
+            card = card.card,
+        )
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
+        val customerId = card.customerId ?: return
         appCoroutineScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.FeatureIsBeta(
-                    walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
+                    walletMetaInfo = WalletMetaInfo(userWalletId = card.userWalletId),
                     customerId = customerId,
                 ),
+                paySupportContext = paySupportContext,
             )
         }
     }
@@ -79,7 +91,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
             uiMessageSender.send(
                 ModalMessage(
                     closeCardErrorModalUM(
-                        onContactSupportClick = { contactSupport(card.userWalletId, card.customerId) },
+                        onContactSupportClick = { contactSupport(card) },
                         onOkClick = ::onCloseErrorDismissed,
                     ),
                 ),

@@ -122,7 +122,9 @@ internal class DefaultFeedbackRepository(
 
     override fun getLogFile(): File? = appLogsStore.getFile()
 
-    override suspend fun getZipLogFile(infoLogs: String?): File? = appLogsStore.getZipFile(infoLogs)
+    override suspend fun getZipLogFile(infoLogs: String?, includeAppLog: Boolean): File? {
+        return appLogsStore.getZipFile(infoLogs = infoLogs, includeAppLog = includeAppLog)
+    }
 
     override fun sendEmail(feedbackEmail: FeedbackEmail) {
         emailSender.send(

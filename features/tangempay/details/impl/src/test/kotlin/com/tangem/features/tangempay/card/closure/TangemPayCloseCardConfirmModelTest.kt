@@ -246,7 +246,7 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 1) { closeCoordinator.onCloseErrorDismissed() }
-            verify(exactly = 0) { closeCoordinator.contactSupport(any(), any()) }
+            verify(exactly = 0) { closeCoordinator.contactSupport(any()) }
             assertThat(hostScope.dismissCount).isEqualTo(1)
         }
 
@@ -260,7 +260,7 @@ internal class TangemPayCloseCardConfirmModelTest : TangemPayModelTestBase() {
                 model.state.value.buttons.first().onClick(hostScope)
 
                 // Assert
-                verify(exactly = 1) { closeCoordinator.contactSupport(USER_WALLET_ID, CUSTOMER_ID) }
+                verify(exactly = 1) { closeCoordinator.contactSupport(CARD) }
                 verify(exactly = 0) { closeCoordinator.onCloseErrorDismissed() }
                 assertThat(hostScope.dismissCount).isEqualTo(1)
             }

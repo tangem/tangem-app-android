@@ -79,14 +79,15 @@ internal class DefaultAppLogsStore @Inject constructor(
     /** Get log file */
     override fun getFile(): File? = if (logFile.exists()) logFile else null
 
-    override suspend fun getZipFile(infoLogs: String?): File? {
+    override suspend fun getZipFile(infoLogs: String?, includeAppLog: Boolean): File? {
         return zipMutex.withLock {
             withContext(dispatchers.io) {
-                if (!logFile.exists() && infoLogs == null) return@withContext null
+                val shouldAddLogFile = includeAppLog && logFile.exists()
+                if (!shouldAddLogFile && infoLogs == null) return@withContext null
 
                 try {
                     val filesToCompress = buildList {
-                        if (logFile.exists()) add(logFile)
+                        if (shouldAddLogFile) add(logFile)
                         if (infoLogs != null) add(writeInfoLogsFile(infoLogs))
                     }
                     val outputZipFile = if (infoLogs != null) logWithInfoFileZip else logFileZip
