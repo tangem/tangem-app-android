@@ -383,6 +383,63 @@ internal class TangemPayOnboardingModelTest {
             model.onDestroy()
         }
 
+    @ParameterizedTest
+    @MethodSource("provideAllServicesWallets")
+    fun `GIVEN All Services entry WHEN get card clicked THEN wallet selector opened whatever the eligible count`(
+        walletsIds: List<UserWalletId>,
+    ) = runTest {
+        // Arrange
+        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns walletsIds
+        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns walletsIds
+        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+        model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+        advanceUntilIdle()
+        val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+        // Act
+        content.buttonConfig.onClick.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(openedSheets).containsExactly(TangemPayOnboardingNavigation.WalletSelector(walletsIds))
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        coVerify(exactly = 0) { repository.getCustomerInfo(any()) }
+        model.onDestroy()
+    }
+
+    private fun provideAllServicesWallets() = listOf(emptyList(), listOf(UserWalletId("011")))
+
+    @Test
+    fun `GIVEN a wallet already has Tangem Pay WHEN get card clicked from All Services THEN it is marked added`() =
+        runTest {
+            // Arrange
+            val offerWalletId = UserWalletId("011")
+            val customerWalletId = UserWalletId("022")
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns
+                listOf(offerWalletId)
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
+                listOf(offerWalletId, customerWalletId)
+            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+            model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+            advanceUntilIdle()
+            val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+            // Act
+            content.buttonConfig.onClick.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                TangemPayOnboardingNavigation.WalletSelector(
+                    walletsIds = listOf(offerWalletId),
+                    addedWalletsIds = setOf(customerWalletId),
+                ),
+            )
+            model.onDestroy()
+        }
+
     @Test
     fun `GIVEN no wallets WHEN get card clicked THEN error shown`() = runTest {
         // Arrange
