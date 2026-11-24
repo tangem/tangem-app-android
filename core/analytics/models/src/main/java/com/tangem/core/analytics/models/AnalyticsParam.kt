@@ -124,6 +124,7 @@ sealed class AnalyticsParam {
         UnsupportedDevice("Unsupported Device"),
         CritUpdate("Crit Update"),
         JointAccount("Joint Account"),
+        Receive("Receive"),
     }
 
     sealed class TxSentFrom(val value: String) {

@@ -90,6 +90,19 @@ sealed class TokenReceiveNewAnalyticsEvent(
         ),
     )
 
+    class ButtonNeedHelp(
+        token: String,
+        blockchainName: String,
+        exchange: String,
+    ) : TokenReceiveNewAnalyticsEvent(
+        event = "Button - Need Help",
+        params = mapOf(
+            TOKEN_PARAM to token,
+            BLOCKCHAIN to blockchainName,
+            EXCHANGE to exchange,
+        ),
+    )
+
     class QrScreenOpened(
         token: String,
         blockchainName: String,
