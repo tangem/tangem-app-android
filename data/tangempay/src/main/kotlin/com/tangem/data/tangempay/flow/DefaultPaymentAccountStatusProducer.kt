@@ -2,8 +2,11 @@ package com.tangem.data.tangempay.flow
 
 import arrow.core.Option
 import arrow.core.some
+import com.tangem.core.local.connection.NetworkConnectionManager
+import com.tangem.core.local.connection.mapOnConnectionLost
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.domain.core.flow.FlowProducerTools
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
@@ -22,12 +25,14 @@ import kotlinx.coroutines.flow.onStart
 
 private const val TAG = "PaymentAccountStatusProducer"
 
+@Suppress("LongParameterList")
 internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
     @Assisted private val params: PaymentAccountStatusProducer.Params,
     override val flowProducerTools: FlowProducerTools,
     private val paymentAccountStatusesStore: PaymentAccountStatusesStore,
     private val applyActiveOrdersUseCase: ApplyActiveOrdersUseCase,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
+    private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PaymentAccountStatusProducer {
 
@@ -39,31 +44,29 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
 
     override fun produce(): Flow<AccountStatus.Payment> {
         logger.i("[${params.userWalletId}] produce() called")
-        val statuses = paymentAccountStatusesStore.get(userWalletId = params.userWalletId)
+        return paymentAccountStatusesStore.get(userWalletId = params.userWalletId)
             .onStart { logger.i("[${params.userWalletId}] flow subscribed to store") }
             .map { status ->
                 if (status != null) {
                     logger.i("[${params.userWalletId}] flow emits statusType=${status.value::class.simpleName}")
-                    AccountStatus.Payment(
-                        account = account,
-                        value = status.value,
-                    )
+                    status.value
                 } else {
                     logger.i("[${params.userWalletId}] status is null: emitting Empty fallback")
-                    AccountStatus.Payment(
-                        account = account,
-                        value = PaymentAccountStatusValue.Empty,
-                    )
+                    PaymentAccountStatusValue.Empty
                 }
             }
+            .mapOnConnectionLost(networkConnectionManager) { it.copySealed(source = StatusSource.ONLY_CACHE) }
+            .map { AccountStatus.Payment(account = account, value = it) }
+            .withActiveOrders()
+            .flowOn(dispatchers.default)
+    }
 
-        val statusesWithActiveOrders = if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
-            applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = statuses)
+    private fun Flow<AccountStatus.Payment>.withActiveOrders(): Flow<AccountStatus.Payment> {
+        return if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
+            applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = this)
         } else {
-            statuses
+            this
         }
-
-        return statusesWithActiveOrders.flowOn(dispatchers.default)
     }
 
     @AssistedFactory
