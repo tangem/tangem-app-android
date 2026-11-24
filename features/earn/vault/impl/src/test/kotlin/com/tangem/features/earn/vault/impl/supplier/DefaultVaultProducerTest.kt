@@ -352,7 +352,7 @@ internal class DefaultVaultProducerTest {
     }
 
     @Test
-    fun `GIVEN network unreachable without address WHEN produce THEN Unknown with ONLY_CACHE`() = runTest {
+    fun `GIVEN network unreachable without address WHEN produce THEN Unknown with network source`() = runTest {
         // Arrange
         ethStatus.value = MockNetworkStatusFactory.createUnreachable(eth.network)
 
@@ -362,7 +362,7 @@ internal class DefaultVaultProducerTest {
         // Assert
         val expected = ethSnapshot(
             position = VaultPositionState.Unknown(last = null),
-            source = StatusSource.ONLY_CACHE,
+            source = StatusSource.ACTUAL,
             address = null,
             balance = null,
         )
@@ -381,7 +381,7 @@ internal class DefaultVaultProducerTest {
         // Assert
         val expected = ethSnapshot(
             position = VaultPositionState.None,
-            source = StatusSource.ONLY_CACHE,
+            source = StatusSource.ACTUAL,
             address = null,
             balance = null,
         )

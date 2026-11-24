@@ -24,7 +24,6 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusProducer
 import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
-import com.tangem.features.earn.product.api.product.balanceSource
 import com.tangem.features.earn.product.api.product.hasOutgoingPendingTransaction
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -206,7 +205,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
             fiatRate = fiatRate,
             hasPendingTx = read.network.hasOutgoingPendingTransaction(match.currency.id),
             position = position,
-            source = listOf(positionSource, read.network.balanceSource()).getResultStatusSource(),
+            source = listOf(positionSource, read.network.source).getResultStatusSource(),
         )
     }
 
@@ -216,8 +215,8 @@ internal class DefaultVaultProducer @AssistedInject constructor(
 
         return when {
             // Without a derivation there is no address that could hold a position
-            read.network is NetworkStatus.MissedDerivation -> VaultPositionState.None to StatusSource.ACTUAL
-            read.network is NetworkStatus.Unreachable -> VaultPositionState.Unknown(item) to StatusSource.ONLY_CACHE
+            read.network is NetworkStatus.MissedDerivation -> VaultPositionState.None to read.network.source
+            read.network is NetworkStatus.Unreachable -> VaultPositionState.Unknown(item) to read.network.source
             read.address == null -> VaultPositionState.Loading to StatusSource.CACHE
             read.isUpdateFailed -> VaultPositionState.Unknown(item) to StatusSource.ONLY_CACHE
             positions == null -> VaultPositionState.Loading to StatusSource.CACHE
