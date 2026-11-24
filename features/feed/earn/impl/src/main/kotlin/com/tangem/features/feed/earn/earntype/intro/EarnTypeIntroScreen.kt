@@ -5,10 +5,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -60,8 +62,20 @@ internal fun EarnTypeIntroScreen(
                 .fillMaxSize()
                 .padding(bottom = contentPadding.calculateBottomPadding()),
         ) {
-            Hero(type = state.type, modifier = Modifier.weight(1f))
-            Description(state = state, modifier = Modifier.padding(bottom = 12.dp))
+            // Continue stays pinned; on a short screen or with large text the content above it scrolls
+            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight),
+                ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    Hero(type = state.type, modifier = Modifier.height(260.dp))
+                    Spacer(modifier = Modifier.weight(1f))
+                    Description(state = state, modifier = Modifier.padding(bottom = 12.dp))
+                }
+            }
             TangemButton(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -162,19 +176,11 @@ private fun Points(points: ImmutableList<EarnTypeIntroUM.PointUM>, modifier: Mod
 }
 
 @Composable
-private fun pointText(point: EarnTypeIntroUM.PointUM): AnnotatedString {
-    val lead = point.lead.resolveReference()
-    val description = point.description.resolveReference()
-    val leadColor = TangemTheme.colors3.text.primary
-    val descriptionColor = TangemTheme.colors3.text.secondary
-
-    return remember(lead, description, leadColor, descriptionColor) {
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = leadColor)) { append(lead) }
-            append(' ')
-            withStyle(SpanStyle(color = descriptionColor)) { append(description) }
-        }
-    }
+@ReadOnlyComposable
+private fun pointText(point: EarnTypeIntroUM.PointUM): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(color = TangemTheme.colors3.text.primary)) { append(point.lead.resolveReference()) }
+    append(' ')
+    withStyle(SpanStyle(color = TangemTheme.colors3.text.secondary)) { append(point.description.resolveReference()) }
 }
 
 @Preview(showBackground = true, heightDp = 874)
