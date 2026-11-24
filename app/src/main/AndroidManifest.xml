@@ -424,6 +424,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
+                    android:host="marketing"
+                    android:scheme="tangem" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
                     android:host="pay-account"
                     android:scheme="tangem" />
             </intent-filter>
