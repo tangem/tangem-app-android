@@ -36,11 +36,11 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.CircleShimmer
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.haze.hazeForegroundEffectTangem
-import com.tangem.core.ui.ds.button.*
 import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
@@ -189,13 +189,13 @@ private fun EarnBlockPromo(state: EarnBlockUM.Promo, modifier: Modifier = Modifi
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EarnBlockPromoButton(
                 text = resourceReference(CoreResR.string.common_learn_more),
-                type = TangemButtonType.Secondary,
+                variant = TangemButton.Variant.Secondary,
                 onClick = state.onSecondaryClick,
                 modifier = Modifier.weight(1f),
             )
             EarnBlockPromoButton(
                 text = resourceReference(CoreResR.string.common_activate),
-                type = EarnBlockUM.TrailingUM.Button.Style.Default.buttonType(state.type),
+                variant = EarnBlockUM.TrailingUM.Button.Style.Default.buttonVariant(state.type),
                 onClick = state.onPrimaryClick,
                 modifier = Modifier.weight(1f),
             )
@@ -206,18 +206,15 @@ private fun EarnBlockPromo(state: EarnBlockUM.Promo, modifier: Modifier = Modifi
 @Composable
 private fun EarnBlockPromoButton(
     text: TextReference,
-    type: TangemButtonType,
+    variant: TangemButton.Variant,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TangemButton(
-        buttonUM = TangemButtonUM(
-            text = text,
-            type = type,
-            size = TangemButtonSize.X9,
-            shape = TangemButtonShape.Rounded,
-            onClick = onClick,
-        ),
+        text = text,
+        variant = variant,
+        size = TangemButton.Size.X9,
+        onClick = onClick,
         modifier = modifier,
     )
 }
@@ -254,14 +251,11 @@ private fun EarnBlockTrailing(type: Type, trailingUM: EarnBlockUM.TrailingUM?, o
     when (trailingUM) {
         is EarnBlockUM.TrailingUM.Button -> {
             TangemButton(
-                buttonUM = TangemButtonUM(
-                    text = trailingUM.text,
-                    type = trailingUM.style.buttonType(type),
-                    size = TangemButtonSize.X9,
-                    shape = TangemButtonShape.Rounded,
-                    isEnabled = trailingUM.isEnabled,
-                    onClick = onClick ?: {},
-                ),
+                text = trailingUM.text,
+                variant = trailingUM.style.buttonVariant(type),
+                size = TangemButton.Size.X9,
+                isEnabled = trailingUM.isEnabled,
+                onClick = onClick ?: {},
                 modifier = Modifier.layoutId(TangemRowLayoutId.TAIL),
             )
         }
@@ -446,12 +440,12 @@ private fun Type.accentStrongTint(): Color = when (this) {
     Type.YieldSupply -> TangemTheme.colors3.text.accent.green
 }
 
-private fun EarnBlockUM.TrailingUM.Button.Style.buttonType(type: Type): TangemButtonType = when (this) {
+private fun EarnBlockUM.TrailingUM.Button.Style.buttonVariant(type: Type): TangemButton.Variant = when (this) {
     EarnBlockUM.TrailingUM.Button.Style.Default -> when (type) {
-        Type.Staking -> TangemButtonType.Accent
-        Type.YieldSupply -> TangemButtonType.Positive
+        Type.Staking -> TangemButton.Variant.Brand
+        Type.YieldSupply -> TangemButton.Variant.Success
     }
-    EarnBlockUM.TrailingUM.Button.Style.Secondary -> TangemButtonType.Secondary
+    EarnBlockUM.TrailingUM.Button.Style.Secondary -> TangemButton.Variant.Secondary
 }
 
 @Composable
