@@ -7,13 +7,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.nftdetails.model.CollectiblesNftDetailsModel
 import com.tangem.features.collectibles.impl.nftdetails.ui.CollectiblesNftDetailsScreen
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
-import kotlinx.serialization.Serializable
 
 internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
@@ -34,10 +34,7 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         )
     }
 
-    data class Params(val userWalletId: UserWalletId, val nftAddress: String, val ownership: Ownership)
-
-    @Serializable
-    enum class Ownership { Owned, NotOwned }
+    data class Params(val userWalletId: UserWalletId, val nftAddress: String, val ownership: CollectibleNftOwnership)
 
     @AssistedFactory
     interface Factory {
