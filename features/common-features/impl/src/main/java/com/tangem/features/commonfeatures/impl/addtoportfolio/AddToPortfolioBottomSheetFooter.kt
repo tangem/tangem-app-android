@@ -11,9 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -36,9 +33,7 @@ internal fun AddToPortfolioBottomSheetFooter(
     onAddFromUserPortfolioClick: (() -> Unit)?,
 ) {
     when (currentRoute.uiSpec().footer) {
-        AddToPortfolioFooterKind.Cancel -> WithLocalHaze {
-            CancelFooterButton(onClick = onBack)
-        }
+        AddToPortfolioFooterKind.Cancel -> CancelFooterButton(onClick = onBack)
         AddToPortfolioFooterKind.UserPortfolioAdd -> {
             val state = userPortfolioState?.value ?: return
             val onClick = onAddFromUserPortfolioClick ?: return
@@ -61,15 +56,15 @@ private fun WithLocalHaze(content: @Composable () -> Unit) {
 
 @Composable
 private fun CancelFooterButton(onClick: () -> Unit) {
-    SecondaryTangemButton(
+    TangemButton(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp),
-        onClick = onClick,
+        variant = TangemButton.Variant.Secondary,
+        size = TangemButton.Size.X12,
         text = resourceReference(R.string.common_cancel),
-        size = TangemButtonSize.X12,
-        shape = TangemButtonShape.Rounded,
+        onClick = onClick,
     )
 }
 
