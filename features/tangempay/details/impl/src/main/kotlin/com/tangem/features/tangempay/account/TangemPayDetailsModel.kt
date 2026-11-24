@@ -118,6 +118,7 @@ internal class TangemPayDetailsModel @Inject constructor(
         isColdWallet = getUserWalletUseCase(userWalletId).getOrNull()?.isColdWallet == true,
         isCardRemovalAnimated = tangemPayFeatureToggles.isCardActionsEnabled,
         isDsMenuEnabled = tangemPayFeatureToggles.isCardActionsEnabled,
+        isPlasticOnItsWayEnabled = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
     )
 
     private val baseState = MutableStateFlow(
@@ -639,7 +640,9 @@ internal class TangemPayDetailsModel @Inject constructor(
 
     private fun sendDeliveryBannerAnalytics() {
         val banner = baseState.value.balanceBlockState.cardsBlockState?.progressBanner
-        val isShown = banner is CardsProgressBannerUM.Delivering || banner is CardsProgressBannerUM.DeliveringMultiple
+        val isShown = banner is CardsProgressBannerUM.Delivering ||
+            banner is CardsProgressBannerUM.DeliveringMultiple ||
+            banner is CardsProgressBannerUM.PlasticIssuing
 
         if (isShown == isDeliveryBannerShown) return
         isDeliveryBannerShown = isShown
