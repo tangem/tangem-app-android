@@ -36,6 +36,8 @@ internal class PolymarketCryptoEventComponent(
             onRetryClick = model::onRetryClick,
             onGoToLiveClick = model::onGoToLiveClick,
             onOutcomeClick = model::onOutcomeClick,
+            onQuickBetClick = model::onQuickBetClick,
+            onQuickBetDismiss = model::onQuickBetDismiss,
             onReadMoreClick = model::onReadMoreClick,
             onResolutionSourceClick = model::onResolutionSourceClick,
         )
