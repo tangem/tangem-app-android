@@ -4,11 +4,14 @@ import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
+import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -21,16 +24,19 @@ class AppsFlyerReferralParamsHandlerTest {
 
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxUnitFun = true)
     private val marketingUidBindingRepository: MarketingUidBindingRepository = mockk(relaxUnitFun = true)
+    private val adOfferKeyReceiver: AdOfferKeyReceiver = mockk()
 
     private lateinit var handler: AppsFlyerReferralParamsHandler
 
     @BeforeEach
     fun setUp() {
-        clearMocks(appsFlyerRepository, marketingUidBindingRepository)
+        clearMocks(appsFlyerRepository, marketingUidBindingRepository, adOfferKeyReceiver)
+        every { adOfferKeyReceiver.receive(any()) } returns false
         handler = AppsFlyerReferralParamsHandler(
             appsFlyerRepository = appsFlyerRepository,
             marketingUidBindingRepository = marketingUidBindingRepository,
             coroutineScope = TestAppCoroutineScope(),
+            adOfferKeyReceiver = adOfferKeyReceiver,
         )
     }
 
@@ -463,6 +469,81 @@ class AppsFlyerReferralParamsHandlerTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class AdOfferKeyHandoff {
+
+        @Test
+        fun `GIVEN offer key in deferred UDL WHEN conversion data follows THEN key is handed over once`() = runTest {
+            // Arrange
+            every { adOfferKeyReceiver.receive(OFFER_KEY) } returns true
+            handler.handle(createDeepLink(deepLinkValue = OFFER_KEY, isDeferred = true))
+
+            // Act
+            handler.handle(conversionData = conversionData(deepLinkValue = OFFER_KEY))
+
+            // Assert
+            verify(exactly = 1) { adOfferKeyReceiver.receive(OFFER_KEY) }
+        }
+
+        @Test
+        fun `GIVEN receiver rejects value WHEN deferred UDL and conversion data arrive THEN both are handed over`() =
+            runTest {
+                // Arrange
+                handler.handle(createDeepLink(deepLinkValue = OFFER_KEY, isDeferred = true))
+
+                // Act
+                handler.handle(conversionData = conversionData(deepLinkValue = OFFER_KEY))
+
+                // Assert
+                verify(exactly = 2) { adOfferKeyReceiver.receive(OFFER_KEY) }
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN link with no unmatched deep_link_value WHEN handle THEN receiver is not asked`(
+            model: AdOfferNotAskedModel,
+        ) = runTest {
+            // Act
+            handler.handle(deepLink = model.deepLink)
+
+            // Assert
+            verify(exactly = 0) { adOfferKeyReceiver.receive(any()) }
+        }
+
+        private fun provideTestModels(): List<AdOfferNotAskedModel> = listOf(
+            AdOfferNotAskedModel(
+                name = "Tangem Pay campaign",
+                deepLink = createDeepLink(deepLinkValue = CAMPAIGN_VALUE),
+            ),
+            AdOfferNotAskedModel(
+                name = "known target",
+                deepLink = createDeepLink(deepLinkValue = "tpay_mobileonboard"),
+            ),
+            AdOfferNotAskedModel(
+                name = "offer key with deferred Tangem Pay af_dp",
+                deepLink = createDeepLink(deepLinkValue = OFFER_KEY, afDp = DIRECT_URI, isDeferred = true),
+            ),
+            AdOfferNotAskedModel(
+                name = "offer key only in af_dp",
+                deepLink = createDeepLink(deepLinkValue = null, afDp = OFFER_KEY),
+            ),
+        )
+
+        @Test
+        fun `GIVEN direct link with spaced offer key WHEN handle THEN raw value is handed over`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = " $OFFER_KEY "))
+
+            // Assert
+            verify(exactly = 1) { adOfferKeyReceiver.receive(" $OFFER_KEY ") }
+        }
+    }
+
+    data class AdOfferNotAskedModel(val name: String, val deepLink: AppsFlyerDeepLink) {
+        override fun toString(): String = name
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class DeferredDirectDeeplink {
 
         @ParameterizedTest
@@ -789,5 +870,6 @@ class AppsFlyerReferralParamsHandlerTest {
         const val DIRECT_URI = "tangem://onboard-visa"
         const val UID = "6a43ab1e856b0d6f"
         const val OTHER_UID = "0f1e2d3c4b5a6978"
+        const val OFFER_KEY = "offer_tron_swap"
     }
 }
