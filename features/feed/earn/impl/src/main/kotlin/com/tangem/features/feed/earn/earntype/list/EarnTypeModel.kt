@@ -29,6 +29,7 @@ import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.EarnTypeComponent
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.components.EarnNetworkFilterComponent
+import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.createEarnTokensListConfig
 import com.tangem.features.feed.earn.model.filters.state.EarnFilterChipsFactory
 import com.tangem.features.feed.earn.model.portfolio.EarnAddToPortfolioLauncher
@@ -65,7 +66,7 @@ internal class EarnTypeModel @Inject constructor(
     private val fetchTopEarnTokensUseCase: FetchTopEarnTokensUseCase,
     private val router: Router,
     private val stateController: EarnStateController,
-    analyticsEventHandler: AnalyticsEventHandler,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
     private val earnFeatureToggles: EarnFeatureToggles,
@@ -135,6 +136,7 @@ internal class EarnTypeModel @Inject constructor(
         get() = stateController.uiState
 
     init {
+        analyticsEventHandler.send(EarnAnalyticsEvent.EarnOpened())
         stateController.update(UpdateEarnFiltersTransformer(EarnFilterChipsFactory.LOADING_NETWORK_ONLY))
         fetchEarnNetworks()
         fetchTopEarnTokens()
@@ -234,9 +236,10 @@ internal class EarnTypeModel @Inject constructor(
         )
     }
 
+    /** Loading is set before the fetch starts, so it can't land after cached tokens already showed. */
     private fun fetchTopEarnTokens() {
+        stateController.update(UpdateOpportunitiesStateLoadingTransformer())
         modelScope.launch(dispatchers.default) {
-            stateController.update(UpdateOpportunitiesStateLoadingTransformer())
             fetchTopEarnTokensUseCase()
         }
     }
