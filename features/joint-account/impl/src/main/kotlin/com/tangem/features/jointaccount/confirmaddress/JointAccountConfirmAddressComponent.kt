@@ -38,5 +38,6 @@ internal class JointAccountConfirmAddressComponent(
         val userWalletId: UserWalletId,
         val cryptoAccountId: String,
         val onActivated: () -> Unit,
+        val onCompromised: () -> Unit,
     )
 }
