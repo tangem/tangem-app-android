@@ -426,6 +426,31 @@ internal class RatingModelTest {
         }
 
         @Test
+        fun `GIVEN submit pending and sheet closed WHEN rate experience clicked THEN sheet stays closed and one request`() =
+            runTest {
+                // Arrange
+                val deferred = CompletableDeferred<Unit>()
+                val model = buildModel(
+                    onSubmit = {
+                        deferred.await()
+                        Unit.right()
+                    },
+                )
+                model.state.value.onRateExperienceClick()
+                model.feedbackContent!!.onRatingSelected(4)
+                model.feedbackContent!!.onSubmit()
+                model.feedbackContent!!.onDismiss()
+
+                // Act
+                model.state.value.onRateExperienceClick()
+                deferred.complete(Unit)
+
+                // Assert
+                assertThat(model.state.value.feedbackBottomSheet.isShown).isFalse()
+                coVerify(exactly = 1) { swapFeedbackUseCase.submit(any()) }
+            }
+
+        @Test
         fun `GIVEN no star selected WHEN send feedback THEN rating service is not called`() = runTest {
             // Arrange
             val model = buildModel()
