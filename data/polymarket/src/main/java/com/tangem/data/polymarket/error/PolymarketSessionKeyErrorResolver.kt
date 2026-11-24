@@ -22,6 +22,7 @@ internal class PolymarketSessionKeyErrorResolver @Inject constructor(
     }
 
     private fun resolveHttp(error: ApiResponseError.HttpException): PolymarketSessionKeyError {
+        if (problemDetailParser.isWalletNotAuthorized(error)) return PolymarketSessionKeyError.WalletNotAuthorized
         val problem = problemDetailParser.parse(error.errorBody)
         val reason = problem?.reason
         val detail = problem?.detail

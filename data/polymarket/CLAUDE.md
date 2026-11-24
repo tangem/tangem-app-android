@@ -89,6 +89,8 @@ from the raw market line, and use each referenced market's trading metadata and 
 - **Errors are RFC-7807 problem details.** The session-key endpoints add a machine-readable `reason`
   (`PolymarketSessionKeyErrorResolver` branches on it; a `401` carries none). Elsewhere the `422` sub-cases
   (relayer rejections) are matched on the `detail` text; unknown text must fall back to `Other`, never fail.
+  A `403` with `code: WALLET_NOT_AUTHORIZED` (wallet not registered for the device) is `WalletNotAuthorized`,
+  matched before the status.
 - **`sessionKeys` in `GET /wallet` is filled only on the lookup by `walletId`.** An element that does not
   decode is dropped, not the wallet status. CLOB `session-signers` sends `valid_until` as a number or a
   string; Moshi's `Long` adapter reads both.
