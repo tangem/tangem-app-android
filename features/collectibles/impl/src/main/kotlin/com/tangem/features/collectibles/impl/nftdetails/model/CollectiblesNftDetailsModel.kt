@@ -208,13 +208,13 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
      * comes from the preloaded front face, so it never resizes once shown.
      */
     private fun showCaseOncePreloaded(nft: CollectibleNft) {
-        val frontLoad = nft.frontImageUrl?.let(imagePreloader::preload)
-        val backLoad = nft.backImageUrl?.let(imagePreloader::preload)
+        val frontLoad = imagePreloader.preload(nft.images.front)
+        val backLoad = imagePreloader.preload(nft.images.back)
 
         modelScope.launch {
             val front = withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
-                backLoad?.job?.await()
-                frontLoad?.job?.await()
+                backLoad.job.await()
+                frontLoad.job.await()
             }
             cardAspect.value = (front as? SuccessResult)?.drawable
                 ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
