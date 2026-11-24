@@ -5,6 +5,6 @@ interface PolymarketFeatureToggles {
     val isPolymarketFastOrdersEnabled: Boolean
     val isPolymarketEventChartsEnabled: Boolean
 
-    /** Crypto Up/Down events. On only together with phase two and fast orders, which the screen builds on. */
+    /** Crypto Up/Down events. Depends on no other toggle: the order they open follows the fast-orders one. */
     val isPolymarketCryptoUpDownEnabled: Boolean
 }
