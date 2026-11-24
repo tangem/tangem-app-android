@@ -28,8 +28,8 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.button.action.ActionButtons
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
@@ -267,11 +267,9 @@ internal fun previewPredictionBalance(balance: BigDecimal) = PredictionBalanceUM
 
 private fun previewButton(text: TextReference, icon: ImageVector, isEnabled: Boolean) = TangemButtonUM(
     text = text,
-    tangemIconUM = TangemIconUM.Icon(
-        imageVector = icon,
-        tintReference = { TangemTheme.colors3.icon.primary },
-    ),
-    type = TangemButtonType.Secondary,
+    iconStart = TangemIconUM.Icon(imageVector = icon),
+    variant = TangemButton.Variant.Material,
+    size = TangemButton.Size.X14,
     isEnabled = isEnabled,
     onClick = {},
 )
