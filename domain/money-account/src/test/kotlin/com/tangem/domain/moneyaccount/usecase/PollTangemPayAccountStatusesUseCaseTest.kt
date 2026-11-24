@@ -48,8 +48,10 @@ internal class PollTangemPayAccountStatusesUseCaseTest {
     private val TestScope.useCase: PollTangemPayAccountStatusesUseCase
         get() = PollTangemPayAccountStatusesUseCase(
             getCustomerSummaryUseCase = getCustomerSummaryUseCase,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase = FetchTangemPayAccountStatusesUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            ),
             timeSource = testTimeSource,
         )
 
