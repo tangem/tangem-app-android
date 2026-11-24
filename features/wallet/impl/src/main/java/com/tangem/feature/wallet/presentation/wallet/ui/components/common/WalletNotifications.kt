@@ -10,11 +10,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import com.tangem.common.ui.notifications.CreatePaymentAccountNotification
 import com.tangem.core.ui.components.notifications.NoteMigrationNotification
 import com.tangem.core.ui.components.notifications.Notification
 import com.tangem.core.ui.extensions.annotatedReference
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemColorPalette
 import com.tangem.core.ui.res.TangemTheme
@@ -66,16 +64,6 @@ internal fun LazyListScope.notifications(configs: ImmutableList<WalletNotificati
                         borderColor = TangemColorPalette.Amaranth,
                         iconTint = TangemTheme.colors3.icon.accent.red,
                         subtitleColor = TangemTheme.colors3.text.primary,
-                    )
-                }
-                is WalletNotification.CreateTangemPayAccount -> {
-                    CreatePaymentAccountNotification(
-                        modifier = modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
-                        onClick = item.onClick,
-                        onCloseClick = item.onCloseClick,
-                        image = R.drawable.img_tangem_pay_banner,
-                        title = resourceReference(R.string.tangempay_onboarding_banner_title),
-                        subtitle = resourceReference(R.string.tangempay_onboarding_banner_description),
                     )
                 }
                 else -> DefaultWalletNotification(item = item, modifier = modifier)
