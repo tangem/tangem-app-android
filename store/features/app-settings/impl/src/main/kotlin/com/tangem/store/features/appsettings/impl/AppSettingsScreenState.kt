@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings
+package com.tangem.store.features.appsettings.impl
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable

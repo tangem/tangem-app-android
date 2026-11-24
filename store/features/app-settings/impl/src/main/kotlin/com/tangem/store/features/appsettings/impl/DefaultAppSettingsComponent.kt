@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings
+package com.tangem.store.features.appsettings.impl
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,9 +9,9 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.tap.features.details.ui.appsettings.api.AppSettingsComponent
-import com.tangem.tap.features.details.ui.appsettings.model.AppSettingsDialogConfig
-import com.tangem.tap.features.details.ui.appsettings.model.AppSettingsModel
+import com.tangem.store.features.appsettings.api.AppSettingsComponent
+import com.tangem.store.features.appsettings.impl.model.AppSettingsDialogConfig
+import com.tangem.store.features.appsettings.impl.model.AppSettingsModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
