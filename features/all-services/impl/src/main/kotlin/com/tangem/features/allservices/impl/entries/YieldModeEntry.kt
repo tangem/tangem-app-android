@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
@@ -13,7 +12,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.res.generated.assets.il_account_yield
 import com.tangem.domain.models.earn.EarnType
-import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.entries.model.EarnOfferEntryModel
 import com.tangem.features.allservices.impl.ui.AllServicesEntryIcon
@@ -38,9 +36,7 @@ internal class YieldModeEntry(
             subtitle = bestApy?.let { apy ->
                 resourceReference(R.string.all_services_yield_mode_subtitle, wrappedList(apy))
             },
-            onClick = {
-                router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Yield, isTypeLocked = true))
-            },
+            onClick = model::onClick,
             modifier = modifier,
             icon = {
                 AllServicesEntryIcon(

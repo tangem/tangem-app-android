@@ -281,6 +281,7 @@ sealed class AppRoute(val path: String) : Route {
         val userWalletId: UserWalletId,
         val cryptoCurrency: CryptoCurrency,
         val integrationId: StakingIntegrationID,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/staking/${userWalletId.stringValue}/${cryptoCurrency.id.value}/${integrationId.value}")
 
     @Serializable
@@ -531,7 +532,9 @@ sealed class AppRoute(val path: String) : Route {
 
     /** Crypto account intro for callers that can't tell which wallet: it asks, then opens [CreateAccount]. */
     @Serializable
-    data object CryptoAccountIntro : AppRoute(path = "/crypto_account_intro")
+    data class CryptoAccountIntro(
+        val source: AnalyticsParam.ScreensSources,
+    ) : AppRoute(path = "/crypto_account_intro")
 
     /** [userWalletId] is null when the caller can't tell which wallet: the flow asks after its intro. */
     @Serializable
@@ -697,6 +700,7 @@ sealed class AppRoute(val path: String) : Route {
         val cryptoCurrency: CryptoCurrency,
         val apy: String,
         val account: AccountKind = AccountKind.Portfolio,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/yield_supply_entry/${userWalletId.stringValue}/${cryptoCurrency.symbol}") {
 
         /**
@@ -761,6 +765,7 @@ sealed class AppRoute(val path: String) : Route {
         val preselectedEarnType: PreselectedEarnType? = null,
         val preselectedNetworkId: String? = null,
         val isTypeLocked: Boolean = false,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/earn")
 
     @Serializable

@@ -25,6 +25,9 @@ dependencies {
     api(projects.domain.models)
     api(projects.domain.tokens.models)
 
+    /** Test */
+    testImplementation(projects.test.core)
+
     /** Compose */
 
     /** Tests */

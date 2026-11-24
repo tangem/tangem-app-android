@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay
 
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.account.TangemPayTariffPlan
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -130,23 +131,77 @@ internal class TangemPayAnalyticsEventsTest {
         EventModel(
             event = TangemPayAnalyticsEvents.ActivationScreenOpened(
                 entryChannel = TangemPayAnalyticsEvents.EntryChannel.BANNER,
+                entryPoint = TangemPayEntryPoint.BANNER,
             ),
             expectedId = "[Visa Onboarding] Visa Activation Screen Opened",
             expectedParams = mapOf(
                 "entry_intent" to "generic",
                 "entry_channel" to "banner",
                 "first_product_listed" to "card",
+                "Source" to "Banner",
             ),
         ),
         EventModel(
-            event = TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = null),
+            event = TangemPayAnalyticsEvents.ActivationScreenOpened(
+                entryChannel = TangemPayAnalyticsEvents.EntryChannel.DETAILS,
+                entryPoint = TangemPayEntryPoint.DETAILS,
+            ),
             expectedId = "[Visa Onboarding] Visa Activation Screen Opened",
-            expectedParams = mapOf("entry_intent" to "generic", "first_product_listed" to "card"),
+            expectedParams = mapOf(
+                "entry_intent" to "generic",
+                "entry_channel" to "details",
+                "first_product_listed" to "card",
+                "Source" to "Details",
+            ),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.ActivationScreenOpened(
+                entryChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK,
+                entryPoint = TangemPayEntryPoint.DEEPLINK,
+            ),
+            expectedId = "[Visa Onboarding] Visa Activation Screen Opened",
+            expectedParams = mapOf(
+                "entry_intent" to "generic",
+                "entry_channel" to "deeplink",
+                "first_product_listed" to "card",
+                "Source" to "Deeplink",
+            ),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.ActivationScreenOpened(
+                entryChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
+                entryPoint = TangemPayEntryPoint.ALL_SERVICES,
+            ),
+            expectedId = "[Visa Onboarding] Visa Activation Screen Opened",
+            expectedParams = mapOf(
+                "entry_intent" to "generic",
+                "entry_channel" to "all_services",
+                "first_product_listed" to "card",
+                "Source" to "All Services",
+            ),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.ActivationScreenOpened(
+                entryChannel = null,
+                entryPoint = null,
+            ),
+            expectedId = "[Visa Onboarding] Visa Activation Screen Opened",
+            expectedParams = mapOf(
+                "entry_intent" to "generic",
+                "first_product_listed" to "card",
+            ),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.GetCardClicked(entryChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK),
             expectedId = "[Visa Onboarding] Button - Visa Get Card",
             expectedParams = mapOf("entry_intent" to "generic", "entry_channel" to "deeplink"),
+        ),
+        EventModel(
+            event = TangemPayAnalyticsEvents.GetCardClicked(
+                entryChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
+            ),
+            expectedId = "[Visa Onboarding] Button - Visa Get Card",
+            expectedParams = mapOf("entry_intent" to "generic", "entry_channel" to "all_services"),
         ),
         EventModel(
             event = TangemPayAnalyticsEvents.GetCardClicked(entryChannel = null),
