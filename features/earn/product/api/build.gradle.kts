@@ -36,7 +36,11 @@ dependencies {
     api(deps.arrow.core)
     api(deps.kotlin.coroutines)
     api(deps.kotlin.datetime)
+    implementation(deps.kotlin.immutable.collections)
     api(deps.kotlin.serialization.core)
+
+    /** AndroidX */
+    implementation(deps.androidx.annotation)
 
     /** DI */
     implementation(deps.hilt.core)
@@ -45,4 +49,5 @@ dependencies {
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
     testImplementation(deps.kotlin.serialization)
+    testImplementation(deps.compose.ui)
 }
