@@ -34,5 +34,9 @@
     {
         "name": "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED",
+        "version": "undefined"
     }
 ]
