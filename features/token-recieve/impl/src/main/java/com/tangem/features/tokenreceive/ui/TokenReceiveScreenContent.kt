@@ -128,7 +128,12 @@ private fun HowToReceiveRow(state: HowToReceiveUM) {
                         .background(color = TangemTheme.colors3.bg.transparent.primary, shape = CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    TangemIcon(TangemIconUM.Icon(Icons.ic_info_20))
+                    TangemIcon(
+                        TangemIconUM.Icon(
+                            imageVector = Icons.ic_info_20,
+                            tintReference = { TangemTheme.colors3.icon.primary },
+                        ),
+                    )
                 }
             },
         )
