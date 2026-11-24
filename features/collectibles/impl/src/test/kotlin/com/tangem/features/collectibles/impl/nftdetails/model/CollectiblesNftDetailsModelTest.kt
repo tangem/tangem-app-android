@@ -1,9 +1,11 @@
 package com.tangem.features.collectibles.impl.nftdetails.model
 
 import arrow.core.left
+import android.graphics.drawable.Drawable
 import coil.request.Disposable
 import coil.request.ErrorResult
 import coil.request.ImageResult
+import coil.request.SuccessResult
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
@@ -33,6 +35,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
@@ -197,6 +200,30 @@ internal class CollectiblesNftDetailsModelTest {
             // Assert
             assertThat(model.buyback()).isNull()
         }
+
+        @Test
+        fun `GIVEN the back misses the timeout WHEN model created THEN the case takes the loaded front aspect`() =
+            runTest {
+                // Arrange
+                val front = mockk<Drawable> {
+                    every { intrinsicWidth } returns 1024
+                    every { intrinsicHeight } returns 1729
+                }
+                val frontLoad = mockk<Disposable> {
+                    every { job } returns CompletableDeferred<ImageResult>(mockk<SuccessResult> {
+                        every { drawable } returns front
+                    })
+                }
+                val backLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
+                every { imagePreloader.preload(createImages().front) } returns frontLoad
+                every { imagePreloader.preload(createImages().back) } returns backLoad
+
+                // Act
+                val model = startModel()
+
+                // Assert
+                assertThat(model.content().cardAspect).isEqualTo(1729f / 1024f)
+            }
 
         @Test
         fun `GIVEN the card is not in the inventory WHEN model created THEN the screen closes with an error`() =
