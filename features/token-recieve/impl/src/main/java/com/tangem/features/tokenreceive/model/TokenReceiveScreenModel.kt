@@ -11,6 +11,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
+import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveScreenComponent
 import com.tangem.features.tokenreceive.entity.ReceiveAddress
 import com.tangem.features.tokenreceive.entity.ReceiveScreenStateFactory
@@ -32,6 +33,7 @@ internal class TokenReceiveScreenModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val messageSender: UiMessageSender,
+    featureToggles: TokenReceiveFeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<TokenReceiveScreenComponent.Params>()
@@ -43,7 +45,7 @@ internal class TokenReceiveScreenModel @Inject constructor(
         type = config.type,
         tokenName = params.tokenName,
         shouldShowMemoDisclaimer = config.shouldShowMemoDisclaimer,
-        shouldShowReceiveHelper = config.shouldShowReceiveHelper,
+        shouldShowReceiveHelper = config.shouldShowReceiveHelper && featureToggles.isReceiveHelperEnabled,
         iconState = params.receiveState.value.iconState,
         warnings = params.warnings,
     )
