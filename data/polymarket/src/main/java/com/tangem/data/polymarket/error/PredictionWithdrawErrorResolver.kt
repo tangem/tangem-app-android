@@ -19,6 +19,7 @@ internal class PredictionWithdrawErrorResolver @Inject constructor(
     }
 
     private fun resolveHttp(error: ApiResponseError.HttpException): PredictionWithdrawError {
+        if (problemDetailParser.isWalletNotAuthorized(error)) return PredictionWithdrawError.WalletNotAuthorized
         val detail = problemDetailParser.parseDetail(error.errorBody)
         return when (error.code) {
             Code.BAD_REQUEST -> PredictionWithdrawError.InvalidRequest(detail = detail)
