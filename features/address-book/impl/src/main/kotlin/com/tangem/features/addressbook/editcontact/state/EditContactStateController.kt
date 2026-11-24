@@ -3,8 +3,8 @@ package com.tangem.features.addressbook.editcontact.state
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.account.CryptoPortfolioIcon
@@ -53,7 +53,8 @@ internal class EditContactStateController @Inject constructor() {
             isAddAddressEnabled = true,
             saveButton = TangemButtonUM(
                 text = TextReference.Res(R.string.address_book_save_contact),
-                type = TangemButtonType.Primary,
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
                 isEnabled = false,
                 onClick = {},
             ),
