@@ -19,6 +19,8 @@ interface SwapChooseTokenNetworkComponent : ComposableBottomSheetComponent {
         val onDismiss: () -> Unit,
         val onResult: (SwapCurrencies, CryptoCurrency) -> Unit,
         val onSwapClick: (CryptoCurrency) -> Unit,
+        /** Draws the sheet as a DS3 modal; the host decides, as the redesign is gated by its toggle */
+        val isDs3Modal: Boolean = false,
     )
 
     interface Factory : ComponentFactory<Params, SwapChooseTokenNetworkComponent>
