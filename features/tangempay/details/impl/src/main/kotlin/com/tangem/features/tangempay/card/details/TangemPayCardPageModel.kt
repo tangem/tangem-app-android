@@ -352,7 +352,9 @@ internal class TangemPayCardPageModel @Inject constructor(
                 card.frozenState
             }
             googleWalletController.updateFrozenState(frozenState)
-            if (card.state == TangemPayCardState.Delivering) loadDeliveryEmail()
+            if (card.state == TangemPayCardState.Delivering && !tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
+                loadDeliveryEmail()
+            }
             uiState.update { uiState ->
                 uiState.copy(
                     dailyLimitState = buildDailyLimitState(state),
@@ -363,7 +365,8 @@ internal class TangemPayCardPageModel @Inject constructor(
                         isAwaitingActivation = card.state.isAwaitingActivation,
                     ),
                     cardState = card.state,
-                    delivery = buildDeliveryState(cardState = card.state, email = email),
+                    delivery = buildDeliveryState(card = card, email = email),
+                    isProgressStatusUnderCard = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
                 )
             }
             sendDeliveryDetailsAnalytics(cardState = card.state)
@@ -375,13 +378,26 @@ internal class TangemPayCardPageModel @Inject constructor(
         if (!tangemPayFeatureToggles.isOrderFrameworkEnabled) subscribeToCardFrozenState(selectedId)
     }
 
-    private fun buildDeliveryState(cardState: TangemPayCardState, email: String?): TangemPayCardDeliveryUM? {
-        if (cardState != TangemPayCardState.Delivering) return null
-        return TangemPayCardDeliveryUM(
-            email = email.orEmpty(),
-            onContactSupportClick = ::onContactSupportClicked,
-            onActivateCardClick = ::onClickActivateCard,
-        )
+    private fun buildDeliveryState(card: TangemPayCard, email: String?): TangemPayCardDeliveryUM? {
+        if (card.state != TangemPayCardState.Delivering) return null
+        if (!tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
+            return TangemPayCardDeliveryUM.Legacy(
+                email = email.orEmpty(),
+                onContactSupportClick = ::onContactSupportClicked,
+                onActivateCardClick = ::onClickActivateCard,
+            )
+        }
+        val onContactSupportClick = ::onContactSupportClicked.takeUnless {
+            tangemPayFeatureToggles.isCardActionsEnabled
+        }
+        return if (card.isPlaceholder) {
+            TangemPayCardDeliveryUM.Issuing(onContactSupportClick = onContactSupportClick)
+        } else {
+            TangemPayCardDeliveryUM.OnItsWay(
+                onContactSupportClick = onContactSupportClick,
+                onGotCardClick = ::onClickActivateCard,
+            )
+        }
     }
 
     private fun sendDeliveryDetailsAnalytics(cardState: TangemPayCardState) {

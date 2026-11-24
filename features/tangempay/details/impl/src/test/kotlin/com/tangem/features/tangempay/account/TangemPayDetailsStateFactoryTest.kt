@@ -76,6 +76,16 @@ internal class TangemPayDetailsStateFactoryTest {
         isDsMenuEnabled = true,
     )
 
+    private val plasticOnItsWayFactory = TangemPayDetailsStateFactory(
+        onBack = {},
+        onOpenMenu = {},
+        intents = intents,
+        isColdWallet = true,
+        isCardRemovalAnimated = false,
+        isDsMenuEnabled = false,
+        isPlasticOnItsWayEnabled = true,
+    )
+
     @BeforeEach
     fun resetMocks() {
         clearMocks(intents, availableNetwork, notIssuedNetwork)
@@ -904,7 +914,60 @@ internal class TangemPayDetailsStateFactoryTest {
         val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
 
         // Assert
-        assertThat((banner as CardsProgressBannerUM.Delivering).onActivateClick).isNull()
+        val delivering = banner as CardsProgressBannerUM.Delivering
+        assertThat(delivering.onActivateClick).isNull()
+        assertThat(delivering.isGotCardButton).isFalse()
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and single delivering placeholder WHEN getLoadedState THEN banner is PlasticIssuing`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(
+                activeUnfrozenCard,
+                tangemPayCard(id = "order_1", state = TangemPayCardState.Delivering, isPlaceholder = true),
+            ),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+
+        // Assert
+        assertThat(banner).isEqualTo(CardsProgressBannerUM.PlasticIssuing)
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and single issued delivering card WHEN banner clicked THEN got card button opens activation`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(activeUnfrozenCard, deliveringCard(id = "plastic")),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+        val delivering = banner as CardsProgressBannerUM.Delivering
+        delivering.onActivateClick!!.invoke()
+
+        // Assert
+        assertThat(delivering.isGotCardButton).isTrue()
+        verify(exactly = 1) { intents.onActivateCardClick("plastic") }
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and placeholder plus issued card delivering WHEN getLoadedState THEN banner is DeliveringMultiple`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(
+                tangemPayCard(id = "order_1", state = TangemPayCardState.Delivering, isPlaceholder = true),
+                deliveringCard(id = "plastic"),
+            ),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+
+        // Assert
+        assertThat(banner).isEqualTo(CardsProgressBannerUM.DeliveringMultiple)
     }
 
     @ParameterizedTest
