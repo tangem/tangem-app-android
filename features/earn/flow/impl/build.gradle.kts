@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.earn.product.api)
     implementation(projects.features.send.api)
+    implementation(projects.features.txhistory.api)
 
     /** Common */
     implementation(projects.common)
@@ -23,6 +24,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
+    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.res)
@@ -30,6 +32,7 @@ dependencies {
     implementation(projects.core.utils)
 
     /** AndroidX */
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
 
     /** Domain */

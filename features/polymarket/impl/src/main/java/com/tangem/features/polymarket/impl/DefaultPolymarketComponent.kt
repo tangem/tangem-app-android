@@ -136,6 +136,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         is PolymarketRoute.EventDetails -> configuration.createEventDetailsComponent(
             context = factoryContext,
             isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+            isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled,
         )
         is PolymarketRoute.PlacePrediction -> PlacePredictionComponent(
             appComponentContext = factoryContext,
