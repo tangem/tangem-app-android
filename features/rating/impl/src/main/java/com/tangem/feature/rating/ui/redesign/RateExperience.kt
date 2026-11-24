@@ -32,8 +32,7 @@ import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 
 /**
- * "Rate experience" button of the swap details sheet. It opens [RateExperienceBottomSheet] and stays on screen once
- * the swap is rated, disabled, so the actions row next to it keeps its layout.
+ * Stays on screen, disabled, once the swap is rated, so the actions row next to it keeps its layout.
  *
  * [Figma](https://www.figma.com/design/Qqm0dNTOnqtxLYEcmgc32C/Store?node-id=32284-160220)
  */
