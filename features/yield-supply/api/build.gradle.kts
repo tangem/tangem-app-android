@@ -30,6 +30,4 @@ dependencies {
 
     /** Compose */
 
-    /** Tests */
-    testImplementation(projects.test.core)
 }
