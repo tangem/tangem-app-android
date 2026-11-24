@@ -82,6 +82,7 @@ import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvid
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
+import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
@@ -164,6 +165,7 @@ internal class WalletModel @Inject constructor(
 
     val askBiometryModelCallbacks = AskBiometryModelCallbacks()
     val tangemPayKycRejectedCallbacks = TangemPayKycRejectedCallbacks()
+    val moneyAccountActivationCallback = MoneyAccountActivationCallback()
     val askForPushNotificationsModelCallbacks = AskForPushNotificationsCallbacks()
     val uiState: StateFlow<WalletScreenState> = stateHolder.uiState
 
@@ -1023,6 +1025,12 @@ internal class WalletModel @Inject constructor(
 
         override fun onDenied() {
             analyticsEventsHandler.send(MainScreenAnalyticsEvent.EnableBiometrics(AnalyticsParam.OnOffState.Off))
+            innerWalletRouter.dialogNavigation.dismiss()
+        }
+    }
+
+    inner class MoneyAccountActivationCallback : MoneyAccountActivationComponent.ModelCallback {
+        override fun onActivationDismiss() {
             innerWalletRouter.dialogNavigation.dismiss()
         }
     }
