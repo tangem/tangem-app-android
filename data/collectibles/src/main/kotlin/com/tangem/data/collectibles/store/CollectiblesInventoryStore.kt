@@ -41,6 +41,15 @@ internal class CollectiblesInventoryStore(
         }
     }
 
+    suspend fun remove(userWalletId: UserWalletId, nftAddress: String) {
+        val key = userWalletId.stringValue
+        dataStore.updateData { dto ->
+            val items = dto.itemsByWallet[key] ?: return@updateData dto
+            val remaining = items.filterNot { item -> item.asset.nftAddress == nftAddress }
+            dto.copy(itemsByWallet = dto.itemsByWallet + (key to remaining))
+        }
+    }
+
     suspend fun clear(userWalletIds: List<UserWalletId>) {
         val keys = userWalletIds.map(UserWalletId::stringValue).toSet()
         dataStore.updateData { dto -> dto.copy(itemsByWallet = dto.itemsByWallet - keys) }
