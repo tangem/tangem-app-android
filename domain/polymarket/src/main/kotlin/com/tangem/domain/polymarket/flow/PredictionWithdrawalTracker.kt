@@ -46,11 +46,7 @@ class PredictionWithdrawalTracker(
             if (resent.leftOrNull() != PredictionWithdrawalFailure.WalletBusy) {
                 return resent.fold(
                     ifLeft = { failure ->
-                        if (failure == PredictionWithdrawalFailure.NothingToResend) {
-                            TangemLogger.i("The recorded withdrawal is gone, nothing to resend")
-                        } else {
-                            TangemLogger.e("The recorded withdrawal could not be resent: $failure")
-                        }
+                        TangemLogger.e("The recorded withdrawal could not be resent: $failure")
                         null
                     },
                     ifRight = { receipt -> receipt.transactionId.takeUnless { release(userWalletId, receipt) } },

@@ -71,7 +71,9 @@ class SubmitPredictionWithdrawalInteractor(
      * holds the recipient and amount as read out of the calldata
      */
     suspend fun prepare(params: Params): Either<PredictionWithdrawalFailure, PreparedPredictionWithdrawal> = either {
-        ensure(readRecord(params.userWalletId) == null) { PredictionWithdrawalFailure.AlreadyInFlight }
+        ensure(readStoredRecord(params.userWalletId)?.takeUnless { it.isAbandoned() } == null) {
+            PredictionWithdrawalFailure.AlreadyInFlight
+        }
 
         val amountBaseUnits = PredictionCollateralAmount.toBaseUnits(params.amount)
             .getOrNull() ?: raise(PredictionWithdrawalFailure.AmountRejected)
@@ -117,7 +119,7 @@ class SubmitPredictionWithdrawalInteractor(
         prepared: PreparedPredictionWithdrawal,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> = either {
         ensure(!PolymarketRelayerDeadline.isExpired(prepared.deadline)) { PredictionWithdrawalFailure.Expired }
-        ensure(readRecord(prepared.userWalletId) == null) { PredictionWithdrawalFailure.AlreadyInFlight }
+        ensure(readRecordLocked(prepared.userWalletId) == null) { PredictionWithdrawalFailure.AlreadyInFlight }
 
         val nonce = polymarketRepository.getRelayerNonce(prepared.ownerAddress)
             .getOrNull()
@@ -157,7 +159,7 @@ class SubmitPredictionWithdrawalInteractor(
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> =
         depositWalletLock.withBatchOrBusy(userWalletId) {
             either {
-                val record = readRecord(userWalletId) ?: raise(PredictionWithdrawalFailure.NothingToResend)
+                val record = readRecordLocked(userWalletId) ?: raise(PredictionWithdrawalFailure.NothingToResend)
 
                 send(userWalletId = userWalletId, walletId = walletId, batch = record.batch)
             }
@@ -185,11 +187,15 @@ class SubmitPredictionWithdrawalInteractor(
         return receipt
     }
 
-    private suspend fun Raise<PredictionWithdrawalFailure>.readRecord(
+    private suspend fun Raise<PredictionWithdrawalFailure>.readStoredRecord(
+        userWalletId: UserWalletId,
+    ): PredictionWithdrawalRecord? = runSuspendCatching { store.get(userWalletId) }
+        .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+
+    private suspend fun Raise<PredictionWithdrawalFailure>.readRecordLocked(
         userWalletId: UserWalletId,
     ): PredictionWithdrawalRecord? {
-        val record = runSuspendCatching { store.get(userWalletId) }
-            .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+        val record = readStoredRecord(userWalletId)
         if (record == null || !record.isAbandoned()) return record
 
         TangemLogger.i("The unacknowledged withdrawal passed its deadline and settlement grace, clearing it")
