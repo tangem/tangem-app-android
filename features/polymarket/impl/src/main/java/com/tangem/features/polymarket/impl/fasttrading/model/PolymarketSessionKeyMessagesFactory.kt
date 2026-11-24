@@ -33,7 +33,6 @@ internal object PolymarketSessionKeyMessagesFactory {
 
     fun create(operation: PolymarketSessionKeyOperation): SnackbarMessage? = when (operation.request) {
         PolymarketSessionKeyOperationRequest.Activate,
-        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Reactivate,
         -> R.string.prediction_session_key_toast_activation_in_progress
             .takeIf { operation.stage != PolymarketSessionKeyOperationStage.SIGNING }
@@ -41,6 +40,7 @@ internal object PolymarketSessionKeyMessagesFactory {
         is PolymarketSessionKeyOperationRequest.Revoke -> R.string.prediction_session_key_toast_revoking
             .takeIf { operation.stage == PolymarketSessionKeyOperationStage.REVOKING }
             ?.let(::infoToast)
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
         -> null
