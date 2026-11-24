@@ -369,6 +369,7 @@ include(":features:earn:impl")
 include(":features:earn:lending:impl")
 include(":features:earn:product:api")
 include(":features:earn:staking:impl")
+include(":features:earn:vault:impl")
 include(":features:earn:yield:impl")
 
 include(":features:force-update:api")

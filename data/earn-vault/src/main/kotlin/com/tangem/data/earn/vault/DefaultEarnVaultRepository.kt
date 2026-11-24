@@ -74,7 +74,7 @@ internal class DefaultEarnVaultRepository @Inject constructor(
 
     override fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?> {
         val key = positionsKey(networkId, address)
-        return positions.get().map { stored -> stored[key]?.positions }.distinctUntilChanged()
+        return positions.get().map { stored -> stored[key]?.positions }.distinctUntilChanged { old, new -> old === new }
     }
 
     override suspend fun updatePositions(
@@ -155,7 +155,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
 
     private data class PositionsKey(val networkId: String, val address: String)
 
-    private data class StoredPositions(val positions: EarnVaultPositions, val readAt: Long)
+    /** Not a data class: two reads of equal positions must stay distinct for [positionsFlow] to emit both */
+    private class StoredPositions(val positions: EarnVaultPositions, val readAt: Long)
 
     private companion object {
         const val POSITIONS_REUSE_MILLIS = 60 * 1000L
