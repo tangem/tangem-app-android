@@ -359,7 +359,7 @@ internal class EditContactModelTest {
         advanceUntilIdle()
 
         // Assert — a cold wallet signs via NFC, so the button carries the Tangem logo.
-        assertThat(model.state.value.saveButton.tangemIconUM).isNotNull()
+        assertThat(model.state.value.saveButton.iconEnd).isNotNull()
     }
 
     @Test

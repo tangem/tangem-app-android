@@ -114,6 +114,7 @@ internal class TangemPayCloseCardConfirmModel @Inject constructor(
         cardName = card.name,
         lastDigits = card.card.lastDigits,
         canFreeze = params.canFreeze,
+        isOnlyCard = params.isOnlyCard,
         isClosingInProgress = isClosingInProgress,
         onCloseCardClick = ::onCloseCard,
         onFreezeInsteadClick = ::onFreezeInstead,

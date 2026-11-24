@@ -386,7 +386,7 @@ internal class JointOperationModel @Inject constructor(
         when (operation.role) {
             Role.INITIATOR -> {
                 userActions.update { it.withOutcome(Outcome.Deleted) }
-                uiMessageSender.send(deletedSnackbar)
+                uiMessageSender.send(canceledSnackbar)
             }
             Role.MEMBER -> userActions.update { it.withOutcome(Outcome.Answered(Answer.DECLINED)) }
             Role.UNKNOWN -> Unit
@@ -588,8 +588,8 @@ private fun JointOperationState.toContent(
     ),
 )
 
-private val deletedSnackbar = SnackbarMessage(
-    message = resourceReference(CoreUiR.string.joint_operation_deleted_snackbar),
+private val canceledSnackbar = SnackbarMessage(
+    message = resourceReference(CoreUiR.string.joint_operation_cancelled_snackbar),
     startIconId = CoreUiR.drawable.ic_trash_24,
 )
 

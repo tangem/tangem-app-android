@@ -4,8 +4,8 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -46,24 +46,24 @@ internal class TokenDetailsStateController @Inject constructor() {
             balanceBlockUM = TokenDetailsBalanceBlockUM.Loading(
                 addFundsButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_addfunds_title),
-                    tangemIconUM = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_down_24),
+                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_down_24),
                     onClick = { },
                     isEnabled = true,
-                    type = TangemButtonType.Secondary,
+                    variant = TangemButton.Variant.Material,
                 ),
                 swapButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_swap_title),
-                    tangemIconUM = TangemIconUM.Icon(iconRes = R.drawable.ic_exchange_default_24),
+                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_exchange_default_24),
                     onClick = { },
                     isEnabled = false,
-                    type = TangemButtonType.Secondary,
+                    variant = TangemButton.Variant.Material,
                 ),
                 transferButton = TangemButtonUM(
                     text = resourceReference(R.string.actionbutton_transfer_title),
-                    tangemIconUM = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_up_24),
+                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_up_24),
                     onClick = { },
                     isEnabled = true,
-                    type = TangemButtonType.Secondary,
+                    variant = TangemButton.Variant.Material,
                 ),
                 tokenBalanceTypeUM = TokenBalanceTypeUM.Single,
                 currencyIconState = CurrencyIconState.Loading,

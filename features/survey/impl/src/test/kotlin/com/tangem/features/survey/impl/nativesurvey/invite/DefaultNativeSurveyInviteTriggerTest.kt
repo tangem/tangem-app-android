@@ -3,6 +3,8 @@ package com.tangem.features.survey.impl.nativesurvey.invite
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.hashedStringValue
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
@@ -31,9 +33,11 @@ internal class DefaultNativeSurveyInviteTriggerTest {
     fun setUp() {
         clearMocks(surveyFeatureToggles, repository, abTestsManager, userWallet)
         every { userWallet.isLocked } returns false
+        every { userWallet.walletId } returns WALLET_ID
         every { surveyFeatureToggles.isNpsSurveyEnabled } returns true
         every { repository.isAvailable } returns true
         coEvery { repository.isSheetClosed(any()) } returns false
+        every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns true
         every { abTestsManager.peekValue(FLAG_KEY) } returns "funded_30d"
         every { abTestsManager.peekPayload(FLAG_KEY) } returns PAYLOAD
         coEvery { abTestsManager.getValue(FLAG_KEY, any()) } returns "funded_30d"
@@ -64,6 +68,7 @@ internal class DefaultNativeSurveyInviteTriggerTest {
             every { surveyFeatureToggles.isNpsSurveyEnabled } returns model.isEnabled
             every { repository.isAvailable } returns model.hasToken
             every { userWallet.isLocked } returns model.isLocked
+            every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns model.isFetched
             every { abTestsManager.peekValue(FLAG_KEY) } returns model.variant
 
             // Act
@@ -80,22 +85,37 @@ internal class DefaultNativeSurveyInviteTriggerTest {
             EarlyExitModel(case = "no token", hasToken = false),
             EarlyExitModel(case = "slot taken", isSlotTaken = true),
             EarlyExitModel(case = "locked wallet", isLocked = true),
+            EarlyExitModel(case = "variants not fetched for the wallet", isFetched = false),
             EarlyExitModel(case = "no variant", variant = null, variantReads = 1),
         )
     }
 
-    @Test
-    fun `GIVEN a check of this launch WHEN checked again THEN nothing is found`() = runTest {
-        // Arrange
-        val trigger = createTrigger()
-        trigger.findInvite(userWallet, isSlotTaken = { true })
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RepeatedCheck {
 
-        // Act
-        val actual = trigger.findInvite(userWallet, isSlotTaken = { false })
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a failed check of this launch WHEN checked again THEN nothing is found`(model: FirstCheckModel) =
+            runTest {
+                // Arrange
+                val trigger = createTrigger()
+                every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns model.isFetched
+                trigger.findInvite(userWallet, isSlotTaken = { model.isSlotTaken })
+                every { abTestsManager.hasFetchedVariants(WALLET_ID.hashedStringValue) } returns true
 
-        // Assert
-        assertThat(actual).isNull()
-        verify(exactly = 0) { abTestsManager.peekValue(any()) }
+                // Act
+                val actual = trigger.findInvite(userWallet, isSlotTaken = { false })
+
+                // Assert
+                assertThat(actual).isNull()
+                verify(exactly = 0) { abTestsManager.peekValue(any()) }
+            }
+
+        private fun provideTestModels() = listOf(
+            FirstCheckModel(case = "slot taken", isSlotTaken = true),
+            FirstCheckModel(case = "variants not fetched", isFetched = false),
+        )
     }
 
     @Test
@@ -193,9 +213,14 @@ internal class DefaultNativeSurveyInviteTriggerTest {
         val hasToken: Boolean = true,
         val isSlotTaken: Boolean = false,
         val isLocked: Boolean = false,
+        val isFetched: Boolean = true,
         val variant: String? = "funded_30d",
         val variantReads: Int = 0,
     ) {
+        override fun toString() = case
+    }
+
+    data class FirstCheckModel(val case: String, val isSlotTaken: Boolean = false, val isFetched: Boolean = true) {
         override fun toString() = case
     }
 
@@ -206,6 +231,7 @@ internal class DefaultNativeSurveyInviteTriggerTest {
     private companion object {
         const val FLAG_KEY = "twi_1898_nps_survey"
         const val SURVEY_ID = 283996L
+        val WALLET_ID = UserWalletId("011")
         const val PAYLOAD =
             """{"survey_id":283996,"stage":"funded_30d","repeat_after_days":180,"retry_after_close_days":30}"""
     }

@@ -2,9 +2,11 @@ package com.tangem.features.managetokens.entity.managetokens
 
 import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.fields.entity.SearchBarUM
+import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.event.StateEvent
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 
 @Immutable
@@ -18,6 +20,21 @@ internal sealed class ManageTokensUM {
     abstract val search: SearchBarUM
     abstract val loadMore: () -> Boolean
     abstract val scrollToTop: StateEvent<Unit>
+
+    @RemoveWithToggle(
+        toggleName = "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+        description = "Replace search: SearchBarUM with TangemSearch.State and drop this getter",
+    )
+    val searchState: TangemSearch.State
+        get() = TangemSearch.State(
+            placeholderText = search.placeholderText,
+            query = search.query,
+            onQueryChange = search.onQueryChange,
+            isActive = search.isActive,
+            onActiveChange = search.onActiveChange,
+            onClearClick = search.onClearClick,
+            onCloseClick = search.onCancelClick,
+        )
 
     data class ReadContent(
         override val popBack: () -> Unit,

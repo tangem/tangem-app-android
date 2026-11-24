@@ -3,6 +3,7 @@ package com.tangem.data.collectibles
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
+import com.tangem.domain.collectibles.models.CollectibleImages
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.models.wallet.UserWalletId
@@ -142,8 +143,7 @@ internal object MachineFactory {
             id = "12345678",
             gemrate = null,
         ),
-        frontImageUrl: String? = "https://cdn.tangem.com/nft.png",
-        backImageUrl: String? = "https://cdn.tangem.com/nft_back.png",
+        images: CollectibleImages = ImagesFactory.createImages(nftAddress),
         insuredValue: BigDecimal? = BigDecimal("2.40"),
     ) = CollectibleNft(
         nftAddress = nftAddress,
@@ -157,8 +157,7 @@ internal object MachineFactory {
         grade = grade,
         insuredValue = insuredValue,
         rarity = rarity,
-        frontImageUrl = frontImageUrl,
-        backImageUrl = backImageUrl,
+        images = images,
     )
 
     fun createNftDto(

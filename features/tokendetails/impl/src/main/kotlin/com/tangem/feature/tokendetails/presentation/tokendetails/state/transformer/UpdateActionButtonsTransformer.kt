@@ -1,8 +1,6 @@
 package com.tangem.feature.tokendetails.presentation.tokendetails.state.transformer
 
 import com.tangem.common.ui.tokens.rendersSwapAsEnabled
-import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.tokens.model.TokenActionsState
 import com.tangem.feature.tokendetails.presentation.tokendetails.model.TokenDetailsClickIntents
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
@@ -22,15 +20,6 @@ internal class UpdateActionButtonsTransformer(
 
         val updated = prev.swapButton.copy(
             isEnabled = isSwapEnabled,
-            tangemIconUM = (prev.swapButton.tangemIconUM as? TangemIconUM.Icon)?.copy(
-                tint = {
-                    if (isSwapEnabled) {
-                        TangemTheme.colors3.icon.primary
-                    } else {
-                        TangemTheme.colors3.icon.tertiary
-                    }
-                },
-            ) ?: prev.swapButton.tangemIconUM,
             onClick = { clickIntents.onSwapClick(swapAction.unavailabilityReason) },
         )
 

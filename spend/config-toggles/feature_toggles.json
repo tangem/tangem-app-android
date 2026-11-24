@@ -34,5 +34,9 @@
     {
         "name": "AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19694_PAY_CLOSE_ONLY_CARD_ENABLED",
+        "version": "undefined"
     }
 ]

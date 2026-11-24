@@ -22,6 +22,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.fade.TangemFade
+import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -33,6 +35,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
+import com.tangem.core.ui.res.generated.icons.ic_headphones_support_20
 import com.tangem.features.tokenreceive.helper.ReceiveHelperStep
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperInstructionUM
 import com.tangem.features.tokenreceive.impl.R
@@ -41,11 +44,32 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        InstructionSteps(state = state)
+        TangemFooter(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            windowInsets = TangemFooter.ModalWindowInsets,
+            fadeVariant = TangemFade.Variant.Soft,
+        ) {
+            TangemButton(
+                variant = TangemButton.Variant.Material,
+                size = TangemButton.Size.X11,
+                text = resourceReference(R.string.receive_helper_need_help_button),
+                iconEnd = TangemIconUM.Icon(Icons.ic_headphones_support_20),
+                onClick = state.onNeedHelpClick,
+                modifier = Modifier.align(Alignment.Start),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstructionSteps(state: ReceiveHelperInstructionUM) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 24.dp),
+            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
         state.intro?.let { intro -> SecondaryText(text = intro) }
@@ -176,6 +200,7 @@ private fun Preview_ReceiveHelperInstructionContent() {
                 tip = stringReference("Tip: Send a small amount first. Once it arrives, send the rest."),
                 address = "0x3987734c3379A3E2e3eF21c3C8090Cc7aBCD6260",
                 onCopyAddressClick = {},
+                onNeedHelpClick = {},
             ),
         )
     }

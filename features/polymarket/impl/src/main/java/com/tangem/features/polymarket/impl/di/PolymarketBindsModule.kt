@@ -21,6 +21,9 @@ import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
+import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
+import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoClockFormat
+import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
 import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerModel
 import com.tangem.features.polymarket.impl.details.model.PolymarketEventDetailsModel
 import com.tangem.features.polymarket.impl.entry.model.PolymarketEntryModel
@@ -152,6 +155,14 @@ internal interface PolymarketModelModule {
     @IntoMap
     @ClassKey(PolymarketSoccerModel::class)
     fun bindPolymarketSoccerModel(impl: PolymarketSoccerModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(PolymarketCryptoEventModel::class)
+    fun bindPolymarketCryptoEventModel(impl: PolymarketCryptoEventModel): Model
+
+    @Binds
+    fun bindPolymarketCryptoClockFormat(impl: DevicePolymarketCryptoClockFormat): PolymarketCryptoClockFormat
 
     @Binds
     @IntoMap

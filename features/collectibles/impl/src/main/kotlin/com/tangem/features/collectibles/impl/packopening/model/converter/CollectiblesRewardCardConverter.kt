@@ -29,8 +29,8 @@ internal object CollectiblesRewardCardConverter {
                 ),
                 insuredValue = pack.insuredValue?.formatUsd(),
             ),
-            frontImageUrl = pack.imageFrontUrl,
-            backImageUrl = pack.imageBackUrl,
+            frontImageUrl = pack.images.front,
+            backImageUrl = pack.images.back,
         )
     }
 

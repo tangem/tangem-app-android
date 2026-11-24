@@ -9,9 +9,8 @@ import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToI
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
@@ -144,7 +143,8 @@ internal class EarnFlowConverter @Inject constructor() {
         notifications = notifications,
         primary = TangemButtonUM(
             text = action.label,
-            type = TangemButtonType.Primary,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
             isEnabled = isFeeReady &&
                 !isPreparing &&
                 (amountState as? AmountState.Data)?.isPrimaryButtonEnabled == true &&
@@ -193,14 +193,14 @@ internal class EarnFlowConverter @Inject constructor() {
         stepLabel = signing.stepLabel,
         primary = TangemButtonUM(
             text = action.label,
-            type = TangemButtonType.Primary,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
             isEnabled = isFeeReady &&
                 isAmountValid &&
                 !isPreparing &&
                 notifications.none { it is NotificationUM.Error },
             isLoading = signing.isExecuting || isPreparing,
-            tangemIconUM = walletIcon?.let { TangemIconUM.Icon(iconRes = it) },
-            iconPosition = TangemButtonIconPosition.End,
+            iconEnd = walletIcon?.let { TangemIconUM.Icon(iconRes = it) },
             onClick = callbacks.onConfirm,
         ),
         isHoldToConfirm = isHoldToConfirm,
@@ -223,9 +223,9 @@ internal class EarnFlowConverter @Inject constructor() {
         subtitle = subtitle,
         chip = result.chip,
         rows = result.rows.map { it.toUM(callbacks.onInfoClick) }.toImmutableList(),
-        primary = result.primary?.toButton(TangemButtonType.Primary, callbacks.onExit)
+        primary = result.primary?.toButton(TangemButton.Variant.Primary, callbacks.onExit)
             ?: closeButton(callbacks.onExit).takeIf { result.secondary == null },
-        secondary = result.secondary?.toButton(TangemButtonType.Secondary, callbacks.onExit),
+        secondary = result.secondary?.toButton(TangemButton.Variant.Secondary, callbacks.onExit),
         explorer = explorerUrl?.takeIf { result.isExplorerShown && result.secondary == null }?.let { url ->
             EarnResultUM.ExplorerUM(
                 onExploreClick = { callbacks.onExploreClick(url) },
@@ -323,12 +323,13 @@ internal class EarnFlowConverter @Inject constructor() {
 
     private fun closeButton(onExit: (EarnFlowExit) -> Unit) = TangemButtonUM(
         text = resourceReference(R.string.common_close),
-        type = TangemButtonType.Primary,
+        variant = TangemButton.Variant.Primary,
+        size = TangemButton.Size.X12,
         onClick = { onExit(EarnFlowExit.Done) },
     )
 
-    private fun EarnResultButton.toButton(type: TangemButtonType, onExit: (EarnFlowExit) -> Unit) =
-        TangemButtonUM(text = text, type = type, onClick = { onExit(exit) })
+    private fun EarnResultButton.toButton(variant: TangemButton.Variant, onExit: (EarnFlowExit) -> Unit) =
+        TangemButtonUM(text = text, variant = variant, size = TangemButton.Size.X12, onClick = { onExit(exit) })
 
     private fun EarnTxStatus.toVariant(): TangemStatusScreen.Variant = when {
         status == TxInfo.TransactionStatus.Failed -> TangemStatusScreen.Variant.Error
