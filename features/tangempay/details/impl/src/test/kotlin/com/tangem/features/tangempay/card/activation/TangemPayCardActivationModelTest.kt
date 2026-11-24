@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.tangempay.TangemPayImage
@@ -344,6 +345,68 @@ internal class TangemPayCardActivationModelTest : TangemPayModelTestBase() {
         TangemPayApiError.CardActivationActiveOrderExists,
     )
 
+    @ParameterizedTest
+    @MethodSource("provideIdleHintModels")
+    fun `GIVEN redesign flag WHEN model created THEN idle hint matches layout`(testModel: IdleHintModel) = runTest {
+        // Act
+        val model = createModel(testScope = this, isRedesigned = testModel.isRedesigned)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.state().hint).isEqualTo(testModel.expectedHint)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideIdleHintModels")
+    fun `GIVEN redesign flag and an error shown WHEN the user types again THEN idle hint matches layout`(
+        testModel: IdleHintModel,
+    ) = runTest {
+        // Arrange
+        coEvery { activatePlasticCard(any(), any(), any()) } returns
+            TangemPayApiError.CardActivationInvalidCardData.left()
+        val model = createModel(testScope = this, isRedesigned = testModel.isRedesigned)
+        advanceUntilIdle()
+        submit(model, "1111")
+        advanceUntilIdle()
+
+        // Act
+        model.state().onLastDigitsChange("2")
+
+        // Assert
+        assertThat(model.state().hint).isEqualTo(testModel.expectedHint)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideIdleHintModels")
+    fun `GIVEN redesign flag and a rejection shown in a sheet WHEN submitted THEN idle hint matches layout`(
+        testModel: IdleHintModel,
+    ) = runTest {
+        // Arrange
+        coEvery { activatePlasticCard(any(), any(), any()) } returns TangemPayApiError.ServerUnavailable.left()
+        val model = createModel(testScope = this, isRedesigned = testModel.isRedesigned)
+        advanceUntilIdle()
+
+        // Act
+        submit(model, "8252")
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.state().hint).isEqualTo(testModel.expectedHint)
+    }
+
+    private fun provideIdleHintModels() = listOf(
+        IdleHintModel(
+            isRedesigned = true,
+            expectedHint = resourceReference(R.string.tangempay_activate_card_description),
+        ),
+        IdleHintModel(
+            isRedesigned = false,
+            expectedHint = resourceReference(R.string.tangempay_card_activation_description),
+        ),
+    )
+
+    internal data class IdleHintModel(val isRedesigned: Boolean, val expectedHint: TextReference)
+
     @Test
     fun `GIVEN a rejection shown in a sheet WHEN submitted THEN the hint returns to the description`() = runTest {
         // Arrange
@@ -586,9 +649,10 @@ internal class TangemPayCardActivationModelTest : TangemPayModelTestBase() {
     private fun createModel(
         testScope: TestScope,
         card: TangemPayCard = tangemPayCard(id = CARD_ID, productInstanceId = PRODUCT_INSTANCE_ID),
+        isRedesigned: Boolean = false,
     ) = TangemPayCardActivationModel(
         paramsContainer = MutableParamsContainer(
-            TangemPayCardActivationComponent.Params(card = card, userWalletId = WALLET_ID),
+            TangemPayCardActivationComponent.Params(card = card, userWalletId = WALLET_ID, isRedesigned = isRedesigned),
         ),
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         analytics = analytics,
