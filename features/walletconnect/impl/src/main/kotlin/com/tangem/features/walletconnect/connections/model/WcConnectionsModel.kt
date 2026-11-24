@@ -176,6 +176,17 @@ internal class WcConnectionsModel @Inject constructor(
         )
     }
 
+    fun openMcpIntentsHistory(session: McpSession) {
+        bottomSheetNavigation.activate(
+            WcConnectionsBottomSheetConfig.McpIntentsHistory(
+                sessionId = session.id,
+                walletId = session.walletId,
+                agentName = session.clientName ?: session.clientOrigin ?: session.clientId,
+                connectedAtMillis = session.createdAtMillis,
+            ),
+        )
+    }
+
     private fun openAppInfoModal(session: WcSession) {
         bottomSheetNavigation.activate(WcConnectionsBottomSheetConfig.ConnectedApp(session.sdkModel.topic))
     }

@@ -14,6 +14,7 @@ import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.models.analytics.McpSessionsAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
+import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.entity.McpSessionInfoUM
 import com.tangem.features.walletconnect.impl.R
@@ -32,6 +33,7 @@ import javax.inject.Inject
 internal class McpSessionInfoModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val mcpRepository: McpRepository,
+    private val mcpFeatureToggles: McpFeatureToggles,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
@@ -71,13 +73,16 @@ internal class McpSessionInfoModel @Inject constructor(
             onClick = {},
         ),
         isRevoking = isRevoking,
+        onIntentsHistoryClick = { if (uiState.value?.isRevoking == false) params.onOpenIntentsHistory(this) }
+            .takeIf { mcpFeatureToggles.isIntentsHistoryEnabled },
         onRevokeClick = { revokeSession(session = this) },
         onDismiss = params.onDismiss,
     )
 
     private fun revokeSession(session: McpSession) {
+        if (uiState.value?.isRevoking != false) return
+        uiState.update { state -> state?.copy(isRevoking = true) }
         modelScope.launch {
-            uiState.update { state -> state?.copy(isRevoking = true) }
             val isRevoked = mcpRepository.revokeSession(session.id).isRight()
             uiState.update { state -> state?.copy(isRevoking = false) }
 
