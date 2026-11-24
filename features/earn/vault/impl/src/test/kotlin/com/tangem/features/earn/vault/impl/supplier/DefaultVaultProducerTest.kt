@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -261,6 +262,34 @@ internal class DefaultVaultProducerTest {
 
         // Assert
         assertThat(actual).isEqualTo(ethSnapshot(VaultPositionState.Loaded(fresh), StatusSource.ACTUAL))
+    }
+
+    @Test
+    fun `GIVEN read returned equal positions WHEN next read fails THEN Unknown with ONLY_CACHE`() = runTest {
+        // Arrange
+        val position = createPosition()
+        repository.positionsOnUpdate = mapOf(ADDRESS to positions(position))
+        val emitted = mutableListOf<VaultSnapshot>()
+        val producer = createProducer()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { producer.produce().toList(emitted) }
+        settle()
+        ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL, balance = BigDecimal("3"))
+        settle()
+
+        // Act
+        repository.positionsError = EarnVaultError.VaultUnavailable
+        ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL, balance = BigDecimal("4"))
+        settle()
+
+        // Assert
+        assertThat(emitted.last()).isEqualTo(
+            ethSnapshot(
+                position = VaultPositionState.Unknown(last = position),
+                source = StatusSource.ONLY_CACHE,
+                balance = BigDecimal("4"),
+            ),
+        )
+        assertThat(repository.positionUpdates).hasSize(3)
     }
 
     @Test

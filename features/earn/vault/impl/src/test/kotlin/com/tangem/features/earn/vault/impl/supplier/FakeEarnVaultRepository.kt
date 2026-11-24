@@ -13,12 +13,13 @@ import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 internal class FakeEarnVaultRepository : EarnVaultRepository {
 
     val markets = MutableStateFlow<List<EarnVaultMarket>?>(null)
-    val positions = MutableStateFlow<Map<String, EarnVaultPositions>>(emptyMap())
+    private val positions = MutableStateFlow<Map<String, StoredRead>>(emptyMap())
 
     var marketsOnUpdate: List<EarnVaultMarket>? = null
     var marketsError: EarnVaultError? = null
@@ -42,7 +43,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     }
 
     override fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?> =
-        positions.map { it[key(networkId, address)] }
+        positions.map { it[key(networkId, address)]?.positions }.distinctUntilChanged { old, new -> old === new }
 
     override suspend fun updatePositions(
         networkId: String,
@@ -51,7 +52,7 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     ): Either<EarnVaultError, Unit> {
         positionUpdates += PositionsUpdate(networkId, address, refresh)
         positionsError?.let { return it.left() }
-        positionsOnUpdate[address]?.let { value -> positions.value += key(networkId, address) to value }
+        positionsOnUpdate[address]?.let { value -> storePositions(networkId, address, value.copy()) }
         return Unit.right()
     }
 
@@ -64,10 +65,13 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
     }
 
     fun storePositions(networkId: String, address: String, value: EarnVaultPositions) {
-        positions.value += key(networkId, address) to value
+        positions.value += key(networkId, address) to StoredRead(value)
     }
 
     private fun key(networkId: String, address: String) = "$networkId:${address.lowercase()}"
+
+    /** Compared by identity, as the repository's read time sets apart two reads of equal positions */
+    private class StoredRead(val positions: EarnVaultPositions)
 
     data class PositionsUpdate(val networkId: String, val address: String, val refresh: Boolean)
 }

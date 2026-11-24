@@ -35,7 +35,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
@@ -243,6 +245,26 @@ internal class DefaultEarnVaultRepositoryTest {
         // Assert
         assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
         assertThat(repository.positionsFlow(NETWORK, ADDRESS).first()).isEqualTo(previous)
+    }
+
+    @Test
+    fun `GIVEN read returned equal positions WHEN positionsFlow collected THEN every read emitted`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto())
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        val repository = createRepository()
+        val emitted = mutableListOf<EarnVaultPositions?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.positionsFlow(NETWORK, ADDRESS).toList(emitted)
+        }
+
+        // Act
+        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+        // Assert
+        val expected = EarnVaultPositions(items = listOf(createPosition()), unavailable = emptySet())
+        assertThat(emitted).containsExactly(null, expected, expected).inOrder()
     }
 
     @Test

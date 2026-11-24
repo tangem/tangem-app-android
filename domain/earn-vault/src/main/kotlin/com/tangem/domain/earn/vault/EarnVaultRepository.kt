@@ -17,7 +17,10 @@ interface EarnVaultRepository {
 
     suspend fun updateMarkets(): Either<EarnVaultError, Unit>
 
-    /** Emits null while the positions of [address] have not been read by this process */
+    /**
+     * Emits null while the positions of [address] have not been read by this process. Every successful read is emitted,
+     * even one equal to the last: a reader whose own read failed tells by it that the positions are fresh again
+     */
     fun positionsFlow(networkId: String, address: String): Flow<EarnVaultPositions?>
 
     /**
