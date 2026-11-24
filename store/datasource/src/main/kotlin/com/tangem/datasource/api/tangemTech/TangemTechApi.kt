@@ -19,6 +19,7 @@ import com.tangem.datasource.api.tangemTech.models.account.GetWalletAccountsV2Re
 import com.tangem.datasource.api.tangemTech.models.account.GetWalletArchivedAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
+import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
 import com.tangem.datasource.api.tangemTech.models.promobanners.DismissPromoBannerRequest
 import com.tangem.datasource.api.tangemTech.models.promobanners.DismissPromoBannerResponse
 import com.tangem.datasource.api.tangemTech.models.promobanners.PromoBannerDisplaysResponse
@@ -135,6 +136,9 @@ interface TangemTechApi {
         @Query("slugs") slugs: List<String>,
         @Query("language") language: String,
     ): ApiResponse<StoriesV2Response>
+
+    @GET("api/v1/offers/{key}")
+    suspend fun getAdOffer(@Path("key") key: String, @Query("language") language: String): ApiResponse<AdOfferResponse>
 
     // region promotions
     @GET("/v2/promotion")
