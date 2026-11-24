@@ -120,7 +120,7 @@ internal class JointAccountMembersModel @Inject constructor(
                 accounts.firstOrNull { params.cryptoAccountId == null || it.cryptoAccountId == params.cryptoAccountId }
             }
             .distinctUntilChanged(),
-        onCompromised = params.onCloseFlow,
+        onCompromised = params.onCompromised,
     )
 
     private val converterCallbacks = JointAccountToMembersUMConverter.Callbacks(
