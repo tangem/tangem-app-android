@@ -1630,7 +1630,7 @@ internal class EarnFlowModelTest {
             val model = createConfirmedModel()
 
             // Assert
-            assertThat(model.confirm.value?.primary?.tangemIconUM).isNotNull()
+            assertThat(model.confirm.value?.primary?.iconEnd).isNotNull()
             assertThat(model.confirm.value?.isHoldToConfirm).isFalse()
             model.onDestroy()
         }
@@ -1642,7 +1642,7 @@ internal class EarnFlowModelTest {
 
             // Assert
             assertThat(model.confirm.value?.isHoldToConfirm).isTrue()
-            assertThat(model.confirm.value?.primary?.tangemIconUM).isNull()
+            assertThat(model.confirm.value?.primary?.iconEnd).isNull()
             model.onDestroy()
         }
 
