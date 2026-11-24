@@ -65,6 +65,8 @@ import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.BlockchainErrorInfo
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.marketing.models.MarketingScreen
 import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
@@ -197,6 +199,7 @@ internal class SwapModel @Inject constructor(
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
     private val saveBlockchainErrorUseCase: SaveBlockchainErrorUseCase,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val getMinimumTransactionAmountSyncUseCase: GetMinimumTransactionAmountSyncUseCase,
     private val getExplorerTransactionUrlUseCase: GetExplorerTransactionUrlUseCase,
     private val shouldShowStoriesInteractor: ShouldShowStoriesInteractor,
@@ -2791,15 +2794,20 @@ internal class SwapModel @Inject constructor(
 
         modelScope.launch {
             val metaInfo = getWalletMetaInfoUseCase(fromUserWalletId).getOrNull() ?: return@launch
-            val customerId = getTangemPayCustomerIdUseCase(fromUserWalletId).getOrNull().orEmpty()
+            val customerId = getTangemPayCustomerIdUseCase(fromUserWalletId).getOrNull()
             val email = FeedbackEmailType.TangemPay.Withdrawal(
                 walletMetaInfo = metaInfo,
-                customerId = customerId,
+                customerId = customerId.orEmpty(),
                 providerName = dataState.selectedProvider?.name.orEmpty(),
                 txId = txId,
             )
-            analyticsEventHandler.send(Basic.ButtonSupport(source = ScreensSources.Swap))
-            sendFeedbackEmailUseCase(email)
+            val context = paySupportRouting.context(
+                source = PaySupportSource.WITHDRAWAL_ERROR,
+                customerId = customerId,
+            )
+            val event = context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = ScreensSources.Swap)
+            analyticsEventHandler.send(event)
+            sendFeedbackEmailUseCase(email, paySupportContext = context)
         }
     }
 
