@@ -13,6 +13,7 @@ internal data class McpIntentsHistoryUM(
     sealed interface Content {
 
         data object Loading : Content
+        data object Empty : Content
 
         data class Data(val groups: ImmutableList<DayGroup>, val nextPage: NextPage) : Content
     }
