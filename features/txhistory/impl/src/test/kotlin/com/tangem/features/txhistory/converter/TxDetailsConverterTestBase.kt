@@ -221,10 +221,12 @@ internal open class TxDetailsConverterTestBase {
             status = status,
             createdAtMillis = TIMESTAMP,
             provider = provider,
+            providerId = "provider-id",
             payinHash = payinHash,
             payoutHash = null,
             fromAddress = fromAddress,
             payoutAddress = payoutAddress,
+            refundAddress = null,
             fromAsset = expressAsset(
                 networkId = "ethereum",
                 amount = BigDecimal("1.5"),
