@@ -66,6 +66,8 @@ internal class TokenMarketInfoConverter(
                         isExchangeable = network.exchangeable,
                         contractAddress = network.contractAddress,
                         decimalCount = network.decimalCount,
+                        isFeatured = network.featured == true,
+                        isPopular = network.popular == true,
                     )
                 }
                 blockchain != null && blockchain !in excludedBlockchains &&
@@ -76,6 +78,8 @@ internal class TokenMarketInfoConverter(
                         isExchangeable = network.exchangeable,
                         contractAddress = blockchain.reformatContractAddress(network.contractAddress),
                         decimalCount = network.decimalCount,
+                        isFeatured = network.featured == true,
+                        isPopular = network.popular == true,
                     )
                 }
                 else -> null
