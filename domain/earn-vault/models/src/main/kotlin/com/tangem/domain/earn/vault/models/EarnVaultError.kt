@@ -26,5 +26,7 @@ sealed interface EarnVaultError {
     /** An answer this build does not tell apart, the service-wide validation error included */
     data class Unknown(val httpCode: Int?, val message: String?) : EarnVaultError
 
+    data class InvalidPreparation(val reason: String) : EarnVaultError
+
     data class Parsing(val cause: Throwable) : EarnVaultError
 }
