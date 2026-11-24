@@ -331,7 +331,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             OpenPackStep.Failed.LowInventory -> bottomSheetNavigation.activate(
                 CollectiblesConfirmOrderBottomSheetConfig.LowInventory,
             )
-            is OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed)
+            is OpenPackStep.Failed.OpenFailed -> router.replaceCurrent(CollectiblesRoute.PackOpenFailed(failure.txId))
             OpenPackStep.Failed.Refunded,
             OpenPackStep.Failed.Refunding,
             -> bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay)
@@ -425,6 +425,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     private fun onKeepCardClick() {
         if (isBuybackRunning()) return
 
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
         router.pop()
     }
 

@@ -14,6 +14,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardResult.Result
@@ -42,7 +43,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
 
     suspend fun close(card: TangemPayClosingCard): Either<TangemPayApiError, Unit> = closeTangemPayCardUseCase(
         userWalletId = card.userWalletId,
-        cardId = card.cardId,
+        card = card.card,
         onOrderEnded = { isCompleted -> onOrderEnded(card = card, isCompleted = isCompleted) },
     ).onLeft { error ->
         val result = if (error == TangemPayApiError.CardCloseLastCard) Result.LastCard else Result.Error
@@ -69,7 +70,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
     private fun onOrderEnded(card: TangemPayClosingCard, isCompleted: Boolean) {
         if (isCompleted) {
             analytics.send(TangemPayAnalyticsEvents.CloseCardResult(Result.Success))
-            closedCards.tryEmit(TangemPayClosedCard(userWalletId = card.userWalletId, cardId = card.cardId))
+            closedCards.tryEmit(TangemPayClosedCard(userWalletId = card.userWalletId, cardId = card.card.id))
             uiMessageSender.send(
                 SnackbarMessage(message = card.closedMessage(), startIconId = CoreUiR.drawable.ic_success_20),
             )
@@ -89,7 +90,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
     private fun TangemPayClosingCard.closedMessage(): TextReference = if (name != null) {
         resourceReference(R.string.tangempay_card_closed_toast_named, wrappedList(name))
     } else {
-        resourceReference(R.string.tangempay_card_closed_toast, wrappedList(lastDigits))
+        resourceReference(R.string.tangempay_card_closed_toast, wrappedList(card.lastDigits))
     }
 
     private companion object {
@@ -99,10 +100,9 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
 
 internal data class TangemPayClosingCard(
     val userWalletId: UserWalletId,
-    val cardId: String,
+    val card: TangemPayCard,
     val customerId: String?,
     val name: String?,
-    val lastDigits: String,
 )
 
 internal data class TangemPayClosedCard(

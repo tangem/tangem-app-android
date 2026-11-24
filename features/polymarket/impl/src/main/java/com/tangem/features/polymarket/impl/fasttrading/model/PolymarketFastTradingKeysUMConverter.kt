@@ -303,6 +303,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         if (address != operationTarget) return null
         return when (val request = operation.request) {
             PolymarketSessionKeyOperationRequest.Activate,
+            is PolymarketSessionKeyOperationRequest.ActivateSigned,
             PolymarketSessionKeyOperationRequest.Reactivate,
             -> if (isRevokingAnotherKey()) {
                 FastTradingKeyStatusUM.Revoking
@@ -367,4 +368,5 @@ private val PolymarketSessionKeyOperationRequest.isStartedFromRow: Boolean
 
 private val PolymarketSessionKeyOperationRequest.isActivation: Boolean
     get() = this == PolymarketSessionKeyOperationRequest.Activate ||
+        this is PolymarketSessionKeyOperationRequest.ActivateSigned ||
         this == PolymarketSessionKeyOperationRequest.Reactivate

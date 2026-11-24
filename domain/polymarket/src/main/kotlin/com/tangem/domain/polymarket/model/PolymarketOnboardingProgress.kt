@@ -13,7 +13,10 @@ sealed interface PolymarketOnboardingProgress {
      * [isNewAccount] is false when the backend already reported READY_TO_TRADE at the start of this run, or when
      * the wallet had been confirmed onboarded before it (a re-approval after the backend demoted it).
      */
-    data class Ready(val isNewAccount: Boolean) : PolymarketOnboardingProgress
+    data class Ready(
+        val isNewAccount: Boolean,
+        val fastTrading: PolymarketOnboardingFastTrading = PolymarketOnboardingFastTrading.NotRequested,
+    ) : PolymarketOnboardingProgress
 
     /** Terminal: [isRetryable] tells whether starting another run can plausibly succeed. */
     data class Failed(

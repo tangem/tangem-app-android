@@ -63,6 +63,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
 import java.time.Clock
@@ -490,6 +491,245 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 // Assert
                 assertThat(isStartedWhileCollecting).isTrue()
                 enabling.join()
+            }
+    }
+
+    @Nested
+    inner class EnableSigned {
+
+        @Test
+        fun `GIVEN the wallet is on the signed nonce WHEN enableSigned THEN the authorization is sent without signing`() =
+            runTest {
+                // Arrange
+                val authorization = authorization(nonce = "7")
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(
+                    listOf(key(status = PolymarketSessionKeyStatus.PENDING)),
+                    listOf(key(status = PolymarketSessionKeyStatus.ACTIVE)),
+                )
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Authorizing(key(status = PolymarketSessionKeyStatus.PENDING)),
+                    PolymarketSessionKeyProgress.CheckingReadiness(key()),
+                    PolymarketSessionKeyProgress.Finished(key().right()),
+                ).inOrder()
+                coVerify(exactly = 0) { signBatches(any(), any()) }
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+                coVerify(exactly = 1) { tradingStore.markReadyOnExchange(USER_WALLET_ID, KEY, VALID_UNTIL) }
+            }
+
+        @Test
+        fun `GIVEN the wallet moved off the signed nonce WHEN enableSigned THEN it ends stale and nothing is sent`() =
+            runTest {
+                // Arrange
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization(nonce = "7")).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                    ),
+                )
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the approvals it follows were never relayed WHEN enableSigned THEN it ends stale and nothing is sent`() =
+            runTest {
+                // Arrange
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization(nonce = "8")).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                    ),
+                )
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the wallet nonce cannot be read WHEN enableSigned THEN it fails and nothing is sent`() = runTest {
+            // Arrange
+            coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns
+                DataError.NetworkError.NoInternetConnection().left()
+
+            // Act
+            val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization()).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                ),
+            )
+            coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN the deadline is inside the send margin WHEN enableSigned THEN it ends stale and nothing is sent`() =
+            runTest {
+                // Arrange
+                val authorization = authorization(deadline = (NOW.epochSecond + SECONDS_INSIDE_SEND_MARGIN).toString())
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                    ),
+                )
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN an expired authorization and an unreadable nonce WHEN enableSigned THEN it ends stale, not as a network error`() =
+            runTest {
+                // Arrange
+                val authorization = authorization(deadline = (NOW.epochSecond + SECONDS_INSIDE_SEND_MARGIN).toString())
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns
+                    DataError.NetworkError.NoInternetConnection().left()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
+                    ),
+                )
+            }
+
+        @ParameterizedTest
+        @ValueSource(strings = [PREVIOUS, ""])
+        fun `GIVEN this device no longer holds the signed key WHEN enableSigned THEN nothing is sent`(held: String) =
+            runTest {
+                // Arrange
+                coEvery { sessionKeyStore.heldAddress(USER_WALLET_ID) } returns held.ifEmpty { null }
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization()).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.KeyMissing.left()),
+                )
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the relayer rejects the signed authorization WHEN enableSigned THEN it ends stale after one send`() =
+            runTest {
+                // Arrange
+                val authorization = authorization(nonce = "7")
+                val rejection = PolymarketSessionKeyError.RelayerRejected(detail = "nonce")
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    rejection.left()
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.StaleSignature(cause = rejection).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
+            }
+
+        @Test
+        fun `GIVEN the wallet nonce is being read WHEN a deposit wallet batch starts THEN it is busy at once`() =
+            runTest {
+                // Arrange
+                val reading = CompletableDeferred<Unit>()
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } coAnswers {
+                    reading.await()
+                    BigInteger.valueOf(8).right()
+                }
+                val operation = backgroundScope.launch {
+                    createInteractor().enableSigned(USER_WALLET_ID, authorization(nonce = "7")).toList()
+                }
+                runCurrent()
+
+                // Act
+                val whileReading = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { Unit }
+                reading.complete(Unit)
+                operation.join()
+                val afterStale = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { Unit }
+
+                // Assert
+                assertThat(whileReading.isLeft()).isTrue()
+                assertThat(afterStale.isRight()).isTrue()
+            }
+
+        @Test
+        fun `GIVEN a renewal pair still in flight WHEN enableSigned THEN it is refused before the nonce is read`() =
+            runTest {
+                // Arrange
+                pendingAuthorizations.store(
+                    USER_WALLET_ID,
+                    PolymarketPendingAuthorization(
+                        revocation = revocation(nonce = "7"),
+                        authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE),
+                        purpose = PolymarketPendingAuthorization.Purpose.EXTEND,
+                    ),
+                )
+
+                // Act
+                val actual = createInteractor().enableSigned(USER_WALLET_ID, authorization()).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+                )
+                coVerify(exactly = 0) { polymarketRepository.getRelayerNonce(any()) }
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+                pendingAuthorizations.clear(USER_WALLET_ID)
+            }
+
+        @Test
+        fun `GIVEN the authorization is being sent WHEN a deposit wallet batch starts THEN it is busy at once`() =
+            runTest {
+                // Arrange
+                val authorization = authorization(nonce = "7")
+                val sending = CompletableDeferred<Unit>()
+                coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(7).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } coAnswers {
+                    sending.await()
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                }
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.ACTIVE)))
+                val operation = backgroundScope.launch {
+                    createInteractor().enableSigned(USER_WALLET_ID, authorization).toList()
+                }
+                runCurrent()
+
+                // Act
+                val batch = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { Unit }
+
+                // Assert
+                assertThat(batch.isLeft()).isTrue()
+                sending.complete(Unit)
+                operation.join()
             }
     }
 
@@ -2634,6 +2874,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         const val DEVICE_ID = "device"
         const val DEVICE_NAME = "Pixel"
         const val SETTLE_TIMEOUT_MILLIS = 30 * 60 * 1_000L
+        const val SECONDS_INSIDE_SEND_MARGIN = 20L
         const val BUSY_RETRY_DELAY_MILLIS = 1_500L
         const val LISTING_ATTEMPTS = 10
         const val LISTING_WAIT_MILLIS = (LISTING_ATTEMPTS - 1) * 3_000L

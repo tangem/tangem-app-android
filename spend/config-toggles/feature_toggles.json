@@ -16,6 +16,10 @@
         "version": "6.10"
     },
     {
+        "name": "AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1525_MONEY_ACCOUNT_YIELD_MODE_ENABLED",
         "version": "undefined"
     },

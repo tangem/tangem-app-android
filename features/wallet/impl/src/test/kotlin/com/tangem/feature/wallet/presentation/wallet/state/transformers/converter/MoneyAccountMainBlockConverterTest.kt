@@ -111,6 +111,16 @@ internal class MoneyAccountMainBlockConverterTest {
     }
 
     @ParameterizedTest
+    @MethodSource("provideHiddenStatusValues")
+    fun `GIVEN status without money account block WHEN convert THEN empty`(value: MoneyAccountStatusValue) {
+        // Act
+        val actual = converter.convert(moneyAccount(value))
+
+        // Assert
+        assertThat(actual).isEqualTo(MoneyAccountMainUM.Empty)
+    }
+
+    @ParameterizedTest
     @MethodSource("provideYieldModeModels")
     fun `GIVEN yield mode toggle on WHEN convert active account THEN subtitle reflects yield mode status`(
         model: YieldModeModel,
@@ -167,6 +177,11 @@ internal class MoneyAccountMainBlockConverterTest {
         // Assert
         verify(exactly = 1) { moneyAccountIntents.onMoneyAccountClicked(USER_WALLET_ID) }
     }
+
+    private fun provideHiddenStatusValues() = listOf(
+        MoneyAccountStatusValue.Empty,
+        MoneyAccountStatusValue.Error.ExposedDevice,
+    )
 
     @ParameterizedTest
     @CsvSource(
