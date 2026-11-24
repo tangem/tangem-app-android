@@ -1,7 +1,9 @@
 package com.tangem.data.jointaccount.di
 
+import com.tangem.data.jointaccount.gas.BlockaidJointBatchGasEstimator
 import com.tangem.data.jointaccount.gas.DefaultJointRefundReceiverProvider
 import com.tangem.data.jointaccount.gas.EvmJointGasTokenResolver
+import com.tangem.domain.jointaccount.gas.JointBatchGasEstimator
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import android.content.Context
@@ -62,6 +64,10 @@ internal interface JointAccountDataModule {
     @Binds
     @Singleton
     fun bindJointGasTokenResolver(resolver: EvmJointGasTokenResolver): JointGasTokenResolver
+
+    @Binds
+    @Singleton
+    fun bindJointBatchGasEstimator(estimator: BlockaidJointBatchGasEstimator): JointBatchGasEstimator
 
     @Binds
     @Singleton
