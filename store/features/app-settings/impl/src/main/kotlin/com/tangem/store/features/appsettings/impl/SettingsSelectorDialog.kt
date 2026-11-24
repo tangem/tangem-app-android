@@ -1,12 +1,12 @@
-package com.tangem.tap.features.details.ui.appsettings
+package com.tangem.store.features.appsettings.impl
 
 import androidx.compose.runtime.Composable
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.DialogButtonUM
 import com.tangem.core.ui.components.SelectorDialog
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.domain.apptheme.model.AppThemeMode
-import com.tangem.tap.features.details.ui.appsettings.model.AppSettingsDialogConfig
-import com.tangem.wallet.R
+import com.tangem.store.features.appsettings.impl.model.AppSettingsDialogConfig
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable

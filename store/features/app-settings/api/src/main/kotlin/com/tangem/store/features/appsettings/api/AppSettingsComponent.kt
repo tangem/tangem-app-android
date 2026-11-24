@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings.api
+package com.tangem.store.features.appsettings.api
 
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
