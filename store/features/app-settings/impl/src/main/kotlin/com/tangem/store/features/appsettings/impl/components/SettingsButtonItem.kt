@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appsettings.components
+package com.tangem.store.features.appsettings.impl.components
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsItemsFactory
-import com.tangem.tap.features.details.ui.appsettings.AppSettingsScreenState.Item
+import com.tangem.store.features.appsettings.impl.AppSettingsItemsFactory
+import com.tangem.store.features.appsettings.impl.AppSettingsScreenState.Item
 
 @Composable
 internal fun SettingsButtonItem(item: Item.Button, modifier: Modifier = Modifier) {
