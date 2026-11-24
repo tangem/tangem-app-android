@@ -21,7 +21,7 @@ interface WalletDeviceLinkRepository {
     /** Requests a wallet nonce, has the card or the hot wallet key sign it and registers the signature. */
     suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Unit>
 
-    /** Whether [userWallet] can be linked at all: a wallet that can't is never let into features behind it. */
+    /** Whether [userWallet] can be linked now: a wallet that can't is not let into features behind it. */
     fun canBeLinked(userWallet: UserWallet): Boolean
 
     /**
