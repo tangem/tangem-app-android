@@ -17,6 +17,14 @@ internal class McpWalletLinkGate @Inject constructor(
     val isEnabled: Boolean
         get() = mcpFeatureToggles.isWalletLinkingEnabled
 
+    /**
+     * Opens the linking sheet for a wallet that is not linked, then confirms the result against
+     * [WalletsRepository.isWalletRegistered], which is what the backend checks on approval.
+     *
+     * The link status reports a wallet as linked when it cannot be linked at all (a card without cold registration
+     * support, or whose first wallet is not secp256k1) and while the status is unknown. No sheet is shown for it, yet
+     * the backend does not know the wallet and would refuse the approval, so [Result.Unavailable] is returned instead.
+     */
     suspend fun ensureLinked(wallet: UserWallet): Result {
         if (!isEnabled) return Result.Linked
         val result = ensureWalletLinkedUseCase.requestIfNeeded(wallet)
