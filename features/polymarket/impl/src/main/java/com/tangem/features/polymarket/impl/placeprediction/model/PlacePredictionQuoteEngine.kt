@@ -155,6 +155,9 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private var isResumeSkipped = false
 
+    private var windowEndMillis: Long? = (params as? PlacePredictionComponent.Params.Sell)?.closesAtMillis
+        ?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled }
+
     private var watchedWindow: WatchedWindow? = null
 
     private var isWindowEnded = false
@@ -168,6 +171,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         observeAccountStatus()
         observeFundingWindow()
         loadTradingAllowance()
+        if (windowEndMillis != null) watchWindowEnd()
     }
 
     fun onResume() {
@@ -234,7 +238,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             state = state,
             isNegRisk = isNegRisk,
             positionId = positionId,
-            closesAtMillis = watchedWindow?.endMillis,
+            closesAtMillis = windowEndMillis,
             awaitLiveResolutionDateMillis = ::awaitResolutionDateMillis,
         )
     }
@@ -339,7 +343,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             positionId = market.conditionId?.let { PolymarketPositionId(conditionId = it, assetId = outcome.assetId) }
 
             uiState.update(SetMarketTransformer(market = market, outcome = outcome))
-            watchWindowEnd(event = event)
+            watchWindow(event = event)
 
             restartQuoteLoop(withDebounce = false)
         }
@@ -352,18 +356,31 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
      * The clock is read again every second and whenever quoting is about to start: a single wait to the end would
      * be late after the device has slept or the clock has been corrected.
      */
-    private fun watchWindowEnd(event: PolymarketEvent) {
+    private fun watchWindow(event: PolymarketEvent) {
         val window = event.cryptoWindow?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled } ?: return
+        val nowMillis = serverClock.nowMillis()
         val watched = WatchedWindow(
             eventId = event.id,
             window = window,
-            isOverWhenRead = serverClock.nowMillis() >= window.end.toEpochMilli(),
+            isOverWhenRead = nowMillis >= window.end.toEpochMilli(),
         )
         watchedWindow = watched
 
+        when {
+            isWindowEnded -> uiState.update(
+                SetWindowEndedTransformer(liveWindowEventId = watched.liveEventIdAt(nowMillis)),
+            )
+            windowEndMillis == null -> {
+                windowEndMillis = window.end.toEpochMilli()
+                watchWindowEnd()
+            }
+        }
+    }
+
+    private fun watchWindowEnd() {
         scope.launch {
             while (!endWindowIfDue()) {
-                val leftMillis = watched.endMillis - serverClock.nowMillis()
+                val leftMillis = (windowEndMillis ?: return@launch) - serverClock.nowMillis()
                 delay(timeMillis = leftMillis.coerceIn(minimumValue = 1, maximumValue = WINDOW_END_CHECK_MILLIS))
             }
         }.saveIn(windowEndJobHolder)
@@ -371,15 +388,15 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     /** @return whether the window of the order is over; the first time it is found so, the form is closed */
     private fun endWindowIfDue(): Boolean {
-        val watched = watchedWindow ?: return false
+        val endMillis = windowEndMillis ?: return false
         if (isWindowEnded) return true
 
         val nowMillis = serverClock.nowMillis()
-        if (nowMillis < watched.endMillis) return false
+        if (nowMillis < endMillis) return false
 
         isWindowEnded = true
         cancelQuote()
-        uiState.update(SetWindowEndedTransformer(liveWindowEventId = watched.liveEventIdAt(nowMillis)))
+        uiState.update(SetWindowEndedTransformer(liveWindowEventId = watchedWindow?.liveEventIdAt(nowMillis)))
         return true
     }
 
@@ -453,7 +470,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             val event = withContext(dispatchers.default) {
                 getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = eventId).getOrNull()
             } ?: return@launch
-            watchWindowEnd(event = event)
+            watchWindow(event = event)
             val endInstant = event.findMarket(position)?.endInstantOrNull() ?: return@launch
             isResolutionDateRead = true
             uiState.update(SetResolutionDateTransformer(resolutionDateMillis = endInstant.toEpochMilli()))
@@ -570,8 +587,6 @@ private class WatchedWindow(
     private val window: PolymarketCryptoWindow,
     private val isOverWhenRead: Boolean,
 ) {
-
-    val endMillis: Long = window.end.toEpochMilli()
 
     fun liveEventIdAt(nowMillis: Long): String? {
         val live = window.nextWindows.firstOrNull { next ->

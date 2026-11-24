@@ -16,7 +16,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -254,6 +256,109 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
             assertThat(state.liveWindowEventId).isEqualTo(NEXT_EVENT_ID)
         }
 
+    @Test
+    fun `GIVEN a sale told its window's end and an event not read yet WHEN placed THEN the order carries the end`() =
+        runWindowTest {
+            // Arrange
+            useWindow()
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } coAnswers { awaitCancellation() }
+            coEvery { getQuoteUseCase(any(), request = any()) } returns createSellQuote().right()
+            val model = createOrderModel(testScope = this, params = WINDOW_SELL_PARAMS)
+            runCurrent()
+            model.onResume()
+            model.onAmountChange(value = "12.80")
+            advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { signOrderInteractor(request = match { it.closesAtMillis == WINDOW_END_MILLIS }) }
+        }
+
+    @Test
+    fun `GIVEN a sale told its window's end and an event not read yet WHEN the window ends THEN the form closes`() =
+        runWindowTest {
+            // Arrange
+            useWindow()
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } coAnswers { awaitCancellation() }
+            val model = createOrderModel(testScope = this, params = WINDOW_SELL_PARAMS)
+            runCurrent()
+            model.onResume()
+
+            // Act
+            advanceTimeBy(delayTimeMillis = WINDOW_LEFT_MILLIS)
+            runCurrent()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.notifications).contains(PredictionNotificationUM.MarketClosed)
+            assertThat(state.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+            assertThat(state.liveWindowEventId).isNull()
+        }
+
+    @Test
+    fun `GIVEN a sale told an end that has passed WHEN it opens THEN it is closed at once and never priced`() =
+        runWindowTest {
+            // Arrange
+            useWindow(leftMillis = 0)
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } coAnswers { awaitCancellation() }
+
+            // Act
+            val model = createOrderModel(testScope = this, params = WINDOW_SELL_PARAMS)
+            runCurrent()
+            model.onResume()
+            advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS * 2)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.notifications).contains(PredictionNotificationUM.MarketClosed)
+            coVerify(exactly = 0) { getPriceUseCase(assetId = any(), side = any()) }
+            coVerify(exactly = 0) { getQuoteUseCase(any(), request = any()) }
+        }
+
+    @Test
+    fun `GIVEN a sale closed by the end it was told WHEN its event is read afterwards THEN the live window is named`() =
+        runWindowTest {
+            // Arrange
+            useWindow()
+            val event = CompletableDeferred<PolymarketEvent>()
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } coAnswers { event.await().right() }
+            val model = createOrderModel(testScope = this, params = WINDOW_SELL_PARAMS)
+            runCurrent()
+            model.onResume()
+            advanceTimeBy(delayTimeMillis = WINDOW_LEFT_MILLIS)
+            runCurrent()
+            assertThat(model.uiState.value.liveWindowEventId).isNull()
+
+            // Act
+            event.complete(windowEvent())
+            runCurrent()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.notifications).contains(PredictionNotificationUM.MarketClosed)
+            assertThat(state.liveWindowEventId).isEqualTo(NEXT_EVENT_ID)
+        }
+
+    @Test
+    fun `GIVEN the crypto toggle is off WHEN a sale is told an end that has passed THEN it is quoted as before`() =
+        runWindowTest {
+            // Arrange
+            useWindow(leftMillis = 0, isToggleOn = false)
+
+            // Act
+            val model = createOrderModel(testScope = this, params = WINDOW_SELL_PARAMS)
+            runCurrent()
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.notifications).doesNotContain(PredictionNotificationUM.MarketClosed)
+            coVerify(atLeast = 1) { getQuoteUseCase(any(), request = any()) }
+        }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN what the backend told of the windows WHEN the window is over THEN the live one is named by it`(
@@ -406,6 +511,7 @@ internal class PlacePredictionWindowEndTest : PlacePredictionModelTestBase() {
         const val WINDOW_END_MILLIS = 1_800_000_300_000L
         const val WINDOW_LEFT_MILLIS = 30_000L
         const val NEXT_EVENT_ID = "event-next"
+        val WINDOW_SELL_PARAMS = SELL_PARAMS.copy(closesAtMillis = WINDOW_END_MILLIS)
 
         /** The window that follows the order's one after [index] more windows. */
         fun nextWindow(id: String, index: Int) = PolymarketCryptoNextWindow(

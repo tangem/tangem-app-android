@@ -95,11 +95,14 @@ internal sealed interface PolymarketRoute : Route {
      *
      * @property marketId the market the position's outcome belongs to — a position whose market lookup failed
      *  has none and cannot be quoted, so such a row must not build this route
+     * @property closesAtMillis end of the position's crypto Up/Down window, when the screen that opens the sale
+     *  has read it: the sale then has its deadline before it asks for the first price
      */
     data class ClosePosition(
         val userWalletId: UserWalletId,
         val positionId: PolymarketPositionId,
         val marketId: String,
+        val closesAtMillis: Long? = null,
     ) : PolymarketRoute
 
     /**
