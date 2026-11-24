@@ -29,4 +29,10 @@ internal class DefaultTangemPayFeatureToggles(
 
     override val isBankDetailsScreenLoadingEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19752_BANK_DETAILS_SCREEN_LOADING_ENABLED)
+
+    override val isMainGroupEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1525_TANGEM_PAY_GROUP_ENABLED)
+
+    override val isReduceMainDependenciesEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED)
 }
