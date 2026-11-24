@@ -15,6 +15,7 @@ import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
 import com.tangem.data.collectibles.store.CollectiblesInventoryStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
 import com.tangem.data.collectibles.store.DefaultCollectiblesDismissedTxRepository
@@ -143,6 +144,12 @@ internal interface CollectiblesDataModule {
         @Singleton
         fun provideCollectiblesMachineStore(): CollectiblesMachineStore {
             return CollectiblesMachineStore(store = RuntimeSharedStore())
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectiblesMachineNftStore(): CollectiblesMachineNftStore {
+            return CollectiblesMachineNftStore(store = RuntimeSharedStore())
         }
 
         @Provides

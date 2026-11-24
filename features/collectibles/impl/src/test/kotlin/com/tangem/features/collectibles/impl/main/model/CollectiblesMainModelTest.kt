@@ -36,6 +36,7 @@ import com.tangem.features.collectibles.impl.main.CollectiblesMainBottomSheetCon
 import com.tangem.features.collectibles.impl.main.CollectiblesMainComponent
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesBalanceConverter
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
+import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.core.res.R
@@ -81,6 +82,8 @@ internal class CollectiblesMainModelTest {
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val getPendingPacksUseCase: GetCollectiblePendingPacksUseCase = mockk()
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
+    private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
+    private val supportChatRoute: AppRoute.Usedesk = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -107,7 +110,9 @@ internal class CollectiblesMainModelTest {
             getPendingPacksUseCase,
             dismissPendingPackUseCase,
             getRegionStatusUseCase,
+            supportChatRouteFactory,
         )
+        coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         pendingPacksFlow = MutableSharedFlow(replay = 1)
         walletsFlow = MutableStateFlow(listOf(coldWallet, selectedWallet))
@@ -271,6 +276,23 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             verify(exactly = 1) { router.push(CollectiblesRoute.Stories, onComplete = any()) }
+            assertThat(model.uiState.value.menu.isShown).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN menu shown WHEN get assistance clicked THEN the support chat opens for every purchase`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            model.uiState.value.menu.onMenuClick()
+
+            // Act
+            model.uiState.value.menu.items.single { it.id == "get_assistance" }.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { supportChatRouteFactory.create(coldWallet.walletId, failedTxId = null) }
+            verify(exactly = 1) { router.push(supportChatRoute, onComplete = any()) }
             assertThat(model.uiState.value.menu.isShown).isFalse()
             model.onDestroy()
         }
@@ -825,6 +847,22 @@ internal class CollectiblesMainModelTest {
             }
 
         @Test
+        fun `GIVEN a failed pack banner WHEN get assistance clicked THEN the support chat opens for that pack`() =
+            runTest {
+                // Arrange
+                val model = createResumedModel(packs = listOf(OPEN_FAILED))
+
+                // Act
+                requireNotNull(model.uiState.value.pendingPacks.single().button).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { supportChatRouteFactory.create(coldWallet.walletId, failedTxId = "failed") }
+                verify(exactly = 1) { router.push(supportChatRoute, onComplete = any()) }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN a failed pack banner WHEN it is closed THEN the pack is dismissed`() = runTest {
             // Arrange
             val model = createResumedModel(packs = listOf(OPEN_FAILED))
@@ -866,6 +904,7 @@ internal class CollectiblesMainModelTest {
             getCollectiblePendingPacksUseCase = getPendingPacksUseCase,
             dismissCollectiblePendingPackUseCase = dismissPendingPackUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
+            supportChatRouteFactory = supportChatRouteFactory,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }

@@ -10,6 +10,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.TangemPayOrderInfo
+import com.tangem.domain.tangempay.model.toTangemPayOrderStatus
 import com.tangem.domain.tangempay.order.OrderLaunch
 import com.tangem.domain.tangempay.order.awaitTerminal
 import com.tangem.domain.tangempay.order.isCompleted
@@ -50,6 +51,7 @@ class ChangeCardFrozenStateUseCase(
             userWalletId = userWalletId,
             launch = OrderLaunch.Track(
                 orderId = orderInfo.orderId,
+                status = orderInfo.orderStatus.toTangemPayOrderStatus(),
                 details = if (isFreezing) {
                     OrderDetails.CardFreeze(productInstanceId = card.productInstanceId)
                 } else {

@@ -20,6 +20,7 @@ dependencies {
     api(projects.domain.core)
     api(projects.domain.models)
     api(projects.domain.collectibles.models)
+    api(projects.domain.feedback.models)
     api(projects.domain.models)
     implementation(projects.domain.common)
     // endregion

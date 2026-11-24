@@ -3,7 +3,7 @@ package com.tangem.features.collectibles.impl.machinedetails.model.transformer
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesPrizeConverter
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.pagination.PaginationStatus
@@ -18,10 +18,12 @@ import kotlinx.collections.immutable.toImmutableList
  *
  * @property batchListState pagination state to render
  * @property onReloadClick retries the pool from its first page
+ * @property onPrizeClick opens a collectible's details by its mint address
  */
 internal class CollectiblesPrizePoolTransformer(
     private val batchListState: CollectibleGachaMachineNftsBatchListState,
     private val onReloadClick: () -> Unit,
+    private val onPrizeClick: (nftAddress: String) -> Unit,
 ) : Transformer<CollectiblesMachineDetailsUM> {
 
     override fun transform(prevState: CollectiblesMachineDetailsUM): CollectiblesMachineDetailsUM {
@@ -57,7 +59,7 @@ internal class CollectiblesPrizePoolTransformer(
         // twice; the copies would collide as lazy-list keys and crash the list.
         val nfts = batchListState.data
             .flatMap { batch -> batch.data }
-            .distinctBy(CollectibleGachaMachineNft::nftAddress)
+            .distinctBy(CollectibleNft::nftAddress)
 
         // An empty pool is not a state the backend is expected to serve, so it is reported as a failure
         if (nfts.isEmpty()) {
@@ -68,7 +70,7 @@ internal class CollectiblesPrizePoolTransformer(
         }
 
         val rows = nfts
-            .map(CollectiblesPrizeConverter::convert)
+            .map(CollectiblesPrizeConverter(onPrizeClick = onPrizeClick)::convert)
             .chunked(PRIZES_PER_ROW) { chunk ->
                 CollectiblesMachineDetailsUM.PrizeRowUM(id = chunk.first().id, prizes = chunk.toImmutableList())
             }

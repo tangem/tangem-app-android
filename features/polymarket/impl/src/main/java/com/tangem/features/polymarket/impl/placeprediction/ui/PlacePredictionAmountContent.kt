@@ -114,6 +114,7 @@ internal fun PlacePredictionAmountContent(
                 notifications = state.notifications,
                 side = state.order.side,
                 onRetryClick = intents::onQuoteRetryClick,
+                onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
             TangemSurface(color = TangemTheme.colors3.bg.secondary, shape = PolymarketCardShape) {
                 PredictionSlippageRow(slippage = state.slippage, onClick = intents::onSlippageClick)

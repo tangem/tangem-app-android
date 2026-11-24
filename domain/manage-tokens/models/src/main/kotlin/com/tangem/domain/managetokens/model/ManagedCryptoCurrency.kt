@@ -64,6 +64,8 @@ sealed class ManagedCryptoCurrency {
 
         abstract val network: Network
         abstract val decimals: Int
+        abstract val isFeatured: Boolean
+        abstract val isPopular: Boolean
 
         val id: Network.ID
             get() = network.id
@@ -91,6 +93,8 @@ sealed class ManagedCryptoCurrency {
             override val network: Network,
             override val decimals: Int,
             val isL2Network: Boolean,
+            override val isFeatured: Boolean = false,
+            override val isPopular: Boolean = false,
         ) : SourceNetwork()
 
         @Serializable
@@ -98,6 +102,8 @@ sealed class ManagedCryptoCurrency {
             override val network: Network,
             override val decimals: Int,
             val contractAddress: String,
+            override val isFeatured: Boolean = false,
+            override val isPopular: Boolean = false,
         ) : SourceNetwork()
 
         private companion object {

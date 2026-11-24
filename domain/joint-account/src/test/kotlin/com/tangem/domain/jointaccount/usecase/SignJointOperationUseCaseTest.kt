@@ -10,6 +10,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -145,7 +146,7 @@ internal class SignJointOperationUseCaseTest {
             verifier.verify(
                 jointAccount = jointAccount(),
                 operation = operation(),
-                displayed = displayed,
+                displayed = JointOperationIntent.Transfer(transfer = displayed),
                 ownerAddress = ALICE,
                 refundBounds = JointOperationVerifier.RefundBounds(
                     refundReceiver = REFUND_RECEIVER,

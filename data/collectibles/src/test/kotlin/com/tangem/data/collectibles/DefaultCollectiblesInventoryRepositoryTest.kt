@@ -242,6 +242,72 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Remove {
+
+        @Test
+        fun `GIVEN a stored card WHEN remove THEN it leaves the inventory`() = runTest {
+            // Arrange
+            val kept = createAsset(nftAddress = "kept")
+            stubCards(createAsset(nftAddress = "sold"), kept)
+            repository.refresh(WALLET_ID)
+
+            // Act
+            val actual = repository.remove(WALLET_ID, nftAddress = "sold")
+
+            // Assert
+            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(getEmittedValues(repository.observe(WALLET_ID)))
+                .containsExactly(listOf(createItem(kept, buybackOffer = null)))
+        }
+
+        @Test
+        fun `GIVEN the inventory cannot be written WHEN remove THEN returns an Unknown error`() = runTest {
+            // Arrange
+            val diskFull = IOException("disk full")
+            val failingDataStore = object : DataStore<CollectiblesInventoryDTO> {
+                override val data = flowOf(CollectiblesInventoryDTO())
+
+                override suspend fun updateData(
+                    transform: suspend (t: CollectiblesInventoryDTO) -> CollectiblesInventoryDTO,
+                ): CollectiblesInventoryDTO = throw diskFull
+            }
+            val repository = createRepository(failingDataStore)
+
+            // Act
+            val actual = repository.remove(WALLET_ID, nftAddress = "sold")
+
+            // Assert
+            assertThat(actual).isEqualTo(CollectiblesError.Unknown(diskFull).left())
+        }
+
+        @Test
+        fun `GIVEN a refresh running WHEN remove THEN the card leaves the inventory the refresh wrote`() = runTest {
+            // Arrange
+            val offersAnswer = CompletableDeferred<Unit>()
+            val kept = createAsset(nftAddress = "kept")
+            stubCards(createAsset(nftAddress = "sold"), kept)
+            coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
+                offersAnswer.await()
+                ApiResponse.Success(BuybackAvailabilityBulkResponse(results = emptyList()))
+            }
+            val refresh = async { repository.refresh(WALLET_ID) }
+            runCurrent()
+
+            // Act
+            val remove = async { repository.remove(WALLET_ID, nftAddress = "sold") }
+            runCurrent()
+            offersAnswer.complete(Unit)
+            refresh.await()
+            remove.await()
+
+            // Assert
+            assertThat(getEmittedValues(repository.observe(WALLET_ID)))
+                .containsExactly(listOf(createItem(kept, buybackOffer = null)))
+        }
+    }
+
     private fun createRepository(
         dataStore: DataStore<CollectiblesInventoryDTO>,
     ): DefaultCollectiblesInventoryRepository {

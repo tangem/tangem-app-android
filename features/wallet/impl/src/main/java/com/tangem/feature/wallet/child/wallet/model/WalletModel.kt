@@ -83,6 +83,7 @@ import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvid
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
+import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.*
@@ -133,6 +134,7 @@ internal class WalletModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val yieldSupplyApyUpdateUseCase: YieldSupplyApyUpdateUseCase,
     private val yieldModePromoTrigger: YieldModePromoTrigger,
+    private val nativeSurveyInviteTrigger: NativeSurveyInviteTrigger,
     private val tangemPayOnboardingRepository: OnboardingRepository,
     private val walletOnboardingRepository: WalletOnboardingRepository,
     private val getAppThemeModeUseCase: GetAppThemeModeUseCase,
@@ -287,7 +289,8 @@ internal class WalletModel @Inject constructor(
         }
     }
 
-    fun suggestYieldModePromo() {
+    /** The Yield Mode promo goes first; the survey invitation gets the slot only if the promo leaves it free. */
+    fun suggestPromoSheet() {
         modelScope.launch {
             val userWallet = userWalletsListRepository.selectedUserWalletSync() ?: return@launch
             val userWalletId = userWallet.walletId
@@ -301,10 +304,26 @@ internal class WalletModel @Inject constructor(
                     userWalletsListRepository.selectedUserWallet.map { it?.walletId }.filter { it != userWalletId },
                     hasUserInteracted.filter { it },
                 ).map {},
-            ) ?: return@launch
+            )
 
-            innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.YieldModePromo(offer))
+            if (offer != null) innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.YieldModePromo(offer))
+            // Checked after a shown promo too: the busy surface uses up the survey's one check of the launch
+            suggestSurveyInvite(userWallet)
         }
+    }
+
+    private suspend fun suggestSurveyInvite(userWallet: UserWallet) {
+        val isSlotTaken = suspend {
+            isBottomSheetExpectedOutsideSlot(userWallet) ||
+                walletDeepLinkActionListener.isOpenedByLinkOrPush.value ||
+                isSurfaceBusy.value ||
+                screenLifecycleProvider.isBackgroundState.value ||
+                userWalletsListRepository.selectedUserWallet.value?.walletId != userWallet.walletId
+        }
+        val invite = nativeSurveyInviteTrigger.findInvite(userWallet, isSlotTaken) ?: return
+        if (isSlotTaken()) return
+
+        innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.SurveyInvite(invite))
     }
 
     /** The finish activation sheet of a hot wallet without a backup and the interrupted backup dialog skip the slot. */

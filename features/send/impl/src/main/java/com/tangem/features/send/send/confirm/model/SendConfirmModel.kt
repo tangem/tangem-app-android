@@ -222,8 +222,13 @@ internal class SendConfirmModel @Inject constructor(
     }
 
     fun onDestinationResult(destinationUM: DestinationUM) {
+        val previousAddress = this.destinationUM?.addressTextField?.actualAddress
         _uiState.update { it.copy(destinationUM = destinationUM) }
         updateConfirmNotifications()
+        val content = destinationUM as? DestinationUM.Content ?: return
+        if (!content.isInitialized) return
+        params.callback.onDestinationResult(destinationUM)
+        if (content.addressTextField.actualAddress != previousAddress) onFeeReload()
     }
 
     override fun onFeeReload() {
@@ -665,6 +670,7 @@ internal class SendConfirmModel @Inject constructor(
             memo = confirmData.enteredMemo,
             decimals = cryptoCurrency.decimals,
             networkRawId = cryptoCurrency.network.rawId,
+            enteredRecipient = destinationUM?.addressTextField?.value,
         )
 
         modelScope.launch {

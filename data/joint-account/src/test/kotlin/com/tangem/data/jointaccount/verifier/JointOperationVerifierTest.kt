@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
+import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationSignError
 import com.tangem.domain.jointaccount.model.JointOperationSignError.VerificationFailed
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -42,7 +43,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx()),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(),
         )
 
@@ -61,7 +64,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(gasPrice = BigInteger.ZERO)),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(),
         )
 
@@ -79,7 +84,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(refundReceiver = rawZero)),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(refundReceiver = rawZero),
         )
 
@@ -97,7 +104,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(refundReceiver = ZERO_ADDRESS)),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(refundReceiver = ZERO_ADDRESS),
         )
 
@@ -114,7 +123,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(gasToken = TOKEN, gasPrice = BigInteger("120"))),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(gasToken = USDC_GAS_TOKEN),
         )
 
@@ -129,7 +140,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(gasToken = TOKEN, gasPrice = BigInteger("1201"))),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(gasToken = USDC_GAS_TOKEN),
         )
 
@@ -148,7 +161,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx().copy(gasToken = TOKEN, gasPrice = BigInteger.valueOf(2))),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(gasToken = cheapGasToken),
         )
 
@@ -163,7 +178,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = erc20SafeTx()),
-            displayed = JointTransferIntent.Erc20(tokenContract = TOKEN, recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Erc20(tokenContract = TOKEN, recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(),
         )
 
@@ -178,7 +195,9 @@ internal class JointOperationVerifierTest {
             jointAccount = jointAccount(),
             ownerAddress = ALICE,
             operation = operation(safeTx = nativeSafeTx(data = "0X")),
-            displayed = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            displayed = JointOperationIntent.Transfer(
+                transfer = JointTransferIntent.Native(recipient = RECIPIENT, amountWei = AMOUNT),
+            ),
             refundBounds = refundBounds(),
         )
 
@@ -193,7 +212,7 @@ internal class JointOperationVerifierTest {
         val actual = verifier.verify(
             jointAccount = model.jointAccount,
             operation = operation(safeTx = model.safeTx),
-            displayed = model.displayed,
+            displayed = JointOperationIntent.Transfer(transfer = model.displayed),
             refundBounds = model.refundBounds,
             ownerAddress = model.ownerAddress,
         )

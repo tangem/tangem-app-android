@@ -30,7 +30,14 @@ class ConfirmJointAccountUseCase(
     private val safeAddressCalculator: SafeAddressCalculator,
 ) {
 
-    suspend operator fun invoke(account: Account.Joint): Either<JointAccountConfirmationError, JointAccount> = either {
+    /**
+     * @param onConfirmed called as soon as the backend accepts the signature, before the list is refreshed: the
+     * refreshed list may close the caller's screen and cancel this call before it returns
+     */
+    suspend operator fun invoke(
+        account: Account.Joint,
+        onConfirmed: (JointAccount) -> Unit,
+    ): Either<JointAccountConfirmationError, JointAccount> = either {
         val userWalletId = account.accountId.userWalletId
 
         val jointAccount = ensureNotNull(supplier.find(accountId = account.accountId)) {
@@ -93,6 +100,8 @@ class ConfirmJointAccountUseCase(
                 )
             }
             .bind()
+
+        onConfirmed(confirmed)
 
         // The signature is recorded on the backend, so a failed refresh must not fail the confirmation: the list
         // catches up on the next fetch, and reporting an error here would push the user into a pointless retry

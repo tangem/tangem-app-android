@@ -94,11 +94,13 @@ internal interface McpApi {
      * service that owns the intent.
      *
      * @param walletId the 64-character hexadecimal wallet id matching the token's wallet claim.
+     * @param sessionId the agent session whose intents are listed.
      */
     @GET("api/notifications/v1/intent-history")
     @RequiresSessionAuth
     suspend fun getIntentHistory(
         @Query("walletId") walletId: String,
+        @Query("sessionId") sessionId: String,
         @Query("page") page: Int,
         @Query("limit") limit: Int,
     ): ApiResponse<McpIntentHistoryResponse>

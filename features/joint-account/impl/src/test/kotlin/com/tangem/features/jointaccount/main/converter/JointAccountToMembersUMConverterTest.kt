@@ -250,12 +250,18 @@ internal class JointAccountToMembersUMConverterTest {
                 status = JointAccount.Status.PENDING,
                 isCreator = true,
                 invites = listOf(expiredInvite(slot = 2)),
-                expected = FooterExpectation(hint = INVITE_MORE_ONE, isButtonEnabled = false),
+                expected = FooterExpectation(hint = INVITE_MORE_TWO, isButtonEnabled = false),
             ),
             FooterModel(
                 status = JointAccount.Status.PENDING,
                 isCreator = true,
                 invites = listOf(liveInvite(slot = 1), expiredInvite(slot = 2)),
+                expected = FooterExpectation(hint = INVITE_MORE_ONE, isButtonEnabled = false),
+            ),
+            FooterModel(
+                status = JointAccount.Status.PENDING,
+                isCreator = true,
+                invites = listOf(liveInvite(slot = 1), liveInvite(slot = 2)),
                 expected = FooterExpectation(hint = AWAITING_TWO, isButtonEnabled = false),
             ),
             FooterModel(
@@ -909,6 +915,11 @@ internal class JointAccountToMembersUMConverterTest {
             id = CoreUiR.plurals.joint_account_invite_members_invite_more,
             count = 1,
             formatArgs = wrappedList(1),
+        )
+        val INVITE_MORE_TWO = pluralReference(
+            id = CoreUiR.plurals.joint_account_invite_members_invite_more,
+            count = 2,
+            formatArgs = wrappedList(2),
         )
         val AWAITING_TWO = pluralReference(
             id = CoreUiR.plurals.joint_account_invite_members_awaiting_to_join,

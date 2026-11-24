@@ -2567,6 +2567,8 @@
   <string name="tangempay_action_required_description">要繼續，我們需要您提供更多資訊，通常只需幾分鐘</string>
   <string name="tangempay_action_required_primary_btn">繼續身分驗證</string>
   <string name="tangempay_action_required_title">需要採取行動</string>
+  <string name="tangempay_activate_card_description">收到卡片了？輸入卡號最後 4 位數字，即可在應用程式中啟用。</string>
+  <string name="tangempay_activate_card_title">啟用您的卡片</string>
   <string name="tangempay_available_balance">可用餘額</string>
   <string name="tangempay_bank_transfer_creating_description">通常最多需要 5 分鐘，少數情況下最長需 48 小時</string>
   <string name="tangempay_bank_transfer_creating_title">正在建立您的帳戶資訊</string>
@@ -2879,7 +2881,7 @@
   <string name="tangempay_onboarding_security_title">無與倫比的隱私</string>
   <string name="tangempay_onboarding_setup_wallet_description">並將 Tangem Pay 綁定到該錢包</string>
   <string name="tangempay_onboarding_setup_wallet_title">我們將建立新錢包</string>
-  <string name="tangempay_onboarding_success_description">產品啟用可能需要幾分鐘才能完成</string>
+  <string name="tangempay_onboarding_success_description">這可能需要幾分鐘</string>
   <string name="tangempay_onboarding_success_title">Tangem Pay 正在啟用</string>
   <string name="tangempay_onboarding_title">立即獲取你的 Tangem Pay 卡</string>
   <string name="tangempay_order_card_error_active_order">卡片訂單正在處理中。</string>

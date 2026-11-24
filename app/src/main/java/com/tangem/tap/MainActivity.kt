@@ -46,6 +46,7 @@ import com.tangem.domain.settings.SetGooglePayAvailabilityUseCase
 import com.tangem.domain.settings.SetGoogleServicesAvailabilityUseCase
 import com.tangem.domain.staking.SendUnsubmittedHashesUseCase
 import com.tangem.domain.wallets.backup.WalletCardsBackupDeliveryScheduler
+import com.tangem.features.earn.product.api.session.EarnTxTracker
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.tester.api.TesterMenuLauncher
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
@@ -60,7 +61,6 @@ import com.tangem.tap.common.pushes.PayloadToDeeplinkConverter
 import com.tangem.tap.features.intentHandler.handlers.BackgroundScanIntentHandler
 import com.tangem.tap.features.main.MainViewModel
 import com.tangem.tap.routing.component.RoutingComponent
-import com.tangem.tap.routing.configurator.AppRouterConfig
 import com.tangem.tap.routing.utils.DeepLinkFactory
 import com.tangem.tap.routing.utils.DeeplinkSource
 import com.tangem.tap.routing.utils.PromoPageRouter
@@ -87,14 +87,14 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     lateinit var sendUnsubmittedHashesUseCase: SendUnsubmittedHashesUseCase
 
     @Inject
+    lateinit var earnTxTracker: EarnTxTracker
+
+    @Inject
     lateinit var analyticsEventsHandler: AnalyticsEventHandler
 
     @Inject
     @RootAppComponentContext
     internal lateinit var rootComponentContext: AppComponentContext
-
-    @Inject
-    internal lateinit var appRouterConfig: AppRouterConfig
 
     @Inject
     internal lateinit var routingComponentFactory: RoutingComponent.Factory
@@ -208,6 +208,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         initContent()
 
         sendStakingUnsubmittedHashes()
+        earnTxTracker.resume()
         sendPendingWalletCardsBackups()
         checkGoogleServicesAvailability()
 
@@ -234,12 +235,8 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     }
 
     private fun setRootContent() {
-        // for now activity is singleTop and after going to ChromeCustomTab it calls onCreate but onDestroy
-        // doesn't calls. It lead to issue that decompose nav stack is not saved in bundle and to restore it
-        // we try to init component with previous stack
         val routingComponent = routingComponentFactory.create(
             context = rootComponentContext,
-            initialStack = appRouterConfig.stack,
             launchMode = backgroundScanIntentHandler.getInitScreenLaunchMode(intent),
         )
 
