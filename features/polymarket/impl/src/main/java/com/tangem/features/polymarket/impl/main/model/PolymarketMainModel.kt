@@ -412,6 +412,7 @@ internal class PolymarketMainModel @Inject constructor(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
                 isSoccerMatch = event.isSoccerMatch,
+                isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = selectedFeedCategory()?.label,
             ),
