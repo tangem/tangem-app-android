@@ -29,11 +29,35 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Test
+import arrow.core.right
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.ui.UiMessage
+import com.tangem.core.ui.ds2.modal.TangemModalActionScope
+import com.tangem.core.ui.ds2.modal.TangemModalContentUM
+import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
+import com.tangem.core.ui.message.ModalMessage
+import com.tangem.core.ui.message.modal.MessageModalUM
+import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
+import com.tangem.domain.polymarket.model.PolymarketFastTradingState
+import com.tangem.domain.polymarket.model.PolymarketOnboardingFastTrading
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
+import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
+import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
+import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.test.core.ProvideTestModels
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import org.junit.jupiter.params.ParameterizedTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -43,7 +67,12 @@ internal class PolymarketModelTest {
     private val observeOutcome: ObservePolymarketSessionKeyOutcomeUseCase = mockk()
     private val acknowledgeOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase = mockk()
     private val observeOperation: ObservePolymarketSessionKeyOperationUseCase = mockk()
+    private val observeFastTrading: ObservePolymarketFastTradingUseCase = mockk()
+    private val startSessionKeyOperation: StartPolymarketSessionKeyOperationUseCase = mockk()
+    private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val fastTrading = MutableStateFlow(fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable))
+    private var onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
     private val outcomes = mapOf(
         USER_WALLET_ID to MutableStateFlow<PolymarketSessionKeyOperationOutcome?>(null),
         OTHER_WALLET_ID to MutableStateFlow<PolymarketSessionKeyOperationOutcome?>(null),
@@ -56,8 +85,20 @@ internal class PolymarketModelTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(featureToggles, observeOutcome, acknowledgeOutcome, observeOperation, messageSender)
+        clearMocks(
+            featureToggles,
+            observeOutcome,
+            acknowledgeOutcome,
+            observeOperation,
+            observeFastTrading,
+            startSessionKeyOperation,
+            router,
+            messageSender,
+        )
         every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+        fastTrading.value = fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable)
+        every { observeFastTrading(any()) } returns fastTrading
+        onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
         outcomes.forEach { (walletId, finished) ->
             finished.value = null
             every { observeOutcome(walletId) } returns finished
@@ -387,6 +428,292 @@ internal class PolymarketModelTest {
         verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, outcome.id) }
     }
 
+    @Test
+    fun `GIVEN visible host WHEN an activation signed at onboarding is being sent THEN nothing is toasted`() =
+        runTest {
+            // Arrange
+            createVisibleModel(USER_WALLET_ID)
+
+            // Act
+            run(USER_WALLET_ID, SENDING_SIGNED)
+
+            // Assert
+            verify(exactly = 0) { messageSender.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN visible host WHEN an activation signed at onboarding fails THEN the failure modal offers to activate`() =
+        runTest {
+            // Arrange
+            createVisibleModel(USER_WALLET_ID)
+            val outcome = signedActivationFailed(PolymarketSessionKeyLifecycleError.StaleSignature(cause = null))
+
+            // Act
+            finish(USER_WALLET_ID, outcome)
+            val modal = sentModal()
+            modal.buttons.first().onClick(TangemModalActionScope {})
+
+            // Assert
+            assertThat(modal.content).isEqualTo(
+                TangemModalContentUM.Status(
+                    variant = TangemModalStatus.Variant.Warning,
+                    title = resourceReference(R.string.prediction_session_key_onboarding_failed_title),
+                    description = resourceReference(R.string.prediction_session_key_onboarding_failed_text),
+                ),
+            )
+            assertThat(modal.buttons.map { it.text }).containsExactly(
+                resourceReference(R.string.prediction_session_key_activate_session_key),
+                resourceReference(R.string.common_close),
+            ).inOrder()
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.FastTradingActivation(
+                        userWalletId = USER_WALLET_ID,
+                        action = PolymarketFastTradingActivationComponent.Action.Activate,
+                    ),
+                )
+            }
+            verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, outcome.id) }
+        }
+
+    @Test
+    fun `GIVEN visible host WHEN an activation signed at onboarding ends unsettled THEN nothing is reported`() =
+        runTest {
+            // Arrange
+            createVisibleModel(USER_WALLET_ID)
+
+            // Act
+            finish(USER_WALLET_ID, signedActivationFailed(PolymarketSessionKeyLifecycleError.Unsettled(mockk())))
+
+            // Assert
+            verify(exactly = 0) { messageSender.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN fast trading failed at onboarding while the host was hidden WHEN it shows THEN the modal is sent once`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            model.onSettledWalletChanged(USER_WALLET_ID)
+            model.onMainWalletChanged(USER_WALLET_ID)
+            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            advanceUntilIdle()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+            model.onVisibilityChanged(isVisible = false)
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+
+            // Assert
+            sentModal()
+        }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN fast trading failed at onboarding WHEN it works or is on its way THEN no modal is sent`(
+        state: PolymarketFastTradingState,
+    ) = runTest {
+        // Arrange
+        fastTrading.value = state
+        createVisibleModel(USER_WALLET_ID)
+
+        // Act
+        onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { messageSender.send(any()) }
+        assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isFalse()
+    }
+
+    private fun provideTestModels() = listOf(
+        fastTradingState(deviceState = PolymarketSessionKeyDeviceState.Active(sessionKey = mockk(), isRenewDue = false)),
+        fastTradingState(deviceState = PolymarketSessionKeyDeviceState.Disabled(sessionKey = mockk(), isRenewDue = false)),
+        fastTradingState(deviceState = PolymarketSessionKeyDeviceState.Enabling(sessionKey = mockk())),
+    )
+
+    @Test
+    fun `GIVEN fast trading failed at onboarding WHEN main is not the screen shown THEN the modal waits for main`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            model.onVisibilityChanged(isVisible = true)
+            model.onSettledWalletChanged(USER_WALLET_ID)
+            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            advanceUntilIdle()
+            val isReportedAtTheGate = !onboardingFastTrading.observeFailure(USER_WALLET_ID).first()
+
+            // Act
+            model.onMainWalletChanged(USER_WALLET_ID)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isReportedAtTheGate).isFalse()
+            sentModal()
+        }
+
+    @Test
+    fun `GIVEN the host is hidden while fast trading is checked WHEN it shows again THEN the modal is sent once`() =
+        runTest {
+            // Arrange
+            every { observeFastTrading(USER_WALLET_ID) } returns flow { awaitCancellation() }
+            val model = createVisibleModel(USER_WALLET_ID)
+            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            runCurrent()
+            model.onVisibilityChanged(isVisible = false)
+            advanceUntilIdle()
+            val isKeptWhileHidden = onboardingFastTrading.observeFailure(USER_WALLET_ID).first()
+            every { observeFastTrading(USER_WALLET_ID) } returns fastTrading
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isKeptWhileHidden).isTrue()
+            sentModal()
+        }
+
+    @Test
+    fun `GIVEN the host is hidden as the check of fast trading ends WHEN it shows again THEN the modal is sent once`() =
+        runTest {
+            // Arrange
+            val overview = MutableStateFlow<PolymarketFastTradingState?>(null)
+            every { observeFastTrading(USER_WALLET_ID) } returns overview.filterNotNull()
+            val model = createVisibleModel(USER_WALLET_ID)
+            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            runCurrent()
+            overview.value = fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable)
+            model.onVisibilityChanged(isVisible = false)
+            advanceUntilIdle()
+            val isKeptWhileHidden = onboardingFastTrading.observeFailure(USER_WALLET_ID).first()
+            val sentWhileHidden = sentMessages()
+
+            // Act
+            model.onVisibilityChanged(isVisible = true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(isKeptWhileHidden).isTrue()
+            assertThat(sentWhileHidden).isEmpty()
+            sentModal()
+        }
+
+    @Test
+    fun `GIVEN an operation starts while the overview is read WHEN fast trading failed THEN the failure waits`() =
+        runTest {
+            // Arrange
+            every { observeFastTrading(USER_WALLET_ID) } returns flow { awaitCancellation() }
+            createVisibleModel(USER_WALLET_ID)
+            onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+            runCurrent()
+
+            // Act
+            run(USER_WALLET_ID, EXTEND)
+
+            // Assert
+            verify(exactly = 0) { messageSender.send(any()) }
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+        }
+
+    @Test
+    fun `GIVEN a revocation is running WHEN it ends without an authorized key THEN main offers activation once`() =
+        runTest {
+            // Arrange
+            createVisibleModel(USER_WALLET_ID)
+            run(USER_WALLET_ID, revocation(PolymarketSessionKeyOperationStage.SIGNING))
+            onboardingFastTrading.reportFailure(USER_WALLET_ID)
+            advanceUntilIdle()
+            assertThat(sentMessages()).isEmpty()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+
+            // Act
+            run(USER_WALLET_ID, null)
+
+            // Assert
+            sentModal()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isFalse()
+        }
+
+    @Test
+    fun `GIVEN the current key is being revoked remotely WHEN it is revoked THEN main offers activation`() = runTest {
+        // Arrange
+        fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.Revoking(mockk()))
+        createVisibleModel(USER_WALLET_ID)
+        onboardingFastTrading.reportFailure(USER_WALLET_ID)
+        advanceUntilIdle()
+        assertThat(sentMessages()).isEmpty()
+        assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+
+        // Act
+        fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.OfferEnable)
+        advanceUntilIdle()
+
+        // Assert
+        sentModal()
+    }
+
+    @Test
+    fun `GIVEN a previous key is settling WHEN the current key becomes active THEN main clears the failure silently`() =
+        runTest {
+            // Arrange
+            fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.WaitingForPrevious(mockk()))
+            createVisibleModel(USER_WALLET_ID)
+            onboardingFastTrading.reportFailure(USER_WALLET_ID)
+            advanceUntilIdle()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isTrue()
+
+            // Act
+            fastTrading.value = fastTradingState(PolymarketSessionKeyDeviceState.Active(mockk(), isRenewDue = false))
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sentMessages()).isEmpty()
+            assertThat(onboardingFastTrading.observeFailure(USER_WALLET_ID).first()).isFalse()
+        }
+
+    @Test
+    fun `GIVEN fast trading failed at onboarding WHEN its state cannot be read THEN the modal is sent`() = runTest {
+        // Arrange
+        every { observeFastTrading(USER_WALLET_ID) } returns flow { awaitCancellation() }
+        createVisibleModel(USER_WALLET_ID)
+
+        // Act
+        onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+        advanceUntilIdle()
+
+        // Assert
+        sentModal()
+    }
+
+    @Test
+    fun `GIVEN toggle off WHEN fast trading failed at onboarding THEN nothing is sent`() = runTest {
+        // Arrange
+        every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+        createVisibleModel(USER_WALLET_ID)
+
+        // Act
+        onboardingFastTrading.accept(USER_WALLET_ID, PolymarketOnboardingFastTrading.NotEnabled)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { messageSender.send(any()) }
+    }
+
+    private fun sentMessages(): List<UiMessage> {
+        val sent = mutableListOf<UiMessage>()
+        verify(atLeast = 0) { messageSender.send(capture(sent)) }
+        return sent
+    }
+
+    private fun sentModal(): MessageModalUM {
+        val sent = slot<UiMessage>()
+        verify(exactly = 1) { messageSender.send(capture(sent)) }
+        return (sent.captured as ModalMessage).messageModalUM
+    }
+
     private fun TestScope.run(walletId: UserWalletId, operation: PolymarketSessionKeyOperation?) {
         operations.getValue(walletId).value = operation
         advanceUntilIdle()
@@ -401,6 +728,7 @@ internal class PolymarketModelTest {
         val model = createModel()
         model.onVisibilityChanged(isVisible = true)
         model.onSettledWalletChanged(walletId)
+        model.onMainWalletChanged(walletId)
         advanceUntilIdle()
         return model
     }
@@ -410,6 +738,9 @@ internal class PolymarketModelTest {
         observeSessionKeyOutcome = observeOutcome,
         acknowledgeSessionKeyOutcome = acknowledgeOutcome,
         observeSessionKeyOperation = observeOperation,
+        observeFastTrading = observeFastTrading,
+        onboardingFastTrading = onboardingFastTrading,
+        router = router,
         messageSender = messageSender,
         dispatchers = createTestingCoroutineDispatcherProvider(),
     ).also { model = it }
@@ -435,6 +766,27 @@ internal class PolymarketModelTest {
             request = PolymarketSessionKeyOperationRequest.Extend,
             targetAddress = "0x1",
             stage = PolymarketSessionKeyOperationStage.SIGNING,
+        )
+
+        val SENDING_SIGNED = PolymarketSessionKeyOperation(
+            id = 12L,
+            request = PolymarketSessionKeyOperationRequest.ActivateSigned(mockk(relaxed = true)),
+            targetAddress = "0x1",
+            stage = PolymarketSessionKeyOperationStage.AUTHORIZING,
+        )
+
+        fun signedActivationFailed(error: PolymarketSessionKeyLifecycleError) = PolymarketSessionKeyOperationOutcome(
+            id = 13L,
+            request = SENDING_SIGNED.request,
+            result = PolymarketSessionKeyOperationFailure(error = error, isAfterRevocation = false).left(),
+        )
+
+        fun fastTradingState(deviceState: PolymarketSessionKeyDeviceState) = PolymarketFastTradingState(
+            overview = mockk<PolymarketSessionKeyOverview> {
+                every { assessment.deviceState } returns deviceState
+            }.right(),
+            operation = null,
+            finished = null,
         )
 
         fun activation(stage: PolymarketSessionKeyOperationStage) = PolymarketSessionKeyOperation(
