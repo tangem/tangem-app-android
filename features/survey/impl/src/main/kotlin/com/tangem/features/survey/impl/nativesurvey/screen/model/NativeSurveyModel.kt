@@ -19,11 +19,13 @@ import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyAnswer
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyQuestion
+import com.tangem.features.survey.impl.nativesurvey.model.SurveySource
 import com.tangem.features.survey.impl.nativesurvey.model.toSurveySource
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
 import com.tangem.features.survey.impl.nativesurvey.repository.SurveySubmitError
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM.BodyUM
+import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,7 @@ internal class NativeSurveyModel @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val uiMessageSender: UiMessageSender,
+    private val appCoroutineScope: AppCoroutineScope,
 ) : Model() {
 
     private val params = paramsContainer.require<NativeSurveyComponent.Params>()
@@ -53,6 +56,7 @@ internal class NativeSurveyModel @Inject constructor(
     private var entry: SurveyEntry? = null
     private var survey: NativeSurvey? = null
     private var isFinished = false
+    private var hasSubmitFailed = false
 
     val uiState: StateFlow<NativeSurveyUM>
         field = MutableStateFlow<NativeSurveyUM>(NativeSurveyUM.Loading(onCloseClick = { close(CloseMethod.CROSS) }))
@@ -140,6 +144,7 @@ internal class NativeSurveyModel @Inject constructor(
             repository.submit(entry = entry, survey = survey, responseUuid = responseUuid, answers = answers)
                 .fold(
                     ifLeft = { error ->
+                        hasSubmitFailed = true
                         uiState.value = form
                         showSubmitError(error)
                     },
@@ -173,7 +178,10 @@ internal class NativeSurveyModel @Inject constructor(
         )
     }
 
-    /** Blocked while sending so the user sees the outcome. Only an abandoned form counts as Closed. */
+    /**
+     * Blocked while sending so the user sees the outcome. Only an abandoned form counts as Closed, and as a refusal of
+     * the invitation sheet that opened it unless an answer was already tried.
+     */
     private fun close(method: CloseMethod) {
         val state = uiState.value
         if (isFinished || state is NativeSurveyUM.Form && state.isSubmitting) return
@@ -188,6 +196,11 @@ internal class NativeSurveyModel @Inject constructor(
                     isScoreSelected = (state.body as? BodyUM.Score)?.selectedScore != null,
                 ),
             )
+            if (entry.source == SurveySource.SHEET && !hasSubmitFailed) {
+                appCoroutineScope.launch {
+                    repository.refuseSheet(entry.surveyId, params.retryAfterCloseDays, entry.repeatAfterDays)
+                }
+            }
         }
         finish()
     }
