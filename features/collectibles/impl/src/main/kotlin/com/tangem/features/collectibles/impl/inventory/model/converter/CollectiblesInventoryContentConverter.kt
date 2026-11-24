@@ -16,9 +16,8 @@ import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toKotlinDuration
-import java.time.Duration as JavaDuration
 
 internal class CollectiblesInventoryContentConverter(
     private val onCardClick: (nftAddress: String) -> Unit,
@@ -87,15 +86,18 @@ internal class CollectiblesInventoryContentConverter(
             ),
             price = stringReference(nft.insuredValue.formatUsd()),
             grade = stringReference(grade.orEmpty()),
-            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt ->
-                convertTimeLeft(JavaDuration.between(now, expiresAt).toKotlinDuration())
-            },
+            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt -> convertTimeLeft(expiresAt, now) },
             onClick = { onCardClick(nft.nftAddress) },
         )
     }
 
+    private fun convertTimeLeft(expiresAt: Instant, now: Instant): TextReference {
+        if (!expiresAt.isAfter(now)) return resourceReference(R.string.collectibles_inventory_timer_expired)
+
+        return convertTimeLeft((expiresAt.toEpochMilli() - now.toEpochMilli()).milliseconds)
+    }
+
     private fun convertTimeLeft(timeLeft: Duration): TextReference = when {
-        timeLeft <= Duration.ZERO -> resourceReference(R.string.collectibles_inventory_timer_expired)
         timeLeft < 1.minutes -> resourceReference(R.string.collectibles_inventory_timer_under_minute)
         timeLeft < 1.hours -> resourceReference(
             id = R.string.collectibles_inventory_timer_minutes,
