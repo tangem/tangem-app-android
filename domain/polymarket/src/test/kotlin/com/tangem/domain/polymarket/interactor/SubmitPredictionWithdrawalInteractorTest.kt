@@ -384,7 +384,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     }
 
     @Test
-    fun `GIVEN an unacknowledged withdrawal past its deadline and grace WHEN prepared THEN it is cleared and allowed`() =
+    fun `GIVEN an unacknowledged withdrawal past its deadline and grace WHEN prepared THEN it is allowed but kept`() =
         runTest {
             // Arrange
             coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
@@ -395,7 +395,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
 
             // Assert
             assertThat(actual.isRight()).isTrue()
-            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+            coVerify(exactly = 0) { store.clear(any()) }
         }
 
     @Test
