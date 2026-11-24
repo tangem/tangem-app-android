@@ -48,6 +48,7 @@ import com.tangem.features.tangempay.awaitingDepositOrder
 import com.tangem.features.tangempay.tariffPlanState
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
@@ -76,6 +77,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
@@ -90,6 +92,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase = mockk()
     private val controllerFactory: TangemPayCardDetailsController.Factory = mockk()
     private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
+    private val onboardingRepository: OnboardingRepository = mockk(relaxed = true)
     private val sentMessages = mutableListOf<UiMessage>()
     private val changeCardFrozenStateUseCase: ChangeCardFrozenStateUseCase = mockk()
     private val cardControllers = mutableMapOf<String, TangemPayCardDetailsController>()
@@ -123,6 +126,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
         every { tangemPayFeatureToggles.isCardActionsEnabled } returns false
         every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns false
+        every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns false
         every { uiMessageSender.send(capture(sentMessages)) } just Runs
         coEvery { cardDetailsRepository.isAddToWalletDone(any()) } returns true.right()
         every {
@@ -558,6 +562,184 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
                 isAddedStatusShown = state.isAddedToGoogleWallet,
             )
         }
+    }
+
+    @Nested
+    inner class ProgressStatus {
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN plastic on its way flag WHEN activating card status emitted THEN status under card follows the flag`(
+            isPlasticOnItsWayEnabled: Boolean,
+        ) = runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns isPlasticOnItsWayEnabled
+            every { loadedStatus.cards } returns listOf(firstCard.copy(state = TangemPayCardState.Activating), secondCard)
+            val pageModel = createModel().destroyAfterTest()
+
+            // Act
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Assert
+            assertThat(pageModel.uiState.value.isProgressStatusUnderCard).isEqualTo(isPlasticOnItsWayEnabled)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Delivery {
+
+        private val placeholderCard = firstCard.copy(state = TangemPayCardState.Delivering, isPlaceholder = true)
+        private val issuedDeliveringCard = firstCard.copy(state = TangemPayCardState.Delivering)
+
+        @BeforeEach
+        fun enablePlasticOnItsWay() {
+            clearMocks(analytics, answers = false)
+            every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns true
+        }
+
+        @Test
+        fun `GIVEN delivering placeholder WHEN actual status emitted THEN delivery is Issuing with contact support`() =
+            runTest {
+                // Arrange
+                every { loadedStatus.cards } returns listOf(placeholderCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery
+                assertThat(delivery).isInstanceOf(TangemPayCardDeliveryUM.Issuing::class.java)
+                assertThat(delivery?.onContactSupportClick).isNotNull()
+            }
+
+        @Test
+        fun `GIVEN issued delivering card WHEN actual status emitted THEN delivery is OnItsWay and customer info is not requested`() =
+            runTest {
+                // Arrange
+                every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns null
+                every { loadedStatus.cards } returns listOf(issuedDeliveringCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery
+                assertThat(delivery).isInstanceOf(TangemPayCardDeliveryUM.OnItsWay::class.java)
+                assertThat(delivery?.onContactSupportClick).isNotNull()
+                coVerify(exactly = 0) { onboardingRepository.getCustomerInfo(any()) }
+            }
+
+        @Test
+        fun `GIVEN issued delivering card WHEN got card clicked THEN activation opened and click reported`() = runTest {
+            // Arrange
+            every { loadedStatus.cards } returns listOf(issuedDeliveringCard, secondCard)
+            val pageModel = createModel().destroyAfterTest()
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Act
+            (pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.OnItsWay).onGotCardClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analytics.send(TangemPayAnalyticsEvents.Plastic.ActivateCardManagementButtonClicked())
+            }
+            verify(exactly = 1) {
+                router.push(TangemPayCardDetailsInnerRoute.ActivateCard(card = issuedDeliveringCard), any())
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN card actions enabled WHEN delivering card shown THEN contact support is null`(isPlaceholder: Boolean) =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isCardActionsEnabled } returns true
+                every { loadedStatus.cards } returns listOf(
+                    firstCard.copy(state = TangemPayCardState.Delivering, isPlaceholder = isPlaceholder),
+                    secondCard,
+                )
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery
+                assertThat(delivery).isNotNull()
+                assertThat(delivery?.onContactSupportClick).isNull()
+            }
+
+        @Test
+        fun `GIVEN activating card WHEN actual status emitted THEN delivery is null`() = runTest {
+            // Arrange
+            every { loadedStatus.cards } returns listOf(firstCard.copy(state = TangemPayCardState.Activating), secondCard)
+            val pageModel = createModel().destroyAfterTest()
+
+            // Act
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Assert
+            assertThat(pageModel.uiState.value.delivery).isNull()
+        }
+
+        @Test
+        fun `GIVEN plastic on its way disabled WHEN delivering placeholder shown THEN delivery is Legacy with email`() =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns false
+                every { onboardingRepository.getSavedCustomerInfo(userWalletId) } returns mockk(relaxed = true) {
+                    every { email } returns DELIVERY_EMAIL
+                }
+                every { loadedStatus.cards } returns listOf(placeholderCard, secondCard)
+                val pageModel = createModel().destroyAfterTest()
+
+                // Act
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+
+                // Assert
+                val delivery = pageModel.uiState.value.delivery as TangemPayCardDeliveryUM.Legacy
+                assertThat(delivery.email).isEqualTo(DELIVERY_EMAIL)
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN delivering card WHEN actual status emitted THEN in transit details reported unless issuing placeholder`(
+            model: InTransitDetailsModel,
+        ) = runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns model.isPlasticOnItsWayEnabled
+            every { loadedStatus.cards } returns listOf(
+                firstCard.copy(state = TangemPayCardState.Delivering, isPlaceholder = model.isPlaceholder),
+                secondCard,
+            )
+            createModel().destroyAfterTest()
+
+            // Act
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Assert
+            verify(exactly = model.expectedReports) {
+                analytics.send(TangemPayAnalyticsEvents.Plastic.CardInTransitDetailsShowed())
+            }
+        }
+
+        private fun provideTestModels() = listOf(
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = true, isPlaceholder = false, expectedReports = 1),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = true, isPlaceholder = true, expectedReports = 0),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = false, isPlaceholder = false, expectedReports = 1),
+            InTransitDetailsModel(isPlasticOnItsWayEnabled = false, isPlaceholder = true, expectedReports = 1),
+        )
     }
 
     @Nested
@@ -1115,6 +1297,12 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
     internal data class MenuItemsModel(val cardState: TangemPayCardState, val expected: List<TextReference>)
 
+    internal data class InTransitDetailsModel(
+        val isPlasticOnItsWayEnabled: Boolean,
+        val isPlaceholder: Boolean,
+        val expectedReports: Int,
+    )
+
     internal data class AddToWalletBlocksModel(val entry: GoogleWalletEntry, val expected: AddToWalletBlocks)
 
     internal data class AddToWalletBlocks(
@@ -1235,7 +1423,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         cardDetailsEventListener = eventListener,
         cardDetailsControllerFactory = controllerFactory,
         cardAuthenticator = mockk(relaxed = true),
-        onboardingRepository = mockk(relaxed = true),
+        onboardingRepository = onboardingRepository,
         getBankCredentialsUseCase = getBankCredentialsUseCase,
         tangemPayFeatureToggles = tangemPayFeatureToggles,
         closeCoordinator = closeCoordinator,
@@ -1252,6 +1440,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         val CLOSE_TITLE: TextReference = TextReference.Res(R.string.tangem_pay_close_card_popup_primary_button_title)
 
         const val CUSTOMER_ID = "customer_1"
+        const val DELIVERY_EMAIL = "user@example.com"
         val OTHER_USER_WALLET_ID = UserWalletId("456")
 
         val NO_OP_CLICK: () -> Unit = {}
