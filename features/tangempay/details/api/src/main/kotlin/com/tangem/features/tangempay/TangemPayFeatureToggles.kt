@@ -9,4 +9,6 @@ interface TangemPayFeatureToggles {
     val isBankDetailsScreenLoadingEnabled: Boolean
     val isMainGroupEnabled: Boolean
     val isReduceMainDependenciesEnabled: Boolean
+    val isCloseOnlyCardEnabled: Boolean
+    val isPlasticOnItsWayEnabled: Boolean
 }

@@ -39,7 +39,7 @@ internal class StakingAnalyticSenderTest {
 
     private val handler: AnalyticsEventHandler = mockk()
     private val events = mutableListOf<AnalyticsEvent>()
-    private val sender = StakingAnalyticSender(handler)
+    private val sender = StakingAnalyticSender(handler, screenSource = null)
 
     private val enter = StakingActionCommonType.Enter(shouldSkipEnterAmount = false)
     private val exit = StakingActionCommonType.Exit(isPartiallyUnstakeDisabled = false)
@@ -88,6 +88,23 @@ internal class StakingAnalyticSenderTest {
 
             // Assert
             assertThat(events).containsExactly(StakingAnalyticsEvent.StakingInfoScreenOpened(validatorsCount = 2))
+        }
+
+        @Test
+        fun `GIVEN screen source WHEN initialInfoScreen THEN event carries source`() {
+            // Arrange
+            val sourcedSender = StakingAnalyticSender(handler, AnalyticsParam.ScreensSources.AllServices)
+
+            // Act
+            sourcedSender.initialInfoScreen(stakingUiState())
+
+            // Assert
+            assertThat(events).containsExactly(
+                StakingAnalyticsEvent.StakingInfoScreenOpened(
+                    validatorsCount = 0,
+                    source = AnalyticsParam.ScreensSources.AllServices,
+                ),
+            )
         }
     }
 

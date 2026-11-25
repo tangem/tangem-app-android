@@ -1,6 +1,11 @@
 package com.tangem.features.collectibles.impl.nftdetails.model
 
 import arrow.core.left
+import android.graphics.drawable.Drawable
+import coil.request.Disposable
+import coil.request.ErrorResult
+import coil.request.ImageResult
+import coil.request.SuccessResult
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
@@ -14,8 +19,6 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.core.ui.message.TangemToastMessage
-import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleNftOwnership
@@ -30,6 +33,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
@@ -43,6 +47,7 @@ import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collect
@@ -102,6 +107,13 @@ internal class CollectiblesNftDetailsModelTest {
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         coEvery { removeFromInventoryUseCase(any(), any()) } returns Unit.right()
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
+        stubFailedImageLoads()
+    }
+
+    private fun stubFailedImageLoads() {
+        val load = mockk<Disposable>()
+        every { load.job } returns CompletableDeferred<ImageResult>(mockk<ErrorResult>())
+        every { imagePreloader.preload(any()) } returns load
     }
 
     @AfterEach
@@ -186,6 +198,30 @@ internal class CollectiblesNftDetailsModelTest {
             // Assert
             assertThat(model.buyback()).isNull()
         }
+
+        @Test
+        fun `GIVEN the back misses the timeout WHEN model created THEN the case takes the loaded front aspect`() =
+            runTest {
+                // Arrange
+                val front = mockk<Drawable> {
+                    every { intrinsicWidth } returns 1024
+                    every { intrinsicHeight } returns 1729
+                }
+                val frontLoad = mockk<Disposable> {
+                    every { job } returns CompletableDeferred<ImageResult>(mockk<SuccessResult> {
+                        every { drawable } returns front
+                    })
+                }
+                val backLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
+                every { imagePreloader.preload(createImages().front) } returns frontLoad
+                every { imagePreloader.preload(createImages().back) } returns backLoad
+
+                // Act
+                val model = startModel()
+
+                // Assert
+                assertThat(model.content().cardAspect).isEqualTo(1729f / 1024f)
+            }
 
         @Test
         fun `GIVEN the card is not in the inventory WHEN model created THEN the screen closes with an error`() =
@@ -337,29 +373,19 @@ internal class CollectiblesNftDetailsModelTest {
             }
 
         @Test
-        fun `GIVEN the region check fails WHEN buyback tapped THEN a generic error is shown and no sale starts`() =
-            runTest {
-                // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
-                val model = startModel()
+        fun `GIVEN the region check fails WHEN buyback tapped THEN the sale starts`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) } returns Unit.right()
+            val model = startModel()
 
-                // Act
-                model.onBuybackClick()
-                advanceUntilIdle()
+            // Act
+            model.onBuybackClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
-                verify(exactly = 1) {
-                    messageSender.send(
-                        TangemToastMessage(
-                            label = resourceReference(R.string.common_something_went_wrong),
-                            appearance = TangemToast.Appearance.Error,
-                            isClosable = false,
-                        ),
-                    )
-                }
-                coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
-            }
+            // Assert
+            coVerify(exactly = 1) { buybackCollectibleUseCase(userWallet, NFT_ADDRESS) }
+        }
 
         @ParameterizedTest
         @ProvideTestModels

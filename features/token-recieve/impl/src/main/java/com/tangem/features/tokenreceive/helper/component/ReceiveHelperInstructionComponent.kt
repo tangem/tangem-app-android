@@ -30,5 +30,10 @@ internal class ReceiveHelperInstructionComponent(
         val tokenName: String,
         val address: String,
         val exchange: ReceiveHelperExchange,
+        val callback: ModelCallback,
     )
+
+    fun interface ModelCallback {
+        fun onNeedHelpClick()
+    }
 }

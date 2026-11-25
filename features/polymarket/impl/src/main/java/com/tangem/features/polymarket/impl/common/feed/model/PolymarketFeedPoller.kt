@@ -41,6 +41,8 @@ internal class PolymarketFeedPoller(
 
     private val pageMeta = mutableMapOf<Int, PageMeta>()
     private val refreshesInFlight = mutableSetOf<Int>()
+    private val refreshesAhead = mutableSetOf<Int>()
+    private val refreshesToRepeat = mutableSetOf<Int>()
 
     private var visibleEventIds: Set<String> = emptySet()
     private var config: PolymarketEventsListConfig? = null
@@ -77,6 +79,8 @@ internal class PolymarketFeedPoller(
         initialRequestStartedAt = timeSource.markNow()
         pageMeta.clear()
         refreshesInFlight.clear()
+        refreshesAhead.clear()
+        refreshesToRepeat.clear()
         // A reload starts a new interval, even if the previous ticker was between ticks.
         if (tickerJob.isActive) resume()
     }
@@ -98,11 +102,27 @@ internal class PolymarketFeedPoller(
         }
     }
 
+    /**
+     * An ask ahead of the polling deadline: its failure is not counted towards the stale data report, and a page
+     * already being refreshed is asked again after that answer, which can predate the reason for asking.
+     */
+    fun refreshLoadedPagesAhead() {
+        scope.launch {
+            if (!tickerJob.isActive) return@launch
+            val loadedKeys = batchFlow.state.value.data.map { it.key }
+            val (inFlight, idle) = loadedKeys.partition { it in refreshesInFlight }
+            refreshesToRepeat += inFlight
+            refreshPages(keys = idle, isAhead = true)
+        }
+    }
+
     private fun stampLoadedPages(state: PolymarketEventsBatchListState) {
         val keys = state.data.mapTo(mutableSetOf()) { it.key }
 
         pageMeta.keys.retainAll(keys)
         refreshesInFlight.retainAll(keys)
+        refreshesAhead.retainAll(keys)
+        refreshesToRepeat.retainAll(keys)
 
         keys.forEach { key ->
             pageMeta.getOrPut(key) {
@@ -128,10 +148,11 @@ internal class PolymarketFeedPoller(
         refreshPages(stalePages)
     }
 
-    private suspend fun refreshPages(keys: List<Int>) {
+    private suspend fun refreshPages(keys: List<Int>, isAhead: Boolean = false) {
         val config = config ?: return
         keys.forEach { key ->
             if (!refreshesInFlight.add(key)) return@forEach
+            if (isAhead) refreshesAhead += key
 
             val now = timeSource.markNow()
             val meta = pageMeta[key] ?: PageMeta(fetchedAt = now, lastAttemptAt = now, failCount = 0)
@@ -157,6 +178,10 @@ internal class PolymarketFeedPoller(
 
         val key = request.batchKey
         refreshesInFlight.remove(key)
+        val isAhead = refreshesAhead.remove(key)
+        if (refreshesToRepeat.remove(key) && tickerJob.isActive) {
+            scope.launch { refreshPages(keys = listOf(key), isAhead = true) }
+        }
         val meta = pageMeta[key] ?: return
 
         when (result) {
@@ -165,7 +190,7 @@ internal class PolymarketFeedPoller(
                 pageMeta[key] = meta.copy(fetchedAt = meta.lastAttemptAt, failCount = 0)
             }
             is BatchUpdateResult.Error -> {
-                if (result.throwable is CancellationException) return
+                if (result.throwable is CancellationException || isAhead) return
 
                 val failCount = meta.failCount + 1
                 TangemLogger.i("Feed: refresh of page $key failed, $failCount in a row")

@@ -20,8 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -33,6 +36,8 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
+import com.tangem.core.ui.res.generated.icons.ic_headphones_support_24
+import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.helper.ReceiveHelperStep
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperInstructionUM
 import com.tangem.features.tokenreceive.impl.R
@@ -41,11 +46,31 @@ import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        InstructionSteps(state = state)
+        TangemFooter(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            windowInsets = TangemFooter.ModalWindowInsets,
+        ) {
+            TangemButton(
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X12,
+                text = resourceReference(R.string.receive_helper_need_help_button),
+                iconEnd = TangemIconUM.Icon(Icons.ic_headphones_support_24),
+                onClick = state.onNeedHelpClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstructionSteps(state: ReceiveHelperInstructionUM) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 24.dp),
+            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
         state.intro?.let { intro -> SecondaryText(text = intro) }
@@ -59,7 +84,7 @@ internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, 
                 )
             }
         }
-        state.tip?.let { tip -> SecondaryText(text = tip) }
+        state.tip?.let { tip -> Tip(text = tip) }
     }
 }
 
@@ -146,6 +171,23 @@ private fun AddressCard(address: String, onCopyAddressClick: () -> Unit) {
 }
 
 @Composable
+private fun Tip(text: TextReference) {
+    TangemMessageBanner(
+        title = text,
+        showGlowRing = false,
+        titleStyle = TangemTheme.typography3.subheading.medium,
+        slotStart = {
+            TangemIcon(
+                TangemIconUM.Icon(
+                    imageVector = Icons.ic_info_20,
+                    tintReference = { TangemTheme.colors3.icon.primary },
+                ),
+            )
+        },
+    )
+}
+
+@Composable
 private fun SecondaryText(text: TextReference) {
     Text(
         text = text.resolveReference(),
@@ -176,6 +218,7 @@ private fun Preview_ReceiveHelperInstructionContent() {
                 tip = stringReference("Tip: Send a small amount first. Once it arrives, send the rest."),
                 address = "0x3987734c3379A3E2e3eF21c3C8090Cc7aBCD6260",
                 onCopyAddressClick = {},
+                onNeedHelpClick = {},
             ),
         )
     }

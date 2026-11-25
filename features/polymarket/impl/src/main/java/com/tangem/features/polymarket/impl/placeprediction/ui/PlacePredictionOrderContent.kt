@@ -174,12 +174,12 @@ private fun OrderBody(
     }
 }
 
-private fun PlacePredictionUM.totalText(): String? = when {
+internal fun PlacePredictionUM.totalText(): String? = when {
     enteredAmount() == null -> null
     else -> orderTotal()?.formatPolymarketMoney() ?: DASH_SIGN
 }
 
-private fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
+internal fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
     is OrderSideUM.Buy -> order.balance != null
     is OrderSideUM.Sell -> true
 }

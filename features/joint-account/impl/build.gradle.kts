@@ -76,6 +76,7 @@ dependencies {
     testImplementation(projects.core.remote)
     testImplementation(projects.domain.appCurrency.models)
     testImplementation(projects.domain.core)
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

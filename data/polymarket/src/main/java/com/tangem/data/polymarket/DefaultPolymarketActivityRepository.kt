@@ -6,6 +6,7 @@ import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.polymarket.converter.PolymarketActivityConverter
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.data.polymarket.pagination.PolymarketActivityBatchFetcher
 import com.tangem.domain.polymarket.PolymarketActivityRepository
 import com.tangem.domain.polymarket.model.PolymarketActivityBatchFlow
@@ -26,6 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 
 internal class DefaultPolymarketActivityRepository @Inject constructor(
     private val api: PolymarketApi,
+    private val problemDetailParser: ProblemDetailParser,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketActivityRepository {
 
@@ -92,7 +94,11 @@ internal class DefaultPolymarketActivityRepository @Inject constructor(
 
     private fun ApiResponseError.toActivityError(): PolymarketActivityError = when (this) {
         is ApiResponseError.NetworkException, is ApiResponseError.TimeoutException -> PolymarketActivityError.Network
-        is ApiResponseError.HttpException -> PolymarketActivityError.Unknown(code.numericCode, errorBody)
+        is ApiResponseError.HttpException -> if (problemDetailParser.isWalletNotAuthorized(this)) {
+            PolymarketActivityError.WalletNotAuthorized
+        } else {
+            PolymarketActivityError.Unknown(code.numericCode, errorBody)
+        }
         is ApiResponseError.UnknownException -> PolymarketActivityError.Unknown(null, cause.message ?: message)
     }
 }

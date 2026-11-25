@@ -12,8 +12,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -71,8 +71,8 @@ internal object EarnInfoPreviewData {
             row(label = "Withdrawals", value = "Usually instant", hasInfo = true),
             row(label = "Performance fee", value = "15% of yield", hasInfo = true),
         ),
-        secondary = persistentListOf(button(text = "Withdraw", type = TangemButtonType.Secondary)),
-        primary = button(text = "Add funds", type = TangemButtonType.Primary),
+        secondary = persistentListOf(button(text = "Withdraw", variant = TangemButton.Variant.Secondary)),
+        primary = button(text = "Add funds", variant = TangemButton.Variant.Primary),
         onClose = {},
     )
 
@@ -83,15 +83,17 @@ internal object EarnInfoPreviewData {
     )
 
     fun stale(): EarnInfoUM = full().copy(
-        secondary = persistentListOf(button(text = "Withdraw", type = TangemButtonType.Secondary, isDimmed = true)),
-        primary = button(text = "Add funds", type = TangemButtonType.Primary, isDimmed = true),
+        secondary = persistentListOf(
+            button(text = "Withdraw", variant = TangemButton.Variant.Secondary, isDimmed = true),
+        ),
+        primary = button(text = "Add funds", variant = TangemButton.Variant.Primary, isDimmed = true),
     )
 
     fun withRewards(): EarnInfoUM = full().copy(
         rewards = EarnInfoUM.RewardsUM(
             title = resourceReference(R.string.yield_module_rewards_banner_title, wrappedList("\$30")),
             description = resourceReference(R.string.yield_module_rewards_banner_subtitle),
-            claim = button(text = "Claim", type = TangemButtonType.Primary),
+            claim = button(text = "Claim", variant = TangemButton.Variant.Primary, size = TangemButton.Size.X9),
         ),
     )
 
@@ -106,10 +108,16 @@ internal object EarnInfoPreviewData {
         )
     }
 
-    private fun button(text: String, type: TangemButtonType, isDimmed: Boolean = false) = TangemButtonUM(
+    private fun button(
+        text: String,
+        variant: TangemButton.Variant,
+        size: TangemButton.Size = TangemButton.Size.X12,
+        isDimmed: Boolean = false,
+    ) = TangemButtonUM(
         text = stringReference(text),
         isDimmed = isDimmed,
-        type = type,
+        variant = variant,
+        size = size,
         onClick = {},
     )
 }

@@ -36,4 +36,7 @@ sealed interface PredictionPlaceOrderError : PolymarketError {
     data class NotSent(val detail: String?) : PredictionPlaceOrderError
 
     data class Ambiguous(val detail: String?) : PredictionPlaceOrderError
+
+    /** The order's crypto Up/Down window ended while the order was on its way out: it was not sent. */
+    data object MarketClosed : PredictionPlaceOrderError
 }

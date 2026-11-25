@@ -24,6 +24,7 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
 
     /** Project - Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.media)
@@ -61,6 +62,7 @@ dependencies {
     implementation(deps.androidx.media3.common)
     implementation(deps.androidx.media3.database)
     implementation(deps.androidx.media3.datasource)
+    implementation(deps.androidx.media3.exoplayer)
     // `@UnstableApi` in media3 is an androidx opt-in marker, so opting in needs androidx's own OptIn annotation.
     implementation(deps.androidx.annotation.experimental)
 

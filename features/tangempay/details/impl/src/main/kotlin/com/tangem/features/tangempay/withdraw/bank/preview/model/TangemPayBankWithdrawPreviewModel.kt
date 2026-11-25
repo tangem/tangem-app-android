@@ -206,7 +206,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private fun onSendClick() {
         if (isSending) return
-        withdrawAnalytics.onSendClicked(params.draft.value)
+        withdrawAnalytics.onSendClicked()
         complete()
     }
 
@@ -228,7 +228,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         state.update { it.copy(completion = completionState) }
         when (completionState) {
             CompletionState.Completed -> {
-                withdrawAnalytics.onSendAttempted(draft)
+                params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
             CompletionState.WithdrawalInProgress -> uiMessageSender.send(
@@ -245,7 +245,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         if (failed.isQuoteFailure) {
             reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
         } else {
-            withdrawAnalytics.onSendAttempted(draft)
+            params.callback.onSendAttempted(draft)
             withdrawAnalytics.onSendFailed(errorCode = failed.errorCode, rail = draft.destination?.rail)
         }
         if (failed.failure == PreviewFailure.TransferOutcomeUnknown) params.onTransferOutcomeUnknown()

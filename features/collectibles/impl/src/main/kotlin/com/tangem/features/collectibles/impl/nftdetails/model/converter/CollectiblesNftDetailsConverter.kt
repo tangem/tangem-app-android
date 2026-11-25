@@ -44,8 +44,8 @@ internal object CollectiblesNftDetailsConverter {
         val price = nft.insuredValue.formatUsd()
 
         return CollectiblesNftDetailsUM.Content(
-            frontImageUrl = nft.frontImageUrl,
-            backImageUrl = nft.backImageUrl,
+            frontImageUrl = nft.images.front,
+            backImageUrl = nft.images.back,
             title = CollectibleCardNameFormatter.title(
                 year = nft.year,
                 serialNumber = nft.serialNumber,

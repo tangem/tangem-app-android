@@ -1,13 +1,15 @@
 package com.tangem.features.yield.supply.api.promobottomsheet
 
+import com.tangem.domain.models.wallet.UserWalletId
+
 /**
  * Reading an assigned variant tracks its exposure, so this is the last check before the promo is shown.
- * A closed release gate answers [YieldModePromoVariant.CONTROL] without reading it, and so does a device with no
- * variants yet: it does not wait for the first fetch.
+ * Null, without waiting, until the variants are fetched for [userWalletId] in this launch.
+ * A wallet without an assignment gets [YieldModePromoVariant.CONTROL] without an exposure.
  */
 interface GetYieldModePromoVariantUseCase {
 
-    suspend operator fun invoke(): YieldModePromoVariant
+    suspend operator fun invoke(userWalletId: UserWalletId): YieldModePromoVariant?
 }
 
 enum class YieldModePromoVariant {
