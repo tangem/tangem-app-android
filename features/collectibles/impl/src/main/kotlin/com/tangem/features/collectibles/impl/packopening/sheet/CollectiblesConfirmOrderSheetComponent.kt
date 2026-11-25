@@ -26,7 +26,7 @@ internal class CollectiblesConfirmOrderSheetComponent(
             CollectiblesConfirmOrderBottomSheetConfig.LowInventory -> params.onDismiss()
             CollectiblesConfirmOrderBottomSheetConfig.RefundOnTheWay -> params.onExplorePacks()
             is CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback -> params.onOpenAgain()
-            CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted -> params.onDismiss()
+            is CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted -> params.onDismiss()
         }
     }
 
@@ -55,7 +55,8 @@ internal class CollectiblesConfirmOrderSheetComponent(
                 onExplorePacksClick = params.onExplorePacks,
                 onDismiss = whileShown(params.onOpenAgain),
             )
-            CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheet(
+            is CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheet(
+                countryCode = config.countryCode,
                 onDismiss = params.onDismiss,
             )
         }
