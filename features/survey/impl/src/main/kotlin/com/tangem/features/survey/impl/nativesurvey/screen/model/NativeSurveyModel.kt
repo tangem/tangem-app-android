@@ -209,7 +209,9 @@ internal class NativeSurveyModel @Inject constructor(
     private fun finish() {
         if (isFinished) return
         isFinished = true
-        router.navigate(transformer = { stack -> stack.filterNot { route -> route is SurveyFeatureEntry.NativeSurvey } })
+        router.navigate(
+            transformer = { stack -> stack.filterNot { route -> route is SurveyFeatureEntry.NativeSurvey } },
+        )
     }
 
     /** The error alert outlives the screen, and its late dismissal must not close anything once the screen is gone. */

@@ -15,6 +15,7 @@ import com.tangem.features.hotwallet.WalletBackupComponent
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 internal class DefaultHotWalletComponentFactory @Inject constructor(
     private val addExistingWalletComponentFactory: AddExistingWalletComponent.Factory,
     private val createHardwareWalletComponentFactory: CreateHardwareWalletComponent.Factory,

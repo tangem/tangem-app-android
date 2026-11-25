@@ -9,6 +9,7 @@ import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry.TangemPayOnboarding
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -71,13 +72,15 @@ private fun PaymentAccountStatusValue.toPromoEligibility(): PromoEligibility = w
     -> PromoEligibility.ALREADY_CUSTOMER
 }
 
-private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): TangemPayOnboardingEntry.TangemPayOnboarding.Mode? {
+private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): TangemPayOnboarding.Mode? {
     if (any { (_, eligibility) -> eligibility == PromoEligibility.ALREADY_CUSTOMER }) return null
 
     val walletInKyc = firstOrNull { (_, eligibility) -> eligibility == PromoEligibility.IN_KYC }?.first
 
     return when {
-        walletInKyc != null -> TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletInKyc)
+        walletInKyc != null -> TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+            userWalletId = walletInKyc,
+        )
         any { (_, eligibility) -> eligibility == PromoEligibility.CAN_OFFER } ->
             TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain
         else -> null

@@ -17,7 +17,9 @@ sealed class JointAccountAnalyticsEvent(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = CATEGORY, event = event, params = params) {
 
-    class ButtonCreateJointAccount(source: JointAccountFeatureEntry.JointAccountCreation.Source) : JointAccountAnalyticsEvent(
+    class ButtonCreateJointAccount(
+        source: JointAccountFeatureEntry.JointAccountCreation.Source,
+    ) : JointAccountAnalyticsEvent(
         event = "Button - Create Joint Account",
         params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
