@@ -94,9 +94,10 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
         return userWallet.isLinkable() && !(userWallet is UserWallet.Hot && userWallet.isLocked)
     }
 
-    override suspend fun forgetLink(userWallet: UserWallet) {
-        walletRegistrar.forgetRegistration(userWallet.walletId.toBase64())
+    override suspend fun forgetLink(userWallet: UserWallet): Either<WalletLinkError.Failed, Unit> {
+        return walletRegistrar.forgetRegistration(userWallet.walletId.toBase64())
             .onLeft { error -> TangemLogger.e("Failed to forget the link of a wallet: $error") }
+            .mapLeft { error -> WalletLinkError.Failed(reason = error.toString()) }
     }
 
     private fun sendRegistrationFailed(userWallet: UserWallet, stage: Stage, error: WalletLinkError.Failed) {

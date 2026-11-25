@@ -26,7 +26,8 @@ interface WalletDeviceLinkRepository {
 
     /**
      * Drops the local mark that [userWallet] is linked, for when the backend answered that it is not, so that
-     * [isLinked] asks for linking again.
+     * [isLinked] asks for linking again. Fails when the mark could not be dropped, so the caller must not go on as if
+     * it was.
      */
-    suspend fun forgetLink(userWallet: UserWallet)
+    suspend fun forgetLink(userWallet: UserWallet): Either<WalletLinkError.Failed, Unit>
 }

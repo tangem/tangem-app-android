@@ -183,10 +183,24 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             coEvery { walletRegistrar.forgetRegistration(any()) } returns Unit.right()
 
             // Act
-            repository.forgetLink(coldWallet)
+            val actual = repository.forgetLink(coldWallet)
 
             // Assert
+            assertThat(actual).isEqualTo(Unit.right())
             coVerify(exactly = 1) { walletRegistrar.forgetRegistration(coldWallet.base64Id()) }
+        }
+
+        @Test
+        fun `GIVEN registrar fails WHEN forgetLink THEN returns Failed`() = runTest {
+            // Arrange
+            val error = WalletRegistrationError.SigningFailed(cause = IllegalStateException("write failed"))
+            coEvery { walletRegistrar.forgetRegistration(any()) } returns error.left()
+
+            // Act
+            val actual = repository.forgetLink(coldWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(WalletLinkError.Failed(reason = error.toString()).left())
         }
 
         private fun provideUnsupportedWallets() = unsupportedColdWallets

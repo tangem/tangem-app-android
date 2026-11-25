@@ -34,7 +34,9 @@ internal class McpWalletLinkGate @Inject constructor(
 
     /** Links [wallet] again after the backend refused an approval because it is not linked to this device. */
     suspend fun relink(wallet: UserWallet): McpLinkResult {
-        walletDeviceLinkRepository.forgetLink(wallet)
-        return ensureLinked(wallet)
+        return walletDeviceLinkRepository.forgetLink(wallet).fold(
+            ifLeft = { McpLinkResult.TryLater },
+            ifRight = { ensureLinked(wallet) },
+        )
     }
 }
