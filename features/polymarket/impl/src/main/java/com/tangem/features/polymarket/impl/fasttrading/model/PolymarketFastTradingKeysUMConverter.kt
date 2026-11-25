@@ -41,10 +41,13 @@ internal class PolymarketFastTradingKeysUMConverter(
         .withLocale(locale)
         .withZone(clock.zone)
 
-    fun convert(overview: PolymarketSessionKeyOverview, operation: PolymarketSessionKeyOperation?): FastTradingKeysUM {
+    fun convert(
+        overview: PolymarketSessionKeyOverview,
+        operation: PolymarketSessionKeyOperation?,
+        now: Instant = clock.instant(),
+    ): FastTradingKeysUM {
         val reconciliation = overview.assessment.reconciliation as? PolymarketSessionKeyReconciliation.Checked
         val localKeyAddress = overview.localKeyAddress?.lowercase()
-        val now = clock.instant()
         val lapsedOwnRecord = overview.wallet.sessionKeys
             .newestPerAddress()
             .firstOrNull { it.address.lowercase() == localKeyAddress }
