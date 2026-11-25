@@ -26,6 +26,7 @@ import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.domain.mcp.models.McpSession
+import com.tangem.domain.mcp.models.analytics.analyticsAgentName
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.mcp.repository.McpSessionsLce
 import com.tangem.domain.qrscanning.models.QrResultSource
@@ -185,6 +186,7 @@ internal class WcConnectionsModel @Inject constructor(
                 sessionId = session.id,
                 walletId = session.walletId,
                 agentName = session.clientName ?: session.clientOrigin ?: session.clientId,
+                analyticsAgentName = session.analyticsAgentName(),
                 connectedAtMillis = session.createdAtMillis,
             ),
         )

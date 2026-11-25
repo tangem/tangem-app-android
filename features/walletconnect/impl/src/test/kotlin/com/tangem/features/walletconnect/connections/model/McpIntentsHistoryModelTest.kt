@@ -4,15 +4,18 @@ import android.text.format.DateFormat
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpIntentHistoryItem
 import com.tangem.domain.mcp.models.McpIntentHistoryPage
 import com.tangem.domain.mcp.models.McpIntentStatus
 import com.tangem.domain.mcp.models.McpRequest
+import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.usecase.GetMcpIntentHistoryUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
@@ -49,6 +52,7 @@ internal class McpIntentsHistoryModelTest {
     private val getMcpIntentHistoryUseCase: GetMcpIntentHistoryUseCase = mockk()
     private val mcpRequestService: McpRequestService = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val callback: McpIntentsHistoryComponent.ModelCallback = mockk(relaxed = true)
 
     @BeforeAll
@@ -65,14 +69,14 @@ internal class McpIntentsHistoryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getMcpIntentHistoryUseCase, mcpRequestService, messageSender, callback)
+        clearMocks(getMcpIntentHistoryUseCase, mcpRequestService, messageSender, analytics, callback)
     }
 
     @Test
     fun `GIVEN model created WHEN history is loading THEN shimmer is shown`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = emptyList(), nextPage = null).right()
+            page(items = emptyList(), nextPage = null).right()
 
         // Act
         val model = createModel(testScope = this)
@@ -86,7 +90,7 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN more pages WHEN loaded THEN rows are shown without connection row and next page is ready`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first")), nextPage = 2).right()
+            page(items = listOf(intent("first")), nextPage = 2).right()
 
         // Act
         val model = createModel(testScope = this)
@@ -103,7 +107,7 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN last page WHEN loaded THEN connection row closes the list and there is no next page`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first")), nextPage = null).right()
+            page(items = listOf(intent("first")), nextPage = null).right()
 
         // Act
         val model = createModel(testScope = this)
@@ -121,9 +125,9 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN next page is ready WHEN load more THEN the following page is appended`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first")), nextPage = 2).right()
+            page(items = listOf(intent("first")), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns
-            McpIntentHistoryPage(items = listOf(intent("second")), nextPage = null).right()
+            page(items = listOf(intent("second")), nextPage = null).right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -144,11 +148,11 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN empty filtered pages WHEN loading more THEN continuation advances until matching intents`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = emptyList(), nextPage = 2).right()
+            page(items = emptyList(), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns
-            McpIntentHistoryPage(items = emptyList(), nextPage = 3).right()
+            page(items = emptyList(), nextPage = 3).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 3) } returns
-            McpIntentHistoryPage(items = listOf(intent("matching")), nextPage = null).right()
+            page(items = listOf(intent("matching")), nextPage = null).right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -175,9 +179,9 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN overlapping pages WHEN next page loaded THEN each intent appears only once`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first"), intent("second")), nextPage = 2).right()
+            page(items = listOf(intent("first"), intent("second")), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns
-            McpIntentHistoryPage(items = listOf(intent("second"), intent("third")), nextPage = 3).right()
+            page(items = listOf(intent("second"), intent("third")), nextPage = 3).right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -201,7 +205,7 @@ internal class McpIntentsHistoryModelTest {
     ) = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first", source = source)), nextPage = null).right()
+            page(items = listOf(intent("first", source = source)), nextPage = null).right()
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -243,7 +247,7 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN a page is shown WHEN the next one fails THEN the list stays and the sheet is not dismissed`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first")), nextPage = 2).right()
+            page(items = listOf(intent("first")), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns IOException().left()
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -269,11 +273,11 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN next page failed WHEN explicitly retried THEN the same page is loaded and appended`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = listOf(intent("first")), nextPage = 2).right()
+            page(items = listOf(intent("first")), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returnsMany listOf(
             IOException().left(),
             IOException().left(),
-            McpIntentHistoryPage(items = listOf(intent("second")), nextPage = null).right(),
+            page(items = listOf(intent("second")), nextPage = null).right(),
         )
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -302,7 +306,7 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN no intents WHEN loaded THEN empty state is shown`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = emptyList(), nextPage = null).right()
+            page(items = emptyList(), nextPage = null).right()
 
         // Act
         val model = createModel(testScope = this)
@@ -317,7 +321,7 @@ internal class McpIntentsHistoryModelTest {
     fun `GIVEN empty filtered page WHEN next page fails THEN retry is offered`() = runTest {
         // Arrange
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
-            McpIntentHistoryPage(items = emptyList(), nextPage = 2).right()
+            page(items = emptyList(), nextPage = 2).right()
         coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns IOException().left()
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -334,6 +338,153 @@ internal class McpIntentsHistoryModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN first page succeeds WHEN loaded THEN history screen opened is sent with the service total`() = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("first")), nextPage = 2, total = 7).right()
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(McpIntentHistoryAnalyticsEvent.HistoryScreenOpened(AGENT_ANALYTICS_NAME, total = 7))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no intents WHEN loaded THEN history screen opened is sent with zero total`() = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = emptyList(), nextPage = null, total = 0).right()
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(McpIntentHistoryAnalyticsEvent.HistoryScreenOpened(AGENT_ANALYTICS_NAME, total = 0))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN history shown WHEN next page loaded THEN history screen opened is not sent again`() = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("first")), nextPage = 2, total = 2).right()
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns
+            page(items = listOf(intent("second")), nextPage = null, total = 2).right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        val ready = (model.uiState.value.content as McpIntentsHistoryUM.Content.Data).nextPage
+        (ready as McpIntentsHistoryUM.NextPage.Ready).onLoadMore()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analytics.send(any<McpIntentHistoryAnalyticsEvent.HistoryScreenOpened>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN first page fails WHEN loaded THEN history load failed is sent and screen opened is not`() = runTest {
+        // Arrange
+        val error = ApiResponseError.HttpException(
+            code = ApiResponseError.HttpException.Code.INTERNAL_SERVER_ERROR,
+            message = null,
+            errorBody = null,
+        )
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns error.left()
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = "500")) }
+        verify(exactly = 0) { analytics.send(any<McpIntentHistoryAnalyticsEvent.HistoryScreenOpened>()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN history shown WHEN next page fails THEN history load failed is sent`() = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("first")), nextPage = 2).right()
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 2) } returns IOException().left()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        val ready = (model.uiState.value.content as McpIntentsHistoryUM.Content.Data).nextPage
+        (ready as McpIntentsHistoryUM.NextPage.Ready).onLoadMore()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = "unknown")) }
+        model.onDestroy()
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN created intent row WHEN clicked THEN intent selected is sent with its type`(
+        source: McpRequest.Intent.Source,
+    ) = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("first", source = source)), nextPage = null).right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        (model.uiState.value.content as McpIntentsHistoryUM.Content.Data).groups.first().rows.first().onClick!!()
+
+        // Assert
+        val expected = McpIntentHistoryAnalyticsEvent.IntentSelected(source, McpIntentStatus.Created)
+        verify(exactly = 1) { analytics.send(expected) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN completed intent row WHEN clicked THEN intent selected is sent with completed status`() = runTest {
+        // Arrange
+        val source = McpRequest.Intent.Source.Transaction(McpRequest.Intent.Source.Transaction.Type.SEND)
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("done", source = source, status = McpIntentStatus.Completed)), nextPage = null)
+                .right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        (model.uiState.value.content as McpIntentsHistoryUM.Content.Data).groups.first().rows.first().onClick!!()
+
+        // Assert
+        val expected = McpIntentHistoryAnalyticsEvent.IntentSelected(source, McpIntentStatus.Completed)
+        verify(exactly = 1) { analytics.send(expected) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN history shown WHEN no row clicked THEN intent selected is not sent`() = runTest {
+        // Arrange
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns
+            page(items = listOf(intent("first")), nextPage = null).right()
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analytics.send(any<McpIntentHistoryAnalyticsEvent.IntentSelected>()) }
+        model.onDestroy()
+    }
+
     private fun provideTestModels() = listOf(
         McpRequest.Intent.Source.Express(McpRequest.Intent.Source.Express.Type.EXCHANGE),
         McpRequest.Intent.Source.Transaction(McpRequest.Intent.Source.Transaction.Type.SEND),
@@ -344,16 +495,21 @@ internal class McpIntentsHistoryModelTest {
         getMcpIntentHistoryUseCase = getMcpIntentHistoryUseCase,
         mcpRequestService = mcpRequestService,
         messageSender = messageSender,
+        analytics = analytics,
         paramsContainer = MutableParamsContainer(
             McpIntentsHistoryComponent.Params(
                 sessionId = SESSION_ID,
                 walletId = WALLET_ID,
                 agentName = "Claude",
+                analyticsAgentName = AGENT_ANALYTICS_NAME,
                 connectedAtMillis = CONNECTED_AT_MILLIS,
                 callback = callback,
             ),
         ),
     )
+
+    private fun page(items: List<McpIntentHistoryItem>, nextPage: Int?, total: Int = items.size) =
+        McpIntentHistoryPage(items = items, nextPage = nextPage, total = total)
 
     private fun intent(
         id: String,
@@ -369,6 +525,7 @@ internal class McpIntentsHistoryModelTest {
 
     private companion object {
         const val SESSION_ID = "session-id"
+        const val AGENT_ANALYTICS_NAME = "claude.ai"
         const val INTENT_AT_MILLIS = 1_790_000_000_000L
         const val CONNECTED_AT_MILLIS = 1_780_000_000_000L
         val WALLET_ID = UserWalletId("aabbcc")
