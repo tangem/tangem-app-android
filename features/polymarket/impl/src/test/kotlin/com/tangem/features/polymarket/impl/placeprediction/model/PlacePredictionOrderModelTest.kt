@@ -1931,7 +1931,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the link sheet is open WHEN the quote loop restarts THEN the sheet stays and the quote reloads once linked`() =
+        fun `GIVEN the link sheet is open WHEN the quote loop restarts THEN the link is asked once and the quote reloads once linked`() =
             runOrderTest {
                 // Arrange
                 var isLinked = false
