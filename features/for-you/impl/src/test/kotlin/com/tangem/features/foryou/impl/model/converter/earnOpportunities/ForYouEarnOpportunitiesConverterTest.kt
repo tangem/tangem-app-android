@@ -484,6 +484,23 @@ internal class ForYouEarnOpportunitiesConverterTest {
                 .isEqualTo("APY " + BigDecimal("0.03").format { percent() })
         }
 
+        @Test
+        fun `GIVEN headline with null rate WHEN convert THEN the staking rate is kept`() {
+            // Arrange
+            val status = createStatus(currency, createEarnStatusValue(fiatAmount = BigDecimal("100")))
+            val converter = createConverter(
+                yieldStakingAvailability = stakingOnlyRate,
+                earnOverviews = mapOf(MockAccounts.userWalletId to createEarnOverviews(currency, rate = null)),
+            )
+
+            // Act
+            val result = converter.convert(createSelectedPortfolio(createPortfolioStatus(listOf(status))))
+
+            // Assert
+            assertThat((result as EarnOpportunitiesUM.Content).rateOfRow(currency.id.value))
+                .isEqualTo("APY " + BigDecimal("0.03").format { percent() })
+        }
+
         private fun EarnOpportunitiesUM.clickRow(id: String) {
             val row = items.first { it.tokenRowUM.id == id }.tokenRowUM as TangemTokenRowUM.Content
             row.onItemClick?.invoke()

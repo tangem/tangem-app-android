@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import javax.inject.Inject
+import com.tangem.core.res.R as CoreR
 
 internal class EarnApyChartConverter @Inject constructor() {
 
@@ -65,20 +66,27 @@ internal class EarnApyChartConverter @Inject constructor() {
                 lowestColumn = bars.minOfOrNull(EarnApyBarUM::value) ?: 0.0,
                 tallestColumn = bars.maxOfOrNull(EarnApyBarUM::value) ?: 0.0,
             ),
-            average = history.average?.let { average(fraction = it, type = current.type, locale = locale) },
+            average = history.average?.let { fraction ->
+                average(fraction = fraction, type = current?.type ?: params.rateType, locale = locale)
+            },
             xLabels = EarnApyChartAxis.monthLabels(columnStarts = dates, locale = locale).toImmutableList(),
         )
     }
 
     fun updateRate(
         state: EarnApyChartUM,
-        rate: EarnProductRate,
+        rate: EarnProductRate?,
+        rateType: EarnRateType,
         locale: Locale = Locale.getDefault(),
-    ): EarnApyChartUM = state.copy(
-        rateTitle = rateTitle(rate.type),
-        currentRate = currentRate(rate, locale),
-        average = state.average?.copy(title = averageTitle(rate.type)),
-    )
+    ): EarnApyChartUM {
+        val type = rate?.type ?: rateType
+
+        return state.copy(
+            rateTitle = rateTitle(type),
+            currentRate = currentRate(rate, locale),
+            average = state.average?.copy(title = averageTitle(type)),
+        )
+    }
 
     fun loading(
         params: EarnApyChartComponent.Params,
@@ -113,7 +121,7 @@ internal class EarnApyChartConverter @Inject constructor() {
     @Suppress("LongParameterList")
     private fun header(
         params: EarnApyChartComponent.Params,
-        rate: EarnProductRate,
+        rate: EarnProductRate?,
         period: EarnPeriod,
         onPeriodClick: (EarnPeriod) -> Unit,
         onBarSelected: (Int?) -> Unit,
@@ -129,7 +137,7 @@ internal class EarnApyChartConverter @Inject constructor() {
                 )
             }
             .toImmutableList(),
-        rateTitle = rateTitle(rate.type),
+        rateTitle = rateTitle(rate?.type ?: params.rateType),
         currentRate = currentRate(rate, locale),
         bars = persistentListOf(),
         scale = EarnApyChartAxis.scaleOf(lowestColumn = 0.0, tallestColumn = 0.0),
@@ -143,8 +151,11 @@ internal class EarnApyChartConverter @Inject constructor() {
             ?.let { callback -> { callback.onCalculatorClick() } },
     )
 
-    private fun currentRate(rate: EarnProductRate, locale: Locale): TextReference =
+    private fun currentRate(rate: EarnProductRate?, locale: Locale): TextReference = if (rate == null) {
+        resourceReference(CoreR.string.token_market_metrics_no_data)
+    } else {
         stringReference("${rate.fraction.formatEarnRate(locale)}%")
+    }
 
     private fun rateTitle(type: EarnRateType): TextReference = when (type) {
         EarnRateType.APY -> resourceReference(R.string.yield_module_earn_sheet_current_apy_title)
