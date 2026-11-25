@@ -7,4 +7,6 @@ interface TxHistoryFeatureToggles {
 
     /** Swap details show a "Rate experience" button in an actions row instead of the inline rating card */
     val isSwapRateExperienceEnabled: Boolean
+
+    val isSwapGetHelpEnabled: Boolean
 }
