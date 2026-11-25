@@ -267,7 +267,7 @@ internal class PolymarketPositionResultModelTest {
             val model = createModel()
             coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
             coEvery { claimInteractor.claim(any()) } returnsMany listOf(
-                PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left(),
+                PredictionClaimFailure.WalletNotAuthorized.left(),
                 receipt(PredictionClaimState.CONFIRMED).right(),
             )
 
@@ -288,8 +288,7 @@ internal class PolymarketPositionResultModelTest {
         // Arrange
         val model = createModel()
         coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
-        coEvery { claimInteractor.claim(any()) } returns
-            PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left()
+        coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.WalletNotAuthorized.left()
 
         // Act
         model.onActionClick()
@@ -302,6 +301,26 @@ internal class PolymarketPositionResultModelTest {
         }
         verify(exactly = 0) { router.pop() }
     }
+
+    @Test
+    fun `GIVEN the submit refuses an unlinked wallet WHEN the claim returns THEN it is not retried and the link sheet is not shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { claimInteractor.claim(any()) } returns
+                PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { claimInteractor.claim(any()) }
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+            verify(exactly = 1) {
+                messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_generic)))
+            }
+        }
 
     @Test
     fun `GIVEN another claim failure WHEN the claim returns THEN it is not retried and the link sheet is not shown`() =

@@ -24,12 +24,16 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
     ): Either<E, T> {
         val result = action()
         val error = result.leftOrNull() ?: return result
-        if (!isNotAuthorized(error) || declines.isDeclined(userWalletId)) return result
+        if (!isNotAuthorized(error) || !relink(userWalletId)) return result
 
-        return if (relink(userWalletId)) action() else result
+        val retried = action()
+        if (retried.leftOrNull()?.let(isNotAuthorized) == true) stopAsking(userWalletId)
+        return retried
     }
 
-    private suspend fun relink(userWalletId: UserWalletId): Boolean {
+    suspend fun relink(userWalletId: UserWalletId): Boolean {
+        if (declines.isDeclined(userWalletId)) return false
+
         val userWallet = getUserWalletUseCase(userWalletId).getOrElse { error ->
             TangemLogger.e("Wallet link retry: wallet $userWalletId not found ($error)")
             return false
@@ -44,10 +48,20 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
                 declines.decline(userWalletId)
                 false
             }
-            Outcome.NotSupported, Outcome.StatusUnknown, Outcome.Unavailable -> {
+            Outcome.NotSupported -> {
+                TangemLogger.i("Wallet link retry: wallet $userWalletId cannot be linked, not asking again")
+                declines.decline(userWalletId)
+                false
+            }
+            Outcome.StatusUnknown, Outcome.Unavailable -> {
                 TangemLogger.e("Wallet link retry: wallet $userWalletId was not linked ($outcome)")
                 false
             }
         }
+    }
+
+    fun stopAsking(userWalletId: UserWalletId) {
+        TangemLogger.i("Wallet link retry: wallet $userWalletId is refused after linking, not asking again")
+        declines.decline(userWalletId)
     }
 }
