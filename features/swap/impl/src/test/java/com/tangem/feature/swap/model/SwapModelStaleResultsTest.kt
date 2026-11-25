@@ -130,6 +130,9 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         advanceUntilIdle()
         model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
         runCurrent()
+        model.dataState = model.dataState.copy(
+            lastLoadedSwapStates = mapOf(provider to quotesLoadedState(provider)),
+        )
         model.feeSelectorRepository.onResult(
             mockk<FeeSelectorUM.Content>(relaxed = true) {
                 every { feeExtraInfo.isFeeTokenSelectedByUser } returns true
@@ -385,6 +388,33 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         coVerify(exactly = 0) { swapInteractor.applySwapFee(oldQuote, any(), any()) }
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN amount edited WHEN old selector reports a fee during reload THEN the fee is not kept for the new quote`() =
+        runTest {
+            // Arrange
+            val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
+            runCurrent()
+            model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
+            runCurrent()
+            model.dataState = model.dataState.copy(
+                amount = "5",
+                selectedProvider = provider,
+                lastLoadedSwapStates = mapOf(provider to quotesLoadedState(provider)),
+            )
+            val staleFee = mockk<FeeSelectorUM.Content>(relaxed = true) {
+                every { selectedFeeItem } returns FeeItem.Market(fee = mockk(relaxed = true))
+            }
+
+            // Act
+            model.enterAmount("10")
+            model.feeSelectorRepository.onResult(staleFee)
+            runCurrent()
+
+            // Assert
+            assertThat(model.feeSelectorRepository.state.value).isNotSameInstanceAs(staleFee)
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN below-minimum edit pending WHEN pair becomes unsupported THEN late validation keeps the amount reset`() =
