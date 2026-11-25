@@ -570,7 +570,9 @@ internal class WalletSettingsModel @Inject constructor(
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
         bottomSheetNavigation.dismiss()
         if (isEnabled) {
-            pushRoute(JointAccountFeatureEntry.JointAccountCreation(userWalletId = params.userWalletId, source = source))
+            pushRoute(
+                JointAccountFeatureEntry.JointAccountCreation(userWalletId = params.userWalletId, source = source),
+            )
         } else {
             analyticsEventHandler.send(JointAccountAnalyticsEvent.NoticeAccountsLimitReached(LimitSource.Create))
             accountItemsDelegate.canNotAddAccountDialog()

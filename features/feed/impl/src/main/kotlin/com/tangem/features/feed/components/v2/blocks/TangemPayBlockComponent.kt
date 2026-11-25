@@ -52,7 +52,10 @@ internal class TangemPayBlockComponent(
     private fun onClick() {
         val mode = model.onboardingMode.value ?: return
         blocksAnalytics.onProductCardClicked(productCard)
-        router.pushZooming(route = TangemPayOnboardingEntry.TangemPayOnboarding(mode = mode), sourceKey = SHARED_TRANSITION_KEY)
+        router.pushZooming(
+            route = TangemPayOnboardingEntry.TangemPayOnboarding(mode = mode),
+            sourceKey = SHARED_TRANSITION_KEY,
+        )
     }
 
     companion object {

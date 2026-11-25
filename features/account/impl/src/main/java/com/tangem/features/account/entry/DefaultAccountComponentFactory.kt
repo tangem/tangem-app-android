@@ -17,29 +17,28 @@ internal class DefaultAccountComponentFactory @Inject constructor(
     private val cryptoAccountIntroComponentFactory: CryptoAccountIntroComponent.Factory,
 ) : FeatureComponentFactory<AccountEntry> {
 
-    override fun create(context: AppComponentContext, entry: AccountEntry): ComposableContentComponent =
-        when (entry) {
-            is AccountEntry.CreateAccount -> accountCreateEditComponentFactory.create(
-                context = context,
-                params = AccountCreateEditComponent.Params.Create(
-                    userWalletId = entry.userWalletId,
-                ),
-            )
-            is AccountEntry.CryptoAccountIntro -> cryptoAccountIntroComponentFactory.create(
-                context = context,
-                params = CryptoAccountIntroComponent.Params(source = entry.source),
-            )
-            is AccountEntry.AccountDetails -> accountDetailsComponentFactory.create(
-                context = context,
-                params = AccountDetailsComponent.Params(
-                    account = entry.account,
-                ),
-            )
-            is AccountEntry.ArchivedAccountList -> archivedAccountListComponentFactory.create(
-                context = context,
-                params = ArchivedAccountListComponent.Params(
-                    userWalletId = entry.userWalletId,
-                ),
-            )
-        }
+    override fun create(context: AppComponentContext, entry: AccountEntry): ComposableContentComponent = when (entry) {
+        is AccountEntry.CreateAccount -> accountCreateEditComponentFactory.create(
+            context = context,
+            params = AccountCreateEditComponent.Params.Create(
+                userWalletId = entry.userWalletId,
+            ),
+        )
+        is AccountEntry.CryptoAccountIntro -> cryptoAccountIntroComponentFactory.create(
+            context = context,
+            params = CryptoAccountIntroComponent.Params(source = entry.source),
+        )
+        is AccountEntry.AccountDetails -> accountDetailsComponentFactory.create(
+            context = context,
+            params = AccountDetailsComponent.Params(
+                account = entry.account,
+            ),
+        )
+        is AccountEntry.ArchivedAccountList -> archivedAccountListComponentFactory.create(
+            context = context,
+            params = ArchivedAccountListComponent.Params(
+                userWalletId = entry.userWalletId,
+            ),
+        )
+    }
 }

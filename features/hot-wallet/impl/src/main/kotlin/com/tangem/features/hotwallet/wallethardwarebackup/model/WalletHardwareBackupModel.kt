@@ -33,6 +33,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletEntry.WalletHardwareBackup
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -211,9 +212,9 @@ internal class WalletHardwareBackupModel @Inject constructor(
     }
 }
 
-private fun HotWalletEntry.WalletHardwareBackup.Source.toAnalyticsSource(): AnalyticsParam.ScreensSources = when (this) {
-    HotWalletEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
-    HotWalletEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
-    HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
-    HotWalletEntry.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
+private fun WalletHardwareBackup.Source.toAnalyticsSource(): AnalyticsParam.ScreensSources = when (this) {
+    WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
+    WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
+    WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
+    WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
 }

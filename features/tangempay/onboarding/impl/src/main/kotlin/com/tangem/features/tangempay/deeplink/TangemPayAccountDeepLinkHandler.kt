@@ -43,7 +43,10 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
             when {
                 status == null -> router.popTo(WalletEntry)
                 screen == SELECT_PLAN_SCREEN && status.value is PaymentAccountStatusValue.Verified -> {
-                    openOnTopOfWallet(router, TangemPayOnboardingEntry.TangemPayVerified(userWalletId = userWallet.walletId))
+                    openOnTopOfWallet(
+                        router,
+                        TangemPayOnboardingEntry.TangemPayVerified(userWalletId = userWallet.walletId),
+                    )
                 }
                 status.value.canOpenPaymentAccount() -> {
                     val initialRoute = resolveInitialRoute(screen)

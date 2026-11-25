@@ -19,5 +19,4 @@ sealed class AppRoute : FeatureEntry {
 
     @Serializable
     data object AppSettings : AppRoute()
-
 }

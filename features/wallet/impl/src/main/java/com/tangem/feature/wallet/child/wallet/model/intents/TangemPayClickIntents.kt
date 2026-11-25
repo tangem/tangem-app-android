@@ -131,7 +131,9 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             primaryButton {
                 text = resourceReference(R.string.tangempay_kyc_in_progress_notification_button)
                 onClick = {
-                    router.openTangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId))
+                    router.openTangemPayOnboarding(
+                        TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+                    )
                     closeBs()
                 }
             }

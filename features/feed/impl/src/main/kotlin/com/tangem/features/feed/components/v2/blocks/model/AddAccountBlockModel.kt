@@ -199,7 +199,9 @@ internal class AddAccountBlockModel @Inject constructor(
             sendJointLimitReached()
             messageSender.send(accountLimitReachedDialog(limit = AccountList.MAX_JOINT_ACCOUNTS_COUNT))
         } else {
-            openWhenSheetsClosed(JointAccountFeatureEntry.JointAccountCreation(userWalletId = config.userWalletId, source = source))
+            openWhenSheetsClosed(
+                JointAccountFeatureEntry.JointAccountCreation(userWalletId = config.userWalletId, source = source),
+            )
         }
     }
 

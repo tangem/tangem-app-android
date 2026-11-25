@@ -118,7 +118,10 @@ internal class JointAccountCreationModel @Inject constructor(
     private fun openMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
         router.replaceAll(
             WalletEntry,
-            JointAccountFeatureEntry.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId),
+            JointAccountFeatureEntry.JointAccountMembers(
+                userWalletId = userWalletId,
+                cryptoAccountId = cryptoAccountId,
+            ),
         )
     }
 

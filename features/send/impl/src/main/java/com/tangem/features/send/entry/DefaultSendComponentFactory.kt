@@ -15,38 +15,37 @@ internal class DefaultSendComponentFactory @Inject constructor(
     private val sendEntryPointComponentFactory: SendEntryPointComponent.Factory,
 ) : FeatureComponentFactory<SendEntry> {
 
-    override fun create(context: AppComponentContext, entry: SendEntry): ComposableContentComponent =
-        when (entry) {
-            is SendEntry.Send -> sendComponentFactory.create(
-                context = context,
-                params = SendComponent.Params(
-                    userWalletId = entry.userWalletId,
-                    currency = entry.currency,
-                    transactionId = entry.transactionId,
-                    amount = entry.amount,
-                    tag = entry.tag,
-                    destinationAddress = entry.destinationAddress,
-                    entryType = entry.entryType.toSendEntryType(),
-                    intentId = entry.intentId,
-                ),
-            )
-            is SendEntry.NFTSend -> nftSendComponentFactory.create(
-                context = context,
-                params = NFTSendComponent.Params(
-                    userWalletId = entry.userWalletId,
-                    nftAsset = entry.nftAsset,
-                    nftCollectionName = entry.nftCollectionName,
-                ),
-            )
-            is SendEntry.SendEntryPoint -> sendEntryPointComponentFactory.create(
-                context = context,
-                params = SendEntryPointComponent.Params(
-                    userWalletId = entry.userWalletId,
-                    cryptoCurrency = entry.currency,
-                    shouldStartWithSwap = entry.shouldStartWithSwap,
-                ),
-            )
-        }
+    override fun create(context: AppComponentContext, entry: SendEntry): ComposableContentComponent = when (entry) {
+        is SendEntry.Send -> sendComponentFactory.create(
+            context = context,
+            params = SendComponent.Params(
+                userWalletId = entry.userWalletId,
+                currency = entry.currency,
+                transactionId = entry.transactionId,
+                amount = entry.amount,
+                tag = entry.tag,
+                destinationAddress = entry.destinationAddress,
+                entryType = entry.entryType.toSendEntryType(),
+                intentId = entry.intentId,
+            ),
+        )
+        is SendEntry.NFTSend -> nftSendComponentFactory.create(
+            context = context,
+            params = NFTSendComponent.Params(
+                userWalletId = entry.userWalletId,
+                nftAsset = entry.nftAsset,
+                nftCollectionName = entry.nftCollectionName,
+            ),
+        )
+        is SendEntry.SendEntryPoint -> sendEntryPointComponentFactory.create(
+            context = context,
+            params = SendEntryPointComponent.Params(
+                userWalletId = entry.userWalletId,
+                cryptoCurrency = entry.currency,
+                shouldStartWithSwap = entry.shouldStartWithSwap,
+            ),
+        )
+    }
 }
 
 private fun SendEntry.Send.EntryType.toSendEntryType(): SendComponent.EntryType = when (this) {
