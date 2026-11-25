@@ -45,6 +45,8 @@ internal class UsedeskModel @Inject constructor(
 
     private val logsTopic = logsTopicFor(params.source)
 
+    private val additionalFields = UsedeskAdditionalFields()
+
     val state: StateFlow<UsedeskState>
         field = MutableStateFlow(UsedeskState(usedeskChatConfiguration = null))
 
@@ -63,7 +65,7 @@ internal class UsedeskModel @Inject constructor(
                         clientId = clientId,
                         clientEmail = params.clientEmail ?: params.walletMetaInfo.userWalletId?.stringValue,
                         clientInitMessage = params.prefilledMessage,
-                        additionalFields = usedeskAdditionalFields(params.source),
+                        additionalFields = additionalFields.build(source = params.source, swap = params.swap),
                         tokenTtlMillis = usedeskTokenTtlManager.getTokenTtlMillisSync(),
                     ),
                 )
