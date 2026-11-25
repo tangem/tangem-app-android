@@ -42,11 +42,11 @@ internal class MoneyAccountActivationModelTest {
     private val router: Router = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
-    private val onDismiss: () -> Unit = mockk(relaxed = true)
+    private val callback: MoneyAccountActivationComponent.ModelCallback = mockk(relaxed = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getUserWalletUseCase, issueMoneyAccountUseCase, router, uiMessageSender, urlOpener, onDismiss)
+        clearMocks(getUserWalletUseCase, issueMoneyAccountUseCase, router, uiMessageSender, urlOpener, callback)
         every { getUserWalletUseCase(USER_WALLET_ID) } returns mockk<UserWallet.Cold>().right()
     }
 
@@ -132,7 +132,7 @@ internal class MoneyAccountActivationModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { onDismiss() }
+            verify(exactly = 1) { callback.onActivationDismiss() }
             verify(exactly = 1) {
                 router.push(
                     AppRoute.TangemPayOnboardingSuccess(
@@ -158,7 +158,7 @@ internal class MoneyAccountActivationModelTest {
             assertThat(activationModel.uiState.value.isActivationInProgress).isFalse()
             verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
             verify(exactly = 0) { router.push(any(), any()) }
-            verify(exactly = 0) { onDismiss() }
+            verify(exactly = 0) { callback.onActivationDismiss() }
             activationModel.onDestroy()
         }
 
@@ -202,7 +202,7 @@ internal class MoneyAccountActivationModelTest {
         activationModel.uiState.value.onDismiss()
 
         // Assert
-        verify(exactly = 1) { onDismiss() }
+        verify(exactly = 1) { callback.onActivationDismiss() }
         activationModel.onDestroy()
     }
 
@@ -216,7 +216,7 @@ internal class MoneyAccountActivationModelTest {
 
     private fun TestScope.createModel() = MoneyAccountActivationModel(
         paramsContainer = MutableParamsContainer(
-            MoneyAccountActivationComponent.Params(userWalletId = USER_WALLET_ID, onDismiss = onDismiss),
+            MoneyAccountActivationComponent.Params(userWalletId = USER_WALLET_ID, callback = callback),
         ),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         getUserWalletUseCase = getUserWalletUseCase,

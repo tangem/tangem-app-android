@@ -10,6 +10,7 @@ import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.features.rating.RatingComponent
 import com.tangem.features.txhistory.joint.operation.route.JointOperationRoutes
 import com.tangem.features.txhistory.model.TxHistoryDetailsModel
@@ -22,9 +23,12 @@ internal class DefaultTxHistoryDetailsComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: TxHistoryDetailsComponent.Params,
     ratingComponentFactory: RatingComponent.Factory,
+    txHistoryFeatureToggles: TxHistoryFeatureToggles,
 ) : TxHistoryDetailsComponent, AppComponentContext by context {
 
     private val model: TxHistoryDetailsModel = getOrCreateModel(params)
+
+    private val isRatingInActionsRow = txHistoryFeatureToggles.isSwapRateExperienceEnabled
 
     private val ratingSlot = childSlot(
         key = RATING_SLOT_KEY,
@@ -70,6 +74,7 @@ internal class DefaultTxHistoryDetailsComponent @AssistedInject constructor(
             ratingContent = ratingComponent?.let { component ->
                 { modifier -> component.Content(modifier = modifier) }
             },
+            isRatingInActionsRow = isRatingInActionsRow,
         )
     }
 

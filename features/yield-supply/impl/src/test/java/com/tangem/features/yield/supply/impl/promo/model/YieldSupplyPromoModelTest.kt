@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.url.UrlOpener
@@ -12,12 +13,20 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.yield.supply.promo.usecase.GetBoostedApyUseCase
 import com.tangem.features.yield.supply.api.YieldSupplyPromoComponent
+import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.YieldBoostStoryPreloader
 import com.tangem.features.yield.supply.impl.promo.YieldSupplyPromoConfig
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.clearMocks
 import io.mockk.mockk
+import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class YieldSupplyPromoModelTest {
 
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
@@ -26,6 +35,11 @@ internal class YieldSupplyPromoModelTest {
     private val boostStoryPreloader: YieldBoostStoryPreloader = mockk(relaxed = true)
 
     private val personal: CryptoCurrency = coin(derivationPath = Network.DerivationPath.None)
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(analytics, urlOpener, router, boostStoryPreloader)
+    }
 
     @Test
     fun `GIVEN a personal token WHEN onStartEarningClick THEN the action sheet opens`() {
@@ -66,6 +80,24 @@ internal class YieldSupplyPromoModelTest {
         assertThat(opened).containsExactly(YieldSupplyPromoConfig.IncentiveRate)
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN params source WHEN model created THEN earning info event carries it`(
+        source: AnalyticsParam.ScreensSources?,
+    ) {
+        // Act
+        createModel(currency = personal, source = source)
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(
+                YieldSupplyAnalytics.EarningScreenInfoOpened(token = "ETH", blockchain = "Ethereum", source = source),
+            )
+        }
+    }
+
+    private fun provideTestModels() = listOf(null, AnalyticsParam.ScreensSources.AllServices)
+
     private fun YieldSupplyPromoModel.openedBottomSheets(): List<YieldSupplyPromoConfig?> {
         val opened = mutableListOf<YieldSupplyPromoConfig?>()
         bottomSheetNavigation.subscribe { event -> opened += event.transformer(null) }
@@ -73,7 +105,10 @@ internal class YieldSupplyPromoModelTest {
         return opened
     }
 
-    private fun createModel(currency: CryptoCurrency): YieldSupplyPromoModel = YieldSupplyPromoModel(
+    private fun createModel(
+        currency: CryptoCurrency,
+        source: AnalyticsParam.ScreensSources? = null,
+    ): YieldSupplyPromoModel = YieldSupplyPromoModel(
         tangemBlogUrlBuilder = mockk(),
         dispatchers = TestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(
@@ -82,6 +117,7 @@ internal class YieldSupplyPromoModelTest {
                 currency = currency,
                 apy = "5",
                 account = AccountKind.Portfolio,
+                source = source,
             ),
         ),
         analytics = analytics,

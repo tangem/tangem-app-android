@@ -115,8 +115,13 @@ internal class BankWithdrawAnalyticsTest {
             ),
             PaymentAccountModel(
                 step = "send clicked",
-                report = { onSendClicked(savedRecipientDraft()) },
+                report = { onSendClicked() },
                 expectedEvents = listOf(TangemPayAnalyticsEvents.Offramp.SendOnConfirmationClicked()),
+            ),
+            PaymentAccountModel(
+                step = "transfer confirmed",
+                report = { onTransferConfirmed(savedRecipientDraft()) },
+                expectedEvents = emptyList(),
             ),
             PaymentAccountModel(
                 step = "send attempted",
@@ -305,8 +310,15 @@ internal class BankWithdrawAnalyticsTest {
             ),
             MoneyAccountModel(
                 step = "send clicked",
+                report = { onSendClicked() },
+                expectedEvents = emptyList(),
+            ),
+            MoneyAccountModel(
+                step = "transfer confirmed",
                 report = {
-                    onSendClicked(savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SPEI)))
+                    onTransferConfirmed(
+                        savedRecipientDraft().copy(destination = offrampDestination(rail = BankRail.SPEI)),
+                    )
                 },
                 expectedEvents = listOf(
                     transferEvent("VA Offramp Recipient Transfer Confirmed", mapOf("rail" to "spei")),
@@ -318,7 +330,7 @@ internal class BankWithdrawAnalyticsTest {
                 expectedEvents = listOf(
                     transferEvent(
                         event = "VA Send Confirmed",
-                        params = mapOf("amount_usdc" to "500", "method" to "bank_transfer_ach"),
+                        params = mapOf("amount_band" to "100-1k", "method" to "bank_transfer_ach"),
                     ),
                 ),
             ),
@@ -335,7 +347,7 @@ internal class BankWithdrawAnalyticsTest {
                 expectedEvents = listOf(
                     transferEvent(
                         event = "VA Send Confirmed",
-                        params = mapOf("amount_usdc" to "12.5", "method" to "bank_transfer_wire"),
+                        params = mapOf("amount_band" to "10-100", "method" to "bank_transfer_wire"),
                     ),
                 ),
             ),
@@ -347,7 +359,7 @@ internal class BankWithdrawAnalyticsTest {
                 expectedEvents = listOf(
                     transferEvent(
                         event = "VA Send Confirmed",
-                        params = mapOf("amount_usdc" to "500", "method" to "bank_transfer_spei"),
+                        params = mapOf("amount_band" to "100-1k", "method" to "bank_transfer_spei"),
                     ),
                 ),
             ),
@@ -420,7 +432,7 @@ internal class BankWithdrawAnalyticsTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN MXN toggle off WHEN wizard step reported THEN events go out as before the MXN analytics`(
+        fun `GIVEN MXN toggle off WHEN wizard step reported THEN events go out without MXN params`(
             model: MoneyAccountModel,
         ) {
             // Act
@@ -449,7 +461,12 @@ internal class BankWithdrawAnalyticsTest {
             ),
             MoneyAccountModel(
                 step = "send clicked",
-                report = { onSendClicked(savedRecipientDraft()) },
+                report = { onSendClicked() },
+                expectedEvents = emptyList(),
+            ),
+            MoneyAccountModel(
+                step = "transfer confirmed",
+                report = { onTransferConfirmed(savedRecipientDraft()) },
                 expectedEvents = listOf(transferEvent("VA Offramp Recipient Transfer Confirmed")),
             ),
             MoneyAccountModel(
@@ -458,7 +475,7 @@ internal class BankWithdrawAnalyticsTest {
                 expectedEvents = listOf(
                     transferEvent(
                         event = "VA Send Confirmed",
-                        params = mapOf("amount_usdc" to "500", "method" to "bank_transfer_ach"),
+                        params = mapOf("amount_band" to "100-1k", "method" to "bank_transfer_ach"),
                     ),
                 ),
             ),

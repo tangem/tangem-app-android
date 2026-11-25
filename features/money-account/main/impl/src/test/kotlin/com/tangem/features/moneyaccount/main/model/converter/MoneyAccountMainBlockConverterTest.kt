@@ -1,0 +1,284 @@
+package com.tangem.features.moneyaccount.main.model.converter
+
+import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.format.bigdecimal.fiat
+import com.tangem.core.ui.format.bigdecimal.format
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.account.MoneyAccountStatusValue
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.YieldSupplyContribution
+import com.tangem.domain.models.yield.supply.YieldSupplyStatus
+import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.clearMocks
+import io.mockk.mockk
+import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+internal class MoneyAccountMainBlockConverterTest {
+
+    private val moneyAccountIntents: MoneyAccountMainBlockIntents = mockk(relaxed = true)
+
+    private val converter = MoneyAccountMainBlockConverter(
+        moneyAccountIntents = moneyAccountIntents,
+        isYieldModeEnabled = false,
+    )
+
+    private val yieldModeConverter = MoneyAccountMainBlockConverter(
+        moneyAccountIntents = moneyAccountIntents,
+        isYieldModeEnabled = true,
+    )
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(moneyAccountIntents)
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN activating step WHEN convert THEN onboarding with step subtitle opens activating dialog`(
+        model: ActivatingModel,
+    ) {
+        // Arrange
+        val status = AccountStatus.Money(
+            account = Account.Money(UserWalletId("0011")),
+            value = MoneyAccountStatusValue.Onboarding.Activating(
+                source = StatusSource.ACTUAL,
+                customerId = "customer",
+                step = model.step,
+            ),
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Onboarding
+        result.onClick()
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
+        verify(exactly = 1) { moneyAccountIntents.onMoneyAccountActivatingClicked() }
+    }
+
+    @Test
+    fun `GIVEN not started onboarding WHEN details clicked THEN activation opened`() {
+        // Arrange
+        val status = moneyAccount(
+            MoneyAccountStatusValue.Onboarding.NotStarted(source = StatusSource.ACTUAL, customerId = "customer"),
+        )
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.NotStarted
+        result.onDetailsClick()
+
+        // Assert
+        verify(exactly = 1) { moneyAccountIntents.onMoneyAccountNotStartedClicked(userWalletId = USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN active account with kyc additional info WHEN convert THEN content with action required subtitle`() {
+        // Act
+        val result = converter.convert(moneyAccount(activeValue(isKycAdditionalInfoRequired = true)))
+
+        // Assert
+        assertThat(result).isInstanceOf(MoneyAccountMainUM.Content::class.java)
+        val content = result as MoneyAccountMainUM.Content
+        assertThat(content.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
+        assertThat(content.isActionRequired).isTrue()
+        assertThat(content.balance).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN active account without flag WHEN convert THEN content with active subtitle`() {
+        // Act
+        val result = converter.convert(moneyAccount(activeValue(isKycAdditionalInfoRequired = false)))
+
+        // Assert
+        val content = result as MoneyAccountMainUM.Content
+        assertThat(content.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
+        assertThat(content.isActionRequired).isFalse()
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideHiddenStatusValues")
+    fun `GIVEN status without money account block WHEN convert THEN empty`(value: MoneyAccountStatusValue) {
+        // Act
+        val actual = converter.convert(moneyAccount(value))
+
+        // Assert
+        assertThat(actual).isEqualTo(MoneyAccountMainUM.Empty)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideYieldModeModels")
+    fun `GIVEN yield mode toggle on WHEN convert active account THEN subtitle reflects yield mode status`(
+        model: YieldModeModel,
+    ) {
+        // Arrange
+        val status = moneyAccount(activeValue(yieldSupplyStatus = model.yieldSupplyStatus))
+
+        // Act
+        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(model.expectedSubtitleRes))
+        assertThat(result.isActionRequired).isFalse()
+    }
+
+    @Test
+    fun `GIVEN yield mode toggle off and active yield WHEN convert THEN content with active subtitle`() {
+        // Arrange
+        val status = moneyAccount(activeValue(yieldSupplyStatus = yieldSupplyStatus(isActive = true)))
+
+        // Act
+        val result = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.money_account_main_status_active_v2))
+    }
+
+    @Test
+    fun `GIVEN yield mode toggle on and kyc additional info WHEN convert THEN action required subtitle`() {
+        // Arrange
+        val status = moneyAccount(
+            activeValue(
+                isKycAdditionalInfoRequired = true,
+                yieldSupplyStatus = yieldSupplyStatus(isActive = true),
+            ),
+        )
+
+        // Act
+        val result = yieldModeConverter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        assertThat(result.subtitle).isEqualTo(resourceReference(R.string.tangempay_action_required_title))
+        assertThat(result.isActionRequired).isTrue()
+    }
+
+    @Test
+    fun `GIVEN active account WHEN content clicked THEN money account opened`() {
+        // Arrange
+        val content = converter.convert(moneyAccount(activeValue())) as MoneyAccountMainUM.Content
+
+        // Act
+        content.onClick()
+
+        // Assert
+        verify(exactly = 1) { moneyAccountIntents.onMoneyAccountClicked(USER_WALLET_ID) }
+    }
+
+    private fun provideHiddenStatusValues() = listOf(
+        MoneyAccountStatusValue.Empty,
+        MoneyAccountStatusValue.Error.ExposedDevice,
+    )
+
+    @ParameterizedTest
+    @CsvSource(
+        "25.999999, 25.99",
+        "25.995, 25.99",
+        "25.00, 25.00",
+        "0.019, 0.01",
+        "0.009, 0.009",
+        "1234.567891, 1234.56",
+    )
+    fun `GIVEN active balance with more than two decimals WHEN convert THEN amount rounded down`(
+        cryptoAmount: String,
+        expectedAmount: String,
+    ) {
+        // Arrange
+        val status = moneyAccount(activeValue(cryptoAmount = BigDecimal(cryptoAmount)))
+
+        // Act
+        val content = converter.convert(status) as MoneyAccountMainUM.Content
+
+        // Assert
+        val expected = BigDecimal(expectedAmount).format { fiat(fiatCurrencyCode = "USD", fiatCurrencySymbol = "$") }
+        assertThat(content.balance?.amount).isEqualTo(stringReference(expected))
+    }
+
+    data class ActivatingModel(
+        val step: MoneyAccountStatusValue.Onboarding.Activating.Step,
+        val expectedSubtitleRes: Int,
+    )
+
+    private fun provideTestModels() = listOf(
+        ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+            expectedSubtitleRes = R.string.money_account_main_status_activating,
+        ),
+        ActivatingModel(
+            step = MoneyAccountStatusValue.Onboarding.Activating.Step.AWAITING_DEPOSIT,
+            expectedSubtitleRes = R.string.money_account_main_status_awaiting_deposit,
+        ),
+    )
+
+    data class YieldModeModel(
+        val yieldSupplyStatus: YieldSupplyStatus?,
+        val expectedSubtitleRes: Int,
+    )
+
+    private fun provideYieldModeModels() = listOf(
+        YieldModeModel(
+            yieldSupplyStatus = yieldSupplyStatus(isActive = true),
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_enabled,
+        ),
+        YieldModeModel(
+            yieldSupplyStatus = yieldSupplyStatus(isActive = false),
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_disabled,
+        ),
+        YieldModeModel(
+            yieldSupplyStatus = null,
+            expectedSubtitleRes = R.string.money_account_main_status_yield_mode_disabled,
+        ),
+    )
+
+    private fun yieldSupplyStatus(isActive: Boolean) = YieldSupplyStatus(
+        isActive = isActive,
+        isInitialized = true,
+        isAllowedToSpend = true,
+        effectiveProtocolBalance = null,
+    )
+
+    private fun moneyAccount(value: MoneyAccountStatusValue): AccountStatus.Money {
+        return AccountStatus.Money(account = Account.Money(USER_WALLET_ID), value = value)
+    }
+
+    private fun activeValue(
+        isKycAdditionalInfoRequired: Boolean = false,
+        yieldSupplyStatus: YieldSupplyStatus? = null,
+        cryptoAmount: BigDecimal = BigDecimal.TEN,
+    ): MoneyAccountStatusValue.Account.Active {
+        return MoneyAccountStatusValue.Account.Active(
+            source = StatusSource.ACTUAL,
+            cryptoCurrency = mockk(relaxed = true),
+            balance = MoneyAccountStatusValue.Balance(
+                cryptoAmount = cryptoAmount,
+                depositAddress = "0xdeposit",
+                currencyCode = "USD",
+                fiatRate = BigDecimal.ONE,
+                contributions = listOfNotNull(
+                    yieldSupplyStatus?.let { YieldSupplyContribution(status = it, source = StatusSource.ACTUAL) },
+                ),
+            ),
+            customerId = "customer",
+            productInstanceId = "instance",
+            error = null,
+            isBankOfframpAvailable = null,
+            isKycAdditionalInfoRequired = isKycAdditionalInfoRequired,
+        )
+    }
+
+    private companion object {
+        val USER_WALLET_ID = UserWalletId("0011")
+    }
+}

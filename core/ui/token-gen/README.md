@@ -45,4 +45,15 @@ The build runs two scripts:
     object** (imported from the icons package). Assets are illustrations that keep their own colors
     verbatim (no tint placeholder), reachable at call sites as `Icons.il_token_custom` etc.
 
+  Supported SVG subset — anything else **fails the build** instead of rendering differently from the design:
+  - `<path>`, `<rect>`, `<circle>`, `<ellipse>` (`translate()` only on the last three); `<g>` without `transform`
+  - presentation attributes `fill*`, `stroke*`, `opacity`, inherited from `<svg>`/`<g>` as in SVG;
+    `<g opacity>` is pushed down into each child's alpha (exact while the children don't overlap)
+  - `clip-path` → a clipped `group`; `<mask>` only with opaque white shapes, drawn as a clip
+  - `userSpaceOnUse` `<linearGradient>` / `<radialGradient>`; `gradientTransform` limited to
+    translate / rotate / uniform scale
+
+  Changing the generator doesn't change the SVG hash, so `npm run build` skips regeneration. Delete
+  `.icons-hash` / `.assets-hash` in the output folders first, and the build writes them back unchanged.
+
 All generated files are written to `com.tangem.core.ui.res.generated` and should not be edited manually.

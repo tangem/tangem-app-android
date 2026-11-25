@@ -12,14 +12,25 @@ internal fun AddToPortfolioBottomSheetSwitch(
     childStack: State<ChildStack<AddToPortfolioRoutes, ComposableContentComponent>>,
     onBack: () -> Unit,
     onDismiss: () -> Unit,
+    isDs3Modal: Boolean,
     userPortfolioState: State<UserPortfolioUM?>? = null,
     onAddFromUserPortfolioClick: (() -> Unit)? = null,
 ) {
-    AddToPortfolioBottomSheetV2(
-        childStack = childStack,
-        onBack = onBack,
-        onDismiss = onDismiss,
-        userPortfolioState = userPortfolioState,
-        onAddFromUserPortfolioClick = onAddFromUserPortfolioClick,
-    )
+    if (isDs3Modal) {
+        AddToPortfolioModal(
+            childStack = childStack,
+            onBack = onBack,
+            onDismiss = onDismiss,
+            userPortfolioState = userPortfolioState,
+            onAddFromUserPortfolioClick = onAddFromUserPortfolioClick,
+        )
+    } else {
+        AddToPortfolioBottomSheetV2(
+            childStack = childStack,
+            onBack = onBack,
+            onDismiss = onDismiss,
+            userPortfolioState = userPortfolioState,
+            onAddFromUserPortfolioClick = onAddFromUserPortfolioClick,
+        )
+    }
 }

@@ -1,0 +1,24 @@
+package com.tangem.features.allservices.impl.entries.model
+
+import com.tangem.common.routing.AppRoute
+import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.core.decompose.model.Model
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import javax.inject.Inject
+
+/** Opens Tangem Pay onboarding, which settles the wallet itself on Get card. */
+@ModelScoped
+internal class PaymentCardEntryModel @Inject constructor(
+    override val dispatchers: CoroutineDispatcherProvider,
+    private val router: Router,
+    private val analyticsSender: AllServicesAnalyticsSender,
+) : Model() {
+
+    fun onClick() {
+        analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.PaymentAccount)
+        router.push(AppRoute.TangemPayOnboarding(mode = AppRoute.TangemPayOnboarding.Mode.FromAllServices))
+    }
+}

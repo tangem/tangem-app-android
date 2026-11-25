@@ -78,9 +78,7 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() {
 
-    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk {
-        every { isMxnEnabled } returns true
-    }
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
     private val userWalletId = UserWalletId("011")
     private val sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId)
     private val completion: BankWithdrawCompletion = mockk()
@@ -97,13 +95,27 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     private val onCloseFlow: () -> Unit = mockk(relaxed = true)
     private var completedCount = 0
     private var outcomeUnknownCount = 0
+    private val sendAttempts = mutableListOf<BankWithdrawDraft>()
+    private val callback: TangemPayBankWithdrawPreviewComponent.ModelCallback = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, uiMessageSender, completion, completionFactory, getUserWalletUseCase, analytics, onCloseFlow)
+        clearMocks(
+            router,
+            uiMessageSender,
+            completion,
+            completionFactory,
+            getUserWalletUseCase,
+            analytics,
+            onCloseFlow,
+            callback,
+        )
         completedCount = 0
         outcomeUnknownCount = 0
         shownQuotes.clear()
+        sendAttempts.clear()
+        every { callback.onSendAttempted(capture(sendAttempts)) } returns Unit
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
         coEvery { completion.prepare(any(), any()) } returns Unit
@@ -633,7 +645,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     inner class MoneyAccountAnalytics {
 
         @Test
-        fun `GIVEN money account failure with an error code WHEN send THEN VA Send failed carries the code`() {
+        fun `GIVEN failure with an error code WHEN send THEN attempt reported, then VA Send failed with the code`() {
             // Arrange
             completionReports(
                 CompletionState.Sending,
@@ -650,7 +662,8 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(model).onSendClick()
 
             // Assert
-            verify(exactly = 1) {
+            verifyOrder {
+                callback.onSendAttempted(savedRecipientDraft())
                 analytics.send(
                     MoneyAccountAnalyticsEvents.SendFailed(
                         errorCode = FORBIDDEN_ERROR_CODE,
@@ -663,9 +676,9 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         @ParameterizedTest
-        @MethodSource("provideMoneyAccountSendModels")
-        fun `GIVEN money account WHEN send attempts finish THEN send confirmed once per completed or failed attempt`(
-            testModel: MoneyAccountSendModel,
+        @MethodSource("provideSendAttemptModels")
+        fun `GIVEN Pay and Retry taps WHEN attempts end THEN the wizard hears of each signed or refused send`(
+            testModel: SendAttemptModel,
         ) {
             // Arrange
             completionReportsInTurn(*testModel.attempts.toTypedArray())
@@ -677,75 +690,109 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             testModel.actions.forEach { action -> action.perform(model) }
 
             // Assert
-            val actual = sentEvents.filter { it.event in MONEY_ACCOUNT_SEND_EVENTS }.map { it.event }
-            assertThat(actual).containsExactlyElementsIn(testModel.expectedEvents).inOrder()
+            assertThat(sendAttempts).isEqualTo(List(testModel.expectedAttempts) { savedRecipientDraft() })
+            assertThat(sentEvents.map { it.event }).containsNoneOf(TRANSFER_CONFIRMED, SEND_CONFIRMED)
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN money account WHEN send completes THEN send confirmed carries the draft amount and rail`() {
-            // Arrange
-            completionReports(CompletionState.Sending, CompletionState.Completed)
-            val model = createModel(sourceAccount = MONEY_ACCOUNT)
-
+        fun `GIVEN money account WHEN preview opened THEN confirmation screen opened carries the rail`() {
             // Act
-            summary(model).onSendClick()
+            val model = createModel(sourceAccount = MONEY_ACCOUNT)
 
             // Assert
             verify(exactly = 1) {
-                analytics.send(
-                    MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
-                        method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_ACH,
-                    ),
-                )
+                analytics.send(MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.ACH))
             }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN money account WHEN preview opened and Pay tapped THEN both events carry the rail`() {
+        fun `GIVEN failed send WHEN amount edited and sent again THEN each attempt carries the draft it sent`() {
             // Arrange
-            val model = createModel(sourceAccount = MONEY_ACCOUNT)
+            completionReportsInTurn(
+                listOf(CompletionState.Sending, CompletionState.Failed(PreviewFailure.General)),
+                listOf(CompletionState.Sending, CompletionState.Completed),
+            )
+            coEvery { completion.prepare(any(), any()) } coAnswers {
+                secondArg<(CompletionState) -> Unit>().invoke(CompletionState.Idle)
+            }
+            val draftFlow = MutableStateFlow(savedRecipientDraft())
+            val model = createModel(sourceAccount = MONEY_ACCOUNT, draftFlow = draftFlow)
+            val editedDraft = savedRecipientDraft().copy(amount = BigDecimal("600"))
+            summary(model).onSendClick()
 
             // Act
+            draftFlow.value = editedDraft
             summary(model).onSendClick()
 
             // Assert
-            verifyOrder {
-                analytics.send(MoneyAccountAnalyticsEvents.OfframpConfirmationScreenOpened(rail = BankRail.ACH))
-                analytics.send(MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.ACH))
-            }
+            assertThat(sendAttempts).containsExactly(savedRecipientDraft(), editedDraft).inOrder()
             model.onDestroy()
         }
 
-        private fun provideMoneyAccountSendModels() = listOf(
-            MoneyAccountSendModel(
+        private fun provideSendAttemptModels() = listOf(
+            SendAttemptModel(
                 name = "network fee requoted, then sent",
                 attempts = listOf(
                     listOf(CompletionState.Sending, CompletionState.Idle),
                     listOf(CompletionState.Sending, CompletionState.Completed),
                 ),
                 actions = listOf(SendAction.PAY, SendAction.PAY),
-                expectedEvents = listOf(TRANSFER_CONFIRMED, TRANSFER_CONFIRMED, SEND_CONFIRMED),
+                expectedAttempts = 1,
             ),
-            MoneyAccountSendModel(
+            SendAttemptModel(
+                name = "expired quote refreshed on Pay, then sent",
+                attempts = listOf(
+                    listOf(CompletionState.Idle),
+                    listOf(CompletionState.Sending, CompletionState.Completed),
+                ),
+                actions = listOf(SendAction.PAY, SendAction.PAY),
+                expectedAttempts = 1,
+            ),
+            SendAttemptModel(
                 name = "requoted twice, never sent",
                 attempts = listOf(
                     listOf(CompletionState.Sending, CompletionState.Idle),
                     listOf(CompletionState.Sending, CompletionState.Idle),
                 ),
                 actions = listOf(SendAction.PAY, SendAction.PAY),
-                expectedEvents = listOf(TRANSFER_CONFIRMED, TRANSFER_CONFIRMED),
+                expectedAttempts = 0,
             ),
-            MoneyAccountSendModel(
+            SendAttemptModel(
                 name = "failed, then retried and sent",
                 attempts = listOf(
                     listOf(CompletionState.Sending, CompletionState.Failed(PreviewFailure.General)),
                     listOf(CompletionState.Sending, CompletionState.Completed),
                 ),
                 actions = listOf(SendAction.PAY, SendAction.RETRY),
-                expectedEvents = listOf(TRANSFER_CONFIRMED, SEND_CONFIRMED, SEND_FAILED, SEND_CONFIRMED),
+                expectedAttempts = 2,
+            ),
+            SendAttemptModel(
+                name = "failed, retry refreshed the quote, then sent",
+                attempts = listOf(
+                    listOf(CompletionState.Sending, CompletionState.Failed(PreviewFailure.General)),
+                    listOf(CompletionState.Idle),
+                    listOf(CompletionState.Sending, CompletionState.Completed),
+                ),
+                actions = listOf(SendAction.PAY, SendAction.RETRY, SendAction.PAY),
+                expectedAttempts = 2,
+            ),
+            SendAttemptModel(
+                name = "failed, retry hit a fee change, then sent",
+                attempts = listOf(
+                    listOf(CompletionState.Sending, CompletionState.Failed(PreviewFailure.General)),
+                    listOf(CompletionState.Sending, CompletionState.Idle),
+                    listOf(CompletionState.Sending, CompletionState.Completed),
+                ),
+                actions = listOf(SendAction.PAY, SendAction.RETRY, SendAction.PAY),
+                expectedAttempts = 2,
+            ),
+            SendAttemptModel(
+                name = "another withdrawal in progress",
+                attempts = listOf(listOf(CompletionState.Sending, CompletionState.WithdrawalInProgress)),
+                actions = listOf(SendAction.PAY),
+                expectedAttempts = 0,
             ),
         )
     }
@@ -1049,6 +1096,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             // Assert
             assertThat(model.uiState.value).isInstanceOf(Failed::class.java)
             assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
+            assertThat(sendAttempts).isEmpty()
             model.onDestroy()
         }
 
@@ -1071,7 +1119,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
         @ParameterizedTest
         @MethodSource("provideSpeiSendModels")
-        fun `GIVEN SPEI draft WHEN Pay ends THEN send confirmed and the outcome carry the SPEI method`(
+        fun `GIVEN SPEI draft WHEN Pay ends THEN the wizard gets the attempt and only a failure is sent here`(
             testModel: SpeiSendModel,
         ) {
             // Arrange
@@ -1084,31 +1132,16 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(model).onSendClick()
 
             // Assert
-            assertThat(sentEvents.filter { it.event in MONEY_ACCOUNT_SEND_EVENTS }).containsExactlyElementsIn(
-                testModel.expectedEvents,
-            ).inOrder()
+            assertThat(sendAttempts).containsExactly(speiDraft())
+            assertThat(sentEvents.filter { it.event in MONEY_ACCOUNT_SEND_EVENTS }).isEqualTo(testModel.expectedEvents)
             model.onDestroy()
         }
 
         private fun provideSpeiSendModels() = listOf(
-            SpeiSendModel(
-                endState = CompletionState.Completed,
-                expectedEvents = listOf(
-                    MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SPEI),
-                    MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
-                        method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
-                    ),
-                ),
-            ),
+            SpeiSendModel(endState = CompletionState.Completed, expectedEvents = emptyList()),
             SpeiSendModel(
                 endState = CompletionState.Failed(failure = PreviewFailure.General, errorCode = FORBIDDEN_ERROR_CODE),
                 expectedEvents = listOf(
-                    MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.SPEI),
-                    MoneyAccountAnalyticsEvents.SendConfirmed(
-                        amountUsdc = BigDecimal("500"),
-                        method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
-                    ),
                     MoneyAccountAnalyticsEvents.SendFailed(
                         errorCode = FORBIDDEN_ERROR_CODE,
                         method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_SPEI,
@@ -1132,7 +1165,8 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             summary(model).onSendClick()
 
             // Assert
-            assertThat(sentEvents.map { it.event }).containsNoneOf(SEND_CONFIRMED, SEND_FAILED)
+            assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
+            assertThat(sendAttempts).isEmpty()
             assertThat(sentEvents).contains(
                 MoneyAccountAnalyticsEvents.OfframpAmountErrorShown(
                     rail = BankRail.SPEI,
@@ -1181,6 +1215,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             // Assert
             assertThat(model.uiState.value).isInstanceOf(Failed::class.java)
             assertThat(sentEvents.map { it.event }).containsNoneIn(MONEY_ACCOUNT_SEND_EVENTS)
+            assertThat(sendAttempts).isEmpty()
             coVerify(exactly = 2) { completion.prepare(speiDraft(), any()) }
             coVerify(exactly = 0) { completion.complete(any(), any()) }
             model.onDestroy()
@@ -1271,11 +1306,11 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
     }
 
-    data class MoneyAccountSendModel(
+    data class SendAttemptModel(
         val name: String,
         val attempts: List<List<CompletionState>>,
         val actions: List<SendAction>,
-        val expectedEvents: List<String>,
+        val expectedAttempts: Int,
     ) {
         override fun toString(): String = name
     }
@@ -1335,6 +1370,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                     onCompleted = { completedCount++ },
                     onTransferOutcomeUnknown = { outcomeUnknownCount++ },
                     onCloseFlow = onCloseFlow,
+                    callback = callback,
                 ),
             ),
             dispatchers = dispatchers,

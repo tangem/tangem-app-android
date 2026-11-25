@@ -14,6 +14,7 @@ import com.tangem.features.staking.impl.presentation.state.*
 
 internal class StakingAnalyticSender(
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val screenSource: AnalyticsParam.ScreensSources?,
 ) {
 
     fun initialInfoScreen(value: StakingUiState) {
@@ -27,6 +28,7 @@ internal class StakingAnalyticSender(
         analyticsEventHandler.send(
             StakingAnalyticsEvent.StakingInfoScreenOpened(
                 validatorsCount = validatorCount,
+                source = screenSource,
             ),
         )
     }

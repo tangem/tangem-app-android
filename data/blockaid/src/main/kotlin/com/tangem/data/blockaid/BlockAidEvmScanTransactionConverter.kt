@@ -14,13 +14,15 @@ import com.tangem.blockchain.common.TransactionData as SDKTransactionData
 
 internal class BlockAidEvmScanTransactionConverter(
     private val blockchain: Blockchain,
+    private val options: List<BlockAidScanOptions> = listOf(BlockAidScanOptions.GasEstimation),
+    private val isAggregated: Boolean = false,
 ) : Converter<List<SDKTransactionData.Uncompiled>, EvmTransactionBulkScanRequest> {
 
     @Suppress("NullableToStringCall")
     override fun convert(value: List<SDKTransactionData.Uncompiled>): EvmTransactionBulkScanRequest {
         return EvmTransactionBulkScanRequest(
             chain = blockchain.getChainId().toString(),
-            options = listOf(BlockAidScanOptions.GasEstimation.value),
+            options = options.map(BlockAidScanOptions::value),
             metadata = TransactionMetadata(domain = "https://tangem.com"),
             data = value.map { transactionData ->
                 Data(
@@ -30,7 +32,7 @@ internal class BlockAidEvmScanTransactionConverter(
                     value = transactionData.coinValueHex(),
                 )
             },
-            aggregated = false,
+            aggregated = isAggregated,
         )
     }
 

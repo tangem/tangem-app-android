@@ -9,6 +9,7 @@ import com.tangem.core.analytics.models.AnalyticsParam.Key.BLOCKCHAIN
 import com.tangem.core.analytics.models.AnalyticsParam.Key.CLOSE_METHOD
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_DESCRIPTION
 import com.tangem.core.analytics.models.AnalyticsParam.Key.REASON
+import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKENS_COUNT
 import com.tangem.core.analytics.models.AnalyticsParam.Key.TOKEN_PARAM
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -23,12 +24,14 @@ sealed class YieldSupplyAnalytics(
     data class EarningScreenInfoOpened(
         val token: String,
         val blockchain: String,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : YieldSupplyAnalytics(
         event = "Earning Screen Info Opened",
-        params = mapOf(
-            TOKEN_PARAM to token,
-            BLOCKCHAIN to blockchain,
-        ),
+        params = buildMap {
+            put(TOKEN_PARAM, token)
+            put(BLOCKCHAIN, blockchain)
+            source?.let { put(SOURCE, it.value) }
+        },
     ), AppsFlyerIncludedEvent
 
     data class StartEarningScreen(
