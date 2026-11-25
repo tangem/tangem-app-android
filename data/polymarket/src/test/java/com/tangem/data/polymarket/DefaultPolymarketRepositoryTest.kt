@@ -1738,7 +1738,7 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
-    fun `GIVEN 403 without a code WHEN getOrderQuote THEN the status survives for the poller`() = runTest {
+    fun `GIVEN 403 without a code WHEN getOrderQuote THEN it stays unknown with the status`() = runTest {
         // Arrange
         coEvery { api.getOrderQuote(walletId = WALLET_ID, request = any()) } returns
             httpError(Code.FORBIDDEN, body = "forbidden")
