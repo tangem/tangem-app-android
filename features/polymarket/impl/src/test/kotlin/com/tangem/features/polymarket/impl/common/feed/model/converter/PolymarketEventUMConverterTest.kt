@@ -5,13 +5,17 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.polymarket.model.PolymarketDisplayMode
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketOutcome
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketEventRowUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketOutcomeUM
 import com.tangem.test.core.ProvideTestModels
@@ -340,6 +344,73 @@ internal class PolymarketEventUMConverterTest {
 
             // Assert
             Truth.assertThat(clickedEvents).containsExactly(event)
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CryptoWindow {
+
+        private val windowConverter = PolymarketEventUMConverter(
+            onEventClick = { clickedEvents += it },
+            onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
+            isPhaseTwoEnabled = false,
+            cryptoWindowClock = { duringCryptoWindow(index = 1) },
+        )
+
+        @Test
+        fun `GIVEN no crypto clock WHEN a window event is converted THEN it is an ordinary card`() {
+            // Arrange
+            val event = createCryptoEvent(index = 1)
+
+            // Act
+            val actual = converter.convert(event)
+
+            // Assert
+            Truth.assertThat(actual.cryptoWindow).isNull()
+            Truth.assertThat(actual.rows.single().outcomes.map { it.assetId }).containsExactly("up-1", "down-1")
+        }
+
+        @Test
+        fun `GIVEN a crypto clock WHEN a window event is converted THEN the card shows its window instead of rows`() {
+            // Arrange
+            val event = createCryptoEvent(index = 1, title = "Bitcoin Up or Down")
+            val quotes = mapOf(
+                "up-1" to PolymarketLiveQuote(
+                    assetId = "up-1",
+                    bestAsk = BigDecimal("0.37"),
+                    status = PolymarketLiveQuote.Status.LIVE,
+                ),
+            )
+
+            // Act
+            val actual = windowConverter.convert(event, sports = null, quotes = quotes)
+            actual.onClick()
+
+            // Assert
+            Truth.assertThat(actual.title).isEqualTo(stringReference("Bitcoin Up or Down"))
+            Truth.assertThat(actual.rows).isEmpty()
+            Truth.assertThat(actual.hiddenMarketsCount).isEqualTo(0)
+            Truth.assertThat(actual.cryptoWindow?.isLive).isTrue()
+            Truth.assertThat(actual.cryptoWindow?.countdown)
+                .isEqualTo(resourceReference(R.string.prediction_crypto_time_left, wrappedList("4:00")))
+            Truth.assertThat(actual.cryptoWindow?.outcomes?.map { it.price })
+                .containsExactly(stringReference("37¢"), stringReference("—"))
+                .inOrder()
+            Truth.assertThat(clickedEvents).containsExactly(event)
+        }
+
+        @Test
+        fun `GIVEN a crypto clock WHEN an event without a window is converted THEN it is an ordinary card`() {
+            // Arrange
+            val event = createEvent()
+
+            // Act
+            val actual = windowConverter.convert(event)
+
+            // Assert
+            Truth.assertThat(actual.cryptoWindow).isNull()
+            Truth.assertThat(actual.rows).hasSize(1)
         }
     }
 
