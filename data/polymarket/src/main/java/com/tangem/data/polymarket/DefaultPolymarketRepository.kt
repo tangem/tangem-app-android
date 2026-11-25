@@ -22,6 +22,7 @@ import com.tangem.data.polymarket.error.PolymarketAuthErrorResolver
 import com.tangem.data.polymarket.error.PolymarketEventErrorResolver
 import com.tangem.data.polymarket.error.PolymarketWalletErrorResolver
 import com.tangem.data.polymarket.error.PredictionPlaceOrderErrorResolver
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.data.polymarket.pagination.PolymarketEventsBatchFetcher
 import com.tangem.data.polymarket.pagination.PolymarketEventsUpdateFetcher
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
@@ -103,6 +104,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val authErrorResolver: PolymarketAuthErrorResolver,
     private val eventErrorResolver: PolymarketEventErrorResolver,
     private val placeOrderErrorResolver: PredictionPlaceOrderErrorResolver,
+    private val problemDetailParser: ProblemDetailParser,
     private val l2HeaderBuilder: PolymarketL2HeaderBuilder,
     private val serverClock: DefaultPolymarketServerClock,
     private val dispatchers: CoroutineDispatcherProvider,
@@ -659,8 +661,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
         is ApiResponseError.NetworkException,
         is ApiResponseError.TimeoutException,
         -> PredictionOrderQuoteError.Network
-        is ApiResponseError.HttpException ->
+        is ApiResponseError.HttpException -> if (problemDetailParser.isWalletNotAuthorized(this)) {
+            PredictionOrderQuoteError.WalletNotAuthorized
+        } else {
             PredictionOrderQuoteError.Unknown(httpCode = code.numericCode, detail = errorBody)
+        }
         is ApiResponseError.UnknownException ->
             PredictionOrderQuoteError.Unknown(httpCode = null, detail = cause.message ?: message)
     }
