@@ -1,4 +1,4 @@
-package com.tangem.common.routing.deeplink
+package com.tangem.features.onramp.deeplink
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.TestInstance

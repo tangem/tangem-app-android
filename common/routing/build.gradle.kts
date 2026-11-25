@@ -37,7 +37,6 @@ dependencies {
     api(projects.domain.onramp.models)
     api(projects.domain.staking)
     api(projects.domain.tokens.models)
-    implementation(projects.features.onramp.api)
     // endregion
 
     // region Tests
