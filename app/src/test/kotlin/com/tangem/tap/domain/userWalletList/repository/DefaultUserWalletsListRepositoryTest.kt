@@ -15,6 +15,7 @@ import com.tangem.domain.appsflyer.usecase.ClearReferralInstallUseCase
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.MAX_HOT_WALLETS_COUNT
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.common.wallets.error.UnlockWalletError
@@ -420,7 +421,7 @@ internal class DefaultUserWalletsListRepositoryTest {
     }
 
     @Test
-    fun `GIVEN new hot wallet WHEN saved THEN mobile registration triggered`() = runTest {
+    fun `GIVEN new hot wallet WHEN saved THEN mobile registration triggered with its origin`() = runTest {
         // Arrange
         val walletId = UserWalletId("00aa")
         val hotWallet = mockk<UserWallet.Hot>(relaxed = true) {
@@ -432,11 +433,15 @@ internal class DefaultUserWalletsListRepositoryTest {
         coEvery { sensitiveInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
 
         // Act
-        val result = repository.saveWithoutLock(hotWallet, canOverride = true)
+        val result = repository.saveWithoutLock(
+            userWallet = hotWallet,
+            canOverride = true,
+            mobileWalletOrigin = MobileWalletOrigin.Imported,
+        )
 
         // Assert
         assertThat(result.isRight()).isTrue()
-        verify(exactly = 1) { walletRegistrationTrigger.onMobileWalletCreated(hotWallet) }
+        verify(exactly = 1) { walletRegistrationTrigger.onMobileWalletCreated(hotWallet, MobileWalletOrigin.Imported) }
     }
 
     @Test
@@ -452,7 +457,7 @@ internal class DefaultUserWalletsListRepositoryTest {
 
         // Assert
         assertThat(result.isRight()).isTrue()
-        verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any()) }
+        verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any(), any()) }
     }
 
     @Test
@@ -566,7 +571,7 @@ internal class DefaultUserWalletsListRepositoryTest {
             assertThat(repository.userWallets.value).isEqualTo(listedWallets)
             coVerify(exactly = 0) { publicInformationRepository.save(any(), any()) }
             coVerify(exactly = 0) { sensitiveInformationRepository.save(any(), any()) }
-            verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any()) }
+            verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any(), any()) }
         }
 
     @ParameterizedTest
