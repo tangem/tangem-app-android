@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.session.EarnAmount
@@ -25,6 +26,7 @@ internal class FakeEarnSessionFactoriesTest {
     private val params = EarnProduct.Params(
         userWalletId = UserWalletId("0123456789abcdef"),
         currency = mockk<CryptoCurrency>(),
+        productId = EarnProductId("lending"),
     )
     private val feeSelection = EarnFeeSelection(
         fee = Fee.Common(Amount(currencySymbol = "ETH", value = BigDecimal("0.00033"), decimals = 18)),

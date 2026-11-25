@@ -93,7 +93,7 @@ internal class DefaultEarnTxTracker @Inject constructor(
         }
 
         val product = registry.get().find(ref.productId)
-        val factory = sessionFactories.get()[ref.productId.value]
+        val factory = sessionFactories.get()[ref.productId.productKey]
         if (product == null || factory == null) {
             drop(ref, reason = "the product or its session is unknown")
             return false
@@ -119,7 +119,12 @@ internal class DefaultEarnTxTracker @Inject constructor(
             return false
         }
 
-        val status = factory.create(EarnProduct.Params(userWalletId = ref.userWalletId, currency = currency))
+        val sessionParams = EarnProduct.Params(
+            userWalletId = ref.userWalletId,
+            currency = currency,
+            productId = ref.productId,
+        )
+        val status = factory.create(sessionParams)
             .track(ref)
             .map { it.status }
             .firstOrNull { it != TxInfo.TransactionStatus.Unconfirmed }
