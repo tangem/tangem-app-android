@@ -56,7 +56,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     )
 
     private var categories: CollectibleGachaMachineCategories? = null
-    private var selectedCategoryId: MutableStateFlow<String?> = MutableStateFlow(null)
+    private val selectedCategoryId: MutableStateFlow<String?> = MutableStateFlow(null)
 
     private val categoriesJob = JobHolder()
 
@@ -207,17 +207,17 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
 
     @OptIn(FlowPreview::class)
     private fun observeMachinesQuery() {
-        val category = combine(
+        val categoryFlow = combine(
             uiState.map { it.search.isActive },
             selectedCategoryId,
             { isSearchActive, selectedCategory -> if (isSearchActive) ALL_PACKS_CATEGORY else selectedCategory },
         )
 
-        val query = uiState.map { it.search.query.trim() }.debounce(QUERY_DEBOUNCE_MILLIS)
+        val queryFlow = uiState.map { it.search.query.trim() }.debounce(QUERY_DEBOUNCE_MILLIS)
 
         combine(
-            category,
-            query,
+            categoryFlow,
+            queryFlow,
         ) { category, query -> category to query }
             .distinctUntilChanged()
             // The initial "" is not a query — the first load is driven by the categories.
