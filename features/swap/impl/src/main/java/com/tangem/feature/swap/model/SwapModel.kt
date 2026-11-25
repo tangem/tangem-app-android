@@ -1264,8 +1264,10 @@ internal class SwapModel @Inject constructor(
         isSilent: Boolean = false,
         updateFeeBlock: Boolean = true,
     ) {
-        quoteResultJob.cancel()
-        feeQuoteUpdateJob.cancel()
+        if (isSourceAmountBeforeReceiveTokenEnabled) {
+            quoteResultJob.cancel()
+            feeQuoteUpdateJob.cancel()
+        }
         resetCustomSlippageIfQuoteChanged(SlippageQuoteKey(fromSwapCurrencyStatus, toSwapCurrencyStatus, amount))
         dataState = dataState.copy(
             amount = amount,
@@ -2667,6 +2669,14 @@ internal class SwapModel @Inject constructor(
             )
         }
 
+        if (!isSourceAmountBeforeReceiveTokenEnabled) {
+            modelScope.launch {
+                val minimum = getMinimumTransactionAmountSyncUseCase(from.userWalletId, from.status).getOrNull()
+                renderAmount(from, minimum)
+            }
+            return
+        }
+
         amountValidationJob.cancel()
         renderAmount(from, null)
         modelScope.launch {
@@ -4004,7 +4014,7 @@ internal class SwapModel @Inject constructor(
                 return
             }
 
-            feeQuoteUpdateJob.cancel()
+            if (isSourceAmountBeforeReceiveTokenEnabled) feeQuoteUpdateJob.cancel()
             state.value = newState
             rememberSponsoredFeePick(newState)
 
