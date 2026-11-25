@@ -99,7 +99,7 @@ internal class UpdateNotificationsTransformer(
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                primaryButton = TangemMessageBanner.Button(
+                secondaryButton = TangemMessageBanner.Button(
                     text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
                     onClick = clickIntents::onAssociateClick,
                 ),
@@ -120,7 +120,7 @@ internal class UpdateNotificationsTransformer(
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                primaryButton = TangemMessageBanner.Button(
+                secondaryButton = TangemMessageBanner.Button(
                     text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
                     onClick = clickIntents::onAssociateClick,
                 ),
@@ -141,7 +141,7 @@ internal class UpdateNotificationsTransformer(
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                primaryButton = TangemMessageBanner.Button(
+                secondaryButton = TangemMessageBanner.Button(
                     text = resourceReference(CoreResR.string.warning_token_trustline_button_title),
                     onClick = clickIntents::onOpenTrustlineClick,
                 ),
@@ -199,7 +199,7 @@ internal class UpdateNotificationsTransformer(
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                primaryButton = TangemMessageBanner.Button(
+                secondaryButton = TangemMessageBanner.Button(
                     text = resourceReference(CoreResR.string.warning_clore_migration_button),
                     onClick = clickIntents::onCloreMigrationClick,
                 ),
@@ -214,7 +214,7 @@ internal class UpdateNotificationsTransformer(
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                primaryButton = TangemMessageBanner.Button(
+                secondaryButton = TangemMessageBanner.Button(
                     text = resourceReference(CoreResR.string.common_learn_more),
                     onClick = clickIntents::onDynamicAddressesFundsFoundLearnMoreClick,
                 ),
@@ -379,7 +379,7 @@ internal class UpdateNotificationsTransformer(
                 tintReference = { TangemTheme.colors3.icon.status.warning },
             ),
             iconSize = 20.dp,
-            primaryButton = buyButton,
+            secondaryButton = buyButton,
         )
     }
 
