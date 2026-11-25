@@ -88,8 +88,9 @@ class MoneyAccountScreenTest : BaseTestCase() {
     fun pullToRefreshReloadsBalanceAndHistoryTest() {
         val usdcBalanceScenario = "money_account_usdc_balance"
         val usdcHistoryScenario = "money_account_usdc_history"
+        val fractionalCentsState = "FractionalCents"
         val afterDepositState = "AfterDeposit"
-        val initialBalance = "$25.00"
+        val initialBalance = "$25.99"
         val balanceAfterDeposit = "$35.00"
         val receivedTitle = getResourceString(CoreResR.string.common_received)
 
@@ -99,6 +100,9 @@ class MoneyAccountScreenTest : BaseTestCase() {
             }
             step("Set WireMock scenario '$moneyAccountScenario' to '$moneyAccountActiveState'") {
                 setWireMockScenarioState(moneyAccountScenario, moneyAccountActiveState)
+            }
+            step("Set WireMock scenario '$usdcBalanceScenario' to '$fractionalCentsState'") {
+                setWireMockScenarioState(usdcBalanceScenario, fractionalCentsState)
             }
             step("Open 'Money account' screen") { openMoneyAccount() }
             step("Assert balance '$initialBalance' is displayed") {
