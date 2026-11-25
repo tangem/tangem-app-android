@@ -218,7 +218,7 @@ internal class EarnTypeModelTest {
 
         return EarnTypeModel(
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
-            paramsContainer = MutableParamsContainer(value = EarnTypeComponent.Params(type)),
+            paramsContainer = MutableParamsContainer(value = EarnTypeComponent.Params(type = type, source = null)),
             fetchEarnNetworksUseCase = fetchEarnNetworksUseCase,
             getEarnNetworksUseCase = getEarnNetworksUseCase,
             getEarnTokensBatchFlowUseCase = getEarnTokensBatchFlowUseCase,

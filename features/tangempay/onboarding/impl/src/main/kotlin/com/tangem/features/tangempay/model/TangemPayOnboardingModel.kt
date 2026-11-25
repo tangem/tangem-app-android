@@ -22,6 +22,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
@@ -83,7 +84,19 @@ internal class TangemPayOnboardingModel @Inject constructor(
         is TangemPayOnboardingComponent.Params.Deeplink,
         is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
         -> TangemPayAnalyticsEvents.EntryChannel.DEEPLINK
-        is TangemPayOnboardingComponent.Params.FromAllServices,
+        is TangemPayOnboardingComponent.Params.FromAllServices -> TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES
+        is TangemPayOnboardingComponent.Params.ContinueOnboarding,
+        is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
+        -> null
+    }
+
+    private val entryPoint = when (params) {
+        is TangemPayOnboardingComponent.Params.FromBannerOnMain -> TangemPayEntryPoint.BANNER
+        is TangemPayOnboardingComponent.Params.FromBannerInSettings -> TangemPayEntryPoint.DETAILS
+        is TangemPayOnboardingComponent.Params.FromAllServices -> TangemPayEntryPoint.ALL_SERVICES
+        is TangemPayOnboardingComponent.Params.Deeplink,
+        is TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
+        -> TangemPayEntryPoint.DEEPLINK
         is TangemPayOnboardingComponent.Params.ContinueOnboarding,
         is TangemPayOnboardingComponent.Params.HotWalletOnboarding,
         -> null
@@ -103,7 +116,9 @@ internal class TangemPayOnboardingModel @Inject constructor(
     )
 
     init {
-        analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel))
+        analytics.send(
+            TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = entryChannel, entryPoint = entryPoint),
+        )
         init()
     }
 
