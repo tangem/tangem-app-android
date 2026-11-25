@@ -18,8 +18,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonSize
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
@@ -36,12 +35,12 @@ internal fun AiInsightContent(aiInsightUM: AiInsightUM, modifier: Modifier = Mod
     ) { currentState ->
         when (currentState) {
             is AiInsightUM.AskAiInsight -> {
-                SecondaryTangemButton(
-                    modifier = modifier
-                        .fillMaxWidth(),
-                    onClick = currentState.askAiInsightClick,
-                    size = TangemButtonSize.X9,
+                TangemButton(
+                    modifier = modifier.fillMaxWidth(),
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X9,
                     text = resourceReference(R.string.market_chart_ask_for_ai_summary_button),
+                    onClick = currentState.askAiInsightClick,
                 )
             }
             is AiInsightUM.Displayed -> {
