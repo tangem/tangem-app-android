@@ -9,6 +9,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.PredictionClaimFailure
@@ -21,6 +22,12 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionClaimReceipt
 import com.tangem.domain.polymarket.model.PredictionClaimState
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkDeclines
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.positionresult.PolymarketPositionResultComponent
 import com.tangem.features.polymarket.impl.positionresult.ui.state.PolymarketPositionResultUM
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
@@ -48,6 +55,14 @@ internal class PolymarketPositionResultModelTest {
     private val positionsUpdateEmitter: PredictionPositionsUpdateEmitter = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
+    private val userWallet: UserWallet = mockk()
+    private val getUserWalletUseCase: GetUserWalletUseCase = mockk {
+        every { this@mockk(WALLET) } returns userWallet.right()
+    }
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk {
+        coEvery { forgetLink(any()) } returns Unit.right()
+    }
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     private val addresses: PolymarketAddresses = mockk {
         every { ownerAddress } returns OWNER
         every { depositWalletAddress } returns DEPOSIT_WALLET
@@ -246,6 +261,67 @@ internal class PolymarketPositionResultModelTest {
     }
 
     @Test
+    fun `GIVEN the wallet is not authorized WHEN the user links it THEN the claim is retried and the screen pops`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+            coEvery { claimInteractor.claim(any()) } returnsMany listOf(
+                PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left(),
+                receipt(PredictionClaimState.CONFIRMED).right(),
+            )
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { claimInteractor.claim(any()) }
+            coVerify(exactly = 1) { walletDeviceLinkRepository.forgetLink(userWallet) }
+            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(WALLET) }
+            verify(exactly = 1) { router.pop() }
+            verify(exactly = 0) { messageSender.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN the wallet is not authorized WHEN the user declines linking THEN a generic alert is shown`() = runTest {
+        // Arrange
+        val model = createModel()
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
+        coEvery { claimInteractor.claim(any()) } returns
+            PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left()
+
+        // Act
+        model.onActionClick()
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { claimInteractor.claim(any()) }
+        verify(exactly = 1) {
+            messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_generic)))
+        }
+        verify(exactly = 0) { router.pop() }
+    }
+
+    @Test
+    fun `GIVEN another claim failure WHEN the claim returns THEN it is not retried and the link sheet is not shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { claimInteractor.claim(any()) } returns
+                PredictionClaimFailure.Rejected(PolymarketRedeemError.RelayerUnavailable).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { claimInteractor.claim(any()) }
+            coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+        }
+
+    @Test
     fun `GIVEN a dismiss action WHEN tapped THEN the screen pops without claiming`() = runTest {
         // Arrange
         val model = createModel(isRedeemable = false)
@@ -282,6 +358,12 @@ internal class PolymarketPositionResultModelTest {
             positionsUpdateEmitter = positionsUpdateEmitter,
             messageSender = messageSender,
             router = router,
+            walletLinkRetry = PolymarketWalletLinkRetry(
+                getUserWalletUseCase = getUserWalletUseCase,
+                walletDeviceLinkRepository = walletDeviceLinkRepository,
+                ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
+                declines = PolymarketWalletLinkDeclines(),
+            ),
         ).also { model = it }
     }
 
