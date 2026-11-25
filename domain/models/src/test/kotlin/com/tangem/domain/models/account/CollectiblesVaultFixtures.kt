@@ -38,7 +38,7 @@ private val VAULT_TOKEN = CryptoCurrency.Token(
         suffix = CryptoCurrency.ID.Suffix.RawID(rawId = "usd-coin"),
     ),
     network = VAULT_NETWORK,
-    name = "USD Coin",
+    name = "USDC",
     symbol = "USDC",
     decimals = 6,
     iconUrl = null,

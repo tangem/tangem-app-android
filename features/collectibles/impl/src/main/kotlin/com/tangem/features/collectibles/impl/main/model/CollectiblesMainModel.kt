@@ -24,6 +24,7 @@ import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.usecase.CreateOrReactivateCollectiblesAccountUseCase
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
+import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.features.collectibles.impl.CollectiblesRoute
@@ -82,6 +83,7 @@ internal class CollectiblesMainModel @Inject constructor(
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory,
     private val storiesPreloader: CollectiblesStoriesPreloader,
+    private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -329,14 +331,17 @@ internal class CollectiblesMainModel @Inject constructor(
     fun onFromAnotherWalletClick() {
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
-        bottomSheetNavigation.activate(
-            CollectiblesMainBottomSheetConfig.Receive(
-                config = CollectiblesReceiveConfigFactory.create(
-                    vault = vault,
-                    userWalletId = params.userWalletId,
+        modelScope.launch {
+            bottomSheetNavigation.activate(
+                CollectiblesMainBottomSheetConfig.Receive(
+                    config = CollectiblesReceiveConfigFactory.create(
+                        vault = vault,
+                        userWalletId = params.userWalletId,
+                        viewedWarnings = getViewedTokenReceiveWarningUseCase(),
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 
     private fun onWithdrawalClick() {
