@@ -34,17 +34,20 @@ class PredictionWithdrawalTracker(
     }
 
     private suspend fun run(userWalletId: UserWalletId) {
-        var tracked = awaitTransactionId(userWalletId)
-        while (tracked != null) {
-            tracked = poll(userWalletId = userWalletId, tracked = tracked)
-        }
+        do {
+            val shouldReread = when (val step = awaitTransactionId(userWalletId)) {
+                null -> false
+                Step.Reread -> true
+                is Step.Poll -> poll(userWalletId = userWalletId, tracked = step)
+            }
+        } while (shouldReread)
     }
 
-    private suspend fun awaitTransactionId(userWalletId: UserWalletId): TrackedWithdrawal? {
+    private suspend fun awaitTransactionId(userWalletId: UserWalletId): Step? {
         repeat(config.maxAttempts) { attempt ->
             if (attempt > 0) delay(config.interval)
             val record = readRecord(userWalletId) ?: return null
-            record.transactionId?.let { return TrackedWithdrawal(batch = record.batch, transactionId = it) }
+            record.transactionId?.let { return Step.Poll(batch = record.batch, transactionId = it) }
             val resent = submitInteractor.resend(userWalletId = userWalletId, walletId = userWalletId.stringValue)
             if (resent.leftOrNull() != PredictionWithdrawalFailure.WalletBusy) {
                 return resent.fold(
@@ -53,8 +56,11 @@ class PredictionWithdrawalTracker(
                         null
                     },
                     ifRight = { receipt ->
-                        TrackedWithdrawal(batch = record.batch, transactionId = receipt.transactionId)
-                            .takeUnless { release(userWalletId, record.batch, receipt) }
+                        if (release(userWalletId, record.batch, receipt)) {
+                            Step.Reread
+                        } else {
+                            Step.Poll(batch = record.batch, transactionId = receipt.transactionId)
+                        }
                     },
                 )
             }
@@ -70,23 +76,22 @@ class PredictionWithdrawalTracker(
             null
         }
 
-    private suspend fun poll(userWalletId: UserWalletId, tracked: TrackedWithdrawal): TrackedWithdrawal? {
+    private suspend fun poll(userWalletId: UserWalletId, tracked: Step.Poll): Boolean {
         val transactionId = tracked.transactionId
         repeat(config.maxAttempts) {
             delay(config.interval)
-            val stored = readRecord(userWalletId) ?: return null
+            val stored = readRecord(userWalletId) ?: return false
             if (stored.batch != tracked.batch) {
                 TangemLogger.i("Withdrawal $transactionId was replaced by a new batch, tracking the new one")
-                return awaitTransactionId(userWalletId)
+                return true
             }
-            val isDone = getState(walletId = userWalletId.stringValue, transactionId = transactionId).fold(
-                ifLeft = { error -> error.stopsTracking(transactionId) },
-                ifRight = { receipt -> release(userWalletId, tracked.batch, receipt) },
+            getState(walletId = userWalletId.stringValue, transactionId = transactionId).fold(
+                ifLeft = { error -> if (error.stopsTracking(transactionId)) return false },
+                ifRight = { receipt -> if (release(userWalletId, tracked.batch, receipt)) return true },
             )
-            if (isDone) return null
         }
         TangemLogger.e("Withdrawal $transactionId is still in progress after ${config.maxAttempts} polls")
-        return null
+        return false
     }
 
     /** @return true when [receipt] is terminal and the record has been released, so polling must stop */
@@ -123,5 +128,10 @@ class PredictionWithdrawalTracker(
         return shouldStop
     }
 
-    private data class TrackedWithdrawal(val batch: PredictionWithdrawalBatch, val transactionId: String)
+    private sealed interface Step {
+
+        data class Poll(val batch: PredictionWithdrawalBatch, val transactionId: String) : Step
+
+        data object Reread : Step
+    }
 }
