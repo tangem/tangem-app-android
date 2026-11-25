@@ -342,18 +342,18 @@ time.
 
 `GET /api/v1/geoblock` decides by the request's IP. `GetCollectiblesRegionStatusUseCase(userWalletId, skipCache)`
 returns a `CollectiblesRegionStatus` (`domain/collectibles/models`): `ALLOWED`, `RESTRICTED`, or `UNKNOWN` when the
-check failed. The last verdict is one for every wallet, kept in memory by `CollectiblesRegionStore` and served by
+check got no answer. Packs treat `UNKNOWN` as allowed (product decision, [REDACTED_TASK_KEY]). The last verdict is one for every wallet, kept in memory by `CollectiblesRegionStore` and served by
 `DefaultCollectiblesRepository.isRegionBlocked` under a mutex; a failed request keeps the known verdict.
 
 - **Onboarding's "Create account".** `CollectiblesOnboardingModel` asks with `skipCache = true` on every tap, under
   the button's own loader, and creates the account only in an allowed region. An existing account is entered from
   anywhere.
 - **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `RESTRICTED`;
-  `UNKNOWN` leaves the banner as it was.
+  `UNKNOWN` hides it.
 - **Add funds, "Open for …" (machine details) and Sell back (reward card)** ask with the cache.
 
-Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `RESTRICTED` calls `onRestricted`, `UNKNOWN`
-sends a "Something went wrong" snackbar, and only `ALLOWED` lets the action run. `onRestricted` opens a
+Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `RESTRICTED` calls `onRestricted`; `ALLOWED`
+and `UNKNOWN` let the action run. `onRestricted` opens a
 `RegionRestricted` config in the screen's own sheet slot (onboarding, main, machine details, confirm order), which
 draws `CollectiblesRegionRestrictionsSheet`. The sheet is not a `ModalMessage`: those are drawn by the root
 `EventMessageEffect` outside the modal host, as an opaque dialog window without glass. Withdrawal, opening an already
