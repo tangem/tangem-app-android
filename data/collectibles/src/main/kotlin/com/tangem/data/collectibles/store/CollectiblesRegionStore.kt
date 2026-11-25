@@ -1,14 +1,15 @@
 package com.tangem.data.collectibles.store
 
 import com.tangem.core.local.datastore.RuntimeSharedStore
+import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 
 internal class CollectiblesRegionStore(
-    private val store: RuntimeSharedStore<Boolean>,
+    private val store: RuntimeSharedStore<CollectiblesRegionStatus>,
 ) {
 
-    suspend fun isBlockedOrNull(): Boolean? = store.getSyncOrNull()
+    suspend fun getOrNull(): CollectiblesRegionStatus? = store.getSyncOrNull()
 
-    suspend fun store(isBlocked: Boolean) {
-        store.store(isBlocked)
+    suspend fun store(status: CollectiblesRegionStatus) {
+        store.store(status)
     }
 }
