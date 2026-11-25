@@ -1,8 +1,8 @@
 package com.tangem.features.survey.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.survey.impl.entry.SurveyInnerComponentFactory
-import com.tangem.features.survey.impl.entry.SurveyInnerRoute
+import com.tangem.features.survey.impl.entry.DefaultSurveyComponentFactory
+import com.tangem.features.survey.SurveyFeatureEntry
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -16,6 +16,6 @@ internal interface SurveyEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(SurveyInnerRoute::class)
-    fun bindInnerRouteFactory(factory: SurveyInnerComponentFactory): FeatureComponentFactory<*>
+    @ClassKey(SurveyFeatureEntry::class)
+    fun bindEntryFactory(factory: DefaultSurveyComponentFactory): FeatureComponentFactory<*>
 }

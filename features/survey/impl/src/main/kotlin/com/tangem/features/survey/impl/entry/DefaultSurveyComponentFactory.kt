@@ -5,21 +5,21 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.survey.NativeSurveyComponent
 import com.tangem.features.survey.SurveyComponent
+import com.tangem.features.survey.SurveyFeatureEntry
 import javax.inject.Inject
 
-// TODO: Remove once survey hosts its inner screens in its own childStack instead of the root stack
-internal class SurveyInnerComponentFactory @Inject constructor(
+internal class DefaultSurveyComponentFactory @Inject constructor(
     private val nativeSurveyComponentFactory: NativeSurveyComponent.Factory,
     private val surveyComponentFactory: SurveyComponent.Factory,
-) : FeatureComponentFactory<SurveyInnerRoute> {
+) : FeatureComponentFactory<SurveyFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: SurveyInnerRoute): ComposableContentComponent =
+    override fun create(context: AppComponentContext, entry: SurveyFeatureEntry): ComposableContentComponent =
         when (entry) {
-            is SurveyInnerRoute.Survey -> surveyComponentFactory.create(
+            is SurveyFeatureEntry.Survey -> surveyComponentFactory.create(
                 context = context,
                 params = SurveyComponent.Params(token = entry.token, displayId = entry.displayId),
             )
-            is SurveyInnerRoute.NativeSurvey -> nativeSurveyComponentFactory.create(
+            is SurveyFeatureEntry.NativeSurvey -> nativeSurveyComponentFactory.create(
                 context = context,
                 params = NativeSurveyComponent.Params(
                     surveyId = entry.surveyId,

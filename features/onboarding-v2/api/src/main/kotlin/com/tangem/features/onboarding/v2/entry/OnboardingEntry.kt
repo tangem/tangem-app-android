@@ -5,7 +5,7 @@ import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWalletId
 
 /**
- * OnboardingEntry V2
+ * Onboarding V2
  * @property scanResponse scan response, determines onboarding route by the product type
  * @property mode (MultiWallet param, doesn't affect other types) onboarding mode
  */
@@ -14,7 +14,7 @@ data class OnboardingEntry(
     val mode: Mode = Mode.Onboarding,
 ) : FeatureEntry {
     sealed class Mode {
-        data object OnboardingEntry : Mode() // general Mode
+        data object Onboarding : Mode() // general Mode
         data object AddBackupWallet1 : Mode() // continue backup process for existing wallet 1
         data object WelcomeOnlyTwin : Mode() // show welcome screen and then navigate to wallet for twins
         data object RecreateWalletTwin : Mode() // reset twins
