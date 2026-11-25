@@ -1,5 +1,7 @@
 package com.tangem.features.polymarket.impl.crypto.model
 
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -23,6 +25,8 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoChart
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoEventUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +98,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     val uiState: StateFlow<PolymarketCryptoEventUM>
         field = MutableStateFlow<PolymarketCryptoEventUM>(PolymarketCryptoEventUM.Loading)
 
+    val quickOrderNavigation = SlotNavigation<PolymarketQuickOrderConfig>()
+
     init {
         modelScope.launch { controller.state.collect(::show) }
         controller.load()
@@ -116,6 +122,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     fun onRetryClick() = controller.load()
 
     fun onGoToLiveClick() = controller.goToLive()
+
+    fun hasLiveMarket(): Boolean = contentNow()?.let { it.windows.liveTargetAt(it.nowMillis) } != null
 
     fun onResolutionSourceClick(url: String) = urlOpener.openUrl(url)
 
@@ -142,8 +150,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     }
 
     /**
-     * The order is opened for the window on screen at this moment, not the one the menu was drawn from, and only
-     * for what that window still offers.
+     * The order sheet is opened for the window on screen at this moment, not the one the menu was drawn from, and
+     * only for what that window still offers.
      */
     fun onQuickBetClick(assetId: String, action: PolymarketCryptoQuickBetUM.Action) {
         if (assetId != quickBetAssetId) return
@@ -152,32 +160,33 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         val shown = content.windows.shown
         val market = shown.markets.firstOrNull() ?: return
         val options = content.quickBetOptions(assetId)
-        when (action) {
+        val windowEndMillis = content.windows.window.end.toEpochMilli()
+        val order = when (action) {
             is PolymarketCryptoQuickBetUM.Action.Buy -> {
                 if (PolymarketCryptoQuickBetOption.CustomAmount !in options) return
-                router.push(
-                    PolymarketRoute.PlacePrediction(
-                        userWalletId = params.userWalletId,
-                        eventId = shown.id,
-                        marketId = market.id,
-                        assetId = assetId,
-                        amount = action.amount,
-                    ),
+                PlacePredictionComponent.Params.Buy(
+                    userWalletId = params.userWalletId,
+                    eventId = shown.id,
+                    marketId = market.id,
+                    assetId = assetId,
+                    amount = action.amount,
+                    closesAtMillis = windowEndMillis,
                 )
             }
             PolymarketCryptoQuickBetUM.Action.CashOut -> {
                 val position = content.positions[assetId] ?: return
                 if (options.none { it is PolymarketCryptoQuickBetOption.CashOut }) return
-                router.push(
-                    PolymarketRoute.ClosePosition(
-                        userWalletId = params.userWalletId,
-                        positionId = position.id,
-                        marketId = market.id,
-                        closesAtMillis = content.windows.window.end.toEpochMilli(),
-                    ),
+                PlacePredictionComponent.Params.Sell(
+                    userWalletId = params.userWalletId,
+                    positionId = position.id,
+                    marketId = market.id,
+                    closesAtMillis = windowEndMillis,
                 )
             }
         }
+        quickOrderNavigation.activate(
+            PolymarketQuickOrderConfig(order = order, eventTitle = shown.title, windowEndMillis = windowEndMillis),
+        )
     }
 
     /** The state ticks once a second, so a tap is judged by the clock as it stands now. */
