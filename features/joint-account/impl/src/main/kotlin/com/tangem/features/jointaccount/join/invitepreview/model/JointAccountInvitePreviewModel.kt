@@ -6,6 +6,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.slot.navigate
+import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -13,6 +14,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.clipboard.ClipboardManager
+import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -25,6 +27,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -80,6 +83,8 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
     private val clipboardManager: ClipboardManager,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val getWalletIconUseCase: GetWalletIconUseCase,
+    private val walletIconUMConverter: WalletIconUMConverter,
 ) : Model() {
 
     private val params = paramsContainer.require<JointAccountJoinChildParams>()
@@ -156,6 +161,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
             UpdateInvitePreviewWalletsTransformer(
                 wallets = wallets,
                 selectedWallet = selected,
+                selectedWalletIcon = selected?.toDeviceIcon(),
                 onWalletRowClick = ::onWalletRowClick,
             )
         }
@@ -233,6 +239,7 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
                 preview = preview,
                 wallets = unlockedWallets.value,
                 selectedWallet = selectedWallet.value,
+                selectedWalletIcon = selectedWallet.value?.toDeviceIcon(),
                 onRequiredApprovalsClick = ::onRequiredApprovalsClick,
                 onCreatorInfoClick = ::onCreatorInfoClick,
                 onContinueClick = ::onContinueClick,
@@ -331,6 +338,8 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
         router.pop()
     }
     // endregion
+
+    private fun UserWallet.toDeviceIcon(): DeviceIconUM = walletIconUMConverter.convert(getWalletIconUseCase(this))
 
     private companion object {
         val UNREACHABLE_RETRY_DELAYS = listOf(1.seconds, 2.seconds, 3.seconds)
