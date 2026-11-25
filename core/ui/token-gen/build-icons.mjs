@@ -63,109 +63,388 @@ function* walkSvgs(dir) {
   }
 }
 
-/** Find an attribute value in a snippet of XML. */
-function attr(snippet, name) {
-  const m = snippet.match(new RegExp(`\\b${name}="([^"]*)"`));
-  return m ? m[1] : null;
-}
-
 function capitalize(s) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Parse an SVG file into a normalized icon descriptor. */
+/** Rounds away float noise from computed coordinates (e.g. 20.000000000000004 → 20). */
+function num(n) {
+  return String(+n.toFixed(6));
+}
+
+// ── SVG subset ───────────────────────────────────────────────────────────────────
+// An ImageVector has paths, groups with a clip path, solid/linear/radial brushes and per-path
+// alpha — nothing else. Every element and attribute outside the list below fails the build, so an
+// unsupported SVG is caught here instead of silently rendering differently from the design.
+//  • <g opacity> is pushed down into each child's fill/stroke alpha: exact while children don't overlap.
+//  • <mask> is only accepted with opaque white shapes, where it is equivalent to a clip path
+//    (Figma exports inside/outside strokes this way).
+//  • gradientTransform is limited to translate/rotate/uniform scale: a brush can't be skewed or stretched.
+
+const PRESENTATION_ATTRS = [
+  'fill', 'fill-opacity', 'fill-rule', 'clip-rule',
+  'stroke', 'stroke-opacity', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
+  'opacity', 'clip-path', 'mask',
+];
+const INHERITED_ATTRS = PRESENTATION_ATTRS.filter(a => !['opacity', 'clip-path', 'mask'].includes(a));
+
+const ELEMENT_ATTRS = {
+  svg: ['xmlns', 'xmlns:xlink', 'version', 'width', 'height', 'viewBox', ...PRESENTATION_ATTRS],
+  g: ['id', ...PRESENTATION_ATTRS],
+  path: ['id', 'd', ...PRESENTATION_ATTRS],
+  rect: ['id', 'x', 'y', 'width', 'height', 'rx', 'ry', 'transform', ...PRESENTATION_ATTRS],
+  circle: ['id', 'cx', 'cy', 'r', 'transform', ...PRESENTATION_ATTRS],
+  ellipse: ['id', 'cx', 'cy', 'rx', 'ry', 'transform', ...PRESENTATION_ATTRS],
+  defs: ['id'],
+  clipPath: ['id', 'clipPathUnits'],
+  mask: ['id', 'fill', 'fill-opacity', 'fill-rule'],
+  linearGradient: ['id', 'gradientUnits', 'gradientTransform', 'x1', 'y1', 'x2', 'y2'],
+  radialGradient: ['id', 'gradientUnits', 'gradientTransform', 'cx', 'cy', 'r'],
+  stop: ['offset', 'stop-color', 'stop-opacity'],
+  title: [],
+  desc: [],
+};
+
+const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse']);
+const NON_RENDERED = new Set(['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'stop', 'title', 'desc']);
+const METADATA = new Set(['title', 'desc']);
+
+function parseXml(src) {
+  const root = { name: '#document', attrs: {}, children: [] };
+  const stack = [root];
+  const tokenRe = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<(\/?)([A-Za-z][\w:.-]*)([^>]*?)(\/?)>/g;
+  for (const [, closing, name, rawAttrs, selfClosing] of src.matchAll(tokenRe)) {
+    if (!name) continue;
+    if (closing) {
+      const open = stack.pop();
+      if (stack.length === 0 || open.name !== name) throw new Error(`Unexpected </${name}>`);
+      continue;
+    }
+    const node = { name, attrs: parseAttrs(name, rawAttrs), children: [] };
+    stack.at(-1).children.push(node);
+    if (!selfClosing) stack.push(node);
+  }
+  if (stack.length !== 1) throw new Error(`<${stack.at(-1).name}> is not closed`);
+  return root;
+}
+
+function parseAttrs(element, raw) {
+  const supported = ELEMENT_ATTRS[element];
+  if (!supported) throw new Error(`<${element}> is not supported`);
+  const attrs = {};
+  for (const [, name, dq, sq] of raw.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    if (!supported.includes(name)) throw new Error(`<${element} ${name}="…"> is not supported`);
+    attrs[name] = dq ?? sq;
+  }
+  return attrs;
+}
+
+function indexById(node, index = new Map()) {
+  for (const child of node.children) {
+    const id = child.attrs.id;
+    if (id != null) {
+      if (index.has(id)) throw new Error(`Duplicate id "${id}"`);
+      index.set(id, child);
+    }
+    indexById(child, index);
+  }
+  return index;
+}
+
+/** Parse an SVG file into a normalized icon descriptor: a tree of paths and clipped groups. */
 function parseSvg(filePath) {
-  const src = fs.readFileSync(filePath, 'utf8');
+  const doc = parseXml(fs.readFileSync(filePath, 'utf8'));
+  const [svg, ...rest] = doc.children;
+  if (svg?.name !== 'svg' || rest.length > 0) throw new Error('Expected a single <svg> root element');
 
-  const svgOpen = src.match(/<svg\b[^>]*>/);
-  if (!svgOpen) throw new Error('No <svg> root element');
-  const svgEl = svgOpen[0];
-
-  // Viewport / default size
-  const viewBox = attr(svgEl, 'viewBox');
   let viewportW, viewportH;
-  if (viewBox) {
-    const parts = viewBox.split(/\s+/).map(Number);
+  if (svg.attrs.viewBox) {
+    const parts = svg.attrs.viewBox.trim().split(/[\s,]+/).map(Number);
+    if (parts[0] !== 0 || parts[1] !== 0) throw new Error('A viewBox with a non-zero origin is not supported');
     viewportW = parts[2];
     viewportH = parts[3];
   }
-  const defaultW = parseFloat(attr(svgEl, 'width')) || viewportW;
-  const defaultH = parseFloat(attr(svgEl, 'height')) || viewportH;
+  const defaultW = parseFloat(svg.attrs.width) || viewportW;
+  const defaultH = parseFloat(svg.attrs.height) || viewportH;
   viewportW = viewportW ?? defaultW;
   viewportH = viewportH ?? defaultH;
+  if (!viewportW || !viewportH) throw new Error('Missing viewBox/width/height');
 
-  if (!viewportW || !viewportH) {
-    throw new Error('Missing viewBox/width/height');
-  }
+  const defs = indexById(doc);
+  const rootCtx = { style: inheritStyle({}, svg.attrs), opacity: parseFloat(svg.attrs.opacity ?? '1') };
+  const items = clipItems(collectItems(svg.children, rootCtx, defs), svg.attrs, defs);
+  if (items.length === 0) throw new Error('No visible shapes found');
 
-  // Group transforms aren't supported (would need matrix decomposition).
-  if (/<g\b[^>]*\btransform=/.test(src)) {
-    throw new Error('<g transform="…"> is not supported by the current generator');
-  }
-
-  // <path .../> elements
-  const paths = [];
-  const pathRe = /<path\b([^>]*?)\/?>/g;
-  let m;
-  while ((m = pathRe.exec(src)) !== null) {
-    const a = m[1];
-    paths.push({
-      d: attr(a, 'd'),
-      fill: attr(a, 'fill'),
-      fillRule: attr(a, 'fill-rule'),
-      fillOpacity: attr(a, 'fill-opacity'),
-      stroke: attr(a, 'stroke'),
-      strokeOpacity: attr(a, 'stroke-opacity'),
-      strokeWidth: attr(a, 'stroke-width'),
-      strokeLinecap: attr(a, 'stroke-linecap'),
-      strokeLinejoin: attr(a, 'stroke-linejoin'),
-      opacity: attr(a, 'opacity'),
-    });
-  }
-
-  if (paths.length === 0) throw new Error('No <path> elements found');
-  for (const p of paths) {
-    if (!p.d) throw new Error('A <path> is missing the "d" attribute');
-  }
-
-  return { viewportW, viewportH, defaultW, defaultH, paths, gradients: parseLinearGradients(src) };
+  return { viewportW, viewportH, defaultW, defaultH, items };
 }
 
-function parseLinearGradients(src) {
-  const gradients = new Map();
-  const gradientRe = /<linearGradient\b([^>]*)>([\s\S]*?)<\/linearGradient>/g;
-  let m;
-  while ((m = gradientRe.exec(src)) !== null) {
-    const a = m[1];
-    const id = attr(a, 'id');
-    if (!id) throw new Error('A <linearGradient> is missing the "id" attribute');
-    if (attr(a, 'gradientUnits') !== 'userSpaceOnUse') {
-      throw new Error(`<linearGradient id="${id}"> must use gradientUnits="userSpaceOnUse"`);
-    }
-    if (attr(a, 'gradientTransform') != null) {
-      throw new Error(`<linearGradient id="${id}" gradientTransform="…"> is not supported`);
-    }
-    const stops = [];
-    const stopRe = /<stop\b([^>]*?)\/?>/g;
-    let s;
-    while ((s = stopRe.exec(m[2])) !== null) {
-      const offset = attr(s[1], 'offset') ?? '0';
-      stops.push({
-        offset: offset.endsWith('%') ? parseFloat(offset) / 100 : parseFloat(offset),
-        color: attr(s[1], 'stop-color') ?? 'black',
-        opacity: parseFloat(attr(s[1], 'stop-opacity') ?? '1'),
-      });
-    }
-    if (stops.length < 2) throw new Error(`<linearGradient id="${id}"> needs at least two <stop> elements`);
-    gradients.set(id, {
-      x1: parseFloat(attr(a, 'x1') ?? '0'),
-      y1: parseFloat(attr(a, 'y1') ?? '0'),
-      x2: parseFloat(attr(a, 'x2') ?? '0'),
-      y2: parseFloat(attr(a, 'y2') ?? '0'),
-      stops,
-    });
+function inheritStyle(parentStyle, attrs) {
+  const style = { ...parentStyle };
+  for (const name of INHERITED_ATTRS) {
+    if (attrs[name] != null) style[name] = attrs[name];
   }
-  return gradients;
+  return style;
+}
+
+function collectItems(nodes, ctx, defs) {
+  const items = [];
+  for (const node of nodes) {
+    if (NON_RENDERED.has(node.name)) continue;
+    if (node.name === 'svg') throw new Error('Nested <svg> is not supported');
+    const nodeCtx = {
+      style: inheritStyle(ctx.style, node.attrs),
+      opacity: ctx.opacity * parseFloat(node.attrs.opacity ?? '1'),
+    };
+    const drawn = node.name === 'g'
+      ? collectItems(node.children, nodeCtx, defs)
+      : [shapeItem(node, nodeCtx, defs)].filter(Boolean);
+    items.push(...clipItems(drawn, node.attrs, defs));
+  }
+  return items;
+}
+
+function clipItems(items, attrs, defs) {
+  let result = items;
+  for (const clip of [maskClip(attrs.mask, defs), clipPathClip(attrs['clip-path'], defs)]) {
+    if (clip != null && result.length > 0) result = [{ kind: 'group', clip, children: result }];
+  }
+  return result;
+}
+
+function shapeItem(node, { style, opacity }, defs) {
+  const fill = resolvePaint(style.fill ?? 'black', defs);
+  const stroke = resolvePaint(style.stroke ?? 'none', defs);
+  if (!fill && !stroke) return null;
+  return {
+    kind: 'path',
+    d: shapePathData(node),
+    fill,
+    fillAlpha: opacity * parseFloat(style['fill-opacity'] ?? '1'),
+    fillType: style['fill-rule'] === 'evenodd' ? 'EvenOdd' : 'NonZero',
+    stroke,
+    strokeAlpha: opacity * parseFloat(style['stroke-opacity'] ?? '1'),
+    strokeWidth: parseFloat(style['stroke-width'] ?? '1'),
+    strokeLinecap: style['stroke-linecap'],
+    strokeLinejoin: style['stroke-linejoin'],
+    strokeMiter: style['stroke-miterlimit'] != null ? parseFloat(style['stroke-miterlimit']) : null,
+  };
+}
+
+// ── Geometry ───────────────────────────────────────────────────────────────────────
+
+/** SVG transform list → affine matrix [a b c d e f]. */
+function parseTransform(value) {
+  let matrix = [1, 0, 0, 1, 0, 0];
+  if (value == null) return matrix;
+  const fnRe = /(matrix|translate|scale|rotate)\s*\(([^)]*)\)/g;
+  if (value.replace(fnRe, '').replace(/[\s,]/g, '') !== '') {
+    throw new Error(`transform="${value}": only matrix/translate/scale/rotate are supported`);
+  }
+  for (const [, fn, rawArgs] of value.matchAll(fnRe)) {
+    const n = rawArgs.split(/[\s,]+/).filter(Boolean).map(Number);
+    let next;
+    if (fn === 'matrix') {
+      next = n;
+    } else if (fn === 'translate') {
+      next = [1, 0, 0, 1, n[0], n[1] ?? 0];
+    } else if (fn === 'scale') {
+      next = [n[0], 0, 0, n[1] ?? n[0], 0, 0];
+    } else {
+      const rad = (n[0] * Math.PI) / 180;
+      const [cos, sin] = [Math.cos(rad), Math.sin(rad)];
+      const [cx, cy] = [n[1] ?? 0, n[2] ?? 0];
+      next = [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy];
+    }
+    matrix = multiply(matrix, next);
+  }
+  return matrix;
+}
+
+function multiply([a1, b1, c1, d1, e1, f1], [a2, b2, c2, d2, e2, f2]) {
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1,
+  ];
+}
+
+function applyTransform([a, b, c, d, e, f], x, y) {
+  return [a * x + c * y + e, b * x + d * y + f];
+}
+
+function numberAttr(node, name, fallback) {
+  const value = node.attrs[name];
+  if (value == null) return fallback;
+  if (value.endsWith('%')) throw new Error(`<${node.name} ${name}="${value}">: percentages are not supported`);
+  return parseFloat(value);
+}
+
+function shapePathData(node) {
+  if (node.name === 'path') {
+    if (!node.attrs.d) throw new Error('A <path> is missing the "d" attribute');
+    return node.attrs.d;
+  }
+  const [a, b, c, d, dx, dy] = parseTransform(node.attrs.transform);
+  if (a !== 1 || b !== 0 || c !== 0 || d !== 1) {
+    throw new Error(`<${node.name} transform="${node.attrs.transform}">: only translate() is supported`);
+  }
+  const n = (name, fallback) => numberAttr(node, name, fallback);
+  switch (node.name) {
+    case 'rect':
+      return rectToPathData(n('x', 0) + dx, n('y', 0) + dy, n('width'), n('height'), n('rx'), n('ry'));
+    case 'circle':
+      return ellipseToPathData(n('cx', 0) + dx, n('cy', 0) + dy, n('r'), n('r'));
+    case 'ellipse':
+      return ellipseToPathData(n('cx', 0) + dx, n('cy', 0) + dy, n('rx'), n('ry'));
+    default:
+      throw new Error(`<${node.name}> is not a shape`);
+  }
+}
+
+/** <rect> → equivalent path data, rounded corners drawn with arcs. */
+function rectToPathData(x, y, w, h, rxAttr, ryAttr) {
+  if (!(w > 0) || !(h > 0)) throw new Error('A <rect> needs a positive width and height');
+  const rx = Math.min(rxAttr ?? ryAttr ?? 0, w / 2);
+  const ry = Math.min(ryAttr ?? rxAttr ?? 0, h / 2);
+  if (rx <= 0 || ry <= 0) return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+  return [
+    `M${x + rx} ${y}`,
+    `H${x + w - rx}`,
+    `A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}`,
+    `V${y + h - ry}`,
+    `A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}`,
+    `H${x + rx}`,
+    `A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}`,
+    `V${y + ry}`,
+    `A${rx} ${ry} 0 0 1 ${x + rx} ${y}`,
+    'Z',
+  ].join('');
+}
+
+function ellipseToPathData(cx, cy, rx, ry) {
+  if (!(rx > 0) || !(ry > 0)) throw new Error('A <circle>/<ellipse> needs a positive radius');
+  const [left, right] = [num(cx - rx), num(cx + rx)];
+  return `M${right} ${num(cy)}A${num(rx)} ${num(ry)} 0 1 1 ${left} ${num(cy)}` +
+    `A${num(rx)} ${num(ry)} 0 1 1 ${right} ${num(cy)}Z`;
+}
+
+// ── Clip regions ────────────────────────────────────────────────────────────────────
+
+function referencedNode(value, defs, expectedName) {
+  const id = value.match(/^url\(#([^)]+)\)$/)?.[1];
+  const node = id != null ? defs.get(id) : null;
+  if (node?.name !== expectedName) throw new Error(`"${value}" does not reference a <${expectedName}>`);
+  return node;
+}
+
+function clipPathClip(value, defs) {
+  if (value == null || value === 'none') return null;
+  const node = referencedNode(value, defs, 'clipPath');
+  if ((node.attrs.clipPathUnits ?? 'userSpaceOnUse') !== 'userSpaceOnUse') {
+    throw new Error(`<clipPath id="${node.attrs.id}"> must use clipPathUnits="userSpaceOnUse"`);
+  }
+  return regionPathData(node, child => {
+    // A group clip is always filled NonZero in an ImageVector.
+    if (child.attrs['clip-rule'] === 'evenodd') {
+      throw new Error(`<clipPath id="${node.attrs.id}">: clip-rule="evenodd" is not supported`);
+    }
+  });
+}
+
+function maskClip(value, defs) {
+  if (value == null || value === 'none') return null;
+  const node = referencedNode(value, defs, 'mask');
+  const maskStyle = inheritStyle({}, node.attrs);
+  return regionPathData(node, child => {
+    const style = inheritStyle(maskStyle, child.attrs);
+    const opaqueWhite = ['white', '#fff', '#ffffff'].includes((style.fill ?? 'black').toLowerCase()) &&
+      parseFloat(style['fill-opacity'] ?? '1') === 1 &&
+      parseFloat(child.attrs.opacity ?? '1') === 1 &&
+      (style.stroke ?? 'none') === 'none' &&
+      style['fill-rule'] !== 'evenodd';
+    if (!opaqueWhite) {
+      throw new Error(`<mask id="${node.attrs.id}"> is only supported with opaque white shapes (drawn as a clip)`);
+    }
+  });
+}
+
+function regionPathData(node, validate) {
+  const shapes = node.children.filter(child => !METADATA.has(child.name));
+  if (shapes.length === 0) throw new Error(`<${node.name} id="${node.attrs.id}"> is empty`);
+  return shapes.map(child => {
+    if (!SHAPES.has(child.name)) {
+      throw new Error(`<${child.name}> inside <${node.name} id="${node.attrs.id}"> is not supported`);
+    }
+    if (child.attrs['clip-path'] != null || child.attrs.mask != null) {
+      throw new Error(`Nested clip-path/mask inside <${node.name} id="${node.attrs.id}"> is not supported`);
+    }
+    validate(child);
+    return shapePathData(child);
+  }).join('');
+}
+
+// ── Paints ─────────────────────────────────────────────────────────────────────────────
+
+function resolvePaint(value, defs) {
+  if (value === 'none') return null;
+  if (!value.startsWith('url(')) return { type: 'solid', color: value };
+  const id = value.match(/^url\(#([^)]+)\)$/)?.[1];
+  const node = id != null ? defs.get(id) : null;
+  if (node?.name === 'linearGradient') return parseLinearGradient(node);
+  if (node?.name === 'radialGradient') return parseRadialGradient(node);
+  throw new Error(`Paint "${value}" does not reference a gradient`);
+}
+
+function parseGradientBase(node) {
+  const id = node.attrs.id;
+  if (node.attrs.gradientUnits !== 'userSpaceOnUse') {
+    throw new Error(`<${node.name} id="${id}"> must use gradientUnits="userSpaceOnUse"`);
+  }
+  const stops = node.children.filter(child => child.name === 'stop').map(stop => {
+    const offset = stop.attrs.offset ?? '0';
+    return {
+      offset: offset.endsWith('%') ? parseFloat(offset) / 100 : parseFloat(offset),
+      color: stop.attrs['stop-color'] ?? 'black',
+      opacity: parseFloat(stop.attrs['stop-opacity'] ?? '1'),
+    };
+  });
+  if (stops.length < 2) throw new Error(`<${node.name} id="${id}"> needs at least two <stop> elements`);
+
+  const transform = parseTransform(node.attrs.gradientTransform);
+  const [a, b, c, d] = transform;
+  if (Math.abs(a - d) > 1e-9 || Math.abs(b + c) > 1e-9) {
+    throw new Error(
+      `<${node.name} id="${id}" gradientTransform="${node.attrs.gradientTransform}">: ` +
+      'only translate/rotate/uniform scale are supported',
+    );
+  }
+  return { stops, transform };
+}
+
+function parseLinearGradient(node) {
+  const { stops, transform } = parseGradientBase(node);
+  const n = name => numberAttr(node, name, 0);
+  return {
+    type: 'linear',
+    stops,
+    start: applyTransform(transform, n('x1'), n('y1')),
+    end: applyTransform(transform, n('x2'), n('y2')),
+  };
+}
+
+function parseRadialGradient(node) {
+  const { stops, transform } = parseGradientBase(node);
+  const radius = numberAttr(node, 'r', 0) * Math.hypot(transform[0], transform[1]);
+  if (!(radius > 0)) throw new Error(`<radialGradient id="${node.attrs.id}"> needs a positive radius`);
+  return {
+    type: 'radial',
+    stops,
+    center: applyTransform(transform, numberAttr(node, 'cx', 0), numberAttr(node, 'cy', 0)),
+    radius,
+  };
 }
 
 /**
@@ -186,9 +465,10 @@ function deriveNames(svgFile) {
   return { propName: base, fileName };
 }
 
-/** Convert an SVG color string into a Compose Color expression, or null to skip. */
+// ── Rendering ─────────────────────────────────────────────────────────────────────────
+
+/** Convert an SVG color string into a Compose Color expression. */
 function svgColorToKotlin(value, tintPlaceholders) {
-  if (!value || value === 'none') return null;
   if (tintPlaceholders.has(value.toLowerCase())) return 'Color.Black';
 
   const hex6 = value.match(/^#([0-9a-fA-F]{6})$/);
@@ -228,56 +508,39 @@ function gradientStopColorToKotlin(stop) {
   return `Color(0x${alpha}${hex6[1].toUpperCase()})`;
 }
 
-function gradientRef(value) {
-  const m = value?.match(/^url\(#([^)]+)\)$/);
-  return m ? m[1] : null;
+function renderPaint(paint, pad, config) {
+  if (paint.type === 'solid') return `SolidColor(${svgColorToKotlin(paint.color, config.tintPlaceholders)})`;
+  const stops = paint.stops.map(s => `${pad}    ${num(s.offset)}f to ${gradientStopColorToKotlin(s)},`);
+  const geometry = paint.type === 'linear'
+    ? [
+      `${pad}    start = Offset(${num(paint.start[0])}f, ${num(paint.start[1])}f),`,
+      `${pad}    end = Offset(${num(paint.end[0])}f, ${num(paint.end[1])}f),`,
+    ]
+    : [
+      `${pad}    center = Offset(${num(paint.center[0])}f, ${num(paint.center[1])}f),`,
+      `${pad}    radius = ${num(paint.radius)}f,`,
+    ];
+  return [`Brush.${paint.type}Gradient(`, ...stops, ...geometry, `${pad})`].join('\n');
 }
 
-function renderLinearGradient(gradient, pad) {
-  const stops = gradient.stops.map(s => `${pad}    ${s.offset}f to ${gradientStopColorToKotlin(s)},`);
-  return [
-    'Brush.linearGradient(',
-    ...stops,
-    `${pad}    start = Offset(${gradient.x1}f, ${gradient.y1}f),`,
-    `${pad}    end = Offset(${gradient.x2}f, ${gradient.y2}f),`,
-    `${pad})`,
-  ].join('\n');
-}
-
-function renderPath(p, indent, config, gradients) {
+function renderPath(p, indent, config) {
   const pad = '    '.repeat(indent);
   const pad1 = '    '.repeat(indent + 1);
   const args = [];
 
-  // If a path has no fill at all and has stroke, leave fill out. Otherwise default to tintable black.
-  const hasStroke = !!p.stroke && p.stroke !== 'none';
-  const fillSpecified = p.fill != null;
-  const fillGradientId = gradientRef(p.fill);
-  let fillKt = null;
-  if (fillGradientId) {
-    const gradient = gradients.get(fillGradientId);
-    if (!gradient) throw new Error(`Fill references unknown gradient "${fillGradientId}"`);
-    args.push(`fill = ${renderLinearGradient(gradient, pad1)}`);
-  } else {
-    fillKt = svgColorToKotlin(p.fill, config.tintPlaceholders);
-    if (!fillSpecified && !hasStroke) fillKt = 'Color.Black';
-    if (fillKt) args.push(`fill = SolidColor(${fillKt})`);
+  if (p.fill) {
+    args.push(`fill = ${renderPaint(p.fill, pad1, config)}`);
+    if (p.fillAlpha !== 1) args.push(`fillAlpha = ${num(p.fillAlpha)}f`);
   }
-
-  if (p.fillOpacity != null) {
-    args.push(`fillAlpha = ${parseFloat(p.fillOpacity)}f`);
-  } else if (p.opacity != null && fillKt) {
-    args.push(`fillAlpha = ${parseFloat(p.opacity)}f`);
+  if (p.stroke) {
+    args.push(`stroke = ${renderPaint(p.stroke, pad1, config)}`);
+    if (p.strokeAlpha !== 1) args.push(`strokeAlpha = ${num(p.strokeAlpha)}f`);
+    args.push(`strokeLineWidth = ${num(p.strokeWidth)}f`);
+    if (p.strokeLinecap) args.push(`strokeLineCap = StrokeCap.${capitalize(p.strokeLinecap)}`);
+    if (p.strokeLinejoin) args.push(`strokeLineJoin = StrokeJoin.${capitalize(p.strokeLinejoin)}`);
+    if (p.strokeMiter != null) args.push(`strokeLineMiter = ${num(p.strokeMiter)}f`);
   }
-
-  const strokeKt = svgColorToKotlin(p.stroke, config.tintPlaceholders);
-  if (strokeKt) args.push(`stroke = SolidColor(${strokeKt})`);
-  if (strokeKt && p.strokeOpacity != null) args.push(`strokeAlpha = ${parseFloat(p.strokeOpacity)}f`);
-  if (p.strokeWidth != null) args.push(`strokeLineWidth = ${parseFloat(p.strokeWidth)}f`);
-  if (p.strokeLinecap) args.push(`strokeLineCap = StrokeCap.${capitalize(p.strokeLinecap)}`);
-  if (p.strokeLinejoin) args.push(`strokeLineJoin = StrokeJoin.${capitalize(p.strokeLinejoin)}`);
-
-  args.push(`pathFillType = PathFillType.${p.fillRule === 'evenodd' ? 'EvenOdd' : 'NonZero'}`);
+  args.push(`pathFillType = PathFillType.${p.fillType}`);
   args.push(`pathData = addPathNodes(${JSON.stringify(p.d)})`);
 
   const lines = [`${pad}addPath(`];
@@ -286,9 +549,27 @@ function renderPath(p, indent, config, gradients) {
   return lines.join('\n');
 }
 
+function renderItems(items, indent, config) {
+  return items.map(item => {
+    if (item.kind === 'path') return renderPath(item, indent, config);
+    const pad = '    '.repeat(indent);
+    return [
+      `${pad}group(clipPathData = addPathNodes(${JSON.stringify(item.clip)})) {`,
+      renderItems(item.children, indent + 1, config),
+      `${pad}}`,
+    ].join('\n');
+  }).join('\n');
+}
+
+function flattenPaths(items) {
+  return items.flatMap(item => (item.kind === 'path' ? [item] : flattenPaths(item.children)));
+}
+
 function renderIconFile({ propName, fileName }, icon, config) {
-  const usesStroke = icon.paths.some(p => p.stroke && p.stroke !== 'none');
-  const usesGradient = icon.paths.some(p => gradientRef(p.fill) != null);
+  const paths = flattenPaths(icon.items);
+  const usesStroke = paths.some(p => p.stroke);
+  const usesGradient = paths.some(p => [p.fill, p.stroke].some(paint => paint && paint.type !== 'solid'));
+  const usesGroup = icon.items.some(item => item.kind === 'group');
 
   const imports = [
     'androidx.compose.material3.Icon',
@@ -309,11 +590,12 @@ function renderIconFile({ propName, fileName }, icon, config) {
     imports.push('androidx.compose.ui.geometry.Offset');
     imports.push('androidx.compose.ui.graphics.Brush');
   }
+  if (usesGroup) imports.push('androidx.compose.ui.graphics.vector.group');
   // When the namespace object lives in another package, import it.
   if (config.namespaceImport) imports.push(config.namespaceImport);
   imports.sort();
 
-  const pathBlocks = icon.paths.map(p => renderPath(p, 2, config, icon.gradients)).join('\n');
+  const body = renderItems(icon.items, 2, config);
 
   return `@file:Suppress("all")
 
@@ -337,7 +619,7 @@ val ${config.namespace}.${propName}: ImageVector
             viewportWidth = ${icon.viewportW}f,
             viewportHeight = ${icon.viewportH}f,
         ).apply {
-${pathBlocks.replace(/^/gm, '    ')}
+${body.replace(/^/gm, '    ')}
         }.build()
         return _${propName}!!
     }

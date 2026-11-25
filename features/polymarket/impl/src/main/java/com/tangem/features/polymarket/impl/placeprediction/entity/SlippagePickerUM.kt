@@ -18,6 +18,8 @@ internal data class SlippagePickerUM(
     val isConfirmEnabled: Boolean,
 ) {
 
+    fun acceptedPercent(): BigDecimal? = value.parseBigDecimalOrNull()?.takeIf { isConfirmEnabled }
+
     companion object {
 
         fun empty(): SlippagePickerUM = SlippagePickerUM(value = "", error = null, isConfirmEnabled = false)

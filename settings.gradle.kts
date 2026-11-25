@@ -302,6 +302,8 @@ include(":spend:push-provisioning:no-op")
 // endregion Spend modules
 
 // region Store modules
+include(":store:features:app-settings:api")
+include(":store:features:app-settings:impl")
 include(":store:features:card-settings:api")
 include(":store:features:card-settings:impl")
 include(":store:datasource")
@@ -369,6 +371,7 @@ include(":features:earn:impl")
 include(":features:earn:lending:impl")
 include(":features:earn:product:api")
 include(":features:earn:staking:impl")
+include(":features:earn:vault:impl")
 include(":features:earn:yield:impl")
 
 include(":features:force-update:api")

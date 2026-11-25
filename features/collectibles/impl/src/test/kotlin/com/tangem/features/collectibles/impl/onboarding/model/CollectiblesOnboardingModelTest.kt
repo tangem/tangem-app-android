@@ -8,10 +8,6 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.res.R
-import com.tangem.core.ui.ds2.toast.TangemToast
-import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
@@ -26,6 +22,7 @@ import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingBo
 import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Called
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -50,6 +47,7 @@ internal class CollectiblesOnboardingModelTest {
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val createOrReactivateCollectiblesAccountUseCase: CreateOrReactivateCollectiblesAccountUseCase = mockk()
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
+    private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -64,10 +62,40 @@ internal class CollectiblesOnboardingModelTest {
             userWalletsListRepository,
             createOrReactivateCollectiblesAccountUseCase,
             getRegionStatusUseCase,
+            storiesPreloader,
         )
+        every { storiesPreloader.isReady() } returns true
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         walletsFlow = MutableStateFlow(listOf(coldWallet))
         every { userWalletsListRepository.userWallets } returns walletsFlow
+    }
+
+    @Test
+    fun `GIVEN onboarding screen WHEN model created THEN the story clips are preloaded`() = runTest {
+        // Act
+        val model = createModel(testScope = this)
+
+        // Assert
+        verify(exactly = 1) { storiesPreloader.preload() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN story clips not downloaded WHEN account prepared THEN only main opens`() = runTest {
+        // Arrange
+        every { storiesPreloader.isReady() } returns false
+        coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+        val model = createModel(testScope = this)
+
+        // Act
+        model.uiState.value.onCreateAccountClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            router.replaceAll(CollectiblesRoute.Main(userWalletId = coldWallet.walletId), onComplete = any())
+        }
+        model.onDestroy()
     }
 
     @Test
@@ -219,31 +247,20 @@ internal class CollectiblesOnboardingModelTest {
         }
 
     @Test
-    fun `GIVEN the region check fails WHEN create account clicked THEN a generic error is shown and nothing created`() =
-        runTest {
-            // Arrange
-            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.UNKNOWN
-            val model = createModel(testScope = this)
+    fun `GIVEN the region check fails WHEN create account clicked THEN the account is created`() = runTest {
+        // Arrange
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.UNKNOWN
+        coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
+        val model = createModel(testScope = this)
 
-            // Act
-            model.uiState.value.onCreateAccountClick()
-            advanceUntilIdle()
+        // Act
+        model.uiState.value.onCreateAccountClick()
+        advanceUntilIdle()
 
-            // Assert
-            verify(exactly = 1) {
-                messageSender.send(
-                    TangemToastMessage(
-                        label = resourceReference(R.string.common_something_went_wrong),
-                        appearance = TangemToast.Appearance.Error,
-                        isClosable = false,
-                    ),
-                )
-            }
-            coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
-            verify { router wasNot Called }
-            assertThat(model.uiState.value.isCreatingAccount).isFalse()
-            model.onDestroy()
-        }
+        // Assert
+        coVerify(exactly = 1) { createOrReactivateCollectiblesAccountUseCase(coldWallet) }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN model created WHEN close clicked THEN pops the stack`() = runTest {
@@ -269,6 +286,7 @@ internal class CollectiblesOnboardingModelTest {
             userWalletsListRepository = userWalletsListRepository,
             createOrReactivateCollectiblesAccountUseCase = createOrReactivateCollectiblesAccountUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
+            storiesPreloader = storiesPreloader,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }

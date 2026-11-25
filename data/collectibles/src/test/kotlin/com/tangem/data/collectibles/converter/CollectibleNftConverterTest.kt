@@ -1,6 +1,7 @@
 package com.tangem.data.collectibles.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.collectibles.ImagesFactory
 import com.tangem.data.collectibles.InventoryFactory.createAssetDto
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.test.core.ProvideTestModels
@@ -12,13 +13,15 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectibleNftConverterTest {
 
+    private val converter = CollectibleNftConverter(ImagesFactory.imagesFactory)
+
     @Test
     fun `GIVEN a Collector Crypt card WHEN convert THEN its attributes become the card`() {
         // Arrange
         val card = createAssetDto(traits = MORALIS_TRAITS)
 
         // Act
-        val actual = CollectibleNftConverter.convert(card)
+        val actual = converter.convert(card)
 
         // Assert
         val expected = CollectibleNft(
@@ -39,8 +42,7 @@ internal class CollectibleNftConverterTest {
             ),
             insuredValue = BigDecimal("13"),
             rarity = null,
-            frontImageUrl = "https://arweave.net/front",
-            backImageUrl = null,
+            images = ImagesFactory.createImages(nftAddress = "nft_1"),
         )
         assertThat(actual).isEqualTo(expected)
     }
@@ -51,7 +53,7 @@ internal class CollectibleNftConverterTest {
         val card = createAssetDto(traits = emptyMap())
 
         // Act
-        val actual = CollectibleNftConverter.convert(card)
+        val actual = converter.convert(card)
 
         // Assert
         val expected = CollectibleNft(
@@ -66,8 +68,7 @@ internal class CollectibleNftConverterTest {
             grade = null,
             insuredValue = null,
             rarity = null,
-            frontImageUrl = "https://arweave.net/front",
-            backImageUrl = null,
+            images = ImagesFactory.createImages(nftAddress = "nft_1"),
         )
         assertThat(actual).isEqualTo(expected)
     }
@@ -79,7 +80,7 @@ internal class CollectibleNftConverterTest {
         val card = createAssetDto(traits = mapOf("Type" to model.trait))
 
         // Act
-        val actual = CollectibleNftConverter.convert(card).type
+        val actual = converter.convert(card).type
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -91,7 +92,7 @@ internal class CollectibleNftConverterTest {
         val card = createAssetDto(traits = mapOf("Insured Value" to "n/a"))
 
         // Act
-        val actual = CollectibleNftConverter.convert(card).insuredValue
+        val actual = converter.convert(card).insuredValue
 
         // Assert
         assertThat(actual).isNull()

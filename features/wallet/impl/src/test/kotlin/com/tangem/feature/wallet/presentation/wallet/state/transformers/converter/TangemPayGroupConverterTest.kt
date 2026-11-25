@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -233,6 +234,57 @@ internal class TangemPayGroupConverterTest {
         val expectedIsActionRequired: Boolean,
     )
 
+    @ParameterizedTest
+    @MethodSource("provideUpdateWarningModels")
+    fun `GIVEN accounts sources WHEN convert THEN update warning shown if any account is only cache`(
+        model: UpdateWarningModel,
+    ) {
+        // Act
+        val result = converter(expandedAccounts = emptySet()).convert(
+            paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE, source = model.paymentSource)),
+            moneyStatus = moneyStatus(activeValue(balance = BigDecimal.ONE, source = model.moneySource)),
+            tangemPayMainUM = TangemPayMainUM.Loading,
+            moneyAccountMainUM = MoneyAccountMainUM.Unavailable,
+        ) as TangemPayGroupUM.Content
+
+        // Assert
+        assertThat(result.shouldShowUpdateWarning).isEqualTo(model.expectedShouldShowUpdateWarning)
+    }
+
+    private fun provideUpdateWarningModels() = listOf(
+        UpdateWarningModel(
+            paymentSource = StatusSource.ACTUAL,
+            moneySource = StatusSource.ACTUAL,
+            expectedShouldShowUpdateWarning = false,
+        ),
+        UpdateWarningModel(
+            paymentSource = StatusSource.CACHE,
+            moneySource = StatusSource.CACHE,
+            expectedShouldShowUpdateWarning = false,
+        ),
+        UpdateWarningModel(
+            paymentSource = StatusSource.ONLY_CACHE,
+            moneySource = StatusSource.ACTUAL,
+            expectedShouldShowUpdateWarning = true,
+        ),
+        UpdateWarningModel(
+            paymentSource = StatusSource.ACTUAL,
+            moneySource = StatusSource.ONLY_CACHE,
+            expectedShouldShowUpdateWarning = true,
+        ),
+        UpdateWarningModel(
+            paymentSource = StatusSource.ONLY_CACHE,
+            moneySource = StatusSource.ONLY_CACHE,
+            expectedShouldShowUpdateWarning = true,
+        ),
+    )
+
+    data class UpdateWarningModel(
+        val paymentSource: StatusSource,
+        val moneySource: StatusSource,
+        val expectedShouldShowUpdateWarning: Boolean,
+    )
+
     private fun tangemPayContent(isActionRequired: Boolean) = TangemPayMainUM.Content(
         subtitle = stringReference("*1234"),
         isBalanceFlickering = false,
@@ -261,6 +313,7 @@ internal class TangemPayGroupConverterTest {
         isExpanded: Boolean,
         onClick: () -> Unit,
         isActionRequired: Boolean = false,
+        shouldShowUpdateWarning: Boolean = false,
     ) = TangemPayGroupUM.Content(
         id = "TangemPayGroup",
         title = resourceReference(R.string.tangempay_main_group_title),
@@ -276,6 +329,7 @@ internal class TangemPayGroupConverterTest {
         balance = balance,
         balanceCaption = stringReference("USD"),
         isBalanceFlickering = isBalanceFlickering,
+        shouldShowUpdateWarning = shouldShowUpdateWarning,
         isExpanded = isExpanded,
         isActionRequired = isActionRequired,
         onClick = onClick,
@@ -290,8 +344,11 @@ internal class TangemPayGroupConverterTest {
     private fun moneyStatus(value: MoneyAccountStatusValue) =
         AccountStatus.Money(account = Account.Money(UserWalletId("0011")), value = value)
 
-    private fun loadedValue(balance: BigDecimal?) = PaymentAccountStatusValue.Loaded(
-        source = StatusSource.ACTUAL,
+    private fun loadedValue(
+        balance: BigDecimal?,
+        source: StatusSource = StatusSource.ACTUAL,
+    ) = PaymentAccountStatusValue.Loaded(
+        source = source,
         customerId = "customer",
         paymentAccountAddress = "0xdeposit",
         balance = balance?.let {
@@ -311,8 +368,11 @@ internal class TangemPayGroupConverterTest {
         isKycAdditionalInfoRequired = false,
     )
 
-    private fun activeValue(balance: BigDecimal) = MoneyAccountStatusValue.Account.Active(
-        source = StatusSource.ACTUAL,
+    private fun activeValue(
+        balance: BigDecimal,
+        source: StatusSource = StatusSource.ACTUAL,
+    ) = MoneyAccountStatusValue.Account.Active(
+        source = source,
         cryptoCurrency = mockk(relaxed = true),
         balance = MoneyAccountStatusValue.Balance(
             cryptoAmount = balance,

@@ -31,8 +31,7 @@ import com.tangem.core.ui.components.block.BlockCard
 import com.tangem.core.ui.components.block.TangemBlockCardColors
 import com.tangem.core.ui.components.fields.SimpleTextField
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -118,15 +117,10 @@ internal fun EditContactContent(state: EditContactUM, modifier: Modifier = Modif
 @Composable
 private fun SaveButton(saveButton: TangemButtonUM, modifier: Modifier = Modifier) {
     TangemButton(
+        buttonUM = saveButton,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        text = saveButton.text,
-        iconEnd = saveButton.tangemIconUM,
-        onClick = saveButton.onClick,
-        isEnabled = saveButton.isEnabled,
-        isLoading = saveButton.isLoading,
-        size = TangemButton.Size.X12,
     )
 }
 
@@ -457,9 +451,10 @@ private fun Preview_EditContactContent() {
                 isAddAddressEnabled = true,
                 saveButton = TangemButtonUM(
                     text = TextReference.Res(R.string.common_save),
-                    type = TangemButtonType.Primary,
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X12,
                     isEnabled = true,
-                    tangemIconUM = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24),
+                    iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24),
                     onClick = {},
                 ),
                 onNameChange = {},

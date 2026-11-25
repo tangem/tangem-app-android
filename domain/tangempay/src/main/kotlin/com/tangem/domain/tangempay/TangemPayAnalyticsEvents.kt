@@ -1,5 +1,6 @@
 package com.tangem.domain.tangempay
 
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
@@ -17,10 +18,17 @@ sealed class TangemPayAnalyticsEvents(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = categoryName, event = event, params = params) {
 
-    class ActivationScreenOpened(entryChannel: EntryChannel?) : TangemPayAnalyticsEvents(
+    class ActivationScreenOpened(
+        entryChannel: EntryChannel?,
+        entryPoint: TangemPayEntryPoint?,
+    ) : TangemPayAnalyticsEvents(
         categoryName = "Visa Onboarding",
         event = "Visa Activation Screen Opened",
-        params = entryParams(entryChannel) + ("first_product_listed" to Product.CARD.value),
+        params = buildMap {
+            putAll(entryParams(entryChannel))
+            put("first_product_listed", Product.CARD.value)
+            entryPoint?.let { put(AnalyticsParam.SOURCE, it.sourceValue()) }
+        },
     ), AppsFlyerIncludedEvent
 
     class ShortForHwActivationScreenOpened : TangemPayAnalyticsEvents(
@@ -1143,6 +1151,7 @@ sealed class TangemPayAnalyticsEvents(
         BANNER("banner"),
         DETAILS("details"),
         DEEPLINK("deeplink"),
+        ALL_SERVICES("all_services"),
     }
 
     enum class EligibilityStage(val value: String) {
@@ -1186,6 +1195,13 @@ private fun Boolean.toLowercaseYesNo(): String = if (this) "yes" else "no"
 private fun entryParams(entryChannel: TangemPayAnalyticsEvents.EntryChannel?): Map<String, String> = buildMap {
     put("entry_intent", "generic")
     entryChannel?.let { put("entry_channel", it.value) }
+}
+
+private fun TangemPayEntryPoint.sourceValue(): String = when (this) {
+    TangemPayEntryPoint.BANNER -> "Banner"
+    TangemPayEntryPoint.DETAILS -> "Details"
+    TangemPayEntryPoint.DEEPLINK -> "Deeplink"
+    TangemPayEntryPoint.ALL_SERVICES -> AnalyticsParam.ScreensSources.AllServices.value
 }
 
 private fun TangemPayTariffPlan.toPlanValue(): String = if (isBasicTier) "basic" else "plus"

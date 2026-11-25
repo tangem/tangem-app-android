@@ -19,7 +19,9 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoBodyU
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoFooterUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoOutcomeUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoPriceUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoResultUM
+import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Nested
@@ -495,6 +497,61 @@ internal class PolymarketCryptoEventUMConverterTest {
                 isAcceptingOrders = false,
             ),
         )
+
+        @Test
+        fun `GIVEN the menu of an outcome is open WHEN convert THEN that outcome alone carries what it offers`() {
+            // Arrange
+            val event = createCryptoEvent(
+                index = 1,
+                outcomes = listOf(
+                    createPolymarketOutcome(assetId = "up", title = "Up", probability = BigDecimal("0.5")),
+                    createPolymarketOutcome(assetId = "down", title = "Down", probability = BigDecimal("0.5")),
+                ),
+            )
+
+            // Act
+            val actual = converter
+                .convert(state(event), isDescriptionExpanded = false, quickBetAssetId = "down")
+                .footer.outcomes
+
+            // Assert
+            assertThat(actual.map(PolymarketCryptoOutcomeUM::isEnabled)).containsExactly(true, false).inOrder()
+            assertThat(actual.map { it.quickBet?.map(PolymarketCryptoQuickBetUM::title) }).containsExactly(
+                null,
+                listOf(
+                    stringReference("$10"),
+                    stringReference("$25"),
+                    stringReference("$50"),
+                    resourceReference(R.string.prediction_crypto_custom_amount),
+                ),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN a held outcome that cannot be bought WHEN convert THEN its button is on and offers to cash out`() {
+            // Arrange
+            val event = createCryptoEvent(index = 1, outcomes = listOf(createPolymarketOutcome(assetId = "up", title = "Up")))
+            val state = state(event).copy(positions = mapOf("up" to createPolymarketPosition(assetId = "up")))
+
+            // Act
+            val actual = converter.convert(state, isDescriptionExpanded = false, quickBetAssetId = "up").footer.outcomes
+
+            // Assert
+            assertThat(converter.convert(state, isDescriptionExpanded = false).footer.outcomes.single().isEnabled).isTrue()
+            assertThat(actual.single().quickBet?.map(PolymarketCryptoQuickBetUM::action))
+                .containsExactly(PolymarketCryptoQuickBetUM.Action.CashOut)
+        }
+
+        @Test
+        fun `GIVEN the menu of an outcome with nothing to offer WHEN convert THEN no menu is drawn`() {
+            // Act
+            val actual = converter
+                .convert(state(), isDescriptionExpanded = false, quickBetAssetId = "up-1")
+                .footer.outcomes
+
+            // Assert
+            assertThat(actual.mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+        }
 
         @Test
         fun `GIVEN ended window WHEN convert THEN nothing is offered to buy`() {

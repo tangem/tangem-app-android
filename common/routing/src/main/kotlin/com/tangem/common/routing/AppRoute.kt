@@ -12,6 +12,7 @@ import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.feedback.models.SupportChatSwapInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedMarketsOrder
@@ -119,6 +120,7 @@ sealed class AppRoute(val path: String) : Route {
      * @property prefilledMessage optional message sent to the chat on behalf of the user right after init
      * @property clientEmail      client email for Usedesk, for flows that have no wallet yet
      * @property subject          passed as is to the logs provider of the [source] topic, e.g. a failed tx id
+     * @property swap             swap the chat is opened about, attached to the ticket for support
      */
     @Serializable
     data class Usedesk(
@@ -127,6 +129,7 @@ sealed class AppRoute(val path: String) : Route {
         val prefilledMessage: String? = null,
         val clientEmail: String? = null,
         val subject: String? = null,
+        val swap: SupportChatSwapInfo? = null,
     ) : AppRoute(path = "/usedesk/${walletMetaInfo.userWalletId}")
 
     @Serializable
@@ -274,13 +277,11 @@ sealed class AppRoute(val path: String) : Route {
     }
 
     @Serializable
-    data object AppCurrencySelector : AppRoute(path = "/app_currency_selector")
-
-    @Serializable
     data class Staking(
         val userWalletId: UserWalletId,
         val cryptoCurrency: CryptoCurrency,
         val integrationId: StakingIntegrationID,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/staking/${userWalletId.stringValue}/${cryptoCurrency.id.value}/${integrationId.value}")
 
     @Serializable
@@ -531,7 +532,9 @@ sealed class AppRoute(val path: String) : Route {
 
     /** Crypto account intro for callers that can't tell which wallet: it asks, then opens [CreateAccount]. */
     @Serializable
-    data object CryptoAccountIntro : AppRoute(path = "/crypto_account_intro")
+    data class CryptoAccountIntro(
+        val source: AnalyticsParam.ScreensSources,
+    ) : AppRoute(path = "/crypto_account_intro")
 
     /** [userWalletId] is null when the caller can't tell which wallet: the flow asks after its intro. */
     @Serializable
@@ -624,6 +627,9 @@ sealed class AppRoute(val path: String) : Route {
             data object FromBannerInSettings : Mode()
 
             @Serializable
+            data object FromAllServices : Mode()
+
+            @Serializable
             data object MobileOnboardingDeeplink : Mode()
         }
     }
@@ -694,6 +700,7 @@ sealed class AppRoute(val path: String) : Route {
         val cryptoCurrency: CryptoCurrency,
         val apy: String,
         val account: AccountKind = AccountKind.Portfolio,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/yield_supply_entry/${userWalletId.stringValue}/${cryptoCurrency.symbol}") {
 
         /**
@@ -749,10 +756,16 @@ sealed class AppRoute(val path: String) : Route {
         val categoryId: Int? = null,
     ) : AppRoute(path = "/news")
 
+    /**
+     * With [isTypeLocked] and a [preselectedEarnType], opens Earn for that type only (its intro, then its
+     * assets) instead of the Earn feed with the type preselected.
+     */
     @Serializable
     data class Earn(
         val preselectedEarnType: PreselectedEarnType? = null,
         val preselectedNetworkId: String? = null,
+        val isTypeLocked: Boolean = false,
+        val source: AnalyticsParam.ScreensSources? = null,
     ) : AppRoute(path = "/earn")
 
     @Serializable

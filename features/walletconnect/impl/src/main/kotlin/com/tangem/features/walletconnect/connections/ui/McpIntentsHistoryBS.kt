@@ -1,13 +1,17 @@
 package com.tangem.features.walletconnect.connections.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,13 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.CircleShimmer
-import com.tangem.core.ui.components.bottomsheets.LocalTangemBottomSheetContentBottomInset
-import com.tangem.core.ui.components.bottomsheets.TangemBottomSheet
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
-import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetType
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.button.TangemButton
@@ -34,7 +36,9 @@ import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
-import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.ds2.modal.TangemModal
+import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -44,6 +48,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_swap_horizontal_24
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
+import com.tangem.core.ui.res.generated.icons.ic_binoculars_24
 import com.tangem.core.ui.res.generated.icons.ic_lightning_24
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
 import com.tangem.features.walletconnect.impl.R
@@ -55,23 +60,27 @@ import kotlinx.collections.immutable.persistentListOf
  */
 @Composable
 internal fun McpIntentsHistoryBS(state: McpIntentsHistoryUM) {
-    TangemBottomSheet<McpIntentsHistoryUM>(
+    TangemModal<McpIntentsHistoryUM>(
         config = TangemBottomSheetConfig(
             isShown = true,
             onDismissRequest = state.onDismiss,
             content = state,
         ),
-        type = TangemBottomSheetType.Modal,
+        onBack = state.onDismiss,
+        scrollableContent = false,
         title = {
-            TangemTopNavigation(
+            TangemModal.TopNavigation(
                 title = resourceReference(R.string.mcp_intents_history_title),
                 subtitle = stringReference(state.agentName),
-                contentAlign = TangemTopNavigation.ContentAlign.Center,
-                blurBackground = false,
                 onClose = state.onDismiss,
             )
         },
-        content = { McpIntentsHistoryContent(state = it.content) },
+        content = { um ->
+            McpIntentsHistoryContent(
+                state = um.content,
+                modifier = Modifier.modalHeightFromMeasure(isFullHeight = true),
+            )
+        },
     )
 }
 
@@ -79,6 +88,7 @@ internal fun McpIntentsHistoryBS(state: McpIntentsHistoryUM) {
 private fun McpIntentsHistoryContent(state: McpIntentsHistoryUM.Content, modifier: Modifier = Modifier) {
     when (state) {
         McpIntentsHistoryUM.Content.Loading -> LoadingContent(modifier)
+        McpIntentsHistoryUM.Content.Empty -> EmptyContent(modifier)
         is McpIntentsHistoryUM.Content.Data -> DataContent(state = state, modifier = modifier)
     }
 }
@@ -102,7 +112,7 @@ private fun DataContent(state: McpIntentsHistoryUM.Content.Data, modifier: Modif
         }
         item(key = "next_page") {
             NextPageContent(nextPage = state.nextPage)
-            Spacer(modifier = Modifier.height(LocalTangemBottomSheetContentBottomInset.current))
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -171,6 +181,35 @@ private fun IntentRow(row: McpIntentsHistoryUM.Row, modifier: Modifier = Modifie
 }
 
 @Composable
+private fun EmptyContent(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TangemAvatar(
+            state = TangemAvatar.UiState.Icon(
+                imageVector = Icons.ic_binoculars_24,
+                appearance = TangemAvatar.Appearance.Neutral,
+            ),
+            size = TangemAvatar.Size.X40,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = EMPTY_TITLE,
+            style = TangemTheme.typography3.subheading.medium,
+            color = TangemTheme.colors3.text.primary,
+        )
+        Text(
+            text = EMPTY_DESCRIPTION,
+            style = TangemTheme.typography3.subheading.medium,
+            color = TangemTheme.colors3.text.secondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
 private fun LoadingContent(modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxSize().padding(vertical = 12.dp)) {
         RectangleShimmer(
@@ -193,6 +232,10 @@ private fun ShimmerRow(modifier: Modifier = Modifier) {
 }
 
 private const val SHIMMER_ROWS = 3
+
+// TODO [REDACTED_TASK_KEY]: replace with mcp_intents_history_empty_title / mcp_intents_history_empty_description
+private const val EMPTY_TITLE = "No intents yet"
+private const val EMPTY_DESCRIPTION = "Agent intents will appear here"
 
 @Preview(showBackground = true, device = Devices.PIXEL_7_PRO)
 @Preview(showBackground = true, device = Devices.PIXEL_7_PRO, uiMode = Configuration.UI_MODE_NIGHT_YES)

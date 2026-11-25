@@ -343,7 +343,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     }
 
     private suspend fun showAutoBuyback(step: OpenPackStep.AutoBuybacked) {
-        step.pack?.imageFrontUrl?.let { url ->
+        step.pack?.images?.thumbnail?.let { url ->
             withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
                 imagePreloader.preload(url).job.await()
             }
@@ -393,7 +393,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
 
     /** Completes once both faces are in the image cache, or at the timeout; failed loads count as done. */
     private fun preloadCardImages(pack: OpenedCollectiblePack): Deferred<Unit> {
-        val loads: List<Disposable> = listOfNotNull(pack.imageFrontUrl, pack.imageBackUrl).map(imagePreloader::preload)
+        val loads: List<Disposable> = listOf(pack.images.front, pack.images.back).map(imagePreloader::preload)
 
         return modelScope.async {
             withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
@@ -480,7 +480,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status, messageSender) {
+            val isAllowed = handleRegionStatus(status) {
                 bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted)
             }
             if (!isAllowed) {

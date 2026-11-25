@@ -14,6 +14,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.derivations.DerivationStyleProvider
 import com.tangem.domain.wallets.derivations.derivationStyleProvider
+import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.lib.crypto.derivation.toMutable
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -211,15 +212,11 @@ class NetworkFactory @Inject constructor(
             .rawPath
     }
 
+    /** TON has a standard name but no domain type, so it stays [Network.StandardType.Unspecified] */
     private fun getNetworkStandardType(blockchain: Blockchain): Network.StandardType {
-        return when (blockchain) {
-            Blockchain.Ethereum, Blockchain.EthereumTestnet -> Network.StandardType.ERC20
-            Blockchain.BSC, Blockchain.BSCTestnet -> Network.StandardType.BEP20
-            Blockchain.Binance, Blockchain.BinanceTestnet -> Network.StandardType.BEP2
-            Blockchain.Tron, Blockchain.TronTestnet -> Network.StandardType.TRC20
-            Blockchain.Chiliz, Blockchain.ChilizTestnet -> Network.StandardType.CAP20
-            else -> Network.StandardType.Unspecified(blockchain.name)
-        }
+        val standardName = BlockchainUtils.getTokenStandardName(blockchain)
+        return namedStandardTypes.firstOrNull { it.name == standardName }
+            ?: Network.StandardType.Unspecified(blockchain.name)
     }
 
     private fun Blockchain.getNameResolvingType(): Network.NameResolvingType {
@@ -235,3 +232,11 @@ class NetworkFactory @Inject constructor(
     @VisibleForTesting(otherwise = VisibleForTesting.NONE)
     fun createSupportedTransactionExtras(blockchain: Blockchain) = blockchain.getSupportedTransactionExtras()
 }
+
+private val namedStandardTypes = listOf(
+    Network.StandardType.ERC20,
+    Network.StandardType.TRC20,
+    Network.StandardType.BEP20,
+    Network.StandardType.BEP2,
+    Network.StandardType.CAP20,
+)

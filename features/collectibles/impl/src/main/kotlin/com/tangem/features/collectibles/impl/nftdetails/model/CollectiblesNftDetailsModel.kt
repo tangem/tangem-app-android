@@ -119,7 +119,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status, messageSender) {
+            val isAllowed = handleRegionStatus(status) {
                 bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted)
             }
             if (!isAllowed) {
@@ -208,14 +208,15 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
      * comes from the preloaded front face, so it never resizes once shown.
      */
     private fun showCaseOncePreloaded(nft: CollectibleNft) {
-        val frontLoad = nft.frontImageUrl?.let(imagePreloader::preload)
-        val backLoad = nft.backImageUrl?.let(imagePreloader::preload)
+        val frontLoad = imagePreloader.preload(nft.images.front)
+        val backLoad = imagePreloader.preload(nft.images.back)
 
         modelScope.launch {
-            val front = withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
-                backLoad?.job?.await()
-                frontLoad?.job?.await()
+            withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
+                backLoad.job.await()
+                frontLoad.job.await()
             }
+            val front = frontLoad.job.takeIf { it.isCompleted }?.await()
             cardAspect.value = (front as? SuccessResult)?.drawable
                 ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }

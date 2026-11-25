@@ -7,11 +7,13 @@ import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.utils.converter.Converter
 import java.time.Instant
 
-internal object CollectibleInventoryItemConverter : Converter<ItemDTO, CollectibleInventoryItem> {
+internal class CollectibleInventoryItemConverter(
+    private val nftConverter: CollectibleNftConverter,
+) : Converter<ItemDTO, CollectibleInventoryItem> {
 
     override fun convert(value: ItemDTO): CollectibleInventoryItem {
         return CollectibleInventoryItem(
-            nft = CollectibleNftConverter.convert(value.asset),
+            nft = nftConverter.convert(value.asset),
             buybackOffer = value.buybackOffer?.toDomain(),
         )
     }

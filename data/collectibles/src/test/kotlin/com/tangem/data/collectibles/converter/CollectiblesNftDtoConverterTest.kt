@@ -1,6 +1,7 @@
 package com.tangem.data.collectibles.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.collectibles.ImagesFactory
 import com.tangem.data.collectibles.MachineFactory
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
@@ -13,13 +14,15 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectiblesNftDtoConverterTest {
 
+    private val converter = CollectiblesNftDtoConverter(ImagesFactory.imagesFactory)
+
     @Test
     fun `GIVEN insured value in cents WHEN convert THEN value is whole units`() {
         // Arrange
         val dto = MachineFactory.createNftDto(insuredValue = BigDecimal("240"))
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual.insuredValue).isEqualTo(BigDecimal("2.40"))
@@ -31,7 +34,7 @@ internal class CollectiblesNftDtoConverterTest {
         val dto = MachineFactory.createNftDto(gradingCompany = "PSA", gradeNum = "10")
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual.grade).isEqualTo(
@@ -45,7 +48,7 @@ internal class CollectiblesNftDtoConverterTest {
         val dto = MachineFactory.createNftDto(gradingCompany = null)
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual.grade).isNull()
@@ -57,7 +60,7 @@ internal class CollectiblesNftDtoConverterTest {
         val dto = MachineFactory.createNftDto(gradeNum = " ")
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual.grade).isNull()
@@ -81,7 +84,7 @@ internal class CollectiblesNftDtoConverterTest {
         )
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -91,8 +94,6 @@ internal class CollectiblesNftDtoConverterTest {
                 cardName = null,
                 rarity = null,
                 grade = null,
-                frontImageUrl = null,
-                backImageUrl = null,
                 insuredValue = null,
             ),
         )
@@ -104,7 +105,7 @@ internal class CollectiblesNftDtoConverterTest {
         val dto = MachineFactory.createNftDto(year = "2007", serialNumber = "101", cardName = "Jolteon-Holo Gold Star")
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual).isEqualTo(
@@ -119,7 +120,7 @@ internal class CollectiblesNftDtoConverterTest {
         val dto = MachineFactory.createNftDto(rarity = model.wire)
 
         // Act
-        val actual = CollectiblesNftDtoConverter.convert(dto)
+        val actual = converter.convert(dto)
 
         // Assert
         assertThat(actual.rarity).isEqualTo(model.expected)

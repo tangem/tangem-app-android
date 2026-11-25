@@ -35,4 +35,10 @@ internal class DefaultTangemPayFeatureToggles(
 
     override val isReduceMainDependenciesEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED)
+
+    override val isCloseOnlyCardEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19694_PAY_CLOSE_ONLY_CARD_ENABLED)
+
+    override val isPlasticOnItsWayEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19696_PAY_PLASTIC_ON_ITS_WAY_ENABLED)
 }

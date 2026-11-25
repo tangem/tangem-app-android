@@ -7,7 +7,6 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
@@ -48,7 +47,6 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase,
     private val router: Router,
-    private val messageSender: UiMessageSender,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     paramsContainer: ParamsContainer,
     getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase,
@@ -221,7 +219,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             setBuyLoading(isLoading = true)
             val status = getRegionStatusUseCase(params.userWalletId)
             setBuyLoading(isLoading = false)
-            val isAllowed = handleRegionStatus(status, messageSender) {
+            val isAllowed = handleRegionStatus(status) {
                 bottomSheetNavigation.activate(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted)
             }
             if (!isAllowed) return@launch

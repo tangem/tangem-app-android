@@ -7,46 +7,71 @@ import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.earn.vault.converter.EarnVaultApyHistoryConverter
+import com.tangem.data.earn.vault.converter.EarnVaultBatchConverter
+import com.tangem.data.earn.vault.converter.EarnVaultDepositPreparationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
 import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
+import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarket
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarketDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPrepareResponse
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultBatch
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
+import com.tangem.domain.earn.vault.models.EarnVaultMode
+import com.tangem.domain.earn.vault.models.EarnVaultStep
+import com.tangem.domain.earn.vault.models.EarnVaultStepType
+import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyHistoryResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class DefaultEarnVaultRepositoryTest {
 
     private val api: EarnVaultApi = mockk()
     private val networkFailure = ApiResponseError.NetworkException()
     private var now = 0L
+    private val marketId = EarnVaultMarketId(vaultId = "gteth", networkId = NETWORK)
+    private val walletId = UserWalletId("011")
 
     @BeforeEach
     fun resetMocks() {
@@ -246,6 +271,26 @@ internal class DefaultEarnVaultRepositoryTest {
     }
 
     @Test
+    fun `GIVEN read returned equal positions WHEN positionsFlow collected THEN every read emitted`() = runTest {
+        // Arrange
+        givenMarkets(createMarketDto())
+        givenPositions(EarnVaultPositionsResponse(items = listOf(createPositionDto())))
+        val repository = createRepository()
+        val emitted = mutableListOf<EarnVaultPositions?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.positionsFlow(NETWORK, ADDRESS).toList(emitted)
+        }
+
+        // Act
+        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+        repository.updatePositions(NETWORK, ADDRESS, refresh = true)
+
+        // Assert
+        val expected = EarnVaultPositions(items = listOf(createPosition()), unavailable = emptySet())
+        assertThat(emitted).containsExactly(null, expected, expected).inOrder()
+    }
+
+    @Test
     fun `GIVEN never updated WHEN positionsFlow THEN emits null first`() = runTest {
         // Arrange
         val repository = createRepository()
@@ -418,6 +463,201 @@ internal class DefaultEarnVaultRepositoryTest {
         assertThat(result.leftOrNull()).isInstanceOf(EarnVaultError.Parsing::class.java)
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Prepare {
+
+        private val expectedBatch = EarnVaultBatch(
+            batchId = "batch-1",
+            mode = EarnVaultMode.INSTANT,
+            steps = listOf(
+                EarnVaultStep(
+                    type = EarnVaultStepType.DEPOSIT,
+                    to = "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+                    data = byteArrayOf(0x09, 0x5e, 0xa7.toByte(), 0xb3.toByte(), 0xaa.toByte(), 0xbb.toByte()),
+                    gasLimit = BigInteger("100000"),
+                    chainId = 1,
+                ),
+            ),
+        )
+
+        @Test
+        fun `GIVEN 6 decimals market WHEN prepareDeposit THEN api gets minimal units and wallet header`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto(decimals = 6))
+            val body = slot<EarnVaultDepositPrepareBody>()
+            coEvery { api.prepareDeposit(any(), capture(body)) } returns ApiResponse.Success(createPrepareResponse())
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareDeposit(walletId, marketId, ADDRESS, BigDecimal("2.5"))
+
+            // Assert
+            val expectedBody = EarnVaultDepositPrepareBody(
+                vaultId = "gteth",
+                network = NETWORK,
+                address = ADDRESS,
+                amount = "2500000",
+            )
+            assertThat(body.captured).isEqualTo(expectedBody)
+            assertThat(result).isEqualTo(EarnVaultDepositPreparation(expectedBatch, BigDecimal("2.5")).right())
+            coVerify(exactly = 1) { api.prepareDeposit("011", any()) }
+        }
+
+        @Test
+        fun `GIVEN amount finer than decimals WHEN prepareDeposit THEN InvalidPreparation and api not called`() =
+            runTest {
+                // Arrange
+                givenMarkets(createMarketDto(decimals = 6))
+                val repository = createRepository()
+
+                // Act
+                val result = repository.prepareDeposit(walletId, marketId, ADDRESS, BigDecimal("0.0000001"))
+
+                // Assert
+                val expected = EarnVaultError.InvalidPreparation(
+                    "Amount 1E-7 is not a positive whole number of minimal units",
+                )
+                assertThat(result).isEqualTo(expected.left())
+                coVerify(exactly = 0) { api.prepareDeposit(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN market not listed WHEN prepareDeposit THEN MarketNotFound`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto(vaultId = "other"))
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareDeposit(walletId, marketId, ADDRESS, BigDecimal.ONE)
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.MarketNotFound.left())
+            coVerify(exactly = 0) { api.prepareDeposit(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN units locked WHEN prepareWithdraw THEN UnitsLocked`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            val error = ApiResponseError.HttpException(
+                code = ApiResponseError.HttpException.Code.entries.first { it.numericCode == 409 },
+                message = null,
+                errorBody = """{"code":"UNITS_LOCKED","details":{"lockedUntil":"2026-11-30T00:00:00Z"}}""",
+            )
+            coEvery { api.prepareWithdraw(any(), any()) } returns apiError(error)
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareWithdraw(walletId, marketId, ADDRESS, BigDecimal.ONE)
+
+            // Assert
+            val expected = EarnVaultError.UnitsLocked(lockedUntil = Instant.parse("2026-11-30T00:00:00Z"))
+            assertThat(result).isEqualTo(expected.left())
+        }
+
+        @Test
+        fun `GIVEN null amount WHEN prepareWithdraw THEN entire body and amounts converted`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto(decimals = 6))
+            val body = slot<EarnVaultWithdrawPrepareBody>()
+            coEvery { api.prepareWithdraw("011", capture(body)) } returns ApiResponse.Success(
+                createPrepareResponse().copy(expectedAmount = "1500000", minAmount = "1400000", unwrapAmount = "5"),
+            )
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareWithdraw(walletId, marketId, ADDRESS, amount = null)
+
+            // Assert
+            assertThat(body.captured.isEntire).isTrue()
+            assertThat(body.captured.amount).isNull()
+            val expected = EarnVaultWithdrawPreparation(
+                batch = expectedBatch,
+                expectedAmount = BigDecimal("1.500000"),
+                minAmount = BigDecimal("1.400000"),
+                unwrapAmount = BigDecimal("0.000005"),
+            )
+            assertThat(result).isEqualTo(expected.right())
+        }
+
+        @Test
+        fun `GIVEN 18 decimals WHEN prepareWithdraw partial THEN body carries minimal units`() = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            val body = slot<EarnVaultWithdrawPrepareBody>()
+            coEvery { api.prepareWithdraw(any(), capture(body)) } returns ApiResponse.Success(
+                createPrepareResponse().copy(expectedAmount = "1", minAmount = "1"),
+            )
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareWithdraw(walletId, marketId, ADDRESS, BigDecimal("0.5"))
+
+            // Assert
+            assertThat(body.captured.amount).isEqualTo("500000000000000000")
+            assertThat(body.captured.isEntire).isNull()
+            assertThat(result.getOrNull()?.unwrapAmount).isNull()
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NonPositiveAmount {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN non positive amount WHEN prepareDeposit THEN InvalidPreparation and api not called`(
+            model: NonPositiveAmountModel,
+        ) = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareDeposit(walletId, marketId, ADDRESS, model.amount)
+
+            // Assert
+            val expected = EarnVaultError.InvalidPreparation(
+                "Amount ${model.amount} is not a positive whole number of minimal units",
+            )
+            assertThat(result).isEqualTo(expected.left())
+            coVerify(exactly = 0) { api.prepareDeposit(any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            NonPositiveAmountModel(BigDecimal.ZERO),
+            NonPositiveAmountModel(BigDecimal("-1")),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class MissingAmount {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN missing expected or min amount WHEN prepareWithdraw THEN InvalidPreparation`(
+            model: MissingAmountModel,
+        ) = runTest {
+            // Arrange
+            givenMarkets(createMarketDto())
+            coEvery { api.prepareWithdraw(any(), any()) } returns ApiResponse.Success(model.response)
+            val repository = createRepository()
+
+            // Act
+            val result = repository.prepareWithdraw(walletId, marketId, ADDRESS, amount = null)
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.InvalidPreparation("Withdrawal amounts are missing").left())
+        }
+
+        private fun provideTestModels() = listOf(
+            MissingAmountModel(createPrepareResponse().copy(expectedAmount = null, minAmount = "1")),
+            MissingAmountModel(createPrepareResponse().copy(expectedAmount = "1", minAmount = null)),
+        )
+    }
+
     private fun givenMarkets(vararg markets: EarnVaultMarketDto) {
         coEvery { api.getMarkets() } returns ApiResponse.Success(EarnVaultMarketsResponse(items = markets.toList()))
     }
@@ -429,16 +669,29 @@ internal class DefaultEarnVaultRepositoryTest {
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> networkError() = ApiResponse.Error(networkFailure) as ApiResponse<T>
 
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> apiError(cause: ApiResponseError) = ApiResponse.Error(cause) as ApiResponse<T>
+
     // The repository keeps its stores in fields, so every test needs a fresh one
     private fun createRepository() = DefaultEarnVaultRepository(
         api = api,
         marketConverter = EarnVaultMarketConverter(),
         positionsConverter = EarnVaultPositionsConverter(),
         apyHistoryConverter = EarnVaultApyHistoryConverter(),
+        depositPreparationConverter = EarnVaultDepositPreparationConverter(EarnVaultBatchConverter()),
+        withdrawPreparationConverter = EarnVaultWithdrawPreparationConverter(EarnVaultBatchConverter()),
         errorConverter = EarnVaultErrorConverter(NetworkJsonFactory.create()),
         dispatchers = TestingCoroutineDispatcherProvider(),
         currentTimeProvider = { now },
     )
+
+    data class NonPositiveAmountModel(val amount: BigDecimal) {
+        override fun toString(): String = amount.toPlainString()
+    }
+
+    data class MissingAmountModel(val response: EarnVaultPrepareResponse) {
+        override fun toString(): String = "expected=${response.expectedAmount}, min=${response.minAmount}"
+    }
 
     private companion object {
         const val NETWORK = "ethereum"

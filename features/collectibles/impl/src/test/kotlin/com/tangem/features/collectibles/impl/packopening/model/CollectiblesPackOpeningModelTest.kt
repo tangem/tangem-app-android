@@ -612,7 +612,7 @@ internal class CollectiblesPackOpeningModelTest {
             CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
                 amount = "+" + usdc("42.5"),
                 price = usdc("51", minDecimals = 0),
-                cardImageUrl = "https://tangem.com/front.png",
+                cardImageUrl = "https://tangem.com/thumbnail.png",
                 cardTitle = "2024 #216 Pikachu",
             ),
         )
@@ -640,7 +640,7 @@ internal class CollectiblesPackOpeningModelTest {
         // Assert
         assertThat(sheetWhileLoading).isNull()
         assertThat(shownSheet).isInstanceOf(CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback::class.java)
-        verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
+        verify(exactly = 1) { imagePreloader.preload(PACK.images.thumbnail) }
     }
 
     @Test
@@ -826,8 +826,8 @@ internal class CollectiblesPackOpeningModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageBackUrl!!) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.front) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.back) }
         }
 
         @Test
@@ -1437,23 +1437,19 @@ internal class CollectiblesPackOpeningModelTest {
             }
 
         @Test
-        fun `GIVEN the region check fails WHEN sell back tapped THEN a generic error is shown and no sale starts`() =
-            runTest {
-                // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
-                val model = openPack()
+        fun `GIVEN the region check fails WHEN sell back tapped THEN the sale starts`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
+            val model = openPack()
 
-                // Act
-                model.reveal().onSellBackClick()
-                advanceUntilIdle()
+            // Act
+            model.reveal().onSellBackClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
-                verify(exactly = 1) {
-                    messageSender.send(errorToast(resourceReference(R.string.common_something_went_wrong)))
-                }
-                coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
-            }
+            // Assert
+            coVerify(exactly = 1) { buybackCollectibleUseCase(userWallet, PACK.nftAddress) }
+        }
 
         @Test
         fun `GIVEN a sale in progress WHEN sell back tapped again THEN no second sale starts`() = runTest {

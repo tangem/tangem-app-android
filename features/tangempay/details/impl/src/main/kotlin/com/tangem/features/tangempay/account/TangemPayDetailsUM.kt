@@ -117,9 +117,14 @@ internal sealed interface CardsProgressBannerUM {
 
     data object Activating : CardsProgressBannerUM
 
-    data class Delivering(val onActivateClick: (() -> Unit)?) : CardsProgressBannerUM
+    data class Delivering(
+        val onActivateClick: (() -> Unit)?,
+        val isGotCardButton: Boolean = false,
+    ) : CardsProgressBannerUM
 
     data object DeliveringMultiple : CardsProgressBannerUM
+
+    data object PlasticIssuing : CardsProgressBannerUM
 }
 
 internal fun TangemPayCardState.toUiState(): TangemPayCardUiState = when (this) {

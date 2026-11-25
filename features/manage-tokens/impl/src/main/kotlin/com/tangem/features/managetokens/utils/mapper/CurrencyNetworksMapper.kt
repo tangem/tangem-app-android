@@ -2,9 +2,11 @@ package com.tangem.features.managetokens.utils.mapper
 
 import com.tangem.domain.managetokens.model.ManagedCryptoCurrency
 import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
+import com.tangem.domain.managetokens.model.rank
 import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.NetworksUM
 import com.tangem.features.managetokens.entity.item.CurrencyNetworkUM
+import com.tangem.features.managetokens.entity.toNetworkLabelUM
 import com.tangem.features.managetokens.utils.list.CurrencyUpdates
 import com.tangem.features.managetokens.utils.ui.getIconRes
 import kotlinx.collections.immutable.toImmutableList
@@ -70,6 +72,7 @@ internal fun SourceNetwork.toCurrencyNetworkModel(
         currencySymbol = network.currencySymbol,
         onLongClick = { onLongTap(this) },
         isMainNetwork = this is SourceNetwork.Main,
+        label = rank.toNetworkLabelUM(networkId = network.rawId),
         onSelectedStateChange = { selected ->
             onSelectedStateChange(this, selected)
         },

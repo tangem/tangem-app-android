@@ -12,7 +12,10 @@ sealed interface JointOperationCreateError {
     /** The on-chain Safe does not match the composition the app knows — never sign against such a contract */
     data object CompositionMismatch : JointOperationCreateError
 
-    /** The transfer is not a plain native send or an ERC-20 `transfer`, or the Safe would call itself */
+    /**
+     * The transfer is not a plain native send or an ERC-20 `transfer`, the batch cannot be packed, or the Safe would
+     * call itself
+     */
     data object InvalidPayload : JointOperationCreateError
 
     /**

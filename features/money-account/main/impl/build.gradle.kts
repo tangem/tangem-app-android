@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.domain.moneyAccount)
     implementation(projects.domain.moneyAccount.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
 
     /** Features api */
     implementation(projects.features.moneyAccount.main.api)

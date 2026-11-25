@@ -27,6 +27,7 @@ internal class PolymarketWalletErrorResolver @Inject constructor(
     }
 
     private fun resolveHttp(error: ApiResponseError.HttpException): PolymarketWalletError {
+        if (problemDetailParser.isWalletNotAuthorized(error)) return PolymarketWalletError.WalletNotAuthorized
         val detail = problemDetailParser.parseDetail(error.errorBody)
         return when (error.code) {
             Code.BAD_REQUEST -> PolymarketWalletError.InvalidRequest

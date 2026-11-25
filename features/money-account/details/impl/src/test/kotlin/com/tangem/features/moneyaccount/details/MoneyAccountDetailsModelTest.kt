@@ -449,7 +449,7 @@ internal class MoneyAccountDetailsModelTest {
                     TangemPayAnalyticsEvents.TermsAndLimitsClicked(product = TangemPayAnalyticsEvents.Product.ACCOUNT),
                 )
             }
-            verify(exactly = 1) { urlOpener.openUrl(TERMS_URL) }
+            verify(exactly = 1) { urlOpener.openUrl(match { it.startsWith(TERMS_URL) }) }
             model.onDestroy()
         }
 
@@ -1651,7 +1651,7 @@ internal class MoneyAccountDetailsModelTest {
         const val CUSTOMER_ID = "customer"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
-        const val TERMS_URL = "https://tangem.com/docs/en/virtual-account-terms.pdf"
+        const val TERMS_URL = "https://paera.com/tangempay"
 
         val CREDENTIALS = MockBankCredentials.bankCredentials()
     }

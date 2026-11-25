@@ -80,7 +80,7 @@ import dev.chrisbanes.haze.rememberHazeState
  * Design-system v2 modal bottom sheet: a floating modal-material card with a drag indicator,
  * optional [title] slot and [content], shown above a dimmed scrim.
  *
- * Version: 1.1.4
+ * Version: 1.1.5
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=8256-1265&m=dev)
  *
@@ -137,8 +137,9 @@ import dev.chrisbanes.haze.rememberHazeState
  *   pays and when. Ignored in the dialog presentation (nothing is registered in a host there,
  *   and a warm-up dialog would be a real window) and in previews.
  * @param title pinned slot above the content, typically a navigation-style header
- * @param content content of the sheet below [title]. The card sizes itself from its intrinsic height, so it
- *   must not contain a `SubcomposeLayout` (lazy lists, `BoxWithConstraints`, scaffolds) — that throws on open.
+ * @param content content of the sheet below [title]. The card sizes itself from its intrinsic height, so a
+ *   `SubcomposeLayout` inside (lazy lists, `BoxWithConstraints`, scaffolds, a Decompose `Children` stack) throws
+ *   on open unless the part holding it is marked with [modalHeightFromMeasure].
  */
 @Composable
 inline fun <reified T : TangemBottomSheetConfigContent> TangemModal(
@@ -206,7 +207,7 @@ inline fun <reified T : TangemBottomSheetConfigContent> TangemModal(
 /** Public namespace of the modal component. */
 object TangemModal {
 
-    val version = DsVersion(major = 1, minor = 1, patch = 4)
+    val version = DsVersion(major = 1, minor = 1, patch = 5)
 
     /**
      * Where the modal is presented.

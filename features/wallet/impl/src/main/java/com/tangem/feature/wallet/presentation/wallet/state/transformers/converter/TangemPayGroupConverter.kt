@@ -60,6 +60,8 @@ internal class TangemPayGroupConverter(
             balance = if (balances.isEmpty()) null else formatUsd(balances.fold(BigDecimal.ZERO, BigDecimal::add)),
             balanceCaption = stringReference(USD_CURRENCY_CODE),
             isBalanceFlickering = paymentStatus.value.isRefreshing() || moneyStatus.value.isRefreshing(),
+            shouldShowUpdateWarning = paymentStatus.value.source == StatusSource.ONLY_CACHE ||
+                moneyStatus.value.source == StatusSource.ONLY_CACHE,
             isExpanded = isExpanded,
             isActionRequired = isActionRequired,
             onClick = { clickIntents.onTangemPayGroupClick(accountId = groupAccountId, isExpanded = isExpanded) },

@@ -6,8 +6,13 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
+import com.tangem.feature.rating.toggles.RatingFeatureToggles
+import com.tangem.feature.rating.ui.RateExperienceTempTexts
 import com.tangem.feature.rating.ui.RatingFeedbackBS
 import com.tangem.feature.rating.ui.RatingUM
 import com.tangem.feature.swap.domain.SwapFeedbackUseCase
@@ -32,9 +37,16 @@ internal class RatingModel @Inject constructor(
     private val swapFeedbackUseCase: SwapFeedbackUseCase,
     private val uiMessageSender: UiMessageSender,
     private val appCoroutineScope: AppCoroutineScope,
+    ratingFeatureToggles: RatingFeatureToggles,
 ) : Model() {
 
     private val params: RatingComponent.Params = paramsContainer.require()
+
+    /**
+     * Read once, so a screen never switches between the inline stars and the button while it is open.
+     * In this mode the rating is known only from the local store: the survey vendor is called solely on submit.
+     */
+    val isRateExperienceButtonEnabled: Boolean = ratingFeatureToggles.isRateExperienceButtonEnabled
 
     val state: StateFlow<RatingUM>
         field = MutableStateFlow(
@@ -42,22 +54,49 @@ internal class RatingModel @Inject constructor(
                 state = RatingUM.RatingState.Loading,
                 feedbackBottomSheet = TangemBottomSheetConfig.Empty,
                 onRatingSelected = ::onRatingSelected,
+                onRateExperienceClick = ::onRateExperienceClick,
             ),
         )
 
     init {
-        modelScope.launch {
-            swapFeedbackUseCase.ensureLoaded(params.txExternalId)
+        if (isRateExperienceButtonEnabled) {
             subscribeOnRatingUpdates()
+        } else {
+            modelScope.launch {
+                swapFeedbackUseCase.ensureLoaded(params.txExternalId)
+                subscribeOnRatingUpdates()
+            }
         }
     }
 
     fun onRatingSelected(rating: Int) {
         state.update { current ->
             val ratingState = current.state as? RatingUM.RatingState.Unrated ?: return@update current
+            val openContent = current.feedbackBottomSheet.content as? RatingFeedbackBS
+            val feedbackBottomSheet = if (isRateExperienceButtonEnabled && openContent != null) {
+                // The stars live inside the open sheet, so changing them must keep the text typed so far
+                current.feedbackBottomSheet.copy(content = openContent.copy(selectedRating = rating))
+            } else {
+                buildFeedbackBottomSheet(rating)
+            }
             current.copy(
                 state = ratingState.copy(selectedRating = rating),
-                feedbackBottomSheet = buildFeedbackBottomSheet(rating),
+                feedbackBottomSheet = feedbackBottomSheet,
+            )
+        }
+    }
+
+    fun onRateExperienceClick() {
+        state.update { current ->
+            if (!isRateExperienceButtonEnabled || current.state !is RatingUM.RatingState.Unrated) {
+                return@update current
+            }
+            if ((current.feedbackBottomSheet.content as? RatingFeedbackBS)?.isSubmitting == true) {
+                return@update current
+            }
+            current.copy(
+                state = RatingUM.RatingState.Unrated(selectedRating = null),
+                feedbackBottomSheet = buildFeedbackBottomSheet(rating = null),
             )
         }
     }
@@ -69,8 +108,8 @@ internal class RatingModel @Inject constructor(
             .launchIn(modelScope)
     }
 
-    // Subscription starts after ensureLoaded completes, so a null here means the load finished without
-    // storing anything — the read failed — and the user is offered the stars rather than a dead state
+    // A null means nothing is stored: either the remote load finished without storing anything (inline stars)
+    // or the swap was never rated from this device (button). Either way the user is offered the rating.
     private fun toRatingState(entry: SwapRating?): RatingUM.RatingState {
         return when (entry) {
             is SwapRating.Rated -> RatingUM.RatingState.AlreadyRated(entry.rating)
@@ -130,13 +169,25 @@ internal class RatingModel @Inject constructor(
         // persisting the rating can fail on its own, and the user must not be left on a spinner for it.
         appCoroutineScope.launch {
             swapFeedbackUseCase.submit(submitParams)
-                .onRight { applyRatingState(RatingUM.RatingState.AlreadyRated(rating = selectedRating)) }
+                .onRight {
+                    applyRatingState(RatingUM.RatingState.AlreadyRated(rating = selectedRating))
+                    if (isRateExperienceButtonEnabled) showFeedbackSentToast()
+                }
                 .onLeft { error ->
                     TangemLogger.e("RatingModel: failed to submit swap feedback: $error")
                     setSubmitting(isSubmitting = false)
                     uiMessageSender.send(SnackbarMessage(resourceReference(R.string.common_unknown_error)))
                 }
         }
+    }
+
+    private fun showFeedbackSentToast() {
+        uiMessageSender.send(
+            TangemToastMessage(
+                label = stringReference(RateExperienceTempTexts.FEEDBACK_SENT),
+                appearance = TangemToast.Appearance.Success,
+            ),
+        )
     }
 
     private fun setSubmitting(isSubmitting: Boolean) {
@@ -147,7 +198,7 @@ internal class RatingModel @Inject constructor(
         }
     }
 
-    private fun buildFeedbackBottomSheet(rating: Int): TangemBottomSheetConfig {
+    private fun buildFeedbackBottomSheet(rating: Int?): TangemBottomSheetConfig {
         return TangemBottomSheetConfig(
             isShown = true,
             onDismissRequest = ::onDismissFeedbackBottomSheet,
@@ -158,6 +209,7 @@ internal class RatingModel @Inject constructor(
                 onFeedbackChanged = ::onFeedbackChanged,
                 onDismiss = ::onDismissFeedbackBottomSheet,
                 onSubmit = ::onSubmit,
+                onRatingSelected = ::onRatingSelected,
             ),
         )
     }

@@ -1,5 +1,6 @@
 package com.tangem.domain.polymarket.flow
 
+import com.google.common.truth.Truth.assertThat
 import arrow.core.left
 import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
@@ -36,17 +37,23 @@ internal class PredictionWithdrawalTrackerTest {
     private val getState: GetPredictionWithdrawalStateUseCase = mockk()
     private val config = PredictionWithdrawalTrackingConfig(interval = 5.seconds, maxAttempts = 3)
 
+    private var stored: PredictionWithdrawalRecord? = null
+
     @BeforeEach
     fun resetMocks() {
         clearMocks(store, submitInteractor, getState)
-        coEvery { store.clear(any()) } returns Unit
+        stored = null
+        coEvery { store.get(WALLET_ID) } answers { stored }
+        coEvery { store.clearBatch(WALLET_ID, any()) } answers {
+            if (stored?.batch == secondArg<PredictionWithdrawalBatch>()) stored = null
+        }
     }
 
     @Test
     fun `GIVEN a recorded id WHEN tracked THEN the state is polled every interval until confirmed and the record is cleared`() =
         runTest {
             // Arrange
-            coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+            stored = record(transactionId = TX_ID)
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returnsMany listOf(
                 receipt(PredictionWithdrawalState.IN_PROGRESS).right(),
                 receipt(PredictionWithdrawalState.CONFIRMED).right(),
@@ -60,11 +67,11 @@ internal class PredictionWithdrawalTrackerTest {
 
             // Assert
             coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 0) { store.clear(WALLET_ID) }
+            coVerify(exactly = 0) { store.clearBatch(WALLET_ID, BATCH) }
             advanceTimeBy(5.seconds)
             runCurrent()
             coVerify(exactly = 2) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
             advanceTimeBy(5.seconds)
             runCurrent()
             coVerify(exactly = 2) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
@@ -73,7 +80,7 @@ internal class PredictionWithdrawalTrackerTest {
     @Test
     fun `GIVEN a record without an id WHEN tracked THEN the batch is resent once and its id is polled`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = null)
+        stored = record(transactionId = null)
         coEvery {
             submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
         } returns receipt(PredictionWithdrawalState.IN_PROGRESS).right()
@@ -89,13 +96,13 @@ internal class PredictionWithdrawalTrackerTest {
         // Assert
         coVerify(exactly = 1) { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) }
         coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-        coVerify(exactly = 1) { store.clear(WALLET_ID) }
+        coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
     }
 
     @Test
     fun `GIVEN the resend is refused WHEN tracked THEN nothing is polled and the record stays`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = null)
+        stored = record(transactionId = null)
         coEvery { submitInteractor.resend(any(), any()) } returns
             PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NonceTaken(detail = null)).left()
         val tracker = createTracker()
@@ -107,14 +114,14 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 0) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
     fun `GIVEN the wallet is busy once WHEN tracked THEN the batch is resent after an interval and its id is polled`() =
         runTest {
             // Arrange
-            coEvery { store.get(WALLET_ID) } returns record(transactionId = null)
+            stored = record(transactionId = null)
             coEvery {
                 submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
             } returnsMany listOf(
@@ -139,14 +146,14 @@ internal class PredictionWithdrawalTrackerTest {
             runCurrent()
             coVerify(exactly = 2) { submitInteractor.resend(any(), any()) }
             coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
         }
 
     @Test
     fun `GIVEN the wallet stays busy WHEN tracked THEN the resend stops at the attempt cap and nothing is polled`() =
         runTest {
             // Arrange
-            coEvery { store.get(WALLET_ID) } returns record(transactionId = null)
+            stored = record(transactionId = null)
             coEvery { submitInteractor.resend(any(), any()) } returns PredictionWithdrawalFailure.WalletBusy.left()
             val tracker = createTracker()
 
@@ -158,18 +165,18 @@ internal class PredictionWithdrawalTrackerTest {
             // Assert
             coVerify(exactly = 3) { submitInteractor.resend(any(), any()) }
             coVerify(exactly = 0) { getState(any(), any()) }
-            coVerify(exactly = 0) { store.clear(any()) }
+            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
         }
 
     @Test
     fun `GIVEN the id was recorded while the wallet was busy WHEN tracked THEN it is polled without a second resend`() =
         runTest {
             // Arrange
-            coEvery { store.get(WALLET_ID) } returnsMany listOf(
-                record(transactionId = null),
-                record(transactionId = TX_ID),
-            )
-            coEvery { submitInteractor.resend(any(), any()) } returns PredictionWithdrawalFailure.WalletBusy.left()
+            stored = record(transactionId = null)
+            coEvery { submitInteractor.resend(any(), any()) } answers {
+                stored = record(transactionId = TX_ID)
+                PredictionWithdrawalFailure.WalletBusy.left()
+            }
             coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } returns
                 receipt(PredictionWithdrawalState.CONFIRMED).right()
             val tracker = createTracker()
@@ -188,7 +195,7 @@ internal class PredictionWithdrawalTrackerTest {
     fun `GIVEN the resend answers with a terminal receipt WHEN tracked THEN the record is cleared and nothing is polled`() =
         runTest {
             // Arrange
-            coEvery { store.get(WALLET_ID) } returns record(transactionId = null)
+            stored = record(transactionId = null)
             coEvery {
                 submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue)
             } returns receipt(PredictionWithdrawalState.CONFIRMED).right()
@@ -200,14 +207,14 @@ internal class PredictionWithdrawalTrackerTest {
             runCurrent()
 
             // Assert
-            coVerify(exactly = 1) { store.clear(WALLET_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
             coVerify(exactly = 0) { getState(any(), any()) }
         }
 
     @Test
     fun `GIVEN no record WHEN tracked THEN nothing is resent or polled`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns null
+        stored = null
         val tracker = createTracker()
 
         // Act
@@ -223,7 +230,7 @@ internal class PredictionWithdrawalTrackerTest {
     @Test
     fun `GIVEN leg one fails WHEN polled THEN the record is cleared and polling stops`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+        stored = record(transactionId = TX_ID)
         coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.FAILED).right()
         val tracker = createTracker()
 
@@ -234,31 +241,36 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
-        coVerify(exactly = 1) { store.clear(WALLET_ID) }
+        coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
     }
 
     @Test
-    fun `GIVEN the finished record cannot be cleared WHEN polled THEN the clear is retried on the next poll`() = runTest {
-        // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
-        coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.CONFIRMED).right()
-        coEvery { store.clear(WALLET_ID) } throws IllegalStateException("disk full") andThen Unit
-        val tracker = createTracker()
+    fun `GIVEN the finished record cannot be cleared WHEN polled THEN the clear is retried on the next poll`() =
+        runTest {
+            // Arrange
+            stored = record(transactionId = TX_ID)
+            coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.CONFIRMED).right()
+            var clearAttempts = 0
+            coEvery { store.clearBatch(WALLET_ID, BATCH) } answers {
+                if (clearAttempts++ == 0) throw IllegalStateException("disk full")
+                stored = null
+            }
+            val tracker = createTracker()
 
-        // Act
-        tracker.track(WALLET_ID)
-        advanceTimeBy(20.seconds)
-        runCurrent()
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
 
-        // Assert
-        coVerify(exactly = 2) { getState(any(), any()) }
-        coVerify(exactly = 2) { store.clear(WALLET_ID) }
-    }
+            // Assert
+            coVerify(exactly = 2) { getState(any(), any()) }
+            coVerify(exactly = 2) { store.clearBatch(WALLET_ID, BATCH) }
+        }
 
     @Test
     fun `GIVEN the id is not this wallet's WHEN polled THEN polling stops and the record stays`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+        stored = record(transactionId = TX_ID)
         coEvery { getState(any(), any()) } returns PredictionWithdrawError.NotFound.left()
         val tracker = createTracker()
 
@@ -269,13 +281,13 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
     fun `GIVEN the network drops WHEN polled THEN polling continues up to the attempt cap`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+        stored = record(transactionId = TX_ID)
         coEvery { getState(any(), any()) } returns PredictionWithdrawError.Network.left()
         val tracker = createTracker()
 
@@ -286,13 +298,13 @@ internal class PredictionWithdrawalTrackerTest {
 
         // Assert
         coVerify(exactly = 3) { getState(any(), any()) }
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
     @Test
     fun `GIVEN a loop is running WHEN tracked again THEN one loop runs`() = runTest {
         // Arrange
-        coEvery { store.get(WALLET_ID) } returns record(transactionId = TX_ID)
+        stored = record(transactionId = TX_ID)
         coEvery { getState(any(), any()) } returns receipt(PredictionWithdrawalState.IN_PROGRESS).right()
         val tracker = createTracker()
 
@@ -303,9 +315,100 @@ internal class PredictionWithdrawalTrackerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { store.get(WALLET_ID) }
         coVerify(exactly = 1) { getState(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN a new batch replaced the tracked one WHEN polled THEN the new id is tracked and only its record is cleared`() =
+        runTest {
+            // Arrange
+            val replacement = PredictionWithdrawalRecord(batch = BATCH.copy(nonce = "10"), transactionId = NEW_TX_ID)
+            stored = record(transactionId = TX_ID)
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) } returns
+                receipt(PredictionWithdrawalState.CONFIRMED).copy(transactionId = NEW_TX_ID).right()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            runCurrent()
+            stored = replacement
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 0) { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) }
+            coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) }
+            coVerify(exactly = 0) { store.clearBatch(WALLET_ID, BATCH) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, replacement.batch) }
+        }
+
+    @Test
+    fun `GIVEN the record was cleared elsewhere WHEN polled THEN polling stops`() = runTest {
+        // Arrange
+        stored = record(transactionId = TX_ID)
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        runCurrent()
+        stored = null
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 0) { getState(any(), any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the resend sent a replacement that finished WHEN tracked THEN the replacement is tracked until released`() =
+        runTest {
+            // Arrange
+            val replacement = PredictionWithdrawalRecord(batch = BATCH.copy(nonce = "10"), transactionId = NEW_TX_ID)
+            stored = record(transactionId = null)
+            coEvery { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) } answers {
+                stored = replacement
+                receipt(PredictionWithdrawalState.CONFIRMED).copy(transactionId = NEW_TX_ID).right()
+            }
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) } returns
+                receipt(PredictionWithdrawalState.CONFIRMED).copy(transactionId = NEW_TX_ID).right()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) }
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, replacement.batch) }
+            assertThat(stored).isNull()
+        }
+
+    @Test
+    fun `GIVEN a replacement is saved while the state is read WHEN the old batch finishes THEN the replacement is tracked`() =
+        runTest {
+            // Arrange
+            val replacement = PredictionWithdrawalRecord(batch = BATCH.copy(nonce = "10"), transactionId = NEW_TX_ID)
+            stored = record(transactionId = TX_ID)
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = TX_ID) } answers {
+                stored = replacement
+                receipt(PredictionWithdrawalState.CONFIRMED).right()
+            }
+            coEvery { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) } returns
+                receipt(PredictionWithdrawalState.CONFIRMED).copy(transactionId = NEW_TX_ID).right()
+            val tracker = createTracker()
+
+            // Act
+            tracker.track(WALLET_ID)
+            advanceTimeBy(20.seconds)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { store.clearBatch(WALLET_ID, BATCH) }
+            coVerify(exactly = 1) { getState(walletId = WALLET_ID.stringValue, transactionId = NEW_TX_ID) }
+            assertThat(stored).isNull()
+        }
 
     private fun TestScope.createTracker() = PredictionWithdrawalTracker(
         store = store,
@@ -316,14 +419,7 @@ internal class PredictionWithdrawalTrackerTest {
     )
 
     private fun record(transactionId: String?) = PredictionWithdrawalRecord(
-        batch = PredictionWithdrawalBatch(
-            ownerAddress = "0x00000000000000000000000000000000000000a1",
-            depositWalletAddress = "0x00000000000000000000000000000000000000d2",
-            nonce = "9",
-            deadline = "4102444800",
-            call = PolymarketApprovalCall(target = PolymarketContracts.COLLATERAL, value = "0", data = "0xa9059cbb"),
-            signature = "0xsig",
-        ),
+        batch = BATCH,
         transactionId = transactionId,
     )
 
@@ -336,5 +432,15 @@ internal class PredictionWithdrawalTrackerTest {
     private companion object {
         val WALLET_ID = UserWalletId("011")
         const val TX_ID = "0x4f2c"
+        const val NEW_TX_ID = "0x7b10"
+
+        val BATCH = PredictionWithdrawalBatch(
+            ownerAddress = "0x00000000000000000000000000000000000000a1",
+            depositWalletAddress = "0x00000000000000000000000000000000000000d2",
+            nonce = "9",
+            deadline = "4102444800",
+            call = PolymarketApprovalCall(target = PolymarketContracts.COLLATERAL, value = "0", data = "0xa9059cbb"),
+            signature = "0xsig",
+        )
     }
 }

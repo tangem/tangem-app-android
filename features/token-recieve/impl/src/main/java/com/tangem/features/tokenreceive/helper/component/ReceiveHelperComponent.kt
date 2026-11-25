@@ -68,6 +68,7 @@ internal class ReceiveHelperComponent(
                     tokenName = model.params.tokenName,
                     address = model.params.address,
                     exchange = route.exchange,
+                    callback = model,
                 ),
             )
         }
@@ -89,5 +90,6 @@ internal class ReceiveHelperComponent(
 
     interface ModelCallback {
         fun onReceiveHelperDismiss()
+        fun onNeedHelpClick()
     }
 }

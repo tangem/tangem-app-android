@@ -1,6 +1,6 @@
 package com.tangem.features.earn.flow.impl.ui.state
 
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.earn.api.ui.EarnRowUM
