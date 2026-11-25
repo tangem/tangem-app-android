@@ -4,8 +4,8 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
-import com.tangem.common.routing.deeplink.toContextualRoute
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer

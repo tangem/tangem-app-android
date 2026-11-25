@@ -1,10 +1,9 @@
-package com.tangem.common.routing.deeplink
+package com.tangem.features.onramp.deeplink
 
 import com.tangem.common.routing.AppRoute
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.model.OnrampSource
-import com.tangem.features.onramp.deeplink.BuyDeepLinkHandler
 import java.net.URI
 
 /**

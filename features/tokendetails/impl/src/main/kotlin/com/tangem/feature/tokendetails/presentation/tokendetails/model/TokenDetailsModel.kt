@@ -8,8 +8,8 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.MarketingDeeplink
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.MarketingDeeplink
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
