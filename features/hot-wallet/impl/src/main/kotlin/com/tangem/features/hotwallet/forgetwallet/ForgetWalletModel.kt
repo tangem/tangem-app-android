@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
+import com.tangem.features.details.component.DetailsEntry
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -225,7 +226,7 @@ internal class ForgetWalletModel @Inject constructor(
             if (!hasUserWallets) signOutFromCloud(after = backupDeletion)
 
             if (hasUserWallets) {
-                router.popTo(AppRoute.Details::class)
+                router.popTo(DetailsEntry::class)
             } else {
                 router.replaceAll(AppRoute.Home(entryReason = AppRoute.Home.EntryReason.LastWalletForgotten))
             }

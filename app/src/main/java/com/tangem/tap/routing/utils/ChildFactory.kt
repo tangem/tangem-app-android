@@ -16,7 +16,6 @@ import com.tangem.features.account.CryptoAccountIntroComponent
 import com.tangem.features.addressbook.AddressBookComponent
 import com.tangem.features.allservices.api.AllServicesComponent
 import com.tangem.features.createwalletstart.CreateWalletStartComponent
-import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.disclaimer.api.components.DisclaimerComponent
 import com.tangem.features.earn.api.EarnEntryComponent
 import com.tangem.features.feed.earn.EarnTypeComponent
@@ -72,17 +71,12 @@ import com.tangem.features.welcome.WelcomeComponent as NewWelcomeComponent
 @ActivityScoped
 @Suppress("LongParameterList", "LargeClass")
 internal class ChildFactory @Inject constructor(
-    private val detailsComponentFactory: DetailsComponent.Factory,
     private val walletSettingsComponentFactory: WalletSettingsComponent.Factory,
     private val walletBackupComponentFactory: WalletBackupComponent.Factory,
     private val walletHardwareBackupComponentFactory: WalletHardwareBackupComponent.Factory,
     private val hardwareUpgradeStoriesComponentFactory: HardwareUpgradeStoriesComponent.Factory,
     private val disclaimerComponentFactory: DisclaimerComponent.Factory,
     private val manageTokensComponentFactory: ManageTokensComponent.Factory,
-    private val onrampComponentFactory: OnrampComponent.Factory,
-    private val onrampSuccessComponentFactory: OnrampSuccessComponent.Factory,
-    private val buyCryptoComponentFactory: BuyCryptoComponent.Factory,
-    private val sellCryptoComponentFactory: SellCryptoComponent.Factory,
     private val onboardingEntryComponentFactory: OnboardingEntryComponent.Factory,
     private val newWelcomeComponentFactory: NewWelcomeComponent.Factory,
     private val storiesComponentFactory: StoriesComponent.Factory,
@@ -154,13 +148,6 @@ internal class ChildFactory @Inject constructor(
         return when (route) {
             is AppRoute.Initial -> {
                 Child.Initial
-            }
-            is AppRoute.Details -> {
-                createComponentChild(
-                    context = context,
-                    params = DetailsComponent.Params(route.userWalletId),
-                    componentFactory = detailsComponentFactory,
-                )
             }
             is AppRoute.Disclaimer -> {
                 createComponentChild(
@@ -256,39 +243,6 @@ internal class ChildFactory @Inject constructor(
                         exchangesCount = route.exchangesCount,
                     ),
                     componentFactory = feedEntryComponentFactory,
-                )
-            }
-            is AppRoute.Onramp -> {
-                createComponentChild(
-                    context = context,
-                    params = OnrampComponent.Params(
-                        userWalletId = route.userWalletId,
-                        cryptoCurrency = route.currency,
-                        source = route.source,
-                        initialFiatAmount = route.initialFiatAmount,
-                    ),
-                    componentFactory = onrampComponentFactory,
-                )
-            }
-            is AppRoute.OnrampSuccess -> {
-                createComponentChild(
-                    context = context,
-                    params = OnrampSuccessComponent.Params(route.txId),
-                    componentFactory = onrampSuccessComponentFactory,
-                )
-            }
-            is AppRoute.BuyCrypto -> {
-                createComponentChild(
-                    context = context,
-                    params = BuyCryptoComponent.Params(userWalletId = route.userWalletId),
-                    componentFactory = buyCryptoComponentFactory,
-                )
-            }
-            is AppRoute.SellCrypto -> {
-                createComponentChild(
-                    context = context,
-                    params = SellCryptoComponent.Params(userWalletId = route.userWalletId),
-                    componentFactory = sellCryptoComponentFactory,
                 )
             }
             is AppRoute.Onboarding -> {
