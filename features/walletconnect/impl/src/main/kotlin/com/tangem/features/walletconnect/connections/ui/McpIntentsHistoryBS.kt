@@ -38,6 +38,7 @@ import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -74,7 +75,12 @@ internal fun McpIntentsHistoryBS(state: McpIntentsHistoryUM) {
                 onClose = state.onDismiss,
             )
         },
-        content = { FullHeightIntrinsicBox { McpIntentsHistoryContent(state = it.content) } },
+        content = { um ->
+            McpIntentsHistoryContent(
+                state = um.content,
+                modifier = Modifier.modalHeightFromMeasure(isFullHeight = true),
+            )
+        },
     )
 }
 
