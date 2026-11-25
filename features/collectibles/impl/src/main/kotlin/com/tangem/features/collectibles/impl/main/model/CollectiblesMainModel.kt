@@ -39,6 +39,7 @@ import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMe
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMenuConverter
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesRelinkConverter
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.models.CollectiblePendingPack
@@ -80,6 +81,7 @@ internal class CollectiblesMainModel @Inject constructor(
     private val dismissCollectiblePendingPackUseCase: DismissCollectiblePendingPackUseCase,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory,
+    private val storiesPreloader: CollectiblesStoriesPreloader,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -119,6 +121,7 @@ internal class CollectiblesMainModel @Inject constructor(
         observeBalance()
         observeCollectiblesStatus()
         refreshRegion()
+        storiesPreloader.preload()
     }
 
     fun onScreenResumed() {

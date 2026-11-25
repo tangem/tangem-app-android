@@ -29,6 +29,9 @@ internal object CollectiblesStoriesPreviewData {
         onPreviousSlideClick = {},
         onContinueClick = {},
         onCloseClick = {},
+        onHoldChange = {},
+        onSurfaceAttach = {},
+        onSurfaceDetach = {},
     )
 
     val lastSlideState: CollectiblesStoriesUM = state.copy(currentIndex = state.slides.lastIndex)
