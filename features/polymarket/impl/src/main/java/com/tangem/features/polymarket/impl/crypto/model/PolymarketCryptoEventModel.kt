@@ -27,6 +27,7 @@ import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuick
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -188,6 +189,8 @@ internal class PolymarketCryptoEventModel @Inject constructor(
             PolymarketQuickOrderConfig(order = order, eventTitle = shown.title, windowEndMillis = windowEndMillis),
         )
     }
+
+    fun onQuickOrderPlaced(placement: PolymarketQuickOrderPlacement) = controller.onOrderPlaced(placement)
 
     /** The state ticks once a second, so a tap is judged by the clock as it stands now. */
     private fun contentNow(): PolymarketCryptoEventState.Content? =
