@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.subscribers
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletIcon
@@ -510,7 +509,7 @@ internal class WalletNotificationsSubscriberTest {
         val missingBackup = WalletNotificationUM.MissingBackup(onClick = {})
         val addFunds = WalletNotificationUM.AddFunds(onClick = {})
         val finishWalletActivation = WalletNotificationUM.FinishWalletActivation(
-            messageEffect = TangemMessageEffect.None,
+            isCritical = false,
             isBackupExists = false,
             onClick = {},
         )

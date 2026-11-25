@@ -3,12 +3,9 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state.transfor
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.unit.dp
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.common.ui.notifications.MessageBannerUM
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.button.TangemButtonType
 import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds.message.TangemMessageButtonUM
-import com.tangem.core.ui.ds.message.TangemMessageEffect
-import com.tangem.core.ui.ds.message.TangemMessageUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -27,7 +24,6 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.model.TokenDeta
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenDetailsUM
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.transformer.Transformer
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import com.tangem.core.res.R as CoreResR
@@ -45,20 +41,19 @@ internal class UpdateNotificationsTransformer(
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    private fun mapWarning(warning: CryptoCurrencyWarning): TangemMessageUM {
+    private fun mapWarning(warning: CryptoCurrencyWarning): MessageBannerUM {
         return when (warning) {
-            is CryptoCurrencyWarning.SomeNetworksUnreachable -> TangemMessageUM(
+            is CryptoCurrencyWarning.SomeNetworksUnreachable -> MessageBannerUM(
                 id = "networks_unreachable",
+                title = resourceReference(CoreResR.string.warning_network_unreachable_title),
+                description = resourceReference(CoreResR.string.warning_network_unreachable_message),
                 variant = TangemMessageBanner.Variant.Light,
                 shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_warning_20_filled,
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.warning_network_unreachable_title),
-                subtitle = resourceReference(CoreResR.string.warning_network_unreachable_message),
-                messageEffect = TangemMessageEffect.None,
             )
             is CryptoCurrencyWarning.BalanceNotEnoughForFee -> createFeeWarning(
                 FeeWarningParams(
@@ -82,234 +77,188 @@ internal class UpdateNotificationsTransformer(
                     iconResId = R.drawable.ic_attention_default_24,
                 ),
             )
-            is CryptoCurrencyWarning.BeaconChainShutdown -> TangemMessageUM(
+            is CryptoCurrencyWarning.BeaconChainShutdown -> MessageBannerUM(
                 id = "beacon_chain_shutdown",
+                title = resourceReference(CoreResR.string.warning_beacon_chain_retirement_title),
+                description = resourceReference(CoreResR.string.warning_beacon_chain_retirement_content),
                 variant = TangemMessageBanner.Variant.Light,
                 shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_warning_20_filled,
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.warning_beacon_chain_retirement_title),
-                subtitle = resourceReference(CoreResR.string.warning_beacon_chain_retirement_content),
-                messageEffect = TangemMessageEffect.None,
             )
-            is HederaWarnings.AssociateWarning -> TangemMessageUM(
+            is HederaWarnings.AssociateWarning -> MessageBannerUM(
                 id = "hedera_associate",
+                title = resourceReference(CoreResR.string.warning_hedera_missing_token_association_title),
+                description = resourceReference(CoreResR.string.warning_hedera_missing_token_association_message_brief),
                 variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_warning_20_filled,
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.warning_hedera_missing_token_association_title),
-                subtitle = resourceReference(CoreResR.string.warning_hedera_missing_token_association_message_brief),
-                messageEffect = TangemMessageEffect.None,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
-                        type = TangemButtonType.PrimaryInverse,
-                        onClick = clickIntents::onAssociateClick,
-                    ),
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
+                    onClick = clickIntents::onAssociateClick,
                 ),
             )
-            is HederaWarnings.AssociateWarningWithFee -> TangemMessageUM(
+            is HederaWarnings.AssociateWarningWithFee -> MessageBannerUM(
                 id = "hedera_associate_fee",
-                variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_warning_20_filled,
-                    tintReference = { TangemTheme.colors3.icon.status.warning },
-                ),
-                iconSize = 20.dp,
                 title = resourceReference(CoreResR.string.warning_hedera_missing_token_association_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_hedera_missing_token_association_message,
                     wrappedList(
                         warning.fee.format { crypto(symbol = "", decimals = warning.feeCurrencyDecimals) },
                         warning.feeCurrencySymbol,
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
-                        type = TangemButtonType.PrimaryInverse,
-                        onClick = clickIntents::onAssociateClick,
-                    ),
-                ),
-            )
-            is CryptoCurrencyWarning.RequiredTrustline -> TangemMessageUM(
-                id = "required_trustline",
                 variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_warning_20_filled,
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.warning_hedera_missing_token_association_button_title),
+                    onClick = clickIntents::onAssociateClick,
+                ),
+            )
+            is CryptoCurrencyWarning.RequiredTrustline -> MessageBannerUM(
+                id = "required_trustline",
                 title = resourceReference(CoreResR.string.warning_token_trustline_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_token_trustline_subtitle,
                     wrappedList(
                         warning.requiredAmount.format { crypto(symbol = "", warning.currencyDecimals) }.trim(),
                         warning.currencySymbol,
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.warning_token_trustline_button_title),
-                        type = TangemButtonType.PrimaryInverse,
-                        onClick = clickIntents::onOpenTrustlineClick,
-                    ),
-                ),
-            )
-            is KaspaWarnings.IncompleteTransaction -> TangemMessageUM(
-                id = "kaspa_incomplete",
                 variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_warning_20_filled,
                     tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.warning_token_trustline_button_title),
+                    onClick = clickIntents::onOpenTrustlineClick,
+                ),
+            )
+            is KaspaWarnings.IncompleteTransaction -> MessageBannerUM(
+                id = "kaspa_incomplete",
                 title = resourceReference(CoreResR.string.warning_kaspa_unfinished_token_transaction_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_kaspa_unfinished_token_transaction_message,
                     wrappedList(
                         warning.amount.format { crypto(symbol = "", decimals = warning.currencyDecimals) },
                         warning.currencySymbol,
                     ),
                 ),
-                messageEffect = TangemMessageEffect.Warning,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.common_cancel),
-                        type = TangemButtonType.Secondary,
-                        onClick = clickIntents::onDismissIncompleteTransactionClick,
-                    ),
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.alert_button_try_again),
-                        type = TangemButtonType.Primary,
-                        tangemIconUM = walletInteractionIcon?.let { iconRes ->
-                            TangemIconUM.Icon(
-                                iconRes = iconRes,
-                                tintReference = { TangemTheme.colors3.icon.inverse },
-                            )
-                        },
-                        onClick = clickIntents::onRetryIncompleteTransactionClick,
-                    ),
+                variant = TangemMessageBanner.Variant.Light,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_warning_20_filled,
+                    tintReference = { TangemTheme.colors3.icon.status.warning },
+                ),
+                iconSize = 20.dp,
+                secondaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.common_cancel),
+                    onClick = clickIntents::onDismissIncompleteTransactionClick,
+                ),
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.alert_button_try_again),
+                    onClick = clickIntents::onRetryIncompleteTransactionClick,
+                    iconEnd = walletInteractionIcon?.let { iconRes ->
+                        TangemIconUM.Icon(
+                            iconRes = iconRes,
+                            tintReference = { TangemTheme.colors3.icon.inverse },
+                        )
+                    },
                 ),
             )
-            is CryptoCurrencyWarning.MigrationMaticToPol -> TangemMessageUM(
+            is CryptoCurrencyWarning.MigrationMaticToPol -> MessageBannerUM(
                 id = "migration_matic_pol",
-                variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_warning_20_filled,
-                    tintReference = { TangemTheme.colors3.icon.status.warning },
-                ),
-                iconSize = 20.dp,
                 title = resourceReference(CoreResR.string.warning_matic_migration_title),
-                subtitle = resourceReference(CoreResR.string.warning_matic_migration_message),
-                messageEffect = TangemMessageEffect.None,
-            )
-            is CryptoCurrencyWarning.MigrationClore -> TangemMessageUM(
-                id = "migration_clore",
-                variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_warning_20_filled,
-                    tintReference = { TangemTheme.colors3.icon.status.warning },
-                ),
-                iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.warning_clore_migration_title),
-                subtitle = resourceReference(CoreResR.string.warning_clore_migration_description),
-                messageEffect = TangemMessageEffect.Warning,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.warning_clore_migration_button),
-                        type = TangemButtonType.PrimaryInverse,
-                        onClick = clickIntents::onCloreMigrationClick,
-                    ),
-                ),
-            )
-            is DynamicAddressesWarnings.FundsFound -> TangemMessageUM(
-                id = "dynamic_addresses_funds_found",
-                variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_warning_20_filled,
-                    tintReference = { TangemTheme.colors3.icon.status.warning },
-                ),
-                iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.dynamic_addresses_notification_funds_found_title),
-                subtitle = resourceReference(CoreResR.string.dynamic_addresses_notification_funds_found_description),
-                messageEffect = TangemMessageEffect.None,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.common_learn_more),
-                        type = TangemButtonType.PrimaryInverse,
-                        onClick = clickIntents::onDynamicAddressesFundsFoundLearnMoreClick,
-                    ),
-                ),
-            )
-            is CryptoCurrencyWarning.ExistentialDeposit -> TangemMessageUM(
-                id = "existential_deposit",
+                description = resourceReference(CoreResR.string.warning_matic_migration_message),
                 variant = TangemMessageBanner.Variant.Light,
                 shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_info_20,
-                    tintReference = { TangemTheme.colors3.icon.primary },
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_warning_20_filled,
+                    tintReference = { TangemTheme.colors3.icon.status.warning },
                 ),
                 iconSize = 20.dp,
+            )
+            is CryptoCurrencyWarning.MigrationClore -> MessageBannerUM(
+                id = "migration_clore",
+                title = resourceReference(CoreResR.string.warning_clore_migration_title),
+                description = resourceReference(CoreResR.string.warning_clore_migration_description),
+                variant = TangemMessageBanner.Variant.Light,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_warning_20_filled,
+                    tintReference = { TangemTheme.colors3.icon.status.warning },
+                ),
+                iconSize = 20.dp,
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.warning_clore_migration_button),
+                    onClick = clickIntents::onCloreMigrationClick,
+                ),
+            )
+            is DynamicAddressesWarnings.FundsFound -> MessageBannerUM(
+                id = "dynamic_addresses_funds_found",
+                title = resourceReference(CoreResR.string.dynamic_addresses_notification_funds_found_title),
+                description = resourceReference(CoreResR.string.dynamic_addresses_notification_funds_found_description),
+                variant = TangemMessageBanner.Variant.Light,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_warning_20_filled,
+                    tintReference = { TangemTheme.colors3.icon.status.warning },
+                ),
+                iconSize = 20.dp,
+                primaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.common_learn_more),
+                    onClick = clickIntents::onDynamicAddressesFundsFoundLearnMoreClick,
+                ),
+            )
+            is CryptoCurrencyWarning.ExistentialDeposit -> MessageBannerUM(
+                id = "existential_deposit",
                 title = resourceReference(CoreResR.string.warning_existential_deposit_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_existential_deposit_message,
                     wrappedList(warning.currencyName, warning.edStringValueWithSymbol),
                 ),
-                messageEffect = TangemMessageEffect.None,
-            )
-            is CryptoCurrencyWarning.Rent -> TangemMessageUM(
-                id = "rent_info",
                 variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = true,
-                iconUM = TangemIconUM.Icon(
+                shouldShowGlowRing = false,
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_info_20,
                     tintReference = { TangemTheme.colors3.icon.primary },
                 ),
                 iconSize = 20.dp,
+            )
+            is CryptoCurrencyWarning.Rent -> MessageBannerUM(
+                id = "rent_info",
                 title = resourceReference(CoreResR.string.warning_rent_fee_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_solana_rent_fee_message,
                     wrappedList(
                         warning.rent,
                         warning.exemptionAmount.format { crypto(warning.cryptoCurrency) },
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
-                buttonsUM = persistentListOf(
-                    TangemMessageButtonUM(
-                        text = resourceReference(CoreResR.string.common_later),
-                        type = TangemButtonType.Secondary,
-                        onClick = clickIntents::onCloseRentInfoNotification,
-                    ),
-                ),
-            )
-            is CryptoCurrencyWarning.SomeNetworksNoAccount -> TangemMessageUM(
-                id = "networks_no_account",
                 variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_info_20,
                     tintReference = { TangemTheme.colors3.icon.primary },
                 ),
                 iconSize = 20.dp,
+                secondaryButton = TangemMessageBanner.Button(
+                    text = resourceReference(CoreResR.string.common_later),
+                    onClick = clickIntents::onCloseRentInfoNotification,
+                ),
+            )
+            is CryptoCurrencyWarning.SomeNetworksNoAccount -> MessageBannerUM(
+                id = "networks_no_account",
                 title = resourceReference(CoreResR.string.warning_no_account_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.no_account_generic,
                     wrappedList(
                         warning.amountCurrency.network.name,
@@ -319,32 +268,30 @@ internal class UpdateNotificationsTransformer(
                         warning.amountCurrency.network.currencySymbol,
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
+                variant = TangemMessageBanner.Variant.Light,
+                shouldShowGlowRing = false,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_info_20,
+                    tintReference = { TangemTheme.colors3.icon.primary },
+                ),
+                iconSize = 20.dp,
             )
-            is CryptoCurrencyWarning.TopUpWithoutReserve -> TangemMessageUM(
+            is CryptoCurrencyWarning.TopUpWithoutReserve -> MessageBannerUM(
                 id = "top_up_without_reserve",
-                variant = TangemMessageBanner.Variant.Light,
-                shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_info_20,
-                    tintReference = { TangemTheme.colors3.icon.primary },
-                ),
-                iconSize = 20.dp,
                 title = resourceReference(CoreResR.string.warning_no_account_title),
-                subtitle = resourceReference(CoreResR.string.no_account_send_to_create),
-                messageEffect = TangemMessageEffect.None,
-            )
-            is CryptoCurrencyWarning.FeeResourceInfo -> TangemMessageUM(
-                id = "fee_resource_info",
+                description = resourceReference(CoreResR.string.no_account_send_to_create),
                 variant = TangemMessageBanner.Variant.Light,
                 shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_info_20,
                     tintReference = { TangemTheme.colors3.icon.primary },
                 ),
                 iconSize = 20.dp,
+            )
+            is CryptoCurrencyWarning.FeeResourceInfo -> MessageBannerUM(
+                id = "fee_resource_info",
                 title = resourceReference(CoreResR.string.koinos_mana_level_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.koinos_mana_level_description,
                     wrappedList(
                         formatMana(warning.amount),
@@ -356,32 +303,30 @@ internal class UpdateNotificationsTransformer(
                         },
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
+                variant = TangemMessageBanner.Variant.Light,
+                shouldShowGlowRing = false,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_info_20,
+                    tintReference = { TangemTheme.colors3.icon.primary },
+                ),
+                iconSize = 20.dp,
             )
-            is CryptoCurrencyWarning.UsedOutdatedDataWarning -> TangemMessageUM(
+            is CryptoCurrencyWarning.UsedOutdatedDataWarning -> MessageBannerUM(
                 id = "used_outdated_data",
+                title = resourceReference(CoreResR.string.warning_outdated_data_title),
+                description = resourceReference(CoreResR.string.warning_outdated_data_message),
                 variant = TangemMessageBanner.Variant.Default,
                 shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
+                icon = TangemIconUM.Icon(
                     imageVector = Icons.ic_cloud_exclamation_20,
                     tintReference = { TangemTheme.colors3.icon.primary },
                 ),
                 iconSize = 20.dp,
-                title = resourceReference(CoreResR.string.warning_outdated_data_title),
-                subtitle = resourceReference(CoreResR.string.warning_outdated_data_message),
-                messageEffect = TangemMessageEffect.None,
             )
-            is CryptoCurrencyWarning.IncompleteBalance -> TangemMessageUM(
+            is CryptoCurrencyWarning.IncompleteBalance -> MessageBannerUM(
                 id = "incomplete_balance",
-                variant = TangemMessageBanner.Variant.Default,
-                shouldShowGlowRing = false,
-                iconUM = TangemIconUM.Icon(
-                    imageVector = Icons.ic_warning_20_filled,
-                    tintReference = { TangemTheme.colors3.icon.status.warning },
-                ),
-                iconSize = 20.dp,
                 title = resourceReference(CoreResR.string.warning_incomplete_balance_title),
-                subtitle = resourceReference(
+                description = resourceReference(
                     CoreResR.string.warning_incomplete_balance_message,
                     wrappedList(
                         warning.unspentsLimit.toBigDecimal().format { simple(decimals = 0) },
@@ -389,41 +334,35 @@ internal class UpdateNotificationsTransformer(
                         warning.currencySymbol,
                     ),
                 ),
-                messageEffect = TangemMessageEffect.None,
+                variant = TangemMessageBanner.Variant.Default,
+                shouldShowGlowRing = false,
+                icon = TangemIconUM.Icon(
+                    imageVector = Icons.ic_warning_20_filled,
+                    tintReference = { TangemTheme.colors3.icon.status.warning },
+                ),
+                iconSize = 20.dp,
             )
         }
     }
 
-    private fun createFeeWarning(params: FeeWarningParams): TangemMessageUM {
-        val buttons = if (params.buyCurrency != null) {
-            persistentListOf(
-                TangemMessageButtonUM(
-                    text = resourceReference(
-                        CoreResR.string.common_buy_currency,
-                        wrappedList(params.feeCurrencySymbol),
-                    ),
-                    type = TangemButtonType.PrimaryInverse,
-                    onClick = { clickIntents.onBuyCoinClick(params.buyCurrency) },
+    private fun createFeeWarning(params: FeeWarningParams): MessageBannerUM {
+        val buyButton = params.buyCurrency?.let { buyCurrency ->
+            TangemMessageBanner.Button(
+                text = resourceReference(
+                    CoreResR.string.common_buy_currency,
+                    wrappedList(params.feeCurrencySymbol),
                 ),
+                onClick = { clickIntents.onBuyCoinClick(buyCurrency) },
             )
-        } else {
-            persistentListOf()
         }
 
-        return TangemMessageUM(
+        return MessageBannerUM(
             id = params.id,
-            variant = TangemMessageBanner.Variant.Light,
-            shouldShowGlowRing = buttons.isNotEmpty(),
-            iconUM = TangemIconUM.Icon(
-                imageVector = Icons.ic_warning_20_filled,
-                tintReference = { TangemTheme.colors3.icon.status.warning },
-            ),
-            iconSize = 20.dp,
             title = resourceReference(
                 CoreResR.string.warning_send_blocked_funds_for_fee_title,
                 wrappedList(params.feeCurrencyName),
             ),
-            subtitle = resourceReference(
+            description = resourceReference(
                 CoreResR.string.warning_send_blocked_funds_for_fee_message,
                 wrappedList(
                     params.currency.name,
@@ -433,8 +372,14 @@ internal class UpdateNotificationsTransformer(
                     params.feeCurrencySymbol,
                 ),
             ),
-            messageEffect = TangemMessageEffect.None,
-            buttonsUM = buttons,
+            variant = TangemMessageBanner.Variant.Light,
+            shouldShowGlowRing = buyButton != null,
+            icon = TangemIconUM.Icon(
+                imageVector = Icons.ic_warning_20_filled,
+                tintReference = { TangemTheme.colors3.icon.status.warning },
+            ),
+            iconSize = 20.dp,
+            primaryButton = buyButton,
         )
     }
 

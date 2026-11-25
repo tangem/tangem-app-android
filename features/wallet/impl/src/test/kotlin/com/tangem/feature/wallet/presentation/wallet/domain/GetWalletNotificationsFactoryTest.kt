@@ -3,7 +3,9 @@ package com.tangem.feature.wallet.presentation.wallet.domain
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.common.ui.notifications.MessageBannerUM
 import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.producer.SingleAccountStatusListProducer
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
@@ -267,7 +269,7 @@ internal class GetWalletNotificationsFactoryTest {
             val banner = factory.create(coldWallet, clickIntents).first().notifications.single()
 
             // Act
-            banner.messageUM.buttonsUM.single().onClick()
+            banner.messageUM.buttons.single().onClick()
 
             // Assert
             verify(exactly = 1) { clickIntents.onLinkWalletClick(coldWallet) }
@@ -286,7 +288,7 @@ internal class GetWalletNotificationsFactoryTest {
             val banner = factory.create(hotWallet, clickIntents).first().notifications.single()
 
             // Act
-            banner.messageUM.buttonsUM.single().onClick()
+            banner.messageUM.buttons.single().onClick()
 
             // Assert
             verify(exactly = 1) { clickIntents.onLinkWalletClick(storedWallet) }
@@ -316,7 +318,7 @@ internal class GetWalletNotificationsFactoryTest {
 
         private fun WalletNotificationsSnapshot.isLinkBannerLoading(): Boolean {
             val banner = notifications.filterIsInstance<WalletNotificationUM.LinkWalletToDevice>().single()
-            return banner.messageUM.buttonsUM.single().isLoading
+            return banner.messageUM.buttons.single().isLoading
         }
     }
 
@@ -1144,7 +1146,7 @@ internal class GetWalletNotificationsFactoryTest {
 
         // Assert
         val banner = result.filterIsInstance<WalletNotificationUM.TangemPayRefreshNeeded>().single()
-        val icon = banner.messageUM.buttonsUM.single().tangemIconUM
+        val icon = banner.messageUM.buttons.single().iconEnd
         if (isColdWallet) {
             assertThat(icon).isInstanceOf(TangemIconUM.Icon::class.java)
         } else {
@@ -1489,3 +1491,6 @@ internal class GetWalletNotificationsFactoryTest {
         val LOADED_NON_ZERO = TotalFiatBalance.Loaded(BigDecimal.ONE, StatusSource.ACTUAL)
     }
 }
+
+private val MessageBannerUM.buttons: List<TangemMessageBanner.Button>
+    get() = listOfNotNull(secondaryButton, primaryButton)
