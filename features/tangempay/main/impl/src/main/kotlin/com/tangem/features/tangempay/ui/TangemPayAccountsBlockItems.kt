@@ -79,7 +79,11 @@ internal fun LazyListScope.tangemPayAccountsBlockItems(
 }
 
 @Composable
-private fun TangemPayGroupHeader(groupUM: TangemPayGroupUM.Content, isBalanceHidden: Boolean, modifier: Modifier) {
+private fun TangemPayGroupHeader(
+    groupUM: TangemPayGroupUM.Content,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val effectiveLastIndex by animateIntAsState(
         targetValue = if (groupUM.isExpanded) GROUP_CHILDREN_COUNT else 0,
         animationSpec = if (groupUM.isExpanded) {
@@ -146,7 +150,7 @@ private fun TangemPayGroupHeader(groupUM: TangemPayGroupUM.Content, isBalanceHid
 private fun LazyItemScope.GroupChild(
     groupUM: TangemPayGroupUM.Content,
     index: Int,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val currentIndex = index + 1
