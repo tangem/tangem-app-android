@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.state.ToggleableState
 import com.tangem.core.ui.ds.badge.TangemBadgeColor
 import com.tangem.core.ui.ds.field.search.TangemFieldShape
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.ds.topbar.TangemTopBarType
 import com.tangem.core.ui.ds2.actionmessage.TangemActionMessage
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -64,11 +63,6 @@ internal data class TangemCheckboxStory(
     val onRoundedCheckedChange: (Boolean) -> Unit,
     val isCircleChecked: Boolean,
     val onCircleCheckedChange: (Boolean) -> Unit,
-) : StoryBookPage
-
-internal data class TangemMessageStory(
-    val selectedEffect: TangemMessageEffect,
-    val onEffectChange: (TangemMessageEffect) -> Unit,
 ) : StoryBookPage
 
 internal data class NorthernLightsStory(
