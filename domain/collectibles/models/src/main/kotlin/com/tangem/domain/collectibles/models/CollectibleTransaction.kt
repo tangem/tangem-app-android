@@ -99,8 +99,7 @@ data class CollectibleActiveTx(
 data class OpenedCollectiblePack(
     val txId: String,
     val nftAddress: String,
-    val imageFrontUrl: String?,
-    val imageBackUrl: String?,
+    val images: CollectibleImages,
     val rarity: CollectibleRarity?,
     val gradingCompany: String?,
     val gradeNum: String?,

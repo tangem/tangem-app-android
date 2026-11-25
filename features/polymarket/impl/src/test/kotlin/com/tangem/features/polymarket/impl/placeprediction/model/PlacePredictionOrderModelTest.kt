@@ -17,6 +17,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
 import com.tangem.domain.polymarket.model.PredictionOrderState
@@ -37,6 +38,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonSty
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionFeeSheetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PriceErrorUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
@@ -1358,6 +1360,43 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
+        fun `GIVEN a buy opened with an amount WHEN it comes in front THEN the amount is entered and quoted at once`() =
+            runOrderTest {
+                // Arrange
+                val quoted = mutableListOf<String>()
+                coEvery { getQuoteUseCase(any(), request = any()) } coAnswers {
+                    quoted += secondArg<PredictionOrderQuoteRequest>().amount.toPlainString()
+                    createQuote().right()
+                }
+                val model = createOrderModel(testScope = this, params = BUY_PARAMS.copy(amount = BigDecimal("25")))
+                runCurrent()
+
+                // Act
+                model.onResume()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.amountValue).isEqualTo("25")
+                assertThat(model.uiState.value.isAmountFromFraction).isTrue()
+                assertThat(quoted).containsExactly("25")
+            }
+
+        @Test
+        fun `GIVEN a buy opened with no amount WHEN it comes in front THEN nothing is entered`() = runOrderTest {
+            // Arrange
+            val model = createOrderModel(testScope = this)
+            runCurrent()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.amountValue).isEmpty()
+            coVerify(exactly = 0) { getQuoteUseCase(any(), request = any()) }
+        }
+
+        @Test
         fun `GIVEN a picked preset WHEN an amount is typed THEN the field keeps the typed cursor`() = runOrderTest {
             // Arrange
             val model = createOrderModel(testScope = this)
@@ -1843,6 +1882,21 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Loading)
+                assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+            }
+
+        @Test
+        fun `GIVEN the wallet is not authorized for the quote WHEN it loads THEN the unknown quote error is shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotingModel(result = PredictionOrderQuoteError.WalletNotAuthorized.left())
+
+                // Act
+                advanceTimeBy(delayTimeMillis = QUOTE_MILLIS)
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
                 assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
             }
 

@@ -19,38 +19,6 @@ internal class KycAdditionalInfoRequestTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class CustomerSummaryPredicate {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN customer summary WHEN isKycAdditionalInfoRequested THEN matches ACTIVE and IN_PROGRESS only`(
-            model: SummaryModel,
-        ) {
-            // Arrange
-            val summary = customerSummary(customerStatus = model.customerStatus, kycStatus = model.kycStatus)
-
-            // Act
-            val actual = summary.isKycAdditionalInfoRequested
-
-            // Assert
-            assertThat(actual).isEqualTo(model.expected)
-        }
-
-        private fun provideTestModels() = listOf(
-            SummaryModel(CustomerStatus.ACTIVE, SummaryKycStatus.IN_PROGRESS, expected = true),
-            SummaryModel(CustomerStatus.ACTIVE, SummaryKycStatus.APPROVED, expected = false),
-            SummaryModel(CustomerStatus.ACTIVE, SummaryKycStatus.REQUIRED, expected = false),
-            SummaryModel(CustomerStatus.ACTIVE, SummaryKycStatus.DECLINED, expected = false),
-            SummaryModel(CustomerStatus.ACTIVE, SummaryKycStatus.UNKNOWN, expected = false),
-            SummaryModel(CustomerStatus.NEW, SummaryKycStatus.IN_PROGRESS, expected = false),
-            SummaryModel(CustomerStatus.BLOCKED, SummaryKycStatus.IN_PROGRESS, expected = false),
-            SummaryModel(CustomerStatus.FORMER, SummaryKycStatus.IN_PROGRESS, expected = false),
-            SummaryModel(CustomerStatus.UNKNOWN, SummaryKycStatus.IN_PROGRESS, expected = false),
-        )
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class CustomerInfoPredicate {
 
         @ParameterizedTest

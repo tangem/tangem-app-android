@@ -71,6 +71,15 @@ internal class TokenReceiveNewAnalyticsEventTest {
             expectedParams = mapOf("Token" to "USDT", "Blockchain" to "Ethereum", "Exchange" to "Crypto.com"),
         ),
         EventModel(
+            event = TokenReceiveNewAnalyticsEvent.ButtonNeedHelp(
+                token = "XRP",
+                blockchainName = "XRP Ledger",
+                exchange = "Other",
+            ),
+            expectedId = "[Token / Receive] Button - Need Help",
+            expectedParams = mapOf("Token" to "XRP", "Blockchain" to "XRP Ledger", "Exchange" to "Other"),
+        ),
+        EventModel(
             event = TokenReceiveNewAnalyticsEvent.ButtonShareAddress(
                 token = "BTC",
                 blockchainName = "Bitcoin",

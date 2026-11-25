@@ -1,6 +1,7 @@
 package com.tangem.data.collectibles.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.collectibles.ImagesFactory
 import com.tangem.domain.collectibles.models.CollectibleTxState
 import com.tangem.domain.collectibles.models.CollectibleTxStatus
 import com.tangem.grow.datasource.collectibles.models.response.CollectibleTxResponse
@@ -13,6 +14,8 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectibleTxStateConverterTest {
 
+    private val converter = CollectibleTxStateConverter(OpenedPackConverter(ImagesFactory.imagesFactory))
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN an auto buyback answer WHEN convert THEN the payout is in whole tokens`(model: AutoBuybackModel) {
@@ -24,7 +27,7 @@ internal class CollectibleTxStateConverterTest {
         )
 
         // Act
-        val actual = CollectibleTxStateConverter.convert(response)
+        val actual = converter.convert(response)
 
         // Assert
         assertThat(actual).isEqualTo(

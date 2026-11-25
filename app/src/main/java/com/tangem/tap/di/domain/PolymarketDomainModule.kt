@@ -321,12 +321,14 @@ internal object PolymarketDomainModule {
         invalidateCredentials: InvalidatePolymarketCredentialsUseCase,
         credentialsLock: PolymarketCredentialsLock,
         sessionCredentialsProvider: PolymarketSessionCredentialsProvider,
+        clock: PolymarketServerClock,
     ): PlacePredictionOrderUseCase = PlacePredictionOrderUseCase(
         polymarketRepository = polymarketRepository,
         getApiCredentials = getApiCredentials,
         invalidateCredentials = invalidateCredentials,
         credentialsLock = credentialsLock,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        clock = clock,
     )
 
     @Provides

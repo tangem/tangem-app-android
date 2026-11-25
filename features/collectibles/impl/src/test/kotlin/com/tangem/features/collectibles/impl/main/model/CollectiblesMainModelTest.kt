@@ -8,7 +8,6 @@ import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.utils.StringsSigns.THREE_STARS
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -39,11 +38,9 @@ import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.StringsSigns.DASH_SIGN
-import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -83,6 +80,7 @@ internal class CollectiblesMainModelTest {
     private val getPendingPacksUseCase: GetCollectiblePendingPacksUseCase = mockk()
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
+    private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
     private val supportChatRoute: AppRoute.Usedesk = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
@@ -111,6 +109,7 @@ internal class CollectiblesMainModelTest {
             dismissPendingPackUseCase,
             getRegionStatusUseCase,
             supportChatRouteFactory,
+            storiesPreloader,
         )
         coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
@@ -262,6 +261,16 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             assertThat(model.uiState.value.menu.isShown).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN main screen WHEN model created THEN the story clips are preloaded`() = runTest {
+            // Act
+            val model = createModel(testScope = this)
+
+            // Assert
+            verify(exactly = 1) { storiesPreloader.preload() }
             model.onDestroy()
         }
 
@@ -420,7 +429,7 @@ internal class CollectiblesMainModelTest {
         }
 
         @Test
-        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner stays`() = runTest {
+        fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner is gone`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
                 CollectiblesRegionStatus.RESTRICTED,
@@ -434,7 +443,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isTrue()
+            assertThat(model.uiState.value.isRegionRestricted).isFalse()
             model.onDestroy()
         }
 
@@ -475,33 +484,22 @@ internal class CollectiblesMainModelTest {
         }
 
         @Test
-        fun `GIVEN the region is unknown WHEN add funds clicked THEN it is asked again and the failure reported`() =
-            runTest {
-                // Arrange
-                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
-                val model = createModel(testScope = this)
-                val slot = FakeSlotHost(model.bottomSheetNavigation)
-                statusFlow.value = PRICED_VAULT
-                advanceUntilIdle()
+        fun `GIVEN the region check fails WHEN add funds clicked THEN the top up sheet opens`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            val model = createModel(testScope = this)
+            val slot = FakeSlotHost(model.bottomSheetNavigation)
+            statusFlow.value = PRICED_VAULT
+            advanceUntilIdle()
 
-                // Act
-                model.uiState.value.actions.first().onClick()
-                advanceUntilIdle()
+            // Act
+            model.uiState.value.actions.first().onClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(slot.configuration).isNull()
-                coVerify(exactly = 1) { getRegionStatusUseCase(coldWallet.walletId, skipCache = false) }
-                verify(exactly = 1) {
-                    messageSender.send(
-                        TangemToastMessage(
-                            label = resourceReference(R.string.common_something_went_wrong),
-                            appearance = TangemToast.Appearance.Error,
-                            isClosable = false,
-                        ),
-                    )
-                }
-                model.onDestroy()
-            }
+            // Assert
+            assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.TopUp)
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN a restricted region WHEN withdrawal clicked THEN the swap still opens`() = runTest {
@@ -905,6 +903,7 @@ internal class CollectiblesMainModelTest {
             dismissCollectiblePendingPackUseCase = dismissPendingPackUseCase,
             getRegionStatusUseCase = getRegionStatusUseCase,
             supportChatRouteFactory = supportChatRouteFactory,
+            storiesPreloader = storiesPreloader,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }

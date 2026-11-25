@@ -86,13 +86,22 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         preference: PredictionOrderSigningPreference?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
-        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
-        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
-        preference ?: return onSessionKeyLost(onKeyLost)
         val result = place(prepared = prepared, preference = preference, onKeyLost = onKeyLost) ?: return null
         isAwaitingResultDate = true
         prepared.awaitLiveResolutionDateMillis()
         return result
+    }
+
+    /** [submit] without the wait for the date the result screen shows. */
+    suspend fun place(
+        prepared: PreparedPrediction,
+        preference: PredictionOrderSigningPreference?,
+        onKeyLost: () -> Unit,
+    ): PlaceResultUM? {
+        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
+        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
+        preference ?: return onSessionKeyLost(onKeyLost)
+        return placeSigned(prepared = prepared, preference = preference, onKeyLost = onKeyLost)
     }
 
     fun isSubmitting(): Boolean = isAwaitingResultDate || when (uiState.value.submit) {
@@ -105,7 +114,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         -> false
     }
 
-    private suspend fun place(
+    private suspend fun placeSigned(
         prepared: PreparedPrediction,
         preference: PredictionOrderSigningPreference,
         onKeyLost: () -> Unit,

@@ -17,6 +17,8 @@ import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.res.generated.assets.il_exchange_coinbase
+import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeItemUM
 import com.tangem.features.tokenreceive.helper.ui.state.ChooseExchangeUM
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIconUM
@@ -53,7 +55,7 @@ private fun Preview_ChooseExchangeContent() {
                 items = persistentListOf(
                     ChooseExchangeItemUM(
                         title = stringReference("Coinbase"),
-                        icon = ReceiveHelperExchangeIconUM.Letter("C"),
+                        icon = ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_coinbase),
                         onClick = {},
                     ),
                     ChooseExchangeItemUM(

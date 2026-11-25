@@ -181,6 +181,7 @@ internal class StakingModel @Inject constructor(
         router = router,
         stateController = stateController,
         analyticsEventsHandler = analyticsEventHandler,
+        screenSource = params.source,
     )
 
     private val cryptoCurrencyId: CryptoCurrency.ID = params.cryptoCurrency.id
@@ -285,6 +286,7 @@ internal class StakingModel @Inject constructor(
 
     private val stakingAnalyticSender = StakingAnalyticSender(
         analyticsEventHandler = analyticsEventHandler,
+        screenSource = params.source,
     )
 
     private val approvalCallback = object : GiveApprovalComponent.Callback {
@@ -1298,6 +1300,7 @@ internal class StakingModel @Inject constructor(
             analyticsEventHandler.send(
                 StakingAnalyticsEvent.StakingInfoScreenOpened(
                     validatorsCount = balances?.getValidatorsCount() ?: 0,
+                    source = params.source,
                 ),
             )
         }

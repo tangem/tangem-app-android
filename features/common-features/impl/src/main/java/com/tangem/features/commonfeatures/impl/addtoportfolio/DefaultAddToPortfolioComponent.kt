@@ -20,6 +20,7 @@ import com.tangem.features.commonfeatures.api.tokenactions.BottomAction
 import com.tangem.features.commonfeatures.impl.addtoportfolio.model.AddToPortfolioRoutes
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.UserPortfolioComponent
+import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -34,16 +35,21 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
     tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val chooseNetworkComponentFactory: ChooseNetworkComponent.Factory,
     private val userPortfolioComponentFactory: UserPortfolioComponent.Factory,
+    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : AppComponentContext by context, AddToPortfolioComponent {
 
     private val model: AddToPortfolioModel = getOrCreateModel(params)
+    private val isDs3Modal = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val portfolioSelectorComponent: PortfolioSelectorComponent = portfolioSelectorComponentFactory.create(
         context = child("portfolioSelectorComponent"),
         params = PortfolioSelectorComponent.Params(
             portfolioFetcher = model.addToPortfolioManager.portfolioFetcher,
             controller = model.portfolioSelectorController,
-            settings = PortfolioSelectorComponent.Settings(isJointAccountsIncluded = true),
+            settings = PortfolioSelectorComponent.Settings(
+                isJointAccountsIncluded = true,
+                isDs3Modal = isDs3Modal,
+            ),
         ),
     )
 
@@ -97,6 +103,7 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
             childStack = childStack.subscribeAsState(),
             onBack = ::onBack,
             onDismiss = ::dismiss,
+            isDs3Modal = isDs3Modal,
             userPortfolioState = userPortfolioState,
             onAddFromUserPortfolioClick = model::onContinueFromUserPortfolio,
         )
@@ -116,6 +123,7 @@ internal class DefaultAddToPortfolioComponent @AssistedInject constructor(
             params = ChooseNetworkComponent.Params(
                 selectedPortfolio = config.selectedPortfolio,
                 callbacks = model,
+                selectedNetworkId = config.selectedNetworkId,
             ),
         )
     }

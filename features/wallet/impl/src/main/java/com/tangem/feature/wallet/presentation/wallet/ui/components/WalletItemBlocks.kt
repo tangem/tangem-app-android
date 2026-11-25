@@ -194,6 +194,7 @@ internal fun LazyListScope.tangemPayGroup(
                     }
                 },
                 isBalanceHidden = isBalanceHidden,
+                showUpdateWarning = groupUM.shouldShowUpdateWarning,
                 isBalanceFlickering = groupUM.isBalanceFlickering,
                 showCompactBalance = false,
                 isExpanded = groupUM.isExpanded,

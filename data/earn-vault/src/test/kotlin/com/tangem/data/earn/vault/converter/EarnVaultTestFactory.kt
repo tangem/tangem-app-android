@@ -9,9 +9,13 @@ import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultCuratorDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMoneyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultStepDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTokenDto
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
@@ -93,6 +97,7 @@ internal object EarnVaultTestFactory {
         vaultId: String = "gteth",
         chainFamily: EarnVaultChainFamilyDto = EarnVaultChainFamilyDto.EVM,
         asOf: String = AS_OF,
+        decimals: Int = 18,
     ) = EarnVaultMarketDto(
         vaultId = vaultId,
         name = vaultId,
@@ -100,7 +105,7 @@ internal object EarnVaultTestFactory {
         network = "ethereum",
         chainFamily = chainFamily,
         chainId = 1,
-        token = EarnVaultTokenDto(symbol = "ETH", address = null, decimals = 18),
+        token = EarnVaultTokenDto(symbol = "ETH", address = null, decimals = decimals),
         vaultAddress = "0xvault",
         isWrapNative = true,
         wrappedToken = null,
@@ -119,6 +124,36 @@ internal object EarnVaultTestFactory {
         isWithdrawalsEnabled = true,
         asOf = asOf,
         isStale = false,
+    )
+
+    const val VALID_ADDRESS = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+    const val VALID_CALL_DATA = "0x095ea7b3aabb"
+
+    fun createPrepareResponse(
+        batchId: String = "batch-1",
+        mode: EarnVaultModeDto = EarnVaultModeDto.INSTANT,
+        steps: List<EarnVaultStepDto> = listOf(createStepDto()),
+    ) = EarnVaultPrepareResponse(batchId = batchId, mode = mode, steps = steps)
+
+    @Suppress("LongParameterList")
+    fun createStepDto(
+        index: Int = 0,
+        chainFamily: EarnVaultChainFamilyDto = EarnVaultChainFamilyDto.EVM,
+        type: EarnVaultStepTypeDto = EarnVaultStepTypeDto.DEPOSIT,
+        to: String = VALID_ADDRESS,
+        data: String = VALID_CALL_DATA,
+        value: String = "0",
+        gasLimit: String = "100000",
+        chainId: Int = 1,
+    ) = EarnVaultStepDto(
+        index = index,
+        chainFamily = chainFamily,
+        type = type,
+        to = to,
+        data = data,
+        value = value,
+        gasLimit = gasLimit,
+        chainId = chainId,
     )
 
     private fun money(amount: String) = EarnVaultMoneyDto(amount = amount, usd = "0")

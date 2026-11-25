@@ -15,5 +15,6 @@ dependencies {
 
     // region Domain models
     api(projects.domain.earnVault.models)
+    api(projects.domain.models)
     // endregion
 }

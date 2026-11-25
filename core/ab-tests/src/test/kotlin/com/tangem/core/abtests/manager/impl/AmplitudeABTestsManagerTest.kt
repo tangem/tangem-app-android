@@ -9,21 +9,33 @@ import com.amplitude.experiment.Variant
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.test.core.TestAppCoroutineScope
+import com.tangem.utils.coroutines.AppCoroutineScope
+import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.clearStaticMockk
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AmplitudeABTestsManagerTest {
@@ -32,18 +44,8 @@ internal class AmplitudeABTestsManagerTest {
     private val client: ExperimentClient = mockk()
     private val fetchFuture: Future<ExperimentClient> = mockk()
     private val config = slot<ExperimentConfig>()
-    private var currentUser: ExperimentUser? = null
 
-    private val walletUser = ExperimentUser.builder()
-        .userId(USER_ID)
-        .userProperties(
-            mapOf(
-                AnalyticsParam.BATCH to BATCH,
-                AnalyticsParam.PRODUCT_TYPE to PRODUCT_TYPE,
-                AnalyticsParam.FIRMWARE to FIRMWARE,
-            ),
-        )
-        .build()
+    private val walletUser = experimentUser(USER_ID)
 
     @BeforeAll
     fun mockExperiment() {
@@ -60,14 +62,9 @@ internal class AmplitudeABTestsManagerTest {
         clearMocks(client, fetchFuture)
         clearStaticMockk(Experiment::class)
         config.clear()
-        currentUser = null
         every { Experiment.initializeWithAmplitudeAnalytics(application, API_KEY, capture(config)) } returns client
-        every { client.fetch(any()) } answers {
-            currentUser = firstArg<ExperimentUser?>() ?: currentUser
-            fetchFuture
-        }
-        every { client.getUser() } answers { currentUser }
-        every { client.setUser(any()) } answers { currentUser = firstArg() }
+        every { client.fetch(any()) } returns fetchFuture
+        every { client.setUser(any()) } just Runs
         every { fetchFuture.get() } returns client
         every { client.all() } returns emptyMap()
     }
@@ -239,19 +236,180 @@ internal class AmplitudeABTestsManagerTest {
         assertThat(actual).isNull()
     }
 
-    private fun AmplitudeABTestsManager.setWalletUser() {
-        setUserProperties(userId = USER_ID, batch = BATCH, productType = PRODUCT_TYPE, firmware = FIRMWARE)
+    @Test
+    fun `GIVEN variants fetched for the user WHEN hasFetchedVariants THEN only that user has them`() {
+        // Arrange
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        manager.setWalletUser()
+
+        // Assert
+        assertThat(listOf(manager.hasFetchedVariants(USER_ID), manager.hasFetchedVariants(OTHER_USER_ID)))
+            .containsExactly(true, false)
+            .inOrder()
     }
 
-    private fun createManager() = AmplitudeABTestsManager(
+    @Test
+    fun `GIVEN the fetch for the user fails WHEN hasFetchedVariants THEN the variants are not the user's`() {
+        // Arrange
+        val manager = createManager()
+        manager.init()
+        every { fetchFuture.get() } throws ExecutionException(IOException())
+
+        // Act
+        manager.setWalletUser()
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN variants fetched for the user WHEN the user is removed THEN they are no longer the user's`() {
+        // Arrange
+        val manager = createManager()
+        manager.init()
+        manager.setWalletUser()
+
+        // Act
+        manager.removeUserProperties()
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN variants fetched for the user WHEN another user is set THEN they are no longer the user's`() = runTest {
+        // Arrange
+        val manager = createManager(scope = TestAppCoroutineScope(backgroundScope.coroutineContext))
+        manager.init()
+        manager.setWalletUser()
+        runCurrent()
+
+        // Act
+        manager.setWalletUser(userId = OTHER_USER_ID)
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN another user set while a fetch is in flight WHEN it completes THEN it is not marked as that user's`() {
+        // Arrange
+        val failedFetch: Future<ExperimentClient> = mockk()
+        every { failedFetch.get() } throws ExecutionException(IOException())
+        every { client.fetch(experimentUser(OTHER_USER_ID)) } returns failedFetch
+        val manager = createManager()
+        manager.init()
+        every { client.fetch(walletUser) } answers {
+            manager.setWalletUser(userId = OTHER_USER_ID)
+            fetchFuture
+        }
+
+        // Act
+        manager.setWalletUser()
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isFalse()
+    }
+
+    @Test
+    fun `GIVEN the user switched away and back while its fetch is in flight WHEN it completes THEN it is the user's`() {
+        // Arrange
+        val manager = createManager()
+        manager.init()
+        every { client.fetch(walletUser) } answers {
+            manager.setWalletUser(userId = OTHER_USER_ID)
+            manager.setWalletUser()
+            fetchFuture
+        }
+
+        // Act
+        manager.setWalletUser()
+
+        // Assert
+        assertThat(manager.hasFetchedVariants(USER_ID)).isTrue()
+        verify(exactly = 1) { client.fetch(walletUser) }
+        verify(exactly = 0) { client.fetch(experimentUser(OTHER_USER_ID)) }
+    }
+
+    @Test
+    fun `GIVEN the launch fetch in flight WHEN a user is set THEN the user's fetch waits for it`() {
+        // Arrange
+        val pool = Executors.newFixedThreadPool(2)
+        val launchFetch: Future<ExperimentClient> = mockk()
+        val launchFetchStarted = CountDownLatch(1)
+        val userFetchStarted = CountDownLatch(1)
+        val isUserFetchedMeanwhile = CompletableFuture<Boolean>()
+        every { client.fetch(null) } returns launchFetch
+        every { launchFetch.get() } answers {
+            launchFetchStarted.countDown()
+            isUserFetchedMeanwhile.complete(userFetchStarted.await(OVERLAP_WAIT_MILLIS, TimeUnit.MILLISECONDS))
+            client
+        }
+        every { client.fetch(walletUser) } answers {
+            userFetchStarted.countDown()
+            fetchFuture
+        }
+        val manager = createManager(scope = TestAppCoroutineScope(pool.asCoroutineDispatcher()))
+        manager.init()
+        launchFetchStarted.await(START_WAIT_SECONDS, TimeUnit.SECONDS)
+
+        // Act
+        manager.setWalletUser()
+        val actual = isUserFetchedMeanwhile.get(START_WAIT_SECONDS, TimeUnit.SECONDS)
+        pool.shutdown()
+        pool.awaitTermination(START_WAIT_SECONDS, TimeUnit.SECONDS)
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
+    @Test
+    fun `GIVEN a fetch queued behind the launch fetch WHEN another user is set THEN only the latest user is fetched`() =
+        runTest {
+            // Arrange
+            val manager = createManager(scope = TestAppCoroutineScope(backgroundScope.coroutineContext))
+            manager.init()
+            manager.setWalletUser()
+
+            // Act
+            manager.setWalletUser(userId = OTHER_USER_ID)
+            runCurrent()
+
+            // Assert
+            verify(exactly = 0) { client.fetch(walletUser) }
+            verify(exactly = 1) { client.fetch(experimentUser(OTHER_USER_ID)) }
+        }
+
+    private fun AmplitudeABTestsManager.setWalletUser(userId: String = USER_ID) {
+        setUserProperties(userId = userId, batch = BATCH, productType = PRODUCT_TYPE, firmware = FIRMWARE)
+    }
+
+    private fun experimentUser(userId: String) = ExperimentUser.builder()
+        .userId(userId)
+        .userProperties(
+            mapOf(
+                AnalyticsParam.BATCH to BATCH,
+                AnalyticsParam.PRODUCT_TYPE to PRODUCT_TYPE,
+                AnalyticsParam.FIRMWARE to FIRMWARE,
+            ),
+        )
+        .build()
+
+    private fun createManager(scope: AppCoroutineScope = TestAppCoroutineScope()) = AmplitudeABTestsManager(
         application = application,
         apiKey = API_KEY,
-        scope = TestAppCoroutineScope(),
+        scope = scope,
     )
 
     private companion object {
         const val API_KEY = "api_key"
         const val USER_ID = "user_id"
+        const val OTHER_USER_ID = "other_user_id"
+        const val OVERLAP_WAIT_MILLIS = 200L
+        const val START_WAIT_SECONDS = 5L
         const val BATCH = "AC03"
         const val PRODUCT_TYPE = "Wallet"
         const val FIRMWARE = "4.52r"

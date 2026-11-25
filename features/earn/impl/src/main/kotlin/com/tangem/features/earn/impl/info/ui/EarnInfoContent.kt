@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.components.haze.hazeSourceTangem
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
 import com.tangem.core.ui.ds2.fade.TangemFade
@@ -285,14 +285,7 @@ private fun Rewards(item: PageItem.Rewards) {
         variant = TangemMessageBanner.Variant.Info,
         description = rewards.description,
         slotEnd = {
-            TangemButton(
-                variant = TangemButton.Variant.Primary,
-                size = TangemButton.Size.X9,
-                text = rewards.claim.text,
-                isEnabled = rewards.claim.isEnabled,
-                isDimmed = rewards.claim.isDimmed,
-                onClick = rewards.claim.onClick,
-            )
+            TangemButton(buttonUM = rewards.claim)
         },
     )
 }
@@ -326,7 +319,6 @@ private fun SectionItem(tab: EarnInfoTab, state: EarnInfoUM) {
     }
 }
 
-/** The DS button ignores [TangemButtonUM.type], so the style follows the position. */
 @Composable
 private fun Footer(secondary: ImmutableList<TangemButtonUM>, primary: TangemButtonUM, modifier: Modifier = Modifier) {
     TangemFooter(modifier = modifier) {
@@ -334,22 +326,10 @@ private fun Footer(secondary: ImmutableList<TangemButtonUM>, primary: TangemButt
             modifier = Modifier.fillMaxWidth(),
             orientation = TangemButtonGroup.Orientation.Horizontal,
         ) {
-            secondary.forEach { button -> ActionButton(button = button, variant = TangemButton.Variant.Secondary) }
-            ActionButton(button = primary, variant = TangemButton.Variant.Primary)
+            secondary.forEach { button -> TangemButton(buttonUM = button) }
+            TangemButton(buttonUM = primary)
         }
     }
-}
-
-@Composable
-private fun ActionButton(button: TangemButtonUM, variant: TangemButton.Variant) {
-    TangemButton(
-        variant = variant,
-        size = TangemButton.Size.X12,
-        text = button.text,
-        isEnabled = button.isEnabled,
-        isDimmed = button.isDimmed,
-        onClick = button.onClick,
-    )
 }
 
 /** One entry is one list item, so the position in this list is the list index the scroll maths uses. */
