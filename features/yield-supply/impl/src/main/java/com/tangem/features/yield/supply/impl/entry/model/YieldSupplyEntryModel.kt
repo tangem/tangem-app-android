@@ -1,8 +1,8 @@
 package com.tangem.features.yield.supply.impl.entry.model
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -100,7 +100,7 @@ internal class YieldSupplyEntryModel @Inject constructor(
                 return null
             }
             router.replaceCurrent(
-                AppRoute.CurrencyDetails(
+                TokenDetailsEntry(
                     userWalletId = userWalletId,
                     currency = token,
                     navigationAction = NavigationAction.YieldSupply(

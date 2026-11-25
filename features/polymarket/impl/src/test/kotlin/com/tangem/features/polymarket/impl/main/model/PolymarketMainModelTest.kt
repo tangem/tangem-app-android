@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.main.model
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
+import com.tangem.feature.usedesk.api.UsedeskEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
@@ -12,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
+import com.tangem.features.swap.SwapEntry
 import kotlinx.coroutines.test.advanceTimeBy
 import arrow.core.left
 import arrow.core.right
@@ -113,7 +115,6 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -741,7 +742,7 @@ internal class PolymarketMainModelTest {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         val metaInfo = WalletMetaInfo(userWalletId = USER_WALLET_ID)
         coEvery { getWalletMetaInfoUseCase(USER_WALLET_ID) } returns metaInfo.right()
-        val route = slot<AppRoute.Usedesk>()
+        val route = slot<UsedeskEntry>()
         every { router.push(capture(route), any()) } returns Unit
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -769,7 +770,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<AppRoute.Usedesk>(), any()) }
+        verify(exactly = 0) { router.push(any<UsedeskEntry>(), any()) }
         model.onDestroy()
     }
 
@@ -1321,17 +1322,17 @@ internal class PolymarketMainModelTest {
         // Arrange
         val model = createModel(testScope = this)
         advanceUntilIdle()
-        val route = slot<AppRoute.Swap>()
+        val route = slot<SwapEntry>()
         every { router.push(capture(route), any()) } returns Unit
 
         // Act
         model.onSwapClick()
 
         // Assert
-        assertThat(route.captured.fromCurrencyPosition).isEqualTo(AppRoute.Swap.CurrencyPosition.TO)
-        assertThat(route.captured.accountFlow).isEqualTo(AppRoute.Swap.AccountFlow.PredictionTopUp)
+        assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.TO)
+        assertThat(route.captured.accountFlow).isEqualTo(SwapEntry.AccountFlow.PredictionTopUp)
         assertThat(route.captured.screenSource).isEqualTo(AnalyticsParam.ScreensSources.Predictions.value)
-        verify { router.push(any<AppRoute.Swap>(), any()) }
+        verify { router.push(any<SwapEntry>(), any()) }
         model.onDestroy()
     }
 
@@ -1341,7 +1342,7 @@ internal class PolymarketMainModelTest {
             // Arrange
             val model = createModel(testScope = this)
             advanceUntilIdle()
-            val route = slot<AppRoute.Swap>()
+            val route = slot<SwapEntry>()
             every { router.push(capture(route), any()) } returns Unit
 
             // Act
@@ -1350,9 +1351,9 @@ internal class PolymarketMainModelTest {
             // Assert
             assertThat(route.captured.userWalletId).isEqualTo(USER_WALLET_ID)
             assertThat(route.captured.fromCryptoCurrency).isEqualTo(COLLATERAL)
-            assertThat(route.captured.fromCurrencyPosition).isEqualTo(AppRoute.Swap.CurrencyPosition.FROM)
+            assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.FROM)
             assertThat(route.captured.screenSource).isEqualTo(AnalyticsParam.ScreensSources.Predictions.value)
-            assertThat(route.captured.accountFlow).isEqualTo(AppRoute.Swap.AccountFlow.PredictionWithdraw)
+            assertThat(route.captured.accountFlow).isEqualTo(SwapEntry.AccountFlow.PredictionWithdraw)
             model.onDestroy()
         }
 

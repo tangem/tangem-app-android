@@ -1,8 +1,8 @@
 package com.tangem.features.survey.impl.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.features.survey.impl.entry.SurveyInnerRoute
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
@@ -16,7 +16,7 @@ internal class SurveyDeepLinkHandler @Inject constructor() : DeepLinkHandler {
             return
         }
 
-        request.router.push(AppRoute.Survey(token = token, displayId = queryParams[QUERY_DISPLAY_ID]))
+        request.router.push(SurveyInnerRoute.Survey(token = token, displayId = queryParams[QUERY_DISPLAY_ID]))
     }
 
     companion object {

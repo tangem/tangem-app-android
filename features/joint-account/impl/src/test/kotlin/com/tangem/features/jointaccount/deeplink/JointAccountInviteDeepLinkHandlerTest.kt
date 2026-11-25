@@ -7,6 +7,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -57,7 +58,7 @@ internal class JointAccountInviteDeepLinkHandlerTest {
             verify(exactly = 1) { analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteLinkOpened()) }
         } else {
             verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify { router.popTo(route = WalletEntry, onComplete = any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
     }
@@ -74,7 +75,7 @@ internal class JointAccountInviteDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify { router.popTo(route = WalletEntry, onComplete = any()) }
     }
 
     @Test

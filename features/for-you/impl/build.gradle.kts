@@ -26,6 +26,9 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.staking.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.yieldSupply.api)
 
     /** Project - Core */
     implementation(projects.core.analytics)

@@ -4,8 +4,8 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -259,11 +259,11 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             // Arrange
             tokenRecentsFlow.value = testModel.recents
             val model = createModel()
-            val expectedRoute = AppRoute.Swap(
+            val expectedRoute = SwapEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = token,
                 screenSource = AnalyticsParam.ScreensSources.TangemPay.value,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
                 accountFlow = AccountFlow.Withdraw,
                 toCryptoCurrency = testModel.expectedToCurrency,
             )
@@ -822,11 +822,11 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
         fun `GIVEN money account WHEN within portfolio clicked THEN swap from the account pushed`() {
             // Arrange
             val model = createModel(sourceAccount = moneySourceAccount)
-            val expectedRoute = AppRoute.Swap(
+            val expectedRoute = SwapEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
                 accountFlow = AccountFlow.MoneyWithdraw,
             )
 
@@ -845,11 +845,11 @@ internal class TangemPayWithdrawHubModelTest : TangemPayModelTestBase() {
             val transfer = recentTransfer()
             moneyTokenRecentsFlow.value = listOf(transfer)
             val model = createModel(sourceAccount = moneySourceAccount)
-            val expectedRoute = AppRoute.Swap(
+            val expectedRoute = SwapEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = moneyToken,
                 screenSource = MONEY_ACCOUNT_SWAP_SCREEN_SOURCE,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
                 accountFlow = AccountFlow.MoneyWithdraw,
                 toCryptoCurrency = transfer.currency,
             )

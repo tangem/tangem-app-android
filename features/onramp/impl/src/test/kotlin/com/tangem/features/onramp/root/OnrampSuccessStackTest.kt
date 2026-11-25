@@ -1,13 +1,14 @@
 package com.tangem.features.onramp.root
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.features.onramp.OnrampEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.model.OnrampSource
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.mockk
 import org.junit.jupiter.api.TestInstance
@@ -18,7 +19,7 @@ internal class OnrampSuccessStackTest {
 
     private val userWalletId = UserWalletId(stringValue = "0011")
     private val currency: CryptoCurrency = mockk(relaxed = true)
-    private val tokenDetails = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
+    private val tokenDetails = TokenDetailsEntry(userWalletId = userWalletId, currency = currency)
     private val buyCrypto = OnrampEntry.Buy(userWalletId = userWalletId)
     private val tokenOnramp = onramp(OnrampSource.TOKEN_DETAILS)
     private val bannerOnramp = onramp(OnrampSource.MARKETING_BANNER)
@@ -38,18 +39,18 @@ internal class OnrampSuccessStackTest {
     private fun provideTestModels() = listOf(
         WithOnrampSuccessModel(
             reason = "a single onramp flow",
-            stack = listOf(AppRoute.Wallet, tokenDetails, tokenOnramp),
-            expected = listOf(AppRoute.Wallet, tokenDetails, success),
+            stack = listOf(WalletEntry, tokenDetails, tokenOnramp),
+            expected = listOf(WalletEntry, tokenDetails, success),
         ),
         WithOnrampSuccessModel(
             reason = "a marketing banner onramp over another one",
-            stack = listOf(AppRoute.Wallet, tokenDetails, tokenOnramp, bannerOnramp),
-            expected = listOf(AppRoute.Wallet, tokenDetails, success),
+            stack = listOf(WalletEntry, tokenDetails, tokenOnramp, bannerOnramp),
+            expected = listOf(WalletEntry, tokenDetails, success),
         ),
         WithOnrampSuccessModel(
             reason = "a buy deep link onramp over another one",
-            stack = listOf(AppRoute.Wallet, tokenDetails, tokenOnramp, buyCrypto, buyOnramp),
-            expected = listOf(AppRoute.Wallet, tokenDetails, buyCrypto, success),
+            stack = listOf(WalletEntry, tokenDetails, tokenOnramp, buyCrypto, buyOnramp),
+            expected = listOf(WalletEntry, tokenDetails, buyCrypto, success),
         ),
     )
 

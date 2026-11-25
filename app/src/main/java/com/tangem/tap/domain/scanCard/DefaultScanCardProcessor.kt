@@ -25,6 +25,7 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.onboarding.WasTwinsOnboardingShownUseCase
+import com.tangem.features.onboarding.v2.entry.OnboardingEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.sdk.extensions.localizedDescriptionRes
 import com.tangem.tap.features.onboarding.OnboardingHelper
@@ -170,10 +171,10 @@ internal class DefaultScanCardProcessor @Inject constructor(
     }
 
     /** Returns the onboarding route if the scanned card needs it, and sets the analytics context of the card */
-    private suspend fun resolveOnboardingRoute(scanResponse: ScanResponse): AppRoute.Onboarding? {
+    private suspend fun resolveOnboardingRoute(scanResponse: ScanResponse): OnboardingEntry? {
         if (onboardingHelper.isOnboardingCase(scanResponse)) {
             trackingContextProxy.addContext(scanResponse)
-            return AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.Onboarding)
+            return OnboardingEntry(scanResponse = scanResponse, mode = OnboardingEntry.Mode.Onboarding)
         }
 
         trackingContextProxy.setContext(scanResponse)
@@ -181,7 +182,7 @@ internal class DefaultScanCardProcessor @Inject constructor(
         val wasTwinsOnboardingShown = wasTwinsOnboardingShownUseCase.invokeSync()
 
         return if (scanResponse.twinsIsTwinned() && !wasTwinsOnboardingShown) {
-            AppRoute.Onboarding(scanResponse = scanResponse, mode = AppRoute.Onboarding.Mode.WelcomeOnlyTwin)
+            OnboardingEntry(scanResponse = scanResponse, mode = OnboardingEntry.Mode.WelcomeOnlyTwin)
         } else {
             null
         }

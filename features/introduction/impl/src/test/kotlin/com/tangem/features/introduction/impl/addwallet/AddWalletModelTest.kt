@@ -1,7 +1,6 @@
 package com.tangem.features.introduction.impl.addwallet
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -27,6 +26,7 @@ import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.HotWalletAdditionRestriction
 import com.tangem.domain.wallets.usecase.GetHotWalletAdditionRestrictionUseCase
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvents
@@ -836,8 +836,8 @@ internal class AddWalletModelTest {
                 assertThat(model.uiState.value.sheetConfig?.isShown).isFalse()
                 verify(exactly = 1) {
                     router.push(
-                        AppRoute.AddExistingWallet(
-                            mode = AppRoute.AddExistingWallet.Mode.RecoveryPhrase,
+                        HotWalletEntry.AddExistingWallet(
+                            mode = HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase,
                             shouldSendOnboardingStarted = true,
                             analyticsSource = AnalyticsParam.ScreensSources.AddNewWallet,
                         ),

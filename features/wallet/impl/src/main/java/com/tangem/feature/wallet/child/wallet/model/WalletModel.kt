@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
@@ -83,6 +82,7 @@ import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.send.api.SendEntry
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
@@ -952,7 +952,7 @@ internal class WalletModel @Inject constructor(
                     address = target.address,
                     amount = target.amount?.parseBigDecimal(target.currency.decimals),
                     tag = target.memo,
-                    entryType = AppRoute.Send.EntryType.QR,
+                    entryType = SendEntry.Send.EntryType.QR,
                 )
             }
             is QrSendTarget.Multiple -> {

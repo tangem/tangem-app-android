@@ -4,7 +4,6 @@ import arrow.core.getOrElse
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.getSupportedTransactionExtras
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -16,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ExtractQrRecipientAddressUseCase
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
+import com.tangem.feature.qrscanning.QrScanningEntry
 import com.tangem.features.addressbook.addaddress.DefaultAddAddressComponent
 import com.tangem.features.addressbook.addaddress.state.AddAddressStateController
 import com.tangem.features.addressbook.addaddress.state.transformers.UpdateAddAddressInitialStateTransformer
@@ -226,7 +226,7 @@ internal class AddAddressModel @Inject constructor(
     }
 
     private fun onQrClick() {
-        router.push(AppRoute.QrScanning(source = AppRoute.QrScanning.Source.AddressBook))
+        router.push(QrScanningEntry(source = QrScanningEntry.Source.AddressBook))
     }
 
     private fun subscribeToQrScanResult() {

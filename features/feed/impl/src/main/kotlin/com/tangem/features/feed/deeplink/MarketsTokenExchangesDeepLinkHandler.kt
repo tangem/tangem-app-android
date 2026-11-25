@@ -1,7 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -11,6 +10,7 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.GetTokenMarketInfoUseCase
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.feed.entry.components.FeedEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,7 +26,7 @@ internal class MarketsTokenExchangesDeepLinkHandler @Inject constructor(
 
         if (tokenId.isNullOrEmpty()) {
             TangemLogger.e("Markets token exchanges deeplink does not contain token_id")
-            router.push(AppRoute.Markets())
+            router.push(FeedEntry.Markets())
             return
         }
 
@@ -42,12 +42,12 @@ internal class MarketsTokenExchangesDeepLinkHandler @Inject constructor(
                 tokenSymbol = "",
             ).getOrElse {
                 TangemLogger.e("Failed to get market token info for exchanges deeplink")
-                router.push(AppRoute.Markets())
+                router.push(FeedEntry.Markets())
                 return@launch
             }
 
             router.push(
-                AppRoute.MarketsTokenDetails(
+                FeedEntry.MarketsTokenDetails(
                     token = TokenMarketParams(
                         id = rawTokenId,
                         name = tokenInfo.name,

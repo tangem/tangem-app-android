@@ -6,7 +6,12 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.ManageTokens.Source
+import com.tangem.feature.referral.api.ReferralEntry
+import com.tangem.features.account.AccountEntry
+import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensEntry.ManageTokens.Source
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
@@ -61,7 +66,9 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.onboarding.v2.entry.OnboardingEntry
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
+import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -285,7 +292,7 @@ internal class WalletSettingsModel @Inject constructor(
             onManageTokensClick = {
                 analyticsEventHandler.send(Settings.ButtonManageTokens())
                 pushRoute(
-                    AppRoute.ManageTokens(
+                    ManageTokensEntry.ManageTokens(
                         source = Source.SETTINGS,
                         accountId = AccountId.forMainCryptoPortfolio(userWalletId = userWallet.walletId),
                     ),
@@ -300,7 +307,7 @@ internal class WalletSettingsModel @Inject constructor(
     }
 
     private fun onNotificationSettingsClick() {
-        pushRoute(AppRoute.PushNotificationSettings(userWalletId = params.userWalletId))
+        pushRoute(PushNotificationSettingsEntry(userWalletId = params.userWalletId))
     }
 
     private fun forgetWallet(onForgotten: () -> Unit = {}) {
@@ -330,7 +337,7 @@ internal class WalletSettingsModel @Inject constructor(
             if (hasUserWallets) {
                 router.pop()
             } else {
-                router.replaceAll(AppRoute.Home(entryReason = AppRoute.Home.EntryReason.LastWalletForgotten))
+                router.replaceAll(IntroductionEntry(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten))
             }
         }.saveIn(forgetWalletJobHolder)
     }
@@ -344,9 +351,9 @@ internal class WalletSettingsModel @Inject constructor(
         trackingContextProxy.addContext(scanResponse)
 
         pushRoute(
-            AppRoute.Onboarding(
+            OnboardingEntry(
                 scanResponse = scanResponse,
-                mode = AppRoute.Onboarding.Mode.AddBackupWallet1,
+                mode = OnboardingEntry.Mode.AddBackupWallet1,
             ),
         )
     }
@@ -417,7 +424,7 @@ internal class WalletSettingsModel @Inject constructor(
                 DialogMessage(message = resourceReference(R.string.alert_demo_feature_disabled)),
             )
         } else {
-            pushRoute(AppRoute.ReferralProgram(userWallet.walletId))
+            pushRoute(ReferralEntry(userWallet.walletId))
         }
     }
 
@@ -430,7 +437,7 @@ internal class WalletSettingsModel @Inject constructor(
             } else {
                 unlockWalletIfNeedAndProceed { _ ->
                     pushRoute(
-                        route = AppRoute.UpdateAccessCode(
+                        route = HotWalletEntry.UpdateAccessCode(
                             userWalletId = params.userWalletId,
                             source = AnalyticsParam.ScreensSources.WalletSettings.value,
                         ),
@@ -446,7 +453,7 @@ internal class WalletSettingsModel @Inject constructor(
         modelScope.launch {
             hardwareUpgradeLauncher.launch(
                 userWalletId = params.userWalletId,
-                source = AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS,
+                source = HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS,
             )
         }.saveIn(upgradeJobHolder)
     }
@@ -460,7 +467,7 @@ internal class WalletSettingsModel @Inject constructor(
     private fun onBackupClick() {
         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonBackup())
         pushRoute(
-            AppRoute.WalletBackup(
+            HotWalletEntry.WalletBackup(
                 userWalletId = params.userWalletId,
                 isColdWalletOptionShown = false,
             ),
@@ -496,7 +503,7 @@ internal class WalletSettingsModel @Inject constructor(
                 text = resourceReference(R.string.hw_backup_need_action)
                 onClick {
                     pushRoute(
-                        AppRoute.WalletBackup(
+                        HotWalletEntry.WalletBackup(
                             userWalletId = params.userWalletId,
                             isColdWalletOptionShown = false,
                         ),
@@ -569,7 +576,7 @@ internal class WalletSettingsModel @Inject constructor(
     }
 
     private fun openCreateCryptoAccount() {
-        pushRoute(AppRoute.CreateAccount(params.userWalletId))
+        pushRoute(AccountEntry.CreateAccount(params.userWalletId))
     }
 
     private fun onAccountReorder(fromIndex: Int, toIndex: Int) {
@@ -678,14 +685,14 @@ internal class WalletSettingsModel @Inject constructor(
                 secondaryButton {
                     text = resourceReference(R.string.hw_remove_wallet_forget_and_delete_backup)
                     onClick {
-                        pushRoute(AppRoute.ForgetWallet(userWallet.walletId, shouldDeleteCloudBackup = true))
+                        pushRoute(HotWalletEntry.ForgetWallet(userWallet.walletId, shouldDeleteCloudBackup = true))
                         closeBs()
                     }
                 }
                 primaryButton {
                     text = resourceReference(R.string.hw_remove_wallet_action_forget_title)
                     onClick {
-                        pushRoute(AppRoute.ForgetWallet(userWallet.walletId, shouldDeleteCloudBackup = false))
+                        pushRoute(HotWalletEntry.ForgetWallet(userWallet.walletId, shouldDeleteCloudBackup = false))
                         closeBs()
                     }
                 }
@@ -730,7 +737,7 @@ internal class WalletSettingsModel @Inject constructor(
                     secondaryButton {
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_forget)
                         onClick {
-                            pushRoute(AppRoute.ForgetWallet(userWallet.walletId))
+                            pushRoute(HotWalletEntry.ForgetWallet(userWallet.walletId))
                             closeBs()
                         }
                     }
@@ -738,7 +745,7 @@ internal class WalletSettingsModel @Inject constructor(
                     secondaryButton {
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_forget_anyway)
                         onClick {
-                            pushRoute(AppRoute.ForgetWallet(userWallet.walletId))
+                            pushRoute(HotWalletEntry.ForgetWallet(userWallet.walletId))
                             closeBs()
                         }
                     }
@@ -750,7 +757,7 @@ internal class WalletSettingsModel @Inject constructor(
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_backup_view_v2)
                         onClick {
                             unlockWalletIfNeedAndProceed {
-                                pushRoute(AppRoute.ViewPhrase(userWallet.walletId))
+                                pushRoute(HotWalletEntry.ViewPhrase(userWallet.walletId))
                             }
                             closeBs()
                         }
@@ -760,7 +767,7 @@ internal class WalletSettingsModel @Inject constructor(
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_backup_go)
                         onClick {
                             pushRoute(
-                                AppRoute.WalletBackup(
+                                HotWalletEntry.WalletBackup(
                                     userWalletId = userWallet.walletId,
                                     isColdWalletOptionShown = false,
                                 ),
@@ -818,7 +825,7 @@ internal class WalletSettingsModel @Inject constructor(
                 secondaryButton {
                     text = resourceReference(R.string.social_wallet_delete_anyway)
                     onClick {
-                        pushRoute(AppRoute.ForgetWallet(userWallet.walletId, shouldDeleteSocialRecovery = true))
+                        pushRoute(HotWalletEntry.ForgetWallet(userWallet.walletId, shouldDeleteSocialRecovery = true))
                         closeBs()
                     }
                 }
@@ -827,7 +834,7 @@ internal class WalletSettingsModel @Inject constructor(
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_backup_view_v2)
                         onClick {
                             unlockWalletIfNeedAndProceed {
-                                pushRoute(AppRoute.ViewPhrase(userWallet.walletId))
+                                pushRoute(HotWalletEntry.ViewPhrase(userWallet.walletId))
                             }
                             closeBs()
                         }
@@ -837,7 +844,7 @@ internal class WalletSettingsModel @Inject constructor(
                         text = resourceReference(R.string.hw_remove_wallet_notification_action_backup_go)
                         onClick {
                             pushRoute(
-                                AppRoute.WalletBackup(
+                                HotWalletEntry.WalletBackup(
                                     userWalletId = userWallet.walletId,
                                     isColdWalletOptionShown = false,
                                 ),

@@ -8,7 +8,6 @@ import androidx.work.WorkRequest
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.LockWalletsError
@@ -16,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.hot.HotWalletPasswordRequester
 import com.tangem.domain.wallets.usecase.ClearAllHotWalletContextualUnlockUseCase
+import com.tangem.features.welcome.WelcomeEntry
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -88,7 +88,7 @@ internal class LockUserWalletsTimerTest {
             verify(exactly = 1) { workManager.cancelAllWorkByTag(LockTimerWorker.TAG) }
             coVerify(exactly = 1) { passwordRequester.dismiss() }
             verify(exactly = 1) { clearAllHotWalletContextualUnlockUseCase.invoke() }
-            verify(exactly = 1) { rootRouter.replaceAll(AppRoute.Welcome(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeEntry(), onComplete = any()) }
             coVerify(exactly = 1) { settingsRepository.setShouldOpenWelcomeScreenOnResume(value = false) }
         }
 
@@ -123,7 +123,7 @@ internal class LockUserWalletsTimerTest {
 
             // Assert
             coVerify(exactly = 1) { userWalletsListRepository.lockAllWallets() }
-            verify(exactly = 1) { rootRouter.replaceAll(AppRoute.Welcome(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeEntry(), onComplete = any()) }
         }
 
         @Test
@@ -185,7 +185,7 @@ internal class LockUserWalletsTimerTest {
             runCurrent()
 
             // Assert
-            verify(exactly = 1) { rootRouter.replaceAll(AppRoute.Welcome(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeEntry(), onComplete = any()) }
         }
     }
 

@@ -1,6 +1,5 @@
 package com.tangem.features.earn.impl.getfunds
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.features.onramp.OnrampEntry
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
@@ -28,6 +27,7 @@ import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
 import com.tangem.domain.transaction.usecase.ReceiveAddressesFactory
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
+import com.tangem.features.swap.SwapEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -158,11 +158,11 @@ internal class EarnGetTokenSheetModel @Inject constructor(
 
     private fun openSwap(data: EarnGetTokenData) {
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = request.userWalletId,
                 fromCryptoCurrency = data.status.currency,
                 screenSource = AnalyticsParam.ScreensSources.Earn.value,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
             ),
         )
         params.onDismiss()

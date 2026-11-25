@@ -3,7 +3,6 @@ package com.tangem.features.collectibles.impl.main.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -41,6 +40,7 @@ import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesRe
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
+import com.tangem.features.swap.SwapEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.models.CollectiblePendingPack
 import com.tangem.domain.collectibles.usecase.DismissCollectiblePendingPackUseCase
@@ -313,12 +313,12 @@ internal class CollectiblesMainModel @Inject constructor(
 
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = AppRoute.Swap.AccountFlow.CollectiblesTopUp,
+                accountFlow = SwapEntry.AccountFlow.CollectiblesTopUp,
             ),
         )
     }
@@ -344,12 +344,12 @@ internal class CollectiblesMainModel @Inject constructor(
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = AppRoute.Swap.AccountFlow.CollectiblesWithdraw,
+                accountFlow = SwapEntry.AccountFlow.CollectiblesWithdraw,
             ),
         )
     }

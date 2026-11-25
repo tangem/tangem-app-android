@@ -1,0 +1,60 @@
+package com.tangem.features.tangempay.entry
+
+import com.tangem.common.routing.AppRoute
+import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.tangempay.components.TangemPayCampaignComponent
+import com.tangem.features.tangempay.components.TangemPayHotWalletOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingSuccessComponent
+import com.tangem.features.tangempay.components.TangemPayVerifiedComponent
+import javax.inject.Inject
+
+internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
+    private val tangemPayCampaignComponentFactory: TangemPayCampaignComponent.Factory,
+    private val tangemPayOnboardingComponentFactory: TangemPayOnboardingComponent.Factory,
+    private val tangemPayOnboardingSuccessComponentFactory: TangemPayOnboardingSuccessComponent.Factory,
+    private val tangemPayVerifiedComponentFactory: TangemPayVerifiedComponent.Factory,
+    private val tangemPayWalletOnboardingComponentFactory: TangemPayHotWalletOnboardingComponent.Factory,
+) : FeatureComponentFactory<TangemPayOnboardingEntry> {
+
+    override fun create(context: AppComponentContext, entry: TangemPayOnboardingEntry): ComposableContentComponent =
+        when (entry) {
+            is TangemPayOnboardingEntry.TangemPayOnboarding -> tangemPayOnboardingComponentFactory.create(
+                context = context,
+                params = when (val mode = entry.mode) {
+            is AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding -> ContinueOnboarding(
+                        userWalletId = mode.userWalletId,
+                    )
+            is AppRoute.TangemPayOnboarding.Mode.FirstSetup -> HotWalletOnboarding(
+                        userWalletId = mode.userWalletId,
+                    )
+            is AppRoute.TangemPayOnboarding.Mode.Deeplink -> Deeplink(
+                        deeplink = mode.deeplink,
+                    )
+            is AppRoute.TangemPayOnboarding.Mode.FromBannerInSettings -> FromBannerInSettings
+            is AppRoute.TangemPayOnboarding.Mode.FromAllServices -> FromAllServices
+            is AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain -> FromBannerOnMain
+            is AppRoute.TangemPayOnboarding.Mode.MobileOnboardingDeeplink -> MobileOnboardingDeeplink
+                },
+            )
+            is TangemPayOnboardingEntry.TangemPayHotWalletOnboarding -> tangemPayWalletOnboardingComponentFactory.create(
+                context = context,
+                params = Unit,
+            )
+            is TangemPayOnboardingEntry.TangemPayCampaign -> tangemPayCampaignComponentFactory.create(
+                context = context,
+                params = TangemPayCampaignComponent.Params(campaignKey = entry.campaignKey),
+            )
+            is TangemPayOnboardingEntry.TangemPayVerified -> tangemPayVerifiedComponentFactory.create(
+                context = context,
+                params = TangemPayVerifiedComponent.Params(userWalletId = entry.userWalletId),
+            )
+            is TangemPayOnboardingEntry.TangemPayOnboardingSuccess -> tangemPayOnboardingSuccessComponentFactory.create(
+                context = context,
+                params = TangemPayOnboardingSuccessComponent.Params(product = entry.product),
+            )
+        }
+}

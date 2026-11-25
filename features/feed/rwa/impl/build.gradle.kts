@@ -15,6 +15,7 @@ dependencies {
     /* Project - API */
     implementation(projects.features.feed.api)
     implementation(projects.features.promoBanners.api)
+    implementation(projects.features.tokendetails.api)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)

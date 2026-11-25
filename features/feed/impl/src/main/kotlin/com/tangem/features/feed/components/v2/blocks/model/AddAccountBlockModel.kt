@@ -21,6 +21,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.extension.isAccountsSupported
+import com.tangem.features.account.AccountEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -224,6 +225,6 @@ internal class AddAccountBlockModel @Inject constructor(
         ?.userWalletId
 
     private fun openCryptoAccountCreation(walletId: UserWalletId) {
-        openWhenSheetsClosed(AppRoute.CreateAccount(userWalletId = walletId))
+        openWhenSheetsClosed(AccountEntry.CreateAccount(userWalletId = walletId))
     }
 }

@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
@@ -9,6 +8,7 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -30,7 +30,7 @@ internal class TangemPayBlockModel @Inject constructor(
     paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
 ) : Model() {
 
-    val onboardingMode: StateFlow<AppRoute.TangemPayOnboarding.Mode?> = multiAccountListSupplier()
+    val onboardingMode: StateFlow<TangemPayOnboardingEntry.TangemPayOnboarding.Mode?> = multiAccountListSupplier()
         .map { lists ->
             lists.filter { list -> list.accounts.any { it is Account.Payment } }.map { it.userWalletId }
         }
@@ -71,15 +71,15 @@ private fun PaymentAccountStatusValue.toPromoEligibility(): PromoEligibility = w
     -> PromoEligibility.ALREADY_CUSTOMER
 }
 
-private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): AppRoute.TangemPayOnboarding.Mode? {
+private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): TangemPayOnboardingEntry.TangemPayOnboarding.Mode? {
     if (any { (_, eligibility) -> eligibility == PromoEligibility.ALREADY_CUSTOMER }) return null
 
     val walletInKyc = firstOrNull { (_, eligibility) -> eligibility == PromoEligibility.IN_KYC }?.first
 
     return when {
-        walletInKyc != null -> AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletInKyc)
+        walletInKyc != null -> TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletInKyc)
         any { (_, eligibility) -> eligibility == PromoEligibility.CAN_OFFER } ->
-            AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain
+            TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain
         else -> null
     }
 }

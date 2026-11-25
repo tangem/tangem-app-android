@@ -1,8 +1,8 @@
 package com.tangem.features.survey.impl.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.features.survey.impl.entry.SurveyInnerRoute
 import com.tangem.features.survey.impl.nativesurvey.opener.NativeSurveyOpener
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
@@ -32,9 +32,9 @@ internal class NativeSurveyDeepLinkHandler @Inject constructor(
         return NativeSurveyOpener.Request(
             surveyId = surveyId,
             source = when (get(QUERY_CHANNEL)) {
-                CHANNEL_PUSH -> AppRoute.NativeSurvey.Source.PUSH
-                CHANNEL_BANNER -> AppRoute.NativeSurvey.Source.BANNER
-                else -> AppRoute.NativeSurvey.Source.LINK
+                CHANNEL_PUSH -> SurveyInnerRoute.NativeSurvey.Source.PUSH
+                CHANNEL_BANNER -> SurveyInnerRoute.NativeSurvey.Source.BANNER
+                else -> SurveyInnerRoute.NativeSurvey.Source.LINK
             },
             stage = get(QUERY_STAGE).orEmpty(),
             repeatAfterDays = get(QUERY_REPEAT_AFTER_DAYS)?.toIntOrNull()?.takeIf { it >= 0 },

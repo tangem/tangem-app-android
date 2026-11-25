@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.markets.action.CryptoCurrencyData
 import com.tangem.common.ui.markets.action.TokenActionsBSContentUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -45,6 +44,7 @@ import com.tangem.features.commonfeatures.api.tokenactions.BottomAction
 import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.state.UserPortfolioStateController
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -155,7 +155,7 @@ internal class ManageFundsModel @Inject constructor(
         val request = tokenActionsTrigger.value
         if (bottomAction == BottomAction.GoToToken && request != null) {
             router.push(
-                AppRoute.CurrencyDetails(
+                TokenDetailsEntry(
                     userWalletId = request.userWallet.walletId,
                     currency = request.status.currency,
                 ),

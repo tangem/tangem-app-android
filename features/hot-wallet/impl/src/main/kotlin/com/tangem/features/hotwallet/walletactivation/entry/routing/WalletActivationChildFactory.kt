@@ -1,6 +1,5 @@
 package com.tangem.features.hotwallet.walletactivation.entry.routing
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.hotwallet.accesscode.AccessCodeComponent
@@ -11,6 +10,7 @@ import com.tangem.features.hotwallet.manualbackup.start.ManualBackupStartCompone
 import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComponent
 import com.tangem.features.hotwallet.walletactivation.entry.WalletActivationModel
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
+import com.tangem.features.pushnotifications.api.PushNotificationsEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import javax.inject.Inject
 
@@ -71,7 +71,7 @@ internal class WalletActivationChildFactory @Inject constructor(
                 context = childContext,
                 params = PushNotificationsParams(
                     modelCallbacks = model.pushNotificationsCallbacks,
-                    source = AppRoute.PushNotification.Source.HotCreation,
+                    source = PushNotificationsEntry.Source.HotCreation,
                     isBackHandledByHost = true,
                 ),
             )

@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushZooming
@@ -23,12 +22,25 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.QrSendTarget
 import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.tokens.model.details.TokenAction
+import com.tangem.feature.qrscanning.QrScanningEntry
 import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
+import com.tangem.features.collectibles.api.CollectiblesEntry
+import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.details.component.DetailsEntry
+import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
+import com.tangem.features.nft.component.NFTEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.send.api.SendEntry
+import com.tangem.features.tangempay.components.TangemPayDetailsEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityEntry
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -73,8 +85,8 @@ internal class DefaultWalletRouter @Inject constructor(
         )
     }
 
-    override fun openManageTokensScreen(accountId: AccountId, source: AppRoute.ManageTokens.Source) {
-        val route = AppRoute.ManageTokens(
+    override fun openManageTokensScreen(accountId: AccountId, source: ManageTokensEntry.ManageTokens.Source) {
+        val route = ManageTokensEntry.ManageTokens(
             source = source,
             accountId = accountId,
         )
@@ -87,7 +99,7 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openJointOperation(userWalletId: UserWalletId, currency: CryptoCurrency, operationId: String) {
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = userWalletId,
                 currency = currency,
                 navigationAction = NavigationAction.JointOperation(operationId = operationId),
@@ -103,12 +115,12 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openOnboardingScreen(scanResponse: ScanResponse, continueBackup: Boolean) {
         router.push(
-            AppRoute.Onboarding(
+            OnboardingEntry(
                 scanResponse = scanResponse,
                 mode = if (continueBackup) {
-                    AppRoute.Onboarding.Mode.AddBackupWallet1
+                    OnboardingEntry.Mode.AddBackupWallet1
                 } else {
-                    AppRoute.Onboarding.Mode.Onboarding
+                    OnboardingEntry.Mode.Onboarding
                 },
             ),
         )
@@ -126,7 +138,7 @@ internal class DefaultWalletRouter @Inject constructor(
         val networkAddress = currencyStatus.value.networkAddress
         if (networkAddress != null && networkAddress.defaultAddress.value.isNotEmpty()) {
             router.push(
-                AppRoute.CurrencyDetails(
+                TokenDetailsEntry(
                     userWalletId = userWalletId,
                     currency = currencyStatus.currency,
                     navigationAction = navigationAction,
@@ -153,13 +165,13 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openCollectibles(userWalletId: UserWalletId) {
         router.push(
-            AppRoute.Collectibles(userWalletId = userWalletId, startRoute = CollectiblesStartRoute.Main),
+            CollectiblesEntry(userWalletId = userWalletId, startRoute = CollectiblesStartRoute.Main),
         )
     }
 
     override fun openNFT(userWallet: UserWallet) {
         router.push(
-            AppRoute.NFT(
+            NFTEntry(
                 userWalletId = userWallet.walletId,
                 walletName = userWallet.name,
             ),
@@ -172,20 +184,20 @@ internal class DefaultWalletRouter @Inject constructor(
         )
     }
 
-    override fun openTangemPayOnboarding(mode: AppRoute.TangemPayOnboarding.Mode) {
-        router.push(route = AppRoute.TangemPayOnboarding(mode = mode))
+    override fun openTangemPayOnboarding(mode: TangemPayOnboardingEntry.TangemPayOnboarding.Mode) {
+        router.push(route = TangemPayOnboardingEntry.TangemPayOnboarding(mode = mode))
     }
 
     override fun openTangemPayEligibility(userWalletId: UserWalletId) {
-        router.push(route = AppRoute.TangemPayEligibility(userWalletId = userWalletId))
+        router.push(route = TangemPayEligibilityEntry(userWalletId = userWalletId))
     }
 
     override fun openTangemPayVerified(userWalletId: UserWalletId) {
-        router.push(route = AppRoute.TangemPayVerified(userWalletId = userWalletId))
+        router.push(route = TangemPayOnboardingEntry.TangemPayVerified(userWalletId = userWalletId))
     }
 
     override fun openMoneyAccountDetails(userWalletId: UserWalletId) {
-        router.push(route = AppRoute.MoneyAccountDetails(userWalletId = userWalletId))
+        router.push(route = MoneyAccountDetailsEntry(userWalletId = userWalletId))
     }
 
     override fun openMoneyAccountActivation(userWalletId: UserWalletId) {
@@ -195,7 +207,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openTangemPayDetails(status: AccountStatus.Payment) {
-        router.push(AppRoute.TangemPayDetails(status = status))
+        router.push(TangemPayDetailsEntry(status = status))
     }
 
     override fun openYieldSupplyBottomSheet(
@@ -214,7 +226,7 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openYieldSupplyEntryScreen(userWalletId: UserWalletId, cryptoCurrency: CryptoCurrency, apy: String) {
         router.push(
-            AppRoute.YieldSupplyEntry(
+            YieldSupplyEntry(
                 userWalletId = userWalletId,
                 cryptoCurrency = cryptoCurrency,
                 apy = apy,
@@ -241,7 +253,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openQrScanner() {
-        router.push(AppRoute.QrScanning(source = AppRoute.QrScanning.Source.MainScreen))
+        router.push(QrScanningEntry(source = QrScanningEntry.Source.MainScreen))
     }
 
     override fun openSend(
@@ -250,10 +262,10 @@ internal class DefaultWalletRouter @Inject constructor(
         address: String,
         amount: String?,
         tag: String?,
-        entryType: AppRoute.Send.EntryType,
+        entryType: SendEntry.Send.EntryType,
     ) {
         router.push(
-            AppRoute.Send(
+            SendEntry.Send(
                 userWalletId = userWalletId,
                 currency = currency,
                 destinationAddress = address,

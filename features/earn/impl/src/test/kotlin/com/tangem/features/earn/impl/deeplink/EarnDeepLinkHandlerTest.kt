@@ -3,7 +3,6 @@ package com.tangem.features.earn.impl.deeplink
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.EARN_PRODUCT_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
@@ -20,8 +19,10 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.impl.overview.EarnAvailability
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
@@ -85,7 +86,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = ethParams())
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Auto))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Auto))
     }
 
     @Test
@@ -94,7 +95,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = ethParams() + (EARN_PRODUCT_KEY to "lending"))
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Info(LENDING)))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Info(LENDING)))
     }
 
     @Test
@@ -103,7 +104,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = ethParams() + (EARN_PRODUCT_KEY to "Lending"))
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Info(LENDING)))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Info(LENDING)))
     }
 
     @Test
@@ -112,7 +113,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = ethParams() + (EARN_PRODUCT_KEY to "bogus"))
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Auto))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Auto))
     }
 
     @Test
@@ -127,7 +128,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = params)
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Auto))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Auto))
     }
 
     @Test
@@ -141,7 +142,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = ethParams())
 
         // Assert
-        assertThat(stack).containsExactly(entry(start = AppRoute.EarnEntry.Start.Auto, currency = eth))
+        assertThat(stack).containsExactly(entry(start = EarnEntry.Start.Auto, currency = eth))
     }
 
     @Test
@@ -156,14 +157,14 @@ internal class EarnDeepLinkHandlerTest {
 
         // Assert
         assertThat(stack).containsExactly(
-            entry(start = AppRoute.EarnEntry.Start.Auto, currency = secondAccountEth),
+            entry(start = EarnEntry.Start.Auto, currency = secondAccountEth),
         )
     }
 
     @Test
     fun `GIVEN the same Earn entry in the stack WHEN handle THEN it is not pushed again`() = runTest {
         // Arrange
-        val initialStack = listOf(AppRoute.Wallet, entry(start = AppRoute.EarnEntry.Start.Auto))
+        val initialStack = listOf(WalletEntry, entry(start = EarnEntry.Start.Auto))
         stack = initialStack
 
         // Act
@@ -176,14 +177,14 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN the same Earn entry under another WHEN handle THEN pops back to it`() = runTest {
         // Arrange
-        val requested = entry(start = AppRoute.EarnEntry.Start.Auto)
-        stack = listOf(AppRoute.Wallet, requested, entry(start = AppRoute.EarnEntry.Start.Info(LENDING)))
+        val requested = entry(start = EarnEntry.Start.Auto)
+        stack = listOf(WalletEntry, requested, entry(start = EarnEntry.Start.Info(LENDING)))
 
         // Act
         handle(params = ethParams())
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, requested).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, requested).inOrder()
     }
 
     @Test
@@ -204,7 +205,7 @@ internal class EarnDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(AppRoute.Wallet, any()) }
+        verify(exactly = 1) { router.popTo(WalletEntry, any()) }
         assertThat(stack).isEmpty()
     }
 
@@ -234,7 +235,7 @@ internal class EarnDeepLinkHandlerTest {
         handle(params = model.params)
 
         // Assert
-        verify(exactly = 1) { router.popTo(AppRoute.Wallet, any()) }
+        verify(exactly = 1) { router.popTo(WalletEntry, any()) }
         assertThat(stack).isEmpty()
     }
 
@@ -263,10 +264,10 @@ internal class EarnDeepLinkHandlerTest {
         )
     }
 
-    private fun entry(start: AppRoute.EarnEntry.Start, currency: CryptoCurrency = eth) = AppRoute.EarnEntry(
+    private fun entry(start: EarnEntry.Start, currency: CryptoCurrency = eth) = EarnEntry(
         userWalletId = WALLET_ID,
         cryptoCurrency = currency,
-        source = AppRoute.EarnEntry.Source.Deeplink,
+        source = EarnEntry.Source.Deeplink,
         start = start,
     )
 

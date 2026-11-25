@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.tangem.blockchain.common.AmountType
 import com.tangem.blockchain.common.transaction.Fee
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.R
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
 import com.tangem.common.ui.notifications.NotificationUM
@@ -50,6 +49,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculati
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateListener
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateTrigger
 import com.tangem.features.send.subcomponents.notifications.analytics.NotificationsAnalyticEvents
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -201,7 +201,7 @@ internal class NotificationsModel @Inject constructor(
 
     private fun showTokenDetails(currency: CryptoCurrency) {
         router.popToOrReplaceCurrent(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = userWalletId,
                 currency = currency,
             ),

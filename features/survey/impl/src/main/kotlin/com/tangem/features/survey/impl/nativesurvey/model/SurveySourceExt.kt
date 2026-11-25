@@ -1,10 +1,10 @@
 package com.tangem.features.survey.impl.nativesurvey.model
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.survey.impl.entry.SurveyInnerRoute
 
-internal fun AppRoute.NativeSurvey.Source.toSurveySource(): SurveySource = when (this) {
-    AppRoute.NativeSurvey.Source.SHEET -> SurveySource.SHEET
-    AppRoute.NativeSurvey.Source.PUSH -> SurveySource.PUSH
-    AppRoute.NativeSurvey.Source.BANNER -> SurveySource.BANNER
-    AppRoute.NativeSurvey.Source.LINK -> SurveySource.LINK
+internal fun SurveyInnerRoute.NativeSurvey.Source.toSurveySource(): SurveySource = when (this) {
+    SurveyInnerRoute.NativeSurvey.Source.SHEET -> SurveySource.SHEET
+    SurveyInnerRoute.NativeSurvey.Source.PUSH -> SurveySource.PUSH
+    SurveyInnerRoute.NativeSurvey.Source.BANNER -> SurveySource.BANNER
+    SurveyInnerRoute.NativeSurvey.Source.LINK -> SurveySource.LINK
 }

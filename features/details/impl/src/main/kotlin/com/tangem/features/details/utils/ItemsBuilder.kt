@@ -8,8 +8,11 @@ import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
+import com.tangem.features.addressbook.AddressBookEntry
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
+import com.tangem.features.disclaimer.api.components.DisclaimerEntry
+import com.tangem.features.walletconnect.components.WalletConnectEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -86,14 +89,14 @@ internal class ItemsBuilder @Inject constructor(
         return DetailsItemUM.WalletActionBlock.Item.WalletConnect(
             onClick = {
                 analyticsEventHandler.send(Settings.ButtonConnections())
-                router.push(AppRoute.WalletConnectSessions(userWalletId))
+                router.push(WalletConnectEntry(userWalletId))
             },
         )
     }
 
     private fun buildAddressBookButton(): DetailsItemUM.WalletActionBlock.Item.AddressBook {
         return DetailsItemUM.WalletActionBlock.Item.AddressBook(
-            onClick = { router.push(AppRoute.AddressBook()) },
+            onClick = { router.push(AddressBookEntry()) },
         )
     }
 
@@ -149,7 +152,7 @@ internal class ItemsBuilder @Inject constructor(
                     block = BlockUM(
                         text = resourceReference(R.string.disclaimer_title),
                         iconRes = R.drawable.ic_text_24,
-                        onClick = { router.push(AppRoute.Disclaimer(isTosAccepted = true)) },
+                        onClick = { router.push(DisclaimerEntry(isTosAccepted = true)) },
                     ),
                 ),
             )

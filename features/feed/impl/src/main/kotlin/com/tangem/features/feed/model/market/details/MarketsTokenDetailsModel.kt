@@ -8,7 +8,6 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.common.TangemSiteShareUrlBuilder
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.charts.state.MarketChartData
 import com.tangem.common.ui.charts.state.MarketChartDataProducer
 import com.tangem.common.ui.charts.state.sorted
@@ -77,6 +76,7 @@ import com.tangem.features.feed.model.market.details.state.QuotesStateUpdater
 import com.tangem.features.feed.model.market.details.state.TokenNetworksState
 import com.tangem.features.feed.ui.market.detailed.state.ExchangesBottomSheetContent
 import com.tangem.features.feed.ui.market.detailed.state.MarketsTokenDetailsUM
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -493,7 +493,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
 
     private fun openTokenDetails(result: AddToPortfolioManager.Result) {
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
                 shouldShowMarketBlock = false,

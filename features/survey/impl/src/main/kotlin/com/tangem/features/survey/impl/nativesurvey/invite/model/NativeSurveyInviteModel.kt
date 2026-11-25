@@ -1,13 +1,13 @@
 package com.tangem.features.survey.impl.nativesurvey.invite.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.features.survey.NativeSurveyInviteComponent
+import com.tangem.features.survey.impl.entry.SurveyInnerRoute
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
@@ -96,7 +96,7 @@ internal class NativeSurveyInviteModel @Inject constructor(
             opener.open(
                 request = NativeSurveyOpener.Request(
                     surveyId = invite.surveyId,
-                    source = AppRoute.NativeSurvey.Source.SHEET,
+                    source = SurveyInnerRoute.NativeSurvey.Source.SHEET,
                     stage = invite.stage,
                     repeatAfterDays = invite.repeatAfterDays,
                     retryAfterCloseDays = invite.retryAfterCloseDays,

@@ -11,7 +11,6 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -27,6 +26,7 @@ import com.tangem.features.jointaccount.join.model.JoinResultAction
 import com.tangem.features.jointaccount.join.model.JointAccountJoinChildParams
 import com.tangem.features.jointaccount.join.model.JointAccountJoinModel
 import com.tangem.features.jointaccount.join.navigation.JointAccountJoinRoute
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -123,7 +123,7 @@ internal class DefaultJointAccountJoinComponent @AssistedInject constructor(
     }
 
     private fun openMain(action: JoinResultAction.OpenMain) {
-        router.replaceAll(AppRoute.Wallet) {
+        router.replaceAll(WalletEntry) {
             walletDeepLinkActionTrigger.selectWallet(action.userWalletId)
         }
     }

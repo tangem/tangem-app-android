@@ -1,6 +1,5 @@
 package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
 import com.tangem.common.ui.notifications.NotificationUM
@@ -18,6 +17,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.tokens.GetBalanceNotEnoughForFeeWarningUseCase
 import com.tangem.domain.transaction.error.GetFeeError
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsUpdateListener
@@ -155,7 +155,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
         if (params.account.isHeldOutsidePortfolio) return
 
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = params.userWalletId,
                 currency = cryptoCurrency,
             ),

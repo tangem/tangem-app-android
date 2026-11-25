@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -34,6 +33,7 @@ import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.SeedPhrasePrivateInfo
@@ -563,7 +563,7 @@ internal class CreateCloudBackupModelTest {
         // Assert
         verify(exactly = 1) {
             router.replaceCurrent(
-                AppRoute.UpdateAccessCode(
+                HotWalletEntry.UpdateAccessCode(
                     userWalletId = walletId,
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     canSkip = true,

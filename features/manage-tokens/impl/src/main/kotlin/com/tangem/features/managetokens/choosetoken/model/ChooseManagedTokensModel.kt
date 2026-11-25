@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.notifications.NotificationId
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -41,6 +40,7 @@ import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.ManageTokensListManager
 import com.tangem.features.managetokens.utils.list.ManageTokensUseCasesFacade
 import com.tangem.features.managetokens.utils.list.getLoadingItems
+import com.tangem.features.swap.SwapEntry
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -144,12 +144,12 @@ internal class ChooseManagedTokensModel @Inject constructor(
     private fun navigateToSwap(toCryptoCurrency: CryptoCurrency) {
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = params.initialCurrency,
                 toCryptoCurrency = toCryptoCurrency,
                 screenSource = AnalyticsParam.ScreensSources.Send.value,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
             ),
         )
     }

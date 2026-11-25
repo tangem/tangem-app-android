@@ -1,6 +1,5 @@
 package com.tangem.features.introduction.impl.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -12,6 +11,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.cloudbackup.usecase.ResolveCloudRestoreBackupsUseCase
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
 import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
@@ -135,7 +135,7 @@ internal abstract class WalletOptionsSheetController(
         if (importStepOrNull()?.isCloudLoading != false) return
         dismiss()
         if (!host.ensureHotWalletCreationSupported()) return
-        openImport(AppRoute.AddExistingWallet.Mode.RecoveryPhrase)
+        openImport(HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase)
     }
 
     /**
@@ -163,7 +163,7 @@ internal abstract class WalletOptionsSheetController(
                 ifRight = {
                     cloudResolveJob = null
                     dismiss()
-                    openImport(AppRoute.AddExistingWallet.Mode.CloudRestore)
+                    openImport(HotWalletEntry.AddExistingWallet.Mode.CloudRestore)
                 },
             )
             cloudResolveJob = null
@@ -171,10 +171,10 @@ internal abstract class WalletOptionsSheetController(
     }
 
     /** Unlike the mobile wallet screen, the sheet does not report the onboarding start, so the import flow does. */
-    private fun openImport(mode: AppRoute.AddExistingWallet.Mode) {
+    private fun openImport(mode: HotWalletEntry.AddExistingWallet.Mode) {
         host.onTerminalFlowEntered()
         router.push(
-            AppRoute.AddExistingWallet(
+            HotWalletEntry.AddExistingWallet(
                 mode = mode,
                 shouldSendOnboardingStarted = true,
                 analyticsSource = importAnalyticsSource,

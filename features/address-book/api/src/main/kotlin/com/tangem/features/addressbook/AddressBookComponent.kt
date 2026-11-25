@@ -1,6 +1,5 @@
 package com.tangem.features.addressbook
 
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
 

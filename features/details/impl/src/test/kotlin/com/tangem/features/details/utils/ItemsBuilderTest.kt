@@ -1,15 +1,16 @@
 package com.tangem.features.details.utils
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
+import com.tangem.features.addressbook.AddressBookEntry
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
+import com.tangem.features.walletconnect.components.WalletConnectEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
@@ -93,7 +94,7 @@ internal class ItemsBuilderTest {
         walletConnect.onClick()
 
         // Assert
-        verify(exactly = 1) { router.push(route = AppRoute.WalletConnectSessions(USER_WALLET_ID), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = WalletConnectEntry(USER_WALLET_ID), onComplete = any()) }
     }
 
     @Test
@@ -124,7 +125,7 @@ internal class ItemsBuilderTest {
         addressBook.onClick()
 
         // Assert
-        verify(exactly = 1) { router.push(route = AppRoute.AddressBook(), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = AddressBookEntry(), onComplete = any()) }
     }
 
     @Test

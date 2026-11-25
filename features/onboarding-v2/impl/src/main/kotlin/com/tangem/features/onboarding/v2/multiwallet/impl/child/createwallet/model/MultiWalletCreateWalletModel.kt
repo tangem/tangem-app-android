@@ -3,7 +3,6 @@ package com.tangem.features.onboarding.v2.multiwallet.impl.child.createwallet.mo
 import androidx.compose.runtime.Stable
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -24,6 +23,7 @@ import com.tangem.domain.wallets.backup.CardBackupConverter
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.models.backup.WalletCardBackup
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
+import com.tangem.features.disclaimer.api.components.DisclaimerEntry
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.createwallet.ui.state.MultiWalletCreateWalletUM
@@ -86,7 +86,7 @@ internal class MultiWalletCreateWalletModel @Inject constructor(
                     onDone.emit(Step.SeedPhrase)
                 }
             },
-            onTermsOfUseClick = { router.push(AppRoute.Disclaimer(isTosAccepted = true)) },
+            onTermsOfUseClick = { router.push(DisclaimerEntry(isTosAccepted = true)) },
             dialog = null,
         ),
     )

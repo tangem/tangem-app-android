@@ -30,6 +30,10 @@ dependencies {
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.introduction.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.account.api)
+    implementation(projects.features.feed.api)
+    implementation(projects.features.hotWallet.api)
+    implementation(projects.features.tangempay.onboarding.api)
 
     /** Domain */
     implementation(projects.domain.card)

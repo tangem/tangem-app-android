@@ -2,7 +2,6 @@ package com.tangem.features.tangempay.tiers.select
 
 import androidx.compose.runtime.Stable
 import arrow.core.raise.either
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -23,7 +22,9 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.common.openTrustedLink
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -210,9 +211,9 @@ internal class TangemPaySelectPlanModel @Inject constructor(
                 }
             }.onRight {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayOnboardingSuccess(
-                        product = AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+                    WalletEntry,
+                    TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
                     ),
                 )
             }

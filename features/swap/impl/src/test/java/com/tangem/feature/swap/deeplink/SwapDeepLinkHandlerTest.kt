@@ -3,7 +3,6 @@ package com.tangem.feature.swap.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_AMOUNT_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_TOKEN_ID_KEY
@@ -43,6 +42,8 @@ import com.tangem.domain.wallets.usecase.SelectWalletUseCase
 import com.tangem.feature.swap.domain.SwapInteractor
 import com.tangem.feature.swap.domain.models.domain.SwapPairLeast
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
+import com.tangem.features.swap.SwapEntry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -81,7 +82,7 @@ internal class SwapDeepLinkHandlerTest {
 
     @BeforeEach
     fun setUp() {
-        stack = listOf(AppRoute.Wallet)
+        stack = listOf(WalletEntry)
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
@@ -111,7 +112,7 @@ internal class SwapDeepLinkHandlerTest {
         every { isLocked } returns locked
     }
 
-    private fun bareSwap(id: UserWalletId) = AppRoute.Swap(
+    private fun bareSwap(id: UserWalletId) = SwapEntry(
         userWalletId = id,
         screenSource = AnalyticsParam.ScreensSources.Main.value,
     )
@@ -442,7 +443,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId).copy(
             fromCryptoCurrency = fromCurrency,
             toCryptoCurrency = toCurrency,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
         )
 
         // Act
@@ -469,7 +470,7 @@ internal class SwapDeepLinkHandlerTest {
             givenPortfolio(statuses = listOf(currencyStatus(toCurrency)))
             val expected = bareSwap(walletId).copy(
                 toCryptoCurrency = toCurrency,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
             )
 
             // Act
@@ -545,7 +546,7 @@ internal class SwapDeepLinkHandlerTest {
         givenPortfolio(statuses = listOf(currencyStatus(toCurrency)))
         val expected = bareSwap(walletId).copy(
             toCryptoCurrency = toCurrency,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
         )
 
         // Act
@@ -566,7 +567,7 @@ internal class SwapDeepLinkHandlerTest {
         givenPortfolio(statuses = listOf(currencyStatus(fromCurrency)))
         val expected = bareSwap(walletId).copy(
             fromCryptoCurrency = fromCurrency,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.ANY,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.ANY,
         )
 
         // Act
@@ -590,7 +591,7 @@ internal class SwapDeepLinkHandlerTest {
             fromCryptoCurrency = fromCurrency,
             toCryptoCurrency = toCurrency,
             fromAmount = BigDecimal("10"),
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
         )
 
         // Act
@@ -629,7 +630,7 @@ internal class SwapDeepLinkHandlerTest {
             val expected = bareSwap(walletId).copy(
                 fromCryptoCurrency = null,
                 toCryptoCurrency = toCurrency,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
             )
 
             // Act
@@ -669,7 +670,7 @@ internal class SwapDeepLinkHandlerTest {
             fromCryptoCurrency = fromCurrency,
             toCryptoCurrency = toCurrency,
             providerId = "changelly",
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
         )
 
         // Act
@@ -727,7 +728,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId).copy(
             fromCryptoCurrency = fromCurrency,
             toCryptoCurrency = toCurrency,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
         )
 
         // Act
@@ -759,7 +760,7 @@ internal class SwapDeepLinkHandlerTest {
             givenPortfolio(statuses = listOf(currencyStatus(fromCurrency)))
             val expected = bareSwap(walletId).copy(
                 fromCryptoCurrency = fromCurrency,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.ANY,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.ANY,
             )
 
             // Act
@@ -784,7 +785,7 @@ internal class SwapDeepLinkHandlerTest {
         givenPortfolio(statuses = listOf(currencyStatus(fromCurrency)))
         val expected = bareSwap(walletId).copy(
             fromCryptoCurrency = fromCurrency,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.ANY,
+            fromCurrencyPosition = SwapEntry.CurrencyPosition.ANY,
         )
 
         // Act
@@ -820,7 +821,7 @@ internal class SwapDeepLinkHandlerTest {
             )
             val expected = bareSwap(walletId).copy(
                 fromCryptoCurrency = fromInB,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.ANY,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.ANY,
             )
 
             // Act
@@ -851,7 +852,7 @@ internal class SwapDeepLinkHandlerTest {
             )
             val expected = bareSwap(walletId).copy(
                 fromCryptoCurrency = fromInA,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.ANY,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.ANY,
             )
 
             // Act
@@ -888,7 +889,7 @@ internal class SwapDeepLinkHandlerTest {
             val expected = bareSwap(walletId).copy(
                 fromCryptoCurrency = fromInB,
                 toCryptoCurrency = toInB,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
             )
 
             // Act
@@ -914,7 +915,7 @@ internal class SwapDeepLinkHandlerTest {
     fun `GIVEN swap route already on top WHEN handle THEN it is replaced instead of pushed`() = runTest {
         // Arrange
         val opened = bareSwap(walletId).copy(fromCryptoCurrency = currency("btc", "bitcoin"))
-        stack = listOf(AppRoute.Wallet, opened)
+        stack = listOf(WalletEntry, opened)
         val expected = bareSwap(walletId)
 
         // Act
@@ -922,7 +923,7 @@ internal class SwapDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, expected).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, expected).inOrder()
     }
 
     @Test
@@ -935,26 +936,26 @@ internal class SwapDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, expected).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, expected).inOrder()
     }
     @Test
     fun `GIVEN the same swap route already on top WHEN handle THEN stack is unchanged`() = runTest {
         // Arrange
-        stack = listOf(AppRoute.Wallet, bareSwap(walletId))
+        stack = listOf(WalletEntry, bareSwap(walletId))
 
         // Act
         handle(this, emptyMap())
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, bareSwap(walletId)).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, bareSwap(walletId)).inOrder()
     }
 
     @Test
     fun `GIVEN account flow swap on top WHEN handle THEN swap is pushed over it`() = runTest {
         // Arrange
-        val accountFlowSwap = bareSwap(walletId).copy(accountFlow = AppRoute.Swap.AccountFlow.TopUp)
-        stack = listOf(AppRoute.Wallet, accountFlowSwap)
+        val accountFlowSwap = bareSwap(walletId).copy(accountFlow = SwapEntry.AccountFlow.TopUp)
+        stack = listOf(WalletEntry, accountFlowSwap)
         val expected = bareSwap(walletId)
 
         // Act
@@ -962,7 +963,7 @@ internal class SwapDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, accountFlowSwap, expected).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, accountFlowSwap, expected).inOrder()
     }
     // endregion
 }

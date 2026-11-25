@@ -18,6 +18,8 @@ dependencies {
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.api)
     implementation(projects.features.staking.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.yieldSupply.api)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)

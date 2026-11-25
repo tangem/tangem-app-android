@@ -4,7 +4,6 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -21,12 +20,14 @@ import com.tangem.domain.tangempay.model.TangemPayCampaignResolution
 import com.tangem.domain.tangempay.usecase.GetCustomerOffersUseCase
 import com.tangem.domain.tangempay.usecase.ResolveTangemPayCampaignUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.features.introduction.IntroductionEntry
 import com.tangem.features.tangempay.common.TangemPayCampaignMessages
 import com.tangem.features.tangempay.components.TangemPayCampaignComponent
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter
 import com.tangem.features.tangempay.model.hasCompatibleColdWallet
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,9 +84,9 @@ internal class TangemPayCampaignModel @Inject constructor(
     fun onClose() {
         modelScope.launch {
             if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-                router.replaceAll(AppRoute.Home())
+                router.replaceAll(IntroductionEntry())
             } else {
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletEntry)
             }
         }
     }

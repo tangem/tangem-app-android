@@ -18,6 +18,9 @@ dependencies {
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.feed.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.tokendetails.api)
 
     /** Core */
     implementation(projects.core.abTests)

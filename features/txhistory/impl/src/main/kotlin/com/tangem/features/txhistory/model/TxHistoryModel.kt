@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import arrow.core.Option
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -27,6 +26,7 @@ import com.tangem.domain.txhistory.model.explorerHash
 import com.tangem.domain.txhistory.usecase.GetCachedTokenInfoUseCase
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.features.tokendetails.deeplink.ExpressDeepLinkListener
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.txhistory.component.TxHistoryDetailsSlotConfig
@@ -112,7 +112,7 @@ internal class TxHistoryModel @Inject constructor(
 
     /** Opens the given currency's Token Details on top of this screen (e.g. the refunded token from the tx details sheet). */
     fun openTokenDetails(currency: CryptoCurrency) {
-        val route = AppRoute.CurrencyDetails(
+        val route = TokenDetailsEntry(
             userWalletId = params.userWalletId,
             currency = currency,
         )

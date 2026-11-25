@@ -4,7 +4,6 @@ import arrow.core.Option
 import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -22,6 +21,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
@@ -150,11 +150,11 @@ internal class EarnYieldSheetModelTest {
             // Assert
             verifyOrder {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.YieldSheet,
-                        start = AppRoute.EarnEntry.Start.Picker(preselected = lending.id),
+                        source = EarnEntry.Source.YieldSheet,
+                        start = EarnEntry.Start.Picker(preselected = lending.id),
                     ),
                     any(),
                 )
@@ -175,11 +175,11 @@ internal class EarnYieldSheetModelTest {
         // Assert
         verifyOrder {
             router.push(
-                AppRoute.EarnEntry(
+                EarnEntry(
                     userWalletId = USER_WALLET_ID,
                     cryptoCurrency = currency,
-                    source = AppRoute.EarnEntry.Source.YieldSheet,
-                    start = AppRoute.EarnEntry.Start.Info(productId = lending.id),
+                    source = EarnEntry.Source.YieldSheet,
+                    start = EarnEntry.Start.Info(productId = lending.id),
                 ),
                 any(),
             )
@@ -243,11 +243,11 @@ internal class EarnYieldSheetModelTest {
         assertThat(countingLending.actionHandlerCalls).isEqualTo(1)
         verify(exactly = 2) {
             router.push(
-                AppRoute.EarnEntry(
+                EarnEntry(
                     userWalletId = USER_WALLET_ID,
                     cryptoCurrency = currency,
-                    source = AppRoute.EarnEntry.Source.YieldSheet,
-                    start = AppRoute.EarnEntry.Start.Picker(preselected = lending.id),
+                    source = EarnEntry.Source.YieldSheet,
+                    start = EarnEntry.Start.Picker(preselected = lending.id),
                 ),
                 any(),
             )

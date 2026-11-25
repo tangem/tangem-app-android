@@ -19,10 +19,13 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager.AnalyticsParams.Companion.CategoryEarn
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
 import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -138,7 +141,7 @@ internal class EarnAddToPortfolioLauncher(
             EarnType.YIELD -> yieldRoute(userWalletId, currency)
             EarnType.VAULT -> vaultRoute(userWalletId, currency)
         }
-        return earnRoute ?: AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
+        return earnRoute ?: TokenDetailsEntry(userWalletId = userWalletId, currency = currency)
     }
 
     private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): StakingEntry? {
@@ -154,17 +157,17 @@ internal class EarnAddToPortfolioLauncher(
 
     private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
         if (!earnFeatureToggles.isEarnEnabled) return null
-        return AppRoute.EarnEntry(
+        return EarnEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
-            source = AppRoute.EarnEntry.Source.Markets,
+            source = EarnEntry.Source.Markets,
         )
     }
 
     private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
         val available = yieldSupplyGetAvailabilityUseCase(currency).getOrNull() as? YieldSupplyAvailability.Available
             ?: return null
-        return AppRoute.YieldSupplyEntry(
+        return YieldSupplyEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             apy = available.apy,

@@ -8,6 +8,8 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.features.marketing.api.promopage.PromoPageEntry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
@@ -116,25 +118,25 @@ internal class PromoPageRouterTest {
                 router.observe(backgroundScope, currentRoute, rootRouter)
 
                 // Act
-                currentRoute.value = AppRoute.Wallet
-                currentRoute.value = AppRoute.PromoPage(PAGE)
-                currentRoute.value = AppRoute.Wallet
+                currentRoute.value = WalletEntry
+                currentRoute.value = PromoPageEntry(PAGE)
+                currentRoute.value = WalletEntry
 
                 // Assert
-                verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+                verify(exactly = 1) { rootRouter.push(PromoPageEntry(PAGE), any()) }
                 assertThat(keptPage.value).isNull()
             }
 
         @Test
         fun `GIVEN main screen shown WHEN page kept THEN the page opens`() = runTest(UnconfinedTestDispatcher()) {
             // Arrange
-            router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+            router.observe(backgroundScope, MutableStateFlow(WalletEntry), rootRouter)
 
             // Act
             keptPage.value = PAGE
 
             // Assert
-            verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+            verify(exactly = 1) { rootRouter.push(PromoPageEntry(PAGE), any()) }
         }
 
         @Test
@@ -143,13 +145,13 @@ internal class PromoPageRouterTest {
                 // Arrange
                 keptPage.value = PAGE
                 selectedWallet.value = lockedWallet
-                router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+                router.observe(backgroundScope, MutableStateFlow(WalletEntry), rootRouter)
 
                 // Act
                 selectedWallet.value = unlockedWallet
 
                 // Assert
-                verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+                verify(exactly = 1) { rootRouter.push(PromoPageEntry(PAGE), any()) }
             }
 
         @ParameterizedTest
@@ -176,7 +178,7 @@ internal class PromoPageRouterTest {
                 every { PromoPageUrlValidator.isAllowed(any()) } returns false
 
                 // Act
-                router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+                router.observe(backgroundScope, MutableStateFlow(WalletEntry), rootRouter)
 
                 // Assert
                 verify(exactly = 0) { rootRouter.push(any(), any()) }
@@ -213,7 +215,7 @@ internal class PromoPageRouterTest {
     data class WaitingPageModel(
         val name: String,
         val selectedWallet: UserWallet?,
-        val route: AppRoute = AppRoute.Wallet,
+        val route: AppRoute = WalletEntry,
     ) {
         override fun toString(): String = name
     }

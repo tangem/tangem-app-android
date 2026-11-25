@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.button.TangemButtonGroup
@@ -17,10 +16,11 @@ import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 
 @Composable
 internal fun TangemPayOnboardingSuccessScreen(
-    product: AppRoute.TangemPayOnboardingSuccess.Product,
+    product: TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product,
     onCloseClick: () -> Unit,
     animated: Boolean,
     modifier: Modifier = Modifier,
@@ -28,10 +28,10 @@ internal fun TangemPayOnboardingSuccessScreen(
     TangemStatusScreen(
         variant = TangemStatusScreen.Variant.Info,
         title = when (product) {
-            AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
+            TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
                 resourceReference(R.string.tangempay_onboarding_success_title)
             }
-            AppRoute.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+            TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
                 resourceReference(R.string.money_account_onboarding_success_title)
             }
         },
@@ -69,7 +69,7 @@ internal fun TangemPayOnboardingSuccessScreen(
 private fun TangemPayOnboardingSuccessScreenPreview() {
     TangemThemePreviewRedesign {
         TangemPayOnboardingSuccessScreen(
-            product = AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+            product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
             onCloseClick = {},
             animated = false,
         )

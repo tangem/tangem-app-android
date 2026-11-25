@@ -2,7 +2,6 @@ package com.tangem.features.markets.token.block.impl.model
 
 import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.charts.state.MarketChartData
 import com.tangem.common.ui.charts.state.converter.PriceAndTimePointValuesConverter
 import com.tangem.common.ui.charts.state.sorted
@@ -22,6 +21,7 @@ import com.tangem.domain.markets.GetCurrencyQuotesUseCase
 import com.tangem.domain.markets.GetTokenPriceChartUseCase
 import com.tangem.domain.markets.PriceChangeInterval
 import com.tangem.domain.markets.TokenMarketParams
+import com.tangem.features.feed.entry.components.FeedEntry
 import com.tangem.features.markets.token.block.TokenMarketBlockComponent
 import com.tangem.features.markets.token.block.impl.ui.state.TokenMarketBlockUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -158,11 +158,11 @@ internal class TokenMarketBlockModel @Inject constructor(
         )
 
         router.push(
-            AppRoute.MarketsTokenDetails(
+            FeedEntry.MarketsTokenDetails(
                 token = tokenParam,
                 appCurrency = currentAppCurrency.value,
                 shouldShowPortfolio = false,
-                analyticsParams = AppRoute.MarketsTokenDetails.AnalyticsParams(
+                analyticsParams = FeedEntry.MarketsTokenDetails.AnalyticsParams(
                     blockchain = params.cryptoCurrency.network.name,
                     source = "Token",
                 ),

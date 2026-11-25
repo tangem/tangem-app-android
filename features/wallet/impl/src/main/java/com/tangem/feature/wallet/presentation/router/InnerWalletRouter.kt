@@ -3,7 +3,6 @@ package com.tangem.feature.wallet.presentation.router
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
 import com.arkivanov.decompose.router.slot.SlotNavigation
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.domain.models.TokenReceiveConfig
@@ -21,6 +20,9 @@ import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
+import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.send.api.SendEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -53,7 +55,7 @@ internal interface InnerWalletRouter {
     /** Open manage tokens screen */
     fun openManageTokensScreen(
         accountId: AccountId,
-        source: AppRoute.ManageTokens.Source = AppRoute.ManageTokens.Source.ACCOUNT,
+        source: ManageTokensEntry.ManageTokens.Source = ManageTokensEntry.ManageTokens.Source.ACCOUNT,
     )
 
     /** Open the members screen of the wallet's joint account [cryptoAccountId] */
@@ -83,7 +85,7 @@ internal interface InnerWalletRouter {
 
     fun openTokenReceiveBottomSheet(tokenReceiveConfig: TokenReceiveConfig)
 
-    fun openTangemPayOnboarding(mode: AppRoute.TangemPayOnboarding.Mode)
+    fun openTangemPayOnboarding(mode: TangemPayOnboardingEntry.TangemPayOnboarding.Mode)
 
     fun openTangemPayEligibility(userWalletId: UserWalletId)
 
@@ -124,7 +126,7 @@ internal interface InnerWalletRouter {
         address: String,
         amount: String?,
         tag: String?,
-        entryType: AppRoute.Send.EntryType = AppRoute.Send.EntryType.Manual,
+        entryType: SendEntry.Send.EntryType = SendEntry.Send.EntryType.Manual,
     )
 
     /** Open network selection bottom sheet for multiple QR matches */

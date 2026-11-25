@@ -3,7 +3,6 @@ package com.tangem.features.hotwallet.createwalletbackup
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.push
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -17,7 +16,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.features.hotwallet.CreateWalletBackupComponent
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.createwalletbackup.routing.CreateWalletBackupRoute
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.hotwallet.manualbackup.check.ManualBackupCheckComponent
 import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupCompletedComponent
 import com.tangem.features.hotwallet.manualbackup.phrase.ManualBackupPhraseComponent
@@ -152,9 +153,9 @@ internal class CreateWalletBackupModel @Inject constructor(
 
         override fun onUpgradeClick(userWalletId: UserWalletId) {
             // Back to the Hardware wallet screen that started the backup, as when no backup was needed
-            router.popTo<AppRoute.WalletHardwareBackup>()
+            router.popTo<HotWalletEntry.WalletHardwareBackup>()
             router.push(
-                AppRoute.UpgradeWallet(
+                HotWalletInnerRoute.UpgradeWallet(
                     userWalletId = userWalletId,
                 ),
             )

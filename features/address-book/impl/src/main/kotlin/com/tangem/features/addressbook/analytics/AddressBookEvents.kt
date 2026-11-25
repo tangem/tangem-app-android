@@ -3,7 +3,7 @@ package com.tangem.features.addressbook.analytics
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam.Key.ERROR_TYPE
 import com.tangem.core.analytics.models.AnalyticsParam.Key.SOURCE
-import com.tangem.common.routing.entity.AddressBookOpenMode
+import com.tangem.features.addressbook.AddressBookOpenMode
 
 private const val ADDRESS_BOOK_CATEGORY = "Address Book"
 

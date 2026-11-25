@@ -5,7 +5,6 @@ import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -71,6 +70,8 @@ import com.tangem.domain.tangempay.usecase.bankofframp.FindActiveBankOfframpOrde
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
+import com.tangem.features.kyc.KycEntry
+import com.tangem.features.swap.SwapEntry
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
@@ -861,7 +862,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 1) { router.push(TangemPayAccountDetailsInnerRoute.WithdrawHub) }
-            verify(exactly = 0) { router.push(ofType<AppRoute.Swap>()) }
+            verify(exactly = 0) { router.push(ofType<SwapEntry>()) }
             coVerify(exactly = 0) { tangemPayWithdrawRepository.hasWithdrawOrder(any()) }
             model.onDestroy()
         }
@@ -885,7 +886,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 0) { router.push(TangemPayAccountDetailsInnerRoute.WithdrawHub) }
-            verify(exactly = 1) { router.push(ofType<AppRoute.Swap>()) }
+            verify(exactly = 1) { router.push(ofType<SwapEntry>()) }
             model.onDestroy()
         }
 
@@ -1267,7 +1268,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                     ProvideInformationClicked(AccountType.PAYMENT, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycEntry(userWalletId), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -1283,7 +1284,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             popup.buttons.single { it.variant == TangemButton.Variant.Primary }.onClick(TangemModalActionScope {})
 
             // Assert
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycEntry(userWalletId), any()) }
             model.onDestroy()
         }
 
@@ -1320,7 +1321,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             verify(exactly = 1) {
                 analytics.send(ContactSupportClicked(AccountType.PAYMENT, EntryPoint.ACCOUNT_ENTRY))
             }
-            verify(exactly = 0) { router.push(ofType<AppRoute.Kyc>(), any()) }
+            verify(exactly = 0) { router.push(ofType<KycEntry>(), any()) }
             model.onDestroy()
         }
 

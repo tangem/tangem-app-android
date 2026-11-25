@@ -7,6 +7,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,7 +29,7 @@ internal class JointAccountInviteDeepLinkHandler @Inject constructor(
         val deeplinkUri = request.uri
         if (!jointAccountFeatureToggles.isJointAccountEnabled) {
             TangemLogger.e("Joint account feature is disabled, ignoring deeplink")
-            router.popTo(AppRoute.Wallet)
+            router.popTo(WalletEntry)
             return
         }
 
@@ -40,7 +41,7 @@ internal class JointAccountInviteDeepLinkHandler @Inject constructor(
                     |- Received URI: $deeplinkUri
                 """.trimIndent(),
             )
-            router.popTo(AppRoute.Wallet)
+            router.popTo(WalletEntry)
             return
         }
 

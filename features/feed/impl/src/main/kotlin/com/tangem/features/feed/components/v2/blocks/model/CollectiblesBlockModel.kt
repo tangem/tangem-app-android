@@ -4,8 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -19,7 +17,9 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
+import com.tangem.features.collectibles.api.CollectiblesEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -154,7 +154,7 @@ internal class CollectiblesBlockModel @Inject constructor(
         }
 
         router.pushZooming(
-            route = AppRoute.Collectibles(userWalletId = userWalletId, startRoute = startRoute),
+            route = CollectiblesEntry(userWalletId = userWalletId, startRoute = startRoute),
             sourceKey = CollectiblesBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

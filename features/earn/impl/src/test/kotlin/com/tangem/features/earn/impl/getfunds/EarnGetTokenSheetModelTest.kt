@@ -3,7 +3,6 @@ package com.tangem.features.earn.impl.getfunds
 import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.features.onramp.OnrampEntry
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.backup.BackupErrorWarningSender
@@ -36,6 +35,7 @@ import com.tangem.features.earn.impl.R
 import com.tangem.features.earn.impl.analytics.EarnAddFundsSource
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
 import com.tangem.features.earn.impl.overview.USER_WALLET_ID
+import com.tangem.features.swap.SwapEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -211,11 +211,11 @@ internal class EarnGetTokenSheetModelTest {
                 // Assert
                 verify(exactly = 1) {
                     router.push(
-                        AppRoute.Swap(
+                        SwapEntry(
                             userWalletId = USER_WALLET_ID,
                             fromCryptoCurrency = currency,
                             screenSource = "Earn",
-                            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                            fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
                         ),
                         any(),
                     )
@@ -237,7 +237,7 @@ internal class EarnGetTokenSheetModelTest {
 
                 // Assert
                 verify(exactly = 0) { uiMessageSender.send(any()) }
-                verify(exactly = 1) { router.push(match { it is AppRoute.Swap }, any()) }
+                verify(exactly = 1) { router.push(match { it is SwapEntry }, any()) }
                 model.onDestroy()
             }
 

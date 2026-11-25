@@ -3,7 +3,6 @@ package com.tangem.features.foryou.impl.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
@@ -55,6 +54,7 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
@@ -72,6 +72,7 @@ import com.tangem.features.foryou.impl.model.converter.earnOpportunities.items
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingEntry
 import com.tangem.features.wallet.WalletFeatureToggles
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchListState
@@ -695,7 +696,7 @@ internal class ForYouModelTest {
                 model.clickFirstEarnRow()
 
                 // Assert — the raw percent string travels into the route
-                val expected = AppRoute.YieldSupplyEntry(
+                val expected = YieldSupplyEntry(
                     userWalletId = WALLET_ID,
                     cryptoCurrency = token,
                     apy = "5.5",
@@ -758,11 +759,11 @@ internal class ForYouModelTest {
             val expected = if (navigation.isOwnScreenExpected) {
                 winnerRoute
             } else {
-                AppRoute.EarnEntry(
+                EarnEntry(
                     userWalletId = WALLET_ID,
                     cryptoCurrency = currency,
-                    source = AppRoute.EarnEntry.Source.ForYou,
-                    start = AppRoute.EarnEntry.Start.Auto,
+                    source = EarnEntry.Source.ForYou,
+                    start = EarnEntry.Start.Auto,
                 )
             }
 

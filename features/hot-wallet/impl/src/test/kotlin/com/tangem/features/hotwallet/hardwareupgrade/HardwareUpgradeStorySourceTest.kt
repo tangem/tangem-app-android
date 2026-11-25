@@ -1,23 +1,23 @@
 package com.tangem.features.hotwallet.hardwareupgrade
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.hotwallet.HotWalletEntry
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 internal class HardwareUpgradeStorySourceTest {
 
     @ParameterizedTest
-    @EnumSource(AppRoute.WalletHardwareBackup.Source::class)
+    @EnumSource(HotWalletEntry.WalletHardwareBackup.Source::class)
     fun `GIVEN an upgrade entry point WHEN mapped to the story source THEN the story reports the expected source`(
-        source: AppRoute.WalletHardwareBackup.Source,
+        source: HotWalletEntry.WalletHardwareBackup.Source,
     ) {
         // Arrange
         val expectedAnalyticsValue = when (source) {
-            AppRoute.WalletHardwareBackup.Source.UPGRADE_BANNER -> "Main"
-            AppRoute.WalletHardwareBackup.Source.PERMANENT_BANNER -> "Permanent Banner"
-            AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS -> "Wallet Settings"
-            AppRoute.WalletHardwareBackup.Source.BACKUP -> "Main"
+            HotWalletEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> "Main"
+            HotWalletEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> "Permanent Banner"
+            HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> "Wallet Settings"
+            HotWalletEntry.WalletHardwareBackup.Source.BACKUP -> "Main"
         }
 
         // Act

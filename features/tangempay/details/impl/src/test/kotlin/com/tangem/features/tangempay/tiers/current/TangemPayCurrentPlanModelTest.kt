@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
@@ -26,10 +25,12 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.awaitingDepositOrder
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.customerTariffPlan
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tariffPlan
 import com.tangem.features.tangempay.tariffPlanState
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -232,8 +233,8 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
         }
         verify(exactly = 1) {
             router.replaceAll(
-                AppRoute.Wallet,
-                AppRoute.TangemPayVerified(userWalletId = USER_WALLET_ID),
+                WalletEntry,
+                TangemPayOnboardingEntry.TangemPayVerified(userWalletId = USER_WALLET_ID),
                 onComplete = any(),
             )
         }
@@ -254,7 +255,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
         model.state.value.notification?.button?.onClick?.invoke()
 
         // Assert
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.replaceAll(WalletEntry, onComplete = any()) }
         verify(exactly = 0) { uiMessageSender.send(any()) }
     }
 

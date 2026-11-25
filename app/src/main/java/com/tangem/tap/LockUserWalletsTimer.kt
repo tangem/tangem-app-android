@@ -7,12 +7,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.hot.HotWalletPasswordRequester
 import com.tangem.domain.wallets.usecase.ClearAllHotWalletContextualUnlockUseCase
+import com.tangem.features.welcome.WelcomeEntry
 import com.tangem.tap.LockTimerWorker.Companion.TAG
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -109,7 +109,7 @@ internal class LockUserWalletsTimer @Inject constructor(
             .filter { it }
             .onEach {
                 if (isLockScreenRequested.compareAndSet(expect = true, update = false)) {
-                    router.replaceAll(AppRoute.Welcome())
+                    router.replaceAll(WelcomeEntry())
                 }
             }
             .launchIn(scope)

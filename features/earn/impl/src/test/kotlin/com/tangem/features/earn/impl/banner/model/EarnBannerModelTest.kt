@@ -2,7 +2,6 @@ package com.tangem.features.earn.impl.banner.model
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -12,6 +11,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnBannerComponent
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
@@ -107,11 +107,11 @@ internal class EarnBannerModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.EarnBanner,
-                        start = AppRoute.EarnEntry.Start.Picker(preselected = vaultId),
+                        source = EarnEntry.Source.EarnBanner,
+                        start = EarnEntry.Start.Picker(preselected = vaultId),
                     ),
                     any(),
                 )
@@ -133,11 +133,11 @@ internal class EarnBannerModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.EarnBanner,
-                        start = AppRoute.EarnEntry.Start.Picker(preselected = lendingId),
+                        source = EarnEntry.Source.EarnBanner,
+                        start = EarnEntry.Start.Picker(preselected = lendingId),
                     ),
                     any(),
                 )
@@ -196,11 +196,11 @@ internal class EarnBannerModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.EarnBanner,
-                        start = AppRoute.EarnEntry.Start.Info(productId = lending.id),
+                        source = EarnEntry.Source.EarnBanner,
+                        start = EarnEntry.Start.Info(productId = lending.id),
                     ),
                     any(),
                 )
@@ -325,11 +325,11 @@ internal class EarnBannerModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.EarnBanner,
-                        start = AppRoute.EarnEntry.Start.Picker(preselected = vaultId),
+                        source = EarnEntry.Source.EarnBanner,
+                        start = EarnEntry.Start.Picker(preselected = vaultId),
                     ),
                     any(),
                 )
@@ -351,11 +351,11 @@ internal class EarnBannerModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.EarnEntry(
+                    EarnEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.EarnBanner,
-                        start = AppRoute.EarnEntry.Start.Picker(preselected = null),
+                        source = EarnEntry.Source.EarnBanner,
+                        start = EarnEntry.Start.Picker(preselected = null),
                     ),
                     any(),
                 )

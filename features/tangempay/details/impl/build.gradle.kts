@@ -37,6 +37,10 @@ dependencies {
     implementation(projects.features.tokendetails.api)
     implementation(projects.features.txhistory.api)
     api(projects.features.promoBanners.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.wallet.api)
 
     /** Domain */
     api(projects.domain.balanceHiding)

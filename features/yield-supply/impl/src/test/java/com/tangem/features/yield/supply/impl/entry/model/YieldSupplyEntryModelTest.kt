@@ -5,8 +5,8 @@ import arrow.core.none
 import arrow.core.right
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
@@ -149,8 +149,8 @@ internal class YieldSupplyEntryModelTest {
 
             // Assert
             val route = captureReplacedRoute()
-            assertThat(route).isInstanceOf(AppRoute.CurrencyDetails::class.java)
-            assertThat((route as AppRoute.CurrencyDetails).navigationAction)
+            assertThat(route).isInstanceOf(TokenDetailsEntry::class.java)
+            assertThat((route as TokenDetailsEntry).navigationAction)
                 .isEqualTo(NavigationAction.YieldSupply(isActive = true))
             assertThat(route.userWalletId).isEqualTo(USER_WALLET_ID)
             assertThat(route.currency).isEqualTo(token())
@@ -190,7 +190,7 @@ internal class YieldSupplyEntryModelTest {
 
             // Assert
             val route = captureReplacedRoute()
-            assertThat((route as AppRoute.CurrencyDetails).navigationAction)
+            assertThat((route as TokenDetailsEntry).navigationAction)
                 .isEqualTo(NavigationAction.YieldSupply(isActive = false))
         }
 

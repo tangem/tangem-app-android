@@ -18,6 +18,9 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
     implementation(projects.features.onramp.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
 
     /** Common */
     implementation(projects.common)

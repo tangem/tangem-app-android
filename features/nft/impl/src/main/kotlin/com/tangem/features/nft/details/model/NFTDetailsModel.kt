@@ -3,7 +3,6 @@ package com.tangem.features.nft.details.model
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -32,6 +31,7 @@ import com.tangem.features.nft.details.entity.factory.NFTDetailsUMFactory
 import com.tangem.features.nft.details.entity.transformer.NFTPriceChangeTransformer
 import com.tangem.features.nft.details.entity.transformer.NFTPriceUpdatingTransformer
 import com.tangem.features.nft.impl.R
+import com.tangem.features.send.api.SendEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.transformer.update
@@ -192,7 +192,7 @@ internal class NFTDetailsModel @Inject constructor(
     private fun onSendClick() {
         analyticsEventHandler.send(NFTAnalyticsEvent.Details.ButtonSend())
         router.push(
-            AppRoute.NFTSend(
+            SendEntry.NFTSend(
                 userWalletId = params.userWalletId,
                 nftAsset = params.nftAsset,
                 nftCollectionName = params.nftCollection.name.orEmpty(),

@@ -63,14 +63,18 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.stories.api.StoriesEntry
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.CloseBottomSheetTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
+import com.tangem.features.feed.entry.components.FeedEntry
 import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.send.api.SendEntry
 import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.swap.SwapEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -435,11 +439,11 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
                 imageUrl = cryptoCurrencyStatus.currency.iconUrl,
             )
             navigationRouter.push(
-                AppRoute.MarketsTokenDetails(
+                FeedEntry.MarketsTokenDetails(
                     token = tokenMarketParams,
                     appCurrency = getSelectedAppCurrencyUseCase.unwrap(),
                     shouldShowPortfolio = false,
-                    analyticsParams = AppRoute.MarketsTokenDetails.AnalyticsParams(
+                    analyticsParams = FeedEntry.MarketsTokenDetails.AnalyticsParams(
                         blockchain = cryptoCurrencyStatus.currency.network.name,
                         source = "Main",
                     ),
@@ -485,7 +489,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         modelScope.launch {
             val swapRoute = getSwapRoute(
-                AppRoute.Swap(
+                SwapEntry(
                     userWalletId = userWalletId,
                     screenSource = AnalyticsParam.ScreensSources.Main.value,
                 ),
@@ -675,7 +679,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         val shouldShowSwapStories = maybeSwapStories.getOrNull() != null
 
         return if (shouldShowSwapStories) {
-            AppRoute.Stories(
+            StoriesEntry(
                 storyId = StoryContentIds.STORY_FIRST_TIME_SWAP.id,
                 nextScreen = targetRoute,
                 screenSource = AnalyticsParam.ScreensSources.Main.value,
@@ -699,7 +703,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun navigateToSend(cryptoCurrencyStatus: CryptoCurrencyStatus, userWalletId: UserWalletId) {
         stateHolder.update(CloseBottomSheetTransformer(userWalletId = userWalletId))
-        val route = AppRoute.Send(
+        val route = SendEntry.Send(
             currency = cryptoCurrencyStatus.currency,
             userWalletId = userWalletId,
         )
@@ -709,7 +713,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun navigateToSwap(cryptoCurrencyStatus: CryptoCurrencyStatus, userWalletId: UserWalletId) {
         navigationRouter.push(
-            AppRoute.Swap(
+            SwapEntry(
                 fromCryptoCurrency = cryptoCurrencyStatus.currency,
                 userWalletId = userWalletId,
                 screenSource = AnalyticsParam.ScreensSources.LongTap.value,

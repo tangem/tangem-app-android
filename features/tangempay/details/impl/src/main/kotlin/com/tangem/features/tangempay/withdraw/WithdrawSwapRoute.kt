@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.withdraw
 
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapEntry.AccountFlow
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -12,11 +12,11 @@ internal fun buildWithdrawSwapRoute(
     toCryptoCurrency: CryptoCurrency? = null,
     accountFlow: AccountFlow = AccountFlow.Withdraw,
     screenSource: String = AnalyticsParam.ScreensSources.TangemPay.value,
-): AppRoute.Swap = AppRoute.Swap(
+): SwapEntry = SwapEntry(
     fromCryptoCurrency = cryptoCurrency,
     userWalletId = userWalletId,
     screenSource = screenSource,
-    fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+    fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
     accountFlow = accountFlow,
     toCryptoCurrency = toCryptoCurrency,
 )

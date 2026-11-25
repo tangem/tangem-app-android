@@ -1,0 +1,21 @@
+package com.tangem.features.collectibles.impl.entry.di
+
+import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.collectibles.api.CollectiblesEntry
+import com.tangem.features.collectibles.impl.entry.DefaultCollectiblesComponentFactory
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.ClassKey
+import dagger.multibindings.IntoMap
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface CollectiblesEntryModule {
+
+    @Binds
+    @IntoMap
+    @ClassKey(CollectiblesEntry::class)
+    fun bindEntryFactory(factory: DefaultCollectiblesComponentFactory): FeatureComponentFactory<*>
+}
