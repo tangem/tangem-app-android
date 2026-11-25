@@ -191,7 +191,11 @@ internal class DetailsModel @Inject constructor(
 
     private fun onTangemPayItemClicked() {
         analyticsEventHandler.send(TangemPayAnalyticsEvents.PermanentButtonClicked())
-        router.push(TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings))
+        router.push(
+            TangemPayOnboardingEntry.TangemPayOnboarding(
+                TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings,
+            ),
+        )
     }
 
     private fun getAppVersion(): String = "${appInfoProvider.appVersion} (${appInfoProvider.appVersionCode})"

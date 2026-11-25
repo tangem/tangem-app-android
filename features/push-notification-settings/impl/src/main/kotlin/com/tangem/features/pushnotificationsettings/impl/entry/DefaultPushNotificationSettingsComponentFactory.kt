@@ -11,7 +11,10 @@ internal class DefaultPushNotificationSettingsComponentFactory @Inject construct
     private val pushNotificationSettingsComponentFactory: PushNotificationSettingsComponent.Factory,
 ) : FeatureComponentFactory<PushNotificationSettingsEntry> {
 
-    override fun create(context: AppComponentContext, entry: PushNotificationSettingsEntry): ComposableContentComponent {
+    override fun create(
+        context: AppComponentContext,
+        entry: PushNotificationSettingsEntry,
+    ): ComposableContentComponent {
         return pushNotificationSettingsComponentFactory.create(
             context = context,
             params = PushNotificationSettingsComponent.Params(entry.userWalletId),

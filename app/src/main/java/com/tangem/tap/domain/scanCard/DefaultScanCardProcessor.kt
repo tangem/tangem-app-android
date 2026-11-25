@@ -188,7 +188,10 @@ internal class DefaultScanCardProcessor @Inject constructor(
         }
     }
 
-    private suspend fun navigateTo(route: FeatureEntry, onProgressStateChange: suspend (showProgress: Boolean) -> Unit) {
+    private suspend fun navigateTo(
+        route: FeatureEntry,
+        onProgressStateChange: suspend (showProgress: Boolean) -> Unit,
+    ) {
         delay(DELAY_SDK_DIALOG_CLOSE)
         router.push(route)
         onProgressStateChange(false)

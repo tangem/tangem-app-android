@@ -135,7 +135,11 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
 
         TangemLogger.i("[TangemPay][HWO] Routing AppsFlyer deep link to Tangem Pay onboarding")
         // Authorized: push onto the wallet screen so Back returns to it.
-        router.push(TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink))
+        router.push(
+            TangemPayOnboardingEntry.TangemPayOnboarding(
+                TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink,
+            ),
+        )
         // One-shot: consume the deep link once routed so the user isn't forced back here on relaunch.
         clearAppsFlyerDeeplinkUseCase()
     }

@@ -96,7 +96,12 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openJointAccountMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
-        router.push(JointAccountFeatureEntry.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId))
+        router.push(
+            JointAccountFeatureEntry.JointAccountMembers(
+                userWalletId = userWalletId,
+                cryptoAccountId = cryptoAccountId,
+            ),
+        )
     }
 
     override fun openJointOperation(userWalletId: UserWalletId, currency: CryptoCurrency, operationId: String) {
