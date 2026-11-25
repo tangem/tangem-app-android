@@ -204,7 +204,7 @@ internal class PooledStakingEarnProduct @Inject constructor(
                 status = status,
                 availability = availability,
                 isBalanceFailed = status.isBalanceFailed(failedIds),
-            )?.let { summary -> status.currency.id to summary }
+            )?.let { summary -> status.currency.id to listOf(summary) }
         }
         val loadingIds = statuses
             .filter { status -> status.value is CryptoCurrencyStatus.Loading || status.currency.id !in availabilities }

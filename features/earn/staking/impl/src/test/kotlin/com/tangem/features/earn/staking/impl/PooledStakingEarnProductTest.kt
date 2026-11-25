@@ -188,7 +188,8 @@ internal class PooledStakingEarnProductTest {
                     assertThat(awaitItem())
                         .isEqualTo(EarnSummaries(byCurrency = emptyMap(), loadingCurrencies = setOf(ethereum.id)))
                     ticks.emit(accountList(status(ethereum)))
-                    assertThat(awaitItem()).isEqualTo(EarnSummaries(mapOf(ethereum.id to summaryOf(ethereum))))
+                    assertThat(awaitItem())
+                        .isEqualTo(EarnSummaries(mapOf(ethereum.id to listOf(summaryOf(ethereum)))))
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -207,7 +208,7 @@ internal class PooledStakingEarnProductTest {
 
                 // Assert
                 val expected = EarnSummaries(
-                    byCurrency = mapOf(ethereum.id to summaryOf(ethereum)),
+                    byCurrency = mapOf(ethereum.id to listOf(summaryOf(ethereum))),
                     loadingCurrencies = setOf(secondEthereum.id),
                 )
                 assertThat(actual).isEqualTo(expected)
@@ -227,7 +228,7 @@ internal class PooledStakingEarnProductTest {
 
                 // Assert
                 val expected = EarnSummaries(
-                    byCurrency = mapOf(ethereum.id to summaryOf(ethereum)),
+                    byCurrency = mapOf(ethereum.id to listOf(summaryOf(ethereum))),
                     loadingCurrencies = setOf(secondEthereum.id),
                 )
                 assertThat(actual).isEqualTo(expected)
@@ -246,7 +247,7 @@ internal class PooledStakingEarnProductTest {
             product.summaries(userWalletId).test {
                 ticks.emit(accountList(status(ethereum), status(secondEthereum)))
                 val expected = EarnSummaries(
-                    byCurrency = mapOf(ethereum.id to summaryOf(ethereum)),
+                    byCurrency = mapOf(ethereum.id to listOf(summaryOf(ethereum))),
                     loadingCurrencies = setOf(secondEthereum.id),
                 )
                 assertThat(expectMostRecentItem()).isEqualTo(expected)
@@ -270,7 +271,7 @@ internal class PooledStakingEarnProductTest {
 
             // Assert
             val expected = EarnSummaries(
-                byCurrency = mapOf(ethereum.id to summaryOf(ethereum)),
+                byCurrency = mapOf(ethereum.id to listOf(summaryOf(ethereum))),
                 loadingCurrencies = setOf(secondEthereum.id),
             )
             assertThat(actual).isEqualTo(expected)
@@ -298,7 +299,7 @@ internal class PooledStakingEarnProductTest {
                         .filterIsInstance<Event.Item<EarnSummaries>>()
                         .map { it.value }
                     val expected = EarnSummaries(
-                        byCurrency = mapOf(ethereum.id to summaryOf(ethereum)),
+                        byCurrency = mapOf(ethereum.id to listOf(summaryOf(ethereum))),
                         loadingCurrencies = setOf(secondEthereum.id),
                     )
                     assertThat(afterChange).containsExactly(expected)
@@ -757,7 +758,7 @@ internal class PooledStakingEarnProductTest {
     private fun settledSummaries(): Flow<Map<CryptoCurrency.ID, EarnProductSummary>> = product
         .summaries(userWalletId)
         .filter { it.loadingCurrencies.isEmpty() }
-        .map { it.byCurrency }
+        .map { summaries -> summaries.byCurrency.mapValues { (_, offers) -> offers.single() } }
 
     private fun accountList(
         vararg statuses: CryptoCurrencyStatus,

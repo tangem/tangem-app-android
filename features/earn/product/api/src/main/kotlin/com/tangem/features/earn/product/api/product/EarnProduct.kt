@@ -60,9 +60,12 @@ fun interface EarnActionHandler {
     fun onActionClick(action: EarnAction)
 }
 
-/** @property loadingCurrencies still loading: Earn screens wait for them instead of settling without this product */
+/**
+ * @property byCurrency the offers of the product for each currency, one chip of the Yield Picker each
+ * @property loadingCurrencies still loading: Earn screens wait for them instead of settling without this product
+ */
 data class EarnSummaries(
-    val byCurrency: Map<CryptoCurrency.ID, EarnProductSummary>,
+    val byCurrency: Map<CryptoCurrency.ID, List<EarnProductSummary>>,
     val loadingCurrencies: Set<CryptoCurrency.ID> = emptySet(),
 )
 
