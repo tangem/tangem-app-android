@@ -1,12 +1,11 @@
-package com.tangem.features.survey.impl.entry
+package com.tangem.features.survey
 
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.wallet.UserWalletId
 
-// TODO: Remove once survey hosts its inner screens in its own childStack instead of the root stack
-internal sealed interface SurveyInnerRoute : FeatureEntry {
+sealed interface SurveyFeatureEntry : FeatureEntry {
 
-    data class Survey(val token: String, val displayId: String? = null) : SurveyInnerRoute
+    data class Survey(val token: String, val displayId: String? = null) : SurveyFeatureEntry
 
     /**
      * @property stage the lifecycle stage label of the entry point, empty when it has none
@@ -25,7 +24,7 @@ internal sealed interface SurveyInnerRoute : FeatureEntry {
         val isAlreadyAnswered: Boolean,
         val isFromCache: Boolean,
         val retryAfterCloseDays: Int? = null,
-    ) : SurveyInnerRoute {
+    ) : SurveyFeatureEntry {
 
         enum class Source { SHEET, PUSH, BANNER, LINK }
     }

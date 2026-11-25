@@ -7,7 +7,7 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteComponent
-import com.tangem.features.survey.impl.entry.SurveyInnerRoute
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
@@ -109,7 +109,7 @@ internal class NativeSurveyInviteModelTest {
                 opener.open(
                     NativeSurveyOpener.Request(
                         surveyId = SURVEY_ID,
-                        source = SurveyInnerRoute.NativeSurvey.Source.SHEET,
+                        source = SurveyFeatureEntry.NativeSurvey.Source.SHEET,
                         stage = STAGE,
                         repeatAfterDays = 180,
                         retryAfterCloseDays = 30,
