@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appcurrency
+package com.tangem.store.features.appsettings.impl.currencyselector
 
 internal interface AppCurrencySelectorIntents {
 

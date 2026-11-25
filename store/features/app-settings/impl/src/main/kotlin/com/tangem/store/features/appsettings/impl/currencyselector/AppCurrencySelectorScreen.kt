@@ -1,4 +1,4 @@
-package com.tangem.tap.features.details.ui.appcurrency
+package com.tangem.store.features.appsettings.impl.currencyselector
 
 import android.content.res.Configuration
 import androidx.compose.foundation.LocalIndication
@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.R
 import com.tangem.core.ui.components.CircleShimmer
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerW
@@ -32,8 +33,7 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreview
 import com.tangem.core.ui.test.AppCurrencySelectorScreenTestTags
-import com.tangem.tap.features.details.ui.appcurrency.AppCurrencySelectorState.Currency
-import com.tangem.wallet.R
+import com.tangem.store.features.appsettings.impl.currencyselector.AppCurrencySelectorState.Currency
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
 

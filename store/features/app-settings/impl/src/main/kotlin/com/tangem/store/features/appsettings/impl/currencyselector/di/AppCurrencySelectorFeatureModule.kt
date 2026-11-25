@@ -1,9 +1,9 @@
-package com.tangem.tap.features.details.ui.appcurrency.di
+package com.tangem.store.features.appsettings.impl.currencyselector.di
 
 import com.tangem.core.decompose.model.Model
-import com.tangem.tap.features.details.ui.appcurrency.DefaultAppCurrencySelectorComponent
-import com.tangem.tap.features.details.ui.appcurrency.api.AppCurrencySelectorComponent
-import com.tangem.tap.features.details.ui.appcurrency.model.AppCurrencySelectorModel
+import com.tangem.store.features.appsettings.impl.currencyselector.DefaultAppCurrencySelectorComponent
+import com.tangem.store.features.appsettings.impl.currencyselector.api.AppCurrencySelectorComponent
+import com.tangem.store.features.appsettings.impl.currencyselector.model.AppCurrencySelectorModel
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
