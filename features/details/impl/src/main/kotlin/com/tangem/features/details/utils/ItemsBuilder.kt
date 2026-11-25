@@ -1,6 +1,5 @@
 package com.tangem.features.details.utils
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
@@ -13,11 +12,12 @@ import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
 import com.tangem.features.disclaimer.api.components.DisclaimerEntry
 import com.tangem.features.walletconnect.components.WalletConnectEntry
+import com.tangem.store.features.appsettings.api.AppSettingsEntry
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
-import javax.inject.Inject
 
 private const val TANGEM_PAY_ITEM_ID = "get_tangem_pay"
 
@@ -125,7 +125,7 @@ internal class ItemsBuilder @Inject constructor(
                     block = BlockUM(
                         text = resourceReference(R.string.app_settings_title),
                         iconRes = R.drawable.ic_settings_24,
-                        onClick = { router.push(AppRoute.AppSettings) },
+                        onClick = { router.push(AppSettingsEntry) },
                     ),
                 ),
             )
