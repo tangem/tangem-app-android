@@ -119,8 +119,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status) {
-                bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted)
+            val isAllowed = handleRegionStatus(status) { countryCode ->
+                bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) {
                 buyback.value = BuybackState.Available(offer)
