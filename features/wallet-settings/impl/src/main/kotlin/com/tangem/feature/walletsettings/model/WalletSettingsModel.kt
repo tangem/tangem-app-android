@@ -5,15 +5,6 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.core.navigation.FeatureEntry
-import com.tangem.feature.referral.api.ReferralEntry
-import com.tangem.features.account.AccountEntry
-import com.tangem.features.hotwallet.HotWalletEntry
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.managetokens.component.ManageTokensEntry
-import com.tangem.features.managetokens.component.ManageTokensEntry.ManageTokens.Source
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AnalyticsParam.OnOffState.Off
@@ -24,6 +15,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.ui.components.bottomsheets.message.*
 import com.tangem.core.ui.extensions.resourceReference
@@ -32,8 +24,9 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.bottomSheetMessage
-import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
+import com.tangem.domain.account.supplier.SingleAccountListSupplier
+import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStateUseCase
 import com.tangem.domain.cloudbackup.usecase.GetCloudBackupStatusUseCase
@@ -48,14 +41,14 @@ import com.tangem.domain.nft.DisableWalletNFTUseCase
 import com.tangem.domain.nft.EnableWalletNFTUseCase
 import com.tangem.domain.nft.GetWalletNFTEnabledUseCase
 import com.tangem.domain.notifications.repository.NotificationsRepository
-import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
 import com.tangem.domain.sociallogin.SocialLoginFeatureToggles
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
+import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.analytics.toAnalyticsState
 import com.tangem.domain.wallets.usecase.*
-import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
+import com.tangem.feature.referral.api.ReferralEntry
 import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.*
 import com.tangem.feature.walletsettings.impl.R
@@ -63,26 +56,33 @@ import com.tangem.feature.walletsettings.utils.AccountItemsDelegate
 import com.tangem.feature.walletsettings.utils.AccountListSortingSaver
 import com.tangem.feature.walletsettings.utils.ItemsBuilder
 import com.tangem.feature.walletsettings.utils.WalletCardItemDelegate
+import com.tangem.features.account.AccountEntry
+import com.tangem.features.hotwallet.HardwareUpgradeLauncher
+import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
-import com.tangem.features.hotwallet.HardwareUpgradeLauncher
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensEntry.ManageTokens.Source
 import com.tangem.features.onboarding.v2.entry.OnboardingEntry
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotificationsettings.component.PushNotificationSettingsEntry
 import com.tangem.hot.sdk.model.HotWalletId
+import com.tangem.store.features.cardsettings.api.CardSettingsEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
+import com.tangem.utils.logging.TangemLogger
+import javax.inject.Inject
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import com.tangem.utils.logging.TangemLogger
-import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LongParameterList", "LargeClass")
@@ -477,7 +477,7 @@ internal class WalletSettingsModel @Inject constructor(
     }
 
     private fun onCardSettingsClick() {
-        pushRoute(AppRoute.CardSettings(params.userWalletId))
+        pushRoute(CardSettingsEntry(params.userWalletId))
     }
 
     private fun showMakeBackupAtFirstAlertBS(userWallet: UserWallet.Hot) {

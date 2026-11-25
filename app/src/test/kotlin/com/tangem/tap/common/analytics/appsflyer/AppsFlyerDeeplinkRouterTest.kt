@@ -25,6 +25,7 @@ import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
 import com.tangem.features.wallet.WalletEntry
 import com.tangem.features.welcome.WelcomeEntry
+import com.tangem.store.features.appsettings.api.AppSettingsEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -106,7 +107,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(StoriesEntry(storyId = "id", screenSource = "src"), expected = false),
         BlockedRouteModel(WalletEntry, expected = false),
         BlockedRouteModel(DetailsEntry(userWalletId = WALLET_ID), expected = false),
-        BlockedRouteModel(AppRoute.AppSettings, expected = false),
+        BlockedRouteModel(AppSettingsEntry, expected = false),
         BlockedRouteModel(AddressBookEntry(), expected = false),
         BlockedRouteModel(FeedEntry.Markets(), expected = false),
         // Startup gates and the Tangem Pay flows the links open — must not be interrupted.
@@ -141,7 +142,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             expected = false,
         ),
         BlockedRouteModel(WalletEntry, expected = false),
-        BlockedRouteModel(AppRoute.AppSettings, expected = false),
+        BlockedRouteModel(AppSettingsEntry, expected = false),
         BlockedRouteModel(
             CreateWalletStartEntry,
             expected = false,
@@ -359,7 +360,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(AppRoute.AppSettings)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(AppSettingsEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)

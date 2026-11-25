@@ -10,6 +10,7 @@ import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
 import com.tangem.features.wallet.WalletEntry
+import com.tangem.store.features.appsettings.api.AppSettingsEntry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -153,7 +154,7 @@ internal class RootDeepLinkDispatcherTest {
         dispatchDeepLink()
 
         // Act
-        currentRoute.value = AppRoute.AppSettings
+        currentRoute.value = AppSettingsEntry
         runCurrent()
 
         // Assert
