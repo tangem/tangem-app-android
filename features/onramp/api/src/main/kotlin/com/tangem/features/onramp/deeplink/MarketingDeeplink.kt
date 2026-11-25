@@ -1,9 +1,9 @@
 package com.tangem.features.onramp.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.model.OnrampSource
+import com.tangem.features.onramp.OnrampEntry
 import java.net.URI
 
 /**
@@ -22,7 +22,7 @@ enum class MarketingDeeplink {
     EXTERNAL,
 }
 
-// TODO: [temporary] Banner taps are intercepted in-host and mapped to an AppRoute directly because the
+// TODO: [temporary] Banner taps are intercepted in-host and mapped to an onramp entry directly because the
 //  shared tangem://buy deeplink opens a context-less screen (BuyCrypto hub) with no current-token
 //  prefill. Replace with a targeted onramp deeplink and drop this interception:
 //  [REDACTED_JIRA]
@@ -45,8 +45,8 @@ fun MarketingDeeplink.toContextualRoute(
     userWalletId: UserWalletId,
     currency: CryptoCurrency,
     onrampSource: OnrampSource = OnrampSource.MARKETING_BANNER,
-): AppRoute? = when (this) {
-    MarketingDeeplink.BUY -> AppRoute.Onramp(
+): OnrampEntry? = when (this) {
+    MarketingDeeplink.BUY -> OnrampEntry.Onramp(
         userWalletId = userWalletId,
         currency = currency,
         source = onrampSource,

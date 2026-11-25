@@ -3,6 +3,7 @@ package com.tangem.features.onramp.deeplink
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -28,7 +29,7 @@ internal class DefaultOnrampDeepLinkHandlerTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(router, onrampSuccessScreenTrigger, conciergeWaitlistTrigger)
-        stack = listOf(AppRoute.Wallet, AppRoute.OnrampSuccess("previous"))
+        stack = listOf(AppRoute.Wallet, OnrampInnerRoute.Success("previous"))
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
@@ -65,7 +66,7 @@ internal class DefaultOnrampDeepLinkHandlerTest {
         runCurrent()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, AppRoute.OnrampSuccess("tx")).inOrder()
+        assertThat(stack).containsExactly(AppRoute.Wallet, OnrampInnerRoute.Success("tx")).inOrder()
         coVerify(exactly = 0) { conciergeWaitlistTrigger.triggerOpenWaitlist() }
     }
 
