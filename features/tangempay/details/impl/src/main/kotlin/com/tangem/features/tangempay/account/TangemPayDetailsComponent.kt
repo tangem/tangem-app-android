@@ -152,7 +152,7 @@ internal class TangemPayDetailsComponent(
                 params = TangemPayBankingDetailsErrorComponent.Params(
                     retry = { model.retryBankCredentials(navigation.productInstanceId) },
                     onDismiss = model.bottomSheetNavigation::dismiss,
-                    onContactSupport = model::onContactSupportClicked,
+                    onContactSupport = model::onBankingDetailsSupportClicked,
                 ),
             )
             is TangemPayDetailsNavigation.ChooseNetwork -> PaymentChooseNetworkComponent(

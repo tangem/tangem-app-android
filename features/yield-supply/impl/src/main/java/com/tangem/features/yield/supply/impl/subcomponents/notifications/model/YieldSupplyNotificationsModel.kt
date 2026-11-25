@@ -1,6 +1,7 @@
 package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 
 import com.tangem.common.routing.AppRoute
+import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
 import com.tangem.common.ui.notifications.NotificationUM
@@ -101,7 +102,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
                         shouldShowHighFeeNotification = data.shouldShowHighFeeNotification,
                     )
                 }.map { notification ->
-                    notification.replaceFeeBannerForOutsidePortfolio(cryptoCurrencyStatus.currency)
+                    notification.replaceFeeBannerForMoneyAccount(cryptoCurrencyStatus.currency)
                 }
 
                 sendAnalytics(notifications, cryptoCurrencyStatus)
@@ -134,8 +135,8 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
         )
     }
 
-    private fun NotificationUM.replaceFeeBannerForOutsidePortfolio(currency: CryptoCurrency): NotificationUM {
-        if (!params.account.isHeldOutsidePortfolio || this !is NotificationUM.Error.TokenExceedsBalance) return this
+    private fun NotificationUM.replaceFeeBannerForMoneyAccount(currency: CryptoCurrency): NotificationUM {
+        if (params.account != AccountKind.Money || this !is NotificationUM.Error.TokenExceedsBalance) return this
         return NotificationUM.Error.YieldSupplyUnableToCoverFee(
             networkIconId = currency.networkIconResId,
             currencyName = currency.name,

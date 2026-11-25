@@ -150,7 +150,7 @@ internal class TangemPayCardPageScreenComponent(
                 params = TangemPayBankingDetailsErrorComponent.Params(
                     retry = { model.retryBankCredentials(navigation.productInstanceId) },
                     onDismiss = model.bottomSheetNavigation::dismiss,
-                    onContactSupport = model::onContactSupportClicked,
+                    onContactSupport = model::onBankingDetailsSupportClicked,
                 ),
             )
             is TangemPayCardNavigation.Receive -> tokenReceiveComponentFactory.create(
