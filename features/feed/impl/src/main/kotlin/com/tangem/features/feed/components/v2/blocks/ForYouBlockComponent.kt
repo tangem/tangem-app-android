@@ -17,28 +17,43 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.feed.components.v2.blocks.analytics.FeedBlocksAnalytics
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.nav.FeedRoute
+import com.tangem.features.feed.ui.v2.FeedBlockShape
+import com.tangem.features.feed.ui.v2.FeedIconTile
 import com.tangem.features.feed.ui.v2.FeedShortcutCard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Shortcut into the For You screen. Always offered. */
+/**
+ * Shortcut into the For You screen. Always offered.
+ *
+ * @param isTile draws the icon-only tile the All Services layout pairs with the Services block.
+ */
 internal class ForYouBlockComponent(
     context: AppComponentContext,
+    private val isTile: Boolean,
     private val blocksAnalytics: FeedBlocksAnalytics,
 ) : FeedBlockComponent(context = context, key = KEY) {
 
-    override val size: FeedBlock.Size = FeedBlock.Size.Small
+    override val size: FeedBlock.Size = if (isTile) FeedBlock.Size.Tile else FeedBlock.Size.Small
 
     override val isVisible: StateFlow<Boolean> = MutableStateFlow(true)
 
     @Composable
     override fun Content(modifier: Modifier) {
-        FeedShortcutCard(
-            title = stringResourceSafe(R.string.for_you_title),
-            onClick = ::onClick,
-            modifier = modifier,
-            icon = { PortfolioDonutIcon() },
-        )
+        val title = stringResourceSafe(R.string.for_you_title)
+
+        if (isTile) {
+            FeedIconTile(title = title, shape = FeedBlockShape, onClick = ::onClick, modifier = modifier) {
+                PortfolioDonutIcon(modifier = Modifier.size(size = 32.dp))
+            }
+        } else {
+            FeedShortcutCard(
+                title = title,
+                onClick = ::onClick,
+                modifier = modifier,
+                icon = { PortfolioDonutIcon(modifier = Modifier.size(size = 24.dp)) },
+            )
+        }
     }
 
     private fun onClick() {
@@ -60,7 +75,7 @@ internal class ForYouBlockComponent(
  * the largest slice on top with its caps tucked over its neighbours.
  */
 @Composable
-private fun PortfolioDonutIcon(modifier: Modifier = Modifier) {
+private fun PortfolioDonutIcon(modifier: Modifier) {
     val accent = TangemTheme.colors3.icon.accent
     val slices = listOf(
         accent.blue to 0.48f,
@@ -70,8 +85,8 @@ private fun PortfolioDonutIcon(modifier: Modifier = Modifier) {
     )
     val trackColor = TangemTheme.colors3.border.tertiary
 
-    Canvas(modifier = modifier.size(size = 24.dp)) {
-        val strokeWidth = 5.dp.toPx()
+    Canvas(modifier = modifier) {
+        val strokeWidth = size.minDimension * DONUT_STROKE_FRACTION
         val inset = strokeWidth / 2
         val arcSize = Size(width = size.width - strokeWidth, height = size.height - strokeWidth)
         val arcOffset = Offset(x = inset, y = inset)
@@ -107,6 +122,9 @@ private fun PortfolioDonutIcon(modifier: Modifier = Modifier) {
 }
 
 private const val FULL_CIRCLE_DEG = 360f
+
+/** 5 dp of the original 24 dp donut, kept in proportion at any size. */
+private const val DONUT_STROKE_FRACTION = 5f / 24f
 
 /** 12 o'clock, so the largest slice starts where the eye does. */
 private const val DONUT_START_ANGLE_DEG = -90f

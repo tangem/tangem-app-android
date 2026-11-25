@@ -16,8 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,31 @@ internal fun FeedShortcutCard(
                     maxLines = 2,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Square shortcut that is nothing but its centred [icon]; [title] is only read out by accessibility.
+ *
+ * @param modifier must carry the card's size — the row decides it.
+ */
+@Composable
+internal fun FeedIconTile(
+    title: String,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
+    TangemSurface(
+        modifier = modifier.semantics { contentDescription = title },
+        color = feedBlockColor(),
+        shape = shape,
+        onClick = onClick,
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            icon()
         }
     }
 }
