@@ -151,9 +151,10 @@ private fun ConstraintLayoutScope.SwapAmountBlock(
 
 @Composable
 private fun SwapPriceImpact(priceImpact: PriceImpact?, onInfoClick: () -> Unit) {
-    val iconColor = when (priceImpact?.type) {
-        PriceImpact.Type.MEDIUM -> TangemTheme.colors3.icon.accent.yellow
-        PriceImpact.Type.HIGH -> TangemTheme.colors3.text.accent.red
+    val iconColor = when {
+        priceImpact?.isHighLoss == true -> TangemTheme.colors3.text.accent.red
+        priceImpact?.type == PriceImpact.Type.MEDIUM || priceImpact?.type == PriceImpact.Type.HIGH ->
+            TangemTheme.colors3.icon.accent.yellow
         else -> TangemTheme.colors3.icon.secondary
     }
 
@@ -161,10 +162,10 @@ private fun SwapPriceImpact(priceImpact: PriceImpact?, onInfoClick: () -> Unit) 
         Text(
             text = priceImpact.value.resolveReference(),
             style = TangemTheme.typography.body2,
-            color = when (priceImpact.type) {
-                PriceImpact.Type.HIGH -> TangemTheme.colors3.text.accent.red
-                PriceImpact.Type.MEDIUM -> TangemTheme.colors3.text.accent.yellow
-                else -> TangemTheme.colors3.text.secondary
+            color = if (priceImpact.isHighLoss) {
+                TangemTheme.colors3.text.accent.red
+            } else {
+                TangemTheme.colors3.text.accent.yellow
             },
             modifier = Modifier.testTag(SwapAmountTestTags.PRICE_IMPACT_PERCENT),
         )

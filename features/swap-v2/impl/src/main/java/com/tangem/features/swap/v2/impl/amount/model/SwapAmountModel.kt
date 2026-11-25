@@ -43,6 +43,7 @@ import com.tangem.features.swap.v2.impl.amount.SwapAmountReduceListener
 import com.tangem.features.swap.v2.impl.amount.SwapAmountUpdateListener
 import com.tangem.features.swap.v2.impl.amount.analytics.SwapAmountAnalyticEvents
 import com.tangem.features.swap.v2.impl.amount.analytics.SwapAmountAnalyticsSender
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountFieldUM
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
 import com.tangem.features.swap.v2.impl.amount.model.converter.SwapQuoteUMConverter
@@ -93,6 +94,7 @@ internal class SwapAmountModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val getWalletsUseCase: GetWalletsUseCase,
     private val getCurrencyUSDQuoteUseCase: GetCurrencyUSDQuoteUseCase,
+    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles,
 ) : Model(), SwapAmountClickIntents, SwapChooseProviderComponent.ModelCallback {
 
     private val params: SwapAmountComponentParams = paramsContainer.require()
@@ -191,6 +193,7 @@ internal class SwapAmountModel @Inject constructor(
                 primaryMinimumAmountBoundary = primaryMinimumAmountBoundary,
                 primaryFiatRateUSD = primaryFiatRateUSD,
                 secondaryFiatRateUSD = secondaryFiatRateUSD,
+                isLiquidityWording = sendWithSwapFeatureToggles.isSwapLiquidityImpactEnabled,
             ),
         )
     }
@@ -849,6 +852,7 @@ internal class SwapAmountModel @Inject constructor(
                     primaryMinimumAmountBoundary = primaryMinimumAmountBoundary,
                     primaryFiatRateUSD = primaryFiatRateUSD,
                     secondaryFiatRateUSD = secondaryFiatRateUSD,
+                    isLiquidityWording = sendWithSwapFeatureToggles.isSwapLiquidityImpactEnabled,
                 ),
             )
             if (params is SwapAmountComponentParams.AmountParams) {
