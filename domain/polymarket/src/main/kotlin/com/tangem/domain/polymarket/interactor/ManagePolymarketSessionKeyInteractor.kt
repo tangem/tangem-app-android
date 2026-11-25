@@ -230,6 +230,7 @@ class ManagePolymarketSessionKeyInteractor(
         userWalletId: UserWalletId,
         batches: NonEmptyList<PolymarketSessionKeyBatch>,
     ): PolymarketSignedSessionKeyBatches {
+        ensureNoOtherChangeSettles(userWalletId, batches)
         val signed = signBatches(userWalletId, batches).mapLeft(PolymarketSessionKeyLifecycleError::Failed).bind()
         signed.ownerClobAuth?.let { clobAuth ->
             deriveApiCredentials(
@@ -240,6 +241,26 @@ class ManagePolymarketSessionKeyInteractor(
             ).onLeft { error -> TangemLogger.e("Polymarket owner credentials not derived with a session key: $error") }
         }
         return signed
+    }
+
+    private suspend fun SessionKeyOperationScope.ensureNoOtherChangeSettles(
+        userWalletId: UserWalletId,
+        batches: NonEmptyList<PolymarketSessionKeyBatch>,
+    ) {
+        val targetAddresses = batches.toList().flatMap { batch ->
+            listOfNotNull(
+                batch.sessionKeyAddress,
+                (batch as? PolymarketSessionKeyBatch.Authorize)?.replacesSessionKeyAddress,
+            )
+        }
+        val isAnotherChangeSettling = relay.isAnotherChangeSettling(userWalletId, besides = targetAddresses)
+            .onLeft { TangemLogger.e("Polymarket session keys not read before signing a session key change: $it") }
+            .mapLeft { PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network) }
+            .bind()
+        ensure(!isAnotherChangeSettling) {
+            TangemLogger.i("Polymarket session key change not signed: another key of the wallet is still settling")
+            PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletBusy(retryAfter = null))
+        }
     }
 
     private suspend fun authorizeBatch(sessionKeyAddress: String, replacesSessionKeyAddress: String? = null) =

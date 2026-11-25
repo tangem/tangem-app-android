@@ -182,7 +182,7 @@ internal class PolymarketFastTradingSettingsModel @Inject constructor(
     }
 
     private fun FastTradingKeysUM.isRevokeOffered(address: String): Boolean {
-        if (!areActionsEnabled) return false
+        if (!isRevokeEnabled) return false
         val actions = (thisDevice + otherDevices).flatMap { it.actions } + unknownSigners.flatMap { it.actions }
         return actions.any { it is FastTradingKeyActionUM.Revoke && it.address.equals(address, ignoreCase = true) }
     }

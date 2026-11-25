@@ -5,7 +5,9 @@ import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
+import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.newestPerAddress
+import com.tangem.domain.polymarket.model.pendingSettlingEnd
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
@@ -28,7 +30,6 @@ import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
-private val PENDING_SETTLING_WINDOW: Duration = Duration.ofMinutes(10)
 private val DAY: Duration = Duration.ofDays(1)
 private val ACTIVATED_ANEW = setOf(PolymarketSessionKeyStatus.FAILED, PolymarketSessionKeyStatus.REVOKED)
 
@@ -112,7 +113,7 @@ internal class PolymarketFastTradingBannerSource(
         val overview = state.overview.getOrNull() ?: return null
         if (includesUnknownSigners && overview.hasForeignSigners()) return PolymarketFastTradingBanner.UnknownSigners
         if (state.operation != null) return null
-        if (overview.wallet.sessionKeys.newestPerAddress().any { it.isSettlingAt(now) }) return null
+        if (overview.wallet.sessionKeys.hasSettlingChange(now)) return null
 
         val banner = offerFor(overview.assessment.deviceState, now) ?: return null
         val kind = banner.dismissibleKind() ?: return banner
@@ -169,7 +170,7 @@ internal class PolymarketFastTradingBannerSource(
         val overview = state.overview.getOrNull()
         val pendingEnds = overview?.wallet?.sessionKeys.orEmpty().newestPerAddress()
             .filter { it.status == PolymarketSessionKeyStatus.PENDING }
-            .map { it.createdAt.plus(PENDING_SETTLING_WINDOW) }
+            .map { it.pendingSettlingEnd }
         val dismissalEnds = dismissals.mapNotNull { (kind, dismissedAt) -> dismissedAt?.plus(kind.dismissalPeriod) }
         val extensionBoundary = overview?.assessment?.deviceState?.extendableKey()?.let { extensionBoundary(it, now) }
         return (pendingEnds + dismissalEnds + listOfNotNull(extensionBoundary)).filter { it > now }.minOrNull()
@@ -193,12 +194,6 @@ internal class PolymarketFastTradingBannerSource(
     private fun PolymarketSessionKeyOverview.hasForeignSigners(): Boolean {
         val reconciliation = assessment.reconciliation as? PolymarketSessionKeyReconciliation.Checked ?: return false
         return reconciliation.foreignSigners.isNotEmpty()
-    }
-
-    private fun PolymarketSessionKey.isSettlingAt(now: Instant): Boolean = when (status) {
-        PolymarketSessionKeyStatus.REVOKING -> true
-        PolymarketSessionKeyStatus.PENDING -> now < createdAt.plus(PENDING_SETTLING_WINDOW)
-        else -> false
     }
 }
 
