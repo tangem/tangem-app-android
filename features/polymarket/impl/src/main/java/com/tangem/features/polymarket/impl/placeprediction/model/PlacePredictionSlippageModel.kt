@@ -5,41 +5,18 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
-import com.tangem.features.polymarket.impl.placeprediction.entity.SlippagePickerUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import java.math.BigDecimal
 import javax.inject.Inject
 
 @ModelScoped
 internal class PlacePredictionSlippageModel @Inject constructor(
     paramsContainer: ParamsContainer,
-    private val router: Router,
+    router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model(), PlacePredictionSlippageIntents {
+) : Model() {
 
     private val params = paramsContainer.require<PlacePredictionRoute.Slippage>()
 
-    val uiState: StateFlow<SlippagePickerUM>
-        field = MutableStateFlow(SlippagePickerUM.of(value = params.value.toPlainString()))
-
-    override fun onSlippageValueChange(value: String) {
-        uiState.value = SlippagePickerUM.of(value = value)
-    }
-
-    override fun onSlippagePresetClick(percent: BigDecimal) {
-        onSlippageValueChange(value = percent.toPlainString())
-    }
-
-    override fun onSlippageConfirmClick() {
-        val percent = uiState.value.acceptedPercent() ?: return
-
-        params.onConfirm(percent)
-        router.pop()
-    }
-
-    override fun onBackClick() {
-        router.pop()
-    }
+    val picker = PlacePredictionSlippagePicker(onConfirm = params.onConfirm, onClose = { router.pop() })
+        .apply { start(percent = params.value) }
 }
