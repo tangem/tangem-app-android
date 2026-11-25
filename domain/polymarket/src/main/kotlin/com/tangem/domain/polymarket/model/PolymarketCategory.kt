@@ -17,11 +17,16 @@ data class PolymarketCategory(
 
     /**
      * Known filters offered as tabs. Empty when fewer than two are known: the feed is then requested unfiltered.
+     *
+     * @param areCryptoPeriodsOffered `false` leaves the crypto time filters out, as if they were not known
      */
-    val selectableFilters: List<PolymarketCategoryFilter>
-        get() = filters.filterNot { it is PolymarketCategoryFilter.Unknown }
-            .takeIf { it.size >= MIN_SELECTABLE_FILTERS }
-            .orEmpty()
+    fun selectableFilters(areCryptoPeriodsOffered: Boolean): List<PolymarketCategoryFilter> = filters
+        .filterNot { filter ->
+            filter is PolymarketCategoryFilter.Unknown ||
+                filter is PolymarketCategoryFilter.CryptoPeriod && !areCryptoPeriodsOffered
+        }
+        .takeIf { it.size >= MIN_SELECTABLE_FILTERS }
+        .orEmpty()
 
     private companion object {
         const val MIN_SELECTABLE_FILTERS = 2
