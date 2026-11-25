@@ -54,13 +54,13 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     )
 
     private var categories: CollectibleGachaMachineCategories? = null
-    private var selectedCategoryId: String? = null
+    private var selectedCategoryId: MutableStateFlow<String?> = MutableStateFlow(null)
 
     private val categoriesJob = JobHolder()
 
     init {
         observeMachines()
-        observeQuery()
+        observeMachinesQuery()
         loadCategories()
     }
 
@@ -141,7 +141,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
 
     private fun applyCategories(loaded: CollectibleGachaMachineCategories) {
         categories = loaded
-        if (loaded.categories.none { it.id == selectedCategoryId }) selectedCategoryId = null
+        if (loaded.categories.none { it.id == selectedCategoryId.value }) selectedCategoryId.value = null
         uiState.update { state ->
             state.copy(
                 tabs = buildTabs(),
@@ -151,11 +151,10 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     }
 
     private fun onCategoryClick(categoryId: String?) {
-        if (categoryId == selectedCategoryId) return
-        selectedCategoryId = categoryId
+        if (categoryId == selectedCategoryId.value) return
+        selectedCategoryId.value = categoryId
         // Highlight the tapped tab immediately; the list catches up once its first page arrives.
         uiState.update { it.copy(tabs = buildTabs()) }
-        modelScope.launch { reloadMachines() }
     }
 
     private fun reload() {
@@ -171,8 +170,13 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     }
 
     private suspend fun reloadMachines() {
+        val categoryId = if (uiState.value.search.isActive) {
+            ALL_PACKS_CATEGORY
+        } else {
+            selectedCategoryId.value
+        }
         val config = CollectibleGachaMachinesListConfig(
-            categoryId = selectedCategoryId,
+            categoryId = categoryId,
             search = uiState.value.search.query.trim()
                 .takeIf(String::isNotEmpty),
         )
@@ -196,13 +200,22 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     }
 
     @OptIn(FlowPreview::class)
-    private fun observeQuery() {
-        uiState
-            .map { it.search.query.trim() }
+    private fun observeMachinesQuery() {
+        val category = combine(
+            uiState.map { it.search.isActive },
+            selectedCategoryId,
+            { isSearchActive, selectedCategory -> if (isSearchActive) ALL_PACKS_CATEGORY else selectedCategory },
+        )
+
+        val query = uiState.map { it.search.query.trim() }.debounce(QUERY_DEBOUNCE_MILLIS)
+
+        combine(
+            category,
+            query
+        ) { category, query -> category to query }
             .distinctUntilChanged()
             // The initial "" is not a query — the first load is driven by the categories.
             .drop(count = 1)
-            .debounce(QUERY_DEBOUNCE_MILLIS)
             .onEach { reloadMachines() }
             .launchIn(modelScope)
     }
@@ -214,7 +227,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
             tabs = tabsConverter.convert(
                 value = CollectiblesDiscoveryTabsConverter.Input(
                     categories = loaded,
-                    selectedCategoryId = selectedCategoryId,
+                    selectedCategoryId = selectedCategoryId.value,
                 ),
             ),
         )
@@ -240,6 +253,8 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
 
     private companion object {
 
-        const val QUERY_DEBOUNCE_MILLIS = 500L
+        // all packs are represented by `null` category
+        private val ALL_PACKS_CATEGORY: String? = null
+        private const val QUERY_DEBOUNCE_MILLIS = 500L
     }
 }
