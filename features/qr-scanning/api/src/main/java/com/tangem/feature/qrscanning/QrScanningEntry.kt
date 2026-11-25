@@ -1,6 +1,5 @@
 package com.tangem.feature.qrscanning
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.FeatureEntry
 
 data class QrScanningEntry(val source: Source) : FeatureEntry {
