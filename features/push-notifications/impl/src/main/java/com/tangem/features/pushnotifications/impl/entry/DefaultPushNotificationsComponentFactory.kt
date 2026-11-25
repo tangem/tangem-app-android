@@ -1,9 +1,9 @@
 package com.tangem.features.pushnotifications.impl.entry
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.introduction.IntroductionEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacksStub
@@ -20,7 +20,7 @@ internal class DefaultPushNotificationsComponentFactory @Inject constructor(
             params = PushNotificationsParams(
                 modelCallbacks = PushNotificationsModelCallbacksStub(),
                 source = entry.source,
-                nextRoute = entry.nextRoute ?: AppRoute.Home(),
+                nextRoute = entry.nextRoute ?: IntroductionEntry(),
             ),
         )
     }

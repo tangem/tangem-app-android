@@ -28,16 +28,16 @@ internal class DefaultQrScanningComponentFactory @Inject constructor(
             ),
         )
 /*                 val source = when (entry.source) {
-                    is AppRoute.QrScanning.Source.Send -> SourceType.SEND
-                    is AppRoute.QrScanning.Source.WalletConnect -> SourceType.WALLET_CONNECT
-                    is AppRoute.QrScanning.Source.MainScreen -> SourceType.MAIN_SCREEN
-                    is AppRoute.QrScanning.Source.AddressBook -> SourceType.ADDRESS_BOOK
+                    is QrScanningEntry.Source.Send -> SourceType.SEND
+                    is QrScanningEntry.Source.WalletConnect -> SourceType.WALLET_CONNECT
+                    is QrScanningEntry.Source.MainScreen -> SourceType.MAIN_SCREEN
+                    is QrScanningEntry.Source.AddressBook -> SourceType.ADDRESS_BOOK
                 }
                 createComponentChild(
                     context = context,
                     params = QrScanningComponent.Params(
                         source = source,
-                        networkName = (entry.source as? AppRoute.QrScanning.Source.Send)?.networkName,
+                        networkName = (entry.source as? QrScanningEntry.Source.Send)?.networkName,
                     ),
                     componentFactory = qrScanningComponentFactory,
                 ) */

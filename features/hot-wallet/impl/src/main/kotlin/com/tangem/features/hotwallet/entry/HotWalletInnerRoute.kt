@@ -1,15 +1,15 @@
 package com.tangem.features.hotwallet.entry
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.hotwallet.HotWalletEntry
 
 // TODO: Remove once hot wallet hosts its inner screens in its own childStack instead of the root stack
 internal sealed interface HotWalletInnerRoute : FeatureEntry {
 
     data class HardwareUpgradeStories(
         val userWalletId: UserWalletId,
-        val source: AppRoute.WalletHardwareBackup.Source,
+        val source: HotWalletEntry.WalletHardwareBackup.Source,
     ) : HotWalletInnerRoute
 
     data class UpgradeWallet(
