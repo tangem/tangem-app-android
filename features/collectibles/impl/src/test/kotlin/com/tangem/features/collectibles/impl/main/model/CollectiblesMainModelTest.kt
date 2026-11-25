@@ -29,6 +29,10 @@ import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.addfunds.CollectiblesReceiveConfigFactory
 import com.tangem.features.collectibles.impl.main.CollectiblesMainBottomSheetConfig
@@ -41,6 +45,8 @@ import com.tangem.utils.StringsSigns.DASH_SIGN
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
+import com.tangem.test.core.ProvideTestModels
+import com.tangem.utils.CountryNames
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -62,7 +68,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CollectiblesMainModelTest {
@@ -379,20 +384,38 @@ internal class CollectiblesMainModelTest {
     inner class Region {
 
         @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN the region verdict WHEN the screen opens THEN the banner follows it`(isBlocked: Boolean) = runTest {
+        @ProvideTestModels
+        fun `GIVEN the region verdict WHEN the screen opens THEN the banner follows it`(model: BannerModel) = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
-                if (isBlocked) CollectiblesRegionStatus.Restricted(countryCode = null) else CollectiblesRegionStatus.Allowed
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns model.status
 
             // Act
-            val model = createModel(testScope = this)
+            val mainModel = createModel(testScope = this)
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isEqualTo(isBlocked)
-            model.onDestroy()
+            assertThat(mainModel.uiState.value.regionRestrictionDescription).isEqualTo(model.expected)
+            mainModel.onDestroy()
         }
+
+        private fun provideTestModels() = listOf(
+            BannerModel(status = CollectiblesRegionStatus.Allowed, expected = null),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = null),
+                expected = resourceReference(R.string.collectibles_region_restrictions_subtitle),
+            ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+                expected = resourceReference(
+                    R.string.collectibles_region_restrictions_description_region,
+                    wrappedList(CountryNames.getDisplayName("US")),
+                ),
+            ),
+            BannerModel(
+                status = CollectiblesRegionStatus.Restricted(countryCode = "ZZ"),
+                expected = resourceReference(R.string.collectibles_region_restrictions_subtitle),
+            ),
+        )
 
         @Test
         fun `GIVEN the region check fails WHEN the screen opens THEN no banner is shown`() = runTest {
@@ -404,7 +427,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isFalse()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             model.onDestroy()
         }
 
@@ -423,7 +446,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isFalse()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             coVerify(exactly = 2) { getRegionStatusUseCase(coldWallet.walletId, skipCache = true) }
             model.onDestroy()
         }
@@ -443,7 +466,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(model.uiState.value.isRegionRestricted).isFalse()
+            assertThat(model.uiState.value.regionRestrictionDescription).isNull()
             model.onDestroy()
         }
 
@@ -451,7 +474,7 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN add funds clicked THEN the restriction is shown instead of the sheet`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
                 val model = createModel(testScope = this)
                 val slot = FakeSlotHost(model.bottomSheetNavigation)
                 statusFlow.value = PRICED_VAULT
@@ -462,7 +485,7 @@ internal class CollectiblesMainModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.RegionRestricted)
+                assertThat(slot.configuration).isEqualTo(CollectiblesMainBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 model.onDestroy()
             }
 
@@ -948,4 +971,6 @@ internal class CollectiblesMainModelTest {
             vaultBalance = MockCollectibles.vaultBalance(amount = BigDecimal("25.5"), fiatRate = BigDecimal.ONE),
         )
     }
+
+    data class BannerModel(val status: CollectiblesRegionStatus, val expected: TextReference?)
 }

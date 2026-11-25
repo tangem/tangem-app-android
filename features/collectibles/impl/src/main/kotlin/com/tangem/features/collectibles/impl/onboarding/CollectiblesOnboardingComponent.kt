@@ -50,8 +50,9 @@ internal class CollectiblesOnboardingComponent @AssistedInject constructor(
         config: CollectiblesOnboardingBottomSheetConfig,
         componentContext: ComponentContext,
     ): ComposableBottomSheetComponent = when (config) {
-        CollectiblesOnboardingBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
+        is CollectiblesOnboardingBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
             appComponentContext = childByContext(componentContext),
+            countryCode = config.countryCode,
             onDismiss = model::onDismissBottomSheet,
         )
     }
