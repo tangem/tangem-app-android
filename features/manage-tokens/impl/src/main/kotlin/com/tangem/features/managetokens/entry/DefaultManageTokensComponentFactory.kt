@@ -19,9 +19,9 @@ internal class DefaultManageTokensComponentFactory @Inject constructor(
         when (entry) {
             is ManageTokensEntry.ManageTokens -> createManageTokens(context, entry)
 /*                 val source = when (entry.source) {
-                    AppRoute.ManageTokens.Source.SETTINGS -> ManageTokensSource.SETTINGS
-                    AppRoute.ManageTokens.Source.ACCOUNT -> ManageTokensSource.ACCOUNT
-                    AppRoute.ManageTokens.Source.WALLET -> ManageTokensSource.WALLET
+                    ManageTokensEntry.ManageTokens.Source.SETTINGS -> ManageTokensSource.SETTINGS
+                    ManageTokensEntry.ManageTokens.Source.ACCOUNT -> ManageTokensSource.ACCOUNT
+                    ManageTokensEntry.ManageTokens.Source.WALLET -> ManageTokensSource.WALLET
                 }
 
                 val mode = entry.accountId?.let { ManageTokensMode.Account(it) } ?: ManageTokensMode.None
