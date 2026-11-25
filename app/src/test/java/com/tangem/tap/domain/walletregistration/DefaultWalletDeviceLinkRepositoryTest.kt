@@ -71,6 +71,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
     private val nonce: WalletNonce = mockk()
     private val hotWallet: UserWallet.Hot = mockk {
         every { walletId } returns UserWalletId(HOT_WALLET_ID_HEX)
+        every { isLocked } returns false
     }
 
     @BeforeEach
@@ -136,6 +137,70 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             // Assert
             assertThat(actual).containsExactly(true)
             verify(exactly = 0) { walletRegistrar.registeredWalletIds() }
+        }
+
+        private fun provideUnsupportedWallets() = unsupportedColdWallets
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class CanBeLinkedAndForget {
+
+        @Test
+        fun `GIVEN supported wallets WHEN canBeLinked THEN true`() {
+            // Act
+            val actual = listOf(coldWallet, hotWallet).map(repository::canBeLinked)
+
+            // Assert
+            assertThat(actual).containsExactly(true, true)
+        }
+
+        @Test
+        fun `GIVEN locked hot wallet WHEN canBeLinked THEN false`() {
+            // Arrange
+            val lockedHotWallet = mockk<UserWallet.Hot> { every { isLocked } returns true }
+
+            // Act
+            val actual = repository.canBeLinked(lockedHotWallet)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideUnsupportedWallets")
+        fun `GIVEN unsupported cold wallet WHEN canBeLinked THEN false`(wallet: UserWallet.Cold) {
+            // Act
+            val actual = repository.canBeLinked(wallet)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
+        fun `GIVEN wallet WHEN forgetLink THEN its Base64 registration mark is forgotten`() = runTest {
+            // Arrange
+            coEvery { walletRegistrar.forgetRegistration(any()) } returns Unit.right()
+
+            // Act
+            val actual = repository.forgetLink(coldWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(Unit.right())
+            coVerify(exactly = 1) { walletRegistrar.forgetRegistration(coldWallet.base64Id()) }
+        }
+
+        @Test
+        fun `GIVEN registrar fails WHEN forgetLink THEN returns Failed`() = runTest {
+            // Arrange
+            val error = WalletRegistrationError.SigningFailed(cause = IllegalStateException("write failed"))
+            coEvery { walletRegistrar.forgetRegistration(any()) } returns error.left()
+
+            // Act
+            val actual = repository.forgetLink(coldWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(WalletLinkError.Failed(reason = error.toString()).left())
         }
 
         private fun provideUnsupportedWallets() = unsupportedColdWallets

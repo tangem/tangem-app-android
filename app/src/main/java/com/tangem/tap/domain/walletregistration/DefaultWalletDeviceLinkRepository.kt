@@ -31,7 +31,7 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
 ) : WalletDeviceLinkRepository {
 
     override fun isLinked(userWallet: UserWallet): Flow<Boolean> {
-        if (!userWallet.canBeLinked()) return flowOf(true)
+        if (!userWallet.isLinkable()) return flowOf(true)
 
         val walletId = userWallet.walletId.toBase64()
         return walletRegistrar.registeredWalletIds()
@@ -40,7 +40,7 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
     }
 
     override suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Unit> {
-        if (!userWallet.canBeLinked()) return WalletLinkError.NotSupported.left()
+        if (!userWallet.isLinkable()) return WalletLinkError.NotSupported.left()
 
         val walletId = userWallet.walletId.toBase64()
         val result = when (userWallet) {
@@ -89,6 +89,17 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
             .bind()
     }
 
+    /** A locked hot wallet has no key to sign the registration with until it is unlocked. */
+    override fun canBeLinked(userWallet: UserWallet): Boolean {
+        return userWallet.isLinkable() && !(userWallet is UserWallet.Hot && userWallet.isLocked)
+    }
+
+    override suspend fun forgetLink(userWallet: UserWallet): Either<WalletLinkError.Failed, Unit> {
+        return walletRegistrar.forgetRegistration(userWallet.walletId.toBase64())
+            .onLeft { error -> TangemLogger.e("Failed to forget the link of a wallet: $error") }
+            .mapLeft { error -> WalletLinkError.Failed(reason = error.toString()) }
+    }
+
     private fun sendRegistrationFailed(userWallet: UserWallet, stage: Stage, error: WalletLinkError.Failed) {
         val walletType = when (userWallet) {
             is UserWallet.Cold -> WalletRegistrationFailed.WalletType.Cold
@@ -103,7 +114,7 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
      * The cold signer signs with the card's first wallet and rejects any curve but secp256k1, so a card whose first
      * wallet is on another curve (an Ed25519-only card) could never be linked and would keep the banner forever.
      */
-    private fun UserWallet.canBeLinked(): Boolean {
+    private fun UserWallet.isLinkable(): Boolean {
         return when (this) {
             is UserWallet.Cold -> {
                 val card = scanResponse.card
