@@ -1,6 +1,7 @@
 package com.tangem.features.earn.impl.getfunds
 
 import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampEntry
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
@@ -170,7 +171,7 @@ internal class EarnGetTokenSheetModel @Inject constructor(
     /** `OnrampSource` has no Earn value yet: the shared Add funds sheet reports Markets for every entry point. */
     private fun openOnramp(data: EarnGetTokenData) {
         router.push(
-            AppRoute.Onramp(
+            OnrampEntry.Onramp(
                 source = OnrampSource.MARKETS,
                 userWalletId = request.userWalletId,
                 currency = data.status.currency,

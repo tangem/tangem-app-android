@@ -2,6 +2,8 @@ package com.tangem.features.onramp.root
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -17,11 +19,11 @@ internal class OnrampSuccessStackTest {
     private val userWalletId = UserWalletId(stringValue = "0011")
     private val currency: CryptoCurrency = mockk(relaxed = true)
     private val tokenDetails = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
-    private val buyCrypto = AppRoute.BuyCrypto(userWalletId = userWalletId)
+    private val buyCrypto = OnrampEntry.Buy(userWalletId = userWalletId)
     private val tokenOnramp = onramp(OnrampSource.TOKEN_DETAILS)
     private val bannerOnramp = onramp(OnrampSource.MARKETING_BANNER)
     private val buyOnramp = onramp(OnrampSource.ACTION_BUTTONS)
-    private val success = AppRoute.OnrampSuccess(txId = TX_ID)
+    private val success = OnrampInnerRoute.Success(txId = TX_ID)
 
     @ParameterizedTest
     @ProvideTestModels
@@ -52,7 +54,7 @@ internal class OnrampSuccessStackTest {
     )
 
     private fun onramp(source: OnrampSource) =
-        AppRoute.Onramp(source = source, userWalletId = userWalletId, currency = currency)
+        OnrampEntry.Onramp(source = source, userWalletId = userWalletId, currency = currency)
 
     internal data class WithOnrampSuccessModel(
         val reason: String,

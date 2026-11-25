@@ -4,6 +4,7 @@ import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampEntry
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -275,7 +276,7 @@ internal class EarnGetTokenSheetModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.Onramp(source = OnrampSource.MARKETS, userWalletId = USER_WALLET_ID, currency = currency),
+                    OnrampEntry.Onramp(source = OnrampSource.MARKETS, userWalletId = USER_WALLET_ID, currency = currency),
                     any(),
                 )
             }
