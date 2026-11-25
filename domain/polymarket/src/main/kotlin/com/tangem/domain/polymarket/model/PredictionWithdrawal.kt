@@ -1,6 +1,7 @@
 package com.tangem.domain.polymarket.model
 
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
 
 /**
  * A withdrawal batch as the card signed it. The single [call] is the contract's invariant made a type:
@@ -48,7 +49,15 @@ enum class PredictionWithdrawalState {
 data class PredictionWithdrawalRecord(
     val batch: PredictionWithdrawalBatch,
     val transactionId: String?,
-)
+) {
+
+    fun isAbandoned(nowMillis: Long): Boolean = transactionId == null &&
+        PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = nowMillis - SETTLEMENT_GRACE_MILLIS)
+
+    private companion object {
+        const val SETTLEMENT_GRACE_MILLIS = 180_000L
+    }
+}
 
 /** @property decoded the recipient and amount read out of [call], the values a confirmation screen must display */
 data class PreparedPredictionWithdrawal(
