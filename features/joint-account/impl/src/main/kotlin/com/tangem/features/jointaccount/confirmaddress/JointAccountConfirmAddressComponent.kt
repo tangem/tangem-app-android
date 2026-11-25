@@ -11,6 +11,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.security.DisableScreenshotsDisposableEffect
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
 import com.tangem.features.jointaccount.confirmaddress.model.JointAccountConfirmAddressModel
 import com.tangem.features.jointaccount.confirmaddress.ui.JointAccountConfirmAddressScreen
 
@@ -38,5 +39,6 @@ internal class JointAccountConfirmAddressComponent(
         val userWalletId: UserWalletId,
         val cryptoAccountId: String,
         val onActivated: () -> Unit,
+        val compromiseCallback: JointAccountCompromiseCallback,
     )
 }
