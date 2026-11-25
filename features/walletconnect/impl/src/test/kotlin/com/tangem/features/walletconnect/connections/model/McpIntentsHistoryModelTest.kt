@@ -49,7 +49,7 @@ internal class McpIntentsHistoryModelTest {
     private val getMcpIntentHistoryUseCase: GetMcpIntentHistoryUseCase = mockk()
     private val mcpRequestService: McpRequestService = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
-    private val onDismiss: () -> Unit = mockk(relaxed = true)
+    private val callback: McpIntentsHistoryComponent.ModelCallback = mockk(relaxed = true)
 
     @BeforeAll
     fun mockDateFormat() {
@@ -65,7 +65,7 @@ internal class McpIntentsHistoryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getMcpIntentHistoryUseCase, mcpRequestService, messageSender, onDismiss)
+        clearMocks(getMcpIntentHistoryUseCase, mcpRequestService, messageSender, callback)
     }
 
     @Test
@@ -233,9 +233,9 @@ internal class McpIntentsHistoryModelTest {
         verify(exactly = 1) { messageSender.send(capture(message)) }
         assertThat(message.captured.title).isEqualTo(resourceReference(R.string.common_something_went_wrong))
         assertThat(message.captured.message).isEqualTo(resourceReference(R.string.common_try_again_later))
-        verify(exactly = 0) { onDismiss() }
+        verify(exactly = 0) { callback.onIntentsHistoryDismiss() }
         message.captured.onDismissRequest()
-        verify(exactly = 1) { onDismiss() }
+        verify(exactly = 1) { callback.onIntentsHistoryDismiss() }
         model.onDestroy()
     }
 
@@ -257,7 +257,7 @@ internal class McpIntentsHistoryModelTest {
         val message = slot<DialogMessage>()
         verify(exactly = 1) { messageSender.send(capture(message)) }
         message.captured.onDismissRequest()
-        verify(exactly = 0) { onDismiss() }
+        verify(exactly = 0) { callback.onIntentsHistoryDismiss() }
         val content = model.uiState.value.content as McpIntentsHistoryUM.Content.Data
         assertThat(content.groups.flatMap { it.rows }.map { it.key }).containsExactly("first")
         assertThat(content.nextPage).isInstanceOf(McpIntentsHistoryUM.NextPage.Error::class.java)
@@ -330,7 +330,7 @@ internal class McpIntentsHistoryModelTest {
         // Assert
         val content = model.uiState.value.content as McpIntentsHistoryUM.Content.Data
         assertThat(content.nextPage).isInstanceOf(McpIntentsHistoryUM.NextPage.Error::class.java)
-        verify(exactly = 0) { onDismiss() }
+        verify(exactly = 0) { callback.onIntentsHistoryDismiss() }
         model.onDestroy()
     }
 
@@ -350,7 +350,7 @@ internal class McpIntentsHistoryModelTest {
                 walletId = WALLET_ID,
                 agentName = "Claude",
                 connectedAtMillis = CONNECTED_AT_MILLIS,
-                onDismiss = onDismiss,
+                callback = callback,
             ),
         ),
     )
