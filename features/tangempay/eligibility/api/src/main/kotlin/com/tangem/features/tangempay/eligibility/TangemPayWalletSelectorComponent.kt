@@ -6,9 +6,14 @@ import com.tangem.domain.models.wallet.UserWalletId
 
 interface TangemPayWalletSelectorComponent : ComposableBottomSheetComponent {
 
+    /**
+     * @property walletsIds wallets that can take a card; every other multi-currency wallet is listed disabled
+     * @property addedWalletsIds wallets that already have Tangem Pay, marked "Added"
+     */
     data class Params(
         val listener: Listener,
         val walletsIds: List<UserWalletId>,
+        val addedWalletsIds: Set<UserWalletId> = emptySet(),
     )
 
     interface Listener {
