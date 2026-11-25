@@ -758,6 +758,7 @@ internal class ChildFactory @Inject constructor(
                             deeplink = mode.deeplink,
                         )
                         is AppRoute.TangemPayOnboarding.Mode.FromBannerInSettings -> FromBannerInSettings
+                        is AppRoute.TangemPayOnboarding.Mode.FromAllServices -> FromAllServices
                         is AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain -> FromBannerOnMain
                         is AppRoute.TangemPayOnboarding.Mode.MobileOnboardingDeeplink -> MobileOnboardingDeeplink
                     },
