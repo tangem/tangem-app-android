@@ -2,6 +2,9 @@ package com.tangem.features.mcp.impl.pair.model
 
 import org.junit.jupiter.api.Test
 import io.mockk.coVerifyOrder
+import arrow.core.left
+import arrow.core.right
+import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
@@ -55,6 +58,7 @@ internal class McpWalletLinkGateTest {
     fun `GIVEN backend refused the wallet WHEN relink THEN link mark dropped before linking again`() = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
+        coEvery { walletDeviceLinkRepository.forgetLink(wallet) } returns Unit.right()
         coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Outcome.Linked
 
         // Act
@@ -66,6 +70,20 @@ internal class McpWalletLinkGateTest {
             walletDeviceLinkRepository.forgetLink(wallet)
             ensureWalletLinkedUseCase.requestIfNeeded(wallet)
         }
+    }
+
+    @Test
+    fun `GIVEN link mark can not be dropped WHEN relink THEN returns TryLater without linking again`() = runTest {
+        // Arrange
+        every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
+        coEvery { walletDeviceLinkRepository.forgetLink(wallet) } returns WalletLinkError.Failed("write failed").left()
+
+        // Act
+        val actual = gate.relink(wallet)
+
+        // Assert
+        assertThat(actual).isEqualTo(McpLinkResult.TryLater)
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
     private fun provideTestModels() = listOf(
