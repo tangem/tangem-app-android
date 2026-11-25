@@ -7,6 +7,7 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
+import java.math.BigDecimal
 
 /**
  * Internal navigation routes for the Polymarket feature stack.
@@ -86,12 +87,15 @@ internal sealed interface PolymarketRoute : Route {
      *
      * Carries no access mode: a route cannot know whether trading is allowed — the region is the only
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
+     *
+     * @property amount the stake the order opens with, when it was chosen before the order was opened
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
         val eventId: String,
         val marketId: String,
         val assetId: String,
+        val amount: BigDecimal? = null,
     ) : PolymarketRoute
 
     /**

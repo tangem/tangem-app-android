@@ -56,6 +56,8 @@ private fun PolymarketCryptoEventScreenPreview(
             onRetryClick = {},
             onGoToLiveClick = {},
             onOutcomeClick = {},
+            onQuickBetClick = { _, _ -> },
+            onQuickBetDismiss = {},
             onReadMoreClick = {},
             onResolutionSourceClick = {},
         )

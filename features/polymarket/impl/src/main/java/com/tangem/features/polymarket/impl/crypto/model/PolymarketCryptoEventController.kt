@@ -30,8 +30,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Keeps a crypto Up/Down event on screen: loads it, moves the clock on, reads the event again while its window is
- * open and around the window's bounds, switches windows by the user's choice, and follows the coin's price and the
- * outcomes' quotes of the shown window.
+ * open and around the window's bounds, switches windows by the user's choice, and follows the coin's price, the
+ * outcomes' quotes and the user's positions of the shown window.
  *
  * Nothing runs while the screen is not in front: [onPause] stops every read and stream, [onResume] starts them
  * again with a fresh read. A window that has ended is not polled: only [PolymarketCryptoBoundaryRefresh] reads it,
@@ -49,6 +49,7 @@ internal class PolymarketCryptoEventController(
     private val getEvent: GetPolymarketEventUseCase,
     private val observePrices: ObservePolymarketCryptoPricesUseCase,
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
+    private val positions: PolymarketCryptoPositions,
     private val clock: PolymarketServerClock,
     private val onStaleData: () -> Unit,
 ) {
@@ -75,6 +76,10 @@ internal class PolymarketCryptoEventController(
     private val switchJob = JobHolder()
     private val priceJob = JobHolder()
     private val quoteJob = JobHolder()
+
+    init {
+        scope.launch { positions.held.collect { publish() } }
+    }
 
     /** Reads the event the screen was opened with; also the retry after [PolymarketCryptoEventState.Failed]. */
     fun load() {
@@ -127,6 +132,7 @@ internal class PolymarketCryptoEventController(
         startPolling(refreshNow)
         followPrices()
         followQuotes()
+        followPositions()
     }
 
     private fun stop() {
@@ -136,6 +142,7 @@ internal class PolymarketCryptoEventController(
         switchJob.cancel()
         priceJob.cancel()
         quoteJob.cancel()
+        positions.stop()
     }
 
     private fun onTick(nowMillis: Long) {
@@ -148,6 +155,7 @@ internal class PolymarketCryptoEventController(
         }
         followPrices()
         followQuotes()
+        followPositions()
         publish()
     }
 
@@ -233,6 +241,7 @@ internal class PolymarketCryptoEventController(
         if (received.shown.id != previous.shown.id) onWindowChanged(previous.window, startedAtMillis)
         followPrices()
         followQuotes()
+        followPositions()
         publish()
     }
 
@@ -310,6 +319,12 @@ internal class PolymarketCryptoEventController(
         }.saveIn(quoteJob)
     }
 
+    private fun followPositions() {
+        val shown = windows ?: return
+        val isEnded = shown.phaseAt(clock.nowMillis()) == PolymarketCryptoWindowPhase.ENDED
+        positions.follow(market = shown.shown.markets.firstOrNull()?.takeUnless { isEnded })
+    }
+
     private suspend fun fetch(eventId: String): Either<PolymarketEventError, PolymarketEvent> {
         val first = getEvent(userWalletId = userWalletId, eventId = eventId)
         if (first.isRight()) return first
@@ -326,6 +341,7 @@ internal class PolymarketCryptoEventController(
             points = points,
             isPriceUnavailable = isPriceUnavailable,
             quotes = quotes,
+            positions = positions.held.value,
         )
     }
 
