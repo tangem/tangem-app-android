@@ -112,11 +112,11 @@ class PredictionWithdrawalTracker(
             is PredictionWithdrawError.NonceTaken,
             is PredictionWithdrawError.RelayerRejected,
             is PredictionWithdrawError.InvalidRequest,
-            PredictionWithdrawError.Unauthorized,
             PredictionWithdrawError.NotFound,
             -> true
             PredictionWithdrawError.RelayerUnavailable,
             PredictionWithdrawError.Network,
+            PredictionWithdrawError.Unauthorized,
             PredictionWithdrawError.WalletNotAuthorized,
             is PredictionWithdrawError.Unexpected,
             -> false
