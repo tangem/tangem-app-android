@@ -797,6 +797,24 @@ internal class FeeSelectorLogicTest {
             }
 
         @Test
+        fun `GIVEN sponsorship preferred AND selector recreated with the coin picked WHEN load fee THEN the user pays`() =
+            runTest(UnconfinedTestDispatcher()) {
+                // Arrange
+                coEvery { onLoadFee() } returns singleFee().right()
+
+                // Act
+                val sut = buildSponsorableModel(
+                    availability = SponsoredFeeAvailability.Preferred,
+                    isSmartGasInitiallyPicked = false,
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(sut.uiState.value.toSponsoredFeeResult())
+                    .isEqualTo(SponsoredFeeResult(isAvailable = true, isSelected = false, fee = BigDecimal("0.001")))
+            }
+
+        @Test
         fun `GIVEN sponsored fee picked WHEN sponsorship becomes unavailable THEN the user pays the fee`() =
             runTest(UnconfinedTestDispatcher()) {
                 // Arrange
@@ -943,6 +961,7 @@ internal class FeeSelectorLogicTest {
     private fun TestScope.buildSponsorableModel(
         availability: SponsoredFeeAvailability = SponsoredFeeAvailability.Unavailable,
         onLoadSponsoredFee: suspend (TransactionFee) -> SponsoredFeeAvailability = { availability },
+        isSmartGasInitiallyPicked: Boolean? = null,
     ): FeeSelectorLogic {
         val params = FeeSelectorParams.FeeSelectorBlockParams(
             state = FeeSelectorUM.Loading,
@@ -955,6 +974,7 @@ internal class FeeSelectorLogicTest {
             analyticsCategoryName = "test_fee",
             analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Send,
             onLoadSponsoredFee = onLoadSponsoredFee,
+            isSmartGasInitiallyPicked = isSmartGasInitiallyPicked,
         )
         return createLogic(params)
     }
