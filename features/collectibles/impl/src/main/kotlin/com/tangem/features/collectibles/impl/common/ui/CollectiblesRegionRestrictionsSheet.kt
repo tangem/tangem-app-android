@@ -18,10 +18,10 @@ import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
  */
 internal suspend fun handleRegionStatus(status: CollectiblesRegionStatus, onRestricted: suspend () -> Unit): Boolean {
     return when (status) {
-        CollectiblesRegionStatus.ALLOWED,
-        CollectiblesRegionStatus.UNKNOWN,
+        CollectiblesRegionStatus.Allowed,
+        CollectiblesRegionStatus.Unknown,
         -> true
-        CollectiblesRegionStatus.RESTRICTED -> {
+        is CollectiblesRegionStatus.Restricted -> {
             onRestricted()
             false
         }

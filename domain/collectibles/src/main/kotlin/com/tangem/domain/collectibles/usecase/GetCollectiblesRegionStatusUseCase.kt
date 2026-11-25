@@ -10,15 +10,10 @@ import javax.inject.Inject
 class GetCollectiblesRegionStatusUseCase @Inject constructor(private val repository: CollectiblesRepository) {
 
     suspend operator fun invoke(userWalletId: UserWalletId, skipCache: Boolean = false): CollectiblesRegionStatus {
-        return runSuspendCatching { repository.isRegionBlocked(userWalletId = userWalletId, skipCache = skipCache) }
-            .fold(
-                onSuccess = { isBlocked ->
-                    if (isBlocked) CollectiblesRegionStatus.RESTRICTED else CollectiblesRegionStatus.ALLOWED
-                },
-                onFailure = { error ->
-                    TangemLogger.e("Collectibles: region check failed", error)
-                    CollectiblesRegionStatus.UNKNOWN
-                },
-            )
+        return runSuspendCatching { repository.getRegionStatus(userWalletId = userWalletId, skipCache = skipCache) }
+            .getOrElse { error ->
+                TangemLogger.e("Collectibles: region check failed", error)
+                CollectiblesRegionStatus.Unknown
+            }
     }
 }

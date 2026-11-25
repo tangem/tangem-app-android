@@ -112,7 +112,7 @@ internal class CollectiblesMainModelTest {
             storiesPreloader,
         )
         coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         pendingPacksFlow = MutableSharedFlow(replay = 1)
         walletsFlow = MutableStateFlow(listOf(coldWallet, selectedWallet))
         statusFlow = MutableStateFlow(CollectiblesAccountStatusValue.Loading)
@@ -383,7 +383,7 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN the region verdict WHEN the screen opens THEN the banner follows it`(isBlocked: Boolean) = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns
-                if (isBlocked) CollectiblesRegionStatus.RESTRICTED else CollectiblesRegionStatus.ALLOWED
+                if (isBlocked) CollectiblesRegionStatus.Restricted(countryCode = null) else CollectiblesRegionStatus.Allowed
 
             // Act
             val model = createModel(testScope = this)
@@ -397,7 +397,7 @@ internal class CollectiblesMainModelTest {
         @Test
         fun `GIVEN the region check fails WHEN the screen opens THEN no banner is shown`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
 
             // Act
             val model = createModel(testScope = this)
@@ -412,8 +412,8 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN refreshed in an allowed one THEN the banner is gone`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
-                CollectiblesRegionStatus.RESTRICTED,
-                CollectiblesRegionStatus.ALLOWED,
+                CollectiblesRegionStatus.Restricted(countryCode = null),
+                CollectiblesRegionStatus.Allowed,
             )
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -432,8 +432,8 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN the refresh check fails THEN the banner is gone`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returnsMany listOf(
-                CollectiblesRegionStatus.RESTRICTED,
-                CollectiblesRegionStatus.UNKNOWN,
+                CollectiblesRegionStatus.Restricted(countryCode = null),
+                CollectiblesRegionStatus.Unknown,
             )
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -451,7 +451,7 @@ internal class CollectiblesMainModelTest {
         fun `GIVEN a restricted region WHEN add funds clicked THEN the restriction is shown instead of the sheet`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.RESTRICTED
+                coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
                 val model = createModel(testScope = this)
                 val slot = FakeSlotHost(model.bottomSheetNavigation)
                 statusFlow.value = PRICED_VAULT
@@ -486,7 +486,7 @@ internal class CollectiblesMainModelTest {
         @Test
         fun `GIVEN the region check fails WHEN add funds clicked THEN the top up sheet opens`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Unknown
             val model = createModel(testScope = this)
             val slot = FakeSlotHost(model.bottomSheetNavigation)
             statusFlow.value = PRICED_VAULT
@@ -504,7 +504,7 @@ internal class CollectiblesMainModelTest {
         @Test
         fun `GIVEN a restricted region WHEN withdrawal clicked THEN the swap still opens`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.RESTRICTED
+            coEvery { getRegionStatusUseCase(coldWallet.walletId, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
             val model = createModel(testScope = this)
             statusFlow.value = PRICED_VAULT
             advanceUntilIdle()

@@ -83,7 +83,7 @@ internal class CollectiblesMachineDetailsModelTest {
     @BeforeEach
     fun setUp() {
         clearMocks(getMachineUseCase, getPrizePoolBatchFlowUseCase, router, getRegionStatusUseCase)
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         batchListState.value = createNftsBatchListState(batches = emptyList(), status = PaginationStatus.None)
         dispatchedActions.clear()
         coEvery { getMachineUseCase(any(), any()) } returns createMachine().right()
@@ -312,7 +312,7 @@ internal class CollectiblesMachineDetailsModelTest {
     fun `GIVEN a restricted region WHEN buy tapped THEN the restriction is shown instead of the order`() =
         runModelTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.RESTRICTED
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
             val model = startModel()
             val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
             var shownSheet: CollectiblesMachineDetailsBottomSheetConfig? = null
@@ -332,7 +332,7 @@ internal class CollectiblesMachineDetailsModelTest {
     @Test
     fun `GIVEN the region check fails WHEN buy tapped THEN the order is opened`() = runModelTest {
         // Arrange
-        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
         val model = startModel()
         val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
 
