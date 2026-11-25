@@ -59,10 +59,8 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed on 'Confirm transfer'") {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
-            step("Assert 'Sending $achPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(achPayTotal)
-            }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert one bank-offramp route is created") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -99,10 +97,10 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$amount'") {
                 openMoneyAccountBankWithdrawPreview(JOHN, amount)
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
             step("Cancel the access code request") { cancelHotWalletUnlock() }
-            step("Assert 'Send $achPayTotal' button is enabled") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendTotalButton(achPayTotal).assertIsEnabled() } }
+            step("Assert 'Pay $achPayTotal' button is enabled") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(achPayTotal).assertIsEnabled() } }
             }
             step("Assert recipient account '${JOHN.accountNumber}' is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { recipientCard(JOHN.accountNumber).assertIsDisplayed() }
@@ -110,11 +108,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Assert no USDC transfer is signed") {
                 assertEquals(signsBefore, countMoneyAccountTransferSignRequests())
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
             step("Enter access code") { enterHotWalletUnlockAccessCode(TANGEM_PAY_ACCESS_CODE) }
-            step("Assert 'Sending $achPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(achPayTotal)
-            }
+            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert the route is created once") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -147,7 +143,7 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                 step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$amount'") {
                     openMoneyAccountBankWithdrawPreview(JOHN, amount)
                 }
-                step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+                step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
                 step("Assert 'Unable to perform the operation' screen is displayed") {
                     flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                         onTangemPayBankWithdrawErrorScreen { title.assertIsDisplayed() }
@@ -187,10 +183,8 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                     onTangemPayBankWithdrawPreviewScreen { amountCard("$$amount", accountBalance).assertIsDisplayed() }
                 }
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
-            step("Assert 'Sending $achPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(achPayTotal)
-            }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert $signedAchAmount USDC is signed: the cut amount plus the route fee") {
                 assertEquals(
                     listOf(polygonUsdcTransfer(depositAddress, signedAchAmount)),
@@ -220,9 +214,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$maxAmount'") {
                 openMoneyAccountBankWithdrawPreview(JOHN, maxAmount)
             }
-            step("Click on 'Send $maxPayTotal' button") { clickMoneyAccountBankWithdrawSend(maxPayTotal) }
-            step("Assert 'Sending $maxPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(maxPayTotal)
+            step("Click on 'Pay $maxPayTotal' button") { clickMoneyAccountBankWithdrawPay(maxPayTotal) }
+            step("Assert 'Sending $$maxAmount' screen is displayed") {
+                assertTangemPayBankWithdrawSendingScreen(maxAmount)
             }
             step("Assert $signedMaxAmount USDC is signed to the route deposit address") {
                 assertEquals(
@@ -268,15 +262,15 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$amount'") {
                 openMoneyAccountBankWithdrawPreview(JOHN, amount)
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
             step("Cancel the access code request") { cancelHotWalletUnlock() }
-            step("Assert 'Send $achPayTotal' button is enabled") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendTotalButton(achPayTotal).assertIsEnabled() } }
+            step("Assert 'Pay $achPayTotal' button is enabled") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(achPayTotal).assertIsEnabled() } }
             }
             step("Assert no USDC transfer is signed") {
                 assertEquals(signsBefore, countMoneyAccountTransferSignRequests())
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
             step("Assert access code dialog is displayed") { waitForHotWalletUnlockDialog() }
             step("Collapse the app by 'Home' button") { collapseAppByHomeButton() }
             step("Bring the app to the foreground") { bringAppToForeground(getTargetContext().packageName) }
@@ -307,15 +301,13 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$amount'") {
                 openMoneyAccountBankWithdrawPreview(JOHN, amount)
             }
-            step("Assert 'Send $achPayTotal' button is enabled") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendTotalButton(achPayTotal).assertIsEnabled() } }
+            step("Assert 'Pay $achPayTotal' button is enabled") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(achPayTotal).assertIsEnabled() } }
             }
-            step("Double-click on 'Send $achPayTotal' button") {
-                onTangemPayBankWithdrawPreviewScreen { doubleClickSendTotalButton(achPayTotal) }
+            step("Double-click on 'Pay $achPayTotal' button") {
+                onTangemPayBankWithdrawPreviewScreen { doubleClickPayButton(achPayTotal) }
             }
-            step("Assert 'Sending $achPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(achPayTotal)
-            }
+            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert one bank-offramp route is created") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -333,7 +325,7 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Open 'Confirm transfer' for '${JOHN.shortName}' with amount '$amount'") {
                 openMoneyAccountBankWithdrawPreview(JOHN, amount)
             }
-            step("Click on 'Send $achPayTotal' button") { clickMoneyAccountBankWithdrawSend(achPayTotal) }
+            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
             step("Assert 'Unable to perform the operation' screen is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { onTangemPayBankWithdrawErrorScreen { title.assertIsDisplayed() } }
             }
@@ -343,9 +335,7 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Click on 'Retry' button") {
                 onTangemPayBankWithdrawErrorScreen { retryButton.performClick() }
             }
-            step("Assert 'Sending $achPayTotal' screen is displayed") {
-                assertMoneyAccountBankWithdrawSendingScreen(achPayTotal)
-            }
+            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert every route request of the retried transfer has the same idempotency key") {
                 val keys = findMoneyAccountRouteIdempotencyKeysSince(retryRoutesBefore)
                 assertTrue("Expected the lost route request and its retry, got $keys", keys.size >= 2)
