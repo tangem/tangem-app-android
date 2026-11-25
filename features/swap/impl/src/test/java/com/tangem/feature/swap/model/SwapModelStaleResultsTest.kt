@@ -416,6 +416,30 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         }
 
     @Test
+    fun `GIVEN transfer pair WHEN amount edited THEN the live selector still reports its fee`() = runTest {
+        // Arrange
+        val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
+        runCurrent()
+        model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
+        runCurrent()
+        val card = model.sendCard()
+        every { swapTransferInteractor.shouldTransferInsteadOfSwap(any(), any()) } returns true
+        val selectorRepository = model.createFeeSelectorRepository()
+        val fee = mockk<FeeSelectorUM.Content>(relaxed = true) {
+            every { selectedFeeItem } returns FeeItem.Market(fee = mockk(relaxed = true))
+        }
+
+        // Act
+        card.amountField!!.onValueChange("10")
+        selectorRepository.onResult(fee)
+        runCurrent()
+
+        // Assert
+        assertThat(model.feeSelectorRepository.state.value).isSameInstanceAs(fee)
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN below-minimum edit pending WHEN pair becomes unsupported THEN late validation keeps the amount reset`() =
         runTest {
             // Arrange
