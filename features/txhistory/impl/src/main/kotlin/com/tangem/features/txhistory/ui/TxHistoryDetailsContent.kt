@@ -192,7 +192,7 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
-        SwapActionsRow(
+        ActionsRow(
             ratingContent = ratingContent.takeIf { isRatingInActionsRow },
             getHelpButton = state.getHelpButton,
         )
@@ -211,12 +211,14 @@ private fun TwoAssetsContent(
 }
 
 @Composable
-private fun SwapActionsRow(
+private fun ActionsRow(
     ratingContent: (@Composable (Modifier) -> Unit)?,
     getHelpButton: TxHistoryDetailsUM.GetHelpButtonUM?,
 ) {
     val lastRatingContent = rememberLastNonNull(ratingContent)
     val isVisible = ratingContent != null || getHelpButton != null
+    val isExiting = !isVisible
+    val ratingToRender = if (isExiting) lastRatingContent else ratingContent
     AnimatedVisibility(
         visible = isVisible,
         enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
@@ -228,7 +230,7 @@ private fun SwapActionsRow(
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            (ratingContent ?: lastRatingContent.takeUnless { isVisible })?.invoke(Modifier.weight(1f))
+            ratingToRender?.invoke(Modifier.weight(1f))
             getHelpButton?.let { button ->
                 TangemButton(
                     modifier = Modifier.weight(1f),
