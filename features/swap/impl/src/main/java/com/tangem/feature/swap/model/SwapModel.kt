@@ -2237,7 +2237,7 @@ internal class SwapModel @Inject constructor(
             confirmed
         }
         if (result.isRefusedAsUnlinked()) {
-            submitPredictionWithdrawalInteractor.discardUnsent(userWalletId)
+            submitPredictionWithdrawalInteractor.discardUnsent(prepared)
                 .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
         }
         return result
