@@ -20,6 +20,8 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -66,6 +68,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val urlOpener: UrlOpener,
     private val getExploreUrlUseCase: GetExploreUrlUseCase,
     private val analytics: AnalyticsEventHandler,
@@ -110,7 +113,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         uiMessageSender = uiMessageSender,
         isOpenedFromPush = params.isOpenedFromKycPush,
         onProvideInformation = ::openKyc,
-        onContactSupport = ::sendSupportEmail,
+        onContactSupport = { sendSupportEmail(source = null) },
     )
 
     init {
@@ -306,7 +309,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     fun onBankDetailsSupportClick() {
         analytics.send(MoneyAccountAnalyticsEvents.DetailsErrorSupportTapped())
         bottomSheetNavigation.dismiss()
-        sendSupportEmail()
+        sendSupportEmail(source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR)
     }
 
     private fun onMenuClick() {
@@ -322,7 +325,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private fun onSupportClick() {
         analytics.send(MoneyAccountAnalyticsEvents.SupportClicked())
-        sendSupportEmail()
+        sendSupportEmail(source = PaySupportSource.MONEY_ACCOUNT_MENU)
     }
 
     private fun onProvideKycInformationClick() {
@@ -333,14 +336,17 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         router.push(AppRoute.Kyc(userWalletId = params.userWalletId))
     }
 
-    private fun sendSupportEmail() {
+    private fun sendSupportEmail(source: PaySupportSource?) {
         val customerId = currentState?.customerId ?: return
+        val context = source?.let { paySupportRouting.context(source = it, customerId = customerId) }
+        context?.let { analytics.send(it.toRequestSupportEvent()) }
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = params.userWalletId),
                     customerId = customerId,
                 ),
+                paySupportContext = context,
             )
         }
     }

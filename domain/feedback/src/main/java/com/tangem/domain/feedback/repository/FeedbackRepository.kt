@@ -26,7 +26,7 @@ interface FeedbackRepository {
 
     fun getLogFile(): File?
 
-    suspend fun getZipLogFile(infoLogs: String? = null): File?
+    suspend fun getZipLogFile(infoLogs: String? = null, includeAppLog: Boolean = true): File?
 
     fun sendEmail(feedbackEmail: FeedbackEmail)
 }
