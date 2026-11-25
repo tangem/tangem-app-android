@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     api(projects.domain.account)
+    api(projects.domain.earnVault.models)
     api(projects.domain.models)
     api(projects.domain.staking.models)
     api(projects.domain.tangempay.models)

@@ -1,0 +1,22 @@
+package com.tangem.features.earn.vault.impl.product
+
+import com.tangem.domain.earn.vault.models.EarnVaultPosition
+import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.features.earn.product.api.product.EarnRisk
+import java.math.BigDecimal
+import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.DurationUnit
+
+internal val EarnVaultPosition.isHeld: Boolean
+    get() = balance > BigDecimal.ZERO || pendingWithdraw > BigDecimal.ZERO
+
+internal fun EarnVaultRisk.toEarnRisk(): EarnRisk? = when (this) {
+    EarnVaultRisk.LOW -> EarnRisk.Low
+    EarnVaultRisk.MEDIUM -> EarnRisk.Medium
+    EarnVaultRisk.HIGH -> EarnRisk.High
+    EarnVaultRisk.UNKNOWN -> null
+}
+
+/** Rounded up so that a payout or an unlock is never promised earlier than the vault allows */
+internal fun Duration.toWholeHoursUp(): Int = ceil(toDouble(DurationUnit.HOURS)).toInt()
