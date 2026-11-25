@@ -217,9 +217,10 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun refreshRegion() {
         modelScope.launch {
             val isRestricted = when (getRegionStatusUseCase(params.userWalletId, skipCache = true)) {
-                CollectiblesRegionStatus.ALLOWED -> false
+                CollectiblesRegionStatus.ALLOWED,
+                CollectiblesRegionStatus.UNKNOWN,
+                -> false
                 CollectiblesRegionStatus.RESTRICTED -> true
-                CollectiblesRegionStatus.UNKNOWN -> return@launch
             }
             uiState.update { state -> state.copy(isRegionRestricted = isRestricted) }
         }
@@ -294,7 +295,7 @@ internal class CollectiblesMainModel @Inject constructor(
 
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status, messageSender) {
+            val isAllowed = handleRegionStatus(status) {
                 bottomSheetNavigation.activate(CollectiblesMainBottomSheetConfig.RegionRestricted)
             }
             if (!isAllowed) return@launch
