@@ -1,9 +1,9 @@
-package com.tangem.tap.features.details.ui.appcurrency
+package com.tangem.store.features.appsettings.impl.currencyselector
 
 import com.tangem.core.ui.event.consumedEvent
 import com.tangem.core.ui.event.triggeredEvent
 import com.tangem.domain.appcurrency.model.AppCurrency
-import com.tangem.tap.features.details.ui.appcurrency.converter.CurrencyConverter
+import com.tangem.store.features.appsettings.impl.currencyselector.converter.AppCurrencyItemConverter
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
@@ -21,7 +21,7 @@ internal class AppCurrencySelectorStateHolder(
 
     private val stateFlowInternal: MutableStateFlow<AppCurrencySelectorState> = MutableStateFlow(getInitialState())
 
-    private val currencyConverter by lazy(mode = LazyThreadSafetyMode.NONE) { CurrencyConverter() }
+    private val currencyItemConverter by lazy(mode = LazyThreadSafetyMode.NONE) { AppCurrencyItemConverter() }
 
     val stateFlow: StateFlow<AppCurrencySelectorState> = stateFlowInternal
         .onSubscription { onSubscription() }
@@ -32,7 +32,7 @@ internal class AppCurrencySelectorStateHolder(
         )
 
     fun updateStateWithAvailableCurrencies(currencies: List<AppCurrency>) {
-        availableCurrencies = currencyConverter.convertList(currencies).toPersistentList()
+        availableCurrencies = currencyItemConverter.convertList(currencies).toPersistentList()
 
         updateState {
             when (this) {
