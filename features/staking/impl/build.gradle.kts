@@ -73,6 +73,7 @@ dependencies {
     implementation(projects.features.txhistory.api)
     implementation(projects.features.approval.api)
     implementation(projects.features.marketing.api)
+    implementation(projects.features.onramp.api)
     implementation(projects.common)
     implementation(projects.domain.core)
     implementation(projects.domain.onramp.models)

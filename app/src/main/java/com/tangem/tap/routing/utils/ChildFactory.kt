@@ -14,7 +14,6 @@ import com.tangem.features.account.ArchivedAccountListComponent
 import com.tangem.features.account.CryptoAccountIntroComponent
 import com.tangem.features.addressbook.AddressBookComponent
 import com.tangem.features.allservices.api.AllServicesComponent
-import com.tangem.features.createwalletselection.CreateWalletSelectionComponent
 import com.tangem.features.createwalletstart.CreateWalletStartComponent
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.disclaimer.api.components.DisclaimerComponent
@@ -108,7 +107,6 @@ internal class ChildFactory @Inject constructor(
     private val nftSendComponentFactory: NFTSendComponent.Factory,
     private val usedeskComponentFactory: UsedeskComponent.Factory,
     private val chooseManagedTokensComponentFactory: ChooseManagedTokensComponent.Factory,
-    private val createWalletSelectionComponentFactory: CreateWalletSelectionComponent.Factory,
     private val createWalletStartComponentFactory: CreateWalletStartComponent.Factory,
     private val createHardwareWalletComponentFactory: CreateHardwareWalletComponent.Factory,
     private val createMobileWalletComponentFactory: CreateMobileWalletComponent.Factory,
@@ -534,13 +532,6 @@ internal class ChildFactory @Inject constructor(
                     context = context,
                     params = Unit,
                     componentFactory = createWalletStartComponentFactory,
-                )
-            }
-            is AppRoute.CreateWalletSelection -> {
-                createComponentChild(
-                    context = context,
-                    params = Unit,
-                    componentFactory = createWalletSelectionComponentFactory,
                 )
             }
             is AppRoute.CreateHardwareWallet -> {

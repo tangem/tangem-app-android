@@ -18,8 +18,8 @@ import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.AppRoute.Swap.AccountFlow
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
-import com.tangem.common.routing.deeplink.toContextualRoute
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics

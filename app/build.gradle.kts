@@ -383,8 +383,6 @@ dependencies {
     externalImplementation(projects.features.kyc.impl)
     implementation(projects.features.welcome.api)
     implementation(projects.features.welcome.impl)
-    implementation(projects.features.createWalletSelection.api)
-    implementation(projects.features.createWalletSelection.impl)
     implementation(projects.features.createWalletStart.api)
     implementation(projects.features.createWalletStart.impl)
     implementation(projects.features.introduction.api)
