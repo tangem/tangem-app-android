@@ -1034,6 +1034,33 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         }
 
         @Test
+        fun `GIVEN the session is not authorized after the revocation WHEN renew THEN the pair is kept`() = runTest {
+            // Arrange
+            val revocation = revocation(nonce = "7")
+            val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+            givenSigned(
+                nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                signed(revocation, authorization),
+            )
+            coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                key(status = PolymarketSessionKeyStatus.REVOKING).right()
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                PolymarketSessionKeyError.Unauthorized.left()
+            givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+            // Act
+            val actual = createInteractor().renew(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Unauthorized).left(),
+                ),
+            )
+            assertThat(pendingAuthorizations.stored(USER_WALLET_ID)?.authorization).isEqualTo(authorization)
+        }
+
+        @Test
         fun `GIVEN the relayer rejects the authorization once WHEN renew THEN the same authorization is sent again`() =
             runTest {
                 // Arrange
