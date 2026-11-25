@@ -45,7 +45,7 @@ internal class McpIntentsHistoryModel @Inject constructor(
             McpIntentsHistoryUM(
                 agentName = params.agentName,
                 content = McpIntentsHistoryUM.Content.Loading,
-                onDismiss = params.onDismiss,
+                onDismiss = params.callback::onIntentsHistoryDismiss,
             ),
         )
 
@@ -107,7 +107,7 @@ internal class McpIntentsHistoryModel @Inject constructor(
             DialogMessage(
                 title = resourceReference(R.string.common_something_went_wrong),
                 message = resourceReference(R.string.common_try_again_later),
-                onDismissRequest = { if (isNothingToShow) params.onDismiss() },
+                onDismissRequest = { if (isNothingToShow) params.callback.onIntentsHistoryDismiss() },
             ),
         )
     }

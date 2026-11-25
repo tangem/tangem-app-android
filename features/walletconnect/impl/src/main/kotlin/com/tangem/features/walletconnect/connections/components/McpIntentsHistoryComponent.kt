@@ -18,7 +18,7 @@ internal class McpIntentsHistoryComponent(
     private val model: McpIntentsHistoryModel = getOrCreateModel(params)
 
     override fun dismiss() {
-        params.onDismiss()
+        params.callback.onIntentsHistoryDismiss()
     }
 
     @Composable
@@ -33,6 +33,10 @@ internal class McpIntentsHistoryComponent(
         val walletId: UserWalletId,
         val agentName: String,
         val connectedAtMillis: Long,
-        val onDismiss: () -> Unit,
+        val callback: ModelCallback,
     )
+
+    interface ModelCallback {
+        fun onIntentsHistoryDismiss()
+    }
 }
