@@ -64,7 +64,6 @@ import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.yield.supply.api.YieldSupplyEntryComponent
 import com.tangem.store.features.appsettings.api.AppSettingsComponent
 import com.tangem.store.features.cardsettings.api.CardSettingsComponent
-import com.tangem.tap.features.details.ui.appcurrency.api.AppCurrencySelectorComponent
 import com.tangem.tap.routing.component.RoutingComponent.Child
 import dagger.hilt.android.scopes.ActivityScoped
 import javax.inject.Inject
@@ -94,7 +93,6 @@ internal class ChildFactory @Inject constructor(
     private val tokenDetailsComponentFactory: TokenDetailsComponent.Factory,
     private val qrScanningComponentFactory: QrScanningComponent.Factory,
     private val cardSettingsComponentFactory: CardSettingsComponent.Factory,
-    private val appCurrencySelectorComponentFactory: AppCurrencySelectorComponent.Factory,
     private val appSettingsComponentFactory: AppSettingsComponent.Factory,
     private val collectiblesEntryComponentFactory: CollectiblesEntryComponent.Factory,
     private val referralComponentFactory: ReferralComponent.Factory,
@@ -349,6 +347,7 @@ internal class ChildFactory @Inject constructor(
                         userWalletId = route.userWalletId,
                         cryptoCurrency = route.cryptoCurrency,
                         integrationId = route.integrationId,
+                        source = route.source,
                     ),
                     componentFactory = stakingComponentFactory,
                 )
@@ -428,13 +427,6 @@ internal class ChildFactory @Inject constructor(
                     context = context,
                     params = CardSettingsComponent.Params(userWalletId = route.userWalletId),
                     componentFactory = cardSettingsComponentFactory,
-                )
-            }
-            is AppRoute.AppCurrencySelector -> {
-                createComponentChild(
-                    context = context,
-                    params = Unit,
-                    componentFactory = appCurrencySelectorComponentFactory,
                 )
             }
             is AppRoute.AppSettings -> {
@@ -518,6 +510,7 @@ internal class ChildFactory @Inject constructor(
                         prefilledMessage = route.prefilledMessage,
                         clientEmail = route.clientEmail,
                         subject = route.subject,
+                        swap = route.swap,
                     ),
                     componentFactory = usedeskComponentFactory,
                 )
@@ -675,7 +668,7 @@ internal class ChildFactory @Inject constructor(
             is AppRoute.CryptoAccountIntro -> {
                 createComponentChild(
                     context = context,
-                    params = Unit,
+                    params = CryptoAccountIntroComponent.Params(source = route.source),
                     componentFactory = cryptoAccountIntroComponentFactory,
                 )
             }
@@ -758,6 +751,7 @@ internal class ChildFactory @Inject constructor(
                             deeplink = mode.deeplink,
                         )
                         is AppRoute.TangemPayOnboarding.Mode.FromBannerInSettings -> FromBannerInSettings
+                        is AppRoute.TangemPayOnboarding.Mode.FromAllServices -> FromAllServices
                         is AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain -> FromBannerOnMain
                         is AppRoute.TangemPayOnboarding.Mode.MobileOnboardingDeeplink -> MobileOnboardingDeeplink
                     },
@@ -854,6 +848,7 @@ internal class ChildFactory @Inject constructor(
                         cryptoCurrency = route.cryptoCurrency,
                         apy = route.apy,
                         account = route.account,
+                        source = route.source,
                     ),
                     componentFactory = yieldSupplyEntryComponentFactory,
                 )
@@ -901,7 +896,7 @@ internal class ChildFactory @Inject constructor(
                 if (lockedType != null) {
                     createComponentChild(
                         context = context,
-                        params = EarnTypeComponent.Params(type = lockedType),
+                        params = EarnTypeComponent.Params(type = lockedType, source = route.source),
                         componentFactory = earnTypeComponentFactory,
                     )
                 } else {

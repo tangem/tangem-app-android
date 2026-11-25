@@ -1,6 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -15,14 +16,20 @@ dependencies {
     implementation(projects.common.routing)
 
     /** Core */
+    implementation(projects.core.analytics)
+    implementation(projects.core.analytics.models)
     api(projects.core.decompose)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
     /** Domain */
+    implementation(projects.domain.account.status)
+    implementation(projects.domain.feedback)
+    implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
+    implementation(projects.domain.moneyAccount.models)
     implementation(projects.domain.wallets)
     implementation(projects.domain.wallets.models)
 
@@ -39,8 +46,10 @@ dependencies {
     /** Other */
     implementation(deps.androidx.appCompat)
     implementation(deps.decompose)
+    implementation(deps.decompose.ext.compose)
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.serialization.core)
     implementation(deps.lifecycle.compose)
 
     /** DI */
