@@ -4,7 +4,6 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.SlippagePickerUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -34,9 +33,7 @@ internal class PlacePredictionSlippageModel @Inject constructor(
     }
 
     override fun onSlippageConfirmClick() {
-        val state = uiState.value
-        if (!state.isConfirmEnabled) return
-        val percent = state.value.parseBigDecimalOrNull() ?: return
+        val percent = uiState.value.acceptedPercent() ?: return
 
         params.onConfirm(percent)
         router.pop()
