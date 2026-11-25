@@ -17,6 +17,7 @@ import com.tangem.lib.auth.session.WalletNonce
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.Stage
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.WalletType
@@ -47,20 +48,30 @@ class WalletRegistrationLauncher @Inject internal constructor(
      * Never throws (beyond cooperative cancellation) — any unexpected failure is caught and logged,
      * so callers relying on the fire-and-forget contract stay safe.
      */
-    suspend fun registerMobile(userWallet: UserWallet.Hot) {
+    internal suspend fun registerMobile(userWallet: UserWallet.Hot, source: Source) {
         runSuspendCatching {
             walletRegistrar.register(
                 walletId = userWallet.walletId.toBase64(),
                 signer = mobileSigner.signerFor(userWallet),
             ).onRight { result ->
-                if (result == WalletRegistrationResult.Registered) sendWalletLinked()
+                if (result == WalletRegistrationResult.Registered) sendWalletLinked(source)
             }.onLeft { error ->
                 TangemLogger.e("Mobile wallet registration deferred: $error")
-                sendRegistrationFailed(WalletType.Mobile, Stage.Register, error)
+                sendRegistrationFailed(
+                    walletType = WalletType.Mobile,
+                    stage = Stage.Register,
+                    error = error,
+                    source = source,
+                )
             }
         }.onFailure { error ->
             TangemLogger.e("Mobile wallet registration failed", error)
-            sendRegistrationFailed(WalletType.Mobile, Stage.Register, error.toString())
+            sendRegistrationFailed(
+                walletType = WalletType.Mobile,
+                stage = Stage.Register,
+                reason = error.toString(),
+                source = source,
+            )
         }
     }
 
@@ -85,7 +96,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
 
         if (hotWalletAccessor.getContextualUnlock(userWallet.hotWalletId) != null) {
             // Another flow already holds a context — reuse it (no prompt) and leave it for its owner.
-            registerMobile(userWallet)
+            registerMobile(userWallet, Source.Unlock)
             return
         }
 
@@ -107,7 +118,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
                     }
                     return
                 }
-            registerMobile(userWallet)
+            registerMobile(userWallet, Source.Unlock)
         } finally {
             hotWalletAccessor.clearContextualUnlock(userWallet.hotWalletId)
         }
@@ -127,16 +138,21 @@ class WalletRegistrationLauncher @Inject internal constructor(
      * is logged, reported to analytics and returns `null`; [WalletRegistrar.requestNonce] is total (routes
      * every failure to a `Left`), so this consumes the `Either` directly rather than wrapping it.
      */
-    suspend fun prefetchColdNonce(): WalletNonce? {
+    internal suspend fun prefetchColdNonce(source: Source): WalletNonce? {
         val result = withTimeoutOrNull(NONCE_PREFETCH_BUDGET_MS) { walletRegistrar.requestNonce() }
         if (result == null) {
             TangemLogger.e("Cold wallet nonce prefetch timed out after $NONCE_PREFETCH_BUDGET_MS ms")
-            sendRegistrationFailed(WalletType.Cold, Stage.Nonce, NONCE_TIMEOUT_REASON)
+            sendRegistrationFailed(
+                walletType = WalletType.Cold,
+                stage = Stage.Nonce,
+                reason = NONCE_TIMEOUT_REASON,
+                source = source,
+            )
             return null
         }
         return result.getOrElse { error ->
             TangemLogger.e("Cold wallet nonce prefetch deferred: $error")
-            sendRegistrationFailed(WalletType.Cold, Stage.Nonce, error)
+            sendRegistrationFailed(walletType = WalletType.Cold, stage = Stage.Nonce, error = error, source = source)
             null
         }
     }
@@ -154,10 +170,11 @@ class WalletRegistrationLauncher @Inject internal constructor(
      * local marker left by the mobile registration would skip it, so the marker is dropped first — even
      * without a [nonce], letting a later scan register the card — and this tap registers regardless of it.
      */
-    suspend fun registerColdInSession(
+    internal suspend fun registerColdInSession(
         session: CardSession,
         card: Card,
         nonce: WalletNonce?,
+        source: Source,
         shouldForce: Boolean = false,
     ) {
         val cardDto = CardDTO(card)
@@ -170,14 +187,23 @@ class WalletRegistrationLauncher @Inject internal constructor(
         }
         if (nonce == null) return
 
-        registerCold(session = session, card = cardDto, walletId = walletId, nonce = nonce, shouldForce = shouldForce)
+        registerCold(
+            session = session,
+            card = cardDto,
+            walletId = walletId,
+            nonce = nonce,
+            source = source,
+            shouldForce = shouldForce,
+        )
     }
 
+    @Suppress("LongParameterList")
     private suspend fun registerCold(
         session: CardSession,
         card: CardDTO,
         walletId: String,
         nonce: WalletNonce,
+        source: Source,
         shouldForce: Boolean,
     ) {
         val prepared = walletRegistrar.prepare(
@@ -187,7 +213,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
             shouldForce = shouldForce,
         ).getOrElse { error ->
             TangemLogger.e("Cold wallet registration prepare deferred: $error")
-            sendRegistrationFailed(WalletType.Cold, Stage.Prepare, error)
+            sendRegistrationFailed(walletType = WalletType.Cold, stage = Stage.Prepare, error = error, source = source)
             return
         }
         if (prepared == null) return // already registered
@@ -196,15 +222,25 @@ class WalletRegistrationLauncher @Inject internal constructor(
             runSuspendCatching {
                 walletRegistrar.submit(prepared)
                     .onRight { result ->
-                        if (result == WalletRegistrationResult.Registered) sendWalletLinked()
+                        if (result == WalletRegistrationResult.Registered) sendWalletLinked(source)
                     }
                     .onLeft { error ->
                         TangemLogger.e("Cold wallet registration submit deferred: $error")
-                        sendRegistrationFailed(WalletType.Cold, Stage.Submit, error)
+                        sendRegistrationFailed(
+                            walletType = WalletType.Cold,
+                            stage = Stage.Submit,
+                            error = error,
+                            source = source,
+                        )
                     }
             }.onFailure { error ->
                 TangemLogger.e("Cold wallet registration submit failed", error)
-                sendRegistrationFailed(WalletType.Cold, Stage.Submit, error.toString())
+                sendRegistrationFailed(
+                    walletType = WalletType.Cold,
+                    stage = Stage.Submit,
+                    reason = error.toString(),
+                    source = source,
+                )
             }
         }
     }
@@ -221,7 +257,7 @@ class WalletRegistrationLauncher @Inject internal constructor(
         userWallets.asSequence()
             .filterIsInstance<UserWallet.Hot>()
             .filter { it.hotWalletId.authType == HotWalletId.AuthType.NoPassword }
-            .forEach { registerMobile(it) }
+            .forEach { registerMobile(it, Source.AppLaunch) }
     }
 
     /**
@@ -234,16 +270,23 @@ class WalletRegistrationLauncher @Inject internal constructor(
             .onLeft { TangemLogger.e("Wallet unregister deferred: $it") }
     }
 
-    private fun sendWalletLinked() {
-        analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked())
+    private fun sendWalletLinked(source: Source) {
+        analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked(source))
     }
 
-    private fun sendRegistrationFailed(walletType: WalletType, stage: Stage, error: WalletRegistrationError) {
-        sendRegistrationFailed(walletType, stage, error.toString())
+    private fun sendRegistrationFailed(
+        walletType: WalletType,
+        stage: Stage,
+        error: WalletRegistrationError,
+        source: Source,
+    ) {
+        sendRegistrationFailed(walletType = walletType, stage = stage, reason = error.toString(), source = source)
     }
 
-    private fun sendRegistrationFailed(walletType: WalletType, stage: Stage, reason: String) {
-        analyticsEventHandler.send(WalletRegistrationFailed(walletType = walletType, stage = stage, reason = reason))
+    private fun sendRegistrationFailed(walletType: WalletType, stage: Stage, reason: String, source: Source) {
+        analyticsEventHandler.send(
+            WalletRegistrationFailed(walletType = walletType, stage = stage, reason = reason, source = source),
+        )
     }
 
     private fun UserWalletId.toBase64(): String = Base64.encodeToString(value, Base64.NO_WRAP)
