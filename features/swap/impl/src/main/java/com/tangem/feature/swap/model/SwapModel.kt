@@ -3952,11 +3952,7 @@ internal class SwapModel @Inject constructor(
         }
 
         override fun onResult(newState: FeeSelectorUM) {
-            if (newState is FeeSelectorUM.Error && newState.error is GetFeeError.EstimateOverrideError &&
-                dataState.lastLoadedSwapStates.isEmpty()
-            ) {
-                return
-            }
+            if (isObsoleteFeeResult(newState)) return
 
             feeQuoteUpdateJob.cancel()
             state.value = newState
@@ -3987,6 +3983,17 @@ internal class SwapModel @Inject constructor(
 
                 applyFeeToCurrentQuote(fromSwapCurrencyStatus, toSwapCurrencyStatus)
             }
+        }
+
+        /**
+         * A swap fee belongs to a loaded quote, so a result that arrives while the quote cache is empty is the old
+         * selector's. Transfer mode has no quotes and keeps its own fee pipeline.
+         */
+        private fun isObsoleteFeeResult(newState: FeeSelectorUM): Boolean {
+            if (dataState.lastLoadedSwapStates.isNotEmpty() || dataState.currentTransferState != null) return false
+            val isEstimateOverrideError = newState is FeeSelectorUM.Error &&
+                newState.error is GetFeeError.EstimateOverrideError
+            return isEstimateOverrideError || newState is FeeSelectorUM.Content
         }
 
         private fun rememberSponsoredFeePick(newState: FeeSelectorUM) {
