@@ -6,13 +6,10 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
@@ -65,7 +62,6 @@ internal class CollectiblesMachineDetailsModelTest {
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase = mockk()
     private val getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
-    private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
 
     private val batchListState = MutableStateFlow(
@@ -86,7 +82,7 @@ internal class CollectiblesMachineDetailsModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getMachineUseCase, getPrizePoolBatchFlowUseCase, router, messageSender, getRegionStatusUseCase)
+        clearMocks(getMachineUseCase, getPrizePoolBatchFlowUseCase, router, getRegionStatusUseCase)
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
         batchListState.value = createNftsBatchListState(batches = emptyList(), status = PaginationStatus.None)
         dispatchedActions.clear()
@@ -334,32 +330,19 @@ internal class CollectiblesMachineDetailsModelTest {
         }
 
     @Test
-    fun `GIVEN the region check fails WHEN buy tapped THEN a generic error is shown and the next tap asks again`() =
-        runModelTest {
-            // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
-            val model = startModel()
-            val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
+    fun `GIVEN the region check fails WHEN buy tapped THEN the order is opened`() = runModelTest {
+        // Arrange
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
+        val model = startModel()
+        val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
 
-            // Act
-            content.footer.onBuyClick()
-            runCurrent()
-            content.footer.onBuyClick()
-            runCurrent()
+        // Act
+        content.footer.onBuyClick()
+        runCurrent()
 
-            // Assert
-            verify(exactly = 2) {
-                messageSender.send(
-                    TangemToastMessage(
-                        label = resourceReference(R.string.common_something_went_wrong),
-                        appearance = TangemToast.Appearance.Error,
-                        isClosable = false,
-                    ),
-                )
-            }
-            coVerify(exactly = 2) { getRegionStatusUseCase(USER_WALLET_ID, any()) }
-            verify(inverse = true) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
-        }
+        // Assert
+        verify(exactly = 1) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
+    }
 
     @Test
     fun `GIVEN the machine is shown WHEN turbo info tapped THEN the turbo explainer opens`() = runModelTest {
@@ -587,7 +570,6 @@ internal class CollectiblesMachineDetailsModelTest {
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getMachineUseCase = getMachineUseCase,
             router = router,
-            messageSender = messageSender,
             getRegionStatusUseCase = getRegionStatusUseCase,
             paramsContainer = MutableParamsContainer(
                 CollectiblesMachineDetailsComponent.Params(userWalletId = USER_WALLET_ID, externalId = EXTERNAL_ID),

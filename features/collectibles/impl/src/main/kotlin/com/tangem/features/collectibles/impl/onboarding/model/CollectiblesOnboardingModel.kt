@@ -105,7 +105,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     private suspend fun isRegionAllowed(): Boolean {
         val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
 
-        return handleRegionStatus(status, messageSender) {
+        return handleRegionStatus(status) {
             bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.RegionRestricted)
             // Keeps the loader while the sheet rises, or the button's label flashes back first
             delay(300.milliseconds)
