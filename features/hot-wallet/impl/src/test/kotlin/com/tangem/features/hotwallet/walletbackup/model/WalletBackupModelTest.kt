@@ -391,7 +391,7 @@ internal class WalletBackupModelTest {
         coVerify(exactly = 0) { unlockHotWalletContextualUseCase.invoke(any()) }
         verify {
             router.push(
-                route = HotWalletInnerRoute.WalletActivation(userWalletId = walletId, isBackupExists = false),
+                route = HotWalletEntry.WalletActivation(userWalletId = walletId, isBackupExists = false),
                 onComplete = any(),
             )
         }

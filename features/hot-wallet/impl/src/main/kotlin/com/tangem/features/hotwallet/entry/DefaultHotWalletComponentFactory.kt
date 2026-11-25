@@ -10,6 +10,7 @@ import com.tangem.features.hotwallet.ForgetWalletComponent
 import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.UpdateAccessCodeComponent
 import com.tangem.features.hotwallet.ViewPhraseComponent
+import com.tangem.features.hotwallet.WalletActivationComponent
 import com.tangem.features.hotwallet.WalletBackupComponent
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import javax.inject.Inject
@@ -22,6 +23,7 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
     private val updateAccessCodeComponentFactory: UpdateAccessCodeComponent.Factory,
     private val viewPhraseComponentFactory: ViewPhraseComponent.Factory,
     private val walletBackupComponentFactory: WalletBackupComponent.Factory,
+    private val walletActivationComponentFactory: WalletActivationComponent.Factory,
     private val walletHardwareBackupComponentFactory: WalletHardwareBackupComponent.Factory,
 ) : FeatureComponentFactory<HotWalletEntry> {
 
@@ -81,6 +83,13 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
                     userWalletId = entry.userWalletId,
                     shouldDeleteCloudBackup = entry.shouldDeleteCloudBackup,
                     shouldDeleteSocialRecovery = entry.shouldDeleteSocialRecovery,
+                ),
+            )
+            is HotWalletEntry.WalletActivation -> walletActivationComponentFactory.create(
+                context = context,
+                params = WalletActivationComponent.Params(
+                    userWalletId = entry.userWalletId,
+                    isBackupExists = entry.isBackupExists,
                 ),
             )
         }
