@@ -153,6 +153,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
                     analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Swap,
                 ),
                 isTransferMode = config.isTransferMode,
+                isSmartGasInitiallyPicked = model.feeSelectorRepository.isSmartGasPicked,
             ),
         )
     }
