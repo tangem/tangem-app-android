@@ -2,7 +2,6 @@ package com.tangem.features.hotwallet.createhardwarewallet
 
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.utils.TrackingContextProxy
@@ -30,6 +29,7 @@ import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.hotwallet.CreateHardwareWalletComponent
 import com.tangem.features.hotwallet.createhardwarewallet.entity.CreateHardwareWalletUM
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
@@ -164,7 +164,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
             },
             ifRight = {
                 setLoading(false)
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletEntry)
             },
         )
     }
@@ -198,7 +198,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
                 source = params.source,
             ),
         ).onRight {
-            router.replaceAll(AppRoute.Wallet)
+            router.replaceAll(WalletEntry)
         }
     }
 }

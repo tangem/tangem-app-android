@@ -3,7 +3,9 @@ package com.tangem.features.yield.supply.impl.main.model
 import arrow.core.*
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.feature.stories.api.StoriesEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -682,7 +684,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.YieldSupplyEntry
+        val route = routeSlot.captured as YieldSupplyEntry
         assertThat(route.userWalletId).isEqualTo(userWalletId)
         assertThat(route.cryptoCurrency).isEqualTo(token)
         assertThat(route.apy).isEqualTo("5")
@@ -701,7 +703,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        assertThat((routeSlot.captured as AppRoute.YieldSupplyEntry).apy).isEmpty()
+        assertThat((routeSlot.captured as YieldSupplyEntry).apy).isEmpty()
     }
 
     @Test
@@ -730,10 +732,10 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.Stories
+        val route = routeSlot.captured as StoriesEntry
         assertThat(route.storyId).isEqualTo(StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id)
         assertThat(route.screenSource).isEqualTo("TokenDetails")
-        assertThat(route.nextScreen).isInstanceOf(AppRoute.YieldSupplyEntry::class.java)
+        assertThat(route.nextScreen).isInstanceOf(YieldSupplyEntry::class.java)
     }
 
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {

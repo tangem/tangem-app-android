@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -33,7 +32,10 @@ import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.collections.immutable.persistentListOf
@@ -149,7 +151,7 @@ internal class CreateWalletStartModelTest {
             }
             verify {
                 router.push(
-                    route = AppRoute.CreateMobileWallet(
+                    route = HotWalletEntry.CreateMobileWallet(
                         source = AnalyticsParam.ScreensSources.CreateWalletIntro,
                     ),
                     onComplete = any(),
@@ -309,7 +311,7 @@ internal class CreateWalletStartModelTest {
                     ),
                 )
             }
-            verify { router.replaceAll(routes = arrayOf(AppRoute.Wallet), onComplete = any()) }
+            verify { router.replaceAll(routes = arrayOf(WalletEntry), onComplete = any()) }
         }
 
     @Test
@@ -352,7 +354,7 @@ internal class CreateWalletStartModelTest {
             model.uiState.value.onScanClick.invoke()
             advanceUntilIdle()
 
-            verify { router.replaceAll(routes = arrayOf(AppRoute.Wallet), onComplete = any()) }
+            verify { router.replaceAll(routes = arrayOf(WalletEntry), onComplete = any()) }
         }
 
     @Test
@@ -377,9 +379,9 @@ internal class CreateWalletStartModelTest {
             verify {
                 router.replaceAll(
                     routes = arrayOf(
-                        AppRoute.Onboarding(
+                        OnboardingEntry(
                             scanResponse = testScanResponse,
-                            mode = AppRoute.Onboarding.Mode.AddressSync(
+                            mode = OnboardingEntry.Mode.AddressSync(
                                 userWalletId = testUserWalletId,
                                 isWalletStarted = false,
                             ),

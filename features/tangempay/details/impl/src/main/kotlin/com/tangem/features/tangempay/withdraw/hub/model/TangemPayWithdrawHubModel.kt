@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.withdraw.hub.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped

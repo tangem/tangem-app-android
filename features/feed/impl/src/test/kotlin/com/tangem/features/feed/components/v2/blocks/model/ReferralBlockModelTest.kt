@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.card.CardTypesResolver
 import com.tangem.domain.card.common.util.cardTypesResolver
@@ -13,6 +12,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.referral.ReferralRepository
 import com.tangem.domain.referral.ReferralStatus
+import com.tangem.feature.referral.api.ReferralEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.ReferralBlockComponent
@@ -222,7 +222,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.ReferralProgram(userWalletId = walletAId),
+                route = ReferralEntry(userWalletId = walletAId),
                 onComplete = any(),
             )
         }
@@ -291,7 +291,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.ReferralProgram(userWalletId = walletBId),
+                route = ReferralEntry(userWalletId = walletBId),
                 onComplete = any(),
             )
         }

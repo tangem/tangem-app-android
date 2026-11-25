@@ -14,6 +14,9 @@ import com.tangem.domain.walletconnect.model.WcBitcoinMethodName
 import com.tangem.domain.walletconnect.model.WcEthMethodName
 import com.tangem.domain.walletconnect.model.WcMethodName
 import com.tangem.domain.walletconnect.model.WcSolanaMethodName
+import com.tangem.feature.stories.api.StoriesEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerEntry
+import com.tangem.features.welcome.WelcomeEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.*
 import com.tangem.utils.logging.TangemLogger
@@ -118,9 +121,9 @@ internal class WcRoutingModel @Inject constructor(
     fun onAppRouteChange(appRoute: FeatureEntry) {
         permittedAppRoute.value = when (appRoute) {
             AppRoute.Initial,
-            is AppRoute.Welcome,
-            is AppRoute.Disclaimer,
-            is AppRoute.Stories,
+            is WelcomeEntry,
+            is DisclaimerEntry,
+            is StoriesEntry,
             -> {
                 innerRouter.pop()
                 false

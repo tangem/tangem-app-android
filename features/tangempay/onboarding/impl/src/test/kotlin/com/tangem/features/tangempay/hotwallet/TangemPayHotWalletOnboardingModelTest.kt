@@ -3,7 +3,6 @@ package com.tangem.features.tangempay.hotwallet
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -17,7 +16,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.introduction.IntroductionEntry
 import com.tangem.features.tangempay.TangemPayConstants
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter
 import com.tangem.features.tangempay.onboarding.impl.R
 import com.tangem.hot.sdk.model.HotAuth
@@ -94,7 +95,7 @@ internal class TangemPayHotWalletOnboardingModelTest {
 
                 // Assert
                 verify { uiMessageSender.send(any()) }
-                verify { router.replaceCurrent(AppRoute.Home()) }
+                verify { router.replaceCurrent(IntroductionEntry()) }
                 coVerify(exactly = 0) { createHotWalletUseCase(any(), any()) }
                 model.onDestroy()
             }
@@ -114,8 +115,8 @@ internal class TangemPayHotWalletOnboardingModelTest {
                 // Assert
                 verify {
                     router.replaceAll(
-                        AppRoute.TangemPayOnboarding(
-                            mode = AppRoute.TangemPayOnboarding.Mode.FirstSetup(testUserWalletId),
+                        TangemPayOnboardingEntry.TangemPayOnboarding(
+                            mode = TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FirstSetup(testUserWalletId),
                         ),
                     )
                 }

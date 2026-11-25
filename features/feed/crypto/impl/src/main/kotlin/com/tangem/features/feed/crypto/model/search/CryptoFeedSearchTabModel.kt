@@ -1,6 +1,5 @@
 package com.tangem.features.feed.crypto.model.search
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.markets.tokenselector.UserAssetEntrySectionsConverter
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -31,6 +30,7 @@ import com.tangem.features.feed.crypto.ui.state.CryptoSearchUM
 import com.tangem.features.feed.crypto.ui.state.MarketSearchUM
 import com.tangem.features.feed.crypto.ui.state.PortfolioSearchUM
 import com.tangem.features.feed.nav.FeedRoute
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -316,7 +316,7 @@ internal class CryptoFeedSearchTabModel @Inject constructor(
         )
         // not a FeedRoute: FeedRouter falls through to the app router for these
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

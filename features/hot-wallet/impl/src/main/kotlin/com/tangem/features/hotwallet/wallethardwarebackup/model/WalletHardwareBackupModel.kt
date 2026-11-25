@@ -1,7 +1,6 @@
 package com.tangem.features.hotwallet.wallethardwarebackup.model
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -33,8 +32,10 @@ import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.hotwallet.impl.R
 import com.tangem.features.hotwallet.wallethardwarebackup.entity.WalletHardwareBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
@@ -138,7 +139,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
                 text = resourceReference(R.string.hw_upgrade_save_seed_action)
                 onClick {
                     router.push(
-                        AppRoute.CreateWalletBackup(
+                        HotWalletInnerRoute.CreateWalletBackup(
                             userWalletId = params.userWalletId,
                             isUpgradeFlow = true,
                             analyticsSource = AnalyticsParam.ScreensSources.HardwareWallet.value,
@@ -153,7 +154,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
 
     private fun onCreateNewWalletClick() {
         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonCreateNewWallet())
-        router.push(AppRoute.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.CreateWallet))
+        router.push(HotWalletEntry.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.CreateWallet))
     }
 
     private fun onUpgradeCurrentWalletClick() {
@@ -176,7 +177,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
                     val hotWalletId = userWallet.hotWalletId
                     when (hotWalletId.authType) {
                         HotWalletId.AuthType.NoPassword -> {
-                            router.push(AppRoute.UpgradeWallet(userWalletId = params.userWalletId))
+                            router.push(HotWalletInnerRoute.UpgradeWallet(userWalletId = params.userWalletId))
                         }
                         HotWalletId.AuthType.Password,
                         HotWalletId.AuthType.Biometry,
@@ -186,7 +187,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
                                     TangemLogger.e("Unable to unlock wallet with id ${params.userWalletId}", it)
                                 }
                                 .onRight {
-                                    router.push(AppRoute.UpgradeWallet(userWalletId = params.userWalletId))
+                                    router.push(HotWalletInnerRoute.UpgradeWallet(userWalletId = params.userWalletId))
                                 }
                         }
                     }
@@ -210,9 +211,9 @@ internal class WalletHardwareBackupModel @Inject constructor(
     }
 }
 
-private fun AppRoute.WalletHardwareBackup.Source.toAnalyticsSource(): AnalyticsParam.ScreensSources = when (this) {
-    AppRoute.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
-    AppRoute.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
-    AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
-    AppRoute.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
+private fun HotWalletEntry.WalletHardwareBackup.Source.toAnalyticsSource(): AnalyticsParam.ScreensSources = when (this) {
+    HotWalletEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
+    HotWalletEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
+    HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
+    HotWalletEntry.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
 }

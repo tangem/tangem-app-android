@@ -13,6 +13,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.features.tangempay.components.TangemPayDetailsEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -32,23 +35,23 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
             val userWallet = userWalletsListRepository.selectedUserWalletSync()
             if (userWallet == null || userWallet.isLocked) {
                 TangemLogger.i("$TAG: no unlocked selected wallet")
-                router.popTo(AppRoute.Wallet)
+                router.popTo(WalletEntry)
                 return@launch
             }
 
             val status = loadPaymentAccountStatus(userWallet.walletId)
             when {
-                status == null -> router.popTo(AppRoute.Wallet)
+                status == null -> router.popTo(WalletEntry)
                 screen == SELECT_PLAN_SCREEN && status.value is PaymentAccountStatusValue.Verified -> {
-                    openOnTopOfWallet(router, AppRoute.TangemPayVerified(userWalletId = userWallet.walletId))
+                    openOnTopOfWallet(router, TangemPayOnboardingEntry.TangemPayVerified(userWalletId = userWallet.walletId))
                 }
                 status.value.canOpenPaymentAccount() -> {
                     val initialRoute = resolveInitialRoute(screen)
-                    openOnTopOfWallet(router, AppRoute.TangemPayDetails(status = status, initialRoute = initialRoute))
+                    openOnTopOfWallet(router, TangemPayDetailsEntry(status = status, initialRoute = initialRoute))
                 }
                 else -> {
                     TangemLogger.i("$TAG: selected wallet has no openable payment account")
-                    router.popTo(AppRoute.Wallet)
+                    router.popTo(WalletEntry)
                 }
             }
         }
@@ -56,7 +59,7 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
 
     private fun openOnTopOfWallet(router: Router, route: AppRoute) {
         router.popTo(
-            route = AppRoute.Wallet,
+            route = WalletEntry,
             onComplete = { router.push(route) },
         )
     }

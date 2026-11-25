@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.models.account.Account
@@ -10,6 +9,7 @@ import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -238,7 +238,7 @@ internal class TangemPayBlockModelTest {
 
             // Assert
             assertThat(model.onboardingMode.value)
-                .isEqualTo(AppRoute.TangemPayOnboarding.Mode.FromBannerOnMain)
+                .isEqualTo(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain)
             model.onDestroy()
         }
 
@@ -255,7 +255,7 @@ internal class TangemPayBlockModelTest {
 
         // Assert
         assertThat(model.onboardingMode.value)
-            .isEqualTo(AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletAId))
+            .isEqualTo(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletAId))
         model.onDestroy()
     }
 
@@ -277,7 +277,7 @@ internal class TangemPayBlockModelTest {
 
         // Assert
         assertThat(model.onboardingMode.value)
-            .isEqualTo(AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletBId))
+            .isEqualTo(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId = walletBId))
         model.onDestroy()
     }
 

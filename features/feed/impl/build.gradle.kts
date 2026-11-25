@@ -30,6 +30,12 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.walletSettings.api)
+    implementation(projects.features.account.api)
+    implementation(projects.features.referral.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
+    implementation(projects.features.yieldSupply.api)
 
     /* Data */
     implementation(projects.data.common)

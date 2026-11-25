@@ -12,8 +12,11 @@ import com.tangem.core.decompose.ui.stack.animation.plus
 import com.tangem.core.decompose.ui.stack.animation.scale
 import com.tangem.core.decompose.ui.stack.animation.slideAndFade
 import com.tangem.core.decompose.ui.stack.animation.stackAnimator
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.welcome.WelcomeEntry
 
 @OptIn(ExperimentalDecomposeApi::class)
 object RoutingTransitionAnimationFactory {
@@ -21,10 +24,10 @@ object RoutingTransitionAnimationFactory {
     @Suppress("MagicNumber")
     fun create(appRoute: FeatureEntry): StackAnimator {
         return when (appRoute) {
-            is AppRoute.Welcome,
-            is AppRoute.Home,
+            is WelcomeEntry,
+            is IntroductionEntry,
             -> fade(tween(400)).plus(scale(tween(400)))
-            is AppRoute.Wallet,
+            is WalletEntry,
             -> slideAndFade(
                 slideDirections = setOf(Direction.ENTER_BACK, Direction.EXIT_BACK),
                 fadeDirections = emptySet(),
@@ -34,7 +37,7 @@ object RoutingTransitionAnimationFactory {
                     animationSpec = tween(400),
                 ),
             )
-            is AppRoute.CurrencyDetails,
+            is TokenDetailsEntry,
             -> slideAndFade(
                 // Token details owns a hazeEffect top bar. Alpha-animating it while it is covered by
                 // or revealed from another screen blinks black over the blurred region — the same

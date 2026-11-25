@@ -3,7 +3,6 @@ package com.tangem.features.feed.deeplink
 import android.net.Uri
 import arrow.core.left
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -16,6 +15,7 @@ import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.markets.TokenQuotes
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.feed.entry.components.FeedEntry
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -105,7 +105,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         handle(queryParams = mapOf(TOKEN_ID_KEY to tokenId.value))
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.Markets(), any()) }
+        verify(exactly = 1) { router.push(FeedEntry.Markets(), any()) }
     }
 
     @Test
@@ -114,7 +114,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         handle(queryParams = emptyMap())
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.Markets(), any()) }
+        verify(exactly = 1) { router.push(FeedEntry.Markets(), any()) }
         coVerify(exactly = 0) { getTokenMarketInfoUseCase(any(), any(), any()) }
     }
 
@@ -124,7 +124,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         handle(queryParams = mapOf(TOKEN_ID_KEY to ""))
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.Markets(), any()) }
+        verify(exactly = 1) { router.push(FeedEntry.Markets(), any()) }
         coVerify(exactly = 0) { getTokenMarketInfoUseCase(any(), any(), any()) }
     }
 
@@ -141,7 +141,7 @@ internal class MarketsTokenExchangesDeepLinkHandlerTest {
         advanceUntilIdle()
     }
 
-    private fun createExpectedRoute(appCurrency: AppCurrency) = AppRoute.MarketsTokenDetails(
+    private fun createExpectedRoute(appCurrency: AppCurrency) = FeedEntry.MarketsTokenDetails(
         token = TokenMarketParams(
             id = tokenId,
             name = "Bitcoin",

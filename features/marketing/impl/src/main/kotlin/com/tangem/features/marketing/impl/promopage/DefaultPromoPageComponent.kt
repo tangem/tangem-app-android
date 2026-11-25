@@ -2,9 +2,9 @@ package com.tangem.features.marketing.impl.promopage
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.features.marketing.api.promopage.PromoPageComponent
+import com.tangem.features.marketing.api.promopage.PromoPageEntry
 import com.tangem.features.marketing.impl.promopage.ui.PromoPageScreen
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
@@ -29,7 +29,7 @@ internal class DefaultPromoPageComponent @AssistedInject constructor(
     private fun closeOnLoadError(reason: String) {
         TangemLogger.e("Promo page ${params.url} closed: $reason")
         // Not pop(): an error can come once the page is closing or covered, and pop() would close another screen
-        router.navigate(transformer = { stack -> stack - AppRoute.PromoPage(params.url) })
+        router.navigate(transformer = { stack -> stack - PromoPageEntry(params.url) })
     }
 
     @AssistedFactory

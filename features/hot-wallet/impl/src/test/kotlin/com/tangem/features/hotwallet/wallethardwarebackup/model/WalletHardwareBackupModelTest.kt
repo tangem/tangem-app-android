@@ -1,7 +1,6 @@
 package com.tangem.features.hotwallet.wallethardwarebackup.model
 
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
@@ -15,8 +14,10 @@ import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
+import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -47,7 +48,7 @@ internal class WalletHardwareBackupModelTest {
         every { require<WalletHardwareBackupComponent.Params>() } returns
             WalletHardwareBackupComponent.Params(
                 userWalletId = WALLET_ID,
-                source = AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS,
+                source = HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS,
             )
     }
     private val hotWalletId: HotWalletId = mockk {
@@ -69,18 +70,18 @@ internal class WalletHardwareBackupModelTest {
     }
 
     @ParameterizedTest
-    @EnumSource(AppRoute.WalletHardwareBackup.Source::class)
+    @EnumSource(HotWalletEntry.WalletHardwareBackup.Source::class)
     fun `GIVEN an entry point WHEN the screen opens THEN the opening is reported with its source`(
-        source: AppRoute.WalletHardwareBackup.Source,
+        source: HotWalletEntry.WalletHardwareBackup.Source,
     ) = runTest {
         // Arrange
         every { paramsContainer.require<WalletHardwareBackupComponent.Params>() } returns
             WalletHardwareBackupComponent.Params(userWalletId = WALLET_ID, source = source)
         val expectedSource = when (source) {
-            AppRoute.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
-            AppRoute.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
-            AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
-            AppRoute.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
+            HotWalletEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
+            HotWalletEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
+            HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
+            HotWalletEntry.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
         }
 
         // Act
@@ -116,7 +117,7 @@ internal class WalletHardwareBackupModelTest {
                 ),
             )
         }
-        verify(exactly = 0) { router.push(ofType<AppRoute.UpgradeWallet>(), any()) }
+        verify(exactly = 0) { router.push(ofType<HotWalletInnerRoute.UpgradeWallet>(), any()) }
     }
 
     @Test
@@ -130,7 +131,7 @@ internal class WalletHardwareBackupModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.UpgradeWallet(userWalletId = WALLET_ID), any()) }
+        verify(exactly = 1) { router.push(HotWalletInnerRoute.UpgradeWallet(userWalletId = WALLET_ID), any()) }
         verify(exactly = 0) { analyticsEventHandler.send(ofType<WalletSettingsAnalyticEvents.NoticeBackupFirst>()) }
     }
 
@@ -155,7 +156,7 @@ internal class WalletHardwareBackupModelTest {
                 ),
             )
         }
-        verify(exactly = 0) { router.push(ofType<AppRoute.UpgradeWallet>(), any()) }
+        verify(exactly = 0) { router.push(ofType<HotWalletInnerRoute.UpgradeWallet>(), any()) }
     }
 
     @Test
@@ -171,7 +172,7 @@ internal class WalletHardwareBackupModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.push(AppRoute.UpgradeWallet(userWalletId = WALLET_ID), any()) }
+            verify(exactly = 1) { router.push(HotWalletInnerRoute.UpgradeWallet(userWalletId = WALLET_ID), any()) }
             verify(exactly = 0) {
                 analyticsEventHandler.send(ofType<WalletSettingsAnalyticEvents.NoticeBackupFirst>())
             }

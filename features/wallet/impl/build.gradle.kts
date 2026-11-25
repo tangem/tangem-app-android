@@ -156,6 +156,16 @@ dependencies {
     implementation(projects.features.staking.api)
     implementation(projects.features.details.api)
     implementation(projects.features.onramp.api)
+    implementation(projects.features.manageTokens.api)
+    implementation(projects.features.moneyAccount.details.api)
+    implementation(projects.features.onboardingV2.api)
+    implementation(projects.features.qrScanning.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tangempay.eligibility.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.nft.api)
 
     /** Common modules */
     api(projects.common.routing)

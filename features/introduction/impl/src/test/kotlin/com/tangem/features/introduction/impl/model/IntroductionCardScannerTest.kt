@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -24,6 +23,8 @@ import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
+import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.wallet.WalletEntry
 import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -114,7 +115,7 @@ internal class IntroductionCardScannerTest {
         // Assert
         assertThat(sentEvents.filterIsInstance<Basic.SignedIn>()).hasSize(1)
         assertThat(isLeavingReported).isTrue()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletEntry) }
     }
 
     @Test
@@ -134,9 +135,9 @@ internal class IntroductionCardScannerTest {
             // Assert
             verify(exactly = 1) {
                 router.replaceAll(
-                    AppRoute.PushNotification(
-                        source = AppRoute.PushNotification.Source.FirstSignIn,
-                        nextRoute = AppRoute.Wallet,
+                    PushNotificationsEntry(
+                        source = PushNotificationsEntry.Source.FirstSignIn,
+                        nextRoute = WalletEntry,
                     ),
                 )
             }
@@ -159,7 +160,7 @@ internal class IntroductionCardScannerTest {
             )
 
             // Assert
-            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+            verify(exactly = 1) { router.replaceAll(WalletEntry) }
         }
 
     @Test
@@ -186,7 +187,7 @@ internal class IntroductionCardScannerTest {
         }
         assertThat(sentEvents).isEmpty()
         assertThat(isLeavingReported).isTrue()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletEntry) }
     }
 
     @Test

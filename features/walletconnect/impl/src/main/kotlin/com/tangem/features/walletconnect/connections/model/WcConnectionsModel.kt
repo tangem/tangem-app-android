@@ -4,7 +4,6 @@ import android.net.Uri
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -37,6 +36,7 @@ import com.tangem.domain.walletconnect.model.WcSession
 import com.tangem.domain.walletconnect.usecase.WcSessionsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
+import com.tangem.feature.qrscanning.QrScanningEntry
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
 import com.tangem.features.walletconnect.connections.entity.WcConnections
@@ -181,7 +181,7 @@ internal class WcConnectionsModel @Inject constructor(
     }
 
     private fun openQrScanScreen() {
-        router.push(AppRoute.QrScanning(source = AppRoute.QrScanning.Source.WalletConnect))
+        router.push(QrScanningEntry(source = QrScanningEntry.Source.WalletConnect))
     }
 
     private fun showDisconnectAllDialog() {

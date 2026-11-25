@@ -16,6 +16,8 @@ import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.pushnotificationpreferences.MarkPushNotificationFirstActivationDoneUseCase
 import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
+import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
@@ -100,7 +102,7 @@ internal class PushNotificationsModelTest {
         val model = createModel(
             testScope = this,
             isBottomSheet = true,
-            source = AppRoute.PushNotification.Source.Main,
+            source = PushNotificationsEntry.Source.Main,
         )
         advanceUntilIdle()
 
@@ -377,7 +379,7 @@ internal class PushNotificationsModelTest {
     @ParameterizedTest
     @MethodSource("providePermissionStatusSources")
     fun `GIVEN a source WHEN permission is answered THEN Permission Status carries the point it came from`(
-        source: AppRoute.PushNotification.Source,
+        source: PushNotificationsEntry.Source,
         expected: AnalyticsParam.ScreensSources,
         isAllowed: Boolean,
     ) = runTest {
@@ -404,13 +406,13 @@ internal class PushNotificationsModelTest {
     private fun createMainSheetModel(testScope: TestScope): PushNotificationsModel = createModel(
         testScope = testScope,
         isBottomSheet = true,
-        source = AppRoute.PushNotification.Source.Main,
+        source = PushNotificationsEntry.Source.Main,
     )
 
     private fun createModel(
         testScope: TestScope,
         isBottomSheet: Boolean = false,
-        source: AppRoute.PushNotification.Source = AppRoute.PushNotification.Source.Onboarding,
+        source: PushNotificationsEntry.Source = PushNotificationsEntry.Source.Onboarding,
         nextRoute: AppRoute? = null,
         paramsContainer: ParamsContainer = MutableParamsContainer(
             value = PushNotificationsParams(
@@ -436,16 +438,16 @@ internal class PushNotificationsModelTest {
     }
 
     companion object {
-        val NEXT_ROUTE: AppRoute = AppRoute.Home()
+        val NEXT_ROUTE: AppRoute = IntroductionEntry()
 
         @JvmStatic
         fun providePermissionStatusSources(): List<Arguments> = listOf(
-            AppRoute.PushNotification.Source.Stories to AnalyticsParam.ScreensSources.Stories,
-            AppRoute.PushNotification.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
-            AppRoute.PushNotification.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
-            AppRoute.PushNotification.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
-            AppRoute.PushNotification.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
-            AppRoute.PushNotification.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
+            PushNotificationsEntry.Source.Stories to AnalyticsParam.ScreensSources.Stories,
+            PushNotificationsEntry.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
+            PushNotificationsEntry.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
+            PushNotificationsEntry.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
+            PushNotificationsEntry.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
+            PushNotificationsEntry.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
         ).flatMap { (source, expected) ->
             listOf(Arguments.of(source, expected, true), Arguments.of(source, expected, false))
         }

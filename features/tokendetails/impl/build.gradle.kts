@@ -97,6 +97,8 @@ dependencies {
     implementation(projects.features.yieldSupply.api)
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.staking.api)
+    implementation(projects.features.send.api)
+    implementation(projects.features.swap.api)
     implementation(projects.common)
     implementation(projects.domain.core)
     implementation(projects.domain.staking.models)
