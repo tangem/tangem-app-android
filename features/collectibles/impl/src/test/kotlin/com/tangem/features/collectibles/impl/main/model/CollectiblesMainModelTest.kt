@@ -28,6 +28,7 @@ import com.tangem.test.mock.collectibles.MockCollectibles
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
@@ -86,6 +87,7 @@ internal class CollectiblesMainModelTest {
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
     private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
+    private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase = mockk()
     private val supportChatRoute: AppRoute.Usedesk = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
@@ -115,7 +117,9 @@ internal class CollectiblesMainModelTest {
             getRegionStatusUseCase,
             supportChatRouteFactory,
             storiesPreloader,
+            getViewedTokenReceiveWarningUseCase,
         )
+        coEvery { getViewedTokenReceiveWarningUseCase() } returns emptySet()
         coEvery { supportChatRouteFactory.create(any(), any()) } returns supportChatRoute
         coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         pendingPacksFlow = MutableSharedFlow(replay = 1)
@@ -334,7 +338,35 @@ internal class CollectiblesMainModelTest {
                     config = CollectiblesReceiveConfigFactory.create(
                         vault = requireNotNull(PRICED_VAULT.balance),
                         userWalletId = coldWallet.walletId,
+                        viewedWarnings = emptySet(),
                     ),
+                )
+                assertThat(slot.configuration).isEqualTo(expected)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the receive warning was acknowledged WHEN from another wallet clicked THEN the warning is skipped`() =
+            runTest {
+                // Arrange
+                val vault = requireNotNull(PRICED_VAULT.balance)
+                coEvery { getViewedTokenReceiveWarningUseCase() } returns setOf(vault.usdcToken.name)
+                val model = createModel(testScope = this)
+                val slot = FakeSlotHost(model.bottomSheetNavigation)
+                statusFlow.value = PRICED_VAULT
+                advanceUntilIdle()
+
+                // Act
+                model.onFromAnotherWalletClick()
+                advanceUntilIdle()
+
+                // Assert
+                val expected = CollectiblesMainBottomSheetConfig.Receive(
+                    config = CollectiblesReceiveConfigFactory.create(
+                        vault = vault,
+                        userWalletId = coldWallet.walletId,
+                        viewedWarnings = emptySet(),
+                    ).copy(shouldShowWarning = false),
                 )
                 assertThat(slot.configuration).isEqualTo(expected)
                 model.onDestroy()
@@ -927,6 +959,7 @@ internal class CollectiblesMainModelTest {
             getRegionStatusUseCase = getRegionStatusUseCase,
             supportChatRouteFactory = supportChatRouteFactory,
             storiesPreloader = storiesPreloader,
+            getViewedTokenReceiveWarningUseCase = getViewedTokenReceiveWarningUseCase,
             dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         )
     }
