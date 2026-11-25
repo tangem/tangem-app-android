@@ -52,11 +52,19 @@ internal class PolymarketRedeemErrorResolverTest {
         ),
         TestModel(http(code = Code.UNAUTHORIZED), PolymarketRedeemError.Unauthorized),
         TestModel(
-            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = "", errorBody = WALLET_NOT_AUTHORIZED),
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
             expected = PolymarketRedeemError.WalletNotAuthorized,
         ),
         TestModel(
-            error = ApiResponseError.HttpException(code = Code.UNAUTHORIZED, message = "", errorBody = WALLET_NOT_AUTHORIZED),
+            error = ApiResponseError.HttpException(
+                code = Code.UNAUTHORIZED,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
             expected = PolymarketRedeemError.Unauthorized,
         ),
         TestModel(
@@ -93,6 +101,6 @@ internal class PolymarketRedeemErrorResolverTest {
         )
 
     private companion object {
-        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED","detail":"wallet is not registered"}"""
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
     }
 }
