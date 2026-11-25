@@ -105,7 +105,7 @@ Everything else, one line each, for example:
 Make the edits with the Edit tool. Then:
 
 ```bash
-PYTHONPATH=.github/scripts python3 .github/scripts/review_tier_audit.py --since-days <n> --json <W>/after.json --update-header > <W>/after.md
+PYTHONPATH=.github/scripts python3 .github/scripts/review_tier_audit.py --since-days <n> --json <W>/after.json --update-header --compare <W>/before.json > <W>/after.md
 cd .github/scripts && python3 -m unittest test_review_tier_content && cd ../..
 git diff --name-only
 ```
@@ -113,8 +113,11 @@ git diff --name-only
 Check, else revert the edits and end `failed`:
 - only `.github/review-tiers.yml` changed;
 - tests pass (the repo map's `content_rules` load);
-- in `after.json`, `split.content.T0[0]` ≥ the same number in `before.json`, and the critical files outside
-  T0 paths are a subset of the ones before (edits only raise).
+- the audit did not exit with 3: no file that was T0 before (by path or by content) has lost it. Totals are
+  not compared: a new T0 path turns the wrappers in it into gateways, so their callers leave the critical
+  list and `critical_total` drops although nothing was lowered. Those callers are listed under "Now behind a
+  T0 gateway" at the end of `after.md`: put them on the human list. New files in `critical_outside_t0` are
+  expected after adding an API: they go to the human list too.
 
 No edit from Phase 2 → `git checkout -- .github/review-tiers.yml`, outcome `nothing-to-change`, skip Phase 4.
 
