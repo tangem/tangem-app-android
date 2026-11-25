@@ -9,6 +9,7 @@ import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -42,12 +43,16 @@ internal class PolymarketSessionKeyErrorResolverTest {
     private fun provideRetryAfterModels() = listOf(
         RetryAfterModel(header = "5", expected = 5.seconds),
         RetryAfterModel(header = " 7 ", expected = 7.seconds),
-        RetryAfterModel(header = "120", expected = 60.seconds),
+        RetryAfterModel(header = "120", expected = 120.seconds),
+        RetryAfterModel(header = "3600", expected = 3600.seconds),
+        RetryAfterModel(header = "1.5", expected = 1.5.seconds),
         RetryAfterModel(header = null, expected = null),
         RetryAfterModel(header = "", expected = null),
         RetryAfterModel(header = "0", expected = null),
         RetryAfterModel(header = "-3", expected = null),
         RetryAfterModel(header = "abc", expected = null),
+        RetryAfterModel(header = "NaN", expected = null),
+        RetryAfterModel(header = "Infinity", expected = null),
         RetryAfterModel(header = "Wed, 21 Oct 2015 07:28:00 GMT", expected = null),
     )
 
@@ -117,7 +122,7 @@ internal class PolymarketSessionKeyErrorResolverTest {
     private fun problem(reason: String) =
         """{"type":"about:blank","title":"t","status":0,"detail":"$DETAIL","reason":"$reason","instance":"/x"}"""
 
-    data class RetryAfterModel(val header: String?, val expected: kotlin.time.Duration?)
+    data class RetryAfterModel(val header: String?, val expected: Duration?)
 
     data class ResolveModel(val error: ApiResponseError, val expected: PolymarketSessionKeyError)
 
