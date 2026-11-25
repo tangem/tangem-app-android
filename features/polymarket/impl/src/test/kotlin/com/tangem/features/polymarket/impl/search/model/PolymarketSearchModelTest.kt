@@ -46,6 +46,15 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketSearchModelTest {
@@ -346,9 +355,158 @@ internal class PolymarketSearchModelTest {
 
     private val userWalletId = UserWalletId("011")
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a crypto window among the results WHEN shown THEN it is a window card only with the crypto toggle on`(
+        isCryptoUpDownEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isCryptoUpDownEnabled = isCryptoUpDownEnabled)
+        model.uiState.value.onQueryChange("bitcoin")
+        advanceUntilIdle()
+
+        // Act
+        batchState.value = resultsOf(createCryptoEvent(index = 1))
+        advanceUntilIdle()
+
+        // Assert
+        val card = (model.uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single()
+        assertThat(card.cryptoWindow != null).isEqualTo(isCryptoUpDownEnabled)
+        assertThat(card.rows.isEmpty()).isEqualTo(isCryptoUpDownEnabled)
+    }
+
+    @Test
+    fun `GIVEN a live window on the search screen WHEN seconds pass THEN it counts down until the screen is left`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = resultsOf(createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+            val shown = model.countdown()
+
+            // Act
+            advanceTimeBy(1_000)
+            runCurrent()
+            val afterSecond = model.countdown()
+            model.onPause()
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            // Assert
+            assertThat(shown).isEqualTo(timeLeft("4:00"))
+            assertThat(afterSecond).isEqualTo(timeLeft("3:59"))
+            assertThat(model.countdown()).isEqualTo(timeLeft("3:59"))
+        }
+
+    @Test
+    fun `GIVEN a live window far below the shown results WHEN seconds pass THEN the results are not redrawn`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            val plain = (0..6).map { createPolymarketEvent(id = "plain-$it") }
+            batchState.value = resultsOf(*plain.toTypedArray(), createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("plain-0", "plain-1"))
+            model.onResume()
+            runCurrent()
+            val shown = model.uiState.value.content
+
+            // Act
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.content).isSameInstanceAs(shown)
+        }
+
+    @Test
+    fun `GIVEN a window counting down WHEN the query is cut below the minimum THEN the prompt stays over the ticks`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = resultsOf(createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.onQueryChange("bi")
+            advanceTimeBy(3_000)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.content).isEqualTo(PolymarketSearchUM.ContentUM.Initial)
+            model.onPause()
+        }
+
+    @Test
+    fun `GIVEN the crypto toggle off WHEN a live window is among the shown results THEN they are not redrawn`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = false)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = resultsOf(createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+            val shown = model.uiState.value.content
+
+            // Act
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.content).isSameInstanceAs(shown)
+        }
+
+    @Test
+    fun `GIVEN results on screen WHEN another query is searched THEN the ids of the old results stop counting`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            val plain = (0..6).map { createPolymarketEvent(id = "plain-$it") }
+            batchState.value = resultsOf(createCryptoEvent(index = 1), *plain.toTypedArray())
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.onQueryChange("bitcoin up")
+            advanceTimeBy(600)
+            runCurrent()
+            val shown = model.uiState.value.content
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.content).isSameInstanceAs(shown)
+            model.onPause()
+        }
+
+    private fun resultsOf(vararg events: PolymarketEvent) = BatchListState(
+        data = listOf(Batch(key = 0, data = events.toList())),
+        status = PaginationStatus.EndOfPagination,
+    )
+
+    private fun timeLeft(time: String) = resourceReference(R.string.prediction_crypto_time_left, wrappedList(time))
+
+    private fun PolymarketSearchModel.countdown() =
+        (uiState.value.content as PolymarketSearchUM.ContentUM.Results).events.single().cryptoWindow?.countdown
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
+        isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketSearchModel {
         every { searchEventsUseCase(any(), capture(contextSlot), any()) } answers {
             // The model owns the actions flow; collecting it here is what makes the dispatched actions assertable.
@@ -379,7 +537,11 @@ internal class PolymarketSearchModelTest {
             messageSender = messageSender,
             regionAccess = regionAccess,
             searchPolymarketEventsUseCase = searchEventsUseCase,
-            polymarketFeatureToggles = mockk { every { isPolymarketPhaseTwoEnabled } returns false },
+            polymarketFeatureToggles = mockk {
+                every { this@mockk.isPolymarketPhaseTwoEnabled } returns false
+                every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
+            },
+            serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
         ).also { model = it }
     }
 
