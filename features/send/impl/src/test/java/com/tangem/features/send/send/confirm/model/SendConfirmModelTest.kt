@@ -1331,6 +1331,35 @@ internal class SendConfirmModelTest : SendModelTestBase() {
             }
 
         @Test
+        fun `GIVEN the operation already exists WHEN onSendClick THEN success analytics are sent without an error`() =
+            runTest {
+                // Arrange
+                coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
+                coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
+                coEvery {
+                    jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), any())
+                } returns JointOperationCreateError.AlreadyCreated.left()
+                val sut = createSendConfirmModel(this, jointConfirmParams(onSendTransaction = mockk(relaxed = true)))
+                advanceUntilIdle()
+
+                // Act
+                sut.onSendClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    sendAnalyticHelper.sendSuccessAnalytics(
+                        cryptoCurrency = any(),
+                        sendUM = any(),
+                        feeToken = any(),
+                        account = jointAccount,
+                        jointComposition = AnalyticsParam.JointComposition(membersCount = 3, threshold = 2),
+                    )
+                }
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<JointAccountError>()) }
+            }
+
+        @Test
         fun `GIVEN the request fails WHEN onSendClick THEN Joint Account Error carries the cause`() = runTest {
             // Arrange
             val cause = IllegalStateException("Request failed")
