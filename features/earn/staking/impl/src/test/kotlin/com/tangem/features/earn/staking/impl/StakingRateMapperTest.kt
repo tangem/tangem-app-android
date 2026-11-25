@@ -2,7 +2,6 @@ package com.tangem.features.earn.staking.impl
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -21,6 +20,7 @@ import com.tangem.features.earn.product.api.product.EarnRateEntry
 import com.tangem.features.earn.staking.impl.fixtures.coin
 import com.tangem.features.earn.staking.impl.fixtures.currencyStatus
 import com.tangem.features.earn.staking.impl.fixtures.polygonToken
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.staking.MockStaking
 import org.junit.jupiter.api.Nested
@@ -35,7 +35,7 @@ internal class StakingRateMapperTest {
     private val mapper = StakingRateMapper()
     private val userWalletId = UserWalletId("1234567890ABCDEF")
     private val solana = coin(Blockchain.Solana)
-    private val solanaRoute = AppRoute.Staking(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana)
+    private val solanaRoute = StakingEntry(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana)
 
     @Test
     fun `GIVEN SOL with the preferred validator and no position WHEN entry THEN rate of the best preferred validator, inactive`() {
@@ -231,7 +231,7 @@ internal class StakingRateMapperTest {
         val actual = mapper.entry(userWalletId, currencyStatus(token), availability)
 
         // Assert
-        assertThat(actual?.route).isEqualTo(AppRoute.Staking(userWalletId, token, integration))
+        assertThat(actual?.route).isEqualTo(StakingEntry(userWalletId, token, integration))
     }
 
     @Nested

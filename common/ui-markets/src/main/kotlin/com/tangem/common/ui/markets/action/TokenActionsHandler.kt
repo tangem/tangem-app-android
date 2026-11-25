@@ -25,6 +25,7 @@ import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.utils.Provider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -264,7 +265,7 @@ class TokenActionsHandler @AssistedInject constructor(
             ?.option ?: return
 
         router.push(
-            AppRoute.Staking(
+            StakingEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 integrationId = option.integrationId,
