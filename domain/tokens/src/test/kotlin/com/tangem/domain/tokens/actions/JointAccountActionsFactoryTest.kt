@@ -167,7 +167,7 @@ internal class JointAccountActionsFactoryTest {
     }
 
     @Test
-    fun `GIVEN a network outside the supported list WHEN create THEN neither receive nor buy is offered`() = runTest {
+    fun `GIVEN a network outside the supported list WHEN create THEN no way to deposit is offered`() = runTest {
         // Arrange
         every { supportedNetworksRepository.getSupportedNetworks() } returns listOf(Network.RawID(value = "other"))
         val status = statusWithAddress(SAFE)
@@ -184,7 +184,6 @@ internal class JointAccountActionsFactoryTest {
             ActionState.Analytics(ScenarioUnavailabilityReason.None),
             ActionState.CopyAddress(ScenarioUnavailabilityReason.None),
             ActionState.Send(ScenarioUnavailabilityReason.None),
-            ActionState.Swap(ScenarioUnavailabilityReason.JointAccount, shouldShowBadge = false),
             ActionState.Sell(ScenarioUnavailabilityReason.JointAccount),
             ActionState.HideToken(ScenarioUnavailabilityReason.None),
         ).inOrder()
