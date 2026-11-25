@@ -441,6 +441,33 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
     }
 
     @Test
+    fun `GIVEN all providers hidden and a loaded quote WHEN amount edited THEN the old quote is discarded`() =
+        runTest {
+            // Arrange
+            val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
+            runCurrent()
+            model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
+            runCurrent()
+            model.dataState = model.dataState.copy(
+                amount = "5",
+                selectedProvider = provider,
+                selectedPairProviders = emptyList(),
+                lastLoadedSwapStates = mapOf(provider to quotesLoadedState(provider)),
+            )
+            val card = model.sendCard()
+
+            // Act
+            card.amountField!!.onValueChange("10")
+            runCurrent()
+
+            // Assert
+            assertThat(model.dataState.amount).isNull()
+            assertThat(model.dataState.lastLoadedSwapStates).isEmpty()
+            assertThat(model.uiState.swapButton.isEnabled).isFalse()
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN toggle off and a loaded quote WHEN amount edited THEN the old quote stays until the new one arrives`() =
         runTest {
             // Arrange

@@ -2689,7 +2689,7 @@ internal class SwapModel @Inject constructor(
         }.saveIn(amountValidationJob)
     }
 
-    private fun discardQuoteForEditedAmount() {
+    private fun discardQuoteForEditedAmount(showLoading: Boolean = true) {
         feeSelectorGeneration++
         quoteResultJob.cancel()
         feeQuoteUpdateJob.cancel()
@@ -2697,7 +2697,7 @@ internal class SwapModel @Inject constructor(
         dataState = dataState.copy(amount = null, lastLoadedSwapStates = emptyMap())
         uiState = uiState.copy(
             swapButton = uiState.swapButton.copy(isEnabled = false),
-            providerState = ProviderState.Loading(),
+            providerState = if (showLoading) ProviderState.Loading() else uiState.providerState,
             notifications = persistentListOf(),
             permissionUM = SwapPermissionUM.Empty,
         )
@@ -2713,8 +2713,9 @@ internal class SwapModel @Inject constructor(
         if (isTransfer) return
         if (to.status.value.amount != null) isAmountChangedByUser = true
         if (isSourceAmountBeforeReceiveTokenEnabled) {
-            if (dataState.selectedPairProviders.isEmpty()) return
-            discardQuoteForEditedAmount()
+            val hasProviders = dataState.selectedPairProviders.isNotEmpty()
+            discardQuoteForEditedAmount(showLoading = hasProviders)
+            if (!hasProviders) return
         }
 
         amountDebouncer.debounce(modelScope, DEBOUNCE_AMOUNT_DELAY, forceUpdate = forceUpdate) {
