@@ -1,32 +1,44 @@
 package com.tangem.core.analytics.models
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Test
+import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BasicAnalyticsEventTest {
 
-    @Nested
-    inner class ButtonSupport {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN a support source WHEN Request Support built THEN id and params match the spec`(
+        model: RequestSupportModel,
+    ) {
+        // Act
+        val event = model.create()
 
-        @Test
-        fun `GIVEN a screen source WHEN Request Support built THEN only Source is sent`() {
-            // Act
-            val event = Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay)
+        // Assert
+        assertThat(event.id).isEqualTo("[Basic] Request Support")
+        assertThat(event.params).isEqualTo(model.expectedParams)
+    }
 
-            // Assert
-            assertThat(event.id).isEqualTo("[Basic] Request Support")
-            assertThat(event.params).isEqualTo(mapOf("Source" to "Tangem Pay"))
-        }
+    private fun provideTestModels() = listOf(
+        RequestSupportModel(
+            name = "screen source",
+            create = { Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay) },
+            expectedParams = mapOf("Source" to "Tangem Pay"),
+        ),
+        RequestSupportModel(
+            name = "Pay Source ID with destination",
+            create = { Basic.ButtonSupport(sourceId = "card_screen_menu", destination = "desk") },
+            expectedParams = mapOf("Source" to "card_screen_menu", "Destination" to "desk"),
+        ),
+    )
 
-        @Test
-        fun `GIVEN a Pay Source ID and destination WHEN Request Support built THEN Source and Destination are sent`() {
-            // Act
-            val event = Basic.ButtonSupport(sourceId = "card_screen_menu", destination = "desk")
-
-            // Assert
-            assertThat(event.id).isEqualTo("[Basic] Request Support")
-            assertThat(event.params).isEqualTo(mapOf("Source" to "card_screen_menu", "Destination" to "desk"))
-        }
+    internal data class RequestSupportModel(
+        val name: String,
+        val create: () -> AnalyticsEvent,
+        val expectedParams: Map<String, String>,
+    ) {
+        override fun toString(): String = name
     }
 }
