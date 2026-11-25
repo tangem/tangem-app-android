@@ -67,10 +67,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         onEditClick = { edited += it },
         onRailClick = { railClicks++ },
     )
-    private val factory = TangemPayBankWithdrawPreviewUMFactory(
-        sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
-        callbacks = callbacks,
-    )
+    private val factory = factoryFor(account = BankWithdrawSourceAccount.Payment(userWalletId))
 
     @BeforeEach
     fun resetState() {
@@ -362,7 +359,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     @MethodSource("provideFromModels")
     fun `GIVEN source account WHEN create THEN amount card is from that account`(model: FromModel) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(draft = savedDraft(), state = PreviewState()) as Summary
@@ -392,11 +389,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideFooterModels")
-    fun `GIVEN source account and network fee WHEN create THEN rail fee footer and button follow the account`(
+    fun `GIVEN source account, network fee and MXN toggle WHEN create THEN rail fee footer and button follow them`(
         model: FooterModel,
     ) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account, isMxnEnabled = model.isMxnEnabled)
 
         // Act
         val actual = accountFactory.create(
@@ -414,6 +411,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideFooterModels() = listOf(
         FooterModel(
             account = BankWithdrawSourceAccount.Payment(userWalletId),
+            isMxnEnabled = true,
             networkFee = BigDecimal.ZERO,
             expectedRailFee = "$1",
             expectedSummary = resourceReference(
@@ -423,7 +421,19 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             expectedSendText = resourceReference(R.string.common_send),
         ),
         FooterModel(
-            account = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            account = MONEY_ACCOUNT,
+            isMxnEnabled = false,
+            networkFee = BigDecimal("0.03"),
+            expectedRailFee = "$1.03",
+            expectedSummary = resourceReference(
+                R.string.money_account_send_fees_footer,
+                wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
+            ),
+            expectedSendText = resourceReference(R.string.money_account_send_pay_button, wrappedList("$501.03")),
+        ),
+        FooterModel(
+            account = MONEY_ACCOUNT,
+            isMxnEnabled = true,
             networkFee = BigDecimal("0.03"),
             expectedRailFee = "$1.03",
             expectedSummary = resourceReference(
@@ -436,6 +446,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     internal data class FooterModel(
         val account: BankWithdrawSourceAccount,
+        val isMxnEnabled: Boolean,
         val networkFee: BigDecimal,
         val expectedRailFee: String,
         val expectedSummary: TextReference,
@@ -728,7 +739,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         model: NoConversionModel,
     ) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
@@ -745,10 +756,14 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     internal data class NoConversionModel(val account: BankWithdrawSourceAccount, val draft: BankWithdrawDraft)
 
-    private fun moneyAccountFactory() = TangemPayBankWithdrawPreviewUMFactory(
-        sourceAccount = MONEY_ACCOUNT,
-        callbacks = callbacks,
-    )
+    private fun moneyAccountFactory() = factoryFor(account = MONEY_ACCOUNT)
+
+    private fun factoryFor(account: BankWithdrawSourceAccount, isMxnEnabled: Boolean = true) =
+        TangemPayBankWithdrawPreviewUMFactory(
+            sourceAccount = account,
+            isMxnEnabled = isMxnEnabled,
+            callbacks = callbacks,
+        )
 
     private fun speiFees(railFee: String?) = persistentListOf(
         FeeRowUM(
