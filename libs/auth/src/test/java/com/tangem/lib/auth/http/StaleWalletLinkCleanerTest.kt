@@ -2,6 +2,8 @@ package com.tangem.lib.auth.http
 
 import arrow.core.right
 import com.tangem.lib.auth.api.RequiresSessionAuth
+import com.tangem.core.remote.json.NetworkJsonFactory
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -28,7 +30,7 @@ import retrofit2.Invocation
 import java.lang.reflect.Method
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class WalletNotAuthorizedHandlerTest {
+internal class StaleWalletLinkCleanerTest {
 
     private val walletRegistrar: WalletRegistrar = mockk()
 
@@ -41,11 +43,11 @@ internal class WalletNotAuthorizedHandlerTest {
     @Test
     fun `GIVEN refusal with a hex wallet id WHEN response handled THEN the Base64 wallet id is forgotten`() = runTest {
         // Arrange
-        val handler = createHandler()
+        val cleaner = createCleaner()
         val response = response(code = 403, body = refusal(walletId = "0A0B0C"))
 
         // Act
-        handler.onResponse(response)
+        cleaner.onResponse(response)
         runCurrent()
 
         // Assert
@@ -58,11 +60,11 @@ internal class WalletNotAuthorizedHandlerTest {
         model: IgnoredModel,
     ) = runTest {
         // Arrange
-        val handler = createHandler()
+        val cleaner = createCleaner()
         val response = response(code = model.code, body = model.body, isSessionAuth = model.isSessionAuth)
 
         // Act
-        handler.onResponse(response)
+        cleaner.onResponse(response)
         runCurrent()
 
         // Assert
@@ -78,9 +80,13 @@ internal class WalletNotAuthorizedHandlerTest {
         IgnoredModel(name = "body that is not json", body = "Forbidden"),
     )
 
-    private fun TestScope.createHandler(): WalletNotAuthorizedHandler {
+    private fun TestScope.createCleaner(): StaleWalletLinkCleaner {
         val appScope = object : AppCoroutineScope, CoroutineScope by backgroundScope {}
-        return WalletNotAuthorizedHandler(walletRegistrar = Lazy { walletRegistrar }, appScope = appScope)
+        return StaleWalletLinkCleaner(
+            errorParser = WalletNotAuthorizedErrorParser(NetworkJsonFactory.create()),
+            walletRegistrar = Lazy { walletRegistrar },
+            appScope = appScope,
+        )
     }
 
     private fun refusal(walletId: String): String {

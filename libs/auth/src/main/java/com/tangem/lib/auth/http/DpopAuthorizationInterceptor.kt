@@ -25,7 +25,7 @@ import okhttp3.Response
  * through unmodified — the upstream HTTP layer will surface the resulting 401/403 and the
  * `SessionAuthenticator` (if installed) will attempt recovery.
  *
- * The final response goes to [WalletNotAuthorizedHandler], which forgets a wallet the service refused as not linked.
+ * The final response goes to [StaleWalletLinkCleaner], which forgets a wallet the service refused as not linked.
  */
 class DpopAuthorizationInterceptor internal constructor(
     private val store: SessionTokensStore,
@@ -33,11 +33,11 @@ class DpopAuthorizationInterceptor internal constructor(
     // Lazy to break the interceptor → refresher → AuthApi → OkHttp cycle (the client already
     // resolves this interceptor through a Provider, so this only ever runs at request time).
     private val refresher: Lazy<SessionTokenRefresher>,
-    private val walletNotAuthorizedHandler: WalletNotAuthorizedHandler,
+    private val staleWalletLinkCleaner: StaleWalletLinkCleaner,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        return authorize(chain).also(walletNotAuthorizedHandler::onResponse)
+        return authorize(chain).also(staleWalletLinkCleaner::onResponse)
     }
 
     private fun authorize(chain: Interceptor.Chain): Response {

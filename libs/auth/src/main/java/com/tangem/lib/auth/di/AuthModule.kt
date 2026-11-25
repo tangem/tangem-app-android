@@ -26,7 +26,7 @@ import com.tangem.lib.auth.dpop.DpopProofFactory
 import com.tangem.lib.auth.dpop.internal.DefaultDpopProofFactory
 import com.tangem.lib.auth.http.DpopAuthorizationInterceptor
 import com.tangem.lib.auth.http.SessionAuthenticator
-import com.tangem.lib.auth.http.WalletNotAuthorizedHandler
+import com.tangem.lib.auth.http.StaleWalletLinkCleaner
 import com.tangem.lib.auth.nonce.AuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DefaultAuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DisabledAuthNonceDecryptor
@@ -36,6 +36,7 @@ import com.tangem.lib.auth.session.SessionTokensStore
 import com.tangem.lib.auth.performance.TracingNonceRequestTracker
 import com.tangem.lib.auth.performance.NonceRequestTracker
 import com.tangem.lib.auth.performance.TimeoutReportingNonceRequestTracker
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.internal.AuthErrorConverter
 import com.tangem.lib.auth.session.internal.DefaultDeviceRegistrar
@@ -280,6 +281,7 @@ internal object AuthModule {
         store: SessionTokensStore,
         proofFactory: DpopProofFactory,
         refresher: Lazy<SessionTokenRefresher>,
+        walletNotAuthorizedErrorParser: WalletNotAuthorizedErrorParser,
         walletRegistrar: Lazy<WalletRegistrar>,
         appScope: AppCoroutineScope,
     ): Interceptor {
@@ -287,7 +289,11 @@ internal object AuthModule {
             store = store,
             proofFactory = proofFactory,
             refresher = refresher,
-            walletNotAuthorizedHandler = WalletNotAuthorizedHandler(walletRegistrar, appScope),
+            staleWalletLinkCleaner = StaleWalletLinkCleaner(
+                errorParser = walletNotAuthorizedErrorParser,
+                walletRegistrar = walletRegistrar,
+                appScope = appScope,
+            ),
         )
     }
 

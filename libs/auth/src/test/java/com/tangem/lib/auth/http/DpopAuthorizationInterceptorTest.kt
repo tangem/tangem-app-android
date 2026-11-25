@@ -39,22 +39,22 @@ class DpopAuthorizationInterceptorTest {
     private val store: SessionTokensStore = mockk()
     private val proofFactory: DpopProofFactory = mockk()
     private val refresher: SessionTokenRefresher = mockk()
-    private val walletNotAuthorizedHandler: WalletNotAuthorizedHandler = mockk(relaxed = true)
+    private val staleWalletLinkCleaner: StaleWalletLinkCleaner = mockk(relaxed = true)
 
     private val interceptor = DpopAuthorizationInterceptor(
         store = store,
         proofFactory = proofFactory,
         refresher = Lazy { refresher },
-        walletNotAuthorizedHandler = walletNotAuthorizedHandler,
+        staleWalletLinkCleaner = staleWalletLinkCleaner,
     )
 
     @BeforeEach
     fun setup() {
-        clearMocks(store, proofFactory, refresher, walletNotAuthorizedHandler)
+        clearMocks(store, proofFactory, refresher, staleWalletLinkCleaner)
     }
 
     @Test
-    fun `GIVEN any request WHEN intercepted THEN the final response goes to the wallet-not-authorized handler`() {
+    fun `GIVEN any request WHEN intercepted THEN the final response goes to the stale link cleaner`() {
         // Arrange
         val chain = chain(request(), slot())
 
@@ -62,7 +62,7 @@ class DpopAuthorizationInterceptorTest {
         val response = interceptor.intercept(chain)
 
         // Assert
-        verify(exactly = 1) { walletNotAuthorizedHandler.onResponse(response) }
+        verify(exactly = 1) { staleWalletLinkCleaner.onResponse(response) }
     }
 
     private val storedTokens = SessionTokens(
