@@ -1,5 +1,6 @@
 package com.tangem.lib.auth.devicekey.internal
 
+import android.security.keystore.KeyGenParameterSpec
 import arrow.core.None
 import com.google.common.truth.Truth.assertThat
 import com.tangem.lib.auth.devicekey.DeviceKeySigningException
@@ -7,8 +8,10 @@ import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -204,6 +207,38 @@ class DefaultDeviceKeyManagerTest {
         }
         assertThat(exception.message).isEqualTo("Signing failed")
         assertThat(exception.cause).isInstanceOf(RuntimeException::class.java)
+    }
+
+    @Test
+    fun `GIVEN no key WHEN generateIfMissing THEN key generated outside StrongBox`() = runTest {
+        // Arrange
+        every { keyStore.containsAlias(KEY_ALIAS) } returns false
+        val spec = mockk<KeyGenParameterSpec>()
+        mockkConstructor(KeyGenParameterSpec.Builder::class)
+        every {
+            anyConstructed<KeyGenParameterSpec.Builder>().setAlgorithmParameterSpec(any())
+        } answers { self as KeyGenParameterSpec.Builder }
+        every { anyConstructed<KeyGenParameterSpec.Builder>().setDigests(any()) } answers {
+            self as KeyGenParameterSpec.Builder
+        }
+        every { anyConstructed<KeyGenParameterSpec.Builder>().setUserAuthenticationRequired(any()) } answers {
+            self as KeyGenParameterSpec.Builder
+        }
+        every { anyConstructed<KeyGenParameterSpec.Builder>().build() } returns spec
+        val keyPairGenerator = mockk<KeyPairGenerator>(relaxed = true)
+        mockkStatic(KeyPairGenerator::class)
+        every { KeyPairGenerator.getInstance("EC", "AndroidKeyStore") } returns keyPairGenerator
+
+        // Act
+        val result = manager.generateIfMissing()
+
+        // Assert
+        assertThat(result).isTrue()
+        verify(exactly = 0) { anyConstructed<KeyGenParameterSpec.Builder>().setIsStrongBoxBacked(any()) }
+        verify(exactly = 1) {
+            keyPairGenerator.initialize(spec)
+            keyPairGenerator.generateKeyPair()
+        }
     }
 
     private fun mockkSignatureGetInstance(mock: java.security.Signature) {

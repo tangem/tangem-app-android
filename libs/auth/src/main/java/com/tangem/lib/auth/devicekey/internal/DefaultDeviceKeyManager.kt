@@ -1,6 +1,5 @@
 package com.tangem.lib.auth.devicekey.internal
 
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import arrow.core.None
@@ -81,39 +80,20 @@ internal class DefaultDeviceKeyManager(
     }
 
     private fun generateKey() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                initAndGenerateKeyPair(strongBox = true)
-            } catch (e: Exception) {
-                TangemLogger.i("StrongBox unavailable, falling back to TEE", e)
-                initAndGenerateKeyPair(strongBox = false)
-            }
-        } else {
-            initAndGenerateKeyPair(strongBox = false)
-        }
-    }
-
-    private fun initAndGenerateKeyPair(strongBox: Boolean) {
-        val spec = buildKeyGenSpec(strongBox)
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE_PROVIDER)
-        generator.initialize(spec)
+        generator.initialize(buildKeyGenSpec())
         generator.generateKeyPair()
     }
 
-    private fun buildKeyGenSpec(strongBox: Boolean): KeyGenParameterSpec {
-        val builder = KeyGenParameterSpec.Builder(
+    private fun buildKeyGenSpec(): KeyGenParameterSpec {
+        return KeyGenParameterSpec.Builder(
             KEY_ALIAS,
             KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
         )
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setUserAuthenticationRequired(false)
-
-        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            builder.setIsStrongBoxBacked(true)
-        }
-
-        return builder.build()
+            .build()
     }
 
     /** X.509 `SubjectPublicKeyInfo` (DER) encoding — sent as `devicePublicKey` and parsed server-side. */

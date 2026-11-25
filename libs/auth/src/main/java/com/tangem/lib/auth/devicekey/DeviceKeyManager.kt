@@ -3,7 +3,7 @@ package com.tangem.lib.auth.devicekey
 import arrow.core.Option
 
 /**
- * Manages a device-bound secp256r1 keypair in Android Keystore (TEE/StrongBox).
+ * Manages a device-bound secp256r1 keypair in Android Keystore (TEE).
  * The private key never leaves the secure hardware.
  */
 interface DeviceKeyManager {
