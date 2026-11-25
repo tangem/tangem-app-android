@@ -29,7 +29,11 @@ internal class CollectiblesPrizePoolTransformerTest {
             onTurboCheckedChange = {},
             onTurboInfoClick = {},
             expectedValue = stringReference("$53.95"),
-            buyButtonText = stringReference("Open for 50 USDC"),
+            buyButton = CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = stringReference("Open for 50 USDC"),
+                isEnabled = true,
+                isLoading = false,
+            ),
             onBuyClick = {},
         ),
     )

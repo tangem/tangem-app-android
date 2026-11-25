@@ -340,6 +340,11 @@
   <string name="collectibles_account_collection_row_title">View cards</string>
   <string name="collectibles_account_reconnect_subtitle">Reconnect required</string>
   <string name="collectibles_account_withdraw">Withdrawal</string>
+  <string name="collectibles_activity_log_manual_buyback">Manual buyback</string>
+  <string name="collectibles_activity_log_purchase_pack">Purchase pack</string>
+  <string name="collectibles_activity_log_received_nft">Received NFT</string>
+  <string name="collectibles_activity_log_refund_subtitle">Compensation by our partner</string>
+  <string name="collectibles_activity_log_refunded_pack">Refunded pack</string>
   <string name="collectibles_auto_buyback_message">Your common card was bought back instantly. %s is in your balance</string>
   <string name="collectibles_auto_buyback_open_again_button">Open again for %s</string>
   <string name="collectibles_auto_buyback_title">Buyback complete</string>
@@ -388,6 +393,7 @@
   <string name="collectibles_machine_powered_by">Powered by %s</string>
   <string name="collectibles_machine_prize_pool_load_error">Failed to load prize pool.\nTap to reload</string>
   <string name="collectibles_machine_prize_pool_section">In prize pool</string>
+  <string name="collectibles_machine_relink_button">Relink account to use</string>
   <string name="collectibles_machine_tier_common">Common</string>
   <string name="collectibles_machine_tier_epic">Epic</string>
   <string name="collectibles_machine_tier_rare">Rare</string>
