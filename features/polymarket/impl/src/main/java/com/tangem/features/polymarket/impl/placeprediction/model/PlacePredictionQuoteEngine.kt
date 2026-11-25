@@ -129,6 +129,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val resolutionDateJobHolder = JobHolder()
     private val balancePollJobHolder = JobHolder()
     private val windowEndJobHolder = JobHolder()
+    private val walletRelinkJobHolder = JobHolder()
 
     private val activeStatus = MutableStateFlow<PredictionAccountStatusValue.Active?>(value = null)
 
@@ -167,6 +168,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private var watchedWindow: WatchedWindow? = null
 
     private var isWindowEnded = false
+
+    private var isWalletRelinked = false
 
     init {
         uiState.update(SetCollateralTransformer(currency = getPolymarketCollateralCurrencyUseCase()))
@@ -508,16 +511,15 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         scope.launch {
             if (withDebounce && uiState.value.isQuotable()) delay(timeMillis = QUOTE_DEBOUNCE_MILLIS)
 
-            var isFirstRequest = true
+            var isFirstQuote = true
             while (isActive) {
                 val canKeepPolling = if (uiState.value.isQuotable()) {
-                    requestQuote(canAskToLinkWallet = isFirstRequest)
+                    if (requestQuote(canAskToLinkWallet = isFirstQuote)) isFirstQuote = false
                     !uiState.value.quote.isMarketClosed()
                 } else {
                     requestPrice()
                 }
                 if (!canKeepPolling) return@launch
-                isFirstRequest = false
                 delay(timeMillis = QUOTE_POLL_INTERVAL_MILLIS)
             }
         }.saveIn(quoteJobHolder)
@@ -555,10 +557,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         )
     }
 
-    private suspend fun requestQuote(canAskToLinkWallet: Boolean) {
+    private suspend fun requestQuote(canAskToLinkWallet: Boolean): Boolean {
         val state = uiState.value
-        val amount = state.enteredAmount() ?: return
-        if (!state.isQuotable()) return
+        val amount = state.enteredAmount() ?: return false
+        if (!state.isQuotable()) return false
 
         uiState.update(SetQuoteLoadingTransformer)
         val request = PredictionOrderQuoteRequest(
@@ -568,19 +570,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             amount = amount,
             slippagePercent = state.slippage.percent,
         )
-        val loadQuote = suspend {
-            withContext(dispatchers.default) {
-                getPredictionOrderQuoteUseCase(userWalletId = params.userWalletId, request = request)
-            }
-        }
-        val result = if (canAskToLinkWallet) {
-            walletLinkRetry.retryOnceLinked(
-                userWalletId = params.userWalletId,
-                isNotAuthorized = { error -> error == PredictionOrderQuoteError.WalletNotAuthorized },
-                action = loadQuote,
-            )
-        } else {
-            loadQuote()
+        val result = withContext(dispatchers.default) {
+            getPredictionOrderQuoteUseCase(userWalletId = params.userWalletId, request = request)
         }
 
         uiState.update(
@@ -590,6 +581,23 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
                 assetId = tradedAssetId,
             ),
         )
+        if (canAskToLinkWallet && result.leftOrNull() == PredictionOrderQuoteError.WalletNotAuthorized) relinkWallet()
+        return true
+    }
+
+    private fun relinkWallet() {
+        if (isWalletRelinked) {
+            walletLinkRetry.stopAsking(params.userWalletId)
+            return
+        }
+        if (walletRelinkJobHolder.isActive) return
+
+        scope.launch {
+            if (walletLinkRetry.relink(params.userWalletId)) {
+                isWalletRelinked = true
+                restartQuoteLoop(withDebounce = false)
+            }
+        }.saveIn(walletRelinkJobHolder)
     }
 
     @AssistedFactory
