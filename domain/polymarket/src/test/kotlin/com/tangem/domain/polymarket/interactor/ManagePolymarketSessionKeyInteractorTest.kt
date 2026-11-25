@@ -2048,6 +2048,25 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         }
 
         @Test
+        fun `GIVEN the expired replaced key is revoking WHEN replace THEN the new key is signed`() = runTest {
+            // Arrange
+            val authorization = authorization()
+            givenSigned(nonEmptyListOf(authorize()), signed(authorization))
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns key().right()
+            givenWalletReads(listOf(key(address = PREVIOUS, status = PolymarketSessionKeyStatus.REVOKING)))
+            val replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(
+                key(address = PREVIOUS, validUntil = NOW),
+            )
+
+            // Act
+            val actual = createInteractor().replace(USER_WALLET_ID, replacement).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketSessionKeyProgress.Finished(key().right()))
+            coVerify(exactly = 1) { signBatches(any(), any()) }
+        }
+
+        @Test
         fun `GIVEN another key pending for longer than the settling window WHEN enable THEN it is signed`() =
             runTest {
                 // Arrange

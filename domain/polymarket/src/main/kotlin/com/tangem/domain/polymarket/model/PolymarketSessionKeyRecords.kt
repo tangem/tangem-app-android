@@ -24,3 +24,9 @@ fun List<PolymarketSessionKey>.hasSettlingChange(now: Instant, besides: Collecti
     newestPerAddress().any { key ->
         key.isSettlingAt(now) && besides.none { it.equals(key.address, ignoreCase = true) }
     }
+
+fun List<PolymarketSessionKey>.nextPendingSettlingEnd(now: Instant): Instant? = newestPerAddress()
+    .mapNotNull { key ->
+        key.pendingSettlingEnd.takeIf { end -> key.status == PolymarketSessionKeyStatus.PENDING && end > now }
+    }
+    .minOrNull()

@@ -26,6 +26,9 @@ import com.tangem.features.polymarket.impl.fasttrading.ui.state.PolymarketFastTr
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
+import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
+import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +41,7 @@ import kotlinx.coroutines.launch
 
 @Suppress("LongParameterList")
 @ModelScoped
-internal class PolymarketFastTradingSettingsModel @Inject constructor(
+internal class PolymarketFastTradingSettingsModel(
     override val dispatchers: CoroutineDispatcherProvider,
     paramsContainer: ParamsContainer,
     private val router: Router,
@@ -48,10 +51,14 @@ internal class PolymarketFastTradingSettingsModel @Inject constructor(
     private val messageSender: UiMessageSender,
     deviceIdProvider: PolymarketDeviceIdProvider,
     private val getUserWallet: GetUserWalletUseCase,
+    private val clock: Clock,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketFastTradingSettingsComponent.Params>()
-    private val converter = PolymarketFastTradingKeysUMConverter(thisDeviceName = deviceIdProvider.deviceName)
+    private val converter = PolymarketFastTradingKeysUMConverter(
+        thisDeviceName = deviceIdProvider.deviceName,
+        clock = clock,
+    )
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
 
@@ -62,17 +69,20 @@ internal class PolymarketFastTradingSettingsModel @Inject constructor(
 
     init {
         combine(
-            observeFastTrading(params.userWalletId),
+            observeFastTrading(params.userWalletId).tickingAtBoundaries(clock) { state, now ->
+                val sessionKeys = state.overview.getOrNull()?.wallet?.sessionKeys
+                sessionKeys?.nextPendingSettlingEnd(now)
+            },
             isRefreshing,
             revokeConfirmation,
-        ) { state, isRefreshing, pendingRevocation ->
+        ) { (state, tickedAt), isRefreshing, pendingRevocation ->
             state.overview.fold(
                 ifLeft = {
                     pendingRevocation?.let(::dismiss)
                     PolymarketFastTradingSettingsUM.Error(onBackClick = ::onBackClick, onRetryClick = ::refresh)
                 },
                 ifRight = { overview ->
-                    val keys = converter.convert(overview, state.operation)
+                    val keys = converter.convert(overview, state.operation, now = maxOf(tickedAt, clock.instant()))
                     val stillOffered = pendingRevocation?.takeIf { keys.isRevokeOffered(it.address) }
                     if (stillOffered == null) pendingRevocation?.let(::dismiss)
                     PolymarketFastTradingSettingsUM.Content(
@@ -89,6 +99,30 @@ internal class PolymarketFastTradingSettingsModel @Inject constructor(
             .onEach { uiState.value = it }
             .launchIn(modelScope)
     }
+
+    @Inject
+    constructor(
+        dispatchers: CoroutineDispatcherProvider,
+        paramsContainer: ParamsContainer,
+        router: Router,
+        observeFastTrading: ObservePolymarketFastTradingUseCase,
+        refreshFastTrading: RefreshPolymarketFastTradingUseCase,
+        startOperation: StartPolymarketSessionKeyOperationUseCase,
+        messageSender: UiMessageSender,
+        deviceIdProvider: PolymarketDeviceIdProvider,
+        getUserWallet: GetUserWalletUseCase,
+    ) : this(
+        dispatchers = dispatchers,
+        paramsContainer = paramsContainer,
+        router = router,
+        observeFastTrading = observeFastTrading,
+        refreshFastTrading = refreshFastTrading,
+        startOperation = startOperation,
+        messageSender = messageSender,
+        deviceIdProvider = deviceIdProvider,
+        getUserWallet = getUserWallet,
+        clock = Clock.systemDefaultZone(),
+    )
 
     private fun onBackClick() {
         router.pop()
