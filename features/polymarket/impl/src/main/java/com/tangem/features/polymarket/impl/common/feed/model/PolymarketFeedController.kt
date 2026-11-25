@@ -76,6 +76,7 @@ internal class PolymarketFeedController(
         isCryptoUpDownEnabled = eventConverter.cryptoWindowClock != null,
     )
     private val feedClock = PolymarketFeedClock(eventConverter.cryptoWindowClock)
+    private val windowReload = PolymarketFeedWindowReload(eventConverter.cryptoWindowClock)
 
     init {
         activeFeedFlow.distinctUntilChangedBy { it.config }.flatMapLatest { selection ->
@@ -91,6 +92,7 @@ internal class PolymarketFeedController(
                     started = SharingStarted.Eagerly,
                     initialValue = feedClock.nowMillis(),
                 )
+                launch { windowReload.watch(selectedFeeds, isResumed) }
                 selectedFeeds.flatMapLatest { feed ->
                     combine(
                         flow = feed.batchFlow.state,
