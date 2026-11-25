@@ -75,7 +75,7 @@ internal class ForYouBlockComponent(
  * the largest slice on top with its caps tucked over its neighbours.
  */
 @Composable
-private fun PortfolioDonutIcon(modifier: Modifier) {
+private fun PortfolioDonutIcon(modifier: Modifier = Modifier) {
     val accent = TangemTheme.colors3.icon.accent
     val slices = listOf(
         accent.blue to 0.48f,
