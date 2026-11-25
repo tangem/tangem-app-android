@@ -12,6 +12,7 @@ import com.tangem.domain.mcp.models.McpIntentHistoryItem
 import com.tangem.domain.mcp.models.McpRequest
 import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.usecase.GetMcpIntentHistoryUseCase
+import com.tangem.features.mcp.api.analytics.McpAnalyticsErrorCode
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
 import com.tangem.features.walletconnect.impl.R
@@ -66,7 +67,7 @@ internal class McpIntentsHistoryModel @Inject constructor(
         modelScope.launch {
             getMcpIntentHistoryUseCase(walletId = params.walletId, sessionId = params.sessionId, page = page).fold(
                 ifLeft = { error ->
-                    val errorCode = McpIntentHistoryErrorCode.of(error)
+                    val errorCode = McpAnalyticsErrorCode.of(error)
                     analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = errorCode))
                     showError()
                     if (loadedPages > 0) {
