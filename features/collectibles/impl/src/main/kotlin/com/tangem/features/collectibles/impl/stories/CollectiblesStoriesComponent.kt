@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.essenty.lifecycle.doOnPause
+import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
@@ -18,6 +20,11 @@ internal class CollectiblesStoriesComponent @AssistedInject constructor(
 ) : ComposableContentComponent, AppComponentContext by context {
 
     private val model: CollectiblesStoriesModel = getOrCreateModel()
+
+    init {
+        lifecycle.doOnResume { model.setInForeground(inForeground = true) }
+        lifecycle.doOnPause { model.setInForeground(inForeground = false) }
+    }
 
     @Composable
     override fun Content(modifier: Modifier) {
