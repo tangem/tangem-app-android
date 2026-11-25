@@ -28,6 +28,7 @@ import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
+import com.tangem.features.details.component.DetailsEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,7 +60,7 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openDetailsScreen(selectedWalletId: UserWalletId) {
         router.push(
-            AppRoute.Details(
+            DetailsEntry(
                 userWalletId = selectedWalletId,
             ),
         )

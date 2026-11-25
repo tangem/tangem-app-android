@@ -25,6 +25,7 @@ import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import com.tangem.features.onramp.OnrampEntry
 import com.tangem.features.staking.api.StakingEntry
 import com.tangem.utils.Provider
 import dagger.assisted.Assisted
@@ -209,7 +210,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onBuyClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            AppRoute.Onramp(
+            OnrampEntry.Onramp(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 source = OnrampSource.MARKETS,
