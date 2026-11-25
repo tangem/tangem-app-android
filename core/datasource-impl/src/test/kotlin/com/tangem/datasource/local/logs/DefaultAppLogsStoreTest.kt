@@ -107,6 +107,39 @@ internal class DefaultAppLogsStoreTest {
     }
 
     @Test
+    fun `GIVEN info-only archive WHEN archive with app log requested THEN info-only archive is kept intact`() =
+        runTest {
+            // Arrange
+            writeLogFile()
+            val infoOnlyArchive = store.getZipFile(infoLogs = INFO_CONTENT, includeAppLog = false)
+
+            // Act
+            val archiveWithAppLog = store.getZipFile(infoLogs = OTHER_INFO_CONTENT)
+
+            // Assert
+            assertThat(archiveWithAppLog).isNotEqualTo(infoOnlyArchive)
+            assertThat(infoOnlyArchive?.readEntries()).isEqualTo(mapOf(INFO_LOGS_FILE_NAME to INFO_CONTENT))
+            assertThat(infoOnlyArchive?.name).isEqualTo(LOG_ZIP_FILE_NAME)
+        }
+
+    @Test
+    fun `GIVEN archive with app log WHEN info-only archive requested THEN archive with app log is kept intact`() =
+        runTest {
+            // Arrange
+            writeLogFile()
+            val archiveWithAppLog = store.getZipFile(infoLogs = OTHER_INFO_CONTENT)
+
+            // Act
+            val infoOnlyArchive = store.getZipFile(infoLogs = INFO_CONTENT, includeAppLog = false)
+
+            // Assert
+            assertThat(infoOnlyArchive).isNotEqualTo(archiveWithAppLog)
+            assertThat(archiveWithAppLog?.readEntries()).isEqualTo(
+                mapOf(LOG_FILE_NAME to LOG_CONTENT, INFO_LOGS_FILE_NAME to OTHER_INFO_CONTENT),
+            )
+        }
+
+    @Test
     fun `GIVEN log file and no info logs WHEN app log excluded THEN returns null`() = runTest {
         // Arrange
         writeLogFile()
@@ -192,5 +225,6 @@ internal class DefaultAppLogsStoreTest {
         const val LOG_CONTENT = "12.09 10:00:00.000: Tag scan started"
         const val LEGACY_LOG_CONTENT = "11.09 09:00:00.000: Tag legacy entry"
         const val INFO_CONTENT = "Phone model: Pixel 9"
+        const val OTHER_INFO_CONTENT = "Phone model: Pixel 7 Pro"
     }
 }

@@ -48,8 +48,8 @@ internal class DefaultAppLogsStore @Inject constructor(
         File(logsDir, PERMITTED_FILE_NAME_ZIP)
     }
 
-    // Separate from logFileZip: the archive with info carries wallet data, and a later logs-only request
-    // (e.g. the support email) must not overwrite it while its consumer is still reading it
+    // Each archive kind has its own path: the archive with info carries wallet data, and a later request of
+    // another kind must not overwrite an archive while its consumer (email client, support chat) is still reading it
     private val infoLogsDir by lazy {
         File(logsDir, INFO_LOGS_DIR_NAME)
     }
@@ -60,6 +60,10 @@ internal class DefaultAppLogsStore @Inject constructor(
 
     private val logWithInfoFileZip by lazy {
         File(infoLogsDir, PERMITTED_FILE_NAME_ZIP)
+    }
+
+    private val infoOnlyFileZip by lazy {
+        File(logsDir, "$INFO_ONLY_LOGS_DIR_NAME/$PERMITTED_FILE_NAME_ZIP")
     }
 
     private val formatter = DateTimeFormatterBuilder()
@@ -90,7 +94,11 @@ internal class DefaultAppLogsStore @Inject constructor(
                         if (shouldAddLogFile) add(logFile)
                         if (infoLogs != null) add(writeInfoLogsFile(infoLogs))
                     }
-                    val outputZipFile = if (infoLogs != null) logWithInfoFileZip else logFileZip
+                    val outputZipFile = when {
+                        infoLogs == null -> logFileZip
+                        includeAppLog -> logWithInfoFileZip
+                        else -> infoOnlyFileZip
+                    }
 
                     zip(filesToCompress = filesToCompress, outputZipFile = outputZipFile)
                 } finally {
@@ -189,6 +197,7 @@ internal class DefaultAppLogsStore @Inject constructor(
             if (outputZipFile.exists() && !outputZipFile.delete()) {
                 return@withContext null
             }
+            outputZipFile.parentFile?.mkdirs()
 
             val buffer = ByteArray(BUFFER_SIZE)
 
@@ -219,6 +228,7 @@ internal class DefaultAppLogsStore @Inject constructor(
         const val PERMITTED_FILE_NAME_ZIP = "log.zip"
         const val LOGS_DIR_NAME = "logs"
         const val INFO_LOGS_DIR_NAME = "info_logs"
+        const val INFO_ONLY_LOGS_DIR_NAME = "info_only_logs"
         const val INFO_LOGS_FILE_NAME = "infoLogs.txt"
     }
 }
