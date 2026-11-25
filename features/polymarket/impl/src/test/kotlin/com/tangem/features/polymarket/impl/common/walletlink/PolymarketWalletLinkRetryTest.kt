@@ -7,23 +7,28 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
-import com.tangem.domain.wallets.registration.WalletLinkRequester
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 internal class PolymarketWalletLinkRetryTest {
 
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
-    private val walletLinkRequester: WalletLinkRequester = mockk()
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk()
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
     private val userWallet: UserWallet = mockk()
     private val otherUserWallet: UserWallet = mockk()
 
@@ -31,12 +36,14 @@ internal class PolymarketWalletLinkRetryTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getUserWalletUseCase, walletLinkRequester)
+        clearMocks(getUserWalletUseCase, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
         every { getUserWalletUseCase(WALLET_ID) } returns userWallet.right()
         every { getUserWalletUseCase(OTHER_WALLET_ID) } returns otherUserWallet.right()
+        coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
         retry = PolymarketWalletLinkRetry(
             getUserWalletUseCase = getUserWalletUseCase,
-            walletLinkRequester = walletLinkRequester,
+            walletDeviceLinkRepository = walletDeviceLinkRepository,
+            ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
             declines = PolymarketWalletLinkDeclines(),
         )
     }
@@ -52,7 +59,8 @@ internal class PolymarketWalletLinkRetryTest {
         // Assert
         assertThat(actual).isEqualTo(SUCCESS)
         assertThat(action.calls).isEqualTo(1)
-        coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
+        coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
     @Test
@@ -66,29 +74,34 @@ internal class PolymarketWalletLinkRetryTest {
         // Assert
         assertThat(actual).isEqualTo(OTHER_FAILURE)
         assertThat(action.calls).isEqualTo(1)
-        coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
+        coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
     @Test
-    fun `GIVEN not authorized and the user links WHEN retryOnceLinked THEN returns the second result`() = runTest {
-        // Arrange
-        coEvery { walletLinkRequester.requestLink(userWallet) } returns WalletLinkRequester.Result.Linked
-        val action = RecordingAction(NOT_AUTHORIZED, SUCCESS)
+    fun `GIVEN not authorized and the user links WHEN retryOnceLinked THEN forgets the link and returns the retry`() =
+        runTest {
+            // Arrange
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+            val action = RecordingAction(NOT_AUTHORIZED, SUCCESS)
 
-        // Act
-        val actual = retry.retryOnceLinked(WALLET_ID, ::isNotAuthorized, action::invoke)
+            // Act
+            val actual = retry.retryOnceLinked(WALLET_ID, ::isNotAuthorized, action::invoke)
 
-        // Assert
-        assertThat(actual).isEqualTo(SUCCESS)
-        assertThat(action.calls).isEqualTo(2)
-        coVerify(exactly = 1) { walletLinkRequester.requestLink(userWallet) }
-    }
+            // Assert
+            assertThat(actual).isEqualTo(SUCCESS)
+            assertThat(action.calls).isEqualTo(2)
+            coVerifyOrder {
+                walletDeviceLinkRepository.forgetLink(userWallet)
+                ensureWalletLinkedUseCase.requestIfNeeded(userWallet)
+            }
+        }
 
     @Test
     fun `GIVEN the retry after linking fails again WHEN retryOnceLinked THEN returns it without a second sheet`() =
         runTest {
             // Arrange
-            coEvery { walletLinkRequester.requestLink(userWallet) } returns WalletLinkRequester.Result.Linked
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
             val action = RecordingAction(NOT_AUTHORIZED, NOT_AUTHORIZED)
 
             // Act
@@ -97,14 +110,14 @@ internal class PolymarketWalletLinkRetryTest {
             // Assert
             assertThat(actual).isEqualTo(NOT_AUTHORIZED)
             assertThat(action.calls).isEqualTo(2)
-            coVerify(exactly = 1) { walletLinkRequester.requestLink(userWallet) }
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
         }
 
     @Test
     fun `GIVEN the user dismisses the sheet WHEN retryOnceLinked twice THEN returns the error and asks once`() =
         runTest {
             // Arrange
-            coEvery { walletLinkRequester.requestLink(userWallet) } returns WalletLinkRequester.Result.Dismissed
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
             val action = RecordingAction(NOT_AUTHORIZED)
 
             // Act
@@ -115,14 +128,14 @@ internal class PolymarketWalletLinkRetryTest {
             assertThat(first).isEqualTo(NOT_AUTHORIZED)
             assertThat(second).isEqualTo(NOT_AUTHORIZED)
             assertThat(action.calls).isEqualTo(2)
-            coVerify(exactly = 1) { walletLinkRequester.requestLink(userWallet) }
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
         }
 
     @Test
     fun `GIVEN one wallet was declined WHEN retryOnceLinked for another wallet THEN shows the sheet`() = runTest {
         // Arrange
-        coEvery { walletLinkRequester.requestLink(userWallet) } returns WalletLinkRequester.Result.Dismissed
-        coEvery { walletLinkRequester.requestLink(otherUserWallet) } returns WalletLinkRequester.Result.Linked
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(otherUserWallet) } returns Outcome.Linked
         retry.retryOnceLinked(WALLET_ID, ::isNotAuthorized, RecordingAction(NOT_AUTHORIZED)::invoke)
         val action = RecordingAction(NOT_AUTHORIZED, SUCCESS)
 
@@ -131,15 +144,16 @@ internal class PolymarketWalletLinkRetryTest {
 
         // Assert
         assertThat(actual).isEqualTo(SUCCESS)
-        coVerify(exactly = 1) { walletLinkRequester.requestLink(otherUserWallet) }
+        coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(otherUserWallet) }
     }
 
-    @Test
-    fun `GIVEN the sheet never appears WHEN retryOnceLinked twice THEN returns the error and asks again`() = runTest {
+    @ParameterizedTest
+    @EnumSource(value = Outcome::class, names = ["NotSupported", "StatusUnknown", "Unavailable"])
+    fun `GIVEN the wallet was not linked without a decline WHEN retryOnceLinked twice THEN asks again`(
+        outcome: Outcome,
+    ) = runTest {
         // Arrange
-        coEvery { walletLinkRequester.requestLink(userWallet) } coAnswers {
-            withTimeout(timeMillis = 1_000) { awaitCancellation() }
-        }
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns outcome
         val action = RecordingAction(NOT_AUTHORIZED)
 
         // Act
@@ -150,8 +164,25 @@ internal class PolymarketWalletLinkRetryTest {
         assertThat(first).isEqualTo(NOT_AUTHORIZED)
         assertThat(second).isEqualTo(NOT_AUTHORIZED)
         assertThat(action.calls).isEqualTo(2)
-        coVerify(exactly = 2) { walletLinkRequester.requestLink(userWallet) }
+        coVerify(exactly = 2) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
     }
+
+    @Test
+    fun `GIVEN the link mark could not be forgotten WHEN retryOnceLinked THEN returns the error without the sheet`() =
+        runTest {
+            // Arrange
+            coEvery { walletDeviceLinkRepository.forgetLink(userWallet) } returns
+                WalletLinkError.Failed(stage = WalletLinkError.Failed.Stage.Forget, reason = "io").left()
+            val action = RecordingAction(NOT_AUTHORIZED)
+
+            // Act
+            val actual = retry.retryOnceLinked(WALLET_ID, ::isNotAuthorized, action::invoke)
+
+            // Assert
+            assertThat(actual).isEqualTo(NOT_AUTHORIZED)
+            assertThat(action.calls).isEqualTo(1)
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+        }
 
     @Test
     fun `GIVEN the wallet is gone WHEN retryOnceLinked THEN returns the error without the sheet`() = runTest {
@@ -165,7 +196,8 @@ internal class PolymarketWalletLinkRetryTest {
         // Assert
         assertThat(actual).isEqualTo(NOT_AUTHORIZED)
         assertThat(action.calls).isEqualTo(1)
-        coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
+        coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
     private fun isNotAuthorized(error: TestError): Boolean = error == TestError.NotAuthorized
