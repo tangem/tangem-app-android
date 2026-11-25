@@ -8,6 +8,7 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
 import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampEntry
 import com.tangem.features.onramp.deeplink.MarketingDeeplink
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
@@ -707,7 +708,7 @@ internal class TokenDetailsModel @Inject constructor(
         warnAboutBackupErrorOrProceed {
             modelScope.launch {
                 router.push(
-                    AppRoute.Onramp(
+                    OnrampEntry.Onramp(
                         userWalletId = userWallet.walletId,
                         currency = status.currency,
                         source = OnrampSource.TOKEN_DETAILS,
@@ -728,7 +729,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                AppRoute.Onramp(
+                OnrampEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,
@@ -749,7 +750,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                AppRoute.Onramp(
+                OnrampEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,

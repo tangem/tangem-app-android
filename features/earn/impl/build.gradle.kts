@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.onramp.api)
 
     /** Common */
     implementation(projects.common)
