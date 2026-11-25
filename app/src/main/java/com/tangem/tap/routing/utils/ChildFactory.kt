@@ -45,7 +45,6 @@ import com.tangem.features.pushnotificationsettings.component.PushNotificationSe
 import com.tangem.features.send.api.NFTSendComponent
 import com.tangem.features.send.api.SendComponent
 import com.tangem.features.send.api.SendEntryPointComponent
-import com.tangem.features.staking.api.StakingComponent
 import com.tangem.features.survey.NativeSurveyComponent
 import com.tangem.features.survey.SurveyComponent
 import com.tangem.features.swap.SwapComponent
@@ -87,7 +86,6 @@ internal class ChildFactory @Inject constructor(
     private val onboardingEntryComponentFactory: OnboardingEntryComponent.Factory,
     private val newWelcomeComponentFactory: NewWelcomeComponent.Factory,
     private val storiesComponentFactory: StoriesComponent.Factory,
-    private val stakingComponentFactory: StakingComponent.Factory,
     private val swapComponentFactory: SwapComponent.Factory,
     private val introductionComponentFactory: IntroductionComponent.Factory,
     private val tokenDetailsComponentFactory: TokenDetailsComponent.Factory,
@@ -343,18 +341,6 @@ internal class ChildFactory @Inject constructor(
                         shouldShowMarketBlock = route.shouldShowMarketBlock,
                     ),
                     componentFactory = tokenDetailsComponentFactory,
-                )
-            }
-            is AppRoute.Staking -> {
-                createComponentChild(
-                    context = context,
-                    params = StakingComponent.Params(
-                        userWalletId = route.userWalletId,
-                        cryptoCurrency = route.cryptoCurrency,
-                        integrationId = route.integrationId,
-                        source = route.source,
-                    ),
-                    componentFactory = stakingComponentFactory,
                 )
             }
             is AppRoute.Swap -> {

@@ -62,6 +62,7 @@ import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTran
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.PortfolioReview
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
 import com.tangem.features.foryou.model.ForYouPeriod
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
@@ -588,7 +589,7 @@ internal class ForYouModel @Inject constructor(
         router.push(
             when (type) {
                 is ForYouEarnOpportunitiesType.Staking -> {
-                    AppRoute.Staking(
+                    StakingEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         integrationId = type.integrationID,

@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.features.promoBanners.api)
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.api)
+    implementation(projects.features.staking.api)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)

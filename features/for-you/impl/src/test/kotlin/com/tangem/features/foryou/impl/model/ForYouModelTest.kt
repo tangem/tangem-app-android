@@ -70,6 +70,7 @@ import com.tangem.features.foryou.impl.model.converter.TOP_EARN_TOKENS_BATCH_SIZ
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.createEarnOverviews
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.items
 import com.tangem.features.foryou.model.ForYouPeriod
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -720,7 +721,7 @@ internal class ForYouModelTest {
             model.clickFirstEarnRow()
 
             // Assert
-            val expected = AppRoute.Staking(
+            val expected = StakingEntry(
                 userWalletId = WALLET_ID,
                 cryptoCurrency = currency,
                 integrationId = StakingIntegrationID.P2PEthPool,
@@ -1100,7 +1101,7 @@ internal class ForYouModelTest {
     private fun PortfolioReviewUM.Content.assetRow(): TangemTokenRowUM.Content =
         tokenList.single().tokenRowUM as TangemTokenRowUM.Content
 
-    private fun stakingRoute(currency: CryptoCurrency) = AppRoute.Staking(
+    private fun stakingRoute(currency: CryptoCurrency) = StakingEntry(
         userWalletId = WALLET_ID,
         cryptoCurrency = currency,
         integrationId = StakingIntegrationID.P2PEthPool,

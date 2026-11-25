@@ -55,6 +55,10 @@ dependencies {
     implementation(projects.domain.tokens.models)
     // endregion
 
+    // region Project - Features
+    implementation(projects.features.staking.api)
+    // endregion
+
     // region Test
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)

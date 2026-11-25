@@ -503,6 +503,7 @@ dependencies {
     /** Testing libraries */
     testImplementation(projects.test.core)
     testImplementation(projects.common.test)
+    testImplementation(deps.test.classgraph)
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
     androidTestImplementation(deps.test.junit.android)

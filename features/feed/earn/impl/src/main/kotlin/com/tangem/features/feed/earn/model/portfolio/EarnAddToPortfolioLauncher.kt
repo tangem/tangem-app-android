@@ -4,6 +4,7 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -21,6 +22,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
+import com.tangem.features.staking.api.StakingEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -128,7 +130,7 @@ internal class EarnAddToPortfolioLauncher(
      * chosen account can stake or enter Yield Mode (joint accounts cannot), so availability is asked for that
      * currency, and its APY is used because the earn list carries a fraction while Yield Mode expects a percent.
      */
-    private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): AppRoute {
+    private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): FeatureEntry {
         val userWalletId = result.wallet.walletId
         val currency = result.addedCurrency.currency
         val earnRoute = when (earnType) {
@@ -139,10 +141,10 @@ internal class EarnAddToPortfolioLauncher(
         return earnRoute ?: AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
     }
 
-    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): StakingEntry? {
         val option = getStakingAvailabilityUseCase.invokeSync(userWalletId, currency).getOrNull()?.optionOrNull
             ?: return null
-        return AppRoute.Staking(
+        return StakingEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             integrationId = option.integrationId,

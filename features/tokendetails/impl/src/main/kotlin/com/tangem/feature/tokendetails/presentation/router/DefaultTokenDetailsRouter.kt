@@ -8,6 +8,7 @@ import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.staking.api.StakingEntry
 import javax.inject.Inject
 
 @ModelScoped
@@ -44,7 +45,7 @@ internal class DefaultTokenDetailsRouter @Inject constructor(
         integrationId: StakingIntegrationID,
     ) {
         router.push(
-            AppRoute.Staking(
+            StakingEntry(
                 userWalletId = userWalletId,
                 cryptoCurrency = cryptoCurrency,
                 integrationId = integrationId,
