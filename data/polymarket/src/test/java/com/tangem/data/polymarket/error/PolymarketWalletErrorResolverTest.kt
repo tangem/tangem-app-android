@@ -25,6 +25,24 @@ internal class PolymarketWalletErrorResolverTest {
     }
 
     @Test
+    fun `GIVEN 403 WALLET_NOT_AUTHORIZED WHEN resolve THEN WalletNotAuthorized`() {
+        assertThat(resolver.resolve(http(Code.FORBIDDEN, WALLET_NOT_AUTHORIZED)))
+            .isEqualTo(PolymarketWalletError.WalletNotAuthorized)
+    }
+
+    @Test
+    fun `GIVEN 409 with WALLET_NOT_AUTHORIZED WHEN resolve THEN WalletNotDeployed`() {
+        assertThat(resolver.resolve(http(Code.CONFLICT, WALLET_NOT_AUTHORIZED)))
+            .isEqualTo(PolymarketWalletError.WalletNotDeployed)
+    }
+
+    @Test
+    fun `GIVEN 403 without a code WHEN resolve THEN Unexpected`() {
+        assertThat(resolver.resolve(http(Code.FORBIDDEN, problem("forbidden"))))
+            .isEqualTo(PolymarketWalletError.Unexpected(httpCode = 403, detail = "forbidden"))
+    }
+
+    @Test
     fun `GIVEN 409 WHEN resolve THEN WalletNotDeployed`() {
         assertThat(resolver.resolve(http(Code.CONFLICT, problem("wallet is not deployed"))))
             .isEqualTo(PolymarketWalletError.WalletNotDeployed)
@@ -104,4 +122,8 @@ internal class PolymarketWalletErrorResolverTest {
 
     private fun problem(detail: String): String =
         """{"type":"about:blank","title":"t","status":0,"detail":"$detail","instance":"/x"}"""
+
+    private companion object {
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+    }
 }
