@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,6 +42,7 @@ import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_copy_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
@@ -81,24 +84,55 @@ internal fun TokenReceiveScreenContent(state: ReceiveScreenUM, modifier: Modifie
                 SpacerH(16.dp)
                 ReceiveAddressPager(state = state, reveal = reveal)
             }
+            if (state.howToReceive != null) {
+                SpacerH(20.dp)
+                CopyAddressButton(
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X11,
+                    icon = Icons.ic_copy_20,
+                    onClick = state.onCopyAddressClick,
+                    modifier = Modifier.width(274.dp),
+                )
+            }
             SpacerH(32.dp)
         }
         Warnings(warnings = state.warnings)
-        val hapticManager = LocalHapticManager.current
-        TangemButton(
-            text = resourceReference(R.string.common_copy_address),
-            iconEnd = TangemIconUM.Icon(Icons.ic_copy_24),
-            size = TangemButton.Size.X12,
-            onClick = {
-                hapticManager.perform(TangemHapticEffect.View.LongPress)
-                state.onCopyAddressClick()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        state.howToReceive?.let { howToReceive -> HowToReceiveRow(state = howToReceive) }
+        if (state.howToReceive != null) {
+            HowToReceiveRow(state = state.howToReceive)
+        } else {
+            CopyAddressButton(
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                icon = Icons.ic_copy_24,
+                onClick = state.onCopyAddressClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun CopyAddressButton(
+    variant: TangemButton.Variant,
+    size: TangemButton.Size,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hapticManager = LocalHapticManager.current
+    TangemButton(
+        text = resourceReference(R.string.common_copy_address),
+        iconEnd = TangemIconUM.Icon(icon),
+        variant = variant,
+        size = size,
+        onClick = {
+            hapticManager.perform(TangemHapticEffect.View.LongPress)
+            onClick()
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable
