@@ -13,8 +13,8 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.SurveyFeatureToggles
-import com.tangem.features.survey.impl.entry.SurveyInnerRoute
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SURVEY_ID
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.npsSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.LoadedNativeSurvey
@@ -144,13 +144,13 @@ internal class NativeSurveyOpenerTest {
     @Test
     fun `GIVEN a request from the sheet WHEN opened THEN the survey keeps the term of a refusal`() = runTest {
         // Arrange
-        val request = REQUEST.copy(source = SurveyInnerRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        val request = REQUEST.copy(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
 
         // Act
         createOpener().open(request, router)
 
         // Assert
-        val expected = route().copy(source = SurveyInnerRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        val expected = route().copy(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
         assertThat(stack).containsExactly(WalletEntry, expected).inOrder()
     }
 
@@ -300,9 +300,9 @@ internal class NativeSurveyOpenerTest {
         uiMessageSender = uiMessageSender,
     )
 
-    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) = SurveyInnerRoute.NativeSurvey(
+    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) = SurveyFeatureEntry.NativeSurvey(
         surveyId = SURVEY_ID,
-        source = SurveyInnerRoute.NativeSurvey.Source.LINK,
+        source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
         stage = STAGE,
         repeatAfterDays = REPEAT_AFTER_DAYS,
         userWalletId = USER_WALLET_ID,
@@ -327,7 +327,7 @@ internal class NativeSurveyOpenerTest {
         const val REPEAT_AFTER_DAYS = 180
         val REQUEST = NativeSurveyOpener.Request(
             surveyId = SURVEY_ID,
-            source = SurveyInnerRoute.NativeSurvey.Source.LINK,
+            source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
             stage = STAGE,
             repeatAfterDays = REPEAT_AFTER_DAYS,
         )

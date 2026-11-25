@@ -5,7 +5,7 @@ import com.tangem.core.navigation.FeatureEntry
 
 data class QrScanningEntry(val source: Source) : FeatureEntry {
     sealed class Source {
-        data class AppRoute.Send(val networkName: String) : Source()
+        data class Send(val networkName: String) : Source()
 
         data object WalletConnect : Source()
 

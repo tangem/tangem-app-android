@@ -3,7 +3,7 @@ package com.tangem.features.survey.impl.deeplink
 import android.net.Uri
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
-import com.tangem.features.survey.impl.entry.SurveyInnerRoute
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
 import io.mockk.every
@@ -44,14 +44,14 @@ internal class SurveyDeepLinkHandlerTest {
     fun `pushes survey route with token and display id on happy path`() {
         handle(mapOf("token" to TOKEN, "display_id" to DISPLAY_ID))
 
-        verify { router.push(route = SurveyInnerRoute.Survey(token = TOKEN, displayId = DISPLAY_ID), onComplete = any()) }
+        verify { router.push(route = SurveyFeatureEntry.Survey(token = TOKEN, displayId = DISPLAY_ID), onComplete = any()) }
     }
 
     @Test
     fun `pushes survey route with null display id when absent`() {
         handle(mapOf("token" to TOKEN))
 
-        verify { router.push(route = SurveyInnerRoute.Survey(token = TOKEN, displayId = null), onComplete = any()) }
+        verify { router.push(route = SurveyFeatureEntry.Survey(token = TOKEN, displayId = null), onComplete = any()) }
     }
 
     private fun handle(queryParams: Map<String, String>) = SurveyDeepLinkHandler()

@@ -37,20 +37,20 @@ data class SwapEntry(
      * account's derivation path.
      */
     sealed interface AccountFlow {
-        @Serializable data object TopUp : AccountFlow
+        data object TopUp : AccountFlow
 
-        @Serializable data object Withdraw : AccountFlow
+        data object Withdraw : AccountFlow
 
-        @Serializable data object PredictionWithdraw : AccountFlow
+        data object PredictionWithdraw : AccountFlow
 
-        @Serializable data object PredictionTopUp : AccountFlow
+        data object PredictionTopUp : AccountFlow
 
-        @Serializable data object CollectiblesTopUp : AccountFlow
+        data object CollectiblesTopUp : AccountFlow
 
-        @Serializable data object CollectiblesWithdraw : AccountFlow
+        data object CollectiblesWithdraw : AccountFlow
 
-        @Serializable data object MoneyTopUp : AccountFlow
+        data object MoneyTopUp : AccountFlow
 
-        @Serializable data object MoneyWithdraw : AccountFlow
+        data object MoneyWithdraw : AccountFlow
     }
 }
