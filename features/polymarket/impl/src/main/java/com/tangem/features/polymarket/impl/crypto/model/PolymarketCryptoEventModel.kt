@@ -9,8 +9,10 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
+import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateListener
+import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
@@ -19,6 +21,7 @@ import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessa
 import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoChartSetup
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoEventUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +42,10 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     getEvent: GetPolymarketEventUseCase,
     observePrices: ObservePolymarketCryptoPricesUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    clock: PolymarketServerClock,
+    positionsRepository: PolymarketPositionsRepository,
+    deriveAddresses: DerivePolymarketAddressesUseCase,
+    positionsUpdateListener: PredictionPositionsUpdateListener,
+    private val clock: PolymarketServerClock,
     clockFormat: PolymarketCryptoClockFormat,
     private val router: Router,
     private val messageSender: UiMessageSender,
@@ -50,6 +56,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
     private val params = paramsContainer.require<PolymarketCryptoEventComponent.Params>()
     private var isDescriptionExpanded = false
     private var isResumed = false
+    private var quickBetAssetId: String? = null
 
     private val controller = PolymarketCryptoEventController(
         scope = modelScope,
@@ -58,6 +65,14 @@ internal class PolymarketCryptoEventModel @Inject constructor(
         getEvent = getEvent,
         observePrices = observePrices,
         observeQuotes = observeQuotes,
+        positions = PolymarketCryptoPositions(
+            scope = modelScope,
+            userWalletId = params.userWalletId,
+            repository = positionsRepository,
+            deriveAddresses = deriveAddresses,
+            updateListener = positionsUpdateListener,
+            dispatchers = dispatchers,
+        ),
         clock = clock,
         onStaleData = {
             messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
@@ -92,6 +107,7 @@ internal class PolymarketCryptoEventModel @Inject constructor(
 
     fun onPause() {
         isResumed = false
+        onQuickBetDismiss()
         controller.onPause()
     }
 
@@ -110,34 +126,73 @@ internal class PolymarketCryptoEventModel @Inject constructor(
 
     /**
      * The button that was tapped was drawn from an earlier state: by now its window may have ended or given way
-     * to another one. So the outcome is looked up in the window on screen at this moment, which is also the one
-     * the order is opened for, not the one the screen was opened with.
+     * to another one. So the outcome is looked up in the window on screen at this moment.
      */
     fun onOutcomeClick(assetId: String) {
-        val content = controller.state.value as? PolymarketCryptoEventState.Content ?: return
+        val content = contentNow() ?: return
+        if (content.quickBetOptions(assetId).isEmpty()) return
+        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
+        quickBetAssetId = assetId
+        show(content)
+    }
+
+    fun onQuickBetDismiss() {
+        quickBetAssetId = null
+        contentNow()?.let(::show)
+    }
+
+    /**
+     * The order is opened for the window on screen at this moment, not the one the menu was drawn from, and only
+     * for what that window still offers.
+     */
+    fun onQuickBetClick(assetId: String, action: PolymarketCryptoQuickBetUM.Action) {
+        if (assetId != quickBetAssetId) return
+        onQuickBetDismiss()
+        val content = contentNow() ?: return
         val shown = content.windows.shown
         val market = shown.markets.firstOrNull() ?: return
-        val isOffered = content.phase != PolymarketCryptoWindowPhase.ENDED &&
-            market.isAcceptingOrders &&
-            market.outcomes.any { it.assetId == assetId }
-        if (!isOffered) return
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                userWalletId = params.userWalletId,
-                eventId = shown.id,
-                marketId = market.id,
-                assetId = assetId,
-            ),
-        )
+        val options = content.quickBetOptions(assetId)
+        when (action) {
+            is PolymarketCryptoQuickBetUM.Action.Buy -> {
+                if (PolymarketCryptoQuickBetOption.CustomAmount !in options) return
+                router.push(
+                    PolymarketRoute.PlacePrediction(
+                        userWalletId = params.userWalletId,
+                        eventId = shown.id,
+                        marketId = market.id,
+                        assetId = assetId,
+                        amount = action.amount,
+                    ),
+                )
+            }
+            PolymarketCryptoQuickBetUM.Action.CashOut -> {
+                val position = content.positions[assetId] ?: return
+                if (options.none { it is PolymarketCryptoQuickBetOption.CashOut }) return
+                router.push(
+                    PolymarketRoute.ClosePosition(
+                        userWalletId = params.userWalletId,
+                        positionId = position.id,
+                        marketId = market.id,
+                        closesAtMillis = content.windows.window.end.toEpochMilli(),
+                    ),
+                )
+            }
+        }
     }
+
+    /** The state ticks once a second, so a tap is judged by the clock as it stands now. */
+    private fun contentNow(): PolymarketCryptoEventState.Content? =
+        (controller.state.value as? PolymarketCryptoEventState.Content)?.copy(nowMillis = clock.nowMillis())
 
     private fun show(state: PolymarketCryptoEventState) {
         when (state) {
             PolymarketCryptoEventState.Loading -> uiState.value = PolymarketCryptoEventUM.Loading
             PolymarketCryptoEventState.Failed -> uiState.value = PolymarketCryptoEventUM.Error
             PolymarketCryptoEventState.NotUpDown -> if (isResumed) openOrdinaryScreen()
-            is PolymarketCryptoEventState.Content -> uiState.value = converter.convert(state, isDescriptionExpanded)
+            is PolymarketCryptoEventState.Content -> {
+                if (quickBetAssetId?.let(state::quickBetOptions)?.isEmpty() == true) quickBetAssetId = null
+                uiState.value = converter.convert(state, isDescriptionExpanded, quickBetAssetId)
+            }
         }
     }
 

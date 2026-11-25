@@ -9,6 +9,7 @@ import com.tangem.features.polymarket.impl.common.PolymarketResolutionSourceUM
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.collections.immutable.ImmutableList
+import java.math.BigDecimal
 
 /** State of the crypto Up/Down event screen. */
 @Immutable
@@ -108,7 +109,11 @@ internal data class PolymarketCryptoFooterUM(
     enum class LiveLink { Hidden, Shown, Loading }
 }
 
-/** @property price share price of the outcome, e.g. "53¢", or a dash when unknown */
+/**
+ * @property price share price of the outcome, e.g. "53¢", or a dash when unknown
+ * @property isEnabled the outcome has something to offer and its menu is not open
+ * @property quickBet what the menu of the outcome offers; present while the menu is open
+ */
 @Immutable
 internal data class PolymarketCryptoOutcomeUM(
     val assetId: String,
@@ -116,7 +121,25 @@ internal data class PolymarketCryptoOutcomeUM(
     val price: TextReference,
     val accent: PolymarketOutcomeAccent,
     val isEnabled: Boolean,
+    val quickBet: ImmutableList<PolymarketCryptoQuickBetUM>? = null,
 )
+
+/** @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told */
+@Immutable
+internal data class PolymarketCryptoQuickBetUM(
+    val action: Action,
+    val title: TextReference,
+    val caption: TextReference? = null,
+) {
+
+    sealed interface Action {
+
+        /** @property amount the stake; without one it is left to be entered */
+        data class Buy(val amount: BigDecimal?) : Action
+
+        data object CashOut : Action
+    }
+}
 
 /**
  * What the price chart needs besides its data: the clock it runs on and the way it writes prices and times.

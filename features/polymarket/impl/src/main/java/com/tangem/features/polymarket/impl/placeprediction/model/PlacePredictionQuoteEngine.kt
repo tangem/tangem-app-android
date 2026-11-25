@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -28,6 +29,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionOrderQuoteUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.endInstantOrNull
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
@@ -86,6 +88,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
+import java.math.RoundingMode
 
 internal const val QUOTE_DEBOUNCE_MILLIS = 500L
 internal const val QUOTE_POLL_INTERVAL_MILLIS = 3_000L
@@ -165,7 +168,10 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     init {
         uiState.update(SetCollateralTransformer(currency = getPolymarketCollateralCurrencyUseCase()))
         when (val params = params) {
-            is PlacePredictionComponent.Params.Buy -> loadMarket(params = params)
+            is PlacePredictionComponent.Params.Buy -> {
+                params.amount?.let(::enterAmount)
+                loadMarket(params = params)
+            }
             is PlacePredictionComponent.Params.Sell -> loadPosition(params = params)
         }
         observeAccountStatus()
@@ -202,6 +208,14 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     fun onAmountChange(value: String, isPicked: Boolean = false) {
         uiState.update(SetAmountTransformer(value = value, isAmountFromFraction = isPicked))
         restartQuoteLoop(withDebounce = !isPicked)
+    }
+
+    private fun enterAmount(amount: BigDecimal) {
+        val value = amount.parseBigDecimal(
+            decimals = PolymarketConst.COLLATERAL_DISPLAY_DECIMALS,
+            roundingMode = RoundingMode.DOWN,
+        )
+        uiState.update(SetAmountTransformer(value = value, isAmountFromFraction = true))
     }
 
     fun onFractionClick(fraction: AmountFractionUM) {
