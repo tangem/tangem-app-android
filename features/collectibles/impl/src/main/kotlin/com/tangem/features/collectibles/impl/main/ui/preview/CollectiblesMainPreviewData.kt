@@ -35,7 +35,7 @@ internal object CollectiblesMainPreviewData {
             title = stringReference("View cards"),
             onClick = {},
         ),
-        isRegionRestricted = false,
+        regionRestrictionDescription = null,
         relink = CollectiblesMainUM.RelinkUM.Hidden,
         pendingPacks = persistentListOf(),
         menu = menu(isShown = false),

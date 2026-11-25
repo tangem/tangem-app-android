@@ -356,7 +356,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN a restricted region WHEN buyback tapped THEN the restriction is shown and no sale starts`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
+                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
                 val model = startModel()
                 var shownSheet: CollectiblesNftDetailsBottomSheetConfig? = null
                 model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -367,7 +367,7 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
-                assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted)
+                assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
             }
