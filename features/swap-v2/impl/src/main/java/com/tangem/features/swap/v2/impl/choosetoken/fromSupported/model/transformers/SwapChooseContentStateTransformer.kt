@@ -10,6 +10,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrency.ID.Companion.MAIN_NETWORK_L2_TYPE_NAME
 import com.tangem.domain.models.currency.CryptoCurrency.ID.Companion.MAIN_NETWORK_TYPE_NAME
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.swap.models.SwapCryptoCurrency
 import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
@@ -23,16 +24,18 @@ import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.toPersistentList
 
+@Suppress("LongParameterList")
 internal class SwapChooseContentStateTransformer(
     private val pairs: SwapCurrencies,
     private val tokenName: String,
     private val sourceNetworks: List<SourceNetwork>,
+    private val isNetworksRankingEnabled: Boolean,
     private val onNetworkClick: (SwapCurrencies, CryptoCurrency) -> Unit,
     private val onDismiss: () -> Unit,
     private val onSwapClick: (CryptoCurrency) -> Unit,
 ) : Transformer<SwapChooseTokenNetworkUM> {
     override fun transform(prevState: SwapChooseTokenNetworkUM): SwapChooseTokenNetworkUM {
-        val swapNetworks = pairs.fromGroup.available.map { availableCurrency ->
+        val swapNetworks = displayedCurrencies().map { availableCurrency ->
             val cryptoCurrency = availableCurrency.currencyStatus.currency
             val network = cryptoCurrency.network
 
@@ -56,11 +59,7 @@ internal class SwapChooseContentStateTransformer(
                     }
                 },
                 onNetworkClick = { onNetworkClick(pairs, availableCurrency.currencyStatus.currency) },
-                label = network.toSwapNetworkRank(
-                    isMainNetwork = isMain,
-                    isL2Network = isL2Network,
-                    sourceNetworks = sourceNetworks,
-                ).toNetworkLabelUM(networkId = network.rawId),
+                label = availableCurrency.networkRank().toNetworkLabelUM(networkId = network.rawId),
             )
         }.toPersistentList()
 
@@ -99,6 +98,30 @@ internal class SwapChooseContentStateTransformer(
                 },
             ),
         )
+    }
+
+    /** Ties follow the token's /v1/coins order, not express order; networks the token doesn't list go last in their rank */
+    private fun displayedCurrencies(): List<SwapCryptoCurrency> {
+        val available = pairs.fromGroup.available
+        if (!isNetworksRankingEnabled) return available
+
+        return available.sortedWith(
+            compareBy<SwapCryptoCurrency> { it.networkRank() }.thenBy { it.coinsListPosition() },
+        )
+    }
+
+    private fun SwapCryptoCurrency.networkRank(): NetworkRank {
+        val currency = currencyStatus.currency
+        return currency.network.toSwapNetworkRank(
+            isMainNetwork = currency is CryptoCurrency.Coin,
+            isL2Network = BlockchainUtils.isL2Network(networkId = currency.network.rawId),
+            sourceNetworks = sourceNetworks,
+        )
+    }
+
+    private fun SwapCryptoCurrency.coinsListPosition(): Int {
+        val rawId = currencyStatus.currency.network.rawId
+        return sourceNetworks.indexOfFirst { it.network.rawId == rawId }.takeIf { it >= 0 } ?: Int.MAX_VALUE
     }
 }
 

@@ -13,6 +13,7 @@ import com.tangem.domain.swap.models.SwapTxType
 import com.tangem.domain.swap.usecase.GetSwapSupportedPairsUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.managetokens.component.analytics.CommonManageTokensAnalyticEvents
+import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.swap.v2.api.choosetoken.SwapChooseTokenNetworkComponent
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
@@ -41,6 +42,7 @@ internal class SwapChooseTokenNetworkModel @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val swapChooseTokenAlertFactory: SwapChooseTokenAlertFactory,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : Model() {
 
     private val params: SwapChooseTokenNetworkComponent.Params = paramsContainer.require()
@@ -118,6 +120,7 @@ internal class SwapChooseTokenNetworkModel @Inject constructor(
                     onNetworkClick = ::onSwapTokenClick,
                     tokenName = params.token.name,
                     sourceNetworks = params.token.availableNetworks,
+                    isNetworksRankingEnabled = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled,
                     onDismiss = params.onDismiss,
                     onSwapClick = params.onSwapClick,
                 ),
