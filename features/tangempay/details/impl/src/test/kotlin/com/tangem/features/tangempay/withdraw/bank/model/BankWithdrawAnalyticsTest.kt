@@ -432,7 +432,7 @@ internal class BankWithdrawAnalyticsTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN MXN toggle off WHEN wizard step reported THEN events go out as before the MXN analytics`(
+        fun `GIVEN MXN toggle off WHEN wizard step reported THEN events go out without MXN params`(
             model: MoneyAccountModel,
         ) {
             // Act
@@ -462,12 +462,12 @@ internal class BankWithdrawAnalyticsTest {
             MoneyAccountModel(
                 step = "send clicked",
                 report = { onSendClicked() },
-                expectedEvents = listOf(transferEvent("VA Offramp Recipient Transfer Confirmed")),
+                expectedEvents = emptyList(),
             ),
             MoneyAccountModel(
                 step = "transfer confirmed",
                 report = { onTransferConfirmed(savedRecipientDraft()) },
-                expectedEvents = emptyList(),
+                expectedEvents = listOf(transferEvent("VA Offramp Recipient Transfer Confirmed")),
             ),
             MoneyAccountModel(
                 step = "send attempted over ACH",
