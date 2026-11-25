@@ -372,8 +372,11 @@ request keeps the known verdict.
 
 Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `Restricted` calls `onRestricted`; `Allowed`
 and `Unknown` let the action run. `onRestricted` opens a
-`RegionRestricted` config in the screen's own sheet slot (onboarding, main, machine details, confirm order), which
-draws `CollectiblesRegionRestrictionsSheet`. The sheet is not a `ModalMessage`: those are drawn by the root
+`RegionRestricted(countryCode)` config in the screen's own sheet slot (onboarding, main, machine details, confirm
+order, card details), which draws `CollectiblesRegionRestrictionsSheet`. The banner and the sheet share
+`regionRestrictionDescription`: the country's display name from `CountryNames.resolveDisplayName`
+(`collectibles_region_restrictions_description_region`), or `collectibles_region_restrictions_subtitle` when there is
+no code or the platform cannot name it. The sheet is not a `ModalMessage`: those are drawn by the root
 `EventMessageEffect` outside the modal host, as an opaque dialog window without glass. Withdrawal, opening an already
 bought pack and the catalogue are never gated.
 
