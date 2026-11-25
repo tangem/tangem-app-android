@@ -16,4 +16,6 @@ dependencies {
     // endregion
 
     implementation(deps.hilt.core)
+
+    testImplementation(projects.test.core)
 }
