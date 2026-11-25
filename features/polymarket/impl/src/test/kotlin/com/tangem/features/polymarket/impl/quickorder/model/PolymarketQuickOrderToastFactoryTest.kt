@@ -47,13 +47,12 @@ internal class PolymarketQuickOrderToastFactoryTest {
 
     @ParameterizedTest
     @EnumSource(PredictionOrderSide::class)
-    fun `GIVEN an order whose fill is not known yet WHEN create THEN there is no toast`(side: PredictionOrderSide) {
+    fun `GIVEN an order still processing WHEN create THEN there is no toast`(side: PredictionOrderSide) {
         // Act
-        val actual = listOf(PlaceResultUM.StillProcessing(PLACED_AT), PlaceResultUM.Submitted(PLACED_AT))
-            .map { PolymarketQuickOrderToastFactory.create(result = it, side = side) }
+        val actual = PolymarketQuickOrderToastFactory.create(result = PlaceResultUM.StillProcessing(PLACED_AT), side = side)
 
         // Assert
-        assertThat(actual).containsExactly(null, null)
+        assertThat(actual).isNull()
     }
 
     @Test

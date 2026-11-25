@@ -44,14 +44,14 @@ internal object PlaceResultUMConverter {
     ): PlaceOutcome {
         val status = result.status?.trim()
         if (status.equals(DELAYED_STATUS, ignoreCase = true)) {
-            val orderId = result.orderId?.takeIf { it.isNotBlank() } ?: return submitted(placedAt = placedAt)
+            val orderId = result.orderId?.takeIf { it.isNotBlank() } ?: return unknownFill(placedAt = placedAt)
             return PlaceOutcome.Delayed(orderId = orderId, placedAt = placedAt)
         }
 
         val isMatched = status.equals(MATCHED_STATUS, ignoreCase = true)
         val filledShares = result.sharesLeg(side = side)
 
-        if (!isMatched || filledShares == null) return submitted(placedAt = placedAt)
+        if (!isMatched || filledShares == null) return unknownFill(placedAt = placedAt)
 
         return when {
             filledShares.signum() <= 0 -> PlaceOutcome.Anomalous(reason = ZERO_SHARES_REASON)
@@ -67,7 +67,7 @@ internal object PlaceResultUMConverter {
                         ),
                     )
                 }
-                ?: submitted(placedAt = placedAt)
+                ?: unknownFill(placedAt = placedAt)
             else -> result.collateralLeg(side = side)
                 ?.let { spent ->
                     PlaceOutcome.Reportable(
@@ -86,7 +86,7 @@ internal object PlaceResultUMConverter {
                         ),
                     )
                 }
-                ?: submitted(placedAt = placedAt)
+                ?: unknownFill(placedAt = placedAt)
         }
     }
 
@@ -163,5 +163,5 @@ internal object PlaceResultUMConverter {
             .coerceAtLeast(BigDecimal.ZERO.setScale(FIAT_SCALE))
     }
 
-    private fun submitted(placedAt: Long) = PlaceOutcome.Reportable(result = PlaceResultUM.Submitted(placedAt))
+    private fun unknownFill(placedAt: Long) = PlaceOutcome.Reportable(result = PlaceResultUM.StillProcessing(placedAt))
 }

@@ -216,9 +216,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
                 orderState.update(SetSubmitTransformer(submit = SubmitUM.Idle))
                 settleButtonIfIdle()
             }
-            is PlaceResultUM.Submitted,
-            is PlaceResultUM.StillProcessing,
-            -> {
+            is PlaceResultUM.StillProcessing -> {
                 isStillProcessing.value = true
                 onPause()
             }

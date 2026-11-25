@@ -440,6 +440,26 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
+    fun `GIVEN no answer from the exchange WHEN it is placed THEN the sheet says it is still processing`() =
+        runSheetTest {
+            // Arrange
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.isStillProcessing).isTrue()
+            assertThat(dismissals).isEqualTo(0)
+            verify(exactly = 0) { messageSender.send(any()) }
+            verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
+            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+        }
+
+    @Test
     fun `GIVEN an order being signed WHEN the screen pauses and resumes THEN prices wait for the result`() = runSheetTest {
         // Arrange
         val signature = CompletableDeferred<Unit>()
