@@ -120,7 +120,8 @@ internal class DefaultPolymarketRepositoryTest {
     private val geoApi: PolymarketGeoApi = mockk()
     private val relayerApi: PolymarketRelayerApi = mockk()
     private val clobApi: PolymarketClobApi = mockk()
-    private val walletErrorResolver = PolymarketWalletErrorResolver(ProblemDetailParser(Moshi.Builder().build()))
+    private val problemDetailParser = ProblemDetailParser(Moshi.Builder().build())
+    private val walletErrorResolver = PolymarketWalletErrorResolver(problemDetailParser)
     private val authErrorResolver = PolymarketAuthErrorResolver()
     private val eventErrorResolver = PolymarketEventErrorResolver()
     private val placeOrderErrorResolver = PredictionPlaceOrderErrorResolver()
@@ -142,6 +143,7 @@ internal class DefaultPolymarketRepositoryTest {
         authErrorResolver = authErrorResolver,
         eventErrorResolver = eventErrorResolver,
         placeOrderErrorResolver = placeOrderErrorResolver,
+        problemDetailParser = problemDetailParser,
         l2HeaderBuilder = l2HeaderBuilder,
         serverClock = serverClock,
         dispatchers = dispatchers,
@@ -461,6 +463,7 @@ internal class DefaultPolymarketRepositoryTest {
                 authErrorResolver = authErrorResolver,
                 eventErrorResolver = eventErrorResolver,
                 placeOrderErrorResolver = placeOrderErrorResolver,
+                problemDetailParser = problemDetailParser,
                 l2HeaderBuilder = l2HeaderBuilder,
                 serverClock = serverClock,
                 // The silent retry waits on a virtual-time dispatcher, so the test skips the 2s delay.
@@ -1721,6 +1724,33 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result.leftOrNull()).isEqualTo(PredictionOrderQuoteError.Network)
     }
 
+    @Test
+    fun `GIVEN 403 WALLET_NOT_AUTHORIZED WHEN getOrderQuote THEN reports WalletNotAuthorized`() = runTest {
+        // Arrange
+        coEvery { api.getOrderQuote(walletId = WALLET_ID, request = any()) } returns
+            httpError(Code.FORBIDDEN, body = WALLET_NOT_AUTHORIZED_BODY)
+
+        // Act
+        val result = repository.getOrderQuote(userWalletId = userWalletId, request = quoteRequest())
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(PredictionOrderQuoteError.WalletNotAuthorized)
+    }
+
+    @Test
+    fun `GIVEN 403 without a code WHEN getOrderQuote THEN the status survives for the poller`() = runTest {
+        // Arrange
+        coEvery { api.getOrderQuote(walletId = WALLET_ID, request = any()) } returns
+            httpError(Code.FORBIDDEN, body = "forbidden")
+
+        // Act
+        val result = repository.getOrderQuote(userWalletId = userWalletId, request = quoteRequest())
+
+        // Assert
+        assertThat(result.leftOrNull())
+            .isEqualTo(PredictionOrderQuoteError.Unknown(httpCode = 403, detail = "forbidden"))
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> unknownError(cause: Throwable): ApiResponse<T> =
         ApiResponse.Error(ApiResponseError.UnknownException(cause)) as ApiResponse<T>
@@ -1742,6 +1772,7 @@ internal class DefaultPolymarketRepositoryTest {
     data class ForeignSignatureModel(val identity: PolymarketClobIdentity, val signature: String)
 
     private companion object {
+        const val WALLET_NOT_AUTHORIZED_BODY = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
         const val SPENDER = "0xe111180000d2663c0091e4f400237545b87b996b"
         const val TIMESTAMP_TOLERANCE_SECONDS = 60L
         const val OWNER = "0xAbC0000000000000000000000000000000000001"
