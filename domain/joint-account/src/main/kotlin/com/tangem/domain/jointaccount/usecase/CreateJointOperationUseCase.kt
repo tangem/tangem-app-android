@@ -3,6 +3,7 @@ package com.tangem.domain.jointaccount.usecase
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
@@ -12,6 +13,7 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
+import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSigningError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
@@ -97,25 +99,30 @@ class CreateJointOperationUseCase(
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
 
-        ensure(jointAccount.inFlightOperations[chainId] == null) { JointOperationCreateError.SlotBusy }
-
-        val payload = createPayload(safeAddress).bind()
-
+        val payload = createPayload(safeAddress)
         val ownerAddress = ownerAddressResolver
             .resolve(userWalletId = userWalletId, ownerKeyIndex = account.ownerKeyIndex)
             .mapLeft(JointOperationCreateError::Failed)
-            .bind()
-            ?: raise(JointOperationCreateError.Failed(cause = IllegalStateException("The owner key is not derived")))
+
+        jointAccount.inFlightOperations[chainId]?.let { inFlight ->
+            val isOwnAttempt = inFlight.isCreatedBy(
+                ownerAddress = ownerAddress.getOrNull(),
+                call = payload.getOrNull()?.call,
+            )
+            raise(if (isOwnAttempt) JointOperationCreateError.AlreadyCreated else JointOperationCreateError.SlotBusy)
+        }
 
         checkBuildAndVerify(
             account = account,
             network = network,
             jointAccount = jointAccount,
-            payload = payload,
+            payload = payload.bind(),
             gasToken = gasToken,
             chainId = chainId,
             safeAddress = safeAddress,
-            ownerAddress = ownerAddress,
+            ownerAddress = ownerAddress.bind() ?: raise(
+                JointOperationCreateError.Failed(cause = IllegalStateException("The owner key is not derived")),
+            ),
         ).bind()
     }
 
@@ -254,7 +261,37 @@ class CreateJointOperationUseCase(
                 safeTx = prepared.safeTx,
                 signature = signature,
             )
-            .bind()
+            .getOrElse { error ->
+                if (error !is JointOperationCreateError.Failed) raise(error)
+                ensureCreatedAfterLostAnswer(prepared = prepared, error = error)
+            }
+    }
+
+    /**
+
+     * back. The refreshed list settles it — the slot either holds this very operation or the failure is real.
+     */
+    private suspend fun Raise<JointOperationCreateError>.ensureCreatedAfterLostAnswer(
+        prepared: PreparedJointOperation.Creation,
+        error: JointOperationCreateError.Failed,
+    ) {
+        val accountId = prepared.account.accountId
+
+        fetcher(params = SingleJointAccountListFetcher.Params(userWalletId = accountId.userWalletId))
+            .getOrElse { raise(error) }
+
+        val inFlight = supplier.find(accountId = accountId)?.inFlightOperations?.get(prepared.chainId)
+        val isCreated = inFlight?.isCreatedBy(ownerAddress = prepared.ownerAddress, call = prepared.call) == true
+        ensure(isCreated) { error }
+    }
+
+    private fun JointOperation.isCreatedBy(ownerAddress: String?, call: SafeInnerCall?): Boolean {
+        if (ownerAddress == null || call == null) return false
+
+        return initiator.equals(ownerAddress, ignoreCase = true) &&
+            safeTx.to.equals(call.to, ignoreCase = true) &&
+            safeTx.value == call.value &&
+            safeTx.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
     }
 
     /** Only the two known transfer shapes exist, and the Safe never calls itself */
@@ -310,6 +347,7 @@ class CreateJointOperationUseCase(
 
     private companion object {
         const val UINT256_BITS = 256
+        const val HEX_PREFIX = "0x"
         val ADDRESS_FORMAT = Regex(pattern = "^0x[0-9a-fA-F]{40}$")
     }
 }
