@@ -16,11 +16,6 @@ internal sealed interface HotWalletInnerRoute : FeatureEntry {
         val userWalletId: UserWalletId,
     ) : HotWalletInnerRoute
 
-    data class WalletActivation(
-        val userWalletId: UserWalletId,
-        val isBackupExists: Boolean,
-    ) : HotWalletInnerRoute
-
     data class CreateWalletBackup(
         val userWalletId: UserWalletId,
         val analyticsSource: String,

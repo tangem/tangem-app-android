@@ -58,4 +58,9 @@ sealed interface HotWalletEntry : FeatureEntry {
         val shouldDeleteCloudBackup: Boolean = false,
         val shouldDeleteSocialRecovery: Boolean = false,
     ) : HotWalletEntry
+
+    data class WalletActivation(
+        val userWalletId: UserWalletId,
+        val isBackupExists: Boolean,
+    ) : HotWalletEntry
 }
