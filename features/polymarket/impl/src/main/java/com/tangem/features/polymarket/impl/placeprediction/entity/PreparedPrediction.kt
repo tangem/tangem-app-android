@@ -47,7 +47,6 @@ private fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
         is PlaceResultUM.Filled -> result.shares
         is PlaceResultUM.PartiallyFilled -> result.shares
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> null
     } ?: return false

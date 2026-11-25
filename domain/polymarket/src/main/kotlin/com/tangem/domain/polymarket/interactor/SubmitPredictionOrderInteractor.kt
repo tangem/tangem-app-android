@@ -113,6 +113,7 @@ class SubmitPredictionOrderInteractor(
         -> true
         is PredictionPlaceOrderError.Rejected,
         is PredictionPlaceOrderError.NoLiquidity,
+        PredictionPlaceOrderError.NoConnection,
         is PredictionPlaceOrderError.Ambiguous,
         PredictionPlaceOrderError.MarketClosed,
         -> false
