@@ -1,11 +1,11 @@
 package com.tangem.features.jointaccount.analytics
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.BlockaidResult
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.BlockaidSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
@@ -294,9 +294,9 @@ internal class JointAccountAnalyticsEventTest {
     inner class CreationSource {
 
         @ParameterizedTest
-        @EnumSource(AppRoute.JointAccountCreation.Source::class)
+        @EnumSource(JointAccountFeatureEntry.JointAccountCreation.Source::class)
         fun `GIVEN a source WHEN Intro Screen Opened built THEN id and params match the spec`(
-            source: AppRoute.JointAccountCreation.Source,
+            source: JointAccountFeatureEntry.JointAccountCreation.Source,
         ) {
             // Act
             val event = JointAccountAnalyticsEvent.IntroScreenOpened(source = source)
@@ -307,9 +307,9 @@ internal class JointAccountAnalyticsEventTest {
         }
 
         @ParameterizedTest
-        @EnumSource(AppRoute.JointAccountCreation.Source::class)
+        @EnumSource(JointAccountFeatureEntry.JointAccountCreation.Source::class)
         fun `GIVEN a source WHEN Button Create Joint Account built THEN id and params match the spec`(
-            source: AppRoute.JointAccountCreation.Source,
+            source: JointAccountFeatureEntry.JointAccountCreation.Source,
         ) {
             // Act
             val event = JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source)
@@ -319,10 +319,10 @@ internal class JointAccountAnalyticsEventTest {
             assertThat(event.params).isEqualTo(mapOf("Source" to source.specValue()))
         }
 
-        private fun AppRoute.JointAccountCreation.Source.specValue(): String = when (this) {
-            AppRoute.JointAccountCreation.Source.AddAccount -> "Settings"
-            AppRoute.JointAccountCreation.Source.MainScreen -> "Markets"
-            AppRoute.JointAccountCreation.Source.AllServices -> "All Services"
+        private fun JointAccountFeatureEntry.JointAccountCreation.Source.specValue(): String = when (this) {
+            JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount -> "Settings"
+            JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen -> "Markets"
+            JointAccountFeatureEntry.JointAccountCreation.Source.AllServices -> "All Services"
         }
     }
 

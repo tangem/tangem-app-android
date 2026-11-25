@@ -26,6 +26,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
@@ -191,14 +192,14 @@ internal class AddAccountBlockModel @Inject constructor(
     }
 
     fun onJointAccountClick(config: AddAccountBlockComponent.BottomSheetConfig.AccountType) {
-        val source = AppRoute.JointAccountCreation.Source.MainScreen
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
         bottomSheetNavigation.dismiss()
         if (config.isJointAccountLimitReached) {
             sendJointLimitReached()
             messageSender.send(accountLimitReachedDialog(limit = AccountList.MAX_JOINT_ACCOUNTS_COUNT))
         } else {
-            openWhenSheetsClosed(AppRoute.JointAccountCreation(userWalletId = config.userWalletId, source = source))
+            openWhenSheetsClosed(JointAccountFeatureEntry.JointAccountCreation(userWalletId = config.userWalletId, source = source))
         }
     }
 

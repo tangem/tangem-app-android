@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushZooming
@@ -28,13 +27,16 @@ import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
+import com.tangem.features.allservices.api.AllServicesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesEntry
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.details.component.DetailsEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
 import com.tangem.features.nft.component.NFTEntry
 import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.send.api.SendEntry
 import com.tangem.features.tangempay.components.TangemPayDetailsEntry
 import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
@@ -80,7 +82,7 @@ internal class DefaultWalletRouter @Inject constructor(
 
     override fun openAllServicesScreen() {
         router.pushZooming(
-            route = AppRoute.AllServices,
+            route = AllServicesFeatureEntry,
             sourceKey = WalletTopBarConfig.ALL_SERVICES_SHARED_TRANSITION_KEY,
         )
     }
@@ -94,7 +96,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openJointAccountMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
-        router.push(AppRoute.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId))
+        router.push(JointAccountFeatureEntry.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId))
     }
 
     override fun openJointOperation(userWalletId: UserWalletId, currency: CryptoCurrency, operationId: String) {
@@ -160,7 +162,7 @@ internal class DefaultWalletRouter @Inject constructor(
     }
 
     override fun openPolymarket(userWalletId: UserWalletId) {
-        router.push(AppRoute.Polymarket(userWalletId = userWalletId))
+        router.push(PolymarketFeatureEntry(userWalletId = userWalletId))
     }
 
     override fun openCollectibles(userWalletId: UserWalletId) {
