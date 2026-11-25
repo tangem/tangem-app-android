@@ -1023,6 +1023,7 @@ internal data class TangemAvatarStory(
     val hasAccountIndicator: Boolean,
     val hasLetter: Boolean,
     val isRemoteAsset: Boolean,
+    val isIllustration: Boolean,
     val isRoundedSquare: Boolean,
     val onVariantChange: (Variant) -> Unit,
     val onAccountVariantChange: (AccountVariant) -> Unit,
@@ -1034,6 +1035,7 @@ internal data class TangemAvatarStory(
     val onAccountIndicatorToggle: () -> Unit,
     val onLetterToggle: () -> Unit,
     val onRemoteAssetToggle: () -> Unit,
+    val onIllustrationToggle: () -> Unit,
     val onRoundedSquareToggle: () -> Unit,
 ) : DsStoryBookPage {
 
