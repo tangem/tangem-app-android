@@ -48,6 +48,7 @@ internal fun TransactionCardSimple(
     onSelectTokenClick: () -> Unit,
     modifier: Modifier = Modifier,
     slippageUM: SwapSlippageUM.Content? = null,
+    isFullyClickable: Boolean = false,
 ) {
     val cardTag = when (swapCardState.type) {
         is TransactionCardType.Inputtable -> SwapTokenScreenTestTags.SWAP_CARD
@@ -55,16 +56,19 @@ internal fun TransactionCardSimple(
     }
 
     val onChangeTokenClick = onSelectTokenClick.takeUnless { swapCardState.isSelectionLocked }
+    val onCardClick = onChangeTokenClick.takeIf { isFullyClickable }
 
     when (swapCardState) {
         is SwapCardState.Empty -> SimpleTransactionCardEmpty(
             cardState = swapCardState,
             onChangeTokenClick = onChangeTokenClick,
+            onCardClick = onCardClick,
             modifier = modifier.testTag(cardTag),
         )
         is SwapCardState.SwapCardData -> SimpleTransactionCardData(
             cardState = swapCardState,
             onChangeTokenClick = onChangeTokenClick,
+            onCardClick = onCardClick,
             modifier = modifier.testTag(cardTag),
             slippageUM = slippageUM,
         )
@@ -77,14 +81,17 @@ private fun SimpleTransactionCardData(
     cardState: SwapCardState.SwapCardData,
     modifier: Modifier = Modifier,
     onChangeTokenClick: (() -> Unit)? = null,
+    onCardClick: (() -> Unit)? = null,
     slippageUM: SwapSlippageUM.Content? = null,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .background(
-                shape = RoundedCornerShape(16.dp),
+                shape = shape,
                 color = TangemTheme.colors3.bg.secondary,
             )
+            .cardClickable(shape = shape, onClick = onCardClick)
             .fillMaxWidth(),
     ) {
         Column(
@@ -135,13 +142,16 @@ private fun SimpleTransactionCardEmpty(
     cardState: SwapCardState.Empty,
     modifier: Modifier = Modifier,
     onChangeTokenClick: (() -> Unit)? = null,
+    onCardClick: (() -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .background(
-                shape = RoundedCornerShape(12.dp),
+                shape = shape,
                 color = TangemTheme.colors3.bg.secondary,
             )
+            .cardClickable(shape = shape, onClick = onCardClick)
             .padding(
                 top = 12.dp,
                 start = 12.dp,
@@ -323,7 +333,7 @@ private fun SimpleContent(cardData: SwapCardState.SwapCardData, slippageUM: Swap
             val sumTextModifier = Modifier.defaultMinSize(minHeight = 32.dp)
             when (type) {
                 is TransactionCardType.ReadOnly -> {
-                    val value = cardData.amountField?.value
+                    val value = cardData.readOnlyAmount()
                     if (value != null) {
                         Text(
                             text = value,
