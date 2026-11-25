@@ -24,16 +24,23 @@ import okhttp3.Response
  * On unrecoverable proof-generation failures (e.g. device key unavailable) the request is passed
  * through unmodified — the upstream HTTP layer will surface the resulting 401/403 and the
  * `SessionAuthenticator` (if installed) will attempt recovery.
+ *
+ * The final response goes to [WalletNotAuthorizedHandler], which forgets a wallet the service refused as not linked.
  */
-class DpopAuthorizationInterceptor(
+class DpopAuthorizationInterceptor internal constructor(
     private val store: SessionTokensStore,
     private val proofFactory: DpopProofFactory,
     // Lazy to break the interceptor → refresher → AuthApi → OkHttp cycle (the client already
     // resolves this interceptor through a Provider, so this only ever runs at request time).
     private val refresher: Lazy<SessionTokenRefresher>,
+    private val walletNotAuthorizedHandler: WalletNotAuthorizedHandler,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        return authorize(chain).also(walletNotAuthorizedHandler::onResponse)
+    }
+
+    private fun authorize(chain: Interceptor.Chain): Response {
         val original = chain.request()
 
         if (!original.requiresDpopProof()) return chain.proceed(original)
