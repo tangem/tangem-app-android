@@ -1,5 +1,7 @@
 package com.tangem.data.mcp.repository
 
+import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import android.util.Base64
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
@@ -124,6 +126,28 @@ internal class DefaultMcpRepositoryTest {
 
             // Assert
             coVerify(exactly = 1) { mcpApi.getSessions() }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["{\"status\":403,\"code\":\"WALLET_NOT_AUTHORIZED\"}", "{\"status\":403}"])
+        fun `GIVEN approve refused with 403 WHEN approve THEN only the wallet-not-authorized code means not linked`(
+            body: String,
+        ) = runTest {
+            // Arrange
+            coEvery { mcpApi.approveDeviceVerification(any(), any(), any()) } returns apiError(
+                ApiResponseError.HttpException(
+                    code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                    message = null,
+                    errorBody = body,
+                ),
+            )
+
+            // Act
+            val actual = repository.approveDeviceVerification(verification = VERIFICATION, walletId = WALLET_ID)
+
+            // Assert
+            val isNotLinked = actual.leftOrNull() is McpWalletNotLinkedException
+            assertThat(isNotLinked).isEqualTo(body.contains("WALLET_NOT_AUTHORIZED"))
         }
 
         @Test
@@ -476,10 +500,12 @@ internal class DefaultMcpRepositoryTest {
     inner class GetIntentHistory {
 
         @Test
-        fun `GIVEN history page WHEN getIntentHistory THEN hex wallet id and one-based page are sent`() = runTest {
+        fun `GIVEN history page WHEN getIntentHistory THEN hex wallet id, session and one-based page are sent`() = runTest {
             // Arrange
             val walletId = UserWalletId("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")
-            coEvery { mcpApi.getIntentHistory(walletId.stringValue, page = 2, limit = 20) } returns ApiResponse.Success(
+            coEvery {
+                mcpApi.getIntentHistory(walletId.stringValue, SESSION_ID, page = 2, limit = 20)
+            } returns ApiResponse.Success(
                 McpIntentHistoryResponse(
                     items = listOf(
                         McpIntentHistoryItemResponse(
@@ -496,7 +522,7 @@ internal class DefaultMcpRepositoryTest {
             )
 
             // Act
-            val actual = repository.getIntentHistory(walletId = walletId, page = 2, limit = 20)
+            val actual = repository.getIntentHistory(walletId = walletId, sessionId = SESSION_ID, page = 2, limit = 20)
 
             // Assert
             val expected = McpIntentHistoryPage(
@@ -512,16 +538,16 @@ internal class DefaultMcpRepositoryTest {
                 nextPage = null,
             )
             assertThat(actual).isEqualTo(Either.Right(expected))
-            coVerify(exactly = 1) { mcpApi.getIntentHistory(walletId.stringValue, page = 2, limit = 20) }
+            coVerify(exactly = 1) { mcpApi.getIntentHistory(walletId.stringValue, SESSION_ID, page = 2, limit = 20) }
         }
 
         @Test
         fun `GIVEN api error WHEN getIntentHistory THEN the cause is passed through`() = runTest {
             // Arrange
-            coEvery { mcpApi.getIntentHistory(any(), any(), any()) } returns apiError(NETWORK_ERROR)
+            coEvery { mcpApi.getIntentHistory(any(), any(), any(), any()) } returns apiError(NETWORK_ERROR)
 
             // Act
-            val actual = repository.getIntentHistory(walletId = WALLET_ID, page = 1, limit = 20)
+            val actual = repository.getIntentHistory(walletId = WALLET_ID, sessionId = SESSION_ID, page = 1, limit = 20)
 
             // Assert
             assertThat(actual).isEqualTo(Either.Left(NETWORK_ERROR))

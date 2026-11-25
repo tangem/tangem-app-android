@@ -5,7 +5,6 @@ import java.math.BigDecimal
 /**
  * @property insuredValue appraised value in whole USD
  * @property rarity only the Collector Crypt gacha API sends it; `null` for an inventory NFT read through Moralis
- * @property backImageUrl the on-chain metadata has no back face; `null` until it is loaded from another source
  */
 data class CollectibleNft(
     val nftAddress: String,
@@ -19,8 +18,7 @@ data class CollectibleNft(
     val grade: Grade?,
     val insuredValue: BigDecimal?,
     val rarity: CollectibleRarity?,
-    val frontImageUrl: String?,
-    val backImageUrl: String?,
+    val images: CollectibleImages,
 ) {
 
     enum class Type { CARD, SEALED, UNKNOWN }

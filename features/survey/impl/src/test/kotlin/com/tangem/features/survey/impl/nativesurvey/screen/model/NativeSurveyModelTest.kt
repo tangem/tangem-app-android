@@ -35,9 +35,11 @@ import com.tangem.features.survey.impl.nativesurvey.repository.SurveySubmitError
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM.BodyUM
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.justRun
@@ -76,9 +78,10 @@ internal class NativeSurveyModelTest {
         events.clear()
         messages.clear()
         every { getUserWalletUseCase(USER_WALLET_ID) } returns userWallet.right()
-        coEvery { repository.load(entry()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = true)
+        coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = true)
         justRun { analyticsEventHandler.send(capture(events)) }
         justRun { uiMessageSender.send(capture(messages)) }
+        coJustRun { repository.refuseSheet(any(), any(), any()) }
     }
 
     @AfterEach
@@ -350,6 +353,62 @@ internal class NativeSurveyModelTest {
             assertThat(events).containsExactly(opened(), closed(method, isScoreSelected = true)).inOrder()
         }
 
+    @ParameterizedTest
+    @EnumSource(value = CloseMethod::class, names = ["CROSS", "SYSTEM_BACK"])
+    fun `GIVEN a sheet survey WHEN the form is abandoned and gone THEN the sheet is refused`(method: CloseMethod) =
+        runTest {
+            // Arrange
+            val model = createModel(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+
+            // Act
+            when (method) {
+                CloseMethod.CROSS -> model.form().onCloseClick()
+                else -> model.onSystemBack()
+            }
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                repository.refuseSheet(SURVEY_ID, retryAfterCloseDays = 30, repeatAfterDays = REPEAT_AFTER_DAYS)
+            }
+        }
+
+    @Test
+    fun `GIVEN a survey from a link WHEN the form is abandoned THEN nothing is refused`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.form().onCloseClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SurveySubmitError::class)
+    fun `GIVEN a survey from the sheet and a failed answer WHEN closed THEN the sheet is not refused`(
+        error: SurveySubmitError,
+    ) = runTest {
+        // Arrange
+        coEvery { repository.submit(any(), any(), any(), any()) } returns error.left()
+        val model = createModel(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        model.form().scoreClick()(9)
+        model.form().onSubmitClick()
+        advanceUntilIdle()
+
+        // Act
+        (messages.single() as DialogMessage).onDismissRequest()
+        model.uiState.value.onCloseClick()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { router.navigate(any(), any()) }
+        coVerify(exactly = 0) { repository.refuseSheet(any(), any(), any()) }
+    }
+
     @Test
     fun `GIVEN the form WHEN closed by the cross and then by back THEN it closes once with Closed`() = runTest {
         // Arrange
@@ -425,6 +484,7 @@ internal class NativeSurveyModelTest {
         isAlreadyAnswered: Boolean = false,
         source: AppRoute.NativeSurvey.Source = AppRoute.NativeSurvey.Source.LINK,
         isFromCache: Boolean = true,
+        retryAfterCloseDays: Int? = null,
     ): NativeSurveyModel {
         val model = NativeSurveyModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
@@ -437,6 +497,7 @@ internal class NativeSurveyModelTest {
                     userWalletId = USER_WALLET_ID,
                     isAlreadyAnswered = isAlreadyAnswered,
                     isFromCache = isFromCache,
+                    retryAfterCloseDays = retryAfterCloseDays,
                 ),
             ),
             router = router,
@@ -444,6 +505,7 @@ internal class NativeSurveyModelTest {
             getUserWalletUseCase = getUserWalletUseCase,
             analyticsEventHandler = analyticsEventHandler,
             uiMessageSender = uiMessageSender,
+            appCoroutineScope = TestAppCoroutineScope(this),
         )
         advanceUntilIdle()
         models += model

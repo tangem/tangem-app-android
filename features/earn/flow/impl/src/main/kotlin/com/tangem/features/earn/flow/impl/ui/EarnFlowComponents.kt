@@ -41,9 +41,6 @@ import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.notifications.toBannerButtons
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.loader.TangemLoader
@@ -269,25 +266,4 @@ internal fun EarnPercentButtons(items: ImmutableList<PredefinedPercentButtonUM>,
             )
         }
     }
-}
-
-/** Only `text`, `type`, `tangemIconUM`, `iconPosition`, the states and `onClick` of [TangemButtonUM] apply. */
-@Composable
-internal fun EarnFlowButton(button: TangemButtonUM, modifier: Modifier = Modifier) {
-    TangemButton(
-        modifier = modifier,
-        variant = if (button.type == TangemButtonType.Primary) {
-            TangemButton.Variant.Primary
-        } else {
-            TangemButton.Variant.Secondary
-        },
-        size = TangemButton.Size.X12,
-        text = button.text,
-        isEnabled = button.isEnabled,
-        isDimmed = button.isDimmed,
-        isLoading = button.isLoading,
-        iconStart = button.tangemIconUM.takeIf { button.iconPosition == TangemButtonIconPosition.Start },
-        iconEnd = button.tangemIconUM.takeIf { button.iconPosition == TangemButtonIconPosition.End },
-        onClick = button.onClick,
-    )
 }

@@ -107,19 +107,19 @@ internal class DefaultNativeSurveyRepository @Inject constructor(
         return stateStore.deviceRecord(entry.surveyId)?.isAnswerActive(currentTimeProvider.nowMillis()) == true
     }
 
-    override suspend fun isSheetClosed(entry: SurveyEntry): Boolean {
+    override suspend fun isSheetClosed(surveyId: Long): Boolean {
         val nowMillis = currentTimeProvider.nowMillis()
-        val records = stateStore.sheetRecords(entry.surveyId)
+        val records = stateStore.sheetRecords(surveyId)
         return records.answer?.isAnswerActive(nowMillis) == true || records.refusal?.isActive(nowMillis) == true
     }
 
-    override suspend fun refuseSheet(entry: SurveyEntry) {
+    override suspend fun refuseSheet(surveyId: Long, retryAfterCloseDays: Int?, repeatAfterDays: Int?) {
         val refusedAtMillis = currentTimeProvider.nowMillis()
-        stateStore.updateSheetRefusal(entry.surveyId) { previous ->
+        stateStore.updateSheetRefusal(surveyId) { previous ->
             if (previous?.refusalsInRow == 1) {
-                SheetRefusalRecord(refusedAtMillis, closedForDays = entry.repeatAfterDays, refusalsInRow = 0)
+                SheetRefusalRecord(refusedAtMillis, closedForDays = repeatAfterDays, refusalsInRow = 0)
             } else {
-                val closedForDays = entry.retryAfterCloseDays ?: entry.repeatAfterDays
+                val closedForDays = retryAfterCloseDays ?: repeatAfterDays
                 SheetRefusalRecord(refusedAtMillis, closedForDays = closedForDays, refusalsInRow = 1)
             }
         }

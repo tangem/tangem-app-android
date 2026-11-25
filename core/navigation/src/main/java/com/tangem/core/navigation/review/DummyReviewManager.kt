@@ -1,5 +1,5 @@
 package com.tangem.core.navigation.review
 
 class DummyReviewManager : ReviewManager {
-    override fun request(onDismissClick: () -> Unit) = Unit
+    override fun request(onUnavailable: () -> Unit) = onUnavailable()
 }

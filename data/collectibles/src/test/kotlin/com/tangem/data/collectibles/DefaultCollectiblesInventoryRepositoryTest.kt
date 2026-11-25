@@ -10,6 +10,7 @@ import com.tangem.data.collectibles.InventoryFactory.createAsset
 import com.tangem.data.collectibles.InventoryFactory.createCollections
 import com.tangem.data.collectibles.InventoryFactory.network
 import com.tangem.data.collectibles.converter.NFTAssetDtoConverter
+import com.tangem.data.collectibles.converter.CollectibleInventoryItemConverter
 import com.tangem.data.collectibles.converter.CollectibleNftConverter
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
 import com.tangem.data.collectibles.store.CollectiblesInventoryStore
@@ -57,6 +58,7 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
     /** Holds state across calls, so every test gets its own; the nested classes share one test instance. */
     private lateinit var repository: DefaultCollectiblesInventoryRepository
 
+    private val nftConverter = CollectibleNftConverter(ImagesFactory.imagesFactory)
     private val offer = CollectibleBuybackOffer(amount = BigDecimal("11.05"), expiresAt = null)
 
     @BeforeEach
@@ -242,6 +244,72 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Remove {
+
+        @Test
+        fun `GIVEN a stored card WHEN remove THEN it leaves the inventory`() = runTest {
+            // Arrange
+            val kept = createAsset(nftAddress = "kept")
+            stubCards(createAsset(nftAddress = "sold"), kept)
+            repository.refresh(WALLET_ID)
+
+            // Act
+            val actual = repository.remove(WALLET_ID, nftAddress = "sold")
+
+            // Assert
+            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(getEmittedValues(repository.observe(WALLET_ID)))
+                .containsExactly(listOf(createItem(kept, buybackOffer = null)))
+        }
+
+        @Test
+        fun `GIVEN the inventory cannot be written WHEN remove THEN returns an Unknown error`() = runTest {
+            // Arrange
+            val diskFull = IOException("disk full")
+            val failingDataStore = object : DataStore<CollectiblesInventoryDTO> {
+                override val data = flowOf(CollectiblesInventoryDTO())
+
+                override suspend fun updateData(
+                    transform: suspend (t: CollectiblesInventoryDTO) -> CollectiblesInventoryDTO,
+                ): CollectiblesInventoryDTO = throw diskFull
+            }
+            val repository = createRepository(failingDataStore)
+
+            // Act
+            val actual = repository.remove(WALLET_ID, nftAddress = "sold")
+
+            // Assert
+            assertThat(actual).isEqualTo(CollectiblesError.Unknown(diskFull).left())
+        }
+
+        @Test
+        fun `GIVEN a refresh running WHEN remove THEN the card leaves the inventory the refresh wrote`() = runTest {
+            // Arrange
+            val offersAnswer = CompletableDeferred<Unit>()
+            val kept = createAsset(nftAddress = "kept")
+            stubCards(createAsset(nftAddress = "sold"), kept)
+            coEvery { collectiblesApi.getBuybackAvailabilityBulk(WALLET_ID.stringValue, any()) } coAnswers {
+                offersAnswer.await()
+                ApiResponse.Success(BuybackAvailabilityBulkResponse(results = emptyList()))
+            }
+            val refresh = async { repository.refresh(WALLET_ID) }
+            runCurrent()
+
+            // Act
+            val remove = async { repository.remove(WALLET_ID, nftAddress = "sold") }
+            runCurrent()
+            offersAnswer.complete(Unit)
+            refresh.await()
+            remove.await()
+
+            // Assert
+            assertThat(getEmittedValues(repository.observe(WALLET_ID)))
+                .containsExactly(listOf(createItem(kept, buybackOffer = null)))
+        }
+    }
+
     private fun createRepository(
         dataStore: DataStore<CollectiblesInventoryDTO>,
     ): DefaultCollectiblesInventoryRepository {
@@ -250,7 +318,10 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
             userWalletsListRepository = userWalletsListRepository,
             ownerNetworkProvider = ownerNetworkProvider,
             collectiblesApi = collectiblesApi,
-            inventoryStore = CollectiblesInventoryStore(dataStore),
+            inventoryStore = CollectiblesInventoryStore(
+                dataStore = dataStore,
+                itemConverter = CollectibleInventoryItemConverter(nftConverter),
+            ),
             dispatchers = TestingCoroutineDispatcherProvider(),
         )
     }
@@ -277,7 +348,7 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
     }
 
     private fun createItem(asset: NFTAsset, buybackOffer: CollectibleBuybackOffer?) = CollectibleInventoryItem(
-        nft = CollectibleNftConverter.convert(requireNotNull(NFTAssetDtoConverter.convert(asset))),
+        nft = nftConverter.convert(requireNotNull(NFTAssetDtoConverter.convert(asset))),
         buybackOffer = buybackOffer,
     )
 

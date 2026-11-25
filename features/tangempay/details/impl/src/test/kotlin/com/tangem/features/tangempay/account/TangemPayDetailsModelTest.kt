@@ -652,6 +652,33 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         }
 
         @Test
+        fun `GIVEN plastic on its way enabled and delivering placeholder WHEN status emitted THEN the in-transit banner event is sent`() =
+            runTest {
+                // Arrange
+                val statusFlow = MutableStateFlow(
+                    paymentStatus(
+                        loadedStatus(cardState = TangemPayCardState.Delivering, isCardPlaceholder = true),
+                    ),
+                )
+
+                // Act
+                val model = createModel(
+                    testScope = this,
+                    statusFlow = statusFlow,
+                    isPlasticOnItsWayEnabled = true,
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.balanceBlockState.cardsBlockState?.progressBanner)
+                    .isEqualTo(CardsProgressBannerUM.PlasticIssuing)
+                verify(exactly = 1) {
+                    analytics.send(ofType<TangemPayAnalyticsEvents.Plastic.CardInTransitBannerShowed>())
+                }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN an active card WHEN it starts delivering THEN the in-transit banner event is sent`() = runTest {
             // Arrange
             val statusFlow = MutableStateFlow(paymentStatus(loadedStatus()))
@@ -1308,6 +1335,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         statusFlow: Flow<AccountStatus.Payment>? = null,
         isBalanceHidden: Boolean = false,
         isOpenedFromKycPush: Boolean = false,
+        isPlasticOnItsWayEnabled: Boolean = false,
     ): TangemPayDetailsModel {
         val initialStatus = paymentStatus(
             value = statusValue ?: loadedStatus(
@@ -1351,13 +1379,14 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                 every { this@mockk(any()) } returns GetUserWalletError.UserWalletNotFound.left()
             },
             tangemPayCurrencyFactory = mockk(relaxed = true),
-            tangemPayFeatureToggles = featureToggles(),
+            tangemPayFeatureToggles = featureToggles(isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled),
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
         ).destroyAfterTest()
     }
 
-    private fun featureToggles(): TangemPayFeatureToggles = mockk {
+    private fun featureToggles(isPlasticOnItsWayEnabled: Boolean = false): TangemPayFeatureToggles = mockk {
         every { isCardActionsEnabled } returns false
+        every { this@mockk.isPlasticOnItsWayEnabled } returns isPlasticOnItsWayEnabled
     }
 
     private fun bankOfframpOrder(id: String = "order-1"): Order = Order(
@@ -1420,6 +1449,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         statusNetworks: List<PaymentNetworkStatus> = listOf(availableNetwork()),
         isKycAdditionalInfoRequired: Boolean = false,
         isPaymentAccountIssuing: Boolean = false,
+        isCardPlaceholder: Boolean = false,
     ): PaymentAccountStatusValue.Loaded = mockk(relaxed = true) {
         if (planState != null) every { tariffPlan } returns planState
         every { this@mockk.isKycAdditionalInfoRequired } returns isKycAdditionalInfoRequired
@@ -1432,7 +1462,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         every { this@mockk.availableForWithdrawal } returns availableForWithdrawal
         every { this@mockk.virtualAccount } returns virtualAccount
         every { this@mockk.isBankOfframpAvailable } returns isBankOfframpAvailable
-        every { cards } returns listOf(tangemPayCard(state = cardState))
+        every { cards } returns listOf(tangemPayCard(state = cardState, isPlaceholder = isCardPlaceholder))
         every { balance } returns PaymentAccountStatusValue.Balance(
             fiatBalance = PaymentAccountStatusValue.FiatBalance(
                 availableBalance = BigDecimal.ZERO,

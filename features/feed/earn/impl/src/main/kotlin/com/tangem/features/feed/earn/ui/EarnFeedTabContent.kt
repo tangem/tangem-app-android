@@ -48,11 +48,11 @@ import kotlinx.collections.immutable.persistentListOf
 private const val EARN_LOAD_MORE_BUFFER = 3
 
 /**
- * Earn feed tab: the Mostly used carousel and the Best opportunities list with filters.
+ * Earn feed tab and single-type Earn: the Mostly used carousel and the Best opportunities list with filters.
  *
  * @param listState hoisted to the tab component so scroll survives tab switches
  * @param contentPadding insets of the feed chrome pinned above the list
- * @param promoBanners promo banners block slot, rendered as the first list item
+ * @param promoBanners promo banners block slot, rendered as the first list item; `null` renders none
  */
 @Composable
 internal fun EarnFeedTabContent(
@@ -60,7 +60,7 @@ internal fun EarnFeedTabContent(
     listState: LazyListState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    promoBanners: @Composable (Modifier) -> Unit,
+    promoBanners: (@Composable (Modifier) -> Unit)?,
 ) {
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
 
@@ -79,8 +79,10 @@ internal fun EarnFeedTabContent(
             bottom = bottomPadding,
         ),
     ) {
-        item(key = "promoBanners") {
-            promoBanners(Modifier.padding(bottom = 20.dp))
+        if (promoBanners != null) {
+            item(key = "promoBanners") {
+                promoBanners(Modifier.padding(bottom = 20.dp))
+            }
         }
 
         item(key = "opportunities") {

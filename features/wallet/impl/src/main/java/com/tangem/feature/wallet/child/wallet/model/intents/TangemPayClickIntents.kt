@@ -36,8 +36,6 @@ import javax.inject.Inject
 
 internal interface TangemPayIntents {
 
-    suspend fun onPullToRefresh()
-
     fun onRefreshPayToken(userWallet: UserWallet)
 
     fun openDetails(status: AccountStatus.Payment)
@@ -78,14 +76,6 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
     private val tangemPayAnalyticsEventSender: WalletTangemPayAnalyticsEventSender,
 ) : BaseWalletClickIntents(), TangemPayIntents {
-
-    override suspend fun onPullToRefresh() {
-        val userWalletId = stateHolder.getSelectedWalletId()
-        if (!onboardingRepository.isTangemPayInitialDataProduced(userWalletId)) {
-            return
-        }
-        paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-    }
 
     override fun onRefreshPayToken(userWallet: UserWallet) {
         stateHolder.update(

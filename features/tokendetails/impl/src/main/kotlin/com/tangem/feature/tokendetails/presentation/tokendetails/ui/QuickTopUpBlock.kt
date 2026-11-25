@@ -14,9 +14,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.button.PrimaryInverseTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.combinedReference
@@ -59,11 +57,11 @@ internal fun QuickTopUpBlock(state: QuickTopUpBlockUM, modifier: Modifier = Modi
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     state.amounts.fastForEach { amountUM ->
-                        PrimaryInverseTangemButton(
+                        TangemButton(
                             text = amountUM.displayValue,
                             onClick = amountUM.onClick,
-                            size = TangemButtonSize.X9,
-                            shape = TangemButtonShape.Rounded,
+                            variant = TangemButton.Variant.Secondary,
+                            size = TangemButton.Size.X9,
                         )
                     }
                 }

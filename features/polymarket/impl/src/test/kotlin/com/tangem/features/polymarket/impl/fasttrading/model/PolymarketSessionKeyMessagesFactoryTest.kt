@@ -130,7 +130,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.REVOKED, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.CHECKING_READINESS, ACTIVATION_IN_PROGRESS),
-            RunningModel(ACTIVATE_SIGNED, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
+            RunningModel(ACTIVATE_SIGNED, PolymarketSessionKeyOperationStage.AUTHORIZING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),

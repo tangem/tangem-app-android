@@ -17,6 +17,8 @@ internal interface PlacePredictionAmountIntents {
 
     fun onQuoteRetryClick()
 
+    fun onLiveMarketClick()
+
     fun onNextClick()
 
     fun onBackClick()
@@ -56,6 +58,8 @@ internal interface PlacePredictionOrderIntents {
     fun onAddFundsClick()
 
     fun onQuoteRetryClick()
+
+    fun onLiveMarketClick()
 
     fun onPlaceClick(confirmedWith: PlaceButtonStyleUM)
 
