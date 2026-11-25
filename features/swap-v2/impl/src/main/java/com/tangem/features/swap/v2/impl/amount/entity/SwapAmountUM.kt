@@ -97,6 +97,7 @@ data class PriceImpact(
     val value: TextReference,
     val amountSignificance: AmountSignificance,
     val type: Type,
+    val isLiquidityWording: Boolean = false,
 ) {
     enum class Type {
         NONE, LOW, MEDIUM, HIGH
@@ -105,6 +106,9 @@ data class PriceImpact(
     enum class AmountSignificance {
         LOW, MEDIUM, HIGH
     }
+
+    val isHighLoss: Boolean
+        get() = type == Type.HIGH && (!isLiquidityWording || amountSignificance == AmountSignificance.HIGH)
 
     fun shouldDisableButton(): Boolean {
         return type == Type.HIGH && amountSignificance == AmountSignificance.HIGH

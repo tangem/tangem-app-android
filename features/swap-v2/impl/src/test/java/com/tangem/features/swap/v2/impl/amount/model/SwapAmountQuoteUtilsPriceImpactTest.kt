@@ -40,10 +40,12 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             secondaryFiatRateUSD = BigDecimal.ONE,
             primaryCryptoCurrencyStatus = oneUsdCurrencyStatus,
             secondaryCryptoCurrencyStatus = oneUsdCurrencyStatus,
+            isLiquidityWording = model.isLiquidityWording,
         )!!
         val actual = PriceImpactResult(
             warning = priceImpact.warningOrNull(isLiquidityWording = model.isLiquidityWording),
             isBlocked = priceImpact.shouldDisableButton(),
+            isHighLoss = priceImpact.isHighLoss,
         )
 
         // Assert
@@ -52,7 +54,7 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
 
     @Suppress("LongMethod")
     private fun provideTestModels() = listOf(
-        PriceImpactModel(fromUsd = "1000", toUsd = "950", isLiquidityWording = true, expected = noWarning),
+        PriceImpactModel("1000", "950", isLiquidityWording = true, expected = noWarning()),
         PriceImpactModel(
             fromUsd = "1000",
             toUsd = "700",
@@ -93,9 +95,9 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             fromUsd = "5000.01",
             toUsd = "2000",
             isLiquidityWording = true,
-            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true),
+            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true, isHighLoss = true),
         ),
-        PriceImpactModel(fromUsd = "10000", toUsd = "9500", isLiquidityWording = true, expected = noWarning),
+        PriceImpactModel("10000", "9500", isLiquidityWording = true, expected = noWarning()),
         PriceImpactModel(
             fromUsd = "10000",
             toUsd = "7000",
@@ -106,11 +108,11 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             fromUsd = "10000",
             toUsd = "4000",
             isLiquidityWording = true,
-            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true),
+            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true, isHighLoss = true),
         ),
-        PriceImpactModel(fromUsd = "20", toUsd = "5", isLiquidityWording = true, expected = noWarning),
-        PriceImpactModel(fromUsd = "1000", toUsd = "950", isLiquidityWording = false, expected = noWarning),
-        PriceImpactModel(fromUsd = "20", toUsd = "5", isLiquidityWording = false, expected = noWarning),
+        PriceImpactModel("20", "5", isLiquidityWording = true, expected = noWarning()),
+        PriceImpactModel("1000", "950", isLiquidityWording = false, expected = noWarning()),
+        PriceImpactModel("20", "5", isLiquidityWording = false, expected = noWarning(isHighLoss = true)),
         PriceImpactModel(
             fromUsd = "1000",
             toUsd = "700",
@@ -121,7 +123,7 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             fromUsd = "1000",
             toUsd = "400",
             isLiquidityWording = false,
-            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE),
+            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isHighLoss = true),
         ),
         PriceImpactModel(
             fromUsd = "10000",
@@ -133,12 +135,15 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
             fromUsd = "10000",
             toUsd = "4000",
             isLiquidityWording = false,
-            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true),
+            expected = warning(PriceImpactWarning.Severe.TRADE_TOO_LARGE, isBlocked = true, isHighLoss = true),
         ),
     )
 
-    private fun warning(warning: PriceImpactWarning, isBlocked: Boolean = false) =
-        PriceImpactResult(warning = warning, isBlocked = isBlocked)
+    private fun noWarning(isHighLoss: Boolean = false) =
+        PriceImpactResult(warning = null, isBlocked = false, isHighLoss = isHighLoss)
+
+    private fun warning(warning: PriceImpactWarning, isBlocked: Boolean = false, isHighLoss: Boolean = false) =
+        PriceImpactResult(warning = warning, isBlocked = isBlocked, isHighLoss = isHighLoss)
 
     private fun contentQuote(fromAmount: BigDecimal, toAmount: BigDecimal) = SwapQuoteUM.Content(
         provider = ExpressProvider(
@@ -168,9 +173,5 @@ internal class SwapAmountQuoteUtilsPriceImpactTest {
         val expected: PriceImpactResult,
     )
 
-    data class PriceImpactResult(val warning: PriceImpactWarning?, val isBlocked: Boolean)
-
-    private companion object {
-        val noWarning = PriceImpactResult(warning = null, isBlocked = false)
-    }
+    data class PriceImpactResult(val warning: PriceImpactWarning?, val isBlocked: Boolean, val isHighLoss: Boolean)
 }
