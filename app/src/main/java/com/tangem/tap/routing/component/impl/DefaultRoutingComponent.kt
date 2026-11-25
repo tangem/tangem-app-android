@@ -21,6 +21,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.getOrCreateTyped
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.UiDependencies
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -134,12 +135,12 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val globalPortfolioSelectorComponent: GlobalPortfolioSelectorComponent =
         globalPortfolioSelectorComponentFactory.create(child("globalPortfolioSelectorComponent"), Unit)
 
-    private val navigation = navigationProvider.getOrCreateTyped<AppRoute>()
+    private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
 
-    private val stack: Value<ChildStack<AppRoute, Child>> = childStack(
+    private val stack: Value<ChildStack<FeatureEntry, Child>> = childStack(
         source = navigation,
         initialStack = { listOf(AppRoute.Initial) },
-        serializer = null, // AppRoute.serializer(), // Disabled until Nav refactoring completes
+        serializer = null, // never restored: a restored stack would skip unlocking the wallets
         handleBackButton = true,
         childFactory = { route, childContext ->
             try {
@@ -154,7 +155,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         },
     )
 
-    private val currentRoute = MutableStateFlow<AppRoute?>(null)
+    private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
 
     init {
         stack.subscribe(lifecycle) { stack ->
