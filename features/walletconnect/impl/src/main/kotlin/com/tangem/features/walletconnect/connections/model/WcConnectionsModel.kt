@@ -8,6 +8,7 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -38,6 +39,8 @@ import com.tangem.domain.walletconnect.usecase.WcSessionsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
+import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
+import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
 import com.tangem.features.walletconnect.connections.entity.WcConnections
 import com.tangem.features.walletconnect.connections.entity.WcConnectionsState
@@ -69,7 +72,7 @@ internal class WcConnectionsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val analytics: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
-) : Model() {
+) : Model(), McpSessionInfoComponent.ModelCallback, McpIntentsHistoryComponent.ModelCallback {
 
     private val params = paramsContainer.require<WcConnectionsComponent.Params>()
     val uiState: StateFlow<WcConnectionsState>
@@ -176,7 +179,7 @@ internal class WcConnectionsModel @Inject constructor(
         )
     }
 
-    fun openMcpIntentsHistory(session: McpSession) {
+    override fun onOpenIntentsHistory(session: McpSession) {
         bottomSheetNavigation.activate(
             WcConnectionsBottomSheetConfig.McpIntentsHistory(
                 sessionId = session.id,
@@ -185,6 +188,10 @@ internal class WcConnectionsModel @Inject constructor(
                 connectedAtMillis = session.createdAtMillis,
             ),
         )
+    }
+
+    override fun onIntentsHistoryDismiss() {
+        bottomSheetNavigation.dismiss()
     }
 
     private fun openAppInfoModal(session: WcSession) {
