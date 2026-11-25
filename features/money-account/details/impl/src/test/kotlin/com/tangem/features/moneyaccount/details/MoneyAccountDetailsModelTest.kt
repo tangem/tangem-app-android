@@ -6,6 +6,8 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
@@ -22,9 +24,13 @@ import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportContext
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TokenReceiveConfig
@@ -111,6 +117,7 @@ internal class MoneyAccountDetailsModelTest {
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
     private val router: Router = mockk(relaxed = true)
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
+    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val getExploreUrlUseCase: GetExploreUrlUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
@@ -131,7 +138,8 @@ internal class MoneyAccountDetailsModelTest {
         clearMocks(getMoneyAccountBankCredentialsUseCase, moneyAccountStatusFetcher, txHistoryContentUpdateEmitter)
         clearMocks(renewTangemPaySessionUseCase, uiMessageSender, getBalanceHidingSettingsUseCase)
         clearMocks(moneyAccountFeatureToggles, getExploreUrlUseCase, getUserWalletUseCase)
-        clearMocks(kycAdditionalInfoPopupStore)
+        clearMocks(kycAdditionalInfoPopupStore, feedbackFeatureToggles)
+        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
         coEvery { kycAdditionalInfoPopupStore.tryMarkShown(any()) } returns true
         coEvery { kycAdditionalInfoPopupStore.reset(any()) } returns Unit
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
@@ -466,6 +474,77 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) { analytics.send(MoneyAccountAnalyticsEvents.AccountMenuClicked()) }
             model.onDestroy()
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SupportRouting {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN routing toggle WHEN support opened THEN email context and request support event follow it`(
+            model: SupportRoutingModel,
+        ) = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isRoutingEnabled
+            val detailsModel = createModel(activeAccount(balance = balance()))
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.openSupport(model.entryPoint)
+            advanceUntilIdle()
+
+            // Assert
+            val sentEvents = mutableListOf<AnalyticsEvent>()
+            verify { analytics.send(capture(sentEvents)) }
+            assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>()).isEqualTo(model.expectedRequestSupportEvents)
+            coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType(), model.expectedContext) }
+            detailsModel.onDestroy()
+        }
+
+        private fun MoneyAccountDetailsModel.openSupport(entryPoint: SupportEntryPoint) = when (entryPoint) {
+            SupportEntryPoint.ACCOUNT_MENU -> menuItem(resourceReference(R.string.tangempay_pay_support)).onClick()
+            SupportEntryPoint.BANK_DETAILS_ERROR -> onBankDetailsSupportClick()
+        }
+
+        private fun provideTestModels() = listOf(
+            SupportRoutingModel(
+                entryPoint = SupportEntryPoint.ACCOUNT_MENU,
+                isRoutingEnabled = true,
+                expectedRequestSupportEvents = listOf(
+                    Basic.ButtonSupport(sourceId = "money_account_menu", destination = "l1"),
+                ),
+                expectedContext = PaySupportContext(
+                    source = PaySupportSource.MONEY_ACCOUNT_MENU,
+                    customerId = CUSTOMER_ID,
+                    details = emptyList(),
+                ),
+            ),
+            SupportRoutingModel(
+                entryPoint = SupportEntryPoint.ACCOUNT_MENU,
+                isRoutingEnabled = false,
+                expectedRequestSupportEvents = emptyList(),
+                expectedContext = null,
+            ),
+            SupportRoutingModel(
+                entryPoint = SupportEntryPoint.BANK_DETAILS_ERROR,
+                isRoutingEnabled = true,
+                expectedRequestSupportEvents = listOf(
+                    Basic.ButtonSupport(sourceId = "virtual_account_error", destination = "desk"),
+                ),
+                expectedContext = PaySupportContext(
+                    source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
+                    customerId = CUSTOMER_ID,
+                    details = emptyList(),
+                ),
+            ),
+            SupportRoutingModel(
+                entryPoint = SupportEntryPoint.BANK_DETAILS_ERROR,
+                isRoutingEnabled = false,
+                expectedRequestSupportEvents = emptyList(),
+                expectedContext = null,
+            ),
+        )
     }
 
     @Nested
@@ -885,6 +964,26 @@ internal class MoneyAccountDetailsModelTest {
                 }
                 coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType()) }
                 verify(exactly = 0) { router.push(ofType<AppRoute.Kyc>(), any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN routing enabled WHEN popup contact support clicked THEN email sent without pay support context`() =
+            runTest {
+                // Arrange
+                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+                val model = createModel(activeAccount(balance = balance(), isKycAdditionalInfoRequired = true))
+                advanceUntilIdle()
+                val popup = capturePopup()
+
+                // Act
+                popup.buttons.single { it.variant == TangemButton.Variant.Secondary }
+                    .onClick(TangemModalActionScope {})
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType(), null) }
+                verify(exactly = 0) { analytics.send(ofType<Basic.ButtonSupport>()) }
                 model.onDestroy()
             }
 
@@ -1512,6 +1611,7 @@ internal class MoneyAccountDetailsModelTest {
             dispatchers = createTestingCoroutineDispatcherProvider(),
             router = router,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+            paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
             urlOpener = urlOpener,
             getExploreUrlUseCase = getExploreUrlUseCase,
             analytics = analytics,
@@ -1537,6 +1637,15 @@ internal class MoneyAccountDetailsModelTest {
     )
 
     data class AddFundsModel(val balance: MoneyAccountStatusValue.Balance?, val expectedDepositAddress: String?)
+
+    enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
+
+    data class SupportRoutingModel(
+        val entryPoint: SupportEntryPoint,
+        val isRoutingEnabled: Boolean,
+        val expectedRequestSupportEvents: List<Basic.ButtonSupport>,
+        val expectedContext: PaySupportContext?,
+    )
 
     data class BankDetailsCurrencyModel(
         val credentials: List<BankCredentials>,

@@ -12,6 +12,8 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.tangempay.repository.CashbackRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.repository.TangemPayTxHistoryRepository
@@ -35,6 +37,7 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
     private val tangemPayTxHistoryRepository: TangemPayTxHistoryRepository,
     private val cashbackRepository: CashbackRepository,
     private val analytics: AnalyticsEventHandler,
+    private val paySupportRouting: PaySupportRouting,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
@@ -154,17 +157,25 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
     }
 
     private fun dispute(customerId: String) {
+        val paySupportContext = paySupportRouting.context(
+            source = PaySupportSource.TRANSACTION_DETAILS,
+            customerId = customerId,
+        )
         analytics.send(TangemPayAnalyticsEvents.SupportOnTransactionPopupClicked())
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         modelScope.launch {
             val walletMetaInfo = getWalletMetaInfoUseCase.invoke(params.userWalletId).getOrNull() ?: return@launch
 
             sendFeedbackEmailUseCase.invoke(
-                FeedbackEmailType.TangemPay.Dispute(
+                type = FeedbackEmailType.TangemPay.Dispute(
                     item = params.transaction,
                     walletMetaInfo = walletMetaInfo,
                     customerId = customerId,
                 ),
+                paySupportContext = paySupportContext,
             )
         }
     }

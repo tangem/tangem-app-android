@@ -36,6 +36,8 @@ import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.AccountStatus
@@ -127,6 +129,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val closeCoordinator: TangemPayCardCloseCoordinator,
+    private val paySupportRouting: PaySupportRouting,
     observeCashbackSummaryUseCase: ObserveCashbackSummaryUseCase,
     googleWalletControllerFactory: TangemPayAddToGoogleWalletController.Factory,
 ) : Model(),
@@ -613,7 +616,7 @@ internal class TangemPayCardPageModel @Inject constructor(
                     label = resourceReference(R.string.tangempay_cashback_title),
                     onClick = ::onClickCashback,
                 ).takeIf { cashbackSummary is CashbackSummary.Enabled },
-                PayMenuItems.support(::onContactSupportClicked),
+                PayMenuItems.support(::onPayMenuSupportClicked),
             ).toPersistentList(),
         )
 
@@ -896,7 +899,27 @@ internal class TangemPayCardPageModel @Inject constructor(
     }
 
     fun onContactSupportClicked() {
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        sendSupportEmail(source = PaySupportSource.CARD_SCREEN_FOOTER)
+    }
+
+    private fun onPayMenuSupportClicked() {
+        sendSupportEmail(source = PaySupportSource.CARD_SCREEN_MENU)
+    }
+
+    fun onBankingDetailsSupportClicked() {
+        sendSupportEmail(source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR)
+    }
+
+    private fun sendSupportEmail(source: PaySupportSource) {
+        val paySupportContext = paySupportRouting.context(
+            source = source,
+            status = currentStatus.value.value,
+            card = selectedCard(),
+        )
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         val customerId = currentStatus.value.ifLoadedOrNull { it.customerId } ?: return
         modelScope.launch {
             sendFeedbackEmailUseCase.invoke(
@@ -904,6 +927,7 @@ internal class TangemPayCardPageModel @Inject constructor(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
+                paySupportContext = paySupportContext,
             )
         }
     }

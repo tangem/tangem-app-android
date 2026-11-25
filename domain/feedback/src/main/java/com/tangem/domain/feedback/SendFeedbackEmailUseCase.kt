@@ -4,6 +4,7 @@ import android.content.res.Resources
 import com.tangem.core.res.getStringSafe
 import com.tangem.domain.feedback.models.FeedbackEmail
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.repository.FeedbackRepository
 import com.tangem.domain.feedback.utils.*
 import java.io.File
@@ -27,22 +28,30 @@ class SendFeedbackEmailUseCase(
     private val emailMessageTitleResolver = EmailMessageTitleResolver(resources)
     private val emailMessageBodyResolver = EmailMessageBodyResolver(feedbackRepository)
 
-    suspend operator fun invoke(type: FeedbackEmailType) {
+    suspend operator fun invoke(type: FeedbackEmailType, paySupportContext: PaySupportContext? = null) {
+        val body = emailMessageBodyResolver.resolve(type)
         val email = FeedbackEmail(
-            address = getAddress(type),
-            subject = emailSubjectResolver.resolve(type),
-            message = createMessage(type),
-            file = getFile(type),
+            address = paySupportContext?.address ?: getAddress(type),
+            subject = paySupportContext?.subject ?: emailSubjectResolver.resolve(type),
+            message = createMessage(type = type, body = body.withPaySupportContext(paySupportContext)),
+            file = getFile(type = type, body = body, paySupportContext = paySupportContext),
         )
 
         feedbackRepository.sendEmail(email)
     }
 
-    private suspend fun getFile(type: FeedbackEmailType): File? {
-        return if (type is FeedbackEmailType.TangemPay) {
-            null
-        } else {
-            feedbackRepository.getZipLogFile()
+    private fun String.withPaySupportContext(paySupportContext: PaySupportContext?): String {
+        return if (paySupportContext == null) this else "$this\n\n${paySupportContext.block}"
+    }
+
+    private suspend fun getFile(type: FeedbackEmailType, body: String, paySupportContext: PaySupportContext?): File? {
+        return when {
+            paySupportContext != null -> feedbackRepository.getZipLogFile(
+                infoLogs = body.withPaySupportContext(paySupportContext),
+                includeAppLog = false,
+            )
+            type is FeedbackEmailType.TangemPay -> null
+            else -> feedbackRepository.getZipLogFile()
         }
     }
 
@@ -55,7 +64,7 @@ class SendFeedbackEmailUseCase(
         }
     }
 
-    private suspend fun createMessage(type: FeedbackEmailType): String {
+    private fun createMessage(type: FeedbackEmailType, body: String): String {
         val fullMessage = buildString {
             val title = emailMessageTitleResolver.resolve(type)
             append(title)
@@ -64,7 +73,6 @@ class SendFeedbackEmailUseCase(
 
             appendDisclaimerIfNeeded(type)
 
-            val body = emailMessageBodyResolver.resolve(type)
             append(body)
         }
 
