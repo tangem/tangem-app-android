@@ -157,6 +157,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                 userWalletId = configuration.userWalletId,
                 positionId = configuration.positionId,
                 marketId = configuration.marketId,
+                closesAtMillis = configuration.closesAtMillis,
             ),
         )
         is PolymarketRoute.Search -> PolymarketSearchComponent(

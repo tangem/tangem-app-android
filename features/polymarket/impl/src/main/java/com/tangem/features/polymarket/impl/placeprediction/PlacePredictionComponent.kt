@@ -125,6 +125,7 @@ internal class PlacePredictionComponent(
             override val userWalletId: UserWalletId,
             val positionId: PolymarketPositionId,
             override val marketId: String,
+            val closesAtMillis: Long? = null,
         ) : Params {
 
             override val assetId: String = positionId.assetId
