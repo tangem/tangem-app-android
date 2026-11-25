@@ -25,6 +25,8 @@ import com.tangem.data.polymarket.error.PredictionPlaceOrderErrorResolver
 import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.data.polymarket.pagination.PolymarketEventsBatchFetcher
 import com.tangem.data.polymarket.pagination.PolymarketEventsUpdateFetcher
+import com.tangem.data.polymarket.pagination.PolymarketSearchPage
+import com.tangem.data.polymarket.pagination.PolymarketSearchUpdateFetcher
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
@@ -161,27 +163,46 @@ internal class DefaultPolymarketRepository @Inject constructor(
             batchFetcher = LimitOffsetBatchFetcher(
                 prefetchDistance = batchSize,
                 batchSize = batchSize,
-                subFetcher = { request, _, _ -> fetchSearchPage(userWalletId = userWalletId, request = request) },
+                subFetcher = { request, _, _ -> fetchSearchBatch(userWalletId = userWalletId, request = request) },
             ),
+            updateFetcher = PolymarketSearchUpdateFetcher(batchSize = batchSize) { config, page, limit ->
+                fetchSearchPage(userWalletId = userWalletId, query = config.query, page = page, limit = limit)
+            },
         ).toBatchFlow()
     }
 
     /** The BFF pages search with a 1-based page number; the fetcher speaks offsets, so translate. */
-    private suspend fun fetchSearchPage(
+    private suspend fun fetchSearchBatch(
         userWalletId: UserWalletId,
         request: LimitOffsetBatchFetcher.Request<PolymarketSearchConfig>,
     ): BatchFetchResult<List<PolymarketEvent>> {
+        val page = fetchSearchPage(
+            userWalletId = userWalletId,
+            query = request.params.query,
+            page = request.offset / request.limit + 1,
+            limit = request.limit,
+        )
+        return BatchFetchResult.Success(data = page.events, isEmpty = page.events.isEmpty(), isLast = !page.hasNext)
+    }
+
+    /** Throws on failure: the pagination turns the throwable into a fetch error of the batch. */
+    private suspend fun fetchSearchPage(
+        userWalletId: UserWalletId,
+        query: String,
+        page: Int,
+        limit: Int,
+    ): PolymarketSearchPage {
         val response = polymarketApi.searchEvents(
             walletId = userWalletId.stringValue,
-            query = request.params.query,
-            limit = request.limit,
-            page = request.offset / request.limit + 1,
+            query = query,
+            limit = limit,
+            page = page,
         )
         return when (response) {
-            is ApiResponse.Success -> BatchFetchResult.Success(
-                data = response.data.events.map(PolymarketEventConverter::convert),
-                isEmpty = response.data.events.isEmpty(),
-                isLast = !response.data.hasNext,
+            is ApiResponse.Success -> PolymarketSearchPage(
+                events = response.data.events.map(PolymarketEventConverter::convert),
+                page = response.data.page,
+                hasNext = response.data.hasNext,
             )
             is ApiResponse.Error -> throw response.cause
         }
