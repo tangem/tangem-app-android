@@ -28,6 +28,11 @@ import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.topbar.TangemTopBar
 import com.tangem.core.ui.ds.topbar.TangemTopBarType
 import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.modal.TangemModal
+import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
+import com.tangem.core.ui.ds2.modal.reportMeasuredHeight
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
@@ -39,6 +44,7 @@ import com.tangem.features.commonfeatures.impl.managefunds.model.uiSpec
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.UserPortfolioComponent
 import com.tangem.features.jointaccount.slotbusy.JointOperationSlotBusyComponent
+import com.tangem.features.managetokens.featuretoggles.ManageTokensFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -51,9 +57,13 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
     tokenActionsComponentFactory: TokenActionsComponent.Factory,
     userPortfolioComponentFactory: UserPortfolioComponent.Factory,
     jointOperationSlotBusyComponentFactory: JointOperationSlotBusyComponent.Factory,
+    manageTokensFeatureToggles: ManageTokensFeatureToggles,
 ) : AppComponentContext by appComponentContext, ManageFundsComponent {
 
     private val model: ManageFundsModel = getOrCreateModel(params)
+
+    // The Add token flow inside is a DS3 modal under this toggle; a legacy sheet's dialog window would cover it
+    private val isDs3Modal = manageTokensFeatureToggles.isNetworksRankingRedesignEnabled
 
     private val isCompactTokenActions: Boolean = params.launchMode is ManageFundsComponent.LaunchMode.TokenActionsOnly
 
@@ -132,55 +142,102 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
         }
 
         TangemThemeRedesign {
-            TangemBottomSheet<TangemBottomSheetConfigContent.Empty>(
-                onBack = if (canGoBack) model::onBack else ::dismiss,
-                config = TangemBottomSheetConfig(
-                    isShown = true,
-                    onDismissRequest = ::dismiss,
-                    content = TangemBottomSheetConfigContent.Empty,
-                ),
-                type = when (params.launchMode) {
-                    is ManageFundsComponent.LaunchMode.TokenActionsOnly -> TangemBottomSheetType.Modal
-                    is ManageFundsComponent.LaunchMode.ChooseToken -> TangemBottomSheetType.Default
-                    is ManageFundsComponent.LaunchMode.FilteredByRawId ->
-                        if (route is ManageFundsModel.UiRoute.TokenActions) {
-                            TangemBottomSheetType.Default
-                        } else {
-                            TangemBottomSheetType.Modal
-                        }
-                },
-                containerColor = TangemTheme.colors3.bg.primary,
-                title = {
-                    ManageFundsBottomSheetTitle(
-                        route = route,
-                        canGoBack = canGoBack,
-                        onBackClick = model::onBack,
-                        onCloseClick = ::dismiss,
-                    )
-                },
-                content = {
-                    val animatedContentModifier =
-                        if (params.launchMode is ManageFundsComponent.LaunchMode.ChooseToken) {
-                            Modifier.fillMaxSize()
-                        } else {
-                            Modifier
-                        }
-                    AnimatedContent(
-                        targetState = route,
-                        modifier = animatedContentModifier,
-                        transitionSpec = { fadeIn().togetherWith(fadeOut()) },
-                        contentKey = { route -> route::class },
-                        label = "ManageFundsContentAnimation",
-                    ) { animatedRoute ->
-                        ManageFundsRouteContent(
-                            route = animatedRoute,
-                            shouldFillHeight = !isCompactTokenActions &&
-                                animatedRoute.uiSpec(model.flowType).shouldFillHeight,
-                        )
-                    }
-                },
-            )
+            if (isDs3Modal) {
+                ManageFundsModal(route = route, canGoBack = canGoBack)
+            } else {
+                ManageFundsLegacySheet(route = route, canGoBack = canGoBack)
+            }
             jointSlotBusy.child?.instance?.BottomSheet()
+        }
+    }
+
+    @Composable
+    private fun ManageFundsModal(route: ManageFundsModel.UiRoute, canGoBack: Boolean) {
+        val spec = route.uiSpec(model.flowType)
+        TangemModal<TangemBottomSheetConfigContent.Empty>(
+            config = TangemBottomSheetConfig(
+                isShown = true,
+                onDismissRequest = ::dismiss,
+                content = TangemBottomSheetConfigContent.Empty,
+            ),
+            onBack = if (canGoBack) model::onBack else ::dismiss,
+            scrollableContent = false,
+            containerColor = TangemTheme.colors3.bg.primary,
+            title = {
+                TangemModal.TopNavigation(
+                    title = route.barTitle(),
+                    subtitle = spec.subtitle,
+                    onBack = if (canGoBack) model::onBack else null,
+                    onClose = ::dismiss,
+                )
+            },
+            content = {
+                // Lazy lists (choose token, user portfolio) and the weighted token header need a bounded height
+                val heightModifier = when (params.launchMode) {
+                    is ManageFundsComponent.LaunchMode.ChooseToken,
+                    is ManageFundsComponent.LaunchMode.FilteredByRawId,
+                    -> Modifier.modalHeightFromMeasure(isFullHeight = true)
+                    is ManageFundsComponent.LaunchMode.TokenActionsOnly -> Modifier.reportMeasuredHeight()
+                }
+                ManageFundsAnimatedContent(route = route, modifier = heightModifier)
+            },
+        )
+    }
+
+    @Composable
+    private fun ManageFundsLegacySheet(route: ManageFundsModel.UiRoute, canGoBack: Boolean) {
+        TangemBottomSheet<TangemBottomSheetConfigContent.Empty>(
+            onBack = if (canGoBack) model::onBack else ::dismiss,
+            config = TangemBottomSheetConfig(
+                isShown = true,
+                onDismissRequest = ::dismiss,
+                content = TangemBottomSheetConfigContent.Empty,
+            ),
+            type = when (params.launchMode) {
+                is ManageFundsComponent.LaunchMode.TokenActionsOnly -> TangemBottomSheetType.Modal
+                is ManageFundsComponent.LaunchMode.ChooseToken -> TangemBottomSheetType.Default
+                is ManageFundsComponent.LaunchMode.FilteredByRawId ->
+                    if (route is ManageFundsModel.UiRoute.TokenActions) {
+                        TangemBottomSheetType.Default
+                    } else {
+                        TangemBottomSheetType.Modal
+                    }
+            },
+            containerColor = TangemTheme.colors3.bg.primary,
+            title = {
+                ManageFundsBottomSheetTitle(
+                    route = route,
+                    canGoBack = canGoBack,
+                    onBackClick = model::onBack,
+                    onCloseClick = ::dismiss,
+                )
+            },
+            content = {
+                val animatedContentModifier =
+                    if (params.launchMode is ManageFundsComponent.LaunchMode.ChooseToken) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier
+                    }
+                ManageFundsAnimatedContent(route = route, modifier = animatedContentModifier)
+            },
+        )
+    }
+
+    @Composable
+    private fun ManageFundsAnimatedContent(route: ManageFundsModel.UiRoute, modifier: Modifier = Modifier) {
+        AnimatedContent(
+            targetState = route,
+            modifier = modifier,
+            transitionSpec = { fadeIn().togetherWith(fadeOut()) },
+            contentKey = { key -> key::class },
+            label = "ManageFundsContentAnimation",
+        ) { animatedRoute ->
+            ManageFundsRouteContent(
+                route = animatedRoute,
+                shouldFillHeight = !isCompactTokenActions &&
+                    animatedRoute.uiSpec(model.flowType).shouldFillHeight,
+            )
         }
     }
 
@@ -218,13 +275,8 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
         onCloseClick: () -> Unit,
     ) {
         val spec = route.uiSpec(model.flowType)
-        val title = if (route is ManageFundsModel.UiRoute.TokenActions) {
-            route.title
-        } else {
-            spec.title
-        }
         TangemTopBar(
-            title = title,
+            title = route.barTitle(),
             subtitle = spec.subtitle,
             type = TangemTopBarType.BottomSheet,
             startContent = if (canGoBack) {
@@ -250,6 +302,9 @@ internal class DefaultManageFundsComponent @AssistedInject constructor(
             },
         )
     }
+
+    private fun ManageFundsModel.UiRoute.barTitle(): TextReference =
+        if (this is ManageFundsModel.UiRoute.TokenActions) title else uiSpec(model.flowType).title
 
     @AssistedFactory
     interface Factory : ManageFundsComponent.Factory {
