@@ -40,8 +40,8 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.SlotStatus
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
-import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.jointaccount.deeplink.JointAccountInviteLinkBuilder
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
 import com.tangem.features.jointaccount.main.state.transformers.click
@@ -110,7 +110,7 @@ internal class JointAccountMembersModelTest {
     private val singleAccountSupplier: SingleAccountSupplier = mockk()
     private val compositionVerifier: JointAccountCompositionVerifier = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val jointAccountCompromisedAlert: JointAccountCompromisedAlert = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val pushPermissionPrompt: JointAccountPushPermissionPrompt = mockk(relaxed = true)
 
     @BeforeEach
@@ -133,7 +133,7 @@ internal class JointAccountMembersModelTest {
             ownerAddressResolver,
             singleAccountSupplier,
             compositionVerifier,
-            jointAccountCompromisedAlert,
+            compromiseCallback,
             singleAccountListSupplier,
             pushPermissionPrompt,
         )
@@ -827,7 +827,7 @@ internal class JointAccountMembersModelTest {
         }
 
     @Test
-    fun `GIVEN the composition does not verify WHEN the screen opens THEN it closes with the alert shown`() = runTest {
+    fun `GIVEN the composition does not verify WHEN the screen opens THEN it is reported and stays empty`() = runTest {
         // Arrange
         stub(account = pendingAccount(members = listOf(creator)))
         coEvery {
@@ -838,9 +838,9 @@ internal class JointAccountMembersModelTest {
         val model = createModel()
 
         // Assert
-        verify(exactly = 1) { closeFlow() }
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
+        verify(exactly = 0) { closeFlow() }
         verify(exactly = 0) { router.pop() }
-        verify(exactly = 1) { jointAccountCompromisedAlert.show(USER_WALLET_ID) }
         assertThat(model.uiState.value.joined).isEmpty()
     }
 
@@ -995,6 +995,7 @@ internal class JointAccountMembersModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = cryptoAccountId,
                     onCloseFlow = closeFlow,
+                    compromiseCallback = compromiseCallback,
                     onActivated = onActivated,
                 ),
             ),
@@ -1018,7 +1019,6 @@ internal class JointAccountMembersModelTest {
             compromiseWatcher = JointAccountCompromiseWatcher(
                 singleAccountListSupplier = singleAccountListSupplier,
                 compositionVerifier = compositionVerifier,
-                jointAccountCompromisedAlert = jointAccountCompromisedAlert,
             ),
         )
         advanceUntilIdle()
