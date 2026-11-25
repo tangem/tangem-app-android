@@ -176,7 +176,7 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
         fun provideTestModels() = listOf(
             TangemPaySupportModel(
                 isRoutingEnabled = true,
-                expectedEvent = Basic.ButtonSupport(sourceId = "withdrawal_error", destination = "desk"),
+                expectedEvent = Basic.ButtonSupport(sourceId = "withdrawal_error", destination = "l1"),
                 expectedContext = PaySupportContext(
                     source = PaySupportSource.WITHDRAWAL_ERROR,
                     customerId = CUSTOMER_ID,

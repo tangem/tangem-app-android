@@ -29,8 +29,8 @@ internal class BasicAnalyticsEventTest {
         ),
         RequestSupportModel(
             name = "Pay Source ID with destination",
-            create = { Basic.ButtonSupport(sourceId = "card_screen_menu", destination = "desk") },
-            expectedParams = mapOf("Source" to "card_screen_menu", "Destination" to "desk"),
+            create = { Basic.ButtonSupport(sourceId = "kyc_rejected_popup", destination = "desk") },
+            expectedParams = mapOf("Source" to "kyc_rejected_popup", "Destination" to "desk"),
         ),
     )
 
