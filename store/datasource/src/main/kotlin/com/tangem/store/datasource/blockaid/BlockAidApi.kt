@@ -24,4 +24,8 @@ interface BlockAidApi {
 
     @POST("evm/transaction-bulk/scan")
     suspend fun scanEvmTransactionBulk(@Body request: EvmTransactionBulkScanRequest): List<GasEstimationResponse>
+
+    /** The same scan asked for `validation`; an aggregated request is answered with one verdict for all transactions */
+    @POST("evm/transaction-bulk/scan")
+    suspend fun validateEvmTransactionBulk(@Body request: EvmTransactionBulkScanRequest): List<TransactionScanResponse>
 }
