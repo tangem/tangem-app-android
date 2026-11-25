@@ -10,7 +10,8 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_chart_bar_vertical_24
+import com.tangem.core.ui.ds2.avatar.TangemAvatar
+import com.tangem.core.ui.res.generated.assets.il_account_yield
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.R
@@ -41,7 +42,16 @@ internal class YieldModeEntry(
                 router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Yield, isTypeLocked = true))
             },
             modifier = modifier,
-            icon = { AllServicesEntryIcon(imageVector = Icons.ic_chart_bar_vertical_24) },
+            icon = {
+                AllServicesEntryIcon(
+                    state = TangemAvatar.UiState.Icon(
+                        imageVector = Icons.il_account_yield,
+                        appearance = TangemAvatar.Appearance.Info,
+                        shape = TangemAvatar.Shape.RoundedSquare,
+                        isIllustration = true,
+                    ),
+                )
+            },
         )
     }
 
