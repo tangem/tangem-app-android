@@ -242,7 +242,8 @@ internal class EarnFlowModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(createdFor.captured).isEqualTo(EarnProduct.Params(testUserWalletId, testEthereum))
+                val expectedParams = EarnProduct.Params(testUserWalletId, testEthereum, testFlowProduct.productId)
+                assertThat(createdFor.captured).isEqualTo(expectedParams)
                 assertThat(model.action).isEqualTo(Deposit())
                 model.onDestroy()
             }

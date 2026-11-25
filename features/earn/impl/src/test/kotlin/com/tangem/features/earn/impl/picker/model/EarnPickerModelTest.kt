@@ -925,7 +925,8 @@ internal class EarnPickerModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(recovering.refreshParams).containsExactly(EarnProduct.Params(USER_WALLET_ID, currency))
+                assertThat(recovering.refreshParams)
+                    .containsExactly(EarnProduct.Params(USER_WALLET_ID, currency, recovering.id))
                 assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Ready::class.java)
                 model.onDestroy()
             }
@@ -948,7 +949,8 @@ internal class EarnPickerModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(failing.refreshParams).containsExactly(EarnProduct.Params(USER_WALLET_ID, currency))
+                assertThat(failing.refreshParams)
+                    .containsExactly(EarnProduct.Params(USER_WALLET_ID, currency, failing.id))
                 assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Unavailable::class.java)
                 verify(exactly = 1) { TangemLogger.e(any(), any(), any()) }
                 model.onDestroy()
@@ -1131,7 +1133,7 @@ internal class EarnPickerModelTest {
                 advanceUntilIdle()
 
                 // Assert
-                val params = EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency)
+                val params = EarnProduct.Params(USER_WALLET_ID, currency, lending.id)
                 coVerify(exactly = 1) {
                     depositCapacity.availableMax(lending.id, params, Deposit(), BigDecimal("0.5"))
                 }
