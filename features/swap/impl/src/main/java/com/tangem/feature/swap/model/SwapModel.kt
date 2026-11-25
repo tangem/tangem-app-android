@@ -165,6 +165,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelector
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
 import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
+import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.Provider
@@ -236,6 +237,7 @@ internal class SwapModel @Inject constructor(
     private val predictionFundingWindow: PredictionFundingWindow,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val allowPermissionsHandler: AllowPermissionsHandler,
+    private val swapFeatureToggles: SwapFeatureToggles,
     private val getSwapUiModeUseCase: GetSwapUiModeUseCase,
     private val setSwapUiModeUseCase: SetSwapUiModeUseCase,
     private val calculateAmountUseCase: CalculateAmountUseCase,
@@ -344,6 +346,13 @@ internal class SwapModel @Inject constructor(
     )
 
     private val actions = createUiActions()
+
+    /**
+     * Read once so a tester-menu flip mid-session can't mix the old and new behaviour on one screen. Account flows
+     * (top-up, withdraw) reuse this model but keep their fixed source and destination, so they stay on the old path.
+     */
+    private val isSourceAmountBeforeReceiveTokenEnabled =
+        swapFeatureToggles.isSwapFromAmountBeforeToEnabled && accountFlow == null
 
     private val stateBuilder = StateBuilder(
         actions = actions,
@@ -799,26 +808,13 @@ internal class SwapModel @Inject constructor(
         } else {
             resolvePredictionTopUpLimits(receiveCurrency = toSwapCurrencyStatus?.currency)
         }
-        invalidatePairQuotes()
+        if (isSourceAmountBeforeReceiveTokenEnabled) invalidatePairQuotes()
         predictionTopUpLimits = receiveLimits
-        dataState = if (isFromDirection) {
-            amountValidationJob.cancel()
-            lastAmount.value = INITIAL_AMOUNT
-            isFiatInput.value = false
-            lastReducedBalanceBy.value = BigDecimal.ZERO
-            SwapProcessDataState(
-                fromSwapCurrencyStatus = fromSwapCurrencyStatus,
-                toSwapCurrencyStatus = toSwapCurrencyStatus,
-            )
-        } else {
-            SwapProcessDataState(
-                fromSwapCurrencyStatus = fromSwapCurrencyStatus,
-                toSwapCurrencyStatus = toSwapCurrencyStatus,
-                feePaidCryptoCurrency = dataState.feePaidCryptoCurrency,
-                selectedApproveTypes = dataState.selectedApproveTypes,
-                slippage = dataState.slippage,
-            )
-        }
+        dataState = dataStateForSelectedPair(
+            isFromDirection = isFromDirection,
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            toSwapCurrencyStatus = toSwapCurrencyStatus,
+        )
         filterTokensFromSelector()
         uiState = stateBuilder.updateCurrenciesState(
             uiStateHolder = uiState,
@@ -871,6 +867,34 @@ internal class SwapModel @Inject constructor(
         }
     }
 
+    private fun dataStateForSelectedPair(
+        isFromDirection: Boolean,
+        fromSwapCurrencyStatus: SwapCurrencyStatus?,
+        toSwapCurrencyStatus: SwapCurrencyStatus?,
+    ): SwapProcessDataState = when {
+        isFromDirection -> {
+            amountValidationJob.cancel()
+            lastAmount.value = INITIAL_AMOUNT
+            isFiatInput.value = false
+            lastReducedBalanceBy.value = BigDecimal.ZERO
+            SwapProcessDataState(
+                fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                toSwapCurrencyStatus = toSwapCurrencyStatus,
+            )
+        }
+        isSourceAmountBeforeReceiveTokenEnabled -> SwapProcessDataState(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            toSwapCurrencyStatus = toSwapCurrencyStatus,
+            feePaidCryptoCurrency = dataState.feePaidCryptoCurrency,
+            selectedApproveTypes = dataState.selectedApproveTypes,
+            slippage = dataState.slippage,
+        )
+        else -> dataState.copy(
+            fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            toSwapCurrencyStatus = toSwapCurrencyStatus,
+        )
+    }
+
     private fun invalidatePairQuotes() {
         transferModeDebouncer.release()
         swapPairsJobHolder.cancel()
@@ -907,7 +931,7 @@ internal class SwapModel @Inject constructor(
         modelScope.launch {
             singleTaskScheduler.cancelTask()
 
-            invalidatePairQuotes()
+            if (isSourceAmountBeforeReceiveTokenEnabled) invalidatePairQuotes()
             amountValidationJob.cancel()
             val newFromSwapCurrencyStatus = dataState.toSwapCurrencyStatus
             val newToSwapCurrencyStatus = dataState.fromSwapCurrencyStatus
@@ -2655,17 +2679,7 @@ internal class SwapModel @Inject constructor(
         }.saveIn(amountValidationJob)
     }
 
-    private fun quoteEditedAmount(from: SwapCurrencyStatus, to: SwapCurrencyStatus, forceUpdate: Boolean) {
-        val isTransfer = isUpdatedToTransferMode(
-            fromSwapCurrencyStatus = from,
-            toSwapCurrencyStatus = to,
-            fromTokenAmount = lastAmount.value,
-            forceUpdate = forceUpdate,
-        )
-        if (isTransfer) return
-        if (to.status.value.amount != null) isAmountChangedByUser = true
-        if (dataState.selectedPairProviders.isEmpty()) return
-
+    private fun discardQuoteForEditedAmount() {
         feeSelectorGeneration++
         quoteResultJob.cancel()
         feeQuoteUpdateJob.cancel()
@@ -2677,6 +2691,21 @@ internal class SwapModel @Inject constructor(
             notifications = persistentListOf(),
             permissionUM = SwapPermissionUM.Empty,
         )
+    }
+
+    private fun quoteEditedAmount(from: SwapCurrencyStatus, to: SwapCurrencyStatus, forceUpdate: Boolean) {
+        val isTransfer = isUpdatedToTransferMode(
+            fromSwapCurrencyStatus = from,
+            toSwapCurrencyStatus = to,
+            fromTokenAmount = lastAmount.value,
+            forceUpdate = forceUpdate,
+        )
+        if (isTransfer) return
+        if (to.status.value.amount != null) isAmountChangedByUser = true
+        if (isSourceAmountBeforeReceiveTokenEnabled) {
+            if (dataState.selectedPairProviders.isEmpty()) return
+            discardQuoteForEditedAmount()
+        }
 
         amountDebouncer.debounce(modelScope, DEBOUNCE_AMOUNT_DELAY, forceUpdate = forceUpdate) {
             startLoadingQuotes(
