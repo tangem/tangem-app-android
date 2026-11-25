@@ -70,6 +70,7 @@ dependencies {
     implementation(projects.domain.wallets)
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)
+    implementation(projects.domain.feedback.models)
     // endregion
 
     implementation(projects.features.collectibles.api)
