@@ -87,10 +87,12 @@ class SubmitPredictionClaimInteractor(
             conditionId = params.conditionId,
             isNegRisk = params.isNegRisk,
         ).getOrElse { error ->
-            if (error is PolymarketRedeemError.NothingToRedeem) {
-                raise(PredictionClaimFailure.NothingToRedeem(detail = error.detail))
+            when (error) {
+                is PolymarketRedeemError.NothingToRedeem ->
+                    raise(PredictionClaimFailure.NothingToRedeem(detail = error.detail))
+                PolymarketRedeemError.WalletNotAuthorized -> raise(PredictionClaimFailure.Rejected(error))
+                else -> raise(PredictionClaimFailure.CallUnavailable)
             }
-            raise(PredictionClaimFailure.CallUnavailable)
         }
         val version = resolveVersion(params = params, served = served.version)
         PredictionRedeemCallValidator.validate(

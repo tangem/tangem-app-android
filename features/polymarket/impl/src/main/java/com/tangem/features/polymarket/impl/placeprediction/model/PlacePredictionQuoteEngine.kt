@@ -17,6 +17,7 @@ import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPriceError
@@ -31,6 +32,7 @@ import com.tangem.domain.polymarket.usecase.GetPredictionPriceUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.endInstantOrNull
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.common.funding.PredictionFundingRequisites
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
@@ -118,6 +120,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
     private val featureToggles: PolymarketFeatureToggles,
     refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
     receiveSheetFactory: PolymarketReceiveSheetFactory,
+    private val walletLinkRetry: PolymarketWalletLinkRetry,
 ) {
 
     private val quoteJobHolder = JobHolder()
@@ -505,14 +508,16 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         scope.launch {
             if (withDebounce && uiState.value.isQuotable()) delay(timeMillis = QUOTE_DEBOUNCE_MILLIS)
 
+            var isFirstRequest = true
             while (isActive) {
                 val canKeepPolling = if (uiState.value.isQuotable()) {
-                    requestQuote()
+                    requestQuote(canAskToLinkWallet = isFirstRequest)
                     !uiState.value.quote.isMarketClosed()
                 } else {
                     requestPrice()
                 }
                 if (!canKeepPolling) return@launch
+                isFirstRequest = false
                 delay(timeMillis = QUOTE_POLL_INTERVAL_MILLIS)
             }
         }.saveIn(quoteJobHolder)
@@ -550,23 +555,32 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         )
     }
 
-    private suspend fun requestQuote() {
+    private suspend fun requestQuote(canAskToLinkWallet: Boolean) {
         val state = uiState.value
         val amount = state.enteredAmount() ?: return
         if (!state.isQuotable()) return
 
         uiState.update(SetQuoteLoadingTransformer)
-        val result = withContext(dispatchers.default) {
-            getPredictionOrderQuoteUseCase(
+        val request = PredictionOrderQuoteRequest(
+            marketId = params.marketId,
+            assetId = tradedAssetId,
+            side = params.side,
+            amount = amount,
+            slippagePercent = state.slippage.percent,
+        )
+        val loadQuote = suspend {
+            withContext(dispatchers.default) {
+                getPredictionOrderQuoteUseCase(userWalletId = params.userWalletId, request = request)
+            }
+        }
+        val result = if (canAskToLinkWallet) {
+            walletLinkRetry.retryOnceLinked(
                 userWalletId = params.userWalletId,
-                request = PredictionOrderQuoteRequest(
-                    marketId = params.marketId,
-                    assetId = tradedAssetId,
-                    side = params.side,
-                    amount = amount,
-                    slippagePercent = state.slippage.percent,
-                ),
+                isNotAuthorized = { error -> error == PredictionOrderQuoteError.WalletNotAuthorized },
+                action = loadQuote,
             )
+        } else {
+            loadQuote()
         }
 
         uiState.update(
