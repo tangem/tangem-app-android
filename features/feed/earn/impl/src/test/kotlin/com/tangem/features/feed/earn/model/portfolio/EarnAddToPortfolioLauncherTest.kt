@@ -8,6 +8,7 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnType
@@ -27,6 +28,7 @@ import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSource
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -199,7 +201,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     earnType = EarnType.STAKING,
                     addedCurrency = solana,
                     stakingAvailability = StakingAvailability.Available(solanaStaking),
-                    expected = AppRoute.Staking(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana),
+                    expected = StakingEntry(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana),
                 ),
                 RouteModel(
                     trigger = trigger,
@@ -207,7 +209,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     addedCurrency = solana,
                     stakingAvailability = StakingAvailability.Available(solanaStaking),
                     screenSource = AnalyticsParam.ScreensSources.AllServices,
-                    expected = AppRoute.Staking(
+                    expected = StakingEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = solana,
                         integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
@@ -294,7 +296,7 @@ internal class EarnAddToPortfolioLauncherTest {
         val trigger: Trigger,
         val earnType: EarnType,
         val addedCurrency: CryptoCurrency,
-        val expected: AppRoute,
+        val expected: FeatureEntry,
         val isEarnEnabled: Boolean = true,
         val screenSource: AnalyticsParam.ScreensSources? = null,
         /** `null` makes the use case fail. */

@@ -25,7 +25,6 @@ import com.tangem.domain.models.serialization.SerializedBigDecimal
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.nft.models.NFTAsset
 import com.tangem.domain.onramp.model.OnrampSource
-import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.domain.tokens.model.details.NavigationAction
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -241,14 +240,6 @@ sealed class AppRoute : FeatureEntry {
             @Serializable data object MoneyWithdraw : AccountFlow
         }
     }
-
-    @Serializable
-    data class Staking(
-        val userWalletId: UserWalletId,
-        val cryptoCurrency: CryptoCurrency,
-        val integrationId: StakingIntegrationID,
-        val source: AnalyticsParam.ScreensSources? = null,
-    ) : AppRoute()
 
     @Serializable
     data class PushNotification(

@@ -69,6 +69,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.CloseBottomSheetTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
+import com.tangem.features.staking.api.StakingEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -461,7 +462,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
             val cryptoCurrency = cryptoCurrencyStatus.currency
 
             navigationRouter.push(
-                AppRoute.Staking(
+                StakingEntry(
                     userWalletId = accountId.userWalletId,
                     cryptoCurrency = cryptoCurrency,
                     integrationId = integrationId,
