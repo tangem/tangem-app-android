@@ -158,7 +158,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private var isResumeSkipped = false
 
-    private var windowEndMillis: Long? = (params as? PlacePredictionComponent.Params.Sell)?.closesAtMillis
+    private var windowEndMillis: Long? = params.closesAtMillis
         ?.takeIf { featureToggles.isPolymarketCryptoUpDownEnabled }
 
     private var watchedWindow: WatchedWindow? = null
