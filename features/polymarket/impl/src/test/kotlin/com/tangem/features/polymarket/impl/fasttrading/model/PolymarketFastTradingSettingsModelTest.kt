@@ -454,6 +454,43 @@ internal class PolymarketFastTradingSettingsModelTest {
         }
 
     @Test
+    fun `GIVEN card wallet and another key settles WHEN revoke clicked THEN nothing starts`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns COLD_WALLET.right()
+        val model = createModel()
+        states.emit(createState(SETTLING_OVERVIEW.right()))
+        advanceUntilIdle()
+
+        // Act
+        content(model).onActionClick(DEVICE_REVOKE)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { startOperation(any(), any()) }
+        assertThat(content(model).keys.isRevokeEnabled).isFalse()
+    }
+
+    @Test
+    fun `GIVEN revoke confirmation WHEN another key starts settling THEN it clears and confirming starts nothing`() =
+        runTest {
+            // Arrange
+            val model = createContentModel()
+            content(model).onActionClick(DEVICE_REVOKE)
+            advanceUntilIdle()
+            val onConfirm = content(model).revokeConfirmation?.onConfirm
+            states.emit(createState(SETTLING_OVERVIEW.right()))
+            advanceUntilIdle()
+
+            // Act
+            onConfirm?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(content(model).revokeConfirmation).isNull()
+            verify(exactly = 0) { startOperation(any(), any()) }
+        }
+
+    @Test
     fun `GIVEN wallet lookup fails WHEN revoke clicked THEN nothing happens`() = runTest {
         // Arrange
         every { getUserWallet(USER_WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
@@ -622,6 +659,7 @@ internal class PolymarketFastTradingSettingsModelTest {
         val COLD_WALLET: UserWallet = mockk<UserWallet.Cold>()
         const val KEY_ADDRESS = "0x5e55000000000000000000000000000000000002"
         const val OWN_ADDRESS = "0x5e55000000000000000000000000000000000001"
+        const val SETTLING_ADDRESS = "0x5e55000000000000000000000000000000000003"
         const val OPERATION_ID = 5L
         val REVOKE = PolymarketSessionKeyOperationRequest.Revoke(KEY_ADDRESS)
         val DEVICE_NAME = stringReference("Galaxy S24")
@@ -660,6 +698,16 @@ internal class PolymarketFastTradingSettingsModelTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+        )
+
+        val SETTLING_OVERVIEW = OVERVIEW.copy(
+            wallet = OVERVIEW.wallet.copy(
+                sessionKeys = OVERVIEW.wallet.sessionKeys + OVERVIEW.wallet.sessionKeys.single().copy(
+                    address = SETTLING_ADDRESS,
+                    deviceId = "third-device",
+                    status = PolymarketSessionKeyStatus.PENDING,
+                ),
+            ),
         )
 
         val OWN_KEY = OVERVIEW.wallet.sessionKeys.single().copy(
