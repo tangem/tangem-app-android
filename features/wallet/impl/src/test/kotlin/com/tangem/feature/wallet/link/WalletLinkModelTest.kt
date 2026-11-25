@@ -79,7 +79,7 @@ internal class WalletLinkModelTest {
     @Test
     fun `GIVEN sheet shown WHEN link succeeds THEN sheet closes with Linked`() = runTest {
         // Arrange
-        coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
         val result = requestLink(userWallet)
 
         // Act
@@ -94,7 +94,7 @@ internal class WalletLinkModelTest {
     @Test
     fun `GIVEN rendered button WHEN it is clicked twice before recomposition THEN link is started once`() = runTest {
         // Arrange
-        val pendingLink = CompletableDeferred<Unit>()
+        val pendingLink = CompletableDeferred<Boolean>()
         coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { pendingLink.await().right() }
         requestLink(userWallet)
         val renderedButton = requireNotNull(model.uiState.value).modal.buttons.single()
@@ -106,7 +106,7 @@ internal class WalletLinkModelTest {
         // Assert
         assertThat(isLinkLoading()).isTrue()
         coVerify(exactly = 1) { linkWalletToDeviceUseCase(userWallet) }
-        pendingLink.complete(Unit)
+        pendingLink.complete(true)
     }
 
     @ParameterizedTest
@@ -151,7 +151,7 @@ internal class WalletLinkModelTest {
     @Test
     fun `GIVEN link in progress WHEN sheet dismissed THEN sheet closes with Dismissed`() = runTest {
         // Arrange
-        coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { CompletableDeferred<Unit>().await().right() }
+        coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { CompletableDeferred<Boolean>().await().right() }
         val result = requestLink(userWallet)
         clickLink()
 
@@ -168,7 +168,7 @@ internal class WalletLinkModelTest {
     fun `GIVEN request pending WHEN another wallet requested THEN each caller gets its own result`() = runTest {
         // Arrange
         val otherWallet: UserWallet.Hot = mockk()
-        coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
         val firstResult = requestLink(userWallet)
         val secondResult = requestLink(otherWallet)
 
@@ -190,7 +190,7 @@ internal class WalletLinkModelTest {
         every { getWalletLinkStatusUseCase(userWallet) } returns isLinked
         coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers {
             isLinked.value = true
-            Unit.right()
+            true.right()
         }
         val firstResult = requestLink(userWallet)
         val secondResult = requestLink(userWallet)
@@ -283,7 +283,7 @@ internal class WalletLinkModelTest {
     @Test
     fun `GIVEN sheet shown WHEN link clicked THEN link button is reported`() = runTest {
         // Arrange
-        coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
         requestLink(userWallet)
 
         // Act
@@ -323,7 +323,7 @@ internal class WalletLinkModelTest {
     @Test
     fun `GIVEN sheet shown WHEN link succeeds THEN the link is reported with Bottom Sheet`() = runTest {
         // Arrange
-        coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
         requestLink(userWallet)
 
         // Act
@@ -335,6 +335,19 @@ internal class WalletLinkModelTest {
                 WalletLinkAnalyticsEvent.WalletLinked(WalletLinkAnalyticsEvent.Source.BottomSheet),
             )
         }
+    }
+
+    @Test
+    fun `GIVEN wallet already linked WHEN link succeeds THEN the link is not reported`() = runTest {
+        // Arrange
+        coEvery { linkWalletToDeviceUseCase(userWallet) } returns false.right()
+        requestLink(userWallet)
+
+        // Act
+        clickLink()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(match { it is WalletLinkAnalyticsEvent.WalletLinked }) }
     }
 
     @ParameterizedTest
