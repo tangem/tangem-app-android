@@ -18,17 +18,23 @@ internal class EarnProductsRegistry @Inject constructor(
     init {
         val ids = products.map { it.id } + rateSources.map { it.id }
         require(ids.size == ids.toSet().size) { "Duplicate earn product ids: $ids" }
+        require(ids.none { EarnProductId.SEPARATOR in it.value }) { "Earn product ids hold a variant: $ids" }
     }
 
-    fun find(id: EarnProductId): EarnProduct? = products.firstOrNull { it.id == id }
+    fun find(id: EarnProductId): EarnProduct? = productOf(id)?.takeIf { id.variant == null || it.hasVariants }
 
     /** A product the registry does not know still gets a badge, as it still gets the last rank. */
-    fun badgeAccentOf(id: EarnProductId): EarnBadgeAccent = products.firstOrNull { it.id == id }?.badgeAccent
-        ?: rateSources.firstOrNull { it.id == id }?.badgeAccent
+    fun badgeAccentOf(id: EarnProductId): EarnBadgeAccent = productOf(id)?.badgeAccent
+        ?: rateSourceOf(id)?.badgeAccent
         ?: EarnBadgeAccent.Success
 
     /** Lower is higher: a product with the lower rank wins when rates are equal. */
-    fun rankOf(id: EarnProductId): Int = products.firstOrNull { it.id == id }?.rank
-        ?: rateSources.firstOrNull { it.id == id }?.rank
+    fun rankOf(id: EarnProductId): Int = productOf(id)?.rank
+        ?: rateSourceOf(id)?.rank
         ?: Int.MAX_VALUE
+
+    private fun productOf(id: EarnProductId): EarnProduct? = products.firstOrNull { it.id.value == id.productKey }
+
+    private fun rateSourceOf(id: EarnProductId): EarnRateSource? =
+        rateSources.firstOrNull { it.id.value == id.productKey }
 }
