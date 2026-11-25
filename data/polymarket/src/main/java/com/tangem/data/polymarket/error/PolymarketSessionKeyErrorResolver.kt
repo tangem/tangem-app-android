@@ -4,13 +4,15 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 internal class PolymarketSessionKeyErrorResolver @Inject constructor(
     private val problemDetailParser: ProblemDetailParser,
 ) {
 
-    fun resolve(error: ApiResponseError): PolymarketSessionKeyError = when (error) {
-        is ApiResponseError.HttpException -> resolveHttp(error)
+    fun resolve(error: ApiResponseError, retryAfterHeader: String? = null): PolymarketSessionKeyError = when (error) {
+        is ApiResponseError.HttpException -> resolveHttp(error, retryAfterHeader)
         is ApiResponseError.NetworkException,
         is ApiResponseError.TimeoutException,
         -> PolymarketSessionKeyError.Network
@@ -21,11 +23,15 @@ internal class PolymarketSessionKeyErrorResolver @Inject constructor(
         )
     }
 
-    private fun resolveHttp(error: ApiResponseError.HttpException): PolymarketSessionKeyError {
+    private fun resolveHttp(
+        error: ApiResponseError.HttpException,
+        retryAfterHeader: String?,
+    ): PolymarketSessionKeyError {
         if (problemDetailParser.isWalletNotAuthorized(error)) return PolymarketSessionKeyError.WalletNotAuthorized
         val problem = problemDetailParser.parse(error.errorBody)
         val reason = problem?.reason
         val detail = problem?.detail
+        if (reason == WALLET_BUSY_REASON) return PolymarketSessionKeyError.WalletBusy(retryAfterHeader.toRetryAfter())
         return resolveReason(reason = reason, detail = detail) ?: when (error.code) {
             Code.UNAUTHORIZED -> PolymarketSessionKeyError.Unauthorized
             Code.BAD_GATEWAY -> PolymarketSessionKeyError.UpstreamUnavailable
@@ -58,5 +64,15 @@ internal class PolymarketSessionKeyErrorResolver @Inject constructor(
         "NONCE_ALREADY_USED" -> PolymarketSessionKeyError.NonceAlreadyUsed
         "UPSTREAM_UNAVAILABLE" -> PolymarketSessionKeyError.UpstreamUnavailable
         else -> null
+    }
+
+    private fun String?.toRetryAfter(): Duration? {
+        val seconds = this?.trim()?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return seconds.coerceAtMost(MAX_RETRY_AFTER_SECONDS).seconds
+    }
+
+    private companion object {
+        const val WALLET_BUSY_REASON = "WALLET_BUSY"
+        const val MAX_RETRY_AFTER_SECONDS = 60L
     }
 }
