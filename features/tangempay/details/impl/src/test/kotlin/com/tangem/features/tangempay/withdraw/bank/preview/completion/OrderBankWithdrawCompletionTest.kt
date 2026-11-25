@@ -226,7 +226,7 @@ internal class OrderBankWithdrawCompletionTest {
             val completion = createCompletion()
 
             // Act
-            completion.complete(savedRecipientDraft(), states::add)
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
             runCurrent()
 
             // Assert
@@ -237,6 +237,26 @@ internal class OrderBankWithdrawCompletionTest {
                 CompletionState.Sending,
                 CompletionState.Failed(PreviewFailure.General),
             ).inOrder()
+        }
+
+    @Test
+    fun `GIVEN order placed for another bank account WHEN complete again THEN a new idempotency key is used`() =
+        runTest {
+            // Arrange
+            coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns
+                BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = OTHER_BANK_ACCOUNT_ID).right()
+            val completion = createCompletion()
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+            runCurrent()
+
+            // Act
+            backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+            runCurrent()
+
+            // Assert
+            val keys = mutableListOf<String>()
+            coVerify(exactly = 2) { createBankOfframpOrderUseCase(userWalletId, request, capture(keys)) }
+            assertThat(keys.toSet()).hasSize(2)
         }
 
     @ParameterizedTest
@@ -315,7 +335,13 @@ internal class OrderBankWithdrawCompletionTest {
             completion.complete(savedRecipientDraft(), states::add)
 
             // Assert
-            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, any(), any()) }
+            val keys = mutableListOf<String>()
+            coVerify(exactly = 1) { createBankOfframpOrderUseCase(userWalletId, any(), capture(keys)) }
+            coVerify(exactly = 1) {
+                signBankOfframpOrderUseCase(userWalletId, ORDER_ID, PAYLOAD_HASH, capture(keys))
+            }
+            assertThat(keys).hasSize(2)
+            assertThat(keys.toSet()).hasSize(1)
             coVerify(exactly = 2) { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, request, any()) }
             coVerify(exactly = 0) { cancelBankOfframpOrderUseCase(any(), any()) }
             assertThat(states).containsExactly(

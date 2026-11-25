@@ -151,9 +151,10 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
     }
 
     /**
-     * The order already exists here: only a timeout leaves it alive, so only then may Retry resume it. Anything
-     * else means the backend gave up on this order and a retry has to create a new one, so this one is cancelled —
-     * outside the send job, which a Retry would cancel with it — before it can settle behind the user's back.
+     * The order already exists here: only a timeout leaves it usable, so only then may Retry resume it. Anything
+     * else means the backend gave up on this order or the app refused it as not the one requested, and a retry has
+     * to create a new one, so this one is cancelled — outside the send job, which a Retry would cancel with it —
+     * before it can settle behind the user's back.
      */
     private fun onOrderFailed(error: BankOfframpError, orderId: String, onState: (CompletionState) -> Unit) {
         TangemLogger.withTag(TAG).e("Bank withdraw order $orderId failed: $error")

@@ -107,6 +107,31 @@ internal class BankOfframpOrderStateConverterTest {
             request = ORDER_REQUEST.copy(recipient = BankOfframpRecipient.New(speiBankAccountDetails())),
         ),
         ConvertModel(
+            response = result(
+                type = "WITHDRAWAL_RAIN",
+                step = AWAITING_SIGNATURE,
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(type = "WITHDRAWAL_RAIN", status = OrderResponse.Result.Status.COMPLETED),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
+            response = result(
+                type = null,
+                dataType = BANK_OFFRAMP_TYPE,
+                step = AWAITING_SIGNATURE,
+                withdrawData = withdrawData(hash = CONSISTENT_HASH),
+            ),
+            expected = Expected.Exactly(BankOfframpOrderState.AwaitingSignature(payloadHash = CONSISTENT_HASH)),
+        ),
+        ConvertModel(
+            response = result(type = null, step = AWAITING_SIGNATURE, withdrawData = withdrawData(CONSISTENT_HASH)),
+            expected = Expected.Unsignable,
+        ),
+        ConvertModel(
             response = result(status = OrderResponse.Result.Status.CANCELED),
             expected = Expected.Exactly(BankOfframpOrderState.Canceled),
         ),
@@ -158,6 +183,8 @@ internal class BankOfframpOrderStateConverterTest {
         }
 
     private fun result(
+        type: String? = BANK_OFFRAMP_TYPE,
+        dataType: String? = type,
         status: OrderResponse.Result.Status = OrderResponse.Result.Status.PROCESSING,
         step: String? = null,
         bankAccountId: String? = null,
@@ -165,11 +192,11 @@ internal class BankOfframpOrderStateConverterTest {
     ) = OrderResponse.Result(
         id = "order-1",
         customerId = "customer-1",
-        type = "BANK_OFFRAMP_RAIN",
+        type = type,
         status = status,
         step = step,
         data = OrderResponse.Result.Data(
-            type = "BANK_OFFRAMP_RAIN",
+            type = dataType,
             specificationName = null,
             customerWalletAddress = null,
             embossName = null,
@@ -202,6 +229,7 @@ internal class BankOfframpOrderStateConverterTest {
 
     private companion object {
         const val AWAITING_SIGNATURE = "AWAITING_SIGNATURE"
+        const val BANK_OFFRAMP_TYPE = "BANK_OFFRAMP_RAIN"
         const val ASSET = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
         const val OTHER_ASSET = "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"
         const val BANK_ACCOUNT_ID = "bank-account-1"
