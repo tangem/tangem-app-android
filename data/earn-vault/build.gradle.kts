@@ -20,6 +20,7 @@ dependencies {
 
     // region Other libraries
     implementation(deps.arrow.core)
+    implementation(tangemDeps.blockchain)
     // endregion
 
     // region DI
@@ -40,6 +41,8 @@ dependencies {
     // region Domain
     api(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
+    implementation(projects.domain.models)
+    implementation(projects.domain.walletManager)
     // endregion
 
     // region Tests
