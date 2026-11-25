@@ -2,6 +2,7 @@ package com.tangem.tap.routing.utils
 
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.feature.qrscanning.QrScanningComponent
 import com.tangem.feature.referral.api.ReferralComponent
@@ -142,10 +143,16 @@ internal class ChildFactory @Inject constructor(
     private val earnTypeComponentFactory: EarnTypeComponent.Factory,
     private val addressBookComponentFactory: AddressBookComponent.Factory,
     private val promoPageComponentFactory: PromoPageComponent.Factory,
+    private val featureComponentFactoryRegistry: FeatureComponentFactoryRegistry,
 ) {
 
+    fun createChild(route: FeatureEntry, context: AppComponentContext): Child = when (route) {
+        is AppRoute -> createLegacyChild(route, context)
+        else -> Child.ComposableComponent(featureComponentFactoryRegistry.create(context, route))
+    }
+
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    fun createChild(route: AppRoute, context: AppComponentContext): Child {
+    private fun createLegacyChild(route: AppRoute, context: AppComponentContext): Child {
         return when (route) {
             is AppRoute.Initial -> {
                 Child.Initial

@@ -10,7 +10,7 @@ import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
-import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -68,7 +68,7 @@ internal class DefaultWcRoutingComponent @AssistedInject constructor(
         }
     }
 
-    override fun onAppRouteChange(appRoute: AppRoute) {
+    override fun onAppRouteChange(appRoute: FeatureEntry) {
         model.onAppRouteChange(appRoute)
     }
 

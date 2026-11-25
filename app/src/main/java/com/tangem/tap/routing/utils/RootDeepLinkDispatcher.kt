@@ -2,6 +2,7 @@ package com.tangem.tap.routing.utils
 
 import android.net.Uri
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.ExternalUrlValidator
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -31,7 +32,7 @@ internal class RootDeepLinkDispatcher @Inject constructor(
      * Dispatches deep links while [scope] is active, with [router] of the root stack whose active route is
      * [currentRoute].
      */
-    fun observe(scope: CoroutineScope, currentRoute: Flow<AppRoute?>, router: Router) {
+    fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
         combine(
             deepLinkFactory.parkedDeepLink,
             currentRoute,
@@ -109,7 +110,7 @@ internal class RootDeepLinkDispatcher @Inject constructor(
         }
     }
 
-    private fun isReadyToRoute(appRoute: AppRoute): Boolean = when (appRoute) {
+    private fun isReadyToRoute(appRoute: FeatureEntry): Boolean = when (appRoute) {
         AppRoute.Initial,
         is AppRoute.Home,
         is AppRoute.Welcome,
