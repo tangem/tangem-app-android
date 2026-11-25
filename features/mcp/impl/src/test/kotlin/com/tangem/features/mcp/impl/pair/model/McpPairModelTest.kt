@@ -22,7 +22,6 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -118,10 +117,10 @@ internal class McpPairModelTest {
             McpDeviceVerificationResult(isSuccess = true).right()
         coEvery { mcpRepository.rejectDeviceVerification(any()) } returns Unit.right()
         every { selectedWalletOfTheApp() } returns wallet.right()
-        coEvery { walletLinkGate.ensureLinked(any()) } returns Result.Linked
+        coEvery { walletLinkGate.ensureLinked(any()) } returns McpLinkResult.Linked
         every { walletLinkGate.isEnabled } returns true
         every { walletLinkGate.canBeLinked(any()) } returns true
-        coEvery { walletLinkGate.relink(any()) } returns Result.Linked
+        coEvery { walletLinkGate.relink(any()) } returns McpLinkResult.Linked
         coEvery { walletsRepository.isWalletRegistered(any()) } returns true
     }
 
@@ -420,7 +419,8 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN link host unavailable WHEN connect clicked THEN show retry message and allow retry`() = runTest {
             // Arrange
-            coEvery { walletLinkGate.ensureLinked(wallet) } returnsMany listOf(Result.Unavailable, Result.Linked)
+            coEvery { walletLinkGate.ensureLinked(wallet) } returnsMany
+                listOf(McpLinkResult.TryLater, McpLinkResult.Linked)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -438,9 +438,28 @@ internal class McpPairModelTest {
         }
 
         @Test
+        fun `GIVEN wallet that can not be linked WHEN connect clicked THEN connect stops without retry message`() =
+            runTest {
+                // Arrange
+                coEvery { walletLinkGate.ensureLinked(wallet) } returns McpLinkResult.NotSupported
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.agentInfo().connectButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.agentInfo().connectButton.isLoading).isFalse()
+                verify(exactly = 0) { messageSender.send(any<DialogMessage>()) }
+                coVerify(exactly = 0) { mcpRepository.approveDeviceVerification(any(), any()) }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN unlinked wallet WHEN connect clicked THEN linking requested and approval waits for it`() = runTest {
             // Arrange
-            val linking = CompletableDeferred<Result>()
+            val linking = CompletableDeferred<McpLinkResult>()
             coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -459,7 +478,7 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN connection awaiting linking WHEN wallet linked THEN original verification approved once`() = runTest {
             // Arrange
-            val linking = CompletableDeferred<Result>()
+            val linking = CompletableDeferred<McpLinkResult>()
             coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -467,7 +486,7 @@ internal class McpPairModelTest {
             advanceUntilIdle()
 
             // Act
-            linking.complete(Result.Linked)
+            linking.complete(McpLinkResult.Linked)
             advanceUntilIdle()
 
             // Assert
@@ -500,7 +519,7 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN linking dismissed WHEN connect clicked THEN agent retried later and verification retained`() = runTest {
             // Arrange
-            coEvery { walletLinkGate.ensureLinked(wallet) } returnsMany listOf(Result.Dismissed, Result.Linked)
+            coEvery { walletLinkGate.ensureLinked(wallet) } returnsMany listOf(McpLinkResult.Dismissed, McpLinkResult.Linked)
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -522,7 +541,7 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN linking in progress WHEN connect clicked again THEN single linking request`() = runTest {
             // Arrange
-            val linking = CompletableDeferred<Result>()
+            val linking = CompletableDeferred<McpLinkResult>()
             coEvery { walletLinkGate.ensureLinked(wallet) } coAnswers { linking.await() }
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -641,7 +660,7 @@ internal class McpPairModelTest {
         @Test
         fun `GIVEN connect awaiting linking WHEN selection completes THEN pending connect keeps loading`() = runTest {
             // Arrange
-            val linking = CompletableDeferred<Result>()
+            val linking = CompletableDeferred<McpLinkResult>()
             val selections = MutableSharedFlow<AccountId?>(replay = 1)
             selections.tryEmit(ACCOUNT_ID)
             every { selectorController.selectedAccount } returns selections
@@ -658,7 +677,7 @@ internal class McpPairModelTest {
             // Assert
             assertThat(model.agentInfo().connectButton.isLoading).isTrue()
             coVerify(exactly = 0) { walletLinkGate.ensureLinked(otherWallet) }
-            linking.complete(Result.Linked)
+            linking.complete(McpLinkResult.Linked)
             advanceUntilIdle()
             coVerify(exactly = 1) { mcpRepository.approveDeviceVerification(verification(), WALLET_ID) }
             model.onDestroy()
@@ -729,7 +748,7 @@ internal class McpPairModelTest {
                     McpWalletNotLinkedException().left(),
                     McpDeviceVerificationResult(isSuccess = true).right(),
                 )
-                coEvery { walletLinkGate.relink(wallet) } returns Result.Linked
+                coEvery { walletLinkGate.relink(wallet) } returns McpLinkResult.Linked
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
 
@@ -750,7 +769,7 @@ internal class McpPairModelTest {
                 // Arrange
                 coEvery { mcpRepository.approveDeviceVerification(any(), WALLET_ID) } returns
                     McpWalletNotLinkedException().left()
-                coEvery { walletLinkGate.relink(wallet) } returns Result.Dismissed
+                coEvery { walletLinkGate.relink(wallet) } returns McpLinkResult.Dismissed
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
 
