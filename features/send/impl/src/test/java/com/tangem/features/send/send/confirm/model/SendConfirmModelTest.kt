@@ -1114,6 +1114,29 @@ internal class SendConfirmModelTest : SendModelTestBase() {
         }
 
         @Test
+        fun `GIVEN the operation already exists WHEN onSendClick THEN the summary opens without an alert`() = runTest {
+            // Arrange
+            val onSendTransaction: () -> Unit = mockk(relaxed = true)
+            coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
+            coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
+            coEvery {
+                jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), any())
+            } returns JointOperationCreateError.AlreadyCreated.left()
+            val sut = createSendConfirmModel(this, jointConfirmParams(onSendTransaction))
+            advanceUntilIdle()
+
+            // Act
+            sut.onSendClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sut.uiState.value.confirmUM).isInstanceOf(ConfirmUM.Success::class.java)
+            verify(exactly = 1) { onSendTransaction() }
+            verify(exactly = 0) { sendConfirmAlertFactory.getJointSlotBusyState() }
+            coVerify(exactly = 0) { jointSendDelegate.submitOperation(any()) }
+        }
+
+        @Test
         fun `GIVEN busy slot WHEN onSendClick THEN the slot alert is shown and the step stays editable`() = runTest {
             // Arrange
             coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
