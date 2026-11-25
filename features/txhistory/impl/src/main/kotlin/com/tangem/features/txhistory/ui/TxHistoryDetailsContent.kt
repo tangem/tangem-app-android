@@ -192,9 +192,10 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
-        if (isRatingInActionsRow) {
-            SwapActionsRow(ratingContent = ratingContent)
-        }
+        SwapActionsRow(
+            ratingContent = ratingContent.takeIf { isRatingInActionsRow },
+            getHelpButton = state.getHelpButton,
+        )
         // Bottom "Go to provider" / "Go to verification" CTA — only on a provider-actionable terminal with a link.
         state.providerButton?.let { providerButton ->
             TangemButton(
@@ -206,24 +207,18 @@ private fun TwoAssetsContent(
                 onClick = providerButton.onClick,
             )
         }
-        state.getHelpButton?.let { getHelpButton ->
-            TangemButton(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                variant = TangemButton.Variant.Secondary,
-                text = getHelpButton.text,
-                onClick = getHelpButton.onClick,
-            )
-        }
     }
 }
 
 @Composable
-private fun SwapActionsRow(ratingContent: (@Composable (Modifier) -> Unit)?) {
+private fun SwapActionsRow(
+    ratingContent: (@Composable (Modifier) -> Unit)?,
+    getHelpButton: TxHistoryDetailsUM.GetHelpButtonUM?,
+) {
     val lastRatingContent = rememberLastNonNull(ratingContent)
+    val isVisible = ratingContent != null || getHelpButton != null
     AnimatedVisibility(
-        visible = ratingContent != null,
+        visible = isVisible,
         enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(),
     ) {
@@ -233,7 +228,15 @@ private fun SwapActionsRow(ratingContent: (@Composable (Modifier) -> Unit)?) {
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            lastRatingContent?.invoke(Modifier.weight(1f))
+            (ratingContent ?: lastRatingContent.takeUnless { isVisible })?.invoke(Modifier.weight(1f))
+            getHelpButton?.let {
+                TangemButton(
+                    modifier = Modifier.weight(1f),
+                    variant = TangemButton.Variant.Secondary,
+                    text = it.text,
+                    onClick = it.onClick,
+                )
+            }
         }
     }
 }
