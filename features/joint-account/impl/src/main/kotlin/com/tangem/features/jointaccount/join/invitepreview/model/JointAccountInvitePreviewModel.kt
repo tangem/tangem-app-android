@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
@@ -339,7 +340,10 @@ internal class JointAccountInvitePreviewModel @Inject constructor(
     }
     // endregion
 
-    private fun UserWallet.toDeviceIcon(): DeviceIconUM = walletIconUMConverter.convert(getWalletIconUseCase(this))
+    /** The icon of a card wallet is resolved with a blocking storage read */
+    private suspend fun UserWallet.toDeviceIcon(): DeviceIconUM = withContext(dispatchers.default) {
+        walletIconUMConverter.convert(getWalletIconUseCase(this@toDeviceIcon))
+    }
 
     private companion object {
         val UNREACHABLE_RETRY_DELAYS = listOf(1.seconds, 2.seconds, 3.seconds)
