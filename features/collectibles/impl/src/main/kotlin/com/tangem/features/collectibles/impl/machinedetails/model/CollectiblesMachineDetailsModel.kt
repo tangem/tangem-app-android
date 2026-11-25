@@ -219,8 +219,10 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             setBuyLoading(isLoading = true)
             val status = getRegionStatusUseCase(params.userWalletId)
             setBuyLoading(isLoading = false)
-            val isAllowed = handleRegionStatus(status) {
-                bottomSheetNavigation.activate(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted)
+            val isAllowed = handleRegionStatus(status) { countryCode ->
+                bottomSheetNavigation.activate(
+                    CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted(countryCode),
+                )
             }
             if (!isAllowed) return@launch
 

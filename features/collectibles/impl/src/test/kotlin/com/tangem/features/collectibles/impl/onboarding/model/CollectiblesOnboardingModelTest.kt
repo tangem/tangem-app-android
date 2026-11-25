@@ -229,7 +229,7 @@ internal class CollectiblesOnboardingModelTest {
     fun `GIVEN a restricted region WHEN create account clicked THEN the restriction is shown instead of creation`() =
         runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
+            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
             val model = createModel(testScope = this)
             var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
             model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -239,7 +239,7 @@ internal class CollectiblesOnboardingModelTest {
             advanceUntilIdle()
 
             // Assert
-            assertThat(shownSheet).isEqualTo(CollectiblesOnboardingBottomSheetConfig.RegionRestricted)
+            assertThat(shownSheet).isEqualTo(CollectiblesOnboardingBottomSheetConfig.RegionRestricted(countryCode = "US"))
             coVerify(exactly = 0) { createOrReactivateCollectiblesAccountUseCase(any()) }
             verify { router wasNot Called }
             assertThat(model.uiState.value.isCreatingAccount).isFalse()

@@ -312,7 +312,7 @@ internal class CollectiblesMachineDetailsModelTest {
     fun `GIVEN a restricted region WHEN buy tapped THEN the restriction is shown instead of the order`() =
         runModelTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
             val model = startModel()
             val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
             var shownSheet: CollectiblesMachineDetailsBottomSheetConfig? = null
@@ -323,7 +323,7 @@ internal class CollectiblesMachineDetailsModelTest {
             runCurrent()
 
             // Assert
-            assertThat(shownSheet).isEqualTo(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted)
+            assertThat(shownSheet).isEqualTo(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
             coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
             verify(inverse = true) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
             assertThat((model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.isBuyLoading).isFalse()
