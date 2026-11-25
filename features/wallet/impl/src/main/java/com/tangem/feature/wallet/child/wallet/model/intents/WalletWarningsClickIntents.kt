@@ -495,10 +495,12 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
                 walletLinkProgressHolder.finish(userWallet.walletId)
             }
 
-            result.onRight {
-                analyticsEventHandler.send(
-                    WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.Banner),
-                )
+            result.onRight { isNewLink ->
+                if (isNewLink) {
+                    analyticsEventHandler.send(
+                        WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.Banner),
+                    )
+                }
             }
             result.onLeft { error ->
                 if (error is WalletLinkError.Cancelled) analyticsEventHandler.send(WalletLinkAnalyticsEvent.Canceled())

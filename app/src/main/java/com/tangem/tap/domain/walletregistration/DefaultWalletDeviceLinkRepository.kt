@@ -36,7 +36,7 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
             .distinctUntilChanged()
     }
 
-    override suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Unit> {
+    override suspend fun link(userWallet: UserWallet): Either<WalletLinkError, Boolean> {
         if (!userWallet.isLinkable()) return WalletLinkError.NotSupported.left()
 
         val walletId = userWallet.walletId.toBase64()
@@ -54,7 +54,7 @@ internal class DefaultWalletDeviceLinkRepository @Inject constructor(
                     if (linkError is WalletLinkError.Failed) TangemLogger.e("Wallet linking failed at $stage: $error")
                 }
             }
-            .map { }
+            .map { registrationResult -> registrationResult == WalletRegistrationResult.Registered }
     }
 
     /** Goes through the same phases as the registration on a card scan, so a failure reports the same stages. */

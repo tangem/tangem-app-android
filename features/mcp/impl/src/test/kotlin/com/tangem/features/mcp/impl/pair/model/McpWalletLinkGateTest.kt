@@ -76,7 +76,8 @@ internal class McpWalletLinkGateTest {
     fun `GIVEN link mark can not be dropped WHEN relink THEN returns TryLater without linking again`() = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
-        coEvery { walletDeviceLinkRepository.forgetLink(wallet) } returns WalletLinkError.Failed(stage = WalletLinkError.Failed.Stage.Forget, reason = "write failed").left()
+        coEvery { walletDeviceLinkRepository.forgetLink(wallet) } returns
+            WalletLinkError.Failed(stage = WalletLinkError.Failed.Stage.Forget, reason = "write failed").left()
 
         // Act
         val actual = gate.relink(wallet)

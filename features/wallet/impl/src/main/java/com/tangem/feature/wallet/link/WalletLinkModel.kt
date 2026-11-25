@@ -110,10 +110,12 @@ internal class WalletLinkModel @Inject constructor(
                         }
                     }
                 },
-                ifRight = {
-                    analyticsEventHandler.send(
-                        WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.BottomSheet),
-                    )
+                ifRight = { isNewLink ->
+                    if (isNewLink) {
+                        analyticsEventHandler.send(
+                            WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.BottomSheet),
+                        )
+                    }
                     close(WalletLinkRequester.Result.Linked)
                 },
             )

@@ -252,7 +252,7 @@ internal class WalletWarningsClickIntentsTest {
         @Test
         fun `GIVEN link in progress WHEN link wallet click THEN wallet is linking and no dialog`() = runTest {
             // Arrange
-            val pendingLink = CompletableDeferred<Unit>()
+            val pendingLink = CompletableDeferred<Boolean>()
             coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { pendingLink.await().right() }
 
             // Act
@@ -262,7 +262,7 @@ internal class WalletWarningsClickIntentsTest {
             // Assert
             assertThat(walletLinkProgressHolder.isLinking(userWalletId).first()).isTrue()
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            pendingLink.complete(Unit)
+            pendingLink.complete(true)
             advanceUntilIdle()
             assertThat(walletLinkProgressHolder.isLinking(userWalletId).first()).isFalse()
         }
@@ -270,7 +270,7 @@ internal class WalletWarningsClickIntentsTest {
         @Test
         fun `GIVEN link in progress WHEN link wallet clicked again THEN link is not started twice`() = runTest {
             // Arrange
-            val pendingLink = CompletableDeferred<Unit>()
+            val pendingLink = CompletableDeferred<Boolean>()
             coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { pendingLink.await().right() }
             val implementor = createImplementor(scope = this, walletLinkProgressHolder)
             implementor.onLinkWalletClick(userWallet)
@@ -283,7 +283,7 @@ internal class WalletWarningsClickIntentsTest {
             // Assert
             coVerify(exactly = 1) { linkWalletToDeviceUseCase(userWallet) }
             verify(exactly = 1) { analyticsEventHandler.send(WalletLinkAnalyticsEvent.ButtonLinkWallet()) }
-            pendingLink.complete(Unit)
+            pendingLink.complete(true)
             advanceUntilIdle()
         }
 
@@ -321,7 +321,7 @@ internal class WalletWarningsClickIntentsTest {
         @Test
         fun `GIVEN link succeeds WHEN link wallet click THEN the link is reported with Banner`() = runTest {
             // Arrange
-            coEvery { linkWalletToDeviceUseCase(userWallet) } returns Unit.right()
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
 
             // Act
             createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
@@ -332,6 +332,21 @@ internal class WalletWarningsClickIntentsTest {
                 analyticsEventHandler.send(
                     WalletLinkAnalyticsEvent.WalletLinked(WalletLinkAnalyticsEvent.Source.Banner),
                 )
+            }
+        }
+
+        @Test
+        fun `GIVEN wallet already linked WHEN link wallet click THEN the link is not reported`() = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns false.right()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is WalletLinkAnalyticsEvent.WalletLinked })
             }
         }
 

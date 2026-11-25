@@ -218,8 +218,22 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(hotWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(true.right())
             coVerify(exactly = 1) { walletRegistrar.register(walletId = expectedWalletId, signer = signer) }
+        }
+
+        @Test
+        fun `GIVEN hot wallet already registered WHEN link THEN returns false`() = runTest {
+            // Arrange
+            every { mobileSigner.signerFor(hotWallet) } returns mockk()
+            coEvery { walletRegistrar.register(any(), any()) } returns
+                WalletRegistrationResult.AlreadyRegistered.right()
+
+            // Act
+            val actual = repository.link(hotWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(false.right())
         }
 
         @ParameterizedTest
@@ -252,7 +266,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(true.right())
             coVerify(exactly = 1) {
                 walletRegistrar.prepare(walletId = coldWallet.base64Id(), nonce = nonce, signer = signer)
             }
@@ -260,7 +274,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
         }
 
         @Test
-        fun `GIVEN cold wallet already registered WHEN link THEN succeeds without requesting a nonce`() = runTest {
+        fun `GIVEN cold wallet already registered WHEN link THEN returns false without requesting a nonce`() = runTest {
             // Arrange
             every { coldSigner.signerFor(coldWallet) } returns mockk()
             coEvery { walletRegistrar.isRegistered(coldWallet.base64Id()) } returns true
@@ -269,12 +283,12 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(false.right())
             coVerify(exactly = 0) { walletRegistrar.requestNonce() }
         }
 
         @Test
-        fun `GIVEN cold wallet registered meanwhile WHEN prepare skips it THEN succeeds without submitting`() = runTest {
+        fun `GIVEN cold wallet registered meanwhile WHEN prepare skips it THEN returns false`() = runTest {
             // Arrange
             every { coldSigner.signerFor(coldWallet) } returns mockk()
             coEvery { walletRegistrar.isRegistered(any()) } returns false
@@ -285,7 +299,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(false.right())
             coVerify(exactly = 0) { walletRegistrar.submit(any()) }
         }
 
