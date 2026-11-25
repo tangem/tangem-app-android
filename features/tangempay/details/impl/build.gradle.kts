@@ -43,6 +43,7 @@ dependencies {
     api(projects.domain.feedback)
     api(projects.domain.models)
     api(projects.domain.moneyAccount)
+    api(projects.domain.moneyAccount.models)
     api(projects.domain.tangempay)
     implementation(projects.domain.balanceHiding.models)
     implementation(projects.domain.feedback.models)

@@ -14,7 +14,7 @@ import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.networks.multi.MultiNetworkStatusFetcher
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
+import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.collectibles.account.CollectiblesVaultCurrencies
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
@@ -28,11 +28,12 @@ import com.tangem.domain.tokens.FetchingSource
 import com.tangem.domain.tokens.wallet.implementor.MultiWalletBalanceFetcher
 import com.tangem.domain.tokens.wallet.implementor.SingleWalletBalanceFetcher
 import com.tangem.domain.tokens.wallet.implementor.SingleWalletWithTokenBalanceFetcher
-import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.test.core.assertEither
 import com.tangem.test.core.assertEitherRight
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import com.google.common.truth.Truth.assertThat
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -56,8 +57,7 @@ internal class WalletBalanceFetcherTest {
     private val multiNetworkStatusFetcher: MultiNetworkStatusFetcher = mockk()
     private val multiQuoteStatusFetcher: MultiQuoteStatusFetcher = mockk()
     private val multiStakingBalanceFetcher: MultiStakingBalanceFetcher = mockk()
-    private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
-    private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
+    private val fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase = mockk()
     private val stakingIdFactory: StakingIdFactory = mockk()
     private val stakingContributionFetcher = StakingContributionFetcher(
         multiStakingBalanceFetcher = multiStakingBalanceFetcher,
@@ -78,8 +78,7 @@ internal class WalletBalanceFetcherTest {
         multiNetworkStatusFetcher = multiNetworkStatusFetcher,
         multiQuoteStatusFetcher = multiQuoteStatusFetcher,
         balanceContributionFetchers = setOf(stakingContributionFetcher),
-        paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-        moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         collectiblesFeatureToggles = collectiblesFeatureToggles,
@@ -98,8 +97,7 @@ internal class WalletBalanceFetcherTest {
             multiQuoteStatusFetcher,
             multiStakingBalanceFetcher,
             // PER_CLASS: a fetcher left out here carries its calls into the next test
-            paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase,
             predictionAccountStatusFetcher,
             collectiblesAccountStatusFetcher,
         )
@@ -189,6 +187,9 @@ internal class WalletBalanceFetcherTest {
 
         mockColdWallet(cardTypesResolver)
         coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } throws exception
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+        )
 
         // Act
         val actual = fetcher(
@@ -226,6 +227,9 @@ internal class WalletBalanceFetcherTest {
 
         mockColdWallet(cardTypesResolver)
         coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } returns emptySet()
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+        )
 
         // Act
         val actual = fetcher(
@@ -1047,6 +1051,78 @@ internal class WalletBalanceFetcherTest {
         coVerify(exactly = 1) { multiNetworkStatusFetcher(params = any()) }
     }
 
+    @Test
+    fun `GIVEN TangemPay and Money sources WHEN fetch THEN USDC quote is fetched before account statuses`() = runTest {
+        // Arrange
+        arrangeTangemPayAndMoneyFetch(currencies = cryptoCurrencyFactory.ethereumAndStellar.toSet())
+        coEvery { fetchTangemPayAccountStatusesUseCase(userWalletId) } returns Unit
+
+        // Act
+        val actual = createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+
+        // Assert
+        assertEither(actual, Unit.right())
+        coVerifyOrder {
+            multiQuoteStatusFetcher(
+                params = MultiQuoteStatusFetcher.Params(
+                    currenciesIds = setOf(TangemPayCurrencyFactory.TOKEN_ID),
+                    appCurrencyId = null,
+                ),
+            )
+            fetchTangemPayAccountStatusesUseCase(userWalletId)
+        }
+        coVerify(exactly = 1) { fetchTangemPayAccountStatusesUseCase(userWalletId) }
+    }
+
+    @Test
+    fun `GIVEN balance fetch fails WHEN fetch THEN TangemPay and Money statuses are still fetched`() = runTest {
+        // Arrange
+        val exception = IllegalStateException("Error")
+        arrangeTangemPayAndMoneyFetch(currencies = cryptoCurrencyFactory.ethereumAndStellar.toSet())
+        coEvery { multiNetworkStatusFetcher(params = any()) } returns exception.left()
+        coEvery { fetchTangemPayAccountStatusesUseCase(userWalletId) } returns Unit
+
+        // Act
+        val actual = createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+
+        // Assert
+        assertThat(actual.isLeft()).isTrue()
+        coVerify(exactly = 1) { fetchTangemPayAccountStatusesUseCase(userWalletId) }
+    }
+
+    @Test
+    fun `GIVEN no crypto currencies WHEN fetch THEN TangemPay and Money statuses are still fetched`() = runTest {
+        // Arrange
+        arrangeTangemPayAndMoneyFetch(currencies = emptySet())
+        coEvery { fetchTangemPayAccountStatusesUseCase(userWalletId) } returns Unit
+
+        // Act
+        val actual = createFetcher().invoke(WalletBalanceFetcher.Params(userWalletId))
+
+        // Assert
+        val expected = IllegalStateException("UserWallet doesn't contain crypto-currencies: $userWalletId").left()
+        assertEither(actual, expected)
+        coVerify(exactly = 1) { fetchTangemPayAccountStatusesUseCase(userWalletId) }
+        coVerify(inverse = true) { multiNetworkStatusFetcher(params = any()) }
+    }
+
+    private fun arrangeTangemPayAndMoneyFetch(currencies: Set<CryptoCurrency>) {
+        val cardTypesResolver = mockk<CardTypesResolver> {
+            every { isMultiwalletAllowed() } returns true
+        }
+
+        mockColdWallet(cardTypesResolver)
+        coEvery { multiWalletBalanceFetcher.getCryptoCurrencies(userWallet = any()) } returns currencies
+        coEvery { expressServiceFetcher.fetch(userWallet = any(), assetIds = any()) } returns mockk()
+        every { multiWalletBalanceFetcher.fetchingSources } returns setOf(
+            WalletFetchingSource.Balance(setOf(FetchingSource.NETWORK)),
+            WalletFetchingSource.TangemPay,
+            WalletFetchingSource.Money,
+        )
+        coEvery { multiNetworkStatusFetcher(params = any()) } returns Unit.right()
+        coEvery { multiQuoteStatusFetcher(params = any()) } returns Unit.right()
+    }
+
     private fun arrangePredictionFetch() = arrangeSpecialAccountFetch(source = WalletFetchingSource.Prediction)
 
     private fun arrangeCollectiblesFetch() = arrangeSpecialAccountFetch(source = WalletFetchingSource.Collectibles)
@@ -1087,8 +1163,7 @@ internal class WalletBalanceFetcherTest {
         multiNetworkStatusFetcher = multiNetworkStatusFetcher,
         multiQuoteStatusFetcher = multiQuoteStatusFetcher,
         balanceContributionFetchers = setOf(stakingContributionFetcher),
-        paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-        moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         collectiblesFeatureToggles = mockk {

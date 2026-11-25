@@ -59,7 +59,7 @@ internal class TangemPayCardActivationModel @Inject constructor(
             TangemPayCardActivationUM(
                 lastDigits = "",
                 cardImageUrl = params.card.activationImageUrl,
-                hint = resourceReference(R.string.tangempay_card_activation_description),
+                hint = idleHint(),
                 isHintError = false,
                 isLoading = false,
                 onLastDigitsChange = ::onLastDigitsChange,
@@ -86,7 +86,7 @@ internal class TangemPayCardActivationModel @Inject constructor(
         uiState.update { state ->
             state.copy(
                 lastDigits = digits,
-                hint = resourceReference(R.string.tangempay_card_activation_description),
+                hint = idleHint(),
                 isHintError = false,
             )
         }
@@ -173,9 +173,15 @@ internal class TangemPayCardActivationModel @Inject constructor(
         }
     }
 
+    private fun idleHint(): TextReference = if (params.isRedesigned) {
+        resourceReference(R.string.tangempay_activate_card_description)
+    } else {
+        resourceReference(R.string.tangempay_card_activation_description)
+    }
+
     private fun setSubmitFinished() {
         uiState.update { current ->
-            current.copy(isLoading = false, hint = resourceReference(R.string.tangempay_card_activation_description))
+            current.copy(isLoading = false, hint = idleHint())
         }
     }
 }

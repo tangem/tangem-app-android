@@ -1,6 +1,8 @@
 package com.tangem.features.polymarket.impl.category.model
 
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -24,6 +26,7 @@ import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessa
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedController
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryFilterUMConverter
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketCategoryTabUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.converter.isBrowsedBySubcategories
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerController
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
@@ -53,11 +56,16 @@ internal class PolymarketCategoryModel @Inject constructor(
     getEvents: GetPolymarketEventsBatchFlowUseCase,
     observeSports: ObservePolymarketSportsStateUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
+    featureToggles: PolymarketFeatureToggles,
+    serverClock: PolymarketServerClock,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketCategoryComponent.Params>()
-    private var selectedSubcategoryId: Int? = null
+    private val isPhaseTwoEnabled = featureToggles.isPolymarketPhaseTwoEnabled
+    private val isCryptoUpDownEnabled = featureToggles.isPolymarketCryptoUpDownEnabled
+    private val hasAllTab = !params.category.isBrowsedBySubcategories(isCryptoUpDownEnabled)
+    private var selectedSubcategoryId: Int? = initialSubcategoryId()
     private var selectedFilter = availableFilters().firstOrNull()
     private val tabConverter = PolymarketCategoryTabUMConverter(::selectSubcategory)
     private val screenRefreshJob = JobHolder()
@@ -81,8 +89,13 @@ internal class PolymarketCategoryModel @Inject constructor(
         getEvents = getEvents,
         observeSports = observeSports,
         observeQuotes = observeQuotes,
-        isPhaseTwoEnabled = true,
-        eventConverter = PolymarketEventUMConverter(::openEvent, ::openOutcome, isPhaseTwoEnabled = true),
+        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        eventConverter = PolymarketEventUMConverter(
+            onEventClick = ::openEvent,
+            onOutcomeClick = ::openOutcome,
+            isPhaseTwoEnabled = isPhaseTwoEnabled,
+            cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
+        ),
         onStaleData = staleReporter::report,
         shouldCacheFeeds = false,
     )
@@ -124,14 +137,21 @@ internal class PolymarketCategoryModel @Inject constructor(
     private fun selectedCategory() = params.category.subcategories.firstOrNull { it.id == selectedSubcategoryId }
         ?: params.category
 
-    private fun availableFilters() = selectedCategory().selectableFilters
+    private fun initialSubcategoryId(): Int? {
+        val subcategories = params.category.subcategories
+        val requested = subcategories.firstOrNull { it.id == params.subcategoryId }
+        return (requested ?: subcategories.firstOrNull().takeUnless { hasAllTab })?.id
+    }
+
+    private fun availableFilters() =
+        selectedCategory().selectableFilters(areCryptoPeriodsOffered = isCryptoUpDownEnabled)
 
     private fun selection() = PolymarketEventsListConfig(selectedCategory().id, selectedFilter)
 
     private fun selectSubcategory(id: Int) {
         if (id != params.category.id && params.category.subcategories.none { it.id == id }) return
         val selected = id.takeUnless { it == params.category.id }
-        if (selected == selectedSubcategoryId) return
+        if (selected == selectedSubcategoryId || selected == null && !hasAllTab) return
         selectedSubcategoryId = selected
         selectedFilter = availableFilters().firstOrNull()
         selectFeed()
@@ -150,9 +170,13 @@ internal class PolymarketCategoryModel @Inject constructor(
             state.copy(
                 selection = selection,
                 content = PolymarketFeedContentUM.Loading,
-                subcategories = tabConverter.subcategories(params.category, selectedSubcategoryId),
+                subcategories = tabConverter.subcategories(
+                    parent = params.category,
+                    selectedId = selectedSubcategoryId,
+                    hasAllTab = hasAllTab,
+                ),
                 filters = PolymarketCategoryFilterUMConverter.convert(
-                    category = selectedCategory(),
+                    filters = availableFilters(),
                     selected = selectedFilter,
                     onSelect = ::selectFilter,
                 ),

@@ -612,7 +612,7 @@ internal class CollectiblesPackOpeningModelTest {
             CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
                 amount = "+" + usdc("42.5"),
                 price = usdc("51", minDecimals = 0),
-                cardImageUrl = "https://tangem.com/front.png",
+                cardImageUrl = "https://tangem.com/thumbnail.png",
                 cardTitle = "2024 #216 Pikachu",
             ),
         )
@@ -640,7 +640,7 @@ internal class CollectiblesPackOpeningModelTest {
         // Assert
         assertThat(sheetWhileLoading).isNull()
         assertThat(shownSheet).isInstanceOf(CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback::class.java)
-        verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
+        verify(exactly = 1) { imagePreloader.preload(PACK.images.thumbnail) }
     }
 
     @Test
@@ -826,8 +826,8 @@ internal class CollectiblesPackOpeningModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageBackUrl!!) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.front) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.back) }
         }
 
         @Test

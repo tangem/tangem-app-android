@@ -249,11 +249,10 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     override fun onLikeAppClick() {
         analyticsEventHandler.send(MainScreen.NoticeRateAppButton(AnalyticsParam.RateApp.Liked))
 
-        reviewManager.request {
-            modelScope.launch(dispatchers.main) {
-                neverToSuggestRateAppUseCase()
-            }
+        modelScope.launch(dispatchers.main) {
+            neverToSuggestRateAppUseCase()
         }
+        reviewManager.request(onUnavailable = appStoreOpener::openStorePage)
     }
 
     override fun onDislikeAppClick() {

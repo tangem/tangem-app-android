@@ -57,6 +57,16 @@ internal data class PolymarketEventUM(
     val hiddenMarketsCount: Int,
     val onClick: () -> Unit,
     val sports: PolymarketSportsUM? = null,
+    val cryptoWindow: PolymarketCryptoWindowUM? = null,
+)
+
+/** @property countdown to the end of a live window or to the start of an upcoming one, `null` once it is over */
+@Immutable
+internal data class PolymarketCryptoWindowUM(
+    val priceToBeat: TextReference?,
+    val isLive: Boolean,
+    val countdown: TextReference?,
+    val outcomes: ImmutableList<PolymarketOutcomeUM>,
 )
 
 /**
@@ -79,4 +89,5 @@ internal data class PolymarketOutcomeUM(
     val onClick: () -> Unit,
     val price: TextReference? = null,
     val accent: PolymarketOutcomeAccent? = null,
+    val isEnabled: Boolean = true,
 )

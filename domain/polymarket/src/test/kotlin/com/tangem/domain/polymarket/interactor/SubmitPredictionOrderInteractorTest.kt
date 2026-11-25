@@ -205,7 +205,7 @@ internal class SubmitPredictionOrderInteractorTest {
         // Assert
         assertThat(actual).isEqualTo(PredictionSubmitOrderError.SessionKeyUnavailable.left())
         coVerify(exactly = 0) { signOrder(ownerRequest) }
-        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any(), any()) }
         coVerifyOrder {
             router.reportSigningFailed(addresses = ADDRESSES, identity = SESSION_IDENTITY, failure = failure)
             stateService.refresh(ADDRESSES.userWalletId)
@@ -261,7 +261,7 @@ internal class SubmitPredictionOrderInteractorTest {
         // Assert
         assertThat(actual).isEqualTo(PredictionSubmitOrderError.MarketClosed.left())
         coVerify(exactly = 0) { signOrder(any()) }
-        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -300,7 +300,7 @@ internal class SubmitPredictionOrderInteractorTest {
         // Assert
         assertThat(actual).isEqualTo(PredictionSubmitOrderError.MarketClosed.left())
         coVerify(exactly = 1) { signOrder(any()) }
-        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { placeOrder(any(), any(), any(), any(), any()) }
     }
 
     @ParameterizedTest
@@ -312,14 +312,32 @@ internal class SubmitPredictionOrderInteractorTest {
         coEvery { router.route(ADDRESSES) } returns SESSION_ROUTE
         nowMillis = DEADLINE_MILLIS - 1
         coEvery { signOrder(any()) } returns ownerOrder.right()
-        coEvery { placeOrder(any(), any(), any(), any()) } returns RESULT.right()
+        coEvery { placeOrder(any(), any(), any(), any(), any()) } returns RESULT.right()
 
         // Act
         val actual = interactor(request = request.copy(closesAtMillis = DEADLINE_MILLIS), preference = preference)
 
         // Assert
         assertThat(actual.isRight()).isTrue()
-        coVerify(exactly = 1) { placeOrder(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { placeOrder(any(), any(), any(), any(), DEADLINE_MILLIS) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PredictionOrderSigningPreference::class)
+    fun `GIVEN the window ends while the signed order is on its way out WHEN invoke THEN the closed market is told`(
+        preference: PredictionOrderSigningPreference,
+    ) = runTest {
+        // Arrange
+        coEvery { router.route(ADDRESSES) } returns SESSION_ROUTE
+        coEvery { signOrder(any()) } returns ownerOrder.right()
+        coEvery { placeOrder(any(), any(), any(), any(), any()) } returns PredictionPlaceOrderError.MarketClosed.left()
+
+        // Act
+        val actual = interactor(request = request.copy(closesAtMillis = DEADLINE_MILLIS), preference = preference)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionSubmitOrderError.MarketClosed.left())
+        coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
     }
 
     data class PlacementModel(val error: PredictionPlaceOrderError)

@@ -16,9 +16,8 @@ import com.tangem.domain.models.account.TangemPayCustomerTariffPlan
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.tangempay.TangemPayProduct
-import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUseCase
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.CancelTangemPayOrderUseCase
 import com.tangem.domain.tangempay.usecase.CancelTariffPlanPendingTransitionUseCase
@@ -60,8 +59,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
     private val cancelPendingTransition: CancelTariffPlanPendingTransitionUseCase = mockk()
     private val cancelTangemPayOrder: CancelTangemPayOrderUseCase = mockk()
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
-    private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
-    private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
+    private val fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase = mockk()
     private val getProductsAvailability: GetTangemPayProductsAvailabilityUseCase = mockk()
     private val urlOpener: UrlOpener = mockk(relaxed = true)
 
@@ -71,8 +69,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
             router,
             cancelPendingTransition,
             cancelTangemPayOrder,
-            paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase,
             getProductsAvailability,
             uiMessageSender,
             analytics,
@@ -80,8 +77,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
             paymentAccountStatusSupplier,
         )
         every { paymentAccountStatusSupplier(USER_WALLET_ID) } returns emptyFlow()
-        coEvery { paymentAccountStatusFetcher(USER_WALLET_ID) } returns Unit.right()
-        coEvery { moneyAccountStatusFetcher(USER_WALLET_ID) } returns Unit.right()
+        coEvery { fetchTangemPayAccountStatusesUseCase(USER_WALLET_ID) } returns Unit
         // DateTimeFormatters.dateMMMd resolves the locale pattern through the Android framework,
         // which is unavailable on the JVM — pin it to a fixed joda pattern instead.
         mockkObject(DateTimeFormatters)
@@ -231,11 +227,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
         // Assert
         coVerify(exactly = 1) { cancelTangemPayOrder(USER_WALLET_ID, ORDER_ID) }
         coVerifyOrder {
-            paymentAccountStatusFetcher(USER_WALLET_ID)
-            getProductsAvailability(USER_WALLET_ID)
-        }
-        coVerifyOrder {
-            moneyAccountStatusFetcher(USER_WALLET_ID)
+            fetchTangemPayAccountStatusesUseCase(USER_WALLET_ID)
             getProductsAvailability(USER_WALLET_ID)
         }
         verify(exactly = 1) {
@@ -283,8 +275,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
 
         // Assert
         coVerify(exactly = 1) { cancelTangemPayOrder(USER_WALLET_ID, ORDER_ID) }
-        coVerify(exactly = 0) { paymentAccountStatusFetcher(any<UserWalletId>()) }
-        coVerify(exactly = 0) { moneyAccountStatusFetcher(any<UserWalletId>()) }
+        coVerify(exactly = 0) { fetchTangemPayAccountStatusesUseCase(any()) }
         verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
         assertThat(model.state.value.notification?.button?.isProcessing).isFalse()
     }
@@ -349,8 +340,7 @@ internal class TangemPayCurrentPlanModelTest : TangemPayModelTestBase() {
             cancelPendingTransition = cancelPendingTransition,
             cancelTangemPayOrderUseCase = cancelTangemPayOrder,
             paymentAccountStatusSupplier = paymentAccountStatusSupplier,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
             getTangemPayProductsAvailabilityUseCase = getProductsAvailability,
             uiMessageSender = uiMessageSender,
             analytics = analytics,

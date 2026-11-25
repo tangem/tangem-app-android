@@ -30,6 +30,7 @@ import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessa
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDetailsComponent
@@ -341,6 +342,28 @@ internal class PolymarketPositionDetailsModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
+            }
+        }
+
+    @Test
+    fun `GIVEN the position's event is a crypto window WHEN close tapped THEN the route carries the window's end`() =
+        runModelTest {
+            // Arrange
+            val window = requireNotNull(createCryptoEvent(index = 1).cryptoWindow)
+            coEvery { getEvent(any(), "event") } returns createEvent().copy(cryptoWindow = window).right()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onClosePositionClick).invoke()
+
+            // Assert
+            verify(exactly = 1) {
+                router.push(
+                    PolymarketRoute.ClosePosition(wallet, position.id, "market", window.end.toEpochMilli()),
+                    any(),
+                )
             }
         }
 

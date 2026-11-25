@@ -20,6 +20,7 @@ import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.findCardWithId
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.card.activation.TangemPayCardActivationComponent
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToWalletComponent
 import com.tangem.features.tangempay.card.limit.setup.TangemPayCardLimitSetupComponent
@@ -38,6 +39,7 @@ internal class TangemPayCardPageComponent @AssistedInject constructor(
     @Assisted private val appComponentContext: AppComponentContext,
     @Assisted private val params: Params,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val stackNavigation = StackNavigation<TangemPayCardDetailsInnerRoute>()
@@ -103,6 +105,7 @@ internal class TangemPayCardPageComponent @AssistedInject constructor(
             params = TangemPayCardActivationComponent.Params(
                 card = config.card,
                 userWalletId = params.initialStatus.userWalletId,
+                isRedesigned = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
             ),
         )
         is TangemPayCardDetailsInnerRoute.AddToWallet -> TangemPayAddToWalletComponent(

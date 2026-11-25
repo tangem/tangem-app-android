@@ -41,6 +41,7 @@ import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.moneyaccount.repository.MoneyAccountActivationRepository
 import com.tangem.domain.moneyaccount.usecase.ActivateMoneyAccountUseCase
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBalanceUseCase
 import com.tangem.domain.moneyaccount.usecase.GetMoneyAccountBankCredentialsUseCase
 import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUseCase
@@ -199,15 +200,24 @@ internal interface MoneyAccountDataModule {
         }
 
         @Provides
-        fun providePollTangemPayAccountStatusesUseCase(
-            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+        fun provideFetchTangemPayAccountStatusesUseCase(
             paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
             moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+        ): FetchTangemPayAccountStatusesUseCase {
+            return FetchTangemPayAccountStatusesUseCase(
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+            )
+        }
+
+        @Provides
+        fun providePollTangemPayAccountStatusesUseCase(
+            getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
+            fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         ): PollTangemPayAccountStatusesUseCase {
             return PollTangemPayAccountStatusesUseCase(
                 getCustomerSummaryUseCase = getCustomerSummaryUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+                fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
                 timeSource = TimeSource.Monotonic,
             )
         }
@@ -215,13 +225,11 @@ internal interface MoneyAccountDataModule {
         @Provides
         fun provideRenewTangemPaySessionUseCase(
             produceTangemPayInitialDataUseCase: ProduceTangemPayInitialDataUseCase,
-            paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
-            moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
+            fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
         ): RenewTangemPaySessionUseCase {
             return RenewTangemPaySessionUseCase(
                 produceTangemPayInitialDataUseCase = produceTangemPayInitialDataUseCase,
-                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-                moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+                fetchTangemPayAccountStatusesUseCase = fetchTangemPayAccountStatusesUseCase,
             )
         }
 

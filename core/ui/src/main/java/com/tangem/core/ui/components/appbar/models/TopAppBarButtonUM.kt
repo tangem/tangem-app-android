@@ -1,9 +1,11 @@
 package com.tangem.core.ui.components.appbar.models
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 
+@Immutable
 sealed class TopAppBarButtonUM(
     open val onClicked: () -> Unit,
     open val isEnabled: Boolean = true,

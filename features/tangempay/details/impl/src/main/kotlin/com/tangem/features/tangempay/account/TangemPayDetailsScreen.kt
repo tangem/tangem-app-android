@@ -218,7 +218,11 @@ private fun LazyListScope.payDetailsBody(state: TangemPayDetailsUM, buttonsHazeS
         }
     }
 
-    val progressBanner = state.balanceBlockState.cardsBlockState?.progressBanner
+    progressBannerItem(progressBanner = state.balanceBlockState.cardsBlockState?.progressBanner)
+}
+
+@Suppress("LongMethod")
+private fun LazyListScope.progressBannerItem(progressBanner: CardsProgressBannerUM?) {
     when (progressBanner) {
         CardsProgressBannerUM.Reissuing -> {
             item("reissuingBannerBlock") {
@@ -281,7 +285,11 @@ private fun LazyListScope.payDetailsBody(state: TangemPayDetailsUM, buttonsHazeS
                     description = resourceReference(R.string.tangempay_card_delivery_banner_description),
                     secondaryButton = progressBanner.onActivateClick?.let { onActivateClick ->
                         TangemMessageBanner.Button(
-                            text = resourceReference(R.string.tangempay_card_details_activate),
+                            text = if (progressBanner.isGotCardButton) {
+                                resourceReference(R.string.tangempay_card_delivery_got_card_button)
+                            } else {
+                                resourceReference(R.string.tangempay_card_details_activate)
+                            },
                             onClick = onActivateClick,
                         )
                     },
@@ -306,6 +314,27 @@ private fun LazyListScope.payDetailsBody(state: TangemPayDetailsUM, buttonsHazeS
                         .testTag(TangemPayTestTags.DELIVERY_BANNER),
                     showGlowRing = false,
                     description = resourceReference(R.string.tangempay_card_delivery_banner_description_many),
+                    slotStart = {
+                        Icon(
+                            modifier = Modifier.size(20.dp),
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_clock_24),
+                            contentDescription = null,
+                            tint = TangemTheme.colors3.icon.primary,
+                        )
+                    },
+                )
+            }
+        }
+        CardsProgressBannerUM.PlasticIssuing -> {
+            item("deliveringBannerBlock") {
+                SpacerH12()
+                TangemMessageBanner(
+                    title = resourceReference(R.string.tangempay_issuing_your_card),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag(TangemPayTestTags.DELIVERY_BANNER),
+                    showGlowRing = false,
+                    description = resourceReference(R.string.tangempay_card_delivery_issuing_description),
                     slotStart = {
                         Icon(
                             modifier = Modifier.size(20.dp),

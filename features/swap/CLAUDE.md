@@ -79,7 +79,8 @@ inside GiveApproval.
 
 `TangemModal` sizes its card from `minIntrinsicHeight`: route contents must not contain a `SubcomposeLayout`
 (lazy lists, `BoxWithConstraints`, scaffolds, `EllipsisText`). GiveApproval's legacy fee row (it uses
-`EllipsisText`) is wrapped in `intrinsicsFromLastMeasure()` in `ApprovalModalContent.kt` for that reason.
+`EllipsisText`) is wrapped in `modalHeightFromMeasure()` (`core/ui/ds2/modal`) in `ApprovalModalContent.kt` for that
+reason.
 
 Sheet contents are DS3 (`colors3`/`typography3`): the provider list (`ui/ChooseProviderBottomSheet.kt`,
 `ProviderSheetItem` — the main screen keeps the old `ProviderItem`) and both approval sheets
