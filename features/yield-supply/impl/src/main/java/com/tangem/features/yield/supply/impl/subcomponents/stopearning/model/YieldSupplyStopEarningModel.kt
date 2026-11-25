@@ -164,6 +164,10 @@ internal class YieldSupplyStopEarningModel @Inject constructor(
         modelScope.launch { onLoadFee(load) }
     }
 
+    override fun onDismissRequest() {
+        params.callback.onDismissClick()
+    }
+
     fun createFeeSelectorParams(callback: FeeSelectorModelCallback): FeeSelectorParams.FeeSelectorDetailsParams? {
         return feeCurrencyChoice?.toFeeSelectorParams(
             userWalletId = userWallet.walletId,
