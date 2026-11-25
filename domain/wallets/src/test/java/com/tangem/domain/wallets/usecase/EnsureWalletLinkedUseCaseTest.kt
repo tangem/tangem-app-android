@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.registration.WalletLinkRequester
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -114,7 +114,7 @@ internal class EnsureWalletLinkedUseCaseTest {
             val actual = useCase.requestIfNeeded(userWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Outcome.NotSupported)
+            assertThat(actual).isEqualTo(Result.NotSupported)
             coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
         }
 
@@ -127,7 +127,7 @@ internal class EnsureWalletLinkedUseCaseTest {
             val actual = useCase.requestIfNeeded(userWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Outcome.Linked)
+            assertThat(actual).isEqualTo(Result.Linked)
             coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
         }
 
@@ -140,13 +140,13 @@ internal class EnsureWalletLinkedUseCaseTest {
             val actual = useCase.requestIfNeeded(userWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Outcome.StatusUnknown)
+            assertThat(actual).isEqualTo(Result.StatusUnknown)
             coVerify(exactly = 0) { walletLinkRequester.requestLink(any()) }
         }
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN not linked wallet WHEN requestIfNeeded THEN returns the sheet result`(model: OutcomeModel) =
+        fun `GIVEN not linked wallet WHEN requestIfNeeded THEN returns the sheet result`(model: ResultModel) =
             runTest {
                 // Arrange
                 every { walletDeviceLinkRepository.isLinked(userWallet) } returns flowOf(false)
@@ -161,13 +161,13 @@ internal class EnsureWalletLinkedUseCaseTest {
             }
 
         private fun provideTestModels() = listOf(
-            OutcomeModel(result = WalletLinkRequester.Result.Linked, expected = Outcome.Linked),
-            OutcomeModel(result = WalletLinkRequester.Result.Dismissed, expected = Outcome.Dismissed),
-            OutcomeModel(result = WalletLinkRequester.Result.Unavailable, expected = Outcome.Unavailable),
+            ResultModel(result = WalletLinkRequester.Result.Linked, expected = Result.Linked),
+            ResultModel(result = WalletLinkRequester.Result.Dismissed, expected = Result.Dismissed),
+            ResultModel(result = WalletLinkRequester.Result.Unavailable, expected = Result.Unavailable),
         )
     }
 
     data class RequestModel(val result: WalletLinkRequester.Result, val expected: Boolean)
 
-    data class OutcomeModel(val result: WalletLinkRequester.Result, val expected: Outcome)
+    data class ResultModel(val result: WalletLinkRequester.Result, val expected: Result)
 }

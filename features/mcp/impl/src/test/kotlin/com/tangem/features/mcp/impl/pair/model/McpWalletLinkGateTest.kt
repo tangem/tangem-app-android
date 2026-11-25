@@ -8,7 +8,7 @@ import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.test.core.ProvideTestModels
@@ -44,7 +44,7 @@ internal class McpWalletLinkGateTest {
     ) = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns model.isEnabled
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns model.outcome
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns model.result
 
         // Act
         val actual = gate.ensureLinked(wallet)
@@ -59,7 +59,7 @@ internal class McpWalletLinkGateTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
         coEvery { walletDeviceLinkRepository.forgetLink(wallet) } returns Unit.right()
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Outcome.Linked
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Result.Linked
 
         // Act
         val actual = gate.relink(wallet)
@@ -88,13 +88,13 @@ internal class McpWalletLinkGateTest {
     }
 
     private fun provideTestModels() = listOf(
-        GateModel(false, Outcome.Dismissed, McpLinkResult.Linked),
-        GateModel(true, Outcome.Linked, McpLinkResult.Linked),
-        GateModel(true, Outcome.Dismissed, McpLinkResult.Dismissed),
-        GateModel(true, Outcome.NotSupported, McpLinkResult.NotSupported),
-        GateModel(true, Outcome.StatusUnknown, McpLinkResult.TryLater),
-        GateModel(true, Outcome.Unavailable, McpLinkResult.TryLater),
+        GateModel(false, Result.Dismissed, McpLinkResult.Linked),
+        GateModel(true, Result.Linked, McpLinkResult.Linked),
+        GateModel(true, Result.Dismissed, McpLinkResult.Dismissed),
+        GateModel(true, Result.NotSupported, McpLinkResult.NotSupported),
+        GateModel(true, Result.StatusUnknown, McpLinkResult.TryLater),
+        GateModel(true, Result.Unavailable, McpLinkResult.TryLater),
     )
 
-    data class GateModel(val isEnabled: Boolean, val outcome: Outcome, val expected: McpLinkResult)
+    data class GateModel(val isEnabled: Boolean, val result: Result, val expected: McpLinkResult)
 }
