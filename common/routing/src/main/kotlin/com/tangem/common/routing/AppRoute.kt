@@ -624,6 +624,9 @@ sealed class AppRoute(val path: String) : Route {
             data object FromBannerInSettings : Mode()
 
             @Serializable
+            data object FromAllServices : Mode()
+
+            @Serializable
             data object MobileOnboardingDeeplink : Mode()
         }
     }
