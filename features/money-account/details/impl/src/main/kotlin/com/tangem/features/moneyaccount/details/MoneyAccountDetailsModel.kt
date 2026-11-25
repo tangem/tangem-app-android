@@ -43,6 +43,7 @@ import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
+import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -299,7 +300,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         analytics.send(
             TangemPayAnalyticsEvents.TermsAndLimitsClicked(product = TangemPayAnalyticsEvents.Product.ACCOUNT),
         )
-        urlOpener.openUrl(TERMS_OF_USE_URL)
+        urlOpener.openUrl(TangemPayConstants.tangemPayLink())
     }
 
     private fun onSupportClick() {
@@ -338,6 +339,5 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private companion object {
         const val SWAP_SCREEN_SOURCE = "MoneyAccount"
-        const val TERMS_OF_USE_URL = "https://tangem.com/docs/en/virtual-account-terms.pdf"
     }
 }

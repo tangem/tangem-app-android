@@ -2,8 +2,8 @@ package com.tangem.features.addressbook.addaddress.state
 
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.addressbook.addaddress.ui.state.AddAddressUM
@@ -41,7 +41,8 @@ internal class AddAddressStateController @Inject constructor() {
         ),
         buttonUM = TangemButtonUM(
             text = TextReference.Res(R.string.address_book_save_address),
-            type = TangemButtonType.Primary,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
             isEnabled = false,
             onClick = {},
         ),

@@ -51,6 +51,10 @@ private val OutcomeButtonMaxWidth = 88.dp
 
 @Composable
 internal fun PolymarketEventCard(state: PolymarketEventUM, modifier: Modifier = Modifier) {
+    state.cryptoWindow?.let { window ->
+        PolymarketCryptoWindowCard(state = state, window = window, modifier = modifier)
+        return
+    }
     PolymarketEventCardFrame(
         modifier = modifier,
         title = state.title,
@@ -115,7 +119,7 @@ private fun EventRow(state: PolymarketEventRowUM) {
     if (probability == null) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             state.title?.let { MarketTitle(title = it) }
-            EventOutcomes(outcomes = state.outcomes, isExpanded = true)
+            PolymarketEventOutcomes(outcomes = state.outcomes, isExpanded = true)
         }
         return
     }
@@ -140,7 +144,7 @@ private fun EventRow(state: PolymarketEventRowUM) {
             )
         }
 
-        EventOutcomes(outcomes = state.outcomes, isExpanded = false)
+        PolymarketEventOutcomes(outcomes = state.outcomes, isExpanded = false)
     }
 }
 
@@ -156,7 +160,7 @@ private fun MarketTitle(title: TextReference) {
 }
 
 @Composable
-private fun EventOutcomes(outcomes: ImmutableList<PolymarketOutcomeUM>, isExpanded: Boolean) {
+internal fun PolymarketEventOutcomes(outcomes: ImmutableList<PolymarketOutcomeUM>, isExpanded: Boolean) {
     val buttons: @Composable () -> Unit = {
         // The first outcome carries the info appearance, the second the error one — driven by
         // position, not by label, since upstream labels aren't always "Yes"/"No".
@@ -172,6 +176,7 @@ private fun EventOutcomes(outcomes: ImmutableList<PolymarketOutcomeUM>, isExpand
                     PolymarketOutcomeButton.Appearance.Error
                 },
                 size = PolymarketOutcomeButton.Size.X9,
+                isEnabled = outcome.isEnabled,
                 onClick = outcome.onClick,
             )
         }

@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl.info
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.button.TangemButtonType
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
@@ -65,24 +65,28 @@ internal class EarnInfoActionsTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN a button type WHEN button THEN the button has that type`(model: TypeModel) {
+    fun `GIVEN a button variant WHEN button THEN the button has that variant`(model: VariantModel) {
         // Act
-        val actual = button(EarnActionItem(action = action), type = model.type)
+        val actual = button(EarnActionItem(action = action), variant = model.variant)
 
         // Assert
-        assertThat(actual.type).isEqualTo(model.expected)
+        assertThat(actual.variant).isEqualTo(model.expected)
     }
 
     private fun provideTestModels() = listOf(
-        TypeModel(type = TangemButtonType.Primary, expected = TangemButtonType.Primary),
-        TypeModel(type = TangemButtonType.Secondary, expected = TangemButtonType.Secondary),
+        VariantModel(variant = TangemButton.Variant.Primary, expected = TangemButton.Variant.Primary),
+        VariantModel(variant = TangemButton.Variant.Secondary, expected = TangemButton.Variant.Secondary),
     )
 
-    internal data class TypeModel(val type: TangemButtonType, val expected: TangemButtonType)
+    internal data class VariantModel(val variant: TangemButton.Variant, val expected: TangemButton.Variant)
 
-    private fun button(item: EarnActionItem, type: TangemButtonType = TangemButtonType.Primary) = actions.button(
+    private fun button(
+        item: EarnActionItem,
+        variant: TangemButton.Variant = TangemButton.Variant.Primary,
+    ) = actions.button(
         item = item,
-        type = type,
+        variant = variant,
+        size = TangemButton.Size.X12,
         onActionClick = onActionClick,
         onBlocked = onBlocked,
     )

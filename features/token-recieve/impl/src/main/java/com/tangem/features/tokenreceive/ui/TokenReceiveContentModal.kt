@@ -23,6 +23,7 @@ import com.tangem.core.ui.ds2.button.Back
 import com.tangem.core.ui.ds2.button.Close
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -63,14 +64,15 @@ internal fun TokenReceiveContentModal(
             )
         },
         content = {
-            IntrinsicFreeBox(isFullHeight = contentStack.active.configuration == TokenReceiveRoutes.ReceiveAssets) {
-                Children(
-                    stack = contentStack,
-                    animation = stackAnimation(fade(animationSpec = tween(durationMillis = STEP_FADE_MILLIS))),
-                    modifier = Modifier.fillMaxSize(),
-                ) { child ->
-                    child.instance.Content(Modifier.fillMaxSize())
-                }
+            val isFullHeight = contentStack.active.configuration == TokenReceiveRoutes.ReceiveAssets
+            Children(
+                stack = contentStack,
+                animation = stackAnimation(fade(animationSpec = tween(durationMillis = STEP_FADE_MILLIS))),
+                modifier = Modifier
+                    .modalHeightFromMeasure(isFullHeight = isFullHeight)
+                    .fillMaxSize(),
+            ) { child ->
+                child.instance.Content(Modifier.fillMaxSize())
             }
         },
     )

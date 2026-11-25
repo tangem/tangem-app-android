@@ -124,7 +124,6 @@ internal class DefaultLendingProducer @AssistedInject constructor(
 private fun CryptoCurrency.isSameToken(token: CryptoCurrency.Token): Boolean =
     this is CryptoCurrency.Token && network == token.network && contractAddress.equalsEvmAddress(token.contractAddress)
 
-/** Unreachable and MissedDerivation answer ACTUAL with no balance read: it is a failed read, not a loading one */
 private fun NetworkStatus.Value.balanceSource(): StatusSource = when (this) {
     is NetworkStatus.Verified, is NetworkStatus.NoAccount -> source
     is NetworkStatus.Unreachable, NetworkStatus.MissedDerivation -> StatusSource.ONLY_CACHE

@@ -7,4 +7,6 @@ interface TangemPayFeatureToggles {
     val isCardCloseReissueOrderFrameworkEnabled: Boolean
     val isCardActionsEnabled: Boolean
     val isBankDetailsScreenLoadingEnabled: Boolean
+    val isCloseOnlyCardEnabled: Boolean
+    val isPlasticOnItsWayEnabled: Boolean
 }

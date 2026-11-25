@@ -10,6 +10,7 @@ import com.tangem.data.collectibles.InventoryFactory.createAsset
 import com.tangem.data.collectibles.InventoryFactory.createCollections
 import com.tangem.data.collectibles.InventoryFactory.network
 import com.tangem.data.collectibles.converter.NFTAssetDtoConverter
+import com.tangem.data.collectibles.converter.CollectibleInventoryItemConverter
 import com.tangem.data.collectibles.converter.CollectibleNftConverter
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
 import com.tangem.data.collectibles.store.CollectiblesInventoryStore
@@ -57,6 +58,7 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
     /** Holds state across calls, so every test gets its own; the nested classes share one test instance. */
     private lateinit var repository: DefaultCollectiblesInventoryRepository
 
+    private val nftConverter = CollectibleNftConverter(ImagesFactory.imagesFactory)
     private val offer = CollectibleBuybackOffer(amount = BigDecimal("11.05"), expiresAt = null)
 
     @BeforeEach
@@ -316,7 +318,10 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
             userWalletsListRepository = userWalletsListRepository,
             ownerNetworkProvider = ownerNetworkProvider,
             collectiblesApi = collectiblesApi,
-            inventoryStore = CollectiblesInventoryStore(dataStore),
+            inventoryStore = CollectiblesInventoryStore(
+                dataStore = dataStore,
+                itemConverter = CollectibleInventoryItemConverter(nftConverter),
+            ),
             dispatchers = TestingCoroutineDispatcherProvider(),
         )
     }
@@ -343,7 +348,7 @@ internal class DefaultCollectiblesInventoryRepositoryTest {
     }
 
     private fun createItem(asset: NFTAsset, buybackOffer: CollectibleBuybackOffer?) = CollectibleInventoryItem(
-        nft = CollectibleNftConverter.convert(requireNotNull(NFTAssetDtoConverter.convert(asset))),
+        nft = nftConverter.convert(requireNotNull(NFTAssetDtoConverter.convert(asset))),
         buybackOffer = buybackOffer,
     )
 

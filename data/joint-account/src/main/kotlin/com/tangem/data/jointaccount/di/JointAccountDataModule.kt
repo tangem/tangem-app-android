@@ -1,7 +1,9 @@
 package com.tangem.data.jointaccount.di
 
+import com.tangem.data.jointaccount.gas.BlockaidJointBatchGasEstimator
 import com.tangem.data.jointaccount.gas.DefaultJointRefundReceiverProvider
 import com.tangem.data.jointaccount.gas.EvmJointGasTokenResolver
+import com.tangem.domain.jointaccount.gas.JointBatchGasEstimator
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import android.content.Context
@@ -17,6 +19,7 @@ import com.tangem.data.jointaccount.converter.JointAccountDMConverter
 import com.tangem.data.jointaccount.derivation.DefaultJointOwnerKeysRepository
 import com.tangem.data.jointaccount.fetcher.DefaultSingleJointAccountListFetcher
 import com.tangem.data.jointaccount.producer.DefaultSingleJointAccountListProducer
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultSafeAddressCalculator
 import com.tangem.data.jointaccount.repository.DefaultJointAccountRepository
@@ -36,6 +39,7 @@ import com.tangem.data.jointaccount.signing.DefaultJointOperationSigner
 import com.tangem.data.jointaccount.signing.DefaultJointSignatureRecoverer
 import com.tangem.domain.jointaccount.producer.SingleJointAccountListProducer
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
@@ -65,7 +69,15 @@ internal interface JointAccountDataModule {
 
     @Binds
     @Singleton
+    fun bindJointBatchGasEstimator(estimator: BlockaidJointBatchGasEstimator): JointBatchGasEstimator
+
+    @Binds
+    @Singleton
     fun bindJointRefundReceiverProvider(provider: DefaultJointRefundReceiverProvider): JointRefundReceiverProvider
+
+    @Binds
+    @Singleton
+    fun bindJointBatchPayloadCodec(codec: DefaultJointBatchPayloadCodec): JointBatchPayloadCodec
 
     @Binds
     @Singleton

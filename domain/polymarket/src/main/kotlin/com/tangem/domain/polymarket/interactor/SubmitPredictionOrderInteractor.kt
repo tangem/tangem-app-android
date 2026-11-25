@@ -64,8 +64,9 @@ class SubmitPredictionOrderInteractor(
             signedOrder = signedOrder,
             version = request.quote.version,
             route = route,
+            closesAtMillis = request.closesAtMillis,
         ).getOrElse { error ->
-            if (!error.refusesSessionKey()) return PredictionSubmitOrderError.NotPlaced(error).left()
+            if (!error.refusesSessionKey()) return error.toSubmitError().left()
 
             router.reportRefused(addresses = request.addresses, identity = route.identity, error = error)
             stateService.refresh(request.addresses.userWalletId)
@@ -93,8 +94,9 @@ class SubmitPredictionOrderInteractor(
             signedOrder = signedOrder,
             version = request.quote.version,
             route = route,
+            closesAtMillis = request.closesAtMillis,
         )
-            .mapLeft(PredictionSubmitOrderError::NotPlaced)
+            .mapLeft { error -> error.toSubmitError() }
             .map { result -> PredictionSubmittedOrder(result = result, route = route) }
     }
 
@@ -112,7 +114,13 @@ class SubmitPredictionOrderInteractor(
         is PredictionPlaceOrderError.Rejected,
         is PredictionPlaceOrderError.NoLiquidity,
         is PredictionPlaceOrderError.Ambiguous,
+        PredictionPlaceOrderError.MarketClosed,
         -> false
+    }
+
+    private fun PredictionPlaceOrderError.toSubmitError(): PredictionSubmitOrderError = when (this) {
+        PredictionPlaceOrderError.MarketClosed -> PredictionSubmitOrderError.MarketClosed
+        else -> PredictionSubmitOrderError.NotPlaced(this)
     }
 }
 

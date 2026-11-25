@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.domain.mcp.models)
     implementation(projects.domain.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
 
     /** Core */
     implementation(projects.core.analytics)

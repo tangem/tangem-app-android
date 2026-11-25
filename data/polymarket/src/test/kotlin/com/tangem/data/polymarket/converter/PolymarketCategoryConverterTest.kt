@@ -12,7 +12,7 @@ internal class PolymarketCategoryConverterTest {
         // Arrange
         val category = category(id = 6).copy(
             subcategories = listOf(category(16), category(6), category(14), category(16)),
-            filters = listOf("games", "future", "props"),
+            filters = listOf("games", "later", "props", "5m"),
         )
 
         // Act
@@ -24,8 +24,9 @@ internal class PolymarketCategoryConverterTest {
             .containsExactly("category_16", "category_14").inOrder()
         assertThat(actual.filters).containsExactly(
             PolymarketCategoryFilter.Games,
-            PolymarketCategoryFilter.Unknown("future"),
+            PolymarketCategoryFilter.Unknown("later"),
             PolymarketCategoryFilter.Props,
+            PolymarketCategoryFilter.CryptoPeriod.FiveMinutes,
         ).inOrder()
     }
 
