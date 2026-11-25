@@ -20,6 +20,7 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
 import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoClockFormat
@@ -31,6 +32,7 @@ import com.tangem.features.polymarket.impl.fasttrading.model.PolymarketFastTradi
 import com.tangem.features.polymarket.impl.fasttrading.model.PolymarketFastTradingSettingsModel
 import com.tangem.features.polymarket.impl.featuretoggles.DefaultPolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.history.model.PolymarketHistoryModel
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.walletblock.DefaultPolymarketWalletBlockComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsModel
 import com.tangem.features.polymarket.impl.main.addfunds.network.PolymarketChooseNetworkModel
@@ -70,6 +72,9 @@ internal interface PolymarketBindsModule {
     fun providePolymarketWalletBlockComponentFactory(
         impl: DefaultPolymarketWalletBlockComponent.Factory,
     ): PolymarketWalletBlockComponent.Factory
+
+    @Binds
+    fun bindPolymarketWalletRelinker(impl: PolymarketWalletLinkRetry): PolymarketWalletRelinker
 }
 
 @Module
