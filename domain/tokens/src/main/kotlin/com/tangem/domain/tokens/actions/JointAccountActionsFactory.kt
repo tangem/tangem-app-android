@@ -20,7 +20,8 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
  * analytics and hiding the token stay available.
  *
  * A token of a network outside the supported list can still come from the backend. The relayer executes nothing
- * there, so a deposit could not be moved out again: receive and buy are not offered for it.
+ * there, so a deposit could not be moved out again: receive, buy and swap, which Add Funds opens with the token as
+ * the destination, are not offered for it.
  */
 internal class JointAccountActionsFactory(
     walletManagersFacade: WalletManagersFacade,
@@ -70,8 +71,10 @@ internal class JointAccountActionsFactory(
                 shouldShowSwapStories = false,
                 isExpressUnreachable = false,
             )
-            addHeldBack(natural = naturalSwap.unavailabilityReason) {
-                ActionState.Swap(unavailabilityReason = it, shouldShowBadge = false)
+            if (isNetworkSupported) {
+                addHeldBack(natural = naturalSwap.unavailabilityReason) {
+                    ActionState.Swap(unavailabilityReason = it, shouldShowBadge = false)
+                }
             }
 
             val naturalBuy = getBuyUnavailabilityReason(
