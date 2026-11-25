@@ -359,7 +359,7 @@ internal class WalletModel @Inject constructor(
                     analyticsEventsHandler.send(
                         WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
                             hasMobileWallet = hasMobileWallet,
-                            accountsCount = accountList?.accountsCountWithoutJoint(),
+                            accountsCount = accountList?.personalAccountsCount(),
                             jointAccountsCounts = jointAccountsCounts,
                             isBackedUp = isWalletBackedUpUseCase(selectedWallet),
                             completedBackups = getCompletedBackupsUseCase(selectedWallet),
@@ -1069,8 +1069,8 @@ private fun AccountList.listedJointAccountIds(): Set<String> = accounts
     .filterIsInstance<Account.Joint>()
     .mapTo(mutableSetOf()) { it.accountId.value.lowercase() }
 
-// Joint accounts are reported by their own counters
-internal fun AccountList.accountsCountWithoutJoint(): Int = accounts.count { it !is Account.Joint }
+/** Joint accounts are reported by their own counters; Payment, Money and the other service accounts by none */
+internal fun AccountList.personalAccountsCount(): Int = accounts.count { it is Account.Personal }
 
 /** Archived joint accounts are not in [accountList], so only the statuses of the accounts it holds are counted */
 internal fun jointAccountsCounts(
