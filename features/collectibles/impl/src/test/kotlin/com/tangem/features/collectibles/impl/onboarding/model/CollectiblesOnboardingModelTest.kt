@@ -65,7 +65,7 @@ internal class CollectiblesOnboardingModelTest {
             storiesPreloader,
         )
         every { storiesPreloader.isReady() } returns true
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         walletsFlow = MutableStateFlow(listOf(coldWallet))
         every { userWalletsListRepository.userWallets } returns walletsFlow
     }
@@ -229,7 +229,7 @@ internal class CollectiblesOnboardingModelTest {
     fun `GIVEN a restricted region WHEN create account clicked THEN the restriction is shown instead of creation`() =
         runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.RESTRICTED
+            coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Restricted(countryCode = null)
             val model = createModel(testScope = this)
             var shownSheet: CollectiblesOnboardingBottomSheetConfig? = null
             model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -249,7 +249,7 @@ internal class CollectiblesOnboardingModelTest {
     @Test
     fun `GIVEN the region check fails WHEN create account clicked THEN the account is created`() = runTest {
         // Arrange
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.UNKNOWN
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Unknown
         coEvery { createOrReactivateCollectiblesAccountUseCase(any()) } returns Unit.right()
         val model = createModel(testScope = this)
 
