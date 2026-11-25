@@ -7,6 +7,7 @@ import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderRequest
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpOrderResult
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
@@ -19,7 +20,9 @@ import com.tangem.features.tangempay.withdraw.bank.TangemPayBankWithdrawComponen
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithdrawInnerRoute
+import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
+import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +43,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase,
     private val speiAvailability: BankWithdrawSpeiAvailability,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
-) : Model() {
+) : Model(), TangemPayBankWithdrawPreviewComponent.ModelCallback {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawComponent.Params>()
 
@@ -59,6 +62,8 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val savedNewRecipients = mutableSetOf<BankAccountDetails>()
 
     private val quotedAmounts = mutableSetOf<BigDecimal>()
+
+    private val confirmedOrders = mutableSetOf<BankOfframpOrderRequest>()
 
     private var isRecipientFormReported = false
 
@@ -148,6 +153,12 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
         val destination = draft.value.destination ?: return
         if (!quotedAmounts.add(quote.sourceAmount.stripTrailingZeros())) return
         withdrawAnalytics.onQuoteShown(rail = destination.rail, amount = quote.sourceAmount)
+    }
+
+    override fun onSendAttempted(draft: BankWithdrawDraft) {
+        val order = draft.toOrderRequest()
+        if (order != null && confirmedOrders.add(order)) withdrawAnalytics.onTransferConfirmed(draft)
+        withdrawAnalytics.onSendAttempted(draft)
     }
 
     fun onOrderSigned() {

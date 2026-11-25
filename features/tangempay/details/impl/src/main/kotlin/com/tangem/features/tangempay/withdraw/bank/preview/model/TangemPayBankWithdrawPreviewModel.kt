@@ -102,8 +102,6 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
 
     private var expiredQuoteId: String? = null
 
-    private var isTransferConfirmedReported = false
-
     private val isSending: Boolean get() = state.value.isSending
 
     val uiState: StateFlow<TangemPayBankWithdrawPreviewUM>
@@ -128,10 +126,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         params.draft
             .map(BankWithdrawDraft::toOrderRequest)
             .distinctUntilChanged()
-            .onEach {
-                isTransferConfirmedReported = false
-                prepare()
-            }
+            .onEach { prepare() }
             .launchIn(modelScope)
     }
 
@@ -233,7 +228,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         state.update { it.copy(completion = completionState) }
         when (completionState) {
             CompletionState.Completed -> {
-                reportSendAttempt(draft)
+                params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
             CompletionState.WithdrawalInProgress -> uiMessageSender.send(
@@ -250,18 +245,10 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         if (failed.isQuoteFailure) {
             reportQuoteError(AmountErrorReason.QUOTE_UNAVAILABLE)
         } else {
-            reportSendAttempt(draft)
+            params.callback.onSendAttempted(draft)
             withdrawAnalytics.onSendFailed(errorCode = failed.errorCode, rail = draft.destination?.rail)
         }
         if (failed.failure == PreviewFailure.TransferOutcomeUnknown) params.onTransferOutcomeUnknown()
-    }
-
-    private fun reportSendAttempt(draft: BankWithdrawDraft) {
-        if (!isTransferConfirmedReported) {
-            isTransferConfirmedReported = true
-            withdrawAnalytics.onTransferConfirmed(draft)
-        }
-        withdrawAnalytics.onSendAttempted(draft)
     }
 
     private fun onBackClick() {
