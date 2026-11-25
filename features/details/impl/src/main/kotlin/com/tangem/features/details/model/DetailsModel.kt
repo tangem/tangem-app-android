@@ -1,7 +1,6 @@
 package com.tangem.features.details.model
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -20,10 +19,12 @@ import com.tangem.domain.walletconnect.CheckIsWalletConnectAvailableUseCase
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.feature.usedesk.api.UsedeskEntry
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.entity.*
 import com.tangem.features.details.utils.ItemsBuilder
 import com.tangem.features.details.utils.SocialsBuilder
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.info.AppInfoProvider
 import com.tangem.utils.logging.TangemLogger
@@ -150,7 +151,7 @@ internal class DetailsModel @Inject constructor(
         modelScope.launch {
             val userWallet = getSelectedWalletSyncUseCase().getOrNull() ?: error("Selected wallet is null")
             val metaInfo = getWalletMetaInfoUseCase.invoke(userWallet.walletId).getOrNull() ?: return@launch
-            router.push(AppRoute.Usedesk(metaInfo))
+            router.push(UsedeskEntry(metaInfo))
         }
     }
 
@@ -190,7 +191,7 @@ internal class DetailsModel @Inject constructor(
 
     private fun onTangemPayItemClicked() {
         analyticsEventHandler.send(TangemPayAnalyticsEvents.PermanentButtonClicked())
-        router.push(AppRoute.TangemPayOnboarding(AppRoute.TangemPayOnboarding.Mode.FromBannerInSettings))
+        router.push(TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings))
     }
 
     private fun getAppVersion(): String = "${appInfoProvider.appVersion} (${appInfoProvider.appVersionCode})"

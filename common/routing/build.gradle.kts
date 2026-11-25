@@ -36,6 +36,8 @@ dependencies {
     api(projects.domain.models)
     api(projects.domain.nft.models)
     api(projects.domain.tokens.models)
+    implementation(projects.features.addressBook.api)
+    implementation(projects.features.collectibles.api)
     // endregion
 
     // region Tests

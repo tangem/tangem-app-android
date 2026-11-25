@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.stringReference
@@ -23,7 +22,9 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -339,7 +340,7 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
             }
             coVerify(exactly = 0) { submitTariffTransitionUseCase(any(), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, TANGEM_PAY_SUCCESS_ROUTE) }
+            verify(exactly = 1) { router.replaceAll(WalletEntry, TANGEM_PAY_SUCCESS_ROUTE) }
         }
 
         @Test
@@ -357,7 +358,7 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
             assertThat(selectContent(model).isProcessing).isFalse()
             verify(exactly = 1) { uiMessageSender.send(any()) }
             verify(exactly = 0) { router.pop() }
-            verify(exactly = 0) { router.replaceAll(AppRoute.Wallet, TANGEM_PAY_SUCCESS_ROUTE) }
+            verify(exactly = 0) { router.replaceAll(WalletEntry, TANGEM_PAY_SUCCESS_ROUTE) }
         }
 
         @Test
@@ -644,8 +645,8 @@ internal class TangemPaySelectPlanModelTest : TangemPayModelTestBase() {
     }
 
     private companion object {
-        val TANGEM_PAY_SUCCESS_ROUTE = AppRoute.TangemPayOnboardingSuccess(
-            product = AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+        val TANGEM_PAY_SUCCESS_ROUTE = TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
+            product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
         )
         val USER_WALLET_ID = UserWalletId("aabbcc112233")
 

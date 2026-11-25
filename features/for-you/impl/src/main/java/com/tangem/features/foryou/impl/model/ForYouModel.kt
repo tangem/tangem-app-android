@@ -7,7 +7,6 @@ import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -43,6 +42,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
@@ -63,7 +63,9 @@ import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTran
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import com.tangem.features.wallet.WalletFeatureToggles
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -551,7 +553,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    AppRoute.CurrencyDetails(
+                    TokenDetailsEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -562,7 +564,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    AppRoute.CurrencyDetails(
+                    TokenDetailsEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -596,18 +598,18 @@ internal class ForYouModel @Inject constructor(
                     )
                 }
                 is ForYouEarnOpportunitiesType.YieldSupply -> {
-                    AppRoute.YieldSupplyEntry(
+                    YieldSupplyEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         apy = type.apy,
                     )
                 }
                 is ForYouEarnOpportunitiesType.Earn -> {
-                    type.activeRoute ?: AppRoute.EarnEntry(
+                    type.activeRoute ?: EarnEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
-                        source = AppRoute.EarnEntry.Source.ForYou,
-                        start = AppRoute.EarnEntry.Start.Auto,
+                        source = EarnEntry.Source.ForYou,
+                        start = EarnEntry.Start.Auto,
                     )
                 }
             },

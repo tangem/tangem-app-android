@@ -1,7 +1,7 @@
 package com.tangem.feature.swap.models
 
 import androidx.annotation.StringRes
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapEntry.AccountFlow
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference

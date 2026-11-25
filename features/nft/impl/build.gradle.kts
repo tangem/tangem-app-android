@@ -16,6 +16,7 @@ dependencies {
     api(projects.features.commonFeatures.api)
     api(projects.features.nft.api)
     api(projects.features.tokenRecieve.api)
+    implementation(projects.features.send.api)
 
     /** Core modules */
     api(projects.core.analytics)

@@ -4,7 +4,6 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -16,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ExtractQrRecipientAddressUseCase
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
+import com.tangem.feature.qrscanning.QrScanningEntry
 import com.tangem.features.addressbook.addaddress.DefaultAddAddressComponent
 import com.tangem.features.addressbook.addaddress.state.AddAddressStateController
 import com.tangem.features.addressbook.addaddress.ui.state.AddAddressUM.ChosenNetworkStateUM
@@ -528,7 +528,7 @@ internal class AddAddressModelTest {
             model.state.value.onQrClick()
 
             // Assert
-            verify { router.push(AppRoute.QrScanning(source = AppRoute.QrScanning.Source.AddressBook)) }
+            verify { router.push(QrScanningEntry(source = QrScanningEntry.Source.AddressBook)) }
         }
 
         @Test

@@ -1,6 +1,5 @@
 package com.tangem.features.introduction.impl.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -14,6 +13,7 @@ import com.tangem.core.ui.message.dialog.Dialogs
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
 import com.tangem.utils.logging.TangemLogger
@@ -74,7 +74,7 @@ internal class IntroductionMobileWalletCreator @Inject constructor(
                     ),
                 )
                 beforeOpen()
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletEntry)
             },
         )
     }

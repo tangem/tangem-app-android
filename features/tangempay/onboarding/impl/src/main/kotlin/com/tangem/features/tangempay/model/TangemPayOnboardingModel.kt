@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -25,6 +24,7 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
 import com.tangem.features.tangempay.model.transformers.TangemPayOnboardingButtonLoadingTransformer
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
@@ -173,7 +173,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     private suspend fun onDeeplinkValidated() {
         if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-            router.replaceAll(AppRoute.TangemPayHotWalletOnboarding)
+            router.replaceAll(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding)
             return
         }
         showOnboardingIfOfferAvailable()

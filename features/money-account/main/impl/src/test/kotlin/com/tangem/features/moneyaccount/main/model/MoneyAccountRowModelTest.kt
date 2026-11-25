@@ -1,7 +1,6 @@
 package com.tangem.features.moneyaccount.main.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -15,6 +14,7 @@ import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -126,7 +126,7 @@ internal class MoneyAccountRowModelTest {
         // Assert
         verifyOrder {
             callback.onMoneyAccountOpened(userWalletId = userWalletId)
-            router.push(AppRoute.MoneyAccountDetails(userWalletId = userWalletId), any())
+            router.push(MoneyAccountDetailsEntry(userWalletId = userWalletId), any())
         }
         model.onDestroy()
     }

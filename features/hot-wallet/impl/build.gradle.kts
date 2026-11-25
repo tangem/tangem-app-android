@@ -17,6 +17,9 @@ dependencies {
     api(projects.features.pushNotifications.api)
     implementation(projects.features.storiesV2.api)
     implementation(projects.features.details.api)
+    implementation(projects.features.disclaimer.api)
+    implementation(projects.features.introduction.api)
+    implementation(projects.features.wallet.api)
 
     /** Core modules */
     api(projects.core.analytics)

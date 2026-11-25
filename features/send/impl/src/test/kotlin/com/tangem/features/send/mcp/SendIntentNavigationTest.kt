@@ -1,6 +1,7 @@
 package com.tangem.features.send.mcp
 
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.features.send.api.SendEntry
 import com.tangem.features.send.impl.R
 import android.os.SystemClock
 import arrow.core.Either
@@ -43,6 +44,7 @@ import com.tangem.features.send.mcp.model.SendIntentUM
 import com.tangem.features.send.send.SendModelTestBase
 import com.tangem.features.send.send.confirm.model.SendConfirmModel
 import com.tangem.features.send.send.ui.state.SendUM
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -145,9 +147,9 @@ internal class SendIntentNavigationTest : SendModelTestBase() {
                 SendIntentSendRouteConverter.Input(intent, testUserWalletId, currency),
             ).getOrNull(),
         )
-        val existingRoute = AppRoute.Send(testUserWalletId, currency, intentId = "in-flight")
-        val initialRoutes = if (isDuplicateBelow) listOf(AppRoute.Wallet, newRoute, existingRoute) else {
-            listOf(AppRoute.Wallet, existingRoute)
+        val existingRoute = SendEntry.Send(testUserWalletId, currency, intentId = "in-flight")
+        val initialRoutes = if (isDuplicateBelow) listOf(WalletEntry, newRoute, existingRoute) else {
+            listOf(WalletEntry, existingRoute)
         }
         val navigation = StackNavigation<AppRoute>()
         lateinit var sendingModel: SendConfirmModel

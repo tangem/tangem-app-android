@@ -3,7 +3,7 @@ package com.tangem.features.yield.supply.impl.common
 import arrow.core.Option
 import arrow.core.some
 import arrow.core.toOption
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations.getCryptoCurrencyStatus

@@ -3,7 +3,6 @@ package com.tangem.features.polymarket.impl.placeprediction.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -19,6 +18,7 @@ import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetC
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.main.addfunds.dismissIfShown
 import com.tangem.features.polymarket.impl.placeprediction.entity.TradingPermissionUM
+import com.tangem.features.swap.SwapEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -58,12 +58,12 @@ internal class PlacePredictionAddFunds(
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
         navigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = AppRoute.Swap.AccountFlow.PredictionTopUp,
+                accountFlow = SwapEntry.AccountFlow.PredictionTopUp,
             ),
         )
     }

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.CardIdDisplayFormat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -26,6 +25,7 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.UserWalletIdBuilder
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.onboarding.v2.entry.OnboardingEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.store.features.cardsettings.api.CardSettingsComponent
 import com.tangem.store.features.cardsettings.impl.CardSettingsRoute
@@ -223,9 +223,9 @@ internal class CardSettingsModel @Inject constructor(
 
         if (scanResponse.cardTypesResolver.isTangemTwins()) {
             router.push(
-                AppRoute.Onboarding(
+                OnboardingEntry(
                     scanResponse = scanResponse,
-                    mode = AppRoute.Onboarding.Mode.RecreateWalletTwin,
+                    mode = OnboardingEntry.Mode.RecreateWalletTwin,
                 ),
             )
         } else {

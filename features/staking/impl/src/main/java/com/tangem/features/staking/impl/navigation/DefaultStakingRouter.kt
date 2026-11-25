@@ -1,12 +1,12 @@
 package com.tangem.features.staking.impl.navigation
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.popToOrReplaceCurrent
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.tokendetails.TokenDetailsEntry
 import javax.inject.Inject
 
 @ModelScoped
@@ -21,7 +21,7 @@ internal class DefaultStakingRouter @Inject constructor(
 
     override fun openTokenDetails(userWalletId: UserWalletId, currency: CryptoCurrency) {
         router.popToOrReplaceCurrent(
-            AppRoute.CurrencyDetails(
+            TokenDetailsEntry(
                 userWalletId = userWalletId,
                 currency = currency,
             ),

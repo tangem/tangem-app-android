@@ -16,6 +16,10 @@ dependencies {
     implementation(projects.features.walletconnect.api)
     implementation(projects.features.mcp.api)
     implementation(projects.features.send.api)
+    implementation(projects.features.disclaimer.api)
+    implementation(projects.features.qrScanning.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.welcome.api)
 
     /** Common */
     implementation(projects.common.routing)

@@ -7,7 +7,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
-import com.tangem.common.routing.AppRoute
 import com.tangem.features.onramp.OnrampEntry
 import com.tangem.features.onramp.deeplink.MarketingDeeplink
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
@@ -115,6 +114,8 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.transform
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.rating.RatingComponent
+import com.tangem.features.send.api.SendEntry
+import com.tangem.features.swap.SwapEntry
 import com.tangem.features.tokendetails.ExpressTransactionsEvent
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
@@ -844,7 +845,7 @@ internal class TokenDetailsModel @Inject constructor(
     }
 
     private fun sendCurrency() {
-        val route = AppRoute.SendEntryPoint(
+        val route = SendEntry.SendEntryPoint(
             currency = cryptoCurrency,
             userWalletId = userWallet.walletId,
         )
@@ -989,7 +990,7 @@ internal class TokenDetailsModel @Inject constructor(
         }
 
         router.push(
-            AppRoute.SendEntryPoint(
+            SendEntry.SendEntryPoint(
                 userWalletId = userWalletId,
                 currency = cryptoCurrency,
                 shouldStartWithSwap = true,
@@ -1026,14 +1027,14 @@ internal class TokenDetailsModel @Inject constructor(
         }
     }
 
-    private fun swapRoute(): AppRoute.Swap = AppRoute.Swap(
+    private fun swapRoute(): SwapEntry = SwapEntry(
         fromCryptoCurrency = cryptoCurrency,
         userWalletId = userWalletId,
         screenSource = AnalyticsParam.ScreensSources.Token.value,
         fromCurrencyPosition = if (account is Account.Joint) {
-            AppRoute.Swap.CurrencyPosition.TO
+            SwapEntry.CurrencyPosition.TO
         } else {
-            AppRoute.Swap.CurrencyPosition.ANY
+            SwapEntry.CurrencyPosition.ANY
         },
     )
 

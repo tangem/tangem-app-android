@@ -6,8 +6,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -37,6 +35,8 @@ import com.tangem.domain.transaction.usecase.ValidateWalletMemoUseCase
 import com.tangem.domain.txhistory.usecase.GetFixedTxHistoryItemsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.addressbook.*
+import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.entity.PredefinedValues
 import com.tangem.features.send.api.subcomponents.destination.DestinationRoute
@@ -609,7 +609,7 @@ internal class SendDestinationModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AppRoute.AddressBook(
+                    AddressBookEntry(
                         AddressBookOpenMode.WithContactCreation(
                             address = model.expectedAddress,
                             networkId = networkRawId,

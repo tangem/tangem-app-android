@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.pushZooming
@@ -21,6 +20,7 @@ import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedPromoCard
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import kotlinx.coroutines.flow.StateFlow
 
 /** Tangem Pay pitch, offered while the user has no spending account — see [TangemPayBlockModel]. */
@@ -52,7 +52,7 @@ internal class TangemPayBlockComponent(
     private fun onClick() {
         val mode = model.onboardingMode.value ?: return
         blocksAnalytics.onProductCardClicked(productCard)
-        router.pushZooming(route = AppRoute.TangemPayOnboarding(mode = mode), sourceKey = SHARED_TRANSITION_KEY)
+        router.pushZooming(route = TangemPayOnboardingEntry.TangemPayOnboarding(mode = mode), sourceKey = SHARED_TRANSITION_KEY)
     }
 
     companion object {

@@ -46,6 +46,7 @@ dependencies {
 
     /** Feature modules */
     implementation(projects.features.pushNotifications.api)
+    implementation(projects.features.introduction.api)
 
     /** DI */
     implementation(deps.hilt.android)

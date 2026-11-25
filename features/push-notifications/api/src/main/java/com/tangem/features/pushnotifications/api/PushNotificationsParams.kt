@@ -6,7 +6,7 @@ data class PushNotificationsParams(
     val isBottomSheet: Boolean = false,
     val nextRoute: AppRoute? = null,
     val modelCallbacks: PushNotificationsModelCallbacks,
-    val source: AppRoute.PushNotification.Source,
+    val source: PushNotificationsEntry.Source,
     /** Leave back to the hosting flow instead of finishing the activity. */
     val isBackHandledByHost: Boolean = false,
 )

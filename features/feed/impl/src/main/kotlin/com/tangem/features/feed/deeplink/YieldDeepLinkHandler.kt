@@ -1,6 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Router
@@ -13,6 +12,8 @@ import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.yield.supply.models.YieldSupplyAvailability
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
+import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +74,7 @@ internal class YieldDeepLinkHandler @Inject constructor(
             }
 
             router.pushIfAbsent(
-                AppRoute.YieldSupplyEntry(
+                YieldSupplyEntry(
                     userWalletId = userWallet.walletId,
                     cryptoCurrency = cryptoCurrency,
                     apy = available.apy,
@@ -84,7 +85,7 @@ internal class YieldDeepLinkHandler @Inject constructor(
 
     private fun pushFallback(router: Router, networkId: String?) {
         router.pushIfAbsent(
-            AppRoute.Earn(
+            FeedEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),

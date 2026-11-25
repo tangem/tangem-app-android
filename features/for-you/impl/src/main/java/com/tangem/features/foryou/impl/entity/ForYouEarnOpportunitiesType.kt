@@ -7,8 +7,8 @@ import com.tangem.domain.staking.model.StakingIntegrationID
 /**
  * The earn product behind an earn-opportunities row. Resolved once per token when the row is built
  * and carried through the click callback, so the model knows which earn screen to open
- * ([com.tangem.common.routing.AppRoute.YieldSupplyEntry], [com.tangem.features.staking.api.StakingEntry] or
- * [com.tangem.common.routing.AppRoute.EarnEntry]) without re-resolving availability.
+ * ([com.tangem.features.yield.supply.api.YieldSupplyEntry], [com.tangem.features.staking.api.StakingEntry] or
+ * [com.tangem.features.earn.api.EarnEntry]) without re-resolving availability.
  */
 internal sealed interface ForYouEarnOpportunitiesType {
 

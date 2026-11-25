@@ -2,7 +2,6 @@ package com.tangem.features.tangempay.verified
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -20,7 +19,9 @@ import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUs
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
 import com.tangem.features.tangempay.components.TangemPayVerifiedComponent
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -118,9 +119,9 @@ internal class TangemPayVerifiedModel @Inject constructor(
                 }
             }.onRight {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayOnboardingSuccess(
-                        product = AppRoute.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+                    WalletEntry,
+                    TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
                     ),
                 )
             }

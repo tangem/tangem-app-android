@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.Basic
@@ -71,8 +70,10 @@ import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.kyc.KycEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
+import com.tangem.features.swap.SwapEntry
 import com.tangem.features.tangempay.common.kyc.createKycAdditionalInfoBannerState
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.test.core.ProvideTestModels
@@ -922,7 +923,7 @@ internal class MoneyAccountDetailsModelTest {
                     ProvideInformationClicked(AccountType.MONEY, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycEntry(userWalletId), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -941,7 +942,7 @@ internal class MoneyAccountDetailsModelTest {
             verify(exactly = 1) {
                 analytics.send(ProvideInformationClicked(AccountType.MONEY, Source.POPUP, EntryPoint.ACCOUNT_ENTRY))
             }
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycEntry(userWalletId), any()) }
             model.onDestroy()
         }
 
@@ -963,7 +964,7 @@ internal class MoneyAccountDetailsModelTest {
                     analytics.send(ContactSupportClicked(AccountType.MONEY, EntryPoint.ACCOUNT_ENTRY))
                 }
                 coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType()) }
-                verify(exactly = 0) { router.push(ofType<AppRoute.Kyc>(), any()) }
+                verify(exactly = 0) { router.push(ofType<KycEntry>(), any()) }
                 model.onDestroy()
             }
 
@@ -1058,12 +1059,12 @@ internal class MoneyAccountDetailsModelTest {
 
             // Assert
             assertThat(openedSheets.last()).isNull()
-            val expectedRoute = AppRoute.Swap(
+            val expectedRoute = SwapEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = token,
                 screenSource = "MoneyAccount",
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
-                accountFlow = AppRoute.Swap.AccountFlow.MoneyTopUp,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
+                accountFlow = SwapEntry.AccountFlow.MoneyTopUp,
             )
             verify(exactly = 1) { router.push(expectedRoute, any()) }
             model.onDestroy()

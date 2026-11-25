@@ -6,7 +6,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.slot.navigate
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -42,9 +41,11 @@ import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.kyc.KycEntry
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
+import com.tangem.features.swap.SwapEntry
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -232,12 +233,12 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         if (account.balance == null) return
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = account.cryptoCurrency,
                 screenSource = SWAP_SCREEN_SOURCE,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
-                accountFlow = AppRoute.Swap.AccountFlow.MoneyTopUp,
+                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
+                accountFlow = SwapEntry.AccountFlow.MoneyTopUp,
             ),
         )
     }
@@ -316,7 +317,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(AppRoute.Kyc(userWalletId = params.userWalletId))
+        router.push(KycEntry(userWalletId = params.userWalletId))
     }
 
     private fun sendSupportEmail(source: PaySupportSource?) {

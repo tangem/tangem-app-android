@@ -5,8 +5,8 @@ import arrow.core.getOrElse
 import arrow.core.left
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.features.details.component.DetailsEntry
+import com.tangem.features.introduction.IntroductionEntry
 import com.tangem.utils.logging.TangemLogger
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -228,7 +228,7 @@ internal class ForgetWalletModel @Inject constructor(
             if (hasUserWallets) {
                 router.popTo(DetailsEntry::class)
             } else {
-                router.replaceAll(AppRoute.Home(entryReason = AppRoute.Home.EntryReason.LastWalletForgotten))
+                router.replaceAll(IntroductionEntry(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten))
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.tangem.features.hotwallet.addexistingwallet.entry.routing
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.hotwallet.addexistingwallet.entry.AddExistingWalletModel
@@ -10,6 +9,7 @@ import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupComplete
 import com.tangem.features.hotwallet.accesscode.AccessCodeComponent
 import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
+import com.tangem.features.pushnotifications.api.PushNotificationsEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import javax.inject.Inject
 
@@ -65,7 +65,7 @@ internal class AddExistingWalletChildFactory @Inject constructor(
                 context = childContext,
                 params = PushNotificationsParams(
                     modelCallbacks = model.pushNotificationsCallbacks,
-                    source = AppRoute.PushNotification.Source.FirstSignIn,
+                    source = PushNotificationsEntry.Source.FirstSignIn,
                     isBackHandledByHost = true,
                 ),
             )

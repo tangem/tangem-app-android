@@ -4,7 +4,6 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -17,6 +16,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
+import com.tangem.feature.usedesk.api.UsedeskEntry
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.experiment.GetAddFundsUpdateVariantUseCase
@@ -60,7 +60,7 @@ internal class TokenReceiveModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive),
+                route = UsedeskEntry(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive),
                 onComplete = any(),
             )
         }

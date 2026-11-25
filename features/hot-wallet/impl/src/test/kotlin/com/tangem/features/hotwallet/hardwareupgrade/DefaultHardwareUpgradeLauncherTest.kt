@@ -5,10 +5,13 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.storiesv2.GetHardwareUpgradeStoriesVariantUseCase
 import com.tangem.features.storiesv2.HardwareUpgradeStoriesVariant
 import com.tangem.features.storiesv2.StoriesV2Prefetcher
 import com.tangem.features.storiesv2.StoryV2Type
+import com.tangem.features.wallet.WalletEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -40,7 +43,7 @@ internal class DefaultHardwareUpgradeLauncherTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(router, getHardwareUpgradeStoriesVariantUseCase, storiesV2Prefetcher)
-        stack = listOf(AppRoute.Wallet)
+        stack = listOf(WalletEntry)
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
@@ -57,21 +60,21 @@ internal class DefaultHardwareUpgradeLauncherTest {
             launcher.launch(userWalletId = USER_WALLET_ID, source = SOURCE)
 
             // Assert
-            assertThat(stack).containsExactly(AppRoute.Wallet, model.expectedRoute).inOrder()
+            assertThat(stack).containsExactly(WalletEntry, model.expectedRoute).inOrder()
         }
 
     @Test
     fun `GIVEN the route already open WHEN launch again THEN nothing is pushed on top of it`() = runTest {
         // Arrange
-        val storiesRoute = AppRoute.HardwareUpgradeStories(userWalletId = USER_WALLET_ID, source = SOURCE)
+        val storiesRoute = HotWalletInnerRoute.HardwareUpgradeStories(userWalletId = USER_WALLET_ID, source = SOURCE)
         coEvery { getHardwareUpgradeStoriesVariantUseCase() } returns HardwareUpgradeStoriesVariant.TREATMENT
-        stack = listOf(AppRoute.Wallet, storiesRoute)
+        stack = listOf(WalletEntry, storiesRoute)
 
         // Act
         launcher.launch(userWalletId = USER_WALLET_ID, source = SOURCE)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, storiesRoute).inOrder()
+        assertThat(stack).containsExactly(WalletEntry, storiesRoute).inOrder()
     }
 
     @ParameterizedTest
@@ -97,11 +100,11 @@ internal class DefaultHardwareUpgradeLauncherTest {
     private fun provideTestModels() = listOf(
         VariantModel(
             variant = HardwareUpgradeStoriesVariant.TREATMENT,
-            expectedRoute = AppRoute.HardwareUpgradeStories(userWalletId = USER_WALLET_ID, source = SOURCE),
+            expectedRoute = HotWalletInnerRoute.HardwareUpgradeStories(userWalletId = USER_WALLET_ID, source = SOURCE),
         ),
         VariantModel(
             variant = HardwareUpgradeStoriesVariant.CONTROL,
-            expectedRoute = AppRoute.WalletHardwareBackup(userWalletId = USER_WALLET_ID, source = SOURCE),
+            expectedRoute = HotWalletEntry.WalletHardwareBackup(userWalletId = USER_WALLET_ID, source = SOURCE),
         ),
     )
 
@@ -109,6 +112,6 @@ internal class DefaultHardwareUpgradeLauncherTest {
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")
-        val SOURCE = AppRoute.WalletHardwareBackup.Source.WALLET_SETTINGS
+        val SOURCE = HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS
     }
 }

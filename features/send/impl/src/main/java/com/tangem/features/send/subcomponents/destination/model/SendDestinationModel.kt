@@ -5,8 +5,6 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -36,7 +34,10 @@ import com.tangem.domain.transaction.usecase.ValidateWalletAddressUseCase
 import com.tangem.domain.transaction.usecase.ValidateWalletMemoUseCase
 import com.tangem.domain.txhistory.usecase.GetFixedTxHistoryItemsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
+import com.tangem.feature.qrscanning.QrScanningEntry
 import com.tangem.features.addressbook.*
+import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.SendScreenSource
 import com.tangem.features.send.api.entity.PredefinedValues
@@ -172,7 +173,7 @@ internal class SendDestinationModel @Inject constructor(
 
     fun onSeeAllContactsClick() {
         router.push(
-            AppRoute.AddressBook(AddressBookOpenMode.ContactSelection(networkId = cryptoCurrency.network.rawId)),
+            AddressBookEntry(AddressBookOpenMode.ContactSelection(networkId = cryptoCurrency.network.rawId)),
         )
     }
 
@@ -180,7 +181,7 @@ internal class SendDestinationModel @Inject constructor(
     fun onAddContactClick() {
         val content = uiState.value as? DestinationUM.Content ?: return
         router.push(
-            AppRoute.AddressBook(
+            AddressBookEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = content.addressTextField.actualAddress,
                     networkId = cryptoCurrency.network.rawId,
@@ -267,7 +268,7 @@ internal class SendDestinationModel @Inject constructor(
     override fun onQrCodeScanClick() {
         analyticsEventHandler.send(SendDestinationAnalyticEvents.QrCodeButtonClicked(analyticsCategoryName))
         router.push(
-            AppRoute.QrScanning(source = AppRoute.QrScanning.Source.Send(cryptoCurrency.network.name)),
+            QrScanningEntry(source = QrScanningEntry.Source.Send(cryptoCurrency.network.name)),
         )
     }
 

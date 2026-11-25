@@ -12,12 +12,12 @@ import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.addressbook.model.ContactId
 import com.tangem.features.addressbook.AddressBookComponent
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.addressbook.analytics.AddressBookEvents
 import com.tangem.features.addressbook.analytics.toAnalyticsSource
 import com.tangem.features.addressbook.editcontact.ui.state.ValidatedAddress

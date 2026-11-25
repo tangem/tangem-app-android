@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -16,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.referral.ReferralRepository
+import com.tangem.feature.referral.api.ReferralEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -180,7 +180,7 @@ internal class ReferralBlockModel @Inject constructor(
     private fun openReferral(walletId: UserWalletId) {
         isReferralScreenOpen = true
         router.pushZooming(
-            route = AppRoute.ReferralProgram(userWalletId = walletId),
+            route = ReferralEntry(userWalletId = walletId),
             sourceKey = ReferralBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

@@ -1,6 +1,5 @@
 package com.tangem.common.ui.markets.action
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.markets.R
@@ -26,7 +25,10 @@ import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
 import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.send.api.SendEntry
 import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.swap.SwapEntry
+import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import com.tangem.utils.Provider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -131,7 +133,7 @@ class TokenActionsHandler @AssistedInject constructor(
         val reason = QuickActionsConverter.unavailabilityReason(action, cryptoCurrencyData.actions)
         val isJointAddFundsSwap = action == TokenActionsBSContentUM.Action.Exchange &&
             reason == ScenarioUnavailabilityReason.JointAccount &&
-            context.swapPosition == AppRoute.Swap.CurrencyPosition.TO
+            context.swapPosition == SwapEntry.CurrencyPosition.TO
         if (reason == ScenarioUnavailabilityReason.None || isJointAddFundsSwap) return false
 
         if (reason == ScenarioUnavailabilityReason.JointAccount && context == TokenActionsContext.Transfer) {
@@ -233,7 +235,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onExchangeClick(cryptoCurrencyData: CryptoCurrencyData, context: TokenActionsContext) {
         router.push(
-            AppRoute.Swap(
+            SwapEntry(
                 fromCryptoCurrency = cryptoCurrencyData.status.currency,
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 screenSource = AnalyticsParam.ScreensSources.Markets.value,
@@ -243,7 +245,7 @@ class TokenActionsHandler @AssistedInject constructor(
     }
 
     private fun onSendClick(cryptoCurrencyData: CryptoCurrencyData) {
-        val route = AppRoute.SendEntryPoint(
+        val route = SendEntry.SendEntryPoint(
             userWalletId = cryptoCurrencyData.userWallet.walletId,
             currency = cryptoCurrencyData.status.currency,
         )
@@ -252,7 +254,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onSwapAndSendClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            AppRoute.SendEntryPoint(
+            SendEntry.SendEntryPoint(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 shouldStartWithSwap = true,
@@ -279,7 +281,7 @@ class TokenActionsHandler @AssistedInject constructor(
             .firstOrNull()?.apy ?: return
 
         router.push(
-            AppRoute.YieldSupplyEntry(
+            YieldSupplyEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 apy = yieldSupplyApy,

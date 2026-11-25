@@ -5,14 +5,14 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
+import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.txhistory.joint.operation.route.JointOperationRoutes
 import com.tangem.features.txhistory.joint.operation.signers.FinishedJointOperationSigners
 import com.tangem.features.txhistory.joint.operation.signers.withCosign
 import com.tangem.features.txhistory.joint.operation.signers.ui.state.JointOperationSignersUM
 import com.arkivanov.decompose.router.slot.activate
 import com.tangem.common.TangemBlogUrlBuilder
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -249,7 +249,7 @@ internal class TxHistoryDetailsModel @Inject constructor(
     /** Opens the contact editor prefilled with the counterparty address and its network. */
     private fun openContactCreation(candidate: ContactCandidate) {
         router.push(
-            AppRoute.AddressBook(
+            AddressBookEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = candidate.address,
                     networkId = candidate.networkId.value,

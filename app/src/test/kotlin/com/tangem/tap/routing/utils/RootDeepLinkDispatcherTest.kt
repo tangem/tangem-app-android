@@ -8,6 +8,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
+import com.tangem.features.wallet.WalletEntry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -101,7 +102,7 @@ internal class RootDeepLinkDispatcherTest {
         every { mockedUri.scheme } returns "tangem"
         every { mockedUri.host } returns "main"
         every { mockedUri.queryParameterNames } returns emptySet()
-        currentRoute.value = AppRoute.Wallet
+        currentRoute.value = WalletEntry
         dispatcher.observe(backgroundScope, currentRoute, router)
         runCurrent()
 
@@ -374,7 +375,7 @@ internal class RootDeepLinkDispatcherTest {
 
             // Act
             deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, DeeplinkSource.External)
-            currentRoute.value = AppRoute.Wallet
+            currentRoute.value = WalletEntry
             runCurrent()
 
             // Assert
@@ -404,7 +405,7 @@ internal class RootDeepLinkDispatcherTest {
     /** Parks [mockedUri] and then makes [route] the active one, as the root does once its stack is resolved. */
     private fun TestScope.dispatchDeepLink(
         source: DeeplinkSource = DeeplinkSource.External,
-        route: AppRoute = AppRoute.Wallet,
+        route: AppRoute = WalletEntry,
     ) {
         dispatcher.observe(backgroundScope, currentRoute, router)
         deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, source)
