@@ -6,11 +6,10 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
-import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.registration.WalletLinkError.Failed.Stage
 import com.tangem.lib.auth.session.AuthError
 import com.tangem.lib.auth.session.PreparedWalletRegistration
 import com.tangem.lib.auth.session.WalletNonce
@@ -18,7 +17,6 @@ import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
 import com.tangem.lib.auth.session.WalletSigner
-import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -47,13 +45,11 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
     private val walletRegistrar: WalletRegistrar = mockk()
     private val mobileSigner: MobileWalletRegistrationSigner = mockk()
     private val coldSigner: ColdWalletRegistrationSigner = mockk()
-    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
 
     private val repository = DefaultWalletDeviceLinkRepository(
         walletRegistrar = walletRegistrar,
         mobileSigner = mobileSigner,
         coldSigner = coldSigner,
-        analyticsEventHandler = analyticsEventHandler,
     )
 
     private val coldWallet = MockUserWalletFactory.create()
@@ -76,7 +72,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
 
     @BeforeEach
     fun setup() {
-        clearMocks(walletRegistrar, mobileSigner, coldSigner, analyticsEventHandler)
+        clearMocks(walletRegistrar, mobileSigner, coldSigner)
         mockkStatic(android.util.Base64::class)
         every { android.util.Base64.encodeToString(any(), any()) } answers {
             java.util.Base64.getEncoder().encodeToString(firstArg())
@@ -200,7 +196,7 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.forgetLink(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(WalletLinkError.Failed(reason = error.toString()).left())
+            assertThat(actual).isEqualTo(WalletLinkError.Failed(stage = Stage.Forget, reason = error.toString()).left())
         }
 
         private fun provideUnsupportedWallets() = unsupportedColdWallets
@@ -222,8 +218,22 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(hotWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(true.right())
             coVerify(exactly = 1) { walletRegistrar.register(walletId = expectedWalletId, signer = signer) }
+        }
+
+        @Test
+        fun `GIVEN hot wallet already registered WHEN link THEN returns false`() = runTest {
+            // Arrange
+            every { mobileSigner.signerFor(hotWallet) } returns mockk()
+            coEvery { walletRegistrar.register(any(), any()) } returns
+                WalletRegistrationResult.AlreadyRegistered.right()
+
+            // Act
+            val actual = repository.link(hotWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(false.right())
         }
 
         @ParameterizedTest
@@ -256,16 +266,15 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(true.right())
             coVerify(exactly = 1) {
                 walletRegistrar.prepare(walletId = coldWallet.base64Id(), nonce = nonce, signer = signer)
             }
             coVerify(exactly = 0) { walletRegistrar.register(any(), any()) }
-            verify(exactly = 1) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked()) }
         }
 
         @Test
-        fun `GIVEN cold wallet already registered WHEN link THEN succeeds without requesting a nonce`() = runTest {
+        fun `GIVEN cold wallet already registered WHEN link THEN returns false without requesting a nonce`() = runTest {
             // Arrange
             every { coldSigner.signerFor(coldWallet) } returns mockk()
             coEvery { walletRegistrar.isRegistered(coldWallet.base64Id()) } returns true
@@ -274,13 +283,12 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(false.right())
             coVerify(exactly = 0) { walletRegistrar.requestNonce() }
-            verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
 
         @Test
-        fun `GIVEN cold wallet registered meanwhile WHEN prepare skips it THEN succeeds without submitting`() = runTest {
+        fun `GIVEN cold wallet registered meanwhile WHEN prepare skips it THEN returns false`() = runTest {
             // Arrange
             every { coldSigner.signerFor(coldWallet) } returns mockk()
             coEvery { walletRegistrar.isRegistered(any()) } returns false
@@ -291,9 +299,8 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(Unit.right())
+            assertThat(actual).isEqualTo(false.right())
             coVerify(exactly = 0) { walletRegistrar.submit(any()) }
-            verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
 
         @ParameterizedTest
@@ -311,81 +318,24 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
         }
 
         @ParameterizedTest
-        @EnumSource(WalletRegistrationResult::class)
-        fun `GIVEN registration succeeds WHEN link THEN only a new link is reported to analytics`(
-            result: WalletRegistrationResult,
-        ) = runTest {
-            // Arrange
-            every { mobileSigner.signerFor(hotWallet) } returns mockk()
-            coEvery { walletRegistrar.register(any(), any()) } returns result.right()
-
-            // Act
-            val actual = repository.link(hotWallet)
-
-            // Assert
-            assertThat(actual).isEqualTo(Unit.right())
-            val expectedCount = if (result == WalletRegistrationResult.Registered) 1 else 0
-            verify(exactly = expectedCount) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked()) }
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN registration fails WHEN link THEN only a real failure is reported to analytics`(
-            model: ErrorMappingModel,
-        ) = runTest {
-            // Arrange
-            every { mobileSigner.signerFor(hotWallet) } returns mockk()
-            coEvery { walletRegistrar.register(any(), any()) } returns model.registrationError.left()
-
-            // Act
-            repository.link(hotWallet)
-
-            // Assert
-            val expectedEvents = when (val expected = model.expected) {
-                is WalletLinkError.Failed -> listOf(
-                    WalletRegistrationFailed(
-                        walletType = WalletRegistrationFailed.WalletType.Mobile,
-                        stage = WalletRegistrationFailed.Stage.Register,
-                        reason = expected.reason,
-                    ),
-                )
-                else -> emptyList()
-            }
-            val sentEvents = mutableListOf<AnalyticsEvent>()
-            verify(atLeast = 0) { analyticsEventHandler.send(capture(sentEvents)) }
-            assertThat(sentEvents).containsExactlyElementsIn(expectedEvents)
-        }
-
-        @ParameterizedTest
-        @EnumSource(value = WalletRegistrationFailed.Stage::class, names = ["Nonce", "Prepare", "Submit"])
-        fun `GIVEN cold phase fails WHEN link THEN failure is reported with that stage`(
-            stage: WalletRegistrationFailed.Stage,
-        ) = runTest {
+        @EnumSource(value = Stage::class, names = ["Nonce", "Prepare", "Submit"])
+        fun `GIVEN cold phase fails WHEN link THEN failure carries that stage`(stage: Stage) = runTest {
             // Arrange
             val error = WalletRegistrationError.Api(AuthError.Forbidden(problem = null))
             val prepared = mockk<PreparedWalletRegistration>()
             every { coldSigner.signerFor(coldWallet) } returns mockk()
             coEvery { walletRegistrar.isRegistered(any()) } returns false
             coEvery { walletRegistrar.requestNonce() } returns
-                if (stage == WalletRegistrationFailed.Stage.Nonce) error.left() else nonce.right()
+                if (stage == Stage.Nonce) error.left() else nonce.right()
             coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns
-                if (stage == WalletRegistrationFailed.Stage.Prepare) error.left() else prepared.right()
+                if (stage == Stage.Prepare) error.left() else prepared.right()
             coEvery { walletRegistrar.submit(prepared) } returns error.left()
 
             // Act
             val actual = repository.link(coldWallet)
 
             // Assert
-            assertThat(actual).isEqualTo(WalletLinkError.Failed(reason = error.toString()).left())
-            val sentEvents = mutableListOf<AnalyticsEvent>()
-            verify(atLeast = 0) { analyticsEventHandler.send(capture(sentEvents)) }
-            assertThat(sentEvents).containsExactly(
-                WalletRegistrationFailed(
-                    walletType = WalletRegistrationFailed.WalletType.Cold,
-                    stage = stage,
-                    reason = error.toString(),
-                ),
-            )
+            assertThat(actual).isEqualTo(WalletLinkError.Failed(stage = stage, reason = error.toString()).left())
         }
 
         @Test
@@ -403,7 +353,6 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
             // Assert
             assertThat(actual).isEqualTo(WalletLinkError.Cancelled.left())
             coVerify(exactly = 0) { walletRegistrar.submit(any()) }
-            verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
 
         private fun provideTestModels(): List<ErrorMappingModel> {
@@ -420,15 +369,18 @@ internal class DefaultWalletDeviceLinkRepositoryTest {
                 ),
                 ErrorMappingModel(
                     registrationError = signingFailed,
-                    expected = WalletLinkError.Failed(reason = signingFailed.toString()),
+                    expected = WalletLinkError.Failed(stage = Stage.Register, reason = signingFailed.toString()),
                 ),
                 ErrorMappingModel(
                     registrationError = apiFailed,
-                    expected = WalletLinkError.Failed(reason = apiFailed.toString()),
+                    expected = WalletLinkError.Failed(stage = Stage.Register, reason = apiFailed.toString()),
                 ),
                 ErrorMappingModel(
                     registrationError = WalletRegistrationError.NoActiveSession,
-                    expected = WalletLinkError.Failed(reason = WalletRegistrationError.NoActiveSession.toString()),
+                    expected = WalletLinkError.Failed(
+                        stage = Stage.Register,
+                        reason = WalletRegistrationError.NoActiveSession.toString(),
+                    ),
                 ),
             )
         }

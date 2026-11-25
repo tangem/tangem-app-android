@@ -11,6 +11,7 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.crypto.bip39.Mnemonic
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.assetsdiscovery.usecase.StartAssetsDiscoveryUseCase
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -176,7 +177,12 @@ internal class HotWalletImporter @Inject constructor(
     ): Either<HotWalletImportError, Unit> = either {
         // A save cancelled half way leaves the wallet on disk but not yet listed, so the cleanup would take its keys
         val saveResult = withContext(NonCancellable) {
-            runSuspendCatching { saveUserWalletUseCase(userWallet.copy(isBackedUp = isSeedPhraseBackedUp)) }
+            runSuspendCatching {
+                saveUserWalletUseCase(
+                    userWallet = userWallet.copy(isBackedUp = isSeedPhraseBackedUp),
+                    mobileWalletOrigin = MobileWalletOrigin.Imported,
+                )
+            }
         }
         val error = saveResult.getOrNull()?.leftOrNull()
         val exception = saveResult.exceptionOrNull()

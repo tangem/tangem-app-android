@@ -96,12 +96,28 @@ internal class WalletLinkModel @Inject constructor(
                         }
                         WalletLinkError.WrongCard -> showSheet(userWallet, isLoading = false)
                         else -> {
+                            if (error is WalletLinkError.Failed) {
+                                analyticsEventHandler.send(
+                                    WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                                        userWallet = userWallet,
+                                        error = error,
+                                        source = WalletLinkAnalyticsEvent.Source.BottomSheet,
+                                    ),
+                                )
+                            }
                             close(WalletLinkRequester.Result.Dismissed)
                             showErrorDialog()
                         }
                     }
                 },
-                ifRight = { close(WalletLinkRequester.Result.Linked) },
+                ifRight = { isNewLink ->
+                    if (isNewLink) {
+                        analyticsEventHandler.send(
+                            WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.BottomSheet),
+                        )
+                    }
+                    close(WalletLinkRequester.Result.Linked)
+                },
             )
         }.saveIn(linkJobHolder)
     }
