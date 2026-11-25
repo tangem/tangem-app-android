@@ -8,7 +8,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpIntentHistoryItem
@@ -395,19 +394,14 @@ internal class McpIntentsHistoryModelTest {
     @Test
     fun `GIVEN first page fails WHEN loaded THEN history load failed is sent and screen opened is not`() = runTest {
         // Arrange
-        val error = ApiResponseError.HttpException(
-            code = ApiResponseError.HttpException.Code.INTERNAL_SERVER_ERROR,
-            message = null,
-            errorBody = null,
-        )
-        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns error.left()
+        coEvery { getMcpIntentHistoryUseCase(WALLET_ID, SESSION_ID, 1) } returns IOException().left()
 
         // Act
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = "500")) }
+        verify(exactly = 1) { analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = "unknown")) }
         verify(exactly = 0) { analytics.send(any<McpIntentHistoryAnalyticsEvent.HistoryScreenOpened>()) }
         model.onDestroy()
     }
