@@ -390,29 +390,28 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
     }
 
     @Test
-    fun `GIVEN amount edited WHEN old selector reports a fee during reload THEN the fee is not kept for the new quote`() =
+    fun `GIVEN amount edited WHEN old selector reports a fee after the new quote loaded THEN the new quote is untouched`() =
         runTest {
             // Arrange
             val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
             runCurrent()
             model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
             runCurrent()
-            model.dataState = model.dataState.copy(
-                amount = "5",
-                selectedProvider = provider,
-                lastLoadedSwapStates = mapOf(provider to quotesLoadedState(provider)),
-            )
+            val oldSelectorRepository = model.createFeeSelectorRepository()
             val staleFee = mockk<FeeSelectorUM.Content>(relaxed = true) {
                 every { selectedFeeItem } returns FeeItem.Market(fee = mockk(relaxed = true))
             }
 
             // Act
             model.enterAmount("10")
-            model.feeSelectorRepository.onResult(staleFee)
+            advanceTimeBy(DEBOUNCE_MS + 1)
+            runCurrent()
+            oldSelectorRepository.onResult(staleFee)
             runCurrent()
 
             // Assert
             assertThat(model.feeSelectorRepository.state.value).isNotSameInstanceAs(staleFee)
+            coVerify(exactly = 0) { swapInteractor.applySwapFee(any(), any(), any()) }
             model.onDestroy()
         }
 
