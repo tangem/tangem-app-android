@@ -3,7 +3,7 @@ package com.tangem.features.mcp.impl.pair.model
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.features.mcp.api.McpFeatureToggles
 import javax.inject.Inject
 
@@ -25,10 +25,10 @@ internal class McpWalletLinkGate @Inject constructor(
         if (!isEnabled) return McpLinkResult.Linked
 
         return when (ensureWalletLinkedUseCase.requestIfNeeded(wallet)) {
-            Outcome.Linked -> McpLinkResult.Linked
-            Outcome.NotSupported -> McpLinkResult.NotSupported
-            Outcome.Dismissed -> McpLinkResult.Dismissed
-            Outcome.StatusUnknown, Outcome.Unavailable -> McpLinkResult.TryLater
+            Result.Linked -> McpLinkResult.Linked
+            Result.NotSupported -> McpLinkResult.NotSupported
+            Result.Dismissed -> McpLinkResult.Dismissed
+            Result.StatusUnknown, Result.Unavailable -> McpLinkResult.TryLater
         }
     }
 
