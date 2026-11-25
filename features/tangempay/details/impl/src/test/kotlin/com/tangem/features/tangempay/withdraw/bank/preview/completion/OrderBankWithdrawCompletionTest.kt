@@ -30,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class OrderBankWithdrawCompletionTest {
@@ -213,6 +215,49 @@ internal class OrderBankWithdrawCompletionTest {
 
         // Assert
         coVerify(exactly = 1) { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, request, any()) }
+    }
+
+    @Test
+    fun `GIVEN order placed for another bank account WHEN complete THEN it is cancelled before any signature`() =
+        runTest {
+            // Arrange
+            coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns
+                BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = OTHER_BANK_ACCOUNT_ID).right()
+            val completion = createCompletion()
+
+            // Act
+            completion.complete(savedRecipientDraft(), states::add)
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { cancelBankOfframpOrderUseCase(userWalletId, ORDER_ID) }
+            coVerify(exactly = 0) { awaitBankOfframpSignatureUseCase(any(), any(), any(), any()) }
+            assertThat(created).isEmpty()
+            assertThat(states).containsExactly(
+                CompletionState.Sending,
+                CompletionState.Failed(PreviewFailure.General),
+            ).inOrder()
+        }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["acc-1", "ACC-1"])
+    fun `GIVEN order placed for the saved account or without an id WHEN complete THEN signature awaited`(
+        bankAccountId: String?,
+    ) = runTest {
+        // Arrange
+        val result = BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = bankAccountId)
+        coEvery { createBankOfframpOrderUseCase(userWalletId, any(), any()) } returns result.right()
+        val completion = createCompletion()
+
+        // Act
+        backgroundScope.launch { completion.complete(savedRecipientDraft(), states::add) }
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { awaitBankOfframpSignatureUseCase(userWalletId, ORDER_ID, request, any()) }
+        coVerify(exactly = 0) { cancelBankOfframpOrderUseCase(any(), any()) }
+        assertThat(created).containsExactly(result)
     }
 
     @Test

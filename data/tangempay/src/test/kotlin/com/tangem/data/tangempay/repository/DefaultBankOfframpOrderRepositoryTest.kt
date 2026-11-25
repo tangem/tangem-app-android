@@ -53,6 +53,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import org.web3j.crypto.StructuredDataEncoder
 import java.math.BigDecimal
 
@@ -122,6 +124,22 @@ internal class DefaultBankOfframpOrderRepositoryTest {
         assertThat(actual).isEqualTo(BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = "acc-new").right())
         assertThat(body.captured).isEqualTo(expectedPlaceOrderRequest(request))
     }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" "])
+    fun `GIVEN order without a bank account id WHEN createOrder THEN the result carries none`(bankAccountId: String?) =
+        runTest {
+            // Arrange
+            coEvery { tangemPayApi.createBankOfframpOrder(AUTH_HEADER, KEY, any()) } returns
+                ApiResponse.Success(orderResponse(bankAccountId = bankAccountId))
+
+            // Act
+            val actual = repository.createOrder(WALLET_ID, savedRecipientRequest, KEY)
+
+            // Assert
+            assertThat(actual).isEqualTo(BankOfframpOrderResult(orderId = ORDER_ID, bankAccountId = null).right())
+        }
 
     @Test
     fun `GIVEN incomplete new recipient WHEN createOrder THEN validation error and nothing sent`() = runTest {

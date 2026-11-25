@@ -84,9 +84,9 @@ internal class DefaultTangemPayCurrencyFactory @Inject constructor(
         return when (status) {
             // The backend may report a network ENABLED before its deposit address is provisioned.
             CustomerInfo.NetworkInfo.Status.ENABLED -> {
-                val address = depositAddress?.takeIf(blockchain::validateAddress)
-                if (address == null) {
-                    TangemLogger.e("Payment network ${network.rawId} is enabled without a valid deposit address")
+                val address = depositAddress
+                if (address.isNullOrEmpty()) {
+                    TangemLogger.e("Payment network ${network.rawId} is enabled without a deposit address")
                     return null
                 }
                 PaymentNetworkStatus.Available(
