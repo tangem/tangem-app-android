@@ -1,11 +1,11 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -160,7 +160,7 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
         }
     }
 
-    private suspend fun resolveKycAdditionalInfoRoute(walletId: UserWalletId): AppRoute? {
+    private suspend fun resolveKycAdditionalInfoRoute(walletId: UserWalletId): FeatureEntry? {
         paymentAccountStatusFetcher(PaymentAccountStatusFetcher.Params(walletId))
         val payment = paymentAccountSupplier(userWalletId = walletId).firstOrNull()
         val loadedPayment = payment?.value as? PaymentAccountStatusValue.Loaded

@@ -6,6 +6,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.feature.referral.api.ReferralEntry
 import com.tangem.features.account.AccountEntry
 import com.tangem.features.hotwallet.HotWalletEntry
@@ -343,7 +344,7 @@ internal class WalletSettingsModel @Inject constructor(
         }.saveIn(forgetWalletJobHolder)
     }
 
-    private fun pushRoute(route: AppRoute) {
+    private fun pushRoute(route: FeatureEntry) {
         if (forgetWalletJobHolder.isActive) return
         router.push(route)
     }

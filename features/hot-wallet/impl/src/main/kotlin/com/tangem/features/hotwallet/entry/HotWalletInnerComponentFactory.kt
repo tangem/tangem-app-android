@@ -3,6 +3,11 @@ package com.tangem.features.hotwallet.entry
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.hotwallet.CreateCloudBackupComponent
+import com.tangem.features.hotwallet.CreateWalletBackupComponent
+import com.tangem.features.hotwallet.HardwareUpgradeStoriesComponent
+import com.tangem.features.hotwallet.UpgradeWalletComponent
+import com.tangem.features.hotwallet.WalletActivationComponent
 import javax.inject.Inject
 
 // TODO: Remove once hot wallet hosts its inner screens in its own childStack instead of the root stack

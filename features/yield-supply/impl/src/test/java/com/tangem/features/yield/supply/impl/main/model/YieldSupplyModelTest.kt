@@ -2,7 +2,7 @@ package com.tangem.features.yield.supply.impl.main.model
 
 import arrow.core.*
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.feature.stories.api.StoriesEntry
 import com.tangem.features.yield.supply.api.YieldSupplyEntry
 import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
@@ -677,7 +677,7 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
@@ -696,7 +696,7 @@ internal class YieldSupplyModelTest {
         coEvery { enterStatusUseCase(any(), any()) } returns YieldSupplyPendingStatus.Enter(txIds = listOf("0x1")).right()
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
@@ -725,7 +725,7 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onLearnMoreClick()

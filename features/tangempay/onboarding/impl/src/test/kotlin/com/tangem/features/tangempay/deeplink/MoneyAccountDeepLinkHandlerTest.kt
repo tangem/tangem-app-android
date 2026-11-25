@@ -2,8 +2,8 @@ package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.AccountStatus
@@ -54,7 +54,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
         clearMocks(router, userWalletsListRepository, moneyAccountStatusFetcher, moneyAccountStatusSupplier)
         mockkObject(TangemLogger)
         every { TangemLogger.i(any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         coEvery { userWalletsListRepository.selectedUserWalletSync() } returns wallet(isLocked = false)
         coEvery { moneyAccountStatusFetcher(any<UserWalletId>()) } returns Unit.right()
     }
@@ -149,7 +149,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
 
             // Assert
             verify(exactly = 0) { router.push(any(), any()) }
-            verify(exactly = 0) { router.popTo(any<AppRoute>(), any()) }
+            verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
             coVerify(exactly = 0) { moneyAccountStatusFetcher(any<UserWalletId>()) }
         }
 

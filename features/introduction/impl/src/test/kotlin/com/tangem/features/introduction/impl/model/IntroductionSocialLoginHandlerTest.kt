@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -12,6 +11,7 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -342,7 +342,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
 
@@ -366,7 +366,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
         handler.signIn(PROVIDER, host)

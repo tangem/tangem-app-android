@@ -1,6 +1,5 @@
 package com.tangem.features.feed.earn.model.portfolio
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
@@ -155,7 +154,7 @@ internal class EarnAddToPortfolioLauncher(
         )
     }
 
-    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         if (!earnFeatureToggles.isEarnEnabled) return null
         return EarnEntry(
             userWalletId = userWalletId,
@@ -164,7 +163,7 @@ internal class EarnAddToPortfolioLauncher(
         )
     }
 
-    private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         val available = yieldSupplyGetAvailabilityUseCase(currency).getOrNull() as? YieldSupplyAvailability.Available
             ?: return null
         return YieldSupplyEntry(

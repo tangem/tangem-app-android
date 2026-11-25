@@ -3,12 +3,12 @@ package com.tangem.features.tangempay.eligibility.country
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayProduct
@@ -287,7 +287,7 @@ internal class ResidencyListModelTest {
     data class ContinueModel(
         val availableProducts: Set<TangemPayProduct>,
         val kycStatus: KycStatus,
-        val expectedRoutes: List<AppRoute>,
+        val expectedRoutes: List<FeatureEntry>,
     )
 
     private companion object {
