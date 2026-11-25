@@ -6,6 +6,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -74,7 +75,10 @@ internal class EarnAddToPortfolioLauncherTest {
         every { portfolioSelectorBridgeFactory.create(any(), any(), any()) } returns portfolioSelectorBridge
     }
 
-    private fun createLauncher(modelScope: CoroutineScope) = EarnAddToPortfolioLauncher(
+    private fun createLauncher(
+        modelScope: CoroutineScope,
+        screenSource: AnalyticsParam.ScreensSources? = null,
+    ) = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
         earnFeatureToggles = earnFeatureToggles,
@@ -83,6 +87,7 @@ internal class EarnAddToPortfolioLauncherTest {
         analyticsEventHandler = mockk<AnalyticsEventHandler>(relaxed = true),
         router = router,
         modelScope = modelScope,
+        screenSource = screenSource,
         showSheet = { _, _ -> },
         dismissSheet = {},
     )
@@ -161,7 +166,7 @@ internal class EarnAddToPortfolioLauncherTest {
                 (model.stakingAvailability?.right() ?: StakingError.DomainError(message = null).left())
             coEvery { yieldSupplyGetAvailabilityUseCase(model.addedCurrency) } returns
                 (model.yieldAvailability?.right() ?: IllegalStateException().left())
-            val launcher = createLauncher(modelScope = backgroundScope)
+            val launcher = createLauncher(modelScope = backgroundScope, screenSource = model.screenSource)
             val earnToken = createEarnToken(type = model.earnType, apy = EARN_LIST_APY)
             launcher.launch(
                 earnTokenWithCurrency = createEarnTokenWithCurrency(earnToken = earnToken),
@@ -200,6 +205,19 @@ internal class EarnAddToPortfolioLauncherTest {
                     trigger = trigger,
                     earnType = EarnType.STAKING,
                     addedCurrency = solana,
+                    stakingAvailability = StakingAvailability.Available(solanaStaking),
+                    screenSource = AnalyticsParam.ScreensSources.AllServices,
+                    expected = AppRoute.Staking(
+                        userWalletId = userWalletId,
+                        cryptoCurrency = solana,
+                        integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
+                        source = AnalyticsParam.ScreensSources.AllServices,
+                    ),
+                ),
+                RouteModel(
+                    trigger = trigger,
+                    earnType = EarnType.STAKING,
+                    addedCurrency = solana,
                     stakingAvailability = StakingAvailability.TemporaryUnavailable,
                     expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = solana),
                 ),
@@ -219,6 +237,19 @@ internal class EarnAddToPortfolioLauncherTest {
                         userWalletId = userWalletId,
                         cryptoCurrency = usdt,
                         apy = AVAILABLE_APY,
+                    ),
+                ),
+                RouteModel(
+                    trigger = trigger,
+                    earnType = EarnType.YIELD,
+                    addedCurrency = usdt,
+                    yieldAvailability = YieldSupplyAvailability.Available(apy = AVAILABLE_APY),
+                    screenSource = AnalyticsParam.ScreensSources.AllServices,
+                    expected = AppRoute.YieldSupplyEntry(
+                        userWalletId = userWalletId,
+                        cryptoCurrency = usdt,
+                        apy = AVAILABLE_APY,
+                        source = AnalyticsParam.ScreensSources.AllServices,
                     ),
                 ),
                 RouteModel(
@@ -265,6 +296,7 @@ internal class EarnAddToPortfolioLauncherTest {
         val addedCurrency: CryptoCurrency,
         val expected: AppRoute,
         val isEarnEnabled: Boolean = true,
+        val screenSource: AnalyticsParam.ScreensSources? = null,
         /** `null` makes the use case fail. */
         val stakingAvailability: StakingAvailability? = null,
         /** `null` makes the use case fail. */

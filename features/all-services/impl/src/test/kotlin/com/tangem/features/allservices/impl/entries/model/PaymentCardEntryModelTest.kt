@@ -1,7 +1,10 @@
 package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.mockk
@@ -13,25 +16,32 @@ import org.junit.jupiter.api.Test
 internal class PaymentCardEntryModelTest {
 
     private val router: Router = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router)
+        clearMocks(router, analyticsEventHandler)
     }
 
     @Test
-    fun `GIVEN the payment card row WHEN clicked THEN Pay onboarding opens from All Services`() =
+    fun `GIVEN the payment card row WHEN clicked THEN item click sent and Pay onboarding opens from All Services`() =
         runTest {
             // Arrange
             val model = PaymentCardEntryModel(
                 dispatchers = createTestingCoroutineDispatcherProvider(),
                 router = router,
+                analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
             )
 
             // Act
             model.onClick()
 
             // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.PaymentAccount),
+                )
+            }
             verify(exactly = 1) {
                 router.push(AppRoute.TangemPayOnboarding(mode = AppRoute.TangemPayOnboarding.Mode.FromAllServices))
             }

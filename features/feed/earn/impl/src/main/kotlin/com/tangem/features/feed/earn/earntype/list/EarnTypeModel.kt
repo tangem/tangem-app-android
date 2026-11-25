@@ -110,6 +110,7 @@ internal class EarnTypeModel @Inject constructor(
         analyticsEventHandler = analyticsEventHandler,
         router = router,
         modelScope = modelScope,
+        screenSource = params.source,
         showSheet = { source, manager ->
             bottomSheetNavigation.activate(
                 EarnBottomSheetRoute.AddToPortfolio(source = source.value, manager = manager),

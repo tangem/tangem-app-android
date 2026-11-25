@@ -349,6 +349,7 @@ internal class ChildFactory @Inject constructor(
                         userWalletId = route.userWalletId,
                         cryptoCurrency = route.cryptoCurrency,
                         integrationId = route.integrationId,
+                        source = route.source,
                     ),
                     componentFactory = stakingComponentFactory,
                 )
@@ -675,7 +676,7 @@ internal class ChildFactory @Inject constructor(
             is AppRoute.CryptoAccountIntro -> {
                 createComponentChild(
                     context = context,
-                    params = Unit,
+                    params = CryptoAccountIntroComponent.Params(source = route.source),
                     componentFactory = cryptoAccountIntroComponentFactory,
                 )
             }
@@ -855,6 +856,7 @@ internal class ChildFactory @Inject constructor(
                         cryptoCurrency = route.cryptoCurrency,
                         apy = route.apy,
                         account = route.account,
+                        source = route.source,
                     ),
                     componentFactory = yieldSupplyEntryComponentFactory,
                 )
@@ -902,7 +904,7 @@ internal class ChildFactory @Inject constructor(
                 if (lockedType != null) {
                     createComponentChild(
                         context = context,
-                        params = EarnTypeComponent.Params(type = lockedType),
+                        params = EarnTypeComponent.Params(type = lockedType, source = route.source),
                         componentFactory = earnTypeComponentFactory,
                     )
                 } else {
