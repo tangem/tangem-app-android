@@ -361,6 +361,7 @@ internal class SwapModel @Inject constructor(
         isAccountsModeProvider = Provider { isAccountsMode },
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         predictionTopUpLimitsProvider = Provider { predictionTopUpLimits },
+        isSourceAmountBeforeReceiveTokenEnabled = isSourceAmountBeforeReceiveTokenEnabled,
     )
 
     private val amountDebouncer = Debouncer()
@@ -1109,6 +1110,7 @@ internal class SwapModel @Inject constructor(
             pairs = pairs,
             selectedPairProviders = providerList,
         )
+        revalidateRetainedAmountIfNeeded()
         startLoadingQuotes(
             amount = lastAmount.value,
             reduceBalanceBy = lastReducedBalanceBy.value,
@@ -2689,6 +2691,19 @@ internal class SwapModel @Inject constructor(
         }.saveIn(amountValidationJob)
     }
 
+    private fun revalidateRetainedAmountIfNeeded() {
+        if (!isSourceAmountBeforeReceiveTokenEnabled) return
+        val from = dataState.fromSwapCurrencyStatus ?: return
+        if (lastAmount.value == INITIAL_AMOUNT) return
+        val fieldValue = (uiState.sendCardData as? SwapCardState.SwapCardData)?.amountField?.value ?: return
+        updateSourceAmountField(
+            from = from,
+            cryptoValue = lastAmount.value,
+            fieldValue = fieldValue,
+            isPastedAmount = false,
+        )
+    }
+
     private fun discardQuoteForEditedAmount(showLoading: Boolean = true) {
         feeSelectorGeneration++
         quoteResultJob.cancel()
@@ -3406,11 +3421,13 @@ internal class SwapModel @Inject constructor(
         }
     }
 
-    private fun resetBlockedPairAmount() {
-        amountValidationJob.cancel()
-        lastReducedBalanceBy.value = BigDecimal.ZERO
-        lastAmount.value = INITIAL_AMOUNT
-        isFiatInput.value = false
+    private fun resetBlockedPairAmountIfNeeded() {
+        if (!isSourceAmountBeforeReceiveTokenEnabled) {
+            amountValidationJob.cancel()
+            lastReducedBalanceBy.value = BigDecimal.ZERO
+            lastAmount.value = INITIAL_AMOUNT
+            isFiatInput.value = false
+        }
     }
 
     private fun handleDestinationRequirementBlocked(
@@ -3419,7 +3436,7 @@ internal class SwapModel @Inject constructor(
         requirement: AssetRequirementsCondition,
     ) {
         singleTaskScheduler.cancelTask()
-        resetBlockedPairAmount()
+        resetBlockedPairAmountIfNeeded()
         uiState = stateBuilder.createDestinationRequirementBlockedState(
             uiStateHolder = uiState,
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
@@ -3453,7 +3470,7 @@ internal class SwapModel @Inject constructor(
         // Cancel periodic quote task if selected token is not supported
         singleTaskScheduler.cancelTask()
 
-        resetBlockedPairAmount()
+        resetBlockedPairAmountIfNeeded()
         uiState = stateBuilder.createSwapNotSupportedState(
             uiStateHolder = uiState,
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
