@@ -20,8 +20,8 @@ internal class PlacePredictionSlippageComponent(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        val state by model.uiState.collectAsStateWithLifecycle()
+        val state by model.picker.state.collectAsStateWithLifecycle()
 
-        PlacePredictionSlippageContent(state = state, intents = model, modifier = modifier)
+        PlacePredictionSlippageContent(state = state, intents = model.picker, modifier = modifier)
     }
 }
