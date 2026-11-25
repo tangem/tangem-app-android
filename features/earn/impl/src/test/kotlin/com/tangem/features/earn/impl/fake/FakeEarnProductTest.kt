@@ -716,7 +716,7 @@ internal class FakeEarnProductTest {
     }
 
     private suspend fun EarnProduct.summary(): EarnProductSummary =
-        summaries(params.userWalletId).first().byCurrency.getValue(ethId)
+        summaries(params.userWalletId).first().byCurrency.getValue(ethId).single()
 
     internal data class IdentityModel(
         val preset: FakeEarnProductPreset,
