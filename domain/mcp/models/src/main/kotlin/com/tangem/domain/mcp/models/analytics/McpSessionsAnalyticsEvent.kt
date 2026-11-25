@@ -15,6 +15,14 @@ sealed class McpSessionsAnalyticsEvent(
 
     class AgentDisconnected(session: McpSession) : McpSessionsAnalyticsEvent(
         event = "Agent Disconnected",
-        params = mapOf(AGENT_NAME to (session.clientOrigin ?: session.clientName ?: UNKNOWN_AGENT_NAME)),
+        params = mapOf(AGENT_NAME to session.analyticsAgentName()),
+    )
+
+    class ButtonIntentsHistory(session: McpSession) : McpSessionsAnalyticsEvent(
+        event = "Button - Intents History",
+        params = mapOf(AGENT_NAME to session.analyticsAgentName()),
     )
 }
+
+/** The `Agent Name` value of the session's events. The origin goes first: it is the verified part of the identity. */
+fun McpSession.analyticsAgentName(): String = clientOrigin ?: clientName ?: UNKNOWN_AGENT_NAME
