@@ -9,6 +9,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.earn.api.overview.EarnProductRate
+import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.impl.widgets.chart.model.EarnApyChartModel
 import com.tangem.features.earn.impl.widgets.chart.ui.EarnApyChartContent
 import com.tangem.features.earn.product.api.product.EarnApyHistory
@@ -34,12 +35,17 @@ internal class EarnApyChartComponent @AssistedInject constructor(
         EarnApyChartContent(state = state, modifier = modifier)
     }
 
-    /** @property currentRate the rate the header shows; the header follows it, a fixed rate is a constant flow */
+    /**
+     * @property currentRate the rate the header shows; the header follows it, a fixed rate is a constant flow; `null`
+     * reads N/A
+     * @property rateType names the header while [currentRate] is `null`
+     */
     data class Params(
         val periods: List<EarnPeriod>,
         val defaultPeriod: EarnPeriod,
         val history: suspend (EarnPeriod) -> Either<Throwable, EarnApyHistory>,
-        val currentRate: StateFlow<EarnProductRate>,
+        val currentRate: StateFlow<EarnProductRate?>,
+        val rateType: EarnRateType,
         val reloads: Flow<Unit> = emptyFlow(),
         val hasCalculator: Boolean = false,
         val callback: ModelCallback? = null,

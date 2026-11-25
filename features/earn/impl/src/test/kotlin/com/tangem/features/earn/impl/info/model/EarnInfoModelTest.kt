@@ -26,6 +26,7 @@ import com.tangem.domain.account.status.utils.CryptoCurrencyStatusOperations
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
@@ -758,7 +759,8 @@ internal class EarnInfoModelTest {
             val model = createModel()
             advanceUntilIdle()
             val params = model.chartParams()
-            val changed = EarnProductRate(fraction = BigDecimal("0.0612"), type = product.readyState().rate.type)
+            val initialRate = requireNotNull(product.readyState().rate)
+            val changed = EarnProductRate(fraction = BigDecimal("0.0612"), type = initialRate.type)
 
             // Act
             product.stateFlow.value = product.readyState().copy(rate = changed)
@@ -913,6 +915,27 @@ internal class EarnInfoModelTest {
             )
             verify(exactly = 1) { analyticsEventHandler.send(expected) }
             coVerify(exactly = 1) { usdValuation.bucket(any(), any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no published rate WHEN shown THEN Info Screen Opened without Current APY`() = runTest {
+            // Arrange
+            product.stateFlow.value = product.readyState().copy(rate = null)
+            val model = createModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            val expected = EarnInfoAnalyticsEvent.InfoScreenOpened(
+                category = "ETH Lending",
+                source = EarnEntrySource.TokenPage,
+                positionBucket = null,
+                earnedBucket = null,
+                currentApy = null,
+            )
+            verify(exactly = 1) { analyticsEventHandler.send(expected) }
             model.onDestroy()
         }
 
