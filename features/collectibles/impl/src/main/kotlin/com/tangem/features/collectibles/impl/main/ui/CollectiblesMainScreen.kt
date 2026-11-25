@@ -152,6 +152,7 @@ private fun RefreshableList(
         listState = listState,
         rowCount = (discoveryState.content as? CollectiblesDiscoveryUM.ContentUM.Content)?.rows?.size ?: 0,
         hasTabs = discoveryState.hasTabs,
+        isSearchActive = isSearchActive,
     )
     val fillerHeight = rememberFillerHeight(
         fill = fill,
