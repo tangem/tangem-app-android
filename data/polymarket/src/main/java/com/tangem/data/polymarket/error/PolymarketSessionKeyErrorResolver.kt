@@ -66,13 +66,10 @@ internal class PolymarketSessionKeyErrorResolver @Inject constructor(
         else -> null
     }
 
-    private fun String?.toRetryAfter(): Duration? {
-        val seconds = this?.trim()?.toLongOrNull()?.takeIf { it > 0 } ?: return null
-        return seconds.coerceAtMost(MAX_RETRY_AFTER_SECONDS).seconds
-    }
+    private fun String?.toRetryAfter(): Duration? =
+        this?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.seconds
 
     private companion object {
         const val WALLET_BUSY_REASON = "WALLET_BUSY"
-        const val MAX_RETRY_AFTER_SECONDS = 60L
     }
 }
