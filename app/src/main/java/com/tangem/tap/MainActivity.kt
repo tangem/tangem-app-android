@@ -14,7 +14,6 @@ import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode
@@ -27,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import arrow.core.getOrElse
@@ -154,8 +154,6 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
     @Inject
     internal lateinit var walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger
 
-    private val viewModel: MainViewModel by viewModels()
-
     private lateinit var appThemeModeFlow: SharedFlow<AppThemeMode>
 
     private val onActivityResultCallbacks = mutableListOf<OnActivityResultCallback>()
@@ -198,7 +196,9 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
             window.setHideOverlayWindows(true)
         }
 
-        splashScreen.setKeepOnScreenCondition { viewModel.isSplashScreenShown }
+        // Its init starts loading the resources the app needs
+        ViewModelProvider(this)[MainViewModel::class.java]
+
         splashScreen.setOnExitAnimationListener { provider ->
             provider.remove()
             applyEdgeToEdge()
@@ -207,7 +207,13 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         installActivityDependencies()
         observeAppThemeModeUpdates()
 
-        setRootContent()
+        val routingComponent = createRoutingComponent()
+        splashScreen.setKeepOnScreenCondition { !routingComponent.isInitialized.value }
+        lifecycleScope.launch {
+            routingComponent.isInitialized.first { it }
+            TangemLogger.withTag("MainActivity").i("Splash screen dismissed")
+        }
+        setRootContent(routingComponent)
 
         initContent()
 
@@ -238,12 +244,12 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         )
     }
 
-    private fun setRootContent() {
-        val routingComponent = routingComponentFactory.create(
-            context = rootComponentContext,
-            launchMode = backgroundScanIntentHandler.getInitScreenLaunchMode(intent),
-        )
+    private fun createRoutingComponent(): RoutingComponent = routingComponentFactory.create(
+        context = rootComponentContext,
+        launchMode = backgroundScanIntentHandler.getInitScreenLaunchMode(intent),
+    )
 
+    private fun setRootContent(routingComponent: RoutingComponent) {
         val userInteractionTracker = object : UserInteractionTracker {
             override fun onUserInteraction() {
                 lockUserWalletsTimer.restart()

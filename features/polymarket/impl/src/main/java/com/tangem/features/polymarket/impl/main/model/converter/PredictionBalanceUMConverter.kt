@@ -2,8 +2,8 @@ package com.tangem.features.polymarket.impl.main.model.converter
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -87,11 +87,9 @@ internal class PredictionBalanceUMConverter(
         onClick: () -> Unit,
     ) = TangemButtonUM(
         text = text,
-        tangemIconUM = TangemIconUM.Icon(
-            imageVector = icon,
-            tintReference = { TangemTheme.colors3.icon.primary },
-        ),
-        type = TangemButtonType.Secondary,
+        iconStart = TangemIconUM.Icon(imageVector = icon),
+        variant = TangemButton.Variant.Material,
+        size = TangemButton.Size.X14,
         isEnabled = isEnabled,
         isDimmed = isDimmed,
         isLoading = isLoading,

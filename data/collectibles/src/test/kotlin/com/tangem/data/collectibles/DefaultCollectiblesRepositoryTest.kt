@@ -85,6 +85,7 @@ internal class DefaultCollectiblesRepositoryTest {
             regionStore = CollectiblesRegionStore(store = RuntimeSharedStore()),
             errorResolver = CollectiblesErrorResolver(json = NetworkJsonFactory.create()),
             dispatchers = TestingCoroutineDispatcherProvider(),
+            imagesFactory = ImagesFactory.imagesFactory,
         )
         clearMocks(collectiblesApi)
     }
@@ -508,8 +509,7 @@ internal class DefaultCollectiblesRepositoryTest {
                     pack = OpenedCollectiblePack(
                         txId = "tx-id",
                         nftAddress = "nft",
-                        imageFrontUrl = "https://front",
-                        imageBackUrl = "https://back",
+                        images = ImagesFactory.createImages(nftAddress = "nft"),
                         rarity = CollectibleRarity.COMMON,
                         gradingCompany = "PSA",
                         gradeNum = "10",

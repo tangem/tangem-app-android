@@ -16,11 +16,12 @@ import kotlinx.coroutines.flow.map
 
 internal class CollectiblesInventoryStore(
     private val dataStore: DataStore<CollectiblesInventoryDTO>,
+    private val itemConverter: CollectibleInventoryItemConverter,
 ) {
 
     /** `null` until the wallet's inventory is loaded once. */
     fun observe(userWalletId: UserWalletId): Flow<List<CollectibleInventoryItem>?> = dataStore.data
-        .map { dto -> dto.itemsByWallet[userWalletId.stringValue]?.let(CollectibleInventoryItemConverter::convertList) }
+        .map { dto -> dto.itemsByWallet[userWalletId.stringValue]?.let(itemConverter::convertList) }
         .catch { error ->
             TangemLogger.e("Unable to read the collectibles inventory", error)
             emit(null)

@@ -19,6 +19,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
+    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
@@ -51,6 +52,12 @@ dependencies {
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
 
+    /** Other */
+    implementation(deps.arrow.core)
+    implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.serialization.core)
+
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(tangemDeps.hot.core)
 }
