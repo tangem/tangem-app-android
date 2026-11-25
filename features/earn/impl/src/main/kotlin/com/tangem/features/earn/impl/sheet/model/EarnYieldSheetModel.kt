@@ -53,8 +53,6 @@ internal class EarnYieldSheetModel @Inject constructor(
 
     private val params: EarnYieldSheetComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = HostEarnNavigator(
         router = router,
         userWalletId = params.userWalletId,
@@ -62,7 +60,7 @@ internal class EarnYieldSheetModel @Inject constructor(
         source = EarnFeatureEntry.Source.YieldSheet,
     )
 
-    /** One handler per product for the lifetime of the sheet: a handler may keep state between clicks. */
+    /** One handler per offer for the lifetime of the sheet: a handler may keep state between clicks. */
     private val handlers = mutableMapOf<EarnProductId, EarnActionHandler>()
 
     /** `null` until the status is known, and when the wallet has no status for the currency. */
@@ -97,7 +95,10 @@ internal class EarnYieldSheetModel @Inject constructor(
 
         sendRowClicked(product, productId)
         handlers
-            .getOrPut(productId) { product.actionHandler(productParams, navigator) }
+            .getOrPut(productId) {
+                val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, productId)
+                product.actionHandler(productParams, navigator)
+            }
             .onActionClick(action)
         params.callback.onDismiss()
     }

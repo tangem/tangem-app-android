@@ -71,12 +71,15 @@ internal class DefaultEarnTxTrackerTest {
     private val accountListSupplier: SingleAccountListSupplier = mockk()
     private val session: EarnSession = mockk()
     private val sessionFactory: EarnSession.Factory = mockk()
+    private val multiOfferSessionFactory: EarnSession.Factory = mockk()
     private val clock: EarnTxClock = mockk()
 
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
     private val otherCurrency: CryptoCurrency = MockCryptoCurrencyFactory().stellar
     private val lending: EarnProduct = createProduct(id = LENDING_ID, category = "ETH Lending")
     private val staking: EarnProduct = createProduct(id = STAKING_ID, category = "ETH Staking")
+    private val multiOffer: EarnProduct =
+        createProduct(id = MULTI_OFFER_ID, category = "ETH Lending", hasVariants = true)
     private val ref = createRef(id = "0xaaa")
 
     private val expectedConfirmed = EarnTxResultAnalyticsEvent.TransactionConfirmed(
@@ -93,11 +96,13 @@ internal class DefaultEarnTxTrackerTest {
             accountListSupplier,
             session,
             sessionFactory,
+            multiOfferSessionFactory,
             clock,
         )
         mockkObject(TangemLogger)
         every { clock.now() } returns NOW
         every { sessionFactory.create(any()) } returns session
+        every { multiOfferSessionFactory.create(any()) } returns session
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet(USER_WALLET_ID)))
         every { accountListSupplier(USER_WALLET_ID) } returns flowOf(accountListWith(currency))
     }
@@ -123,7 +128,9 @@ internal class DefaultEarnTxTrackerTest {
             verify(exactly = 1) { analyticsEventHandler.send(expectedConfirmed) }
             confirmVerified(analyticsEventHandler)
             verify(exactly = 1) {
-                sessionFactory.create(EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency))
+                sessionFactory.create(
+                    EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency, productId = ref.productId),
+                )
             }
             assertThat(store.all()).isEmpty()
         }
@@ -603,10 +610,51 @@ internal class DefaultEarnTxTrackerTest {
         assertThat(store.all()).isEmpty()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideFactoryModels")
+    fun `GIVEN ref of a product WHEN onSent THEN the session factory registered under its product key is used`(
+        model: FactoryModel,
+    ) = runTest {
+        // Arrange
+        val ref = createRef(id = "0xddd", productId = model.productId)
+        val tracker = createTracker(createStore())
+        every { session.track(ref) } returns statuses(TransactionStatus.Confirmed)
+
+        // Act
+        tracker.onSent(ref)
+        advanceUntilIdle()
+
+        // Assert
+        val params = EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency, productId = model.productId)
+        verify(exactly = 1) { model.expectedFactory.create(params) }
+        verify(exactly = 0) { model.otherFactory.create(any()) }
+    }
+
+    private fun provideFactoryModels() = listOf(
+        FactoryModel(
+            productId = EarnProductId.offer(productKey = MULTI_OFFER_ID.value, variant = "x"),
+            expectedFactory = multiOfferSessionFactory,
+            otherFactory = sessionFactory,
+        ),
+        FactoryModel(
+            productId = LENDING_ID,
+            expectedFactory = sessionFactory,
+            otherFactory = multiOfferSessionFactory,
+        ),
+    )
+
+    internal data class FactoryModel(
+        val productId: EarnProductId,
+        val expectedFactory: EarnSession.Factory,
+        val otherFactory: EarnSession.Factory,
+    ) {
+        override fun toString(): String = productId.value
+    }
+
     private fun provideSettledStatuses() = listOf(TransactionStatus.Confirmed, TransactionStatus.Failed)
 
     private fun provideTestModels() = listOf(
-        DropModel(name = "unknown product", dropped = createRef(id = "0xccc", productId = EarnProductId("vault"))),
+        DropModel(name = "unknown product", dropped = createRef(id = "0xccc", productId = EarnProductId("bogus"))),
         DropModel(name = "no session factory", dropped = createRef(id = "0xccc", productId = STAKING_ID)),
         DropModel(name = "no currency in the wallet", dropped = createRef(id = "0xccc", currencyId = otherCurrency.id)),
         DropModel(name = "removed wallet", dropped = createRef(id = "0xccc", userWalletId = REMOVED_WALLET_ID)),
@@ -618,8 +666,10 @@ internal class DefaultEarnTxTrackerTest {
 
     private fun TestScope.createTracker(store: EarnTxStore) = DefaultEarnTxTracker(
         store = store,
-        registry = { EarnProductsRegistry(products = setOf(lending, staking), rateSources = emptySet()) },
-        sessionFactories = { mapOf(LENDING_ID.value to sessionFactory) },
+        registry = { EarnProductsRegistry(products = setOf(lending, staking, multiOffer), rateSources = emptySet()) },
+        sessionFactories = {
+            mapOf(LENDING_ID.value to sessionFactory, MULTI_OFFER_ID.value to multiOfferSessionFactory)
+        },
         userWalletsListRepository = userWalletsListRepository,
         accountListSupplier = accountListSupplier,
         analyticsEventHandler = analyticsEventHandler,
@@ -649,8 +699,13 @@ internal class DefaultEarnTxTrackerTest {
     private fun accountListWith(currency: CryptoCurrency): AccountList =
         AccountList.empty(userWalletId = USER_WALLET_ID, cryptoCurrencies = listOf(currency))
 
-    private fun createProduct(id: EarnProductId, category: String): EarnProduct = mockk {
+    private fun createProduct(
+        id: EarnProductId,
+        category: String,
+        hasVariants: Boolean = false,
+    ): EarnProduct = mockk {
         every { this@mockk.id } returns id
+        every { this@mockk.hasVariants } returns hasVariants
         every { rank } returns 0
         every { analytics } returns EarnProductAnalytics(category = category, product = id.value)
     }
@@ -679,6 +734,7 @@ internal class DefaultEarnTxTrackerTest {
         val REMOVED_WALLET_ID = UserWalletId("fedcba9876543210")
         val LENDING_ID = EarnProductId("lending")
         val STAKING_ID = EarnProductId("staking")
+        val MULTI_OFFER_ID = EarnProductId("multi")
         val NOW: Instant = Instant.parse("2030-01-02T00:00:00Z")
         const val READ_DELAY_MILLIS = 100L
     }

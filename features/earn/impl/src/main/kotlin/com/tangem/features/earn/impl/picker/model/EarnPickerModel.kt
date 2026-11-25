@@ -108,8 +108,6 @@ internal class EarnPickerModel @Inject constructor(
 
     private val params: EarnYieldPickerComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = InnerEarnNavigator(router, EarnFlowOpener.YieldPicker)
 
     /** One handler per product for the lifetime of the screen: a handler may keep state between clicks. */
@@ -139,7 +137,7 @@ internal class EarnPickerModel @Inject constructor(
             if (product == null) {
                 flowOf(null)
             } else {
-                product.state(productParams)
+                product.state(paramsOf(product.id))
                     .map { Selection(product, it) }
                     .catch { error ->
                         TangemLogger.e("Earn picker: state of ${product.id.value} failed", error)
@@ -337,7 +335,7 @@ internal class EarnPickerModel @Inject constructor(
             val result = withTimeoutOrNull(ESTIMATE_TIMEOUT) {
                 depositCapacity.availableMax(
                     productId = request.productId,
-                    params = productParams,
+                    params = paramsOf(request.productId),
                     action = request.action,
                     balance = request.balance,
                 )
@@ -432,7 +430,7 @@ internal class EarnPickerModel @Inject constructor(
             ),
         )
         handlers
-            .getOrPut(product.id) { product.actionHandler(productParams, navigator) }
+            .getOrPut(product.id) { product.actionHandler(paramsOf(product.id), navigator) }
             .onActionClick(action)
     }
 
@@ -443,7 +441,7 @@ internal class EarnPickerModel @Inject constructor(
     override fun onRetryClick(product: EarnProduct) {
         modelScope.launch {
             appScope.async {
-                product.refresh(productParams).onLeft {
+                product.refresh(paramsOf(product.id)).onLeft {
                     TangemLogger.e("Earn picker: refresh of ${product.id.value} failed", it)
                 }
             }.await()
@@ -471,7 +469,7 @@ internal class EarnPickerModel @Inject constructor(
                 EarnIncentiveSheetRequest(
                     rate = ready.rate,
                     periods = ready.apyPeriods,
-                    history = { period -> product.apyHistory(productParams, period) },
+                    history = { period -> product.apyHistory(paramsOf(product.id), period) },
                 ),
             )
         }
@@ -512,6 +510,9 @@ internal class EarnPickerModel @Inject constructor(
     override fun onCloseClick() {
         router.pop()
     }
+
+    private fun paramsOf(productId: EarnProductId) =
+        EarnProduct.Params(userWalletId = params.userWalletId, currency = params.cryptoCurrency, productId = productId)
 
     private data class Selection(val product: EarnProduct, val state: EarnProductState)
 

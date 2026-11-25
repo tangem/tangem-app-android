@@ -104,7 +104,11 @@ internal val testFlowProduct = EarnFlowProduct(
 )
 
 internal fun testParams(action: EarnFlowAction, callback: EarnFlowComponent.ModelCallback) = EarnFlowComponent.Params(
-    product = EarnProduct.Params(userWalletId = testUserWalletId, currency = testEthereum),
+    product = EarnProduct.Params(
+        userWalletId = testUserWalletId,
+        currency = testEthereum,
+        productId = testFlowProduct.productId,
+    ),
     flowProduct = testFlowProduct,
     action = action,
     source = EarnEntrySource.TokenPage,
