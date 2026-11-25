@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,11 +62,6 @@ internal fun CollectiblesMainScreen(
         mainListState = mainListState,
         searchEntry = searchEntry,
         isSearchActive = isSearchActive,
-    )
-    FirstRowOnReloadEffect(
-        listState = listState,
-        isReloading = (discoveryState.content as? CollectiblesDiscoveryUM.ContentUM.Content)?.isReloading == true,
-        isEnteringSearch = isSearchActive && lead.areShown,
     )
     val tabScrollState = discoveryComponent.tabScrollState
     val focusRequester = remember { FocusRequester() }
@@ -147,6 +141,12 @@ private fun RefreshableList(
     contentPadding: PaddingValues,
 ) {
     val isSearchActive = discoveryState.search.isActive
+
+    FirstRowOnReloadEffect(
+        listState = listState,
+        isReloading = (discoveryState.content as? CollectiblesDiscoveryUM.ContentUM.Content)?.isReloading == true,
+        isEnteringSearch = isSearchActive && lead.areShown,
+    )
 
     val fill = rememberListFill(
         listState = listState,

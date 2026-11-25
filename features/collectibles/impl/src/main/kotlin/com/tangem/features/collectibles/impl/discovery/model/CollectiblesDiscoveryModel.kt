@@ -3,6 +3,7 @@ package com.tangem.features.collectibles.impl.discovery.model
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
@@ -33,6 +34,7 @@ import javax.inject.Inject
 internal class CollectiblesDiscoveryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase,
+    private val router: Router,
     paramsContainer: ParamsContainer,
     getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase,
 ) : Model() {
@@ -76,6 +78,10 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
                 else -> Unit
             }
         }
+    }
+
+    fun onBack() {
+        if (uiState.value.search.isActive) onCloseSearchClick() else router.pop()
     }
 
     fun onRefresh() {
@@ -211,7 +217,7 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
 
         combine(
             category,
-            query
+            query,
         ) { category, query -> category to query }
             .distinctUntilChanged()
             // The initial "" is not a query — the first load is driven by the categories.
