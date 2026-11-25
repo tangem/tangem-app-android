@@ -24,7 +24,6 @@ import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.serialization.SerializedBigDecimal
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.nft.models.NFTAsset
-import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.details.NavigationAction
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -89,11 +88,6 @@ sealed class AppRoute : FeatureEntry {
             QR,
         }
     }
-
-    @Serializable
-    data class Details(
-        val userWalletId: UserWalletId,
-    ) : AppRoute()
 
     /**
      * Support chat (Usedesk) screen.
@@ -332,29 +326,6 @@ sealed class AppRoute : FeatureEntry {
             val source: String,
         )
     }
-
-    @Serializable
-    data class Onramp(
-        val source: OnrampSource,
-        val userWalletId: UserWalletId,
-        val currency: CryptoCurrency,
-        val initialFiatAmount: SerializedBigDecimal? = null,
-    ) : AppRoute()
-
-    @Serializable
-    data class OnrampSuccess(
-        val txId: String,
-    ) : AppRoute()
-
-    @Serializable
-    data class BuyCrypto(
-        val userWalletId: UserWalletId,
-    ) : AppRoute()
-
-    @Serializable
-    data class SellCrypto(
-        val userWalletId: UserWalletId,
-    ) : AppRoute()
 
     /**
      * Onboarding V2

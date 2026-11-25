@@ -57,6 +57,7 @@ dependencies {
 
     // region Project - Features
     implementation(projects.features.staking.api)
+    implementation(projects.features.onramp.api)
     // endregion
 
     // region Test

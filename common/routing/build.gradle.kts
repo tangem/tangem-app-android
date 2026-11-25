@@ -35,7 +35,6 @@ dependencies {
     api(projects.domain.markets.models)
     api(projects.domain.models)
     api(projects.domain.nft.models)
-    api(projects.domain.onramp.models)
     api(projects.domain.tokens.models)
     // endregion
 

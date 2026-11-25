@@ -69,6 +69,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.CloseBottomSheetTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
+import com.tangem.features.onramp.OnrampEntry
 import com.tangem.features.staking.api.StakingEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
@@ -358,7 +359,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         warnAboutBackupErrorOrProceed(accountId.userWalletId) {
             navigationRouter.push(
-                AppRoute.Onramp(
+                OnrampEntry.Onramp(
                     userWalletId = accountId.userWalletId,
                     currency = cryptoCurrencyStatus.currency,
                     source = OnrampSource.TOKEN_LONG_TAP,
@@ -474,7 +475,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     override fun onMultiWalletSellClick(userWalletId: UserWalletId) {
         onMultiWalletActionClick(
             statusFlow = rampStateManager.getSellInitializationStatus(),
-            route = AppRoute.SellCrypto(userWalletId = userWalletId),
+            route = OnrampEntry.Sell(userWalletId = userWalletId),
             eventCreator = MainScreenAnalyticsEvent::ButtonSell,
         )
     }
@@ -501,7 +502,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         warnAboutBackupErrorOrProceed(userWalletId) {
             onMultiWalletActionClick(
                 statusFlow = rampStateManager.getExpressInitializationStatus(userWalletId),
-                route = AppRoute.BuyCrypto(userWalletId = userWalletId),
+                route = OnrampEntry.Buy(userWalletId = userWalletId),
                 eventCreator = { MainScreenAnalyticsEvent.ButtonBuy(status = it, screenType = screenType) },
             )
         }

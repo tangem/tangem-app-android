@@ -154,6 +154,8 @@ dependencies {
     api(projects.features.walletSettings.api)
     api(projects.features.yieldSupply.api)
     implementation(projects.features.staking.api)
+    implementation(projects.features.details.api)
+    implementation(projects.features.onramp.api)
 
     /** Common modules */
     api(projects.common.routing)

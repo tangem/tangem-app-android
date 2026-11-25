@@ -10,6 +10,7 @@ import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.details.component.DetailsEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -91,7 +92,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(AppRoute.Home(), expected = false),
         BlockedRouteModel(AppRoute.Stories(storyId = "id", screenSource = "src"), expected = false),
         BlockedRouteModel(AppRoute.Wallet, expected = false),
-        BlockedRouteModel(AppRoute.Details(userWalletId = WALLET_ID), expected = false),
+        BlockedRouteModel(DetailsEntry(userWalletId = WALLET_ID), expected = false),
         BlockedRouteModel(AppRoute.AppSettings, expected = false),
         BlockedRouteModel(AppRoute.AddressBook(), expected = false),
         BlockedRouteModel(AppRoute.Markets(), expected = false),
