@@ -58,7 +58,7 @@ internal class WcConnectionsComponent(
                 params = McpSessionInfoComponent.Params(
                     sessionId = config.sessionId,
                     walletName = config.walletName,
-                    onOpenIntentsHistory = model::openMcpIntentsHistory,
+                    callback = model,
                     onDismiss = model.bottomSheetNavigation::dismiss,
                 ),
             )
@@ -69,7 +69,7 @@ internal class WcConnectionsComponent(
                     walletId = config.walletId,
                     agentName = config.agentName,
                     connectedAtMillis = config.connectedAtMillis,
-                    onDismiss = model.bottomSheetNavigation::dismiss,
+                    callback = model,
                 ),
             )
             is WcConnectionsBottomSheetConfig.ConnectedApp -> WcConnectedAppInfoContainerComponent(

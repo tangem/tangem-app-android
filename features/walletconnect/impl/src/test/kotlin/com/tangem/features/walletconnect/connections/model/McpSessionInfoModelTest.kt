@@ -49,7 +49,7 @@ internal class McpSessionInfoModelTest {
     private val mcpFeatureToggles: McpFeatureToggles = mockk()
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxUnitFun = true)
-    private val onOpenIntentsHistory: (McpSession) -> Unit = mockk(relaxed = true)
+    private val callback: McpSessionInfoComponent.ModelCallback = mockk(relaxed = true)
 
     @BeforeAll
     fun mockDateFormat() {
@@ -65,7 +65,7 @@ internal class McpSessionInfoModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(mcpRepository, mcpFeatureToggles, messageSender, analytics, onOpenIntentsHistory)
+        clearMocks(mcpRepository, mcpFeatureToggles, messageSender, analytics, callback)
         every { mcpRepository.getSessions() } returns flowOf(listOf(session()).lceContent())
         every { mcpFeatureToggles.isIntentsHistoryEnabled } returns true
     }
@@ -116,7 +116,7 @@ internal class McpSessionInfoModelTest {
         model.uiState.value!!.onIntentsHistoryClick!!()
 
         // Assert
-        verify(exactly = 1) { onOpenIntentsHistory(session()) }
+        verify(exactly = 1) { callback.onOpenIntentsHistory(session()) }
         model.onDestroy()
     }
 
@@ -156,7 +156,7 @@ internal class McpSessionInfoModelTest {
         model.uiState.value!!.onIntentsHistoryClick?.invoke()
 
         // Assert
-        verify(exactly = 0) { onOpenIntentsHistory(any()) }
+        verify(exactly = 0) { callback.onOpenIntentsHistory(any()) }
         gate.complete(Unit)
         advanceUntilIdle()
         model.onDestroy()
@@ -188,7 +188,7 @@ internal class McpSessionInfoModelTest {
             McpSessionInfoComponent.Params(
                 sessionId = SESSION_ID,
                 walletName = "Wallet",
-                onOpenIntentsHistory = onOpenIntentsHistory,
+                callback = callback,
                 onDismiss = {},
             ),
         ),

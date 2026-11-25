@@ -31,7 +31,11 @@ internal class McpSessionInfoComponent(
     data class Params(
         val sessionId: String,
         val walletName: String,
-        val onOpenIntentsHistory: (McpSession) -> Unit,
+        val callback: ModelCallback,
         val onDismiss: () -> Unit,
     )
+
+    interface ModelCallback {
+        fun onOpenIntentsHistory(session: McpSession)
+    }
 }
