@@ -3,15 +3,17 @@ package com.tangem.features.polymarket.impl.common.walletlink
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkRequester
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.utils.logging.TangemLogger
-import kotlinx.coroutines.TimeoutCancellationException
 import javax.inject.Inject
 
 internal class PolymarketWalletLinkRetry @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
-    private val walletLinkRequester: WalletLinkRequester,
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
     private val declines: PolymarketWalletLinkDeclines,
 ) {
 
@@ -24,27 +26,26 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
         val error = result.leftOrNull() ?: return result
         if (!isNotAuthorized(error) || declines.isDeclined(userWalletId)) return result
 
-        return if (requestLink(userWalletId)) action() else result
+        return if (relink(userWalletId)) action() else result
     }
 
-    private suspend fun requestLink(userWalletId: UserWalletId): Boolean {
+    private suspend fun relink(userWalletId: UserWalletId): Boolean {
         val userWallet = getUserWalletUseCase(userWalletId).getOrElse { error ->
             TangemLogger.e("Wallet link retry: wallet $userWalletId not found ($error)")
             return false
         }
 
-        val linkResult = try {
-            walletLinkRequester.requestLink(userWallet)
-        } catch (e: TimeoutCancellationException) {
-            TangemLogger.e("Wallet link retry: the link sheet never appeared for wallet $userWalletId", e)
-            return false
-        }
+        walletDeviceLinkRepository.forgetLink(userWallet).getOrElse { return false }
 
-        return when (linkResult) {
-            WalletLinkRequester.Result.Linked -> true
-            WalletLinkRequester.Result.Dismissed -> {
+        return when (val outcome = ensureWalletLinkedUseCase.requestIfNeeded(userWallet)) {
+            Outcome.Linked -> true
+            Outcome.Dismissed -> {
                 TangemLogger.i("Wallet link retry: the user declined to link wallet $userWalletId")
                 declines.decline(userWalletId)
+                false
+            }
+            Outcome.NotSupported, Outcome.StatusUnknown, Outcome.Unavailable -> {
+                TangemLogger.e("Wallet link retry: wallet $userWalletId was not linked ($outcome)")
                 false
             }
         }
