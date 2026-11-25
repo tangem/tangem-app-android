@@ -441,8 +441,6 @@ include(":features:tangempay:onboarding")
 include(":features:tangempay:onboarding:api")
 include(":features:tangempay:onboarding:impl")
 
-include(":features:create-wallet-selection:api")
-include(":features:create-wallet-selection:impl")
 
 include(":features:create-wallet-start:api")
 include(":features:create-wallet-start:impl")

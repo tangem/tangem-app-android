@@ -28,8 +28,8 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
-import com.tangem.common.routing.deeplink.toContextualRoute
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.domain.marketing.models.MarketingScreen
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.domain.yield.supply.models.YieldBoostStatus
