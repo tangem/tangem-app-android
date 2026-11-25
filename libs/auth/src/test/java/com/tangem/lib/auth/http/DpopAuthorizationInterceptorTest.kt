@@ -21,6 +21,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.datetime.Instant
 import okhttp3.Interceptor
 import okhttp3.Protocol
@@ -38,12 +39,30 @@ class DpopAuthorizationInterceptorTest {
     private val store: SessionTokensStore = mockk()
     private val proofFactory: DpopProofFactory = mockk()
     private val refresher: SessionTokenRefresher = mockk()
+    private val walletNotAuthorizedHandler: WalletNotAuthorizedHandler = mockk(relaxed = true)
 
-    private val interceptor = DpopAuthorizationInterceptor(store, proofFactory, Lazy { refresher })
+    private val interceptor = DpopAuthorizationInterceptor(
+        store = store,
+        proofFactory = proofFactory,
+        refresher = Lazy { refresher },
+        walletNotAuthorizedHandler = walletNotAuthorizedHandler,
+    )
 
     @BeforeEach
     fun setup() {
-        clearMocks(store, proofFactory, refresher)
+        clearMocks(store, proofFactory, refresher, walletNotAuthorizedHandler)
+    }
+
+    @Test
+    fun `GIVEN any request WHEN intercepted THEN the final response goes to the wallet-not-authorized handler`() {
+        // Arrange
+        val chain = chain(request(), slot())
+
+        // Act
+        val response = interceptor.intercept(chain)
+
+        // Assert
+        verify(exactly = 1) { walletNotAuthorizedHandler.onResponse(response) }
     }
 
     private val storedTokens = SessionTokens(

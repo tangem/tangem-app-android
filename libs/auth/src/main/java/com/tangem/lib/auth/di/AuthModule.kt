@@ -26,6 +26,7 @@ import com.tangem.lib.auth.dpop.DpopProofFactory
 import com.tangem.lib.auth.dpop.internal.DefaultDpopProofFactory
 import com.tangem.lib.auth.http.DpopAuthorizationInterceptor
 import com.tangem.lib.auth.http.SessionAuthenticator
+import com.tangem.lib.auth.http.WalletNotAuthorizedHandler
 import com.tangem.lib.auth.nonce.AuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DefaultAuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DisabledAuthNonceDecryptor
@@ -45,6 +46,7 @@ import com.tangem.lib.auth.session.internal.DisabledSessionTokensStore
 import com.tangem.lib.auth.session.internal.WalletRegistrationLocks
 import com.tangem.lib.auth.session.internal.SignedRequestPayload
 import com.tangem.sdk.storage.AndroidSecureStorageV2
+import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
@@ -278,8 +280,15 @@ internal object AuthModule {
         store: SessionTokensStore,
         proofFactory: DpopProofFactory,
         refresher: Lazy<SessionTokenRefresher>,
+        walletRegistrar: Lazy<WalletRegistrar>,
+        appScope: AppCoroutineScope,
     ): Interceptor {
-        return DpopAuthorizationInterceptor(store, proofFactory, refresher)
+        return DpopAuthorizationInterceptor(
+            store = store,
+            proofFactory = proofFactory,
+            refresher = refresher,
+            walletNotAuthorizedHandler = WalletNotAuthorizedHandler(walletRegistrar, appScope),
+        )
     }
 
     @Provides
