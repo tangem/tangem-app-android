@@ -1,6 +1,7 @@
 package com.tangem.domain.tokens.actions
 
 import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.staking.model.StakingAvailability
@@ -17,10 +18,14 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
  * Safe contract and follows the regular availability rules, and so does buy: a purchase is a deposit to the Safe
  * address the wallet manager reports, the same as receiving. Receiving to the Safe address, copying that address,
  * analytics and hiding the token stay available.
+ *
+ * A token of a network outside the supported list can still come from the backend. The relayer executes nothing
+ * there, so a deposit could not be moved out again: receive and buy are not offered for it.
  */
 internal class JointAccountActionsFactory(
     walletManagersFacade: WalletManagersFacade,
     rampStateManager: RampStateManager,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) : BaseActionsFactory(walletManagersFacade, rampStateManager) {
 
     suspend fun create(
@@ -30,6 +35,8 @@ internal class JointAccountActionsFactory(
     ): Set<ActionState> {
         val isAddressAvailable = isAddressAvailable(cryptoCurrencyStatus.value.networkAddress)
         val hideTokenUnavailabilityReason = getTokenHideUnavailabilityReason(userWallet)
+        val isNetworkSupported =
+            cryptoCurrencyStatus.currency.network.id.rawId in supportedNetworksRepository.getSupportedNetworks()
 
         return actionAvailabilityBuilder {
             if (cryptoCurrencyStatus.currency.id.rawCurrencyId != null) {
@@ -38,7 +45,7 @@ internal class JointAccountActionsFactory(
 
             addCopyAction(isAddressAvailable = isAddressAvailable)
 
-            if (isAddressAvailable) {
+            if (isAddressAvailable && isNetworkSupported) {
                 ActionState.Receive(unavailabilityReason = ScenarioUnavailabilityReason.None).active()
             }
 
@@ -71,7 +78,9 @@ internal class JointAccountActionsFactory(
                 userWallet = userWallet,
                 currency = cryptoCurrencyStatus.currency,
             )
-            ActionState.Buy(unavailabilityReason = naturalBuy).addByReason()
+            if (isNetworkSupported) {
+                ActionState.Buy(unavailabilityReason = naturalBuy).addByReason()
+            }
 
             val naturalSell = getSellUnavailabilityReason(
                 userWallet = userWallet,

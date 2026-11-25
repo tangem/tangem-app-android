@@ -6,8 +6,10 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.network.NetworkAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.staking.model.StakingAvailability
@@ -31,14 +33,16 @@ internal class JointAccountActionsFactoryTest {
 
     private val walletManagersFacade: WalletManagersFacade = mockk()
     private val rampStateManager: RampStateManager = mockk()
-    private val factory = JointAccountActionsFactory(walletManagersFacade, rampStateManager)
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk()
+    private val factory = JointAccountActionsFactory(walletManagersFacade, rampStateManager, supportedNetworksRepository)
 
     private val currency: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
     private val userWallet: UserWallet = MockUserWalletFactory.create()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(walletManagersFacade, rampStateManager)
+        clearMocks(walletManagersFacade, rampStateManager, supportedNetworksRepository)
+        every { supportedNetworksRepository.getSupportedNetworks() } returns listOf(currency.network.id.rawId)
         coEvery { rampStateManager.availableForSell(any(), any(), any()) } returns Unit.right()
         coEvery {
             rampStateManager.getSendUnavailabilityReason(any(), any())
@@ -160,6 +164,30 @@ internal class JointAccountActionsFactoryTest {
         // Assert
         assertThat(actual.filterIsInstance<ActionState.Sell>().single().unavailabilityReason)
             .isEqualTo(naturalReason)
+    }
+
+    @Test
+    fun `GIVEN a network outside the supported list WHEN create THEN neither receive nor buy is offered`() = runTest {
+        // Arrange
+        every { supportedNetworksRepository.getSupportedNetworks() } returns listOf(Network.RawID(value = "other"))
+        val status = statusWithAddress(SAFE)
+
+        // Act
+        val actual = factory.create(
+            userWallet = userWallet,
+            cryptoCurrencyStatus = status,
+            stakingAvailability = StakingAvailability.Unavailable,
+        )
+
+        // Assert
+        assertThat(actual).containsExactly(
+            ActionState.Analytics(ScenarioUnavailabilityReason.None),
+            ActionState.CopyAddress(ScenarioUnavailabilityReason.None),
+            ActionState.Send(ScenarioUnavailabilityReason.None),
+            ActionState.Swap(ScenarioUnavailabilityReason.JointAccount, shouldShowBadge = false),
+            ActionState.Sell(ScenarioUnavailabilityReason.JointAccount),
+            ActionState.HideToken(ScenarioUnavailabilityReason.None),
+        ).inOrder()
     }
 
     @Test
