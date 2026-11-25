@@ -37,6 +37,8 @@ sealed interface PredictionClaimFailure {
 
     data object WalletBusy : PredictionClaimFailure
 
+    data object WalletNotAuthorized : PredictionClaimFailure
+
     /** The position's market version could not be learned, so the redeem calls cannot be checked. Retryable. */
     data class VersionUnavailable(val detail: String?) : PredictionClaimFailure
 
@@ -90,7 +92,7 @@ class SubmitPredictionClaimInteractor(
             when (error) {
                 is PolymarketRedeemError.NothingToRedeem ->
                     raise(PredictionClaimFailure.NothingToRedeem(detail = error.detail))
-                PolymarketRedeemError.WalletNotAuthorized -> raise(PredictionClaimFailure.Rejected(error))
+                PolymarketRedeemError.WalletNotAuthorized -> raise(PredictionClaimFailure.WalletNotAuthorized)
                 else -> raise(PredictionClaimFailure.CallUnavailable)
             }
         }

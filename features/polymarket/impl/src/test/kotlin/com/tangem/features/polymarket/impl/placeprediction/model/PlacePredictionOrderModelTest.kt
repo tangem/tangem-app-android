@@ -1902,6 +1902,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
                 assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
                 coVerify(exactly = 1) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
             }
 
         @Test
@@ -1927,6 +1928,61 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
                 assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
                 assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Ready)
+            }
+
+        @Test
+        fun `GIVEN the link sheet is open WHEN the quote loop restarts THEN the sheet stays and the quote reloads once linked`() =
+            runOrderTest {
+                // Arrange
+                var isLinked = false
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } coAnswers {
+                    delay(timeMillis = LINK_MILLIS)
+                    isLinked = true
+                    Outcome.Linked
+                }
+                val model = createQuotedModel()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } answers {
+                    if (isLinked) createQuote().right() else PredictionOrderQuoteError.WalletNotAuthorized.left()
+                }
+                model.onAmountChange(value = "20")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+                // Act
+                model.onPause()
+                model.onResume()
+                runCurrent()
+                advanceTimeBy(delayTimeMillis = LINK_MILLIS)
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { walletDeviceLinkRepository.forgetLink(any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
+            }
+
+        @Test
+        fun `GIVEN the wallet was linked WHEN the quote is still not authorized THEN the link sheet is not shown again`() =
+            runOrderTest {
+                // Arrange
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Outcome.Linked
+                val model = createOrderModel(testScope = this)
+                advanceUntilIdle()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    PredictionOrderQuoteError.WalletNotAuthorized.left()
+                model.onResume()
+
+                // Act
+                model.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                model.onAmountChange(value = "20")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+                // Assert
+                coVerify(exactly = 3) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
             }
 
         @Test
@@ -2139,6 +2195,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         val HELD = BigDecimal("51.234567")
         const val SIGNING_MILLIS = 1_000L
         const val QUOTE_MILLIS = 1_000L
+        const val LINK_MILLIS = 10_000L
         const val MAX_QUOTE_AGE_MILLIS = 30_000L
     }
 }

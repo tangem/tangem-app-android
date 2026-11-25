@@ -73,10 +73,7 @@ internal class PolymarketPositionResultModel @Inject constructor(
             )
             walletLinkRetry.retryOnceLinked(
                 userWalletId = params.userWalletId,
-                isNotAuthorized = { failure ->
-                    failure is PredictionClaimFailure.Rejected &&
-                        failure.error == PolymarketRedeemError.WalletNotAuthorized
-                },
+                isNotAuthorized = { failure -> failure == PredictionClaimFailure.WalletNotAuthorized },
                 action = { claimInteractor.claim(claimParams) },
             ).fold(
                 ifLeft = { failure ->
@@ -130,6 +127,7 @@ internal class PolymarketPositionResultModel @Inject constructor(
             PredictionClaimFailure.CallUnavailable,
             PredictionClaimFailure.NonceUnavailable,
             PredictionClaimFailure.Expired,
+            PredictionClaimFailure.WalletNotAuthorized,
             is PredictionClaimFailure.VersionUnavailable,
             is PredictionClaimFailure.CallRejected,
             -> {
