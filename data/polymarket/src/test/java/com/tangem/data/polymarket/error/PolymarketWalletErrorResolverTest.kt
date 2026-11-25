@@ -124,6 +124,6 @@ internal class PolymarketWalletErrorResolverTest {
         """{"type":"about:blank","title":"t","status":0,"detail":"$detail","instance":"/x"}"""
 
     private companion object {
-        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED","detail":"wallet is not registered"}"""
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
     }
 }
