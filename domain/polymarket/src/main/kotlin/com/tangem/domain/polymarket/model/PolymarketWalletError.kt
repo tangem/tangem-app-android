@@ -14,6 +14,8 @@ sealed interface PolymarketWalletError : PolymarketError {
     /** `401` — missing/invalid api-key. */
     data object Unauthorized : PolymarketWalletError
 
+    data object WalletNotAuthorized : PolymarketWalletError
+
     /**
      * `409` (Conflict) — the deposit wallet is not deployed yet, so the requested operation cannot proceed.
      * The canonical case is `approvals` before the DW is deployed; this is the generic mapping for any `409`.
