@@ -51,6 +51,7 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
     @BeforeEach
     fun setUp() {
         setUpBase()
+        every { swapFeatureToggles.isSwapFromAmountBeforeToEnabled } returns true
         coEvery { initialCurrenciesResolver.invoke(any(), any(), any(), any(), any()) } returns (fromStatus to null)
         coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any()) } returns Either.Right(fromStatus.status)
         coEvery { getMinimumTransactionAmountSyncUseCase(any(), any()) } returns Either.Right(null)
@@ -438,6 +439,33 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         assertThat(model.feeSelectorRepository.state.value).isSameInstanceAs(fee)
         model.onDestroy()
     }
+
+    @Test
+    fun `GIVEN toggle off and a loaded quote WHEN amount edited THEN the old quote stays until the new one arrives`() =
+        runTest {
+            // Arrange
+            every { swapFeatureToggles.isSwapFromAmountBeforeToEnabled } returns false
+            val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
+            runCurrent()
+            model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
+            runCurrent()
+            val oldQuote = quotesLoadedState(provider)
+            model.dataState = model.dataState.copy(
+                amount = "5",
+                selectedProvider = provider,
+                lastLoadedSwapStates = mapOf(provider to oldQuote),
+            )
+            val card = model.sendCard()
+
+            // Act
+            card.amountField!!.onValueChange("10")
+            runCurrent()
+
+            // Assert
+            assertThat(model.dataState.amount).isEqualTo("5")
+            assertThat(model.dataState.lastLoadedSwapStates).containsExactly(provider, oldQuote)
+            model.onDestroy()
+        }
 
     @Test
     fun `GIVEN below-minimum edit pending WHEN pair becomes unsupported THEN late validation keeps the amount reset`() =
