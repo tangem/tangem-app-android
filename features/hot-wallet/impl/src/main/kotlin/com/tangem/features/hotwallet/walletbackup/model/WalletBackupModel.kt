@@ -365,7 +365,7 @@ internal class WalletBackupModel @Inject constructor(
                 )
         } else {
             router.push(
-                HotWalletInnerRoute.WalletActivation(
+                HotWalletEntry.WalletActivation(
                     userWalletId = params.userWalletId,
                     isBackupExists = false,
                 ),
