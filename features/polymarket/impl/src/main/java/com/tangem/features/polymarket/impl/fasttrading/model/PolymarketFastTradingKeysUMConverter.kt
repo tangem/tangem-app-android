@@ -7,6 +7,7 @@ import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
+import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.newestPerAddress
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
@@ -79,6 +80,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             activateBanner = activateBannerOf(isActivationInBanner, operation),
             otherDevices = rows.filterNot { it.isThisDevice }.map { it.row }.toImmutableList(),
             areActionsEnabled = operation == null,
+            isRevokeEnabled = operation == null && !overview.wallet.sessionKeys.hasSettlingChange(now),
         )
     }
 
