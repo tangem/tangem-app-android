@@ -644,10 +644,10 @@ internal class StateBuilder(
                             value = "(${StringsSigns.MINUS}${priceImpact.value.format { percent() }})",
                             spanStyleReference = {
                                 SpanStyle(
-                                    color = when (priceImpact.type) {
-                                        PriceImpact.Type.HIGH -> TangemTheme.colors3.text.accent.red
-                                        PriceImpact.Type.MEDIUM -> TangemTheme.colors3.text.accent.yellow
-                                        else -> TangemTheme.colors3.text.secondary
+                                    color = if (priceImpact.isHighLoss(isLiquidityWordingProvider())) {
+                                        TangemTheme.colors3.text.accent.red
+                                    } else {
+                                        TangemTheme.colors3.text.accent.yellow
                                     },
                                 )
                             },

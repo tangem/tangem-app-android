@@ -108,6 +108,10 @@ data class PriceImpact(
         return type.ordinal > Type.LOW.ordinal && amountSignificance.ordinal > AmountSignificance.LOW.ordinal
     }
 
+    fun isHighLoss(isLiquidityWording: Boolean): Boolean {
+        return type == Type.HIGH && (!isLiquidityWording || amountSignificance == AmountSignificance.HIGH)
+    }
+
     fun warningOrNull(isLiquidityWording: Boolean): PriceImpactWarning? {
         if (!shouldShowWarning()) return null
         return PriceImpactWarning.resolve(
