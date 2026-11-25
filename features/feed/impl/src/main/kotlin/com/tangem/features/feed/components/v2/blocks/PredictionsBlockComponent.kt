@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.pushZooming
@@ -22,6 +21,7 @@ import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedPromoCard
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -56,7 +56,7 @@ internal class PredictionsBlockComponent(
             title = stringResourceSafe(R.string.prediction_main_title),
             description = stringResourceSafe(R.string.prediction_account_subtitle),
             ambientVariant = TangemAmbientBackground.Variant.Violet,
-            onClick = { router.pushZooming(route = AppRoute.Polymarket(), sourceKey = SHARED_TRANSITION_KEY) },
+            onClick = { router.pushZooming(route = PolymarketFeatureEntry(), sourceKey = SHARED_TRANSITION_KEY) },
             modifier = modifier
                 .testTag(PredictionTestTags.FEED_BANNER)
                 .zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape),

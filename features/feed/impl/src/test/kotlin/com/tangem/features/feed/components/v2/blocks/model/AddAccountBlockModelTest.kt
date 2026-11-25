@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.ZoomTransitions
@@ -20,6 +19,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelecto
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent.BottomSheetConfig
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.components.v2.trackSlot
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import io.mockk.clearMocks
@@ -481,9 +481,9 @@ internal class AddAccountBlockModelTest {
         model.onJointAccountClick(config)
 
         // Assert
-        val source = AppRoute.JointAccountCreation.Source.MainScreen
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen
         assertThat(model.routeAwaitingSheetClose.value).isEqualTo(
-            AppRoute.JointAccountCreation(userWalletId = walletAId, source = source),
+            JointAccountFeatureEntry.JointAccountCreation(userWalletId = walletAId, source = source),
         )
         verify(exactly = 1) {
             analyticsEventHandler.send(event = JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
@@ -514,7 +514,7 @@ internal class AddAccountBlockModelTest {
         verifyOrder {
             analyticsEventHandler.send(
                 event = JointAccountAnalyticsEvent.ButtonCreateJointAccount(
-                    source = AppRoute.JointAccountCreation.Source.MainScreen,
+                    source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen,
                 ),
             )
             analyticsEventHandler.send(

@@ -2,7 +2,6 @@ package com.tangem.features.account.details
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -36,6 +35,7 @@ import com.tangem.features.account.details.entity.AccountDetailsUM
 import com.tangem.features.account.details.entity.AccountDetailsUM.ArchiveMode
 import com.tangem.features.account.details.entity.AccountDetailsSheetConfig
 import com.tangem.features.account.entry.AccountInnerRoute
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -330,7 +330,7 @@ internal class AccountDetailsModel @Inject constructor(
 
     private fun onMembersClick() {
         router.push(
-            AppRoute.JointAccountMembers(
+            JointAccountFeatureEntry.JointAccountMembers(
                 userWalletId = accountId.userWalletId,
                 cryptoAccountId = accountId.value,
             ),

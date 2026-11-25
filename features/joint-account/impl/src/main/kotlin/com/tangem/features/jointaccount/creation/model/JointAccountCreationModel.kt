@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.creation.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -19,6 +18,7 @@ import com.tangem.domain.jointaccount.usecase.CreateJointAccountUseCase
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
@@ -118,7 +118,7 @@ internal class JointAccountCreationModel @Inject constructor(
     private fun openMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
         router.replaceAll(
             WalletEntry,
-            AppRoute.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId),
+            JointAccountFeatureEntry.JointAccountMembers(userWalletId = userWalletId, cryptoAccountId = cryptoAccountId),
         )
     }
 
