@@ -2143,7 +2143,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Assert
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.confirm(any()) }
             coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(userWalletId) }
+            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
             verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
@@ -2167,7 +2167,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Assert
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
             verify(exactly = 1) { polymarketWalletRelinker.stopAsking(userWalletId) }
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(userWalletId) }
+            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
             model.onDestroy()
@@ -2211,7 +2211,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
         val prepared = stubPredictionWithdrawal()
         coEvery { submitPredictionWithdrawalInteractor.confirm(prepared) } returns
             PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
-        coEvery { submitPredictionWithdrawalInteractor.discardUnsent(userWalletId) } returns Unit.right()
+        coEvery { submitPredictionWithdrawalInteractor.discardUnsent(any()) } returns Unit.right()
         return prepared
     }
 

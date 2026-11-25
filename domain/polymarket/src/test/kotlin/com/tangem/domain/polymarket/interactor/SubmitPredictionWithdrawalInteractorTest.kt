@@ -21,6 +21,7 @@ import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
 import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
 import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.model.PredictionWithdrawalState
+import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
 import io.mockk.Ordering
 import io.mockk.clearMocks
@@ -259,7 +260,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             coEvery { store.clearBatch(USER_WALLET_ID, batch()) } answers { stored = null }
 
             // Act
-            val discarded = interactor.discardUnsent(USER_WALLET_ID)
+            val discarded = interactor.discardUnsent(preparedFor(batch()))
             val prepared = interactor.prepare(params())
 
             // Assert
@@ -269,12 +270,26 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
+    fun `GIVEN another unsent withdrawal is stored WHEN discarded THEN it is kept`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+
+        // Act
+        val actual = interactor.discardUnsent(preparedFor(batch().copy(deadline = "1")))
+
+        // Assert
+        assertThat(actual).isEqualTo(Unit.right())
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
     fun `GIVEN an accepted withdrawal WHEN discarded THEN it is kept`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
 
         // Act
-        val actual = interactor.discardUnsent(USER_WALLET_ID)
+        val actual = interactor.discardUnsent(preparedFor(batch()))
 
         // Assert
         assertThat(actual).isEqualTo(Unit.right())
@@ -292,7 +307,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             runCurrent()
 
             // Act
-            val actual = interactor.discardUnsent(USER_WALLET_ID)
+            val actual = interactor.discardUnsent(preparedFor(batch()))
 
             // Assert
             assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
@@ -649,6 +664,16 @@ internal class SubmitPredictionWithdrawalInteractorTest {
 
     private fun PredictionWithdrawalRecord.isSignedRecord(transactionId: String?): Boolean =
         this.transactionId == transactionId && batch == batch().copy(deadline = batch.deadline)
+
+    private fun preparedFor(batch: PredictionWithdrawalBatch) = PreparedPredictionWithdrawal(
+        userWalletId = USER_WALLET_ID,
+        walletId = WALLET_ID,
+        ownerAddress = batch.ownerAddress,
+        depositWalletAddress = batch.depositWalletAddress,
+        deadline = batch.deadline,
+        call = batch.call,
+        decoded = mockk(),
+    )
 
     private fun record(transactionId: String?) = PredictionWithdrawalRecord(
         batch = batch(),
