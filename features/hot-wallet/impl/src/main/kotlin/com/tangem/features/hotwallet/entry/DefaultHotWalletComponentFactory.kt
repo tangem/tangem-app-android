@@ -3,7 +3,15 @@ package com.tangem.features.hotwallet.entry
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.features.hotwallet.AddExistingWalletComponent
+import com.tangem.features.hotwallet.CreateHardwareWalletComponent
+import com.tangem.features.hotwallet.CreateMobileWalletComponent
+import com.tangem.features.hotwallet.ForgetWalletComponent
 import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.UpdateAccessCodeComponent
+import com.tangem.features.hotwallet.ViewPhraseComponent
+import com.tangem.features.hotwallet.WalletBackupComponent
+import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import javax.inject.Inject
 
 internal class DefaultHotWalletComponentFactory @Inject constructor(

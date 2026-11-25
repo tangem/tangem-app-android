@@ -192,7 +192,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         router.replaceAll(initialRoute)
     }
 
-    private suspend fun resolveStartRoute(): AppRoute {
+    private suspend fun resolveStartRoute(): FeatureEntry {
         val userWallets = userWalletsListRepository.userWalletsSync()
 
         return when {
@@ -202,7 +202,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         }
     }
 
-    private suspend fun onInitialRouteResolved(route: AppRoute) {
+    private suspend fun onInitialRouteResolved(route: FeatureEntry) {
         isInitialized.value = true
         if (route is WalletEntry) trackSignInEvent()
         checkForUnfinishedBackup()
@@ -210,7 +210,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     // AppsFlyer deep links (referral, tpay_mobileonboard) are routed reactively by AppsFlyerDeeplinkRouter
     // once we settle on a screen a deep link may leave — not resolved here.
-    private fun navigateForEmptyWallets(): AppRoute = IntroductionEntry(launchMode = launchMode)
+    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionEntry(launchMode = launchMode)
 
     @Composable
     override fun Content(modifier: Modifier) {

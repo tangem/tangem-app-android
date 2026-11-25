@@ -1,10 +1,10 @@
 package com.tangem.features.pushnotifications.api
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 
 data class PushNotificationsParams(
     val isBottomSheet: Boolean = false,
-    val nextRoute: AppRoute? = null,
+    val nextRoute: FeatureEntry? = null,
     val modelCallbacks: PushNotificationsModelCallbacks,
     val source: PushNotificationsEntry.Source,
     /** Leave back to the hosting flow instead of finishing the activity. */

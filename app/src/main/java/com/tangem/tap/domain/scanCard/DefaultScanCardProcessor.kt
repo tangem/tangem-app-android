@@ -4,7 +4,6 @@ import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.doOnFailure
 import com.tangem.common.doOnSuccess
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -13,6 +12,7 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.toWrappedList
@@ -188,7 +188,7 @@ internal class DefaultScanCardProcessor @Inject constructor(
         }
     }
 
-    private suspend fun navigateTo(route: AppRoute, onProgressStateChange: suspend (showProgress: Boolean) -> Unit) {
+    private suspend fun navigateTo(route: FeatureEntry, onProgressStateChange: suspend (showProgress: Boolean) -> Unit) {
         delay(DELAY_SDK_DIALOG_CLOSE)
         router.push(route)
         onProgressStateChange(false)

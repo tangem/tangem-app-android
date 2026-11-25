@@ -1,9 +1,9 @@
 package com.tangem.features.hotwallet.hardwareupgrade
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -108,7 +108,7 @@ internal class DefaultHardwareUpgradeLauncherTest {
         ),
     )
 
-    internal data class VariantModel(val variant: HardwareUpgradeStoriesVariant, val expectedRoute: AppRoute)
+    internal data class VariantModel(val variant: HardwareUpgradeStoriesVariant, val expectedRoute: FeatureEntry)
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")

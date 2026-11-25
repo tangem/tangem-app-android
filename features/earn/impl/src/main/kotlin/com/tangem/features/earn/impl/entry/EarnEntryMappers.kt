@@ -1,4 +1,4 @@
-package com.tangem.tap.routing.utils
+package com.tangem.features.earn.impl.entry
 
 import com.tangem.features.earn.api.EarnEntry
 import com.tangem.features.earn.api.EarnEntrySource

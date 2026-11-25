@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.slot.navigate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -13,6 +12,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushZooming
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -105,18 +105,18 @@ internal class AddAccountBlockModel @Inject constructor(
      * or the account type sheet still covers while it collapses. The component pushes it through
      * [onSheetsClosed], on the next frame when no sheet was shown.
      */
-    val routeAwaitingSheetClose: StateFlow<AppRoute?>
-        field = MutableStateFlow<AppRoute?>(value = null)
+    val routeAwaitingSheetClose: StateFlow<FeatureEntry?>
+        field = MutableStateFlow<FeatureEntry?>(value = null)
 
     init {
         observeChosenWallet()
     }
 
-    private fun openWhenSheetsClosed(route: AppRoute) {
+    private fun openWhenSheetsClosed(route: FeatureEntry) {
         routeAwaitingSheetClose.value = route
     }
 
-    fun onSheetsClosed(route: AppRoute) {
+    fun onSheetsClosed(route: FeatureEntry) {
         routeAwaitingSheetClose.value = null
         router.pushZooming(route = route, sourceKey = AddAccountBlockComponent.SHARED_TRANSITION_KEY)
     }

@@ -2,13 +2,13 @@ package com.tangem.features.pushnotifications.impl.model
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.notifications.NotificationId
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -413,7 +413,7 @@ internal class PushNotificationsModelTest {
         testScope: TestScope,
         isBottomSheet: Boolean = false,
         source: PushNotificationsEntry.Source = PushNotificationsEntry.Source.Onboarding,
-        nextRoute: AppRoute? = null,
+        nextRoute: FeatureEntry? = null,
         paramsContainer: ParamsContainer = MutableParamsContainer(
             value = PushNotificationsParams(
                 isBottomSheet = isBottomSheet,
@@ -438,7 +438,7 @@ internal class PushNotificationsModelTest {
     }
 
     companion object {
-        val NEXT_ROUTE: AppRoute = IntroductionEntry()
+        val NEXT_ROUTE: FeatureEntry = IntroductionEntry()
 
         @JvmStatic
         fun providePermissionStatusSources(): List<Arguments> = listOf(

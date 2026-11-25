@@ -1,8 +1,8 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.SCREEN_KEY
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -57,7 +57,7 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
         }
     }
 
-    private fun openOnTopOfWallet(router: Router, route: AppRoute) {
+    private fun openOnTopOfWallet(router: Router, route: FeatureEntry) {
         router.popTo(
             route = WalletEntry,
             onComplete = { router.push(route) },

@@ -1,9 +1,9 @@
 package com.tangem.features.jointaccount.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
@@ -37,8 +37,8 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         clearMocks(router, jointAccountFeatureToggles, analyticsEventHandler)
         every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { router.contains(any()) } returns false
-        every { router.push(any<AppRoute>(), any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.push(any<FeatureEntry>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
     }
 
     @ParameterizedTest
@@ -58,7 +58,7 @@ internal class JointAccountInviteDeepLinkHandlerTest {
             }
             verify(exactly = 1) { analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteLinkOpened()) }
         } else {
-            verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
+            verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
             verify { router.popTo(route = WalletEntry, onComplete = any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
@@ -75,7 +75,7 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
+        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
         verify { router.popTo(route = WalletEntry, onComplete = any()) }
     }
 
@@ -90,8 +90,8 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-        verify(exactly = 0) { router.popTo(any<AppRoute>(), any()) }
+        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
+        verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
