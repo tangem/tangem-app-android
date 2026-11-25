@@ -516,6 +516,87 @@ internal class PolymarketFeedPollerTest {
         assertThat(refreshedKeys()).isEmpty()
     }
 
+    @Test
+    fun `GIVEN fresh loaded pages WHEN asked ahead THEN all pages refresh once including offscreen`() = runTest {
+        // Arrange
+        val poller = pollFeed(
+            pages = arrayOf(page(key = 0, eventIds = arrayOf("visible")), page(key = 1, eventIds = arrayOf("offscreen"))),
+            visibleEventIds = setOf("visible"),
+        )
+
+        // Act
+        poller.refreshLoadedPagesAhead()
+        runCurrent()
+
+        // Assert
+        assertThat(refreshedKeys()).containsExactly(0, 1).inOrder()
+    }
+
+    @Test
+    fun `GIVEN paused feed WHEN asked ahead THEN no pages are refreshed`() = runTest {
+        // Arrange
+        val poller = pollFeed(pages = arrayOf(page(key = 0, eventIds = arrayOf("event"))))
+        poller.pause()
+        runCurrent()
+
+        // Act
+        poller.refreshLoadedPagesAhead()
+        runCurrent()
+
+        // Assert
+        assertThat(refreshedKeys()).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN two failed polls of a visible page WHEN asks ahead fail too THEN only a third failed poll is reported`() =
+        runTest {
+            // Arrange
+            val poller = pollFeed(pages = arrayOf(page(key = 0, eventIds = arrayOf("event"))))
+            repeat(times = 2) {
+                passPollInterval()
+                failRefresh(batchKey = 0)
+            }
+
+            // Act
+            repeat(times = 3) {
+                poller.refreshLoadedPagesAhead()
+                runCurrent()
+                failRefresh(batchKey = 0)
+            }
+            val reportsAfterAsksAhead = staleDataReports
+            passPollInterval()
+            failRefresh(batchKey = 0)
+
+            // Assert
+            assertThat(reportsAfterAsksAhead).isEqualTo(0)
+            assertThat(staleDataReports).isEqualTo(1)
+        }
+
+    @Test
+    fun `GIVEN a refresh in flight WHEN asked ahead THEN the page is asked again once that refresh answers`() = runTest {
+        // Arrange
+        val poller = pollFeed(pages = arrayOf(page(key = 0, eventIds = arrayOf("event"))))
+        repeat(times = 2) {
+            passPollInterval()
+            failRefresh(batchKey = 0)
+        }
+        passPollInterval()
+
+        // Act
+        poller.refreshLoadedPagesAhead()
+        runCurrent()
+        val askedWhileInFlight = refreshedKeys()
+        failRefresh(batchKey = 0)
+        val reportsForThePoll = staleDataReports
+        failRefresh(batchKey = 0)
+
+        // Assert
+        assertThat(askedWhileInFlight).containsExactly(0, 0, 0)
+        assertThat(refreshedKeys()).containsExactly(0, 0, 0, 0)
+        assertThat(reportsForThePoll).isEqualTo(1)
+        assertThat(staleDataReports).isEqualTo(1)
+    }
+
     private fun TestScope.startPoller(): PolymarketFeedPoller {
         val poller = PolymarketFeedPoller(
             scope = backgroundScope,
