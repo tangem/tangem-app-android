@@ -96,10 +96,14 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInterac
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
+import com.tangem.domain.polymarket.model.PredictionWithdrawError
+import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
+import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
 import com.tangem.domain.quotes.IsHighNetworkFeeUseCase
 import com.tangem.domain.settings.usercountry.GetUserCountryUseCase
@@ -246,6 +250,7 @@ internal class SwapModel @Inject constructor(
     private val recordTokenTransferFromSwapUseCase: RecordTokenTransferFromSwapUseCase,
     private val predictionTopUpLimitsResolver: PredictionTopUpLimitsResolver,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
+    private val polymarketWalletRelinker: PolymarketWalletRelinker,
     performanceTracer: PerformanceTracer,
 ) : Model() {
 
@@ -2210,12 +2215,31 @@ internal class SwapModel @Inject constructor(
             return
         }
         submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
-            .flatMap { prepared -> submitPredictionWithdrawalInteractor.confirm(prepared) }
+            .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
             .fold(
                 ifLeft = ::handlePredictionWithdrawalFailure,
                 ifRight = { showPredictionWithdrawalSent() },
             )
     }
+
+    private suspend fun confirmPredictionWithdrawal(
+        prepared: PreparedPredictionWithdrawal,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
+        if (!confirmed.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(prepared.userWalletId)) {
+            return confirmed
+        }
+
+        val resent = submitPredictionWithdrawalInteractor.resend(
+            userWalletId = prepared.userWalletId,
+            walletId = prepared.walletId,
+        )
+        if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(prepared.userWalletId)
+        return resent
+    }
+
+    private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
+        leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
 
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
