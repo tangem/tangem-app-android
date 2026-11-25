@@ -140,7 +140,7 @@ internal class PolymarketSessionKeySubmitter(
 
     private fun busyResendDelay(result: Either<PolymarketSessionKeyError, *>, deadline: String): Duration? {
         val busy = result.leftOrNull() as? PolymarketSessionKeyError.WalletBusy ?: return null
-        val retryAfter = busy.retryAfter ?: return null
+        val retryAfter = busy.retryAfter ?: DEFAULT_BUSY_RETRY_AFTER
         val timeLeft = PolymarketRelayerDeadline.timeLeft(deadline = deadline, nowMillis = nowWithMarginMillis())
         if (retryAfter >= timeLeft) {
             TangemLogger.i("Polymarket wallet busy past the signature deadline, not sending the request again")
@@ -233,6 +233,7 @@ internal class PolymarketSessionKeySubmitter(
 
     private companion object {
         val RELAYER_REJECTION_RETRY_DELAY = 3.seconds
+        val DEFAULT_BUSY_RETRY_AFTER = 5.seconds
     }
 }
 
