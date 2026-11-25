@@ -53,7 +53,10 @@ internal class DefaultBankOfframpOrderRepository @Inject constructor(
         }.mapLeft { error -> error.toBankOfframpError(operation = "createOrder") }.bind()
 
         val result = ensureNotNull(response.result) { emptyResult(operation = "createOrder") }
-        BankOfframpOrderResult(orderId = result.id, bankAccountId = result.data.bankAccountId)
+        BankOfframpOrderResult(
+            orderId = result.id,
+            bankAccountId = result.data.bankAccountId?.takeIf(String::isNotBlank),
+        )
     }
 
     override suspend fun getOrderState(

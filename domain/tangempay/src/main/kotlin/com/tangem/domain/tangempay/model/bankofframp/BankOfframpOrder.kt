@@ -26,7 +26,7 @@ sealed interface BankOfframpRecipient {
     }
 }
 
-/** [bankAccountId] is null when the backend does not return the id of a recipient created by the order. */
+/** [bankAccountId] is null while the backend leaves it out of the order, which its contract still allows. */
 data class BankOfframpOrderResult(
     val orderId: String,
     val bankAccountId: String?,

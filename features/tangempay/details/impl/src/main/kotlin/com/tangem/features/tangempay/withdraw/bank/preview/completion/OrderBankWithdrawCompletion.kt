@@ -69,11 +69,23 @@ internal class OrderBankWithdrawCompletion @AssistedInject constructor(
             idempotencyKey = idempotencyKey,
         ).fold(
             ifLeft = { error -> onOrderCreationFailed(error = error, onState = onState) },
-            ifRight = { result ->
-                onOrderCreated(result)
-                awaitSignature(orderId = result.orderId, request = request, onState = onState)
-            },
+            ifRight = { result -> onOrderPlaced(result = result, request = request, onState = onState) },
         )
+    }
+
+    private suspend fun onOrderPlaced(
+        result: BankOfframpOrderResult,
+        request: BankOfframpOrderRequest,
+        onState: (CompletionState) -> Unit,
+    ) {
+        val bankAccountId = result.bankAccountId
+        if (bankAccountId != null && !request.recipient.matchesBankAccount(bankAccountId)) {
+            val cause = IllegalStateException("Order ${result.orderId} was placed for bank account $bankAccountId")
+            onOrderFailed(error = BankOfframpError.Unknown(cause = cause), orderId = result.orderId, onState = onState)
+            return
+        }
+        onOrderCreated(result)
+        awaitSignature(orderId = result.orderId, request = request, onState = onState)
     }
 
     /** The backend prepares the transfer before it asks for a signature, so the order is polled until it does. */
