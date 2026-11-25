@@ -33,11 +33,19 @@ internal class PredictionWithdrawErrorResolverTest {
         ),
         TestModel(http(code = Code.UNAUTHORIZED), PredictionWithdrawError.Unauthorized),
         TestModel(
-            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = "", errorBody = WALLET_NOT_AUTHORIZED),
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
             expected = PredictionWithdrawError.WalletNotAuthorized,
         ),
         TestModel(
-            error = ApiResponseError.HttpException(code = Code.UNAUTHORIZED, message = "", errorBody = WALLET_NOT_AUTHORIZED),
+            error = ApiResponseError.HttpException(
+                code = Code.UNAUTHORIZED,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
             expected = PredictionWithdrawError.Unauthorized,
         ),
         TestModel(
@@ -71,6 +79,6 @@ internal class PredictionWithdrawErrorResolverTest {
         )
 
     private companion object {
-        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED","detail":"wallet is not registered"}"""
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
     }
 }
