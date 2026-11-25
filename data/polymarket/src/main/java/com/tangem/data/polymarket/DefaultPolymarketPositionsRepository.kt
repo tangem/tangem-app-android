@@ -8,6 +8,7 @@ import com.tangem.core.remote.response.ApiResponseError.HttpException.Code.BAD_R
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.polymarket.converter.PolymarketClosedPositionConverter
 import com.tangem.data.polymarket.converter.PolymarketOpenPositionConverter
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.data.polymarket.pagination.PolymarketPositionsBatchFetcher
 import com.tangem.data.polymarket.pagination.PolymarketPositionsUpdateFetcher
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
@@ -33,6 +34,7 @@ import javax.inject.Inject
 internal class DefaultPolymarketPositionsRepository @Inject constructor(
     private val api: PolymarketApi,
     private val dataApi: PolymarketDataApi,
+    private val problemDetailParser: ProblemDetailParser,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketPositionsRepository {
 
@@ -140,6 +142,7 @@ internal class DefaultPolymarketPositionsRepository @Inject constructor(
             is ApiResponseError.TimeoutException,
             -> PolymarketPositionsError.Network
             is ApiResponseError.HttpException -> when {
+                problemDetailParser.isWalletNotAuthorized(this) -> PolymarketPositionsError.WalletNotAuthorized
                 request is PolymarketPositionsPageRequest.Next && code == BAD_REQUEST -> {
                     PolymarketPositionsError.StaleCursor
                 }
