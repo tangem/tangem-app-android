@@ -357,19 +357,21 @@ time.
 ## Region (geoblock)
 
 `GET /api/v1/geoblock` decides by the request's IP. `GetCollectiblesRegionStatusUseCase(userWalletId, skipCache)`
-returns a `CollectiblesRegionStatus` (`domain/collectibles/models`): `ALLOWED`, `RESTRICTED`, or `UNKNOWN` when the
-check got no answer. Packs treat `UNKNOWN` as allowed (product decision, [REDACTED_TASK_KEY]). The last verdict is one for every wallet, kept in memory by `CollectiblesRegionStore` and served by
-`DefaultCollectiblesRepository.isRegionBlocked` under a mutex; a failed request keeps the known verdict.
+returns a `CollectiblesRegionStatus` (`domain/collectibles/models`): `Allowed`, `Restricted(countryCode)`, the code
+being the backend's `countryCode` (blank → `null`), or `Unknown` when the check got no answer. Packs treat `Unknown`
+as allowed (product decision, [REDACTED_TASK_KEY]). The last verdict is one for every wallet, kept in memory by
+`CollectiblesRegionStore` and served by `DefaultCollectiblesRepository.getRegionStatus` under a mutex; a failed
+request keeps the known verdict.
 
 - **Onboarding's "Create account".** `CollectiblesOnboardingModel` asks with `skipCache = true` on every tap, under
   the button's own loader, and creates the account only in an allowed region. An existing account is entered from
   anywhere.
-- **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `RESTRICTED`;
-  `UNKNOWN` hides it.
+- **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `Restricted`;
+  `Unknown` hides it.
 - **Add funds, "Open for …" (machine details) and Sell back (reward card)** ask with the cache.
 
-Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `RESTRICTED` calls `onRestricted`; `ALLOWED`
-and `UNKNOWN` let the action run. `onRestricted` opens a
+Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `Restricted` calls `onRestricted`; `Allowed`
+and `Unknown` let the action run. `onRestricted` opens a
 `RegionRestricted` config in the screen's own sheet slot (onboarding, main, machine details, confirm order), which
 draws `CollectiblesRegionRestrictionsSheet`. The sheet is not a `ModalMessage`: those are drawn by the root
 `EventMessageEffect` outside the modal host, as an opaque dialog window without glass. Withdrawal, opening an already
