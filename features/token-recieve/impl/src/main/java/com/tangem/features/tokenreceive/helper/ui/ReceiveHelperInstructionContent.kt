@@ -175,6 +175,7 @@ private fun Tip(text: TextReference) {
     TangemMessageBanner(
         title = text,
         showGlowRing = false,
+        titleStyle = TangemTheme.typography3.subheading.medium,
         slotStart = {
             TangemIcon(
                 TangemIconUM.Icon(
