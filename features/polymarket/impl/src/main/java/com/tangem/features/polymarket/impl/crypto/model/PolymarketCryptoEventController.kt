@@ -16,6 +16,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.common.secondTicks
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
@@ -79,6 +80,7 @@ internal class PolymarketCryptoEventController(
 
     init {
         scope.launch { positions.held.collect { publish() } }
+        scope.launch { positions.confirming.collect { publish() } }
     }
 
     /** Reads the event the screen was opened with; also the retry after [PolymarketCryptoEventState.Failed]. */
@@ -112,6 +114,8 @@ internal class PolymarketCryptoEventController(
     fun selectWindow(eventId: String) = choose { it.select(eventId = eventId, nowMillis = clock.nowMillis()) }
 
     fun goToLive() = choose { it.goToLive(clock.nowMillis()) }
+
+    fun onOrderPlaced(placement: PolymarketQuickOrderPlacement) = positions.onOrderPlaced(placement)
 
     private fun show(event: PolymarketEvent) {
         val loaded = PolymarketCryptoWindows.of(event)
@@ -342,6 +346,7 @@ internal class PolymarketCryptoEventController(
             isPriceUnavailable = isPriceUnavailable,
             quotes = quotes,
             positions = positions.held.value,
+            confirming = positions.confirming.value,
         )
     }
 
