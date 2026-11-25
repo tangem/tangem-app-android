@@ -33,7 +33,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 8. **Ready backend status ≠ able to trade.** Credentials live only on this device → `Reconnect` signs ClobAuth
    only. A CLOB `401` drops the credentials, never `PolymarketOnboardedStore`. Session key credentials are derived
    in memory and never touch the owner's (`PolymarketCredentialsLock` is the owner's only).
-9. **A withdrawal is persisted before it is submitted**; cleared only on a terminal receipt or a rejected submit.
+9. **A withdrawal is persisted before it is submitted**; cleared only on a terminal receipt, a rejected submit, or
+   once an unacknowledged batch is 3 min past its deadline (iOS rule). A `409` clears nothing: the batch may be ours.
    A double withdrawal is worse than a stuck record.
 10. **The local confirmation is a fallback.** The entry gate re-reads `GET /wallet`; `DEPLOYED` sends the user to
     the approvals step (not a new account), `NOT_CREATED` clears the record.
@@ -51,8 +52,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 
 ## Orders
 
-- Relayer batches expire in 600 s; a follow-up session key batch in 1200 s. Known gap: withdrawal `resend` skips
-  the expiry check.
+- Relayer batches expire in 600 s; a follow-up session key batch in 1200 s. Known gap: withdrawal `resend` still
+  sends a batch past its deadline within the 3 min grace.
 - `signatureType = 3` (deposit wallet) in ERC-7739. Exchange and domain only via `PolymarketExchangeDomain.of`;
   anything else is refused before the card is asked. The signed order is re-validated before it is sent.
 - SELL: `makerAmount = shares`, `takerAmount = collateral`; BUY the reverse.
