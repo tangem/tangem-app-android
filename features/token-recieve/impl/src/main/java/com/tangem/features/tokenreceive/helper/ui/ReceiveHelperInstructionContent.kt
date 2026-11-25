@@ -20,10 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.button.TangemButton
-import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -35,7 +36,8 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
-import com.tangem.core.ui.res.generated.icons.ic_headphones_support_20
+import com.tangem.core.ui.res.generated.icons.ic_headphones_support_24
+import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.helper.ReceiveHelperStep
 import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperInstructionUM
 import com.tangem.features.tokenreceive.impl.R
@@ -49,15 +51,14 @@ internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, 
         TangemFooter(
             modifier = Modifier.align(Alignment.BottomCenter),
             windowInsets = TangemFooter.ModalWindowInsets,
-            fadeVariant = TangemFade.Variant.Soft,
         ) {
             TangemButton(
-                variant = TangemButton.Variant.Material,
-                size = TangemButton.Size.X11,
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X12,
                 text = resourceReference(R.string.receive_helper_need_help_button),
-                iconEnd = TangemIconUM.Icon(Icons.ic_headphones_support_20),
+                iconEnd = TangemIconUM.Icon(Icons.ic_headphones_support_24),
                 onClick = state.onNeedHelpClick,
-                modifier = Modifier.align(Alignment.Start),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -83,7 +84,7 @@ private fun InstructionSteps(state: ReceiveHelperInstructionUM) {
                 )
             }
         }
-        state.tip?.let { tip -> SecondaryText(text = tip) }
+        state.tip?.let { tip -> Tip(text = tip) }
     }
 }
 
@@ -167,6 +168,22 @@ private fun AddressCard(address: String, onCopyAddressClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+@Composable
+private fun Tip(text: TextReference) {
+    TangemMessageBanner(
+        title = text,
+        showGlowRing = false,
+        slotStart = {
+            TangemIcon(
+                TangemIconUM.Icon(
+                    imageVector = Icons.ic_info_20,
+                    tintReference = { TangemTheme.colors3.icon.primary },
+                ),
+            )
+        },
+    )
 }
 
 @Composable

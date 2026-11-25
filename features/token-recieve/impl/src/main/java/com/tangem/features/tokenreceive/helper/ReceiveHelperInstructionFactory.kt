@@ -59,7 +59,7 @@ internal class ReceiveHelperInstructionFactory(
                 ),
             ),
         ),
-        tip = null,
+        tip = resourceReference(R.string.receive_helper_other_tip),
     )
 
     private fun otherInstruction() = ReceiveHelperInstruction(
