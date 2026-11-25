@@ -229,12 +229,12 @@ private fun SwapActionsRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             (ratingContent ?: lastRatingContent.takeUnless { isVisible })?.invoke(Modifier.weight(1f))
-            getHelpButton?.let {
+            getHelpButton?.let { button ->
                 TangemButton(
                     modifier = Modifier.weight(1f),
                     variant = TangemButton.Variant.Secondary,
-                    text = it.text,
-                    onClick = it.onClick,
+                    text = button.text,
+                    onClick = button.onClick,
                 )
             }
         }
