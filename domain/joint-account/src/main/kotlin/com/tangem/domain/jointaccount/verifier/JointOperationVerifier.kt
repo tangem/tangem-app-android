@@ -22,7 +22,7 @@ import java.math.BigInteger
 /**
  * The local checks a co-signer runs before anything reaches the card — each blocks the signature on its own:
  *
- * 1. the Safe address resolves from the composition the app knows (CREATE2, any supported singleton);
+ * 1. the Safe address resolves from the composition the app knows (CREATE2, the Safe singleton);
  * 2. this wallet's own owner address is among the members;
  * 3. the `SafeTx` decodes to exactly what the UI shows the user — recipient, amount, asset;
  * 4. the payload has one of the shapes allowed for the operation's mode and never targets the Safe itself;
