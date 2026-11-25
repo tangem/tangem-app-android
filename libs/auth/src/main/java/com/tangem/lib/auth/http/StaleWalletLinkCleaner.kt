@@ -1,7 +1,7 @@
 package com.tangem.lib.auth.http
 
 import com.tangem.common.extensions.hexToBytes
-import com.tangem.lib.auth.session.WalletNotAuthorizedResponse
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
@@ -16,8 +16,9 @@ import java.util.Base64
  *
  * Runs off the request thread: the registrar takes a per-wallet lock that a running registration may hold.
  */
-internal class WalletNotAuthorizedHandler(
-    // Lazy for the same reason as in DpopAuthorizationInterceptor: the registrar depends on AuthApi → OkHttp
+internal class StaleWalletLinkCleaner(
+    private val errorParser: WalletNotAuthorizedErrorParser,
+    // Needed only once a service refuses a wallet, so it is not built on the first session-protected request
     private val walletRegistrar: Lazy<WalletRegistrar>,
     private val appScope: AppCoroutineScope,
 ) {
@@ -26,7 +27,7 @@ internal class WalletNotAuthorizedHandler(
         if (!response.request.requiresDpopProof()) return
 
         val body = runCatching { response.peekBody(MAX_BODY_BYTES).string() }.getOrNull()
-        val hexWalletId = WalletNotAuthorizedResponse.parse(response.code, body)?.walletId ?: return
+        val hexWalletId = errorParser.refusedWalletId(response.code, body) ?: return
         val walletId = hexWalletId.toRegistrarWalletId() ?: return
 
         TangemLogger.i("A service refused a wallet that is not linked to this device, dropping its link marker")

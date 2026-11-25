@@ -1,6 +1,7 @@
 package com.tangem.lib.auth.session
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.test.core.ProvideTestModels
@@ -8,13 +9,15 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class WalletNotAuthorizedTest {
+internal class WalletNotAuthorizedErrorParserTest {
+
+    private val parser = WalletNotAuthorizedErrorParser(NetworkJsonFactory.create())
 
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN api error WHEN isWalletNotAuthorized THEN only a 403 with the code matches`(model: ErrorModel) {
         // Act
-        val actual = model.error.isWalletNotAuthorized()
+        val actual = parser.isWalletNotAuthorized(model.error)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)

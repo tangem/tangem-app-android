@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tangem.domain.mcp.models.McpWalletNotLinkedException
-import com.tangem.lib.auth.session.isWalletNotAuthorized
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import javax.inject.Inject
 
 private const val TAG = "MCP"
@@ -46,6 +46,7 @@ internal class DefaultMcpRepository @Inject constructor(
     private val dispatchers: CoroutineDispatcherProvider,
     private val mcpClientConverter: McpClientConverter,
     private val agentStore: McpAgentStore,
+    private val walletNotAuthorizedErrorParser: WalletNotAuthorizedErrorParser,
 ) : McpRepository {
 
     private val logger = TangemLogger.withTag(TAG)
@@ -203,7 +204,7 @@ internal class DefaultMcpRepository @Inject constructor(
 
     /** The backend refuses an approval for a wallet not linked to this device with a 403 problem detail. */
     private fun Throwable.asWalletNotLinkedOrSelf(): Throwable {
-        val isWalletNotLinked = (this as? ApiResponseError)?.isWalletNotAuthorized() == true
+        val isWalletNotLinked = this is ApiResponseError && walletNotAuthorizedErrorParser.isWalletNotAuthorized(this)
         return if (isWalletNotLinked) McpWalletNotLinkedException() else this
     }
 
