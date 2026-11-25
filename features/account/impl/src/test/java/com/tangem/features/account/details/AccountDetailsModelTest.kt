@@ -3,7 +3,6 @@ package com.tangem.features.account.details
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -31,6 +30,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.account.AccountDetailsComponent
 import com.tangem.features.account.details.entity.AccountDetailsSheetConfig
 import com.tangem.features.account.details.entity.AccountDetailsUM
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
@@ -184,7 +184,7 @@ internal class AccountDetailsModelTest {
         // Assert
         verify {
             router.push(
-                AppRoute.JointAccountMembers(
+                JointAccountFeatureEntry.JointAccountMembers(
                     userWalletId = account.accountId.userWalletId,
                     cryptoAccountId = account.accountId.value,
                 ),

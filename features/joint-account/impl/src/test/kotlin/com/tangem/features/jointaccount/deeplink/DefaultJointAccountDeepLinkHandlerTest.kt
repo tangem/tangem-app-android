@@ -18,6 +18,7 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.wallet.WalletEntry
@@ -90,7 +91,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
 
         verify {
             router.push(
-                route = AppRoute.JointAccountMembers(
+                route = JointAccountFeatureEntry.JointAccountMembers(
                     userWalletId = userWalletId,
                     cryptoAccountId = jointAccount.accountId.value,
                 ),

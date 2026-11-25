@@ -1,6 +1,5 @@
 package com.tangem.features.jointaccount.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
@@ -18,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
@@ -90,7 +90,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
                 JointAccountDeepLinkHandler.ENTRY_MEMBERS -> {
                     analyticsEventHandler.send(PushNotificationAnalyticEvents.NotificationOpened(type.name))
                     router.push(
-                        route = AppRoute.JointAccountMembers(
+                        route = JointAccountFeatureEntry.JointAccountMembers(
                             userWalletId = userWallet.walletId,
                             cryptoAccountId = account.accountId.value,
                         ),

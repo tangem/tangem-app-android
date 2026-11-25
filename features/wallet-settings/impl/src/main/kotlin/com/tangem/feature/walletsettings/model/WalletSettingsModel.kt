@@ -10,6 +10,7 @@ import com.tangem.feature.referral.api.ReferralEntry
 import com.tangem.features.account.AccountEntry
 import com.tangem.features.hotwallet.HotWalletEntry
 import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensEntry
 import com.tangem.features.managetokens.component.ManageTokensEntry.ManageTokens.Source
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -564,11 +565,11 @@ internal class WalletSettingsModel @Inject constructor(
     }
 
     fun onAddJointAccountClick(isEnabled: Boolean) {
-        val source = AppRoute.JointAccountCreation.Source.AddAccount
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
         bottomSheetNavigation.dismiss()
         if (isEnabled) {
-            pushRoute(AppRoute.JointAccountCreation(userWalletId = params.userWalletId, source = source))
+            pushRoute(JointAccountFeatureEntry.JointAccountCreation(userWalletId = params.userWalletId, source = source))
         } else {
             analyticsEventHandler.send(JointAccountAnalyticsEvent.NoticeAccountsLimitReached(LimitSource.Create))
             accountItemsDelegate.canNotAddAccountDialog()

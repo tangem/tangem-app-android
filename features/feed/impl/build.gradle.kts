@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.features.tokendetails.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.polymarket.api)
 
     /* Data */
     implementation(projects.data.common)

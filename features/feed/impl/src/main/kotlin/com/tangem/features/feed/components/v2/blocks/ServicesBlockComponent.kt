@@ -2,11 +2,11 @@ package com.tangem.features.feed.components.v2.blocks
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.navigation.pushZooming
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.utils.zoomTransitionSource
+import com.tangem.features.allservices.api.AllServicesFeatureEntry
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedShortcutCard
@@ -26,7 +26,7 @@ internal class ServicesBlockComponent(
     override fun Content(modifier: Modifier) {
         FeedShortcutCard(
             title = stringResourceSafe(R.string.all_services_title),
-            onClick = { router.pushZooming(route = AppRoute.AllServices, sourceKey = SHARED_TRANSITION_KEY) },
+            onClick = { router.pushZooming(route = AllServicesFeatureEntry, sourceKey = SHARED_TRANSITION_KEY) },
             modifier = modifier.zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = FeedBlockShape),
             icon = { FeedPlusIcon() },
         )
