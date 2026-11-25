@@ -230,7 +230,7 @@ internal class WalletComponent @AssistedInject constructor(
                         context = childByContext(componentContext),
                         params = MoneyAccountActivationComponent.Params(
                             userWalletId = dialogConfig.userWalletId,
-                            onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                            callback = model.moneyAccountActivationCallback,
                         ),
                     )
                 }
