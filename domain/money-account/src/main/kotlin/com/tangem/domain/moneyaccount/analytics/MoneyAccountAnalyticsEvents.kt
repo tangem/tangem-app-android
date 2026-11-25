@@ -191,11 +191,11 @@ sealed class MoneyAccountAnalyticsEvents(
         params = railParams(rail) + ("reason" to reason.value),
     )
 
-    data class SendConfirmed(val amountUsdc: BigDecimal, val method: SendMethod) : MoneyAccountAnalyticsEvents(
+    data class SendConfirmed(val amountBand: AmountBand, val method: SendMethod) : MoneyAccountAnalyticsEvents(
         categoryName = TRANSFER_CATEGORY,
         event = "VA Send Confirmed",
         params = mapOf(
-            "amount_usdc" to amountUsdc.toPlainString(),
+            "amount_band" to amountBand.value,
             "method" to method.value,
         ),
     )
