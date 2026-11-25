@@ -50,7 +50,7 @@ internal class AppCurrencySelectorModel @Inject constructor(
     }
 
     override fun onCurrencyClick(currency: AppCurrencySelectorState.Currency) {
-        modelScope.launch(dispatchers.io) {
+        modelScope.launch {
             selectAppCurrencyUseCase(currency.id)
                 .onRight {
                     analyticsEventHandler.send(
