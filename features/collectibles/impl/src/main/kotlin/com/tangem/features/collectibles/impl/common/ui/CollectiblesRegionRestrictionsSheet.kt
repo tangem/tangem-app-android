@@ -3,42 +3,26 @@ package com.tangem.features.collectibles.impl.common.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.tangem.core.decompose.context.AppComponentContext
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
-import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.core.ui.message.modal.MessageModal
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.message.modal.messageModalUM
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 
 /**
- * Whether an action closed by the region may run; on `false` the user has already been told why. A restricted region
- * calls [onRestricted] to show the sheet; a region that could not be checked closes the action with a generic error,
- * since the request may have failed for want of a network.
+ * Whether an action closed by the region may run. A restricted region calls [onRestricted] to show the sheet; a region
+ * that could not be checked lets the action through, as a missing answer must not lock the user out.
  */
-internal suspend fun handleRegionStatus(
-    status: CollectiblesRegionStatus,
-    messageSender: UiMessageSender,
-    onRestricted: suspend () -> Unit,
-): Boolean {
+internal suspend fun handleRegionStatus(status: CollectiblesRegionStatus, onRestricted: suspend () -> Unit): Boolean {
     return when (status) {
-        CollectiblesRegionStatus.ALLOWED -> true
+        CollectiblesRegionStatus.ALLOWED,
+        CollectiblesRegionStatus.UNKNOWN,
+        -> true
         CollectiblesRegionStatus.RESTRICTED -> {
             onRestricted()
-            false
-        }
-        CollectiblesRegionStatus.UNKNOWN -> {
-            messageSender.send(
-                TangemToastMessage(
-                    label = resourceReference(R.string.common_something_went_wrong),
-                    appearance = TangemToast.Appearance.Error,
-                    isClosable = false,
-                ),
-            )
             false
         }
     }

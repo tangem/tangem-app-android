@@ -146,6 +146,7 @@ internal class TangemPayBankWithdrawComponent(
                 onCompleted = ::onOrderSigned,
                 onTransferOutcomeUnknown = params.onWithdrawSent,
                 onCloseFlow = params.onCloseFlow,
+                callback = model,
             ),
         )
 

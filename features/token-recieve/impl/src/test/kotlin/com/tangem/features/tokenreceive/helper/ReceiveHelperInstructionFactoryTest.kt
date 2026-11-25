@@ -86,7 +86,7 @@ internal class ReceiveHelperInstructionFactoryTest {
                         description = resourceReference(R.string.receive_helper_coinbase_send_description),
                     ),
                 ),
-                tip = null,
+                tip = resourceReference(R.string.receive_helper_other_tip),
             )
 
             // Act

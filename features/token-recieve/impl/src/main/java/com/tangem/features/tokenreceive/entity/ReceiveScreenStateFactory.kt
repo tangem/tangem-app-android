@@ -68,7 +68,10 @@ internal class ReceiveScreenStateFactory(
             onCopyEnsClick = { ens?.let(onCopyEnsClick) },
             onAddressPageChange = onAddressPageChange,
             howToReceive = HowToReceiveUM(
-                icon = ReceiveHelperExchange.Binance.icon(),
+                icons = ReceiveHelperExchange.entries
+                    .filter { it != ReceiveHelperExchange.Other }
+                    .map { it.icon() }
+                    .toImmutableList(),
                 onClick = onHowToReceiveClick,
             ).takeIf { isReceiveHelperShown },
         )

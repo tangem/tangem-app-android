@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketClosedPositionStatus
@@ -38,8 +39,13 @@ internal class DefaultPolymarketPositionsRepositoryTest {
 
     private val api: PolymarketApi = mockk()
     private val dataApi: PolymarketDataApi = mockk()
-    private val repository = DefaultPolymarketPositionsRepository(api, dataApi, TestingCoroutineDispatcherProvider())
     private val moshi = Moshi.Builder().build()
+    private val repository = DefaultPolymarketPositionsRepository(
+        api = api,
+        dataApi = dataApi,
+        problemDetailParser = ProblemDetailParser(moshi),
+        dispatchers = TestingCoroutineDispatcherProvider(),
+    )
     private val addresses: PolymarketAddresses = mockk {
         every { userWalletId } returns UserWalletId(WALLET_ID)
         every { depositWalletAddress } returns DEPOSIT_ADDRESS
@@ -302,6 +308,7 @@ internal class DefaultPolymarketPositionsRepositoryTest {
         val WALLET_ID = "a".repeat(64)
         const val DEPOSIT_ADDRESS = "0x1234567890123456789012345678901234567890"
         val POSITION_ID = PolymarketPositionId(conditionId = "condition", assetId = "asset")
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
 
         @JvmStatic
         fun provideTestModels() = listOf(
@@ -314,6 +321,22 @@ internal class DefaultPolymarketPositionsRepositoryTest {
                     errorBody = "Try again later",
                 ),
                 PolymarketPositionsError.Unknown(httpCode = 503, detail = "Try again later"),
+            ),
+            ApiErrorTestModel(
+                ApiResponseError.HttpException(
+                    code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                    message = "Forbidden",
+                    errorBody = WALLET_NOT_AUTHORIZED,
+                ),
+                PolymarketPositionsError.WalletNotAuthorized,
+            ),
+            ApiErrorTestModel(
+                ApiResponseError.HttpException(
+                    code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                    message = "Forbidden",
+                    errorBody = "forbidden",
+                ),
+                PolymarketPositionsError.Unknown(httpCode = 403, detail = "forbidden"),
             ),
             ApiErrorTestModel(
                 ApiResponseError.UnknownException(IllegalStateException("Unreadable response")),
