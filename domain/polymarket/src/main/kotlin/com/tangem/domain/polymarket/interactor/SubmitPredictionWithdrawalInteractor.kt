@@ -160,10 +160,28 @@ class SubmitPredictionWithdrawalInteractor(
         depositWalletLock.withBatchOrBusy(userWalletId) {
             either {
                 val record = readRecordLocked(userWalletId) ?: raise(PredictionWithdrawalFailure.NothingToResend)
+                ensure(record.transactionId != null || !record.isPastDeadline()) {
+                    PredictionWithdrawalFailure.Expired
+                }
 
                 send(userWalletId = userWalletId, walletId = walletId, batch = record.batch)
             }
         }.getOrElse { walletBusy() }
+
+    suspend fun discardUnsent(userWalletId: UserWalletId): Either<PredictionWithdrawalFailure, Unit> =
+        depositWalletLock.withBatchOrBusy(userWalletId) {
+            either {
+                val record = readStoredRecord(userWalletId)
+                if (record == null || record.transactionId != null) return@either
+
+                runSuspendCatching { store.clearBatch(userWalletId, record.batch) }
+                    .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+                TangemLogger.i("The unsent withdrawal was discarded")
+            }
+        }.getOrElse { walletBusy() }
+
+    private fun PredictionWithdrawalRecord.isPastDeadline(): Boolean =
+        PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = clock.millis())
 
     private fun walletBusy(): Either<PredictionWithdrawalFailure, Nothing> {
         TangemLogger.i("Polymarket withdrawal refused: a session key operation holds the deposit wallet")

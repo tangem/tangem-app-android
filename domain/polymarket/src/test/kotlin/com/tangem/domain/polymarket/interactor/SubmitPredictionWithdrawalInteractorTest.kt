@@ -222,6 +222,85 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     }
 
     @Test
+    fun `GIVEN an unsent withdrawal past its deadline WHEN resent THEN Expired and nothing is submitted`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 1)
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Expired.left())
+        coVerify(exactly = 0) { withdrawRepository.submit(any(), any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN an accepted withdrawal past its deadline WHEN resent THEN the same batch goes out`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 1)
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt().right())
+        coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, batch()) }
+    }
+
+    @Test
+    fun `GIVEN an unsent withdrawal WHEN discarded THEN its batch is cleared and a new one can be prepared`() =
+        runTest {
+            // Arrange
+            var stored: PredictionWithdrawalRecord? = record(transactionId = null)
+            coEvery { store.get(USER_WALLET_ID) } answers { stored }
+            coEvery { store.clearBatch(USER_WALLET_ID, batch()) } answers { stored = null }
+
+            // Act
+            val discarded = interactor.discardUnsent(USER_WALLET_ID)
+            val prepared = interactor.prepare(params())
+
+            // Assert
+            assertThat(discarded).isEqualTo(Unit.right())
+            coVerify(exactly = 1) { store.clearBatch(USER_WALLET_ID, batch()) }
+            assertThat(prepared.isRight()).isTrue()
+        }
+
+    @Test
+    fun `GIVEN an accepted withdrawal WHEN discarded THEN it is kept`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
+
+        // Act
+        val actual = interactor.discardUnsent(USER_WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(Unit.right())
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN a session key operation holds the wallet WHEN discarded THEN WalletBusy and the record is kept`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            val operating = CompletableDeferred<Unit>()
+            launch { depositWalletLock.withSessionKeyOperation(USER_WALLET_ID) { operating.await() } }
+            runCurrent()
+
+            // Act
+            val actual = interactor.discardUnsent(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.WalletBusy.left())
+            coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+            operating.complete(Unit)
+        }
+
+    @Test
     fun `GIVEN a withdrawal WHEN prepared THEN nothing is signed or sent yet`() = runTest {
         // Act
         val actual = interactor.prepare(params())

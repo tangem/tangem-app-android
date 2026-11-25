@@ -20,6 +20,7 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.AppRoute.Swap.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
@@ -96,14 +97,13 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInterac
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
+import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
 import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
 import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
-import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
-import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
 import com.tangem.domain.quotes.IsHighNetworkFeeUseCase
 import com.tangem.domain.settings.usercountry.GetUserCountryUseCase
@@ -2226,16 +2226,21 @@ internal class SwapModel @Inject constructor(
         prepared: PreparedPredictionWithdrawal,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
         val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
-        if (!confirmed.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(prepared.userWalletId)) {
-            return confirmed
-        }
+        if (!confirmed.isRefusedAsUnlinked()) return confirmed
 
-        val resent = submitPredictionWithdrawalInteractor.resend(
-            userWalletId = prepared.userWalletId,
-            walletId = prepared.walletId,
-        )
-        if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(prepared.userWalletId)
-        return resent
+        val userWalletId = prepared.userWalletId
+
+        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
+            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
+                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
+        } else {
+            confirmed
+        }
+        if (result.isRefusedAsUnlinked()) {
+            submitPredictionWithdrawalInteractor.discardUnsent(userWalletId)
+                .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
+        }
+        return result
     }
 
     private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
