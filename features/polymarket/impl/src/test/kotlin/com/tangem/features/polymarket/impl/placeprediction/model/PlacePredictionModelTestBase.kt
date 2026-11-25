@@ -324,12 +324,12 @@ internal abstract class PlacePredictionModelTestBase {
         quoteFreshness = createQuoteFreshness(),
     ).also(models::add)
 
-    private fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
+    protected fun createQuoteFreshness() = PlacePredictionQuoteFreshness(
         currentTimeProvider = currentTimeProvider,
         messageSender = messageSender,
     )
 
-    private fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
+    protected fun createButtonStyleFactory(dispatchers: CoroutineDispatcherProvider) =
         object : PlacePredictionButtonStyle.Factory {
             override fun create(
                 userWalletId: UserWalletId,
