@@ -24,7 +24,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
 import com.tangem.domain.wallets.repository.WalletsRepository
 import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -199,10 +198,10 @@ internal class McpPairModel @Inject constructor(
 
     private suspend fun linkWallet(wallet: UserWallet): Boolean {
         val result = walletLinkGate.ensureLinked(wallet)
-        if (result == Result.Unavailable) {
+        if (result == McpLinkResult.TryLater) {
             messageSender.send(retryLaterDialog())
         }
-        return result == Result.Linked
+        return result == McpLinkResult.Linked
     }
 
     private fun continueConnect(walletId: UserWalletId) {
@@ -260,12 +259,12 @@ internal class McpPairModel @Inject constructor(
         }
         pendingConnect.startLinking(walletId)
         when (walletLinkGate.relink(wallet)) {
-            Result.Linked -> pair(walletId = walletId, isRelinkAllowed = false)
-            Result.Unavailable -> {
+            McpLinkResult.Linked -> pair(walletId = walletId, isRelinkAllowed = false)
+            McpLinkResult.TryLater -> {
                 messageSender.send(retryLaterDialog())
                 finishConnect()
             }
-            Result.Dismissed -> finishConnect()
+            McpLinkResult.Dismissed, McpLinkResult.NotSupported -> finishConnect()
         }
     }
 

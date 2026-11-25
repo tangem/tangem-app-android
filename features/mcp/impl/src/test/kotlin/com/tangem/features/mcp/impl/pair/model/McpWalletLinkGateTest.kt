@@ -5,9 +5,7 @@ import io.mockk.coVerifyOrder
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.wallets.registration.WalletLinkRequester.Result
-import com.tangem.domain.wallets.repository.WalletsRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.features.mcp.api.McpFeatureToggles
 import com.tangem.test.core.ProvideTestModels
@@ -26,17 +24,14 @@ internal class McpWalletLinkGateTest {
 
     private val mcpFeatureToggles: McpFeatureToggles = mockk()
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
-    private val walletsRepository: WalletsRepository = mockk()
     private val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk(relaxed = true)
-    private val walletId = UserWalletId("aabbcc")
     private val wallet: UserWallet = mockk()
 
-    private val gate = McpWalletLinkGate(mcpFeatureToggles, walletsRepository, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
+    private val gate = McpWalletLinkGate(mcpFeatureToggles, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
 
     @BeforeEach
     fun setup() {
-        clearMocks(mcpFeatureToggles, walletsRepository, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
-        every { wallet.walletId } returns walletId
+        clearMocks(mcpFeatureToggles, walletDeviceLinkRepository, ensureWalletLinkedUseCase)
     }
 
     @ParameterizedTest
@@ -46,8 +41,7 @@ internal class McpWalletLinkGateTest {
     ) = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns model.isEnabled
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns model.result
-        coEvery { walletsRepository.isWalletRegistered(walletId) } returns model.registered
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns model.outcome
 
         // Act
         val actual = gate.ensureLinked(wallet)
@@ -61,14 +55,13 @@ internal class McpWalletLinkGateTest {
     fun `GIVEN backend refused the wallet WHEN relink THEN link mark dropped before linking again`() = runTest {
         // Arrange
         every { mcpFeatureToggles.isWalletLinkingEnabled } returns true
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Result.Linked
-        coEvery { walletsRepository.isWalletRegistered(walletId) } returns true
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(wallet) } returns Outcome.Linked
 
         // Act
         val actual = gate.relink(wallet)
 
         // Assert
-        assertThat(actual).isEqualTo(Result.Linked)
+        assertThat(actual).isEqualTo(McpLinkResult.Linked)
         coVerifyOrder {
             walletDeviceLinkRepository.forgetLink(wallet)
             ensureWalletLinkedUseCase.requestIfNeeded(wallet)
@@ -76,12 +69,13 @@ internal class McpWalletLinkGateTest {
     }
 
     private fun provideTestModels() = listOf(
-        GateModel(false, Result.Dismissed, false, Result.Linked),
-        GateModel(true, Result.Linked, true, Result.Linked),
-        GateModel(true, Result.Linked, false, Result.Unavailable),
-        GateModel(true, Result.Dismissed, false, Result.Dismissed),
-        GateModel(true, Result.Unavailable, false, Result.Unavailable),
+        GateModel(false, Outcome.Dismissed, McpLinkResult.Linked),
+        GateModel(true, Outcome.Linked, McpLinkResult.Linked),
+        GateModel(true, Outcome.Dismissed, McpLinkResult.Dismissed),
+        GateModel(true, Outcome.NotSupported, McpLinkResult.NotSupported),
+        GateModel(true, Outcome.StatusUnknown, McpLinkResult.TryLater),
+        GateModel(true, Outcome.Unavailable, McpLinkResult.TryLater),
     )
 
-    data class GateModel(val isEnabled: Boolean, val result: Result, val registered: Boolean, val expected: Result)
+    data class GateModel(val isEnabled: Boolean, val outcome: Outcome, val expected: McpLinkResult)
 }
