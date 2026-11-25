@@ -192,6 +192,10 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
+        val ratingButton = ratingContent.takeIf { isRatingInActionsRow }
+        if (state.getHelpButton == null && isRatingInActionsRow) {
+            ActionsRow(ratingContent = ratingButton, getHelpButton = null)
+        }
         // Bottom "Go to provider" / "Go to verification" CTA — only on a provider-actionable terminal with a link.
         state.providerButton?.let { providerButton ->
             TangemButton(
@@ -203,10 +207,9 @@ private fun TwoAssetsContent(
                 onClick = providerButton.onClick,
             )
         }
-        ActionsRow(
-            ratingContent = ratingContent.takeIf { isRatingInActionsRow },
-            getHelpButton = state.getHelpButton,
-        )
+        state.getHelpButton?.let { helpButton ->
+            ActionsRow(ratingContent = ratingButton, getHelpButton = helpButton)
+        }
     }
 }
 
