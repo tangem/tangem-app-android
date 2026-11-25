@@ -18,19 +18,6 @@ internal class DefaultManageTokensComponentFactory @Inject constructor(
     override fun create(context: AppComponentContext, entry: ManageTokensEntry): ComposableContentComponent =
         when (entry) {
             is ManageTokensEntry.ManageTokens -> createManageTokens(context, entry)
-/*                 val source = when (entry.source) {
-                    ManageTokensEntry.ManageTokens.Source.SETTINGS -> ManageTokensSource.SETTINGS
-                    ManageTokensEntry.ManageTokens.Source.ACCOUNT -> ManageTokensSource.ACCOUNT
-                    ManageTokensEntry.ManageTokens.Source.WALLET -> ManageTokensSource.WALLET
-                }
-
-                val mode = entry.accountId?.let { ManageTokensMode.Account(it) } ?: ManageTokensMode.None
-
-                createComponentChild(
-                    context = context,
-                    params = ManageTokensComponent.Params(mode, source),
-                    componentFactory = manageTokensComponentFactory,
-                ) */
             is ManageTokensEntry.ChooseManagedTokens -> chooseManagedTokensComponentFactory.create(
                 context = context,
                 params = ChooseManagedTokensComponent.Params(

@@ -23,6 +23,7 @@ dependencies {
     implementation(projects.features.usedesk.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.walletconnect.api)
+    implementation(projects.store.features.appSettings.api)
 
     /* Project - Core */
     api(projects.core.analytics)

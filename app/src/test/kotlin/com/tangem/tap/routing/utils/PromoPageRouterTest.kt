@@ -2,7 +2,6 @@ package com.tangem.tap.routing.utils
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.uri.PromoPageUrlValidator
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
@@ -11,6 +10,7 @@ import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.features.marketing.api.promopage.PromoPageEntry
 import com.tangem.features.wallet.WalletEntry
+import com.tangem.store.features.appsettings.api.AppSettingsEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
@@ -115,7 +115,7 @@ internal class PromoPageRouterTest {
             runTest(UnconfinedTestDispatcher()) {
                 // Arrange
                 keptPage.value = PAGE
-                val currentRoute = MutableStateFlow<FeatureEntry?>(AppRoute.AppSettings)
+                val currentRoute = MutableStateFlow<FeatureEntry?>(AppSettingsEntry)
                 router.observe(backgroundScope, currentRoute, rootRouter)
 
                 // Act
@@ -187,7 +187,7 @@ internal class PromoPageRouterTest {
             }
 
         private fun provideTestModels() = listOf(
-            WaitingPageModel(name = "another screen", selectedWallet = unlockedWallet, route = AppRoute.AppSettings),
+            WaitingPageModel(name = "another screen", selectedWallet = unlockedWallet, route = AppSettingsEntry),
             WaitingPageModel(name = "locked wallet", selectedWallet = lockedWallet),
             WaitingPageModel(name = "no selected wallet", selectedWallet = null),
         )
