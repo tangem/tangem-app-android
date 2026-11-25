@@ -4,13 +4,13 @@ import android.net.Uri
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.Account
@@ -102,7 +102,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
             moneyAccountStatusSupplier,
             analyticsEventHandler,
         )
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         every { getUserWalletUseCase(any()) } returns unlockedWallet.right()
         coEvery { selectWalletUseCase(any()) } returns unlockedWallet.right()
         every { paymentAccountStatusSupplier(any<UserWalletId>()) } returns flowOf(ACTIVE_PAYMENT)
@@ -266,7 +266,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         val case: String,
         val payment: AccountStatus.Payment,
         val money: AccountStatus.Money?,
-        val expectedRoute: AppRoute?,
+        val expectedRoute: FeatureEntry?,
     ) {
         override fun toString(): String = case
     }

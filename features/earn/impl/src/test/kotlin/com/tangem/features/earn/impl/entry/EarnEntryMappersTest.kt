@@ -1,4 +1,4 @@
-package com.tangem.tap.routing.utils
+package com.tangem.features.earn.impl.entry
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.earn.EarnProductId

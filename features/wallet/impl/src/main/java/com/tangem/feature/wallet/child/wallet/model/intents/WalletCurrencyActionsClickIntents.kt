@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.bottomsheet.chooseaddress.ChooseAddressBottomSheetConfig
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
@@ -19,6 +18,7 @@ import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
@@ -633,7 +633,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun onMultiWalletActionClick(
         statusFlow: Flow<Lce<Throwable, Any>>,
-        route: AppRoute,
+        route: FeatureEntry,
         eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent,
     ) {
         modelScope.launch {
@@ -662,7 +662,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         }
     }
 
-    private fun handleContent(route: AppRoute, eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent) {
+    private fun handleContent(route: FeatureEntry, eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent) {
         analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Success))
 
         navigationRouter.push(route = route)
@@ -674,7 +674,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         uiMessageSender.send(WalletAlertUM.providersStillLoading())
     }
 
-    private suspend fun getSwapRoute(targetRoute: AppRoute): AppRoute {
+    private suspend fun getSwapRoute(targetRoute: FeatureEntry): FeatureEntry {
         val maybeSwapStories = getStoryContentUseCase.invokeSync(StoryContentIds.STORY_FIRST_TIME_SWAP.id)
         val shouldShowSwapStories = maybeSwapStories.getOrNull() != null
 

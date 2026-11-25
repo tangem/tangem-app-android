@@ -3,6 +3,7 @@ package com.tangem.tap.routing.utils
 import android.net.Uri
 import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
@@ -55,7 +56,7 @@ internal class RootDeepLinkDispatcherTest {
         urlOpener = urlOpener,
     )
 
-    private val currentRoute = MutableStateFlow<AppRoute?>(null)
+    private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
     private val router = mockk<Router>()
     private val requestScope = mockk<CoroutineScope>()
     private val mockedUri = mockk<Uri>(relaxed = true)
@@ -405,7 +406,7 @@ internal class RootDeepLinkDispatcherTest {
     /** Parks [mockedUri] and then makes [route] the active one, as the root does once its stack is resolved. */
     private fun TestScope.dispatchDeepLink(
         source: DeeplinkSource = DeeplinkSource.External,
-        route: AppRoute = WalletEntry,
+        route: FeatureEntry = WalletEntry,
     ) {
         dispatcher.observe(backgroundScope, currentRoute, router)
         deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, source)

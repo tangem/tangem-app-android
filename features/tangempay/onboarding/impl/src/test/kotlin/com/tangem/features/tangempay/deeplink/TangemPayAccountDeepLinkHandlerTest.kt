@@ -1,8 +1,8 @@
 package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
@@ -54,7 +54,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
         clearMocks(router, userWalletsListRepository, paymentAccountStatusFetcher, paymentAccountStatusSupplier)
         mockkObject(TangemLogger)
         every { TangemLogger.i(any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         coEvery { userWalletsListRepository.selectedUserWalletSync() } returns unlockedWallet()
         every { paymentAccountStatusSupplier.invoke(any<UserWalletId>()) } returns flowOf(paymentStatus())
     }

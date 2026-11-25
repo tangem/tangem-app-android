@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.routing.AppRoute
 import com.tangem.common.uri.PromoPageUrlValidator
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -114,7 +115,7 @@ internal class PromoPageRouterTest {
             runTest(UnconfinedTestDispatcher()) {
                 // Arrange
                 keptPage.value = PAGE
-                val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.AppSettings)
+                val currentRoute = MutableStateFlow<FeatureEntry?>(AppRoute.AppSettings)
                 router.observe(backgroundScope, currentRoute, rootRouter)
 
                 // Act
@@ -215,7 +216,7 @@ internal class PromoPageRouterTest {
     data class WaitingPageModel(
         val name: String,
         val selectedWallet: UserWallet?,
-        val route: AppRoute = WalletEntry,
+        val route: FeatureEntry = WalletEntry,
     ) {
         override fun toString(): String = name
     }

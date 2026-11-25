@@ -24,19 +24,17 @@ internal class DefaultTangemPayOnboardingComponentFactory @Inject constructor(
             is TangemPayOnboardingEntry.TangemPayOnboarding -> tangemPayOnboardingComponentFactory.create(
                 context = context,
                 params = when (val mode = entry.mode) {
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding -> ContinueOnboarding(
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding -> TangemPayOnboardingComponent.Params.ContinueOnboarding(
                         userWalletId = mode.userWalletId,
                     )
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FirstSetup -> HotWalletOnboarding(
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FirstSetup -> TangemPayOnboardingComponent.Params.HotWalletOnboarding(
                         userWalletId = mode.userWalletId,
                     )
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.Deeplink -> Deeplink(
-                        deeplink = mode.deeplink,
-                    )
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings -> FromBannerInSettings
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromAllServices -> FromAllServices
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain -> FromBannerOnMain
-            is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink -> MobileOnboardingDeeplink
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.Deeplink -> TangemPayOnboardingComponent.Params.Deeplink(deeplink = mode.deeplink)
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings -> TangemPayOnboardingComponent.Params.FromBannerInSettings
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromAllServices -> TangemPayOnboardingComponent.Params.FromAllServices
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain -> TangemPayOnboardingComponent.Params.FromBannerOnMain
+                    is TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink -> TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink
                 },
             )
             is TangemPayOnboardingEntry.TangemPayHotWalletOnboarding -> tangemPayWalletOnboardingComponentFactory.create(
