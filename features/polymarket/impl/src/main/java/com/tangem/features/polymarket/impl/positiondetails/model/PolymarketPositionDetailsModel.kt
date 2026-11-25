@@ -227,6 +227,7 @@ internal class PolymarketPositionDetailsModel @Inject constructor(
                 userWalletId = params.userWalletId,
                 positionId = loaded.id,
                 marketId = marketId,
+                closesAtMillis = event?.takeIf { it.id == loaded.eventId }?.cryptoWindow?.end?.toEpochMilli(),
             ),
         )
     }
