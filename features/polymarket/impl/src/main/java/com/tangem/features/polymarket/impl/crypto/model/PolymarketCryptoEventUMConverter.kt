@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.formatEasternDate
 import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketCountdown
+import com.tangem.features.polymarket.impl.common.polymarketTimeLeft
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.polymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
@@ -150,9 +151,9 @@ internal class PolymarketCryptoEventUMConverter(
             R.string.prediction_crypto_starts_in,
             wrappedList(formatPolymarketCountdown((window.start.toEpochMilli() - nowMillis).milliseconds)),
         )
-        PolymarketCryptoWindowPhase.LIVE -> resourceReference(
-            R.string.prediction_crypto_time_left,
-            wrappedList(formatPolymarketCountdown((window.end.toEpochMilli() - nowMillis).milliseconds)),
+        PolymarketCryptoWindowPhase.LIVE -> polymarketTimeLeft(
+            endMillis = window.end.toEpochMilli(),
+            nowMillis = nowMillis,
         )
         PolymarketCryptoWindowPhase.ENDED -> null
     }
