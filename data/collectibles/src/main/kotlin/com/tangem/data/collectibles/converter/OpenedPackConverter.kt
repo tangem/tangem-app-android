@@ -6,14 +6,15 @@ import com.tangem.domain.collectibles.models.OpenedCollectiblePack
 import com.tangem.grow.datasource.collectibles.models.response.CollectibleTxResponse
 import com.tangem.utils.converter.Converter
 
-internal object OpenedPackConverter : Converter<OpenedPackConverter.Input, OpenedCollectiblePack> {
+internal class OpenedPackConverter(
+    private val imagesFactory: CollectibleImagesFactory,
+) : Converter<OpenedPackConverter.Input, OpenedCollectiblePack> {
 
     override fun convert(value: Input): OpenedCollectiblePack = with(value.nft) {
         OpenedCollectiblePack(
             txId = value.txId,
             nftAddress = nftAddress,
-            imageFrontUrl = imageFront,
-            imageBackUrl = imageBack,
+            images = imagesFactory.create(nftAddress),
             rarity = CollectibleRarity.entries.firstOrNull { it.name.equals(other = rarity, ignoreCase = true) },
             gradingCompany = gradingCompany,
             gradeNum = gradeNum,

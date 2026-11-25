@@ -2,9 +2,12 @@ package com.tangem.features.collectibles.impl
 
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchListState
+import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.domain.collectibles.models.CollectibleImages
 import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
@@ -144,8 +147,7 @@ internal fun createNft(
         id = "12345678",
         gemrate = null,
     ),
-    frontImageUrl: String? = "https://tangem.com/nft.png",
-    backImageUrl: String? = null,
+    images: CollectibleImages = createImages(),
     insuredValue: BigDecimal? = BigDecimal("240"),
 ): CollectibleNft = CollectibleNft(
     nftAddress = nftAddress,
@@ -159,14 +161,12 @@ internal fun createNft(
     grade = grade,
     insuredValue = insuredValue,
     rarity = rarity,
-    frontImageUrl = frontImageUrl,
-    backImageUrl = backImageUrl,
+    images = images,
 )
 
 internal fun createOpenedPack(
     txId: String = "tx-id",
-    imageFrontUrl: String? = "https://tangem.com/front.png",
-    imageBackUrl: String? = "https://tangem.com/back.png",
+    images: CollectibleImages = createImages(),
     rarity: CollectibleRarity? = CollectibleRarity.UNCOMMON,
     gradingCompany: String? = "PSA",
     gradeNum: String? = "10",
@@ -178,8 +178,7 @@ internal fun createOpenedPack(
 ): OpenedCollectiblePack = OpenedCollectiblePack(
     txId = txId,
     nftAddress = "nft",
-    imageFrontUrl = imageFrontUrl,
-    imageBackUrl = imageBackUrl,
+    images = images,
     rarity = rarity,
     gradingCompany = gradingCompany,
     gradeNum = gradeNum,
@@ -188,6 +187,12 @@ internal fun createOpenedPack(
     cardName = cardName,
     serialNumber = serialNumber,
     insuredValue = insuredValue,
+)
+
+internal fun createImages(): CollectibleImages = CollectibleImages(
+    front = "https://tangem.com/front.png",
+    back = "https://tangem.com/back.png",
+    thumbnail = "https://tangem.com/thumbnail.png",
 )
 
 internal fun createNftBatch(
@@ -205,3 +210,38 @@ internal fun createNftsBatchListState(
     status = status,
     totalCount = totalCount,
 )
+
+internal fun createInventoryNft(
+    nftAddress: String = "nft_1",
+    year: String? = "2002",
+    serialNumber: String? = "88/105",
+    cardName: String? = "Unown T",
+    grade: CollectibleNft.Grade? = CollectibleNft.Grade(
+        company = "CGC",
+        value = "9",
+        label = "MINT 9",
+        id = "6165560022",
+        gemrate = "g9",
+    ),
+    insuredValue: BigDecimal? = BigDecimal("13"),
+    rarity: CollectibleRarity? = null,
+    images: CollectibleImages = createImages(),
+): CollectibleNft = CollectibleNft(
+    nftAddress = nftAddress,
+    type = CollectibleNft.Type.CARD,
+    name = "2002 Pokemon Neo Destiny Unown T",
+    description = null,
+    cardName = cardName,
+    serialNumber = serialNumber,
+    year = year,
+    set = null,
+    grade = grade,
+    insuredValue = insuredValue,
+    rarity = rarity,
+    images = images,
+)
+
+internal fun createInventoryItem(
+    nft: CollectibleNft = createInventoryNft(),
+    buybackOffer: CollectibleBuybackOffer? = null,
+): CollectibleInventoryItem = CollectibleInventoryItem(nft = nft, buybackOffer = buybackOffer)

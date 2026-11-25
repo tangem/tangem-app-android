@@ -73,8 +73,8 @@ private fun ButtonsFooter(state: EarnResultUM) {
         fadeEnabled = false,
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.secondary?.let { EarnFlowButton(button = it, modifier = Modifier.weight(1f)) }
-            state.primary?.let { EarnFlowButton(button = it, modifier = Modifier.weight(1f)) }
+            state.secondary?.let { TangemButton(buttonUM = it, modifier = Modifier.weight(1f)) }
+            state.primary?.let { TangemButton(buttonUM = it, modifier = Modifier.weight(1f)) }
         }
     }
 }

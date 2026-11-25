@@ -10,6 +10,8 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -22,6 +24,8 @@ internal class AmplitudeABTestsManager(
     private lateinit var client: ExperimentClient
 
     private val variantsFetched = CompletableDeferred<Unit>()
+
+    private val userState = MutableStateFlow(UserState())
 
     private val logger = TangemLogger.withTag(TAG)
 
@@ -42,15 +46,11 @@ internal class AmplitudeABTestsManager(
                 .build(),
         )
 
+        // The client keeps the variants of whichever response comes last, so one coroutine fetches one at a time
         scope.launch {
-            try {
-                client.fetch().get()
-                val allVariants = client.all()
-                logAllVariants(allVariants)
-            } catch (exception: Exception) {
-                logger.e("Failed to fetch AB test variants", exception)
-            } finally {
-                variantsFetched.complete(Unit)
+            fetchLaunchVariants()
+            userState.collect { (requestedUser, fetchedUserId) ->
+                if (requestedUser != null && fetchedUserId == null) fetchVariants(requestedUser)
             }
         }
     }
@@ -61,18 +61,20 @@ internal class AmplitudeABTestsManager(
         productType?.let { userProperties[AnalyticsParam.PRODUCT_TYPE] = it }
         firmware?.let { userProperties[AnalyticsParam.FIRMWARE] = it }
 
-        fetchIfUserChanged(
-            ExperimentUser
-                .builder()
-                .userId(userId)
-                .userProperties(userProperties)
-                .build(),
-        )
+        val user = ExperimentUser
+            .builder()
+            .userId(userId)
+            .userProperties(userProperties)
+            .build()
+
+        // The tracking context is set several times in a row for the same wallet
+        userState.update { state -> if (state.requestedUser == user) state else UserState(requestedUser = user) }
     }
 
     // No fetch here: the analytics SDK clears its user id asynchronously, so a fetch could still go out for the
     // removed wallet. Variants are fetched again once the next wallet sets its user.
     override fun removeUserProperties() {
+        userState.value = UserState()
         client.setUser(ExperimentUser())
     }
 
@@ -97,12 +99,29 @@ internal class AmplitudeABTestsManager(
         return client.variant(key).value
     }
 
-    // The tracking context is set several times in a row for the same wallet
-    @Synchronized
-    private fun fetchIfUserChanged(user: ExperimentUser) {
-        val currentUser = client.getUser() ?: ExperimentUser()
-        if (user == currentUser) return
-        client.fetch(user)
+    override fun hasFetchedVariants(userId: String): Boolean = userState.value.fetchedUserId == userId
+
+    private fun fetchLaunchVariants() {
+        try {
+            client.fetch().get()
+            logAllVariants(client.all())
+        } catch (exception: Exception) {
+            logger.e("Failed to fetch AB test variants", exception)
+        } finally {
+            variantsFetched.complete(Unit)
+        }
+    }
+
+    private fun fetchVariants(user: ExperimentUser) {
+        try {
+            client.fetch(user).get()
+            logAllVariants(client.all())
+            userState.update { state ->
+                if (state.requestedUser == user) state.copy(fetchedUserId = user.userId) else state
+            }
+        } catch (exception: Exception) {
+            logger.e("Failed to fetch AB test variants for the user", exception)
+        }
     }
 
     private suspend fun awaitVariantsFetched() {
@@ -135,6 +154,9 @@ internal class AmplitudeABTestsManager(
 
         logger.i(message)
     }
+
+    /** [fetchedUserId] is set only once the variants on the device are the response for [requestedUser]. */
+    private data class UserState(val requestedUser: ExperimentUser? = null, val fetchedUserId: String? = null)
 
     private companion object {
         const val TAG = "AmplitudeABTestsManager"

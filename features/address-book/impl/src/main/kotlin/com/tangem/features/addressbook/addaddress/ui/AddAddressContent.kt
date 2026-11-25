@@ -17,8 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.TextReference
@@ -149,14 +148,10 @@ private fun NetworkSelector(chosenNetworkStateUM: AddAddressUM.ChosenNetworkStat
 private fun ColumnScope.AddButton(buttonUM: TangemButtonUM) {
     Spacer(modifier = Modifier.weight(1f))
     TangemButton(
+        buttonUM = buttonUM,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        onClick = buttonUM.onClick,
-        isEnabled = buttonUM.isEnabled,
-        isLoading = buttonUM.isLoading,
-        size = TangemButton.Size.X12,
-        text = buttonUM.text,
     )
 }
 
@@ -182,7 +177,8 @@ private fun Preview_AddAddressContent() {
                 ),
                 buttonUM = TangemButtonUM(
                     text = TextReference.Res(R.string.address_book_add_address),
-                    type = TangemButtonType.Primary,
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X12,
                     isEnabled = false,
                     onClick = { },
                 ),

@@ -10,4 +10,5 @@ internal data class ReceiveHelperInstructionUM(
     val tip: TextReference?,
     val address: String,
     val onCopyAddressClick: () -> Unit,
+    val onNeedHelpClick: () -> Unit,
 )

@@ -42,8 +42,7 @@ import com.tangem.domain.models.wallet.*
 import com.tangem.domain.notifications.GetIsHuaweiDeviceWithoutGoogleServicesUseCase
 import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.onboarding.repository.OnboardingRepository as WalletOnboardingRepository
-import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
-import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCase
 import com.tangem.domain.pushnotificationpreferences.PreloadWalletPushNotificationPreferencesUseCase
 import com.tangem.domain.qrscanning.models.ClassifiedQrContent
 import com.tangem.domain.qrscanning.models.QrResultSource
@@ -83,6 +82,8 @@ import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvid
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
+import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.*
@@ -94,8 +95,6 @@ import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
-
-private const val TANGEM_PAY_UPDATE_INTERVAL = 60_000L
 
 @Suppress("LongParameterList", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,7 +132,7 @@ internal class WalletModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val yieldSupplyApyUpdateUseCase: YieldSupplyApyUpdateUseCase,
     private val yieldModePromoTrigger: YieldModePromoTrigger,
-    private val tangemPayOnboardingRepository: OnboardingRepository,
+    private val nativeSurveyInviteTrigger: NativeSurveyInviteTrigger,
     private val walletOnboardingRepository: WalletOnboardingRepository,
     private val getAppThemeModeUseCase: GetAppThemeModeUseCase,
     private val trackingContextProxy: TrackingContextProxy,
@@ -152,7 +151,7 @@ internal class WalletModel @Inject constructor(
     private val allServicesFeatureToggles: AllServicesFeatureToggles,
     private val resolveQrSendTargetsUseCase: ResolveQrSendTargetsUseCase,
     private val deeplinkLauncher: DeeplinkLauncher,
-    private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
+    private val fetchTangemPayAccountStatusesUseCase: FetchTangemPayAccountStatusesUseCase,
     private val uiMessageSender: UiMessageSender,
     private val startAssetsDiscoveryUseCase: StartAssetsDiscoveryUseCase,
     private val syncAddressBooksUseCase: SyncAddressBooksUseCase,
@@ -166,12 +165,12 @@ internal class WalletModel @Inject constructor(
 
     val askBiometryModelCallbacks = AskBiometryModelCallbacks()
     val tangemPayKycRejectedCallbacks = TangemPayKycRejectedCallbacks()
+    val moneyAccountActivationCallback = MoneyAccountActivationCallback()
     val askForPushNotificationsModelCallbacks = AskForPushNotificationsCallbacks()
     val uiState: StateFlow<WalletScreenState> = stateHolder.uiState
 
     private val walletsUpdateJobHolder = JobHolder()
     private val refreshWalletJobHolder = JobHolder()
-    private val updateTangemPayJobHolder = JobHolder()
 
     private var shouldRefreshWallet = false
     private val expressTxStatusTaskScheduler = SingleTaskScheduler<Unit>()
@@ -287,7 +286,8 @@ internal class WalletModel @Inject constructor(
         }
     }
 
-    fun suggestYieldModePromo() {
+    /** The Yield Mode promo goes first; the survey invitation gets the slot only if the promo leaves it free. */
+    fun suggestPromoSheet() {
         modelScope.launch {
             val userWallet = userWalletsListRepository.selectedUserWalletSync() ?: return@launch
             val userWalletId = userWallet.walletId
@@ -301,10 +301,26 @@ internal class WalletModel @Inject constructor(
                     userWalletsListRepository.selectedUserWallet.map { it?.walletId }.filter { it != userWalletId },
                     hasUserInteracted.filter { it },
                 ).map {},
-            ) ?: return@launch
+            )
 
-            innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.YieldModePromo(offer))
+            if (offer != null) innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.YieldModePromo(offer))
+            // Checked after a shown promo too: the busy surface uses up the survey's one check of the launch
+            suggestSurveyInvite(userWallet)
         }
+    }
+
+    private suspend fun suggestSurveyInvite(userWallet: UserWallet) {
+        val isSlotTaken = suspend {
+            isBottomSheetExpectedOutsideSlot(userWallet) ||
+                walletDeepLinkActionListener.isOpenedByLinkOrPush.value ||
+                isSurfaceBusy.value ||
+                screenLifecycleProvider.isBackgroundState.value ||
+                userWalletsListRepository.selectedUserWallet.value?.walletId != userWallet.walletId
+        }
+        val invite = nativeSurveyInviteTrigger.findInvite(userWallet, isSlotTaken) ?: return
+        if (isSlotTaken()) return
+
+        innerWalletRouter.dialogNavigation.activate(WalletDialogConfig.SurveyInvite(invite))
     }
 
     /** The finish activation sheet of a hot wallet without a backup and the interrupted backup dialog skip the slot. */
@@ -345,7 +361,7 @@ internal class WalletModel @Inject constructor(
                     analyticsEventsHandler.send(
                         WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
                             hasMobileWallet = hasMobileWallet,
-                            accountsCount = accountList?.accountsCountWithoutJoint(),
+                            accountsCount = accountList?.personalAccountsCount(),
                             jointAccountsCounts = jointAccountsCounts,
                             isBackedUp = isWalletBackedUpUseCase(selectedWallet),
                             completedBackups = getCompletedBackupsUseCase(selectedWallet),
@@ -562,42 +578,15 @@ internal class WalletModel @Inject constructor(
     }
 
     private fun subscribeTangemPayOnWalletState() {
-        /**
-         * Update state each time a user opens/returns to wallet screen
-         * and every minute while user stays on the main screen
-         */
-
         combine(
             flow = screenLifecycleProvider.isBackgroundState,
-            flow2 = uiState.mapNotNull {
-                it.wallets.getOrNull(it.selectedWalletIndex)?.walletCardState?.id
-            }.distinctUntilChanged(),
+            flow2 = uiState
+                .mapNotNull { it.wallets.getOrNull(it.selectedWalletIndex)?.walletCardState?.id }
+                .distinctUntilChanged(),
             transform = ::Pair,
         ).onEach { (inBackground, userWalletId) ->
-            if (inBackground) {
-                updateTangemPayJobHolder.cancel()
-                return@onEach
-            }
-
-            val savedCustomerInfo =
-                tangemPayOnboardingRepository.getSavedCustomerInfo(userWalletId)
-
-            val isShouldLaunchPeriodicUpdate = savedCustomerInfo?.cardInfo == null &&
-                tangemPayOnboardingRepository.isTangemPayInitialDataProduced(userWalletId)
-
-            if (isShouldLaunchPeriodicUpdate) {
-                updateTangemPayJobHolder.cancel()
-                modelScope.launch {
-                    paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-                    while (isActive) {
-                        delay(TANGEM_PAY_UPDATE_INTERVAL)
-                        paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-                    }
-                }.saveIn(updateTangemPayJobHolder)
-            } else {
-                // Don't refresh customer info periodically if the card was already issued, only update on swipe to refresh
-                paymentAccountStatusFetcher.invoke(PaymentAccountStatusFetcher.Params(userWalletId))
-            }
+            if (inBackground) return@onEach
+            fetchTangemPayAccountStatusesUseCase(userWalletId)
         }.launchIn(modelScope)
     }
 
@@ -1040,6 +1029,12 @@ internal class WalletModel @Inject constructor(
         }
     }
 
+    inner class MoneyAccountActivationCallback : MoneyAccountActivationComponent.ModelCallback {
+        override fun onActivationDismiss() {
+            innerWalletRouter.dialogNavigation.dismiss()
+        }
+    }
+
     inner class TangemPayKycRejectedCallbacks : KycRejectedCallbacks {
         override fun onClickYourProfile(userWalletId: UserWalletId) {
             clickIntents.onKycRejectedOpenProfileClicked(userWalletId)
@@ -1082,8 +1077,8 @@ private fun AccountList.listedJointAccountIds(): Set<String> = accounts
     .filterIsInstance<Account.Joint>()
     .mapTo(mutableSetOf()) { it.accountId.value.lowercase() }
 
-// Joint accounts are reported by their own counters
-internal fun AccountList.accountsCountWithoutJoint(): Int = accounts.count { it !is Account.Joint }
+/** Joint accounts are reported by their own counters; Payment, Money and the other service accounts by none */
+internal fun AccountList.personalAccountsCount(): Int = accounts.count { it is Account.Personal }
 
 /** Archived joint accounts are not in [accountList], so only the statuses of the accounts it holds are counted */
 internal fun jointAccountsCounts(

@@ -105,7 +105,7 @@ private fun AddToPortfolioRouteContent(animatedStack: ChildStack<AddToPortfolioR
  * accounts mode is on — so its header is read off the component instead of the static route spec.
  */
 @Composable
-private fun ChildStack<AddToPortfolioRoutes, ComposableContentComponent>.titleOfActiveRoute(): TextReference {
+internal fun ChildStack<AddToPortfolioRoutes, ComposableContentComponent>.titleOfActiveRoute(): TextReference {
     val spec = active.configuration.uiSpec()
     val selector = active.instance as? PortfolioSelectorComponent
     return if (active.configuration == AddToPortfolioRoutes.PortfolioSelector && selector != null) {

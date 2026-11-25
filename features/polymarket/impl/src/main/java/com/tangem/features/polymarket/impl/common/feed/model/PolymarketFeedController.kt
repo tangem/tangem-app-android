@@ -70,7 +70,13 @@ internal class PolymarketFeedController(
     private val hasRefreshError = MutableStateFlow(false)
     private val feedRefreshJob = JobHolder()
     private val sports = PolymarketFeedSports(observeSports, isPhaseTwoEnabled)
-    private val quotes = PolymarketFeedQuotes(observeQuotes, isPhaseTwoEnabled)
+    private val quotes = PolymarketFeedQuotes(
+        observeQuotes = observeQuotes,
+        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isCryptoUpDownEnabled = eventConverter.cryptoWindowClock != null,
+    )
+    private val feedClock = PolymarketFeedClock(eventConverter.cryptoWindowClock)
+    private val windowReload = PolymarketFeedWindowReload(eventConverter.cryptoWindowClock)
 
     init {
         activeFeedFlow.distinctUntilChangedBy { it.config }.flatMapLatest { selection ->
@@ -81,13 +87,20 @@ internal class PolymarketFeedController(
                     started = SharingStarted.Eagerly,
                     initialValue = PolymarketSportsState(emptyMap()),
                 )
+                val now = feedClock.observe(selectedFeeds, isResumed).stateIn(
+                    scope = this,
+                    started = SharingStarted.Eagerly,
+                    initialValue = feedClock.nowMillis(),
+                )
+                launch { windowReload.watch(selectedFeeds, isResumed) }
                 selectedFeeds.flatMapLatest { feed ->
                     combine(
                         flow = feed.batchFlow.state,
                         flow2 = games,
-                        flow3 = quotes.observe(feed, games, isResumed),
+                        flow3 = quotes.observe(feed = feed, sports = games, isResumed = isResumed, now = now),
                         flow4 = hasRefreshError,
-                    ) { batch, state, prices, refreshError ->
+                        flow5 = now,
+                    ) { batch, state, prices, refreshError, _ ->
                         val content = PolymarketFeedContentTransformer(
                             batchListState = batch,
                             eventUMConverter = eventConverter,

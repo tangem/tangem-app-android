@@ -48,22 +48,37 @@ internal class JointAccountsCountsTest {
     @Test
     fun `GIVEN crypto and joint accounts WHEN accounts counted THEN joint accounts are left out`() {
         // Act
-        val actual = accountList.accountsCountWithoutJoint()
+        val actual = accountList.personalAccountsCount()
 
         // Assert
         assertThat(actual).isEqualTo(1)
     }
 
     @Test
-    fun `GIVEN no joint accounts WHEN accounts counted THEN every account is counted`() {
+    fun `GIVEN payment and money accounts WHEN accounts counted THEN service accounts are left out`() {
+        // Arrange
+        val userWalletId = accountList.userWalletId
+        val withServiceAccounts = accountList.copy(
+            accounts = accountList.accounts + Account.Payment(userWalletId) + Account.Money(userWalletId),
+        )
+
+        // Act
+        val actual = withServiceAccounts.personalAccountsCount()
+
+        // Assert
+        assertThat(actual).isEqualTo(1)
+    }
+
+    @Test
+    fun `GIVEN crypto accounts only WHEN accounts counted THEN every account is counted`() {
         // Arrange
         val cryptoOnly = MockAccounts.createAccountList(activeAccounts = 3)
 
         // Act
-        val actual = cryptoOnly.accountsCountWithoutJoint()
+        val actual = cryptoOnly.personalAccountsCount()
 
         // Assert
-        assertThat(actual).isEqualTo(cryptoOnly.accounts.size)
+        assertThat(actual).isEqualTo(3)
     }
 
     private fun jointAccount(id: String, status: JointAccount.Status) = JointAccount(

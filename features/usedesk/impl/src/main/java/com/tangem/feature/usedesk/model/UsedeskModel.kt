@@ -63,7 +63,7 @@ internal class UsedeskModel @Inject constructor(
                         clientId = clientId,
                         clientEmail = params.clientEmail ?: params.walletMetaInfo.userWalletId?.stringValue,
                         clientInitMessage = params.prefilledMessage,
-                        additionalFields = additionalFieldsFor(params.source),
+                        additionalFields = usedeskAdditionalFields(params.source),
                         tokenTtlMillis = usedeskTokenTtlManager.getTokenTtlMillisSync(),
                     ),
                 )
@@ -115,14 +115,6 @@ internal class UsedeskModel @Inject constructor(
         super.onDestroy()
     }
 
-    private fun additionalFieldsFor(source: ScreensSources): Map<Long, String> = when (source) {
-        ScreensSources.Swap -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SWAP_ADDITIONAL_FIELD_VALUE)
-        ScreensSources.SocialLogin -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE)
-        ScreensSources.Predictions -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to PREDICTIONS_ADDITIONAL_FIELD_VALUE)
-        ScreensSources.Collectibles -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to COLLECTIBLES_ADDITIONAL_FIELD_VALUE)
-        else -> emptyMap()
-    }
-
     private fun logsTopicFor(source: ScreensSources): SupportChatTopic? = when (source) {
         ScreensSources.Predictions -> SupportChatTopic.PREDICTIONS
         ScreensSources.Collectibles -> SupportChatTopic.PACKS
@@ -147,11 +139,5 @@ internal class UsedeskModel @Inject constructor(
         const val URL_CHAT_API = "https://ud.tangem.org"
         const val COMPANY_ID = "2"
         const val CHANNEL_ID = "54"
-
-        const val SOURCE_ADDITIONAL_FIELD_ID = 245L
-        const val SWAP_ADDITIONAL_FIELD_VALUE = "swap"
-        const val SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE = "social_login"
-        const val PREDICTIONS_ADDITIONAL_FIELD_VALUE = "polymarket"
-        const val COLLECTIBLES_ADDITIONAL_FIELD_VALUE = "Packs"
     }
 }

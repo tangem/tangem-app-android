@@ -20,7 +20,7 @@ internal class UpdateSaveButtonTransformer(
             saveButton = prevState.saveButton.copy(
                 isEnabled = isEnabled,
                 isLoading = isLoading,
-                tangemIconUM = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { isColdWallet },
+                iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeIf { isColdWallet },
                 text = if (isNewContact) {
                     resourceReference(R.string.address_book_add_contact)
                 } else {

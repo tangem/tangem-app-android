@@ -9,6 +9,7 @@ import com.tangem.blockchain.nft.models.NFTAsset
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.models.EventTransactionTypeDto
+import com.tangem.domain.transaction.models.SignedEvmTransaction
 import java.math.BigInteger
 
 interface TransactionRepository {
@@ -116,6 +117,24 @@ interface TransactionRepository {
         userWalletId: UserWalletId,
         network: Network,
     ): com.tangem.blockchain.extensions.Result<List<ByteArray>>
+
+    /**
+     * Signs [transactionData] with one tap and assigns consecutive nonces, sending nothing. Fails in a non-EVM
+     * network and in an EVM network that signs one by one.
+     */
+    suspend fun signEvmBatch(
+        transactionData: List<TransactionData>,
+        signer: TransactionSigner,
+        userWalletId: UserWalletId,
+        network: Network,
+    ): com.tangem.blockchain.extensions.Result<List<SignedEvmTransaction>>
+
+    /** @return the hash of the sent transaction */
+    suspend fun broadcastSignedTransaction(
+        rawTransaction: String,
+        userWalletId: UserWalletId,
+        network: Network,
+    ): com.tangem.blockchain.extensions.Result<String>
 
     suspend fun sendTransactionHash(hash: String, transactionType: EventTransactionTypeDto, userAddress: String?)
 }
