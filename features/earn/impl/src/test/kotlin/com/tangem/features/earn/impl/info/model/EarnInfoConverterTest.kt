@@ -121,6 +121,18 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
+        fun `GIVEN Ready with an offer title WHEN convert THEN title is the offer title`() {
+            // Arrange
+            val offerTitle = stringReference("Offer")
+
+            // Act
+            val actual = requireNotNull(convert(ready = ready.copy(title = offerTitle)))
+
+            // Assert
+            assertThat(actual.title).isEqualTo(offerTitle)
+        }
+
+        @Test
         fun `GIVEN details with info and link WHEN row clicks THEN callbacks receive the info and the url`() {
             // Arrange
             val info = EarnRowInfo.Text(title = stringReference("Risk"), text = stringReference("How risky"))
@@ -436,6 +448,36 @@ internal class EarnInfoConverterTest {
         }
 
         @Test
+        fun `GIVEN negative earned amount row WHEN convert THEN the row text starts with minus`() {
+            // Arrange
+            val earned = BigDecimal("-0.01")
+            val positionRows = listOf(EarnRow(stringReference("Earned"), EarnValue.Amount(earned)))
+            val state = readyWith(position.copy(rows = positionRows))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state, isBalanceHidden = false))
+
+            // Assert
+            val text = actual.myFunds.rows.single().value
+            assertThat(text).isEqualTo(stringReference(cryptoText(earned)))
+            assertThat(cryptoText(earned)).startsWith("-")
+        }
+
+        @Test
+        fun `GIVEN negative position amount WHEN convert THEN fiat balance starts with minus`() {
+            // Arrange
+            val amount = BigDecimal("-0.01")
+            val state = readyWith(position.copy(cryptoAmount = amount))
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.balanceFiat).isEqualTo(stringReference(fiatText(amount.multiply(RATE))))
+            assertThat(fiatText(amount.multiply(RATE))).startsWith("-")
+        }
+
+        @Test
         fun `GIVEN hidden balance WHEN convert THEN only the amounts of my funds are masked`() {
             // Arrange
             val positionRows = listOf(
@@ -590,6 +632,28 @@ internal class EarnInfoConverterTest {
 
             // Assert
             assertThat(calls).containsExactly(Call.HowItWorks(howItWorks))
+        }
+
+        @Test
+        fun `GIVEN ready with own howItWorks WHEN onHowItWorksClick THEN callbacks receive the ready one`() {
+            // Arrange
+            val own = EarnHowItWorks(
+                title = stringReference("Offer: how it works"),
+                entries = listOf(EarnTextBlock(stringReference("Deposit"), stringReference("Your ETH is deposited"))),
+            )
+            val ofProduct = EarnHowItWorks(
+                title = stringReference("How it works"),
+                entries = listOf(EarnTextBlock(stringReference("Supply"), stringReference("Your ETH is supplied"))),
+            )
+            val actual = requireNotNull(
+                convert(ready = ready.copy(howItWorks = own), product = withHowItWorks(ofProduct)),
+            )
+
+            // Act
+            actual.myFunds.onHowItWorksClick?.invoke()
+
+            // Assert
+            assertThat(calls).containsExactly(Call.HowItWorks(own))
         }
 
         @Test

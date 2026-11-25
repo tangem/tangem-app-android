@@ -79,7 +79,7 @@ internal class EarnYieldSheetConverter @Inject constructor(
 
         return EarnYieldRowUM(
             id = summary.productId,
-            title = product.title,
+            title = summary.title ?: product.title,
             icon = product.provider.icon,
             rate = summary.rateText,
             isActive = position != null,

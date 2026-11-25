@@ -14,6 +14,7 @@ import java.math.BigDecimal
  * @property position not null when the user has a position, so the product is active
  * @property route where a click on the badge or the For You card leads if this product wins: an existing screen, or
  * `null` to open Earn
+ * @property title the name of the offer when the product has several per currency; `null` takes the product title
  */
 data class EarnProductSummary(
     val productId: EarnProductId,
@@ -25,6 +26,7 @@ data class EarnProductSummary(
     val source: StatusSource,
     val onClickAction: EarnAction,
     val route: Route? = null,
+    val title: TextReference? = null,
 )
 
 enum class EarnRisk { Low, Medium, High }
