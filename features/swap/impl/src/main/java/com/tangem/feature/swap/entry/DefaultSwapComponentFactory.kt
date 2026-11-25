@@ -1,6 +1,5 @@
 package com.tangem.feature.swap.entry
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
@@ -21,9 +20,9 @@ internal class DefaultSwapComponentFactory @Inject constructor(
                 userWalletId = entry.userWalletId,
                 screenSource = entry.screenSource,
                 fromCurrencyPosition = when (entry.fromCurrencyPosition) {
-                    AppRoute.Swap.CurrencyPosition.FROM -> SwapComponent.Params.CurrencyPosition.FROM
-                    AppRoute.Swap.CurrencyPosition.TO -> SwapComponent.Params.CurrencyPosition.TO
-                    AppRoute.Swap.CurrencyPosition.ANY -> SwapComponent.Params.CurrencyPosition.ANY
+                    SwapEntry.CurrencyPosition.FROM -> SwapComponent.Params.CurrencyPosition.FROM
+                    SwapEntry.CurrencyPosition.TO -> SwapComponent.Params.CurrencyPosition.TO
+                    SwapEntry.CurrencyPosition.ANY -> SwapComponent.Params.CurrencyPosition.ANY
                 },
                 fromAmount = entry.fromAmount,
                 providerId = entry.providerId,

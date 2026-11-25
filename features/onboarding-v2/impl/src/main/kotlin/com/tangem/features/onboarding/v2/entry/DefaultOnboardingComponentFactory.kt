@@ -1,6 +1,5 @@
 package com.tangem.features.onboarding.v2.entry
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
@@ -16,19 +15,19 @@ internal class DefaultOnboardingComponentFactory @Inject constructor(
             params = OnboardingEntryComponent.Params(
                 scanResponse = entry.scanResponse,
                 mode = when (val mode = entry.mode) {
-                    is AppRoute.Onboarding.Mode.Onboarding ->
+                    is OnboardingEntry.Mode.Onboarding ->
                         OnboardingEntryComponent.Mode.Onboarding
-                    is AppRoute.Onboarding.Mode.AddBackupWallet1 ->
+                    is OnboardingEntry.Mode.AddBackupWallet1 ->
                         OnboardingEntryComponent.Mode.AddBackupWallet1
-                    is AppRoute.Onboarding.Mode.WelcomeOnlyTwin ->
+                    is OnboardingEntry.Mode.WelcomeOnlyTwin ->
                         OnboardingEntryComponent.Mode.WelcomeOnlyTwin
-                    is AppRoute.Onboarding.Mode.RecreateWalletTwin ->
+                    is OnboardingEntry.Mode.RecreateWalletTwin ->
                         OnboardingEntryComponent.Mode.RecreateWalletTwin
-                    is AppRoute.Onboarding.Mode.ContinueFinalize ->
+                    is OnboardingEntry.Mode.ContinueFinalize ->
                         OnboardingEntryComponent.Mode.ContinueFinalize
-                    is AppRoute.Onboarding.Mode.UpgradeHotWallet ->
+                    is OnboardingEntry.Mode.UpgradeHotWallet ->
                         OnboardingEntryComponent.Mode.UpgradeHotWallet(mode.userWalletId)
-                    is AppRoute.Onboarding.Mode.AddressSync ->
+                    is OnboardingEntry.Mode.AddressSync ->
                         OnboardingEntryComponent.Mode.AddressSync(
                             mode.userWalletId,
                             mode.isWalletStarted,
