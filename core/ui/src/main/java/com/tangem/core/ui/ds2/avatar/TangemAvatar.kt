@@ -33,7 +33,7 @@ import com.tangem.core.ui.res.generated.icons.ic_grid_plus_20
  * coloured glyph or letter, a person's initial, an address identicon, a status glyph, a transaction's icon,
  * or an arbitrary image asset.
  *
- * Version: 1.3.3
+ * Version: 1.3.4
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=9737-838)
  *
@@ -72,7 +72,7 @@ fun TangemAvatar(
 /** Public API surface of [TangemAvatar]. */
 object TangemAvatar {
 
-    val version = DsVersion(major = 1, minor = 3, patch = 3)
+    val version = DsVersion(major = 1, minor = 3, patch = 4)
 
     /** Fixed size presets: `X72` = 72dp … `X16` = 16dp. */
     enum class Size { X72, X44, X40, X16 }
@@ -209,11 +209,15 @@ object TangemAvatar {
          * @param icon Glyph to draw.
          * @param appearance Colour scheme. See [Appearance].
          * @param shape Outline. See [Shape].
+         * @param isIllustration Draws [icon] over the whole avatar instead of the size's glyph slot, for an
+         * `il_account_*` illustration whose artwork carries its own padding — as [Account] draws it, but in
+         * the [appearance] colours.
          */
         data class Icon(
             internal val icon: Either<Int, ImageVector>,
             val appearance: Appearance = Appearance.Neutral,
             override val shape: Shape = Shape.Circle,
+            val isIllustration: Boolean = false,
         ) : UiState() {
 
             constructor(
@@ -226,7 +230,8 @@ object TangemAvatar {
                 imageVector: ImageVector,
                 appearance: Appearance = Appearance.Neutral,
                 shape: Shape = Shape.Circle,
-            ) : this(Either.Right(imageVector), appearance, shape)
+                isIllustration: Boolean = false,
+            ) : this(Either.Right(imageVector), appearance, shape, isIllustration)
         }
 
         /**
@@ -320,6 +325,14 @@ private fun TangemAvatarPreview() {
                 imageVector = Icons.ic_grid_plus_20,
                 appearance = TangemAvatar.Appearance.Info,
                 shape = TangemAvatar.Shape.RoundedSquare,
+            ),
+        )
+        PreviewRow(
+            state = TangemAvatar.UiState.Icon(
+                imageVector = Icons.il_account_airplane,
+                appearance = TangemAvatar.Appearance.Info,
+                shape = TangemAvatar.Shape.RoundedSquare,
+                isIllustration = true,
             ),
         )
         PreviewRow(

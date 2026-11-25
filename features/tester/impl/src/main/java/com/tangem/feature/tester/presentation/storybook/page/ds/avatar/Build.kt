@@ -17,6 +17,7 @@ internal fun StateUpdater<TangemAvatarStory>.build(): TangemAvatarStory {
         hasAccountIndicator = false,
         hasLetter = false,
         isRemoteAsset = false,
+        isIllustration = false,
         isRoundedSquare = true,
         onVariantChange = { variant ->
             updateStory { it.copy(variant = variant, isRoundedSquare = variant == TangemAvatarStory.Variant.Account) }
@@ -30,6 +31,7 @@ internal fun StateUpdater<TangemAvatarStory>.build(): TangemAvatarStory {
         onAccountIndicatorToggle = { updateStory { it.copy(hasAccountIndicator = !it.hasAccountIndicator) } },
         onLetterToggle = { updateStory { it.copy(hasLetter = !it.hasLetter) } },
         onRemoteAssetToggle = { updateStory { it.copy(isRemoteAsset = !it.isRemoteAsset) } },
+        onIllustrationToggle = { updateStory { it.copy(isIllustration = !it.isIllustration) } },
         onRoundedSquareToggle = { updateStory { it.copy(isRoundedSquare = !it.isRoundedSquare) } },
     )
 }
