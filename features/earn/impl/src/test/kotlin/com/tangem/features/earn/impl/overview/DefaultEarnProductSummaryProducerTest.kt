@@ -546,6 +546,38 @@ internal class DefaultEarnProductSummaryProducerTest {
     }
 
     @Test
+    fun `GIVEN product with two offers for one currency WHEN summaries produced THEN both listed in order`() =
+        runTest {
+            // Arrange
+            val lowOffer = createSummary(productId = EarnProductId.offer("multi", "low"), rate = createRate("0.03"))
+            val highOffer = createSummary(productId = EarnProductId.offer("multi", "high"), rate = createRate("0.07"))
+            val singleSummary = createSummary(productId = SINGLE_ID, rate = createRate("0.05"))
+            val multi = TestEarnProduct(
+                id = EarnProductId("multi"),
+                rank = 0,
+                offersFlow = flowOf(mapOf(ETH_ID to listOf(lowOffer, highOffer))),
+            )
+            val single = TestEarnProduct(
+                id = SINGLE_ID,
+                rank = 1,
+                summariesFlow = flowOf(mapOf(ETH_ID to singleSummary)),
+            )
+            val producer = createSummaryProducer(products = setOf(multi, single))
+
+            // Act
+            val frames = getEmittedValues(producer.produce())
+            runCurrent()
+
+            // Assert
+            val expected = EarnProductSummaries(
+                products = mapOf(ETH_ID to listOf(highOffer, singleSummary, lowOffer)),
+                rateSources = emptyMap(),
+                source = StatusSource.ACTUAL,
+            )
+            assertThat(frames.last()).isEqualTo(expected)
+        }
+
+    @Test
     fun `GIVEN no products and no rate sources WHEN produce THEN ACTUAL with both maps empty`() = runTest {
         // Arrange
         val producer = createSummaryProducer()
@@ -988,6 +1020,7 @@ internal class DefaultEarnProductSummaryProducerTest {
         val PRODUCT_ID = EarnProductId("product")
         val YIELD_ID = EarnProductId("yield")
         val SILENT_ID = EarnProductId("silent")
+        val SINGLE_ID = EarnProductId("single")
         val OTHER_WALLET_ID = UserWalletId("fedcba9876543210")
         val BNB_ID = CryptoCurrency.ID.fromValue("coin⟨BNB⟩binancecoin")
     }
