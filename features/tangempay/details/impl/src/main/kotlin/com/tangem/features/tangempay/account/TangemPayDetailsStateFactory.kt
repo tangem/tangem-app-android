@@ -49,6 +49,7 @@ internal class TangemPayDetailsStateFactory(
     isColdWallet: Boolean,
     private val isCardRemovalAnimated: Boolean,
     private val isDsMenuEnabled: Boolean,
+    private val isPlasticOnItsWayEnabled: Boolean = false,
 ) {
     private val notificationFactory = TangemPayDetailsNotificationFactory(
         intents = intents,
@@ -220,9 +221,14 @@ internal class TangemPayDetailsStateFactory(
             any { it.state == TangemPayCardState.Activating } -> CardsProgressBannerUM.Activating
             deliveringCards.size == 1 -> {
                 val card = deliveringCards.first()
-                CardsProgressBannerUM.Delivering(
-                    onActivateClick = { intents.onActivateCardClick(card.id) }.takeUnless { card.isPlaceholder },
-                )
+                if (isPlasticOnItsWayEnabled && card.isPlaceholder) {
+                    CardsProgressBannerUM.PlasticIssuing
+                } else {
+                    CardsProgressBannerUM.Delivering(
+                        onActivateClick = { intents.onActivateCardClick(card.id) }.takeUnless { card.isPlaceholder },
+                        isGotCardButton = isPlasticOnItsWayEnabled,
+                    )
+                }
             }
             deliveringCards.size > 1 -> CardsProgressBannerUM.DeliveringMultiple
             else -> null
@@ -323,7 +329,7 @@ internal class TangemPayDetailsStateFactory(
         if (!isDsMenuEnabled) return null
         return TangemMenu.UiState(
             entries = listOfNotNull(
-                tariffPlan?.let { plan -> PayMenuItems.currentPlan(plan) { intents.onClickCurrentPlan(plan) } },
+                tariffPlan?.let { plan -> PayMenuItems.changePlan(plan) { intents.onClickCurrentPlan(plan) } },
                 PayMenuItems.support(intents::onContactSupportClicked),
             ).toPersistentList(),
         )

@@ -352,7 +352,9 @@ internal class TangemPayCardPageModel @Inject constructor(
                 card.frozenState
             }
             googleWalletController.updateFrozenState(frozenState)
-            if (card.state == TangemPayCardState.Delivering) loadDeliveryEmail()
+            if (card.state == TangemPayCardState.Delivering && !tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
+                loadDeliveryEmail()
+            }
             uiState.update { uiState ->
                 uiState.copy(
                     dailyLimitState = buildDailyLimitState(state),
@@ -363,10 +365,11 @@ internal class TangemPayCardPageModel @Inject constructor(
                         isAwaitingActivation = card.state.isAwaitingActivation,
                     ),
                     cardState = card.state,
-                    delivery = buildDeliveryState(cardState = card.state, email = email),
+                    delivery = buildDeliveryState(card = card, email = email),
+                    isProgressStatusUnderCard = tangemPayFeatureToggles.isPlasticOnItsWayEnabled,
                 )
             }
-            sendDeliveryDetailsAnalytics(cardState = card.state)
+            sendDeliveryDetailsAnalytics(card = card)
         } else {
             googleWalletController.selectCard(null)
             uiState.update { it.copy(dailyLimitState = buildDailyLimitState(state)) }
@@ -375,17 +378,31 @@ internal class TangemPayCardPageModel @Inject constructor(
         if (!tangemPayFeatureToggles.isOrderFrameworkEnabled) subscribeToCardFrozenState(selectedId)
     }
 
-    private fun buildDeliveryState(cardState: TangemPayCardState, email: String?): TangemPayCardDeliveryUM? {
-        if (cardState != TangemPayCardState.Delivering) return null
-        return TangemPayCardDeliveryUM(
-            email = email.orEmpty(),
-            onContactSupportClick = ::onContactSupportClicked,
-            onActivateCardClick = ::onClickActivateCard,
-        )
+    private fun buildDeliveryState(card: TangemPayCard, email: String?): TangemPayCardDeliveryUM? {
+        if (card.state != TangemPayCardState.Delivering) return null
+        if (!tangemPayFeatureToggles.isPlasticOnItsWayEnabled) {
+            return TangemPayCardDeliveryUM.Legacy(
+                email = email.orEmpty(),
+                onContactSupportClick = ::onContactSupportClicked,
+                onActivateCardClick = ::onClickActivateCard,
+            )
+        }
+        val onContactSupportClick = ::onContactSupportClicked.takeUnless {
+            tangemPayFeatureToggles.isCardActionsEnabled
+        }
+        return if (card.isPlaceholder) {
+            TangemPayCardDeliveryUM.Issuing(onContactSupportClick = onContactSupportClick)
+        } else {
+            TangemPayCardDeliveryUM.OnItsWay(
+                onContactSupportClick = onContactSupportClick,
+                onGotCardClick = ::onClickActivateCard,
+            )
+        }
     }
 
-    private fun sendDeliveryDetailsAnalytics(cardState: TangemPayCardState) {
-        val isShown = cardState == TangemPayCardState.Delivering
+    private fun sendDeliveryDetailsAnalytics(card: TangemPayCard) {
+        val isIssuingPlaceholder = tangemPayFeatureToggles.isPlasticOnItsWayEnabled && card.isPlaceholder
+        val isShown = card.state == TangemPayCardState.Delivering && !isIssuingPlaceholder
 
         if (isShown == isDeliveryDetailsShown) return
         isDeliveryDetailsShown = isShown
@@ -542,7 +559,7 @@ internal class TangemPayCardPageModel @Inject constructor(
         frozenState: TangemPayCardFrozenState,
     ): TangemMenu.UiState? {
         if (!tangemPayFeatureToggles.isCardActionsEnabled) return null
-        val isLastCard = cards.isLastCard()
+        val isCloseBlocked = cards.isCloseBlockedAsLastCard()
         return tangemMenuUi {
             item(
                 label = resourceReference(
@@ -566,21 +583,24 @@ internal class TangemPayCardPageModel @Inject constructor(
                 item(
                     label = resourceReference(R.string.tangempay_card_close),
                     description = resourceReference(R.string.tangempay_card_close_last_card_disabled)
-                        .takeIf { isLastCard },
+                        .takeIf { isCloseBlocked },
                     iconStart = Icons.ic_trash_bin_20,
                     variant = TangemMenu.ItemVariant.Error,
-                    isEnabled = !isLastCard,
+                    isEnabled = !isCloseBlocked,
                     onClick = ::onClickCloseCard,
                 )
             }
         }
     }
 
+    private fun List<TangemPayCard>.isCloseBlockedAsLastCard(): Boolean =
+        isLastCard() && !tangemPayFeatureToggles.isCloseOnlyCardEnabled
+
     private fun onActionsMenuOpened() {
         if (isCloseUnavailableShownSent) return
         val status = currentStatus.value.value as? PaymentAccountStatusValue.Loaded ?: return
         val card = status.findCardWithId(selectedCardId.value) ?: return
-        if (card.state.isAwaitingActivation || !status.cards.isLastCard()) return
+        if (card.state.isAwaitingActivation || !status.cards.isCloseBlockedAsLastCard()) return
         isCloseUnavailableShownSent = true
         analytics.send(TangemPayAnalyticsEvents.CloseCardUnavailableShown())
     }
@@ -588,7 +608,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     private fun buildPayMenu(status: AccountStatus.Payment, cashbackSummary: CashbackSummary?): TangemMenu.UiState =
         TangemMenu.UiState(
             entries = listOfNotNull(
-                status.tariffPlanState?.let { plan -> PayMenuItems.currentPlan(plan) { onClickCurrentPlan(plan) } },
+                status.tariffPlanState?.let { plan -> PayMenuItems.changePlan(plan) { onClickCurrentPlan(plan) } },
                 PayMenuItems.cashback(
                     label = resourceReference(R.string.tangempay_cashback_title),
                     onClick = ::onClickCashback,
@@ -776,6 +796,8 @@ internal class TangemPayCardPageModel @Inject constructor(
                 customerId = currentStatus.value.ifLoadedOrNull { it.customerId },
                 cardName = card.displayName?.value?.takeIf { it.isNotBlank() },
                 canFreeze = !card.isFrozen,
+                isOnlyCard = tangemPayFeatureToggles.isCloseOnlyCardEnabled &&
+                    currentStatus.value.ifLoadedOrNull { it.cards.isLastCard() } == true,
             ),
         )
     }

@@ -13,11 +13,15 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
+import com.tangem.features.polymarket.impl.crypto.model.cryptoWindowStart
+import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
 import com.tangem.pagination.Batch
 import com.tangem.pagination.PaginationStatus
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +42,7 @@ internal class PolymarketFeedQuotesTest {
     private val batches = MutableStateFlow(batchState(listOf(event(0))))
     private val sports = MutableStateFlow(PolymarketSportsState(emptyMap()))
     private val resumed = MutableStateFlow(true)
+    private val now = MutableStateFlow(0L)
     private val received = mutableListOf<Map<String, PolymarketLiveQuote>>()
 
     @Test
@@ -47,7 +52,7 @@ internal class PolymarketFeedQuotesTest {
         feed.visibleEventIds.value = setOf("0")
 
         // Act
-        val values = PolymarketFeedQuotes(ObservePolymarketLiveQuotesUseCase(repository), isEnabled = false)
+        val values = PolymarketFeedQuotes(ObservePolymarketLiveQuotesUseCase(repository), isPhaseTwoEnabled = false)
             .observe(feed, sports, resumed).toList()
 
         // Assert
@@ -195,11 +200,94 @@ internal class PolymarketFeedQuotesTest {
         assertThat(received.last()).isEmpty()
     }
 
-    private fun TestScope.collect(feed: PolymarketCategoryFeed) = run {
+    @Test
+    fun `GIVEN crypto windows on screen WHEN only the crypto toggle is on THEN only the live window is followed`() =
+        runTest {
+            // Arrange
+            now.value = duringCryptoWindow(index = 1)
+            batches.value = batchState(
+                listOf(createCryptoEvent(index = 0), createCryptoEvent(index = 1), createCryptoEvent(index = 2), event(9)),
+            )
+            val feed = createFeed()
+            feed.visibleEventIds.value = setOf("w0", "w1", "w2", "9")
+
+            // Act
+            collect(feed, isPhaseTwoEnabled = false, isCryptoUpDownEnabled = true)
+
+            // Assert
+            verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-1", "down-1")) }
+        }
+
+    @Test
+    fun `GIVEN a live window and the next one WHEN the boundary passes THEN the started window replaces the ended`() =
+        runTest {
+            // Arrange
+            now.value = cryptoWindowStart(index = 2) - 1
+            batches.value = batchState(listOf(createCryptoEvent(index = 1), createCryptoEvent(index = 2)))
+            val feed = createFeed()
+            feed.visibleEventIds.value = setOf("w1", "w2")
+            collect(feed, isPhaseTwoEnabled = false, isCryptoUpDownEnabled = true)
+            updates.value = mapOf("up-1" to quote("0.55").copy(assetId = "up-1"))
+            advanceTimeBy(300)
+            runCurrent()
+            val beforeBoundary = received.last()
+
+            // Act
+            now.value = cryptoWindowStart(index = 2)
+            runCurrent()
+
+            // Assert
+            assertThat(beforeBoundary.keys).containsExactly("up-1")
+            assertThat(received.last()).isEmpty()
+            verifyOrder {
+                repository.observeLiveQuotes(setOf("up-1", "down-1"))
+                repository.observeLiveQuotes(setOf("up-2", "down-2"))
+            }
+            assertThat(updates.subscriptionCount.value).isEqualTo(1)
+        }
+
+    @Test
+    fun `GIVEN both toggles on WHEN a live window and a live event are on screen THEN both are followed`() = runTest {
+        // Arrange
+        now.value = duringCryptoWindow(index = 1)
+        batches.value = batchState(listOf(createCryptoEvent(index = 1), event(9)))
+        val feed = createFeed()
+        feed.visibleEventIds.value = setOf("w1", "9")
+
+        // Act
+        collect(feed, isPhaseTwoEnabled = true, isCryptoUpDownEnabled = true)
+
+        // Assert
+        verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-1", "down-1", "asset-9")) }
+    }
+
+    @Test
+    fun `GIVEN the crypto toggle off WHEN a window is live by the clock THEN it follows the backend flag`() = runTest {
+        // Arrange
+        now.value = duringCryptoWindow(index = 1)
+        batches.value = batchState(listOf(createCryptoEvent(index = 1), createCryptoEvent(index = 2).copy(isLive = true)))
+        val feed = createFeed()
+        feed.visibleEventIds.value = setOf("w1", "w2")
+
+        // Act
+        collect(feed, isPhaseTwoEnabled = true, isCryptoUpDownEnabled = false)
+
+        // Assert
+        verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-2", "down-2")) }
+    }
+
+    private fun TestScope.collect(
+        feed: PolymarketCategoryFeed,
+        isPhaseTwoEnabled: Boolean = true,
+        isCryptoUpDownEnabled: Boolean = false,
+    ) = run {
         every { repository.observeLiveQuotes(any()) } returns updates
         backgroundScope.launch {
-            PolymarketFeedQuotes(ObservePolymarketLiveQuotesUseCase(repository), isEnabled = true)
-                .observe(feed, sports, resumed).toList(received)
+            PolymarketFeedQuotes(
+                observeQuotes = ObservePolymarketLiveQuotesUseCase(repository),
+                isPhaseTwoEnabled = isPhaseTwoEnabled,
+                isCryptoUpDownEnabled = isCryptoUpDownEnabled,
+            ).observe(feed, sports, resumed, now).toList(received)
         }.also { runCurrent() }
     }
 

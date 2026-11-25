@@ -8,6 +8,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.feature.rating.model.RatingModel
 import com.tangem.feature.rating.ui.RatingBlock
+import com.tangem.feature.rating.ui.redesign.RateExperienceButton
 import com.tangem.feature.rating.ui.redesign.RatingBlockRedesign
 import com.tangem.features.rating.RatingComponent
 import dagger.assisted.Assisted
@@ -24,10 +25,10 @@ internal class DefaultRatingComponent @AssistedInject constructor(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.state.collectAsStateWithLifecycle()
-        if (params.isRedesign) {
-            RatingBlockRedesign(state = state, modifier = modifier)
-        } else {
-            RatingBlock(state = state, modifier = modifier)
+        when {
+            model.isRateExperienceButtonEnabled -> RateExperienceButton(state = state, modifier = modifier)
+            params.isRedesign -> RatingBlockRedesign(state = state, modifier = modifier)
+            else -> RatingBlock(state = state, modifier = modifier)
         }
     }
 

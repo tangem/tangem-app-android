@@ -5,14 +5,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 
-/** One point per day, oldest first; [isStale] when the history is older than 48 hours */
+/** One point per day, oldest first; [averageApy] is `null` when the period has no point */
 @Serializable
 data class EarnVaultApyHistoryResponse(
     @SerialName("points")
     val points: List<EarnVaultApyPointDto>,
     @SerialName("averageApy")
     @Serializable(with = BigDecimalSerializer::class)
-    val averageApy: BigDecimal,
+    val averageApy: BigDecimal?,
     @SerialName("asOf")
     val asOf: String,
     @SerialName("stale")

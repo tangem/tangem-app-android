@@ -2,10 +2,12 @@ package com.tangem.features.tangempay.account
 
 import com.tangem.domain.models.tangempay.TangemPayImage
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
@@ -74,6 +76,16 @@ internal class TangemPayDetailsStateFactoryTest {
         isColdWallet = true,
         isCardRemovalAnimated = false,
         isDsMenuEnabled = true,
+    )
+
+    private val plasticOnItsWayFactory = TangemPayDetailsStateFactory(
+        onBack = {},
+        onOpenMenu = {},
+        intents = intents,
+        isColdWallet = true,
+        isCardRemovalAnimated = false,
+        isDsMenuEnabled = false,
+        isPlasticOnItsWayEnabled = true,
     )
 
     @BeforeEach
@@ -501,7 +513,7 @@ internal class TangemPayDetailsStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN ds menu enabled WHEN getLoadedState THEN menu has current plan and support`() {
+    fun `GIVEN ds menu enabled WHEN getLoadedState THEN menu has change plan and support`() {
         // Arrange
         val planState = tariffPlanState()
 
@@ -511,14 +523,14 @@ internal class TangemPayDetailsStateFactoryTest {
         // Assert
         assertThat(menu?.withoutClicks()).isEqualTo(
             menuOf(
-                DS_CURRENT_PLAN_ITEM.copy(description = stringReference(planState.tariff.plan.name)),
+                DS_CHANGE_PLAN_ITEM.copy(description = planMenuSubtitle(planState)),
                 DS_SUPPORT_ITEM,
             ),
         )
     }
 
     @Test
-    fun `GIVEN ds menu enabled and plan transition WHEN getLoadedState THEN current plan shows changing plan`() {
+    fun `GIVEN ds menu enabled and plan transition WHEN getLoadedState THEN change plan shows changing plan`() {
         // Arrange
         val planState = tariffPlanState(order = awaitingDepositOrder())
 
@@ -528,7 +540,7 @@ internal class TangemPayDetailsStateFactoryTest {
         // Assert
         assertThat(menu?.withoutClicks()).isEqualTo(
             menuOf(
-                DS_CURRENT_PLAN_ITEM.copy(
+                DS_CHANGE_PLAN_ITEM.copy(
                     description = resourceReference(R.string.tangempay_changing_plan),
                     iconStart = Icons.ic_arrow_refresh_20,
                 ),
@@ -600,6 +612,9 @@ internal class TangemPayDetailsStateFactoryTest {
         verify(exactly = 2) { intents.onContactSupportClicked() }
         verify(exactly = 1) { intents.onRemoveAccount() }
     }
+
+    private fun planMenuSubtitle(plan: TangemPayTariffPlanState): TextReference =
+        resourceReference(R.string.tangempay_plan_menu_subtitle, wrappedList(plan.tariff.plan.name))
 
     private fun menuOf(vararg entries: TangemMenu.UiState.Entry) = TangemMenu.UiState(entries = persistentListOf(*entries))
 
@@ -904,7 +919,60 @@ internal class TangemPayDetailsStateFactoryTest {
         val banner = factory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
 
         // Assert
-        assertThat((banner as CardsProgressBannerUM.Delivering).onActivateClick).isNull()
+        val delivering = banner as CardsProgressBannerUM.Delivering
+        assertThat(delivering.onActivateClick).isNull()
+        assertThat(delivering.isGotCardButton).isFalse()
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and single delivering placeholder WHEN getLoadedState THEN banner is PlasticIssuing`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(
+                activeUnfrozenCard,
+                tangemPayCard(id = "order_1", state = TangemPayCardState.Delivering, isPlaceholder = true),
+            ),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+
+        // Assert
+        assertThat(banner).isEqualTo(CardsProgressBannerUM.PlasticIssuing)
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and single issued delivering card WHEN banner clicked THEN got card button opens activation`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(activeUnfrozenCard, deliveringCard(id = "plastic")),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+        val delivering = banner as CardsProgressBannerUM.Delivering
+        delivering.onActivateClick!!.invoke()
+
+        // Assert
+        assertThat(delivering.isGotCardButton).isTrue()
+        verify(exactly = 1) { intents.onActivateCardClick("plastic") }
+    }
+
+    @Test
+    fun `GIVEN plastic on its way enabled and placeholder plus issued card delivering WHEN getLoadedState THEN banner is DeliveringMultiple`() {
+        // Arrange
+        val status = loadedStatus(
+            statusCards = listOf(
+                tangemPayCard(id = "order_1", state = TangemPayCardState.Delivering, isPlaceholder = true),
+                deliveringCard(id = "plastic"),
+            ),
+        )
+
+        // Act
+        val banner = plasticOnItsWayFactory.getLoadedState(status).balanceBlockState.cardsBlockState?.progressBanner
+
+        // Assert
+        assertThat(banner).isEqualTo(CardsProgressBannerUM.DeliveringMultiple)
     }
 
     @ParameterizedTest
@@ -1095,8 +1163,8 @@ internal class TangemPayDetailsStateFactoryTest {
     private companion object {
         val NO_OP_CLICK: () -> Unit = {}
 
-        val DS_CURRENT_PLAN_ITEM = TangemMenu.UiState.Item(
-            label = resourceReference(R.string.tangempay_current_plan_title),
+        val DS_CHANGE_PLAN_ITEM = TangemMenu.UiState.Item(
+            label = resourceReference(R.string.tangempay_current_plan_change),
             onClick = NO_OP_CLICK,
             iconStart = Icons.ic_info_20,
         )

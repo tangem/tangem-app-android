@@ -10,13 +10,20 @@ import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.component.ReceiveHelperComponent
 import com.tangem.features.tokenreceive.helper.route.ReceiveHelperRoute
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 internal class ReceiveHelperModelTest {
 
     private val callback: ReceiveHelperComponent.ModelCallback = mockk(relaxUnitFun = true)
+
+    @BeforeEach
+    fun resetMocks() {
+        clearMocks(callback)
+    }
 
     @Test
     fun `GIVEN exchange list WHEN exchange clicked THEN its instruction is pushed over the list`() {
@@ -32,6 +39,18 @@ internal class ReceiveHelperModelTest {
         assertThat(stacks).containsExactly(
             listOf(ReceiveHelperRoute.ChooseExchange, ReceiveHelperRoute.Instruction(ReceiveHelperExchange.Binance)),
         )
+    }
+
+    @Test
+    fun `GIVEN instruction WHEN need help clicked THEN parent callback is notified`() {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.onNeedHelpClick()
+
+        // Assert
+        verify(exactly = 1) { callback.onNeedHelpClick() }
     }
 
     @Test

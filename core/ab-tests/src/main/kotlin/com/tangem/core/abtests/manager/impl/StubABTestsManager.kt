@@ -25,4 +25,7 @@ internal class StubABTestsManager : ABTestsManager {
     override fun peekPayload(key: String): String? = null
 
     override fun getCachedValue(key: String): String? = null
+
+    // There is nothing to fetch, so every user is already on the defaults
+    override fun hasFetchedVariants(userId: String): Boolean = true
 }

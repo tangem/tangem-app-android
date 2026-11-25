@@ -18,6 +18,7 @@ sealed interface WalletLinkError {
             Nonce,
             Prepare,
             Submit,
+            Forget,
         }
     }
 }

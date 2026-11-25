@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.features.swap.domain)
     implementation(projects.domain.models)
 
+    implementation(projects.core.configToggles)
     api(projects.core.decompose)
     api(projects.core.ui)
     api(projects.core.utils)

@@ -18,6 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -32,6 +38,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -280,63 +289,105 @@ private fun ContentRow(
     val displayedText = rememberLastNonNull(text)
     val displayedHint = rememberLastNonNull(hint)
 
-    Row(
+    Layout(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AnimatedVisibility(
-            visible = iconStart != null && !isLoaderInline,
-            enter = TangemTransition.SlotEnterHorizontally,
-            exit = TangemTransition.SlotExitHorizontally,
-        ) {
-            displayedIconStart?.let { icon ->
-                TangemIcon(
-                    modifier = Modifier.size(sizeTokens.iconSize),
-                    tangemIconUM = icon,
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = text != null,
-            enter = TangemTransition.SlotEnterHorizontally,
-            exit = TangemTransition.SlotExitHorizontally,
-        ) {
-            displayedText?.let { textRef ->
-                AnimatedContent(
-                    targetState = hint != null,
-                    transitionSpec = { labelHintCrossfade(isToHint = targetState) },
-                    contentAlignment = Alignment.Center,
-                    label = "labelHint",
-                ) { isHint ->
-                    ButtonLabel(
-                        text = if (isHint) displayedHint ?: textRef else textRef,
-                        isEnabled = isEnabled,
-                        colorTokens = colorTokens,
-                        sizeTokens = sizeTokens,
-                    )
+        measurePolicy = ContentRowMeasurePolicy,
+        content = {
+            Box(Modifier.layoutId(ContentSlot.IconStart)) {
+                AnimatedVisibility(
+                    visible = iconStart != null && !isLoaderInline,
+                    enter = TangemTransition.SlotEnterHorizontally,
+                    exit = TangemTransition.SlotExitHorizontally,
+                ) {
+                    displayedIconStart?.let { icon ->
+                        TangemIcon(
+                            modifier = Modifier.size(sizeTokens.iconSize),
+                            tangemIconUM = icon,
+                        )
+                    }
                 }
             }
-        }
-
-        AnimatedVisibility(
-            visible = iconEnd != null || isLoaderInline,
-            enter = TangemTransition.SlotEnterHorizontally,
-            exit = TangemTransition.SlotExitHorizontally,
-        ) {
-            if (isLoaderInline) {
-                TangemLoader(color = loaderColor, size = sizeTokens.loaderSize)
-            } else {
-                displayedIconEnd?.let { icon ->
-                    TangemIcon(
-                        modifier = Modifier.size(sizeTokens.iconSize),
-                        tangemIconUM = icon,
-                    )
+            Box(Modifier.layoutId(ContentSlot.Label)) {
+                AnimatedVisibility(
+                    visible = text != null,
+                    enter = TangemTransition.SlotEnterHorizontally,
+                    exit = TangemTransition.SlotExitHorizontally,
+                ) {
+                    displayedText?.let { textRef ->
+                        AnimatedContent(
+                            targetState = hint != null,
+                            transitionSpec = { labelHintCrossfade(isToHint = targetState) },
+                            contentAlignment = Alignment.Center,
+                            label = "labelHint",
+                        ) { isHint ->
+                            ButtonLabel(
+                                text = if (isHint) displayedHint ?: textRef else textRef,
+                                isEnabled = isEnabled,
+                                colorTokens = colorTokens,
+                                sizeTokens = sizeTokens,
+                            )
+                        }
+                    }
                 }
+            }
+            Box(Modifier.layoutId(ContentSlot.IconEnd)) {
+                AnimatedVisibility(
+                    visible = iconEnd != null || isLoaderInline,
+                    enter = TangemTransition.SlotEnterHorizontally,
+                    exit = TangemTransition.SlotExitHorizontally,
+                ) {
+                    if (isLoaderInline) {
+                        TangemLoader(color = loaderColor, size = sizeTokens.loaderSize)
+                    } else {
+                        displayedIconEnd?.let { icon ->
+                            TangemIcon(
+                                modifier = Modifier.size(sizeTokens.iconSize),
+                                tangemIconUM = icon,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+private enum class ContentSlot { IconStart, Label, IconEnd }
+
+/**
+ * Lays the slots out in a row, centered vertically. The icons are measured first and the label gets the
+ * width that is left, so a long label ellipsizes instead of pushing an icon out. A `weight` can't do this:
+ * under an unbounded width (a button in a horizontally scrolling row) `Row` hands weighted children zero.
+ */
+private object ContentRowMeasurePolicy : MeasurePolicy {
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val slotConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val iconStart = measurables.slot(ContentSlot.IconStart).measure(slotConstraints)
+        val iconEnd = measurables.slot(ContentSlot.IconEnd).measure(slotConstraints)
+        val labelMaxWidth = labelMaxWidth(
+            maxWidth = constraints.maxWidth,
+            hasBoundedWidth = constraints.hasBoundedWidth,
+            iconsWidth = iconStart.width + iconEnd.width,
+        )
+        val label = measurables.slot(ContentSlot.Label).measure(slotConstraints.copy(maxWidth = labelMaxWidth))
+        val placeables = listOf(iconStart, label, iconEnd)
+        val width = constraints.constrainWidth(placeables.sumOf { it.width })
+        val height = constraints.constrainHeight(placeables.maxOf { it.height })
+        return layout(width, height) {
+            var x = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(x = x, y = (height - placeable.height) / 2)
+                x += placeable.width
             }
         }
     }
+
+    private fun List<Measurable>.slot(slot: ContentSlot): Measurable = first { it.layoutId == slot }
 }
+
+internal fun labelMaxWidth(maxWidth: Int, hasBoundedWidth: Boolean, iconsWidth: Int): Int =
+    if (hasBoundedWidth) (maxWidth - iconsWidth).coerceAtLeast(0) else Constraints.Infinity
 
 /**
  * Hold hint ↔ label swap from the Figma "Hold and release" animation: a synced crossfade — the

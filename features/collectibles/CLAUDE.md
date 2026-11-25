@@ -30,7 +30,7 @@ features/collectibles/
                       CardSlab, CardChoreography, RewardCardTiming, state/RewardCardAccent
     di/             — Component, Model and FeatureToggles Hilt modules
     onboarding/     — First screen; marketing copy, FAQ, "Create Gacha account"
-    stories/        — Slide-based explainer, reachable again from the main menu
+    stories/        — Slide-based explainer with a video per slide (see "Stories"), reachable again from the main menu
     main/           — Account chrome: balance, actions, pending pack banners, collection widget, context menu, the LazyColumn
     addfunds/       — "Add funds" sheet opened from main (swap from a Tangem wallet / receive from another)
     discovery/      — The packs catalogue: tabs, search, paginated pack rows
@@ -38,9 +38,9 @@ features/collectibles/
     packopening/    — Buy + open one pack: confirm order, pack throw, reveal video, reward card
     packopenfailed/ — "Failed to open pack": the terminal status screen that replaces the confirm order
     inventory/      — The user's cards, Buyback / Collection tabs and search over both (see "Inventory")
-    nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows.
-                      Read by NFT address from the inventory cache (Owned), else from the prize pool cache or the
-                      backend's metadata; physical delivery is not built
+    nftdetails/     — One inventory or prize pool card in full: the case (common RewardCase, settled; tap flips, hold tilts), title, grading rows,
+                      the buyback footer (see "Card details buyback"). Read by NFT address from the inventory cache (Owned),
+                      else from the prize pool cache or the backend's metadata; physical delivery is not built
 ```
 
 `packopening/` in detail:
@@ -203,6 +203,22 @@ The backend pages with a body-level keyset `cursor`, which is why `data/collecti
 `CollectibleGachaMachinesBatchFetcher` instead of the stock `CursorBatchFetcher` (the latter derives the
 cursor from the last item) and signals exhaustion with `BatchFetchResult.Error(EndOfPaginationException())`.
 
+## Stories
+
+The "How it works" story is the feature's own: texts from `collectibles_stories_*`, Next on slides 1–4, Browse packs
+on the last one, which holds its last frame. The S3 clips (`stories/video/CollectiblesStoriesVideos`) play through
+`CollectiblesStoryVideoPlayer` (deprecated stopgap, modelled on stories-v2's `StoryVideoPlayer`): one ExoPlayer and
+one `SurfaceView` for the whole story, the clips as one playlist, so a slide change is a seek onto a buffered item and
+the previous frame stays until the next one replaces it — no black frame. Each clip pauses on its last frame
+(`pauseAtEndOfMediaItems`); the progress bar pages the slides and waits while the clip buffers; a hold or the
+background pauses both. A failed clip leaves the slide without video.
+
+The clips live in their own `DiskRemoteClipCache` (`collectibles-stories/`, `@CollectiblesStoriesClip`).
+`CollectiblesStoriesPreloader` downloads them on the app scope from the `init` of onboarding and main; onboarding
+opens the story over Main only if every clip is already on disk (`isReady`), otherwise the story waits for the menu.
+Stories v2 (`:features:stories-v2`) is the intended home once its contract has per-slide actions, next/close targets
+and a hold end behaviour.
+
 ## Pending packs
 
 `GetCollectiblePendingPacksUseCase` reads `GET /collectible/active-txs` (the user's purchases short of a final
@@ -305,9 +321,15 @@ The reward card's "Sell back" sells the won card for the backend's instant buyba
   `modelScope` and the tx hash might never reach the backend. "Keep card" is disabled only then
   (`RevealUM.isKeepCardEnabled`), not while the offer is being checked.
 
-`BuybackState` (`Unavailable` / `Available` / `InProgress`) is the model's own;
+`BuybackState` (`Unavailable` / `Available` / `InProgress`, `impl/common/buyback`) is UI-side state, shared with the card details;
 `CollectiblesSellBackButtonConverter` turns it into `SellBackButtonUM` (text, `isEnabled`, `isLoading`), which lives
 in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on screen.
+
+## Card details buyback
+
+`CollectiblesNftDetailsModel` follows the reward card's "Sell back" rules, with two deliberate differences: a sold card
+is removed from the inventory before the snackbar and pop, so the inventory below never shows it; and a `NotConfirmed`
+recheck that fails on the network keeps the offer, where pack opening hides it.
 
 ## Inventory
 
@@ -320,7 +342,9 @@ in `RevealUM`, not in `RewardCardUM`, because it changes while the card is on sc
   `Insured Value` is taken as whole USD; this is an assumption the backend has not confirmed.
 - **Buyback offers** come from `POST /api/v1/buyback/available/bulk`, at most 100 NFTs per request.
 - A refresh writes the cards and their offers in one `store()`, so a card never shows up without its offer, and
-  replaces the wallet's whole inventory; there is no removal of one card. Refreshes of one wallet run one at a time.
+  replaces the wallet's whole inventory. Refreshes of one wallet run one at a time.
+- `remove(nftAddress)` takes the same per-wallet lock as `refresh`, so a refresh that read the card before the sale
+  cannot write it back after the removal; a sale outlasts a refresh, so the wait is short.
 - `observe` emits the store only: `null` until the first successful refresh. A failed refresh changes nothing there and
   is reported by `refresh` alone; `CollectiblesInventoryModel` shows it as the error state while nothing is stored, and
   as a snackbar over stored cards.

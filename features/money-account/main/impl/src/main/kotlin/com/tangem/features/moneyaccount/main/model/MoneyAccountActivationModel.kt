@@ -56,7 +56,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
         )
 
     fun onDismiss() {
-        params.onDismiss()
+        params.callback.onActivationDismiss()
     }
 
     private fun onActivateClick() {
@@ -66,7 +66,7 @@ internal class MoneyAccountActivationModel @Inject constructor(
             uiState.update { it.copy(isActivationInProgress = true) }
             issueMoneyAccountUseCase(params.userWalletId)
                 .onRight {
-                    params.onDismiss()
+                    params.callback.onActivationDismiss()
                     router.push(
                         AppRoute.TangemPayOnboardingSuccess(
                             product = AppRoute.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,

@@ -2071,6 +2071,28 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         }
 
         @Test
+        fun `GIVEN the wallet is not authorized for the device WHEN resume THEN the pair is kept`() = runTest {
+            // Arrange
+            val pending = pendingOf()
+            pendingAuthorizations.store(USER_WALLET_ID, pending)
+            coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
+            coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) } returns
+                PolymarketSessionKeyError.WalletNotAuthorized.left()
+            givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
+
+            // Act
+            val actual = createInteractor().resume(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketSessionKeyProgress.Finished(
+                    PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                ),
+            )
+            assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isEqualTo(pending)
+        }
+
+        @Test
         fun `GIVEN the revoked key stays active WHEN resume THEN the revocation failed and the pair is cleared`() =
             runTest {
                 // Arrange

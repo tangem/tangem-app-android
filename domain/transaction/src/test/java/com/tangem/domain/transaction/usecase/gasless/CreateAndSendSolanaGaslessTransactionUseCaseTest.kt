@@ -22,6 +22,7 @@ import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -32,11 +33,11 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
     private val repository: SolanaGaslessTransactionRepository = mockk()
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher = mockk()
     private val hotSigner: TransactionSigner = mockk()
-    private val gaslessSignerProvider: GaslessSignerProvider = mockk { every { this@mockk(any()) } returns hotSigner }
+    private val signerProvider: TransactionSignerProvider = mockk { every { this@mockk(any()) } returns hotSigner }
     private val useCase = CreateAndSendSolanaGaslessTransactionUseCase(
         solanaGaslessTransactionRepository = repository,
         singleNetworkStatusFetcher = singleNetworkStatusFetcher,
-        gaslessSignerProvider = gaslessSignerProvider,
+        signerProvider = signerProvider,
     )
 
     private val walletId = UserWalletId("011")

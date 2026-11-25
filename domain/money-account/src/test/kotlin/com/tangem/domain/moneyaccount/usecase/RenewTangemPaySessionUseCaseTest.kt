@@ -26,8 +26,10 @@ internal class RenewTangemPaySessionUseCaseTest {
 
     private val useCase = RenewTangemPaySessionUseCase(
         produceTangemPayInitialDataUseCase = produceTangemPayInitialDataUseCase,
-        paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-        moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        fetchTangemPayAccountStatusesUseCase = FetchTangemPayAccountStatusesUseCase(
+            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+            moneyAccountStatusFetcher = moneyAccountStatusFetcher,
+        ),
     )
 
     @BeforeEach

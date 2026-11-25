@@ -3,8 +3,8 @@ package com.tangem.features.earn.impl.info.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.res.R as CoreR
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -163,7 +163,7 @@ internal class EarnInfoConverterTest {
 
             // Assert
             assertThat(actual.primary.noOpClick()).isEqualTo(
-                TangemButtonUM(text = ready.primary.label, type = TangemButtonType.Primary, onClick = NoOp),
+                TangemButtonUM(text = ready.primary.label, variant = TangemButton.Variant.Primary, size = TangemButton.Size.X12, onClick = NoOp),
             )
         }
 
@@ -218,8 +218,8 @@ internal class EarnInfoConverterTest {
 
             // Assert
             val expected = listOf(
-                TangemButtonUM(text = withdraw.label, type = TangemButtonType.Secondary, onClick = NoOp),
-                TangemButtonUM(text = deposit.label, type = TangemButtonType.Secondary, onClick = NoOp),
+                TangemButtonUM(text = withdraw.label, variant = TangemButton.Variant.Secondary, size = TangemButton.Size.X12, onClick = NoOp),
+                TangemButtonUM(text = deposit.label, variant = TangemButton.Variant.Secondary, size = TangemButton.Size.X12, onClick = NoOp),
             )
             assertThat(actual.secondary.map { it.noOpClick() }).containsExactlyElementsIn(expected).inOrder()
         }
@@ -244,7 +244,12 @@ internal class EarnInfoConverterTest {
                     wrappedList(fiatText(rewards.amount.multiply(RATE))),
                 ),
                 description = resourceReference(R.string.yield_module_rewards_banner_subtitle),
-                claim = TangemButtonUM(text = rewards.claimAction.label, type = TangemButtonType.Primary, onClick = NoOp),
+                claim = TangemButtonUM(
+                    text = rewards.claimAction.label,
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X9,
+                    onClick = NoOp,
+                ),
             )
             assertThat(actual.copy(claim = actual.claim.noOpClick())).isEqualTo(expected)
             assertThat(calls).containsExactly(Call.Action(rewards.claimAction))
@@ -685,7 +690,7 @@ internal class EarnInfoConverterTest {
                 )
                 .inOrder()
             assertThat(actual.primary.noOpClick()).isEqualTo(
-                TangemButtonUM(text = stakingAction.label, type = TangemButtonType.Primary, onClick = NoOp),
+                TangemButtonUM(text = stakingAction.label, variant = TangemButton.Variant.Primary, size = TangemButton.Size.X12, onClick = NoOp),
             )
         }
     }

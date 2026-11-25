@@ -214,7 +214,7 @@ private fun EnsButton(ensName: String, onCopyClick: () -> Unit) {
     LightPalette {
         TangemButton(
             text = stringReference(ensName),
-            modifier = Modifier.padding(bottom = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X7,
             iconEnd = TangemIconUM.Icon(Icons.ic_copy_16),

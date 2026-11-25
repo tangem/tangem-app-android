@@ -39,6 +39,7 @@ internal sealed class TangemPayCardNavigation {
         val customerId: String?,
         val cardName: String?,
         val canFreeze: Boolean,
+        val isOnlyCard: Boolean,
     ) : TangemPayCardNavigation()
 
     @Serializable

@@ -20,23 +20,26 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.decompose.ui)
-    implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
     implementation(projects.common.routing)
 
     /* Project - Domain */
     implementation(projects.domain.card)
+    implementation(projects.domain.common)
     implementation(projects.domain.models)
     implementation(projects.domain.settings)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
 
     /* Project - Libs */
     implementation(projects.libs.tangemSdkApi)
+    implementation(tangemDeps.card.core)
 
     /* AndroidX */
     implementation(deps.androidx.activity.compose)
+    implementation(deps.androidx.annotation)
     implementation(deps.lifecycle.compose)
 
     /* Compose */
@@ -60,5 +63,4 @@ dependencies {
     /* Test */
     testImplementation(projects.test.core)
     testImplementation(projects.common.test)
-    testImplementation(projects.domain.wallets.models)
 }

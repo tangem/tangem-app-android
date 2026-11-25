@@ -32,6 +32,10 @@ dependencies {
     api(projects.domain.tangempay)
     // endregion
 
+    // region Feature api
+    implementation(projects.features.tangempay.details.api)
+    // endregion
+
     // region Domain models
     api(projects.domain.models)
     api(projects.domain.moneyAccount.models)

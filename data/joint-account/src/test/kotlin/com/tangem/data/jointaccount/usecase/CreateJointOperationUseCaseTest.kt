@@ -5,6 +5,7 @@ import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
@@ -43,6 +44,7 @@ import java.math.BigInteger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -70,6 +72,7 @@ internal class CreateJointOperationUseCaseTest {
         compositionChecker = compositionChecker,
         networkReader = networkReader,
         payloadCodec = DefaultJointTransferPayloadCodec(),
+        batchCodec = DefaultJointBatchPayloadCodec(),
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
     )
@@ -358,7 +361,10 @@ internal class CreateJointOperationUseCaseTest {
         val actual = create(
             account = account,
             network = network,
-            intent = JointTransferIntent.Native(recipient = SAFE_ADDRESS.uppercase().replace("0X", "0x"), amountWei = AMOUNT),
+            intent = JointTransferIntent.Native(
+                recipient = SAFE_ADDRESS.uppercase().replace("0X", "0x"),
+                amountWei = AMOUNT,
+            ),
             gasToken = SafeGasToken.Coin,
         )
 
@@ -473,6 +479,100 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrepareBatch {
+
+        @BeforeEach
+        fun stubBatchBuild() {
+            coEvery {
+                gasBuilder.buildBatch(any(), any(), multiSendCall = any(), innerCalls = any(), gasToken = any())
+            } returns batchSafeTx().right()
+        }
+
+        @Test
+        fun `GIVEN calls WHEN prepareBatch THEN a multiSend operation built over them`() = runTest {
+            // Act
+            val actual = prepareBatch(calls = BATCH_CALLS)
+
+            // Assert
+            val expected = PreparedJointOperation.Creation(
+                account = account,
+                network = network,
+                safeTx = batchSafeTx(),
+                verdict = JointOperationBlockaidGate.Verdict.Safe,
+                jointAccount = jointAccount(),
+                call = MULTI_SEND_CALL,
+                innerCalls = BATCH_CALLS,
+                gasToken = SafeGasToken.Coin,
+                chainId = CHAIN_ID,
+                safeAddress = SAFE_ADDRESS,
+                ownerAddress = ALICE,
+            )
+            assertThat(actual).isEqualTo(expected.right())
+            coVerify(exactly = 1) {
+                gasBuilder.buildBatch(
+                    userWalletId = MockAccounts.userWalletId,
+                    network = network,
+                    multiSendCall = MULTI_SEND_CALL,
+                    innerCalls = BATCH_CALLS,
+                    gasToken = SafeGasToken.Coin,
+                )
+            }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun invalidPayload(calls: List<SafeInnerCall>) = runTest {
+            // Act
+            val actual = prepareBatch(calls = calls)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+            coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            emptyList(),
+            // The Safe never calls itself, inside a batch either
+            BATCH_CALLS + SafeInnerCall(to = SAFE_ADDRESS.uppercase().replace("0X", "0x"), value = AMOUNT, data = "0x"),
+            listOf(SafeInnerCall(to = "0x1234", value = BigInteger.ZERO, data = "0x")),
+        )
+
+        @Test
+        fun `GIVEN network moved WHEN submit a batch THEN it is rebuilt as a batch`() = runTest {
+            // Arrange
+            coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns
+                JointOperationCreateError.NetworkStateMoved.left()
+            val prepared = prepareBatch(calls = BATCH_CALLS).getOrNull()!!
+
+            // Act
+            val actual = useCase.submit(prepared = prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(SubmitResult.Rebuilt(prepared = prepared.copy(isRebuilt = true)).right())
+            coVerify(exactly = 2) {
+                gasBuilder.buildBatch(any(), any(), multiSendCall = MULTI_SEND_CALL, innerCalls = BATCH_CALLS, any())
+            }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        private suspend fun prepareBatch(calls: List<SafeInnerCall>) = useCase.prepareBatch(
+            account = account,
+            network = network,
+            calls = calls,
+            gasToken = SafeGasToken.Coin,
+        )
+
+        private fun batchSafeTx(): SafeTx = safeTx().copy(
+            to = MULTI_SEND_CALL.to,
+            value = MULTI_SEND_CALL.value,
+            data = MULTI_SEND_CALL.data,
+            operation = SafeTx.OPERATION_DELEGATE_CALL,
+        )
+    }
+
     private suspend fun create(
         account: Account.Joint,
         network: Network,
@@ -549,5 +649,10 @@ internal class CreateJointOperationUseCaseTest {
         const val SIGNATURE = "0xdeadbeef"
         const val CHAIN_ID = 137L
         val AMOUNT: BigInteger = BigInteger("1000000000000000000")
+        val BATCH_CALLS = listOf(
+            SafeInnerCall(to = TOKEN.lowercase(), value = BigInteger.ZERO, data = "0x095ea7b3"),
+            SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x"),
+        )
+        val MULTI_SEND_CALL: SafeInnerCall = DefaultJointBatchPayloadCodec().encode(BATCH_CALLS)!!
     }
 }

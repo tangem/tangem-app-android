@@ -52,6 +52,7 @@ internal class ReceiveHelperInstructionModel @Inject constructor(
             tip = instruction.tip,
             address = params.address,
             onCopyAddressClick = ::onCopyAddressClick,
+            onNeedHelpClick = ::onNeedHelpClick,
         )
         analyticsEventHandler.send(
             TokenReceiveNewAnalyticsEvent.InstructionOpened(
@@ -60,6 +61,17 @@ internal class ReceiveHelperInstructionModel @Inject constructor(
                 exchange = params.exchange.exchangeName,
             ),
         )
+    }
+
+    private fun onNeedHelpClick() {
+        analyticsEventHandler.send(
+            TokenReceiveNewAnalyticsEvent.ButtonNeedHelp(
+                token = params.tokenName,
+                blockchainName = currency.network.name,
+                exchange = params.exchange.exchangeName,
+            ),
+        )
+        params.callback.onNeedHelpClick()
     }
 
     private fun onCopyAddressClick() {

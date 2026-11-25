@@ -18,6 +18,7 @@ import com.tangem.domain.collectibles.models.CollectibleTxStatus
 import com.tangem.domain.collectibles.models.GeneratePurchaseTxParams
 import com.tangem.domain.collectibles.models.OpenPackRequest
 import com.tangem.domain.collectibles.models.OpenPackStep
+import com.tangem.domain.collectibles.models.CollectibleImages
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import com.tangem.domain.collectibles.vault.GachaVaultError
@@ -713,8 +714,7 @@ internal class OpenCollectiblePackUseCaseTest {
         val PACK = OpenedCollectiblePack(
             txId = TX_ID,
             nftAddress = "nft",
-            imageFrontUrl = null,
-            imageBackUrl = null,
+            images = CollectibleImages(front = "front", back = "back", thumbnail = "thumbnail"),
             rarity = null,
             gradingCompany = null,
             gradeNum = null,

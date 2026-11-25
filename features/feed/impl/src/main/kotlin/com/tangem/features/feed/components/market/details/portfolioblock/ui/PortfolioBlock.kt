@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
-import com.tangem.core.ui.ds.button.*
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.haptic.TangemHapticEffect
@@ -121,40 +121,27 @@ private fun ContentBlock(state: PortfolioBlockUM.Content, modifier: Modifier = M
 
             TangemButton(
                 modifier = Modifier.layoutId(TangemRowLayoutId.END_TOP),
-                buttonUM = TangemButtonUM(
-                    text = resourceReference(R.string.common_add_funds),
-                    type = TangemButtonType.Secondary,
-                    tangemIconUM = TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_arrow_down_20,
-                        tintReference = { TangemTheme.colors3.icon.primary },
-                    ),
-                    iconPosition = TangemButtonIconPosition.Start,
-                    shape = TangemButtonShape.Rounded,
-                    size = TangemButtonSize.X9,
-                    onClick = {
-                        hapticManager.perform(TangemHapticEffect.View.ContextClick)
-                        state.onAddFundsClick()
-                    },
-                ),
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X9,
+                iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_down_20),
+                text = resourceReference(R.string.common_add_funds),
+                onClick = {
+                    hapticManager.perform(TangemHapticEffect.View.ContextClick)
+                    state.onAddFundsClick()
+                },
             )
 
             TangemButton(
                 modifier = Modifier
                     .layoutId(TangemRowLayoutId.TAIL)
                     .padding(start = 12.dp),
-                buttonUM = TangemButtonUM(
-                    type = TangemButtonType.Secondary,
-                    tangemIconUM = TangemIconUM.Icon(
-                        iconRes = R.drawable.ic_arrow_expand_24,
-                        tintReference = { TangemTheme.colors3.icon.primary },
-                    ),
-                    shape = TangemButtonShape.Rounded,
-                    size = TangemButtonSize.X9,
-                    onClick = {
-                        hapticManager.perform(TangemHapticEffect.View.ContextClick)
-                        state.onRowClick()
-                    },
-                ),
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X9,
+                iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_arrow_expand_24),
+                onClick = {
+                    hapticManager.perform(TangemHapticEffect.View.ContextClick)
+                    state.onRowClick()
+                },
             )
         }
     }
@@ -194,16 +181,13 @@ private fun AddTokenBlock(state: PortfolioBlockUM.AddToken, modifier: Modifier =
             SpacerW(8.dp)
 
             TangemButton(
-                buttonUM = TangemButtonUM(
-                    type = TangemButtonType.Secondary,
-                    text = resourceReference(R.string.common_add),
-                    shape = TangemButtonShape.Rounded,
-                    size = TangemButtonSize.X9,
-                    onClick = {
-                        hapticManager.perform(TangemHapticEffect.View.ContextClick)
-                        state.onAddClick()
-                    },
-                ),
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X9,
+                text = resourceReference(R.string.common_add),
+                onClick = {
+                    hapticManager.perform(TangemHapticEffect.View.ContextClick)
+                    state.onAddClick()
+                },
             )
         }
     }

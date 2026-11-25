@@ -14,6 +14,7 @@ internal fun closeCardConfirmModalUM(
     cardName: String?,
     lastDigits: String,
     canFreeze: Boolean,
+    isOnlyCard: Boolean,
     isClosingInProgress: Boolean,
     onCloseCardClick: () -> Unit,
     onFreezeInsteadClick: () -> Unit,
@@ -21,10 +22,14 @@ internal fun closeCardConfirmModalUM(
 ): MessageModalUM = messageModalUM {
     status {
         variant = TangemModalStatus.Variant.Error
-        title = resourceReference(
-            id = R.string.tangempay_close_card_sheet_title,
-            formatArgs = wrappedList(listOfNotNull(cardName, "••$lastDigits").joinToString(separator = " ")),
-        )
+        title = if (isOnlyCard) {
+            resourceReference(R.string.tangempay_close_card_sheet_title_only_card)
+        } else {
+            resourceReference(
+                id = R.string.tangempay_close_card_sheet_title,
+                formatArgs = wrappedList(listOfNotNull(cardName, "••$lastDigits").joinToString(separator = " ")),
+            )
+        }
         description = resourceReference(
             if (canFreeze) {
                 R.string.tangempay_close_card_sheet_description_with_freeze_hint

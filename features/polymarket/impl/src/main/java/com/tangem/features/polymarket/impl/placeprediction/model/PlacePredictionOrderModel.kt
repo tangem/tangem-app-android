@@ -13,6 +13,7 @@ import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
 import com.tangem.features.polymarket.impl.common.formatPolymarketEnteredAmount
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketAddFundsComponent
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetConfig
+import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
@@ -164,6 +165,14 @@ internal class PlacePredictionOrderModel @Inject constructor(
 
     override fun onQuoteRetryClick() {
         quoteEngine.retryQuote()
+    }
+
+    /** The live window is another event, so its screen takes the place of this order. */
+    override fun onLiveMarketClick() {
+        val liveEventId = uiState.value.liveWindowEventId ?: return
+        if (isSubmitting()) return
+
+        router.replaceCurrent(PolymarketRoute.EventDetails(eventId = liveEventId, userWalletId = params.userWalletId))
     }
 
     override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {

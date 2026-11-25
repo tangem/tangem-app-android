@@ -1,0 +1,51 @@
+plugins {
+    alias(deps.plugins.android.library)
+    alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.kapt)
+    alias(deps.plugins.hilt.android)
+    id("configuration")
+}
+
+android {
+    namespace = "com.tangem.data.earn.vault"
+}
+
+dependencies {
+
+    // region Kotlin
+    implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.datetime)
+    implementation(deps.kotlin.serialization)
+    // endregion
+
+    // region Other libraries
+    implementation(deps.arrow.core)
+    implementation(tangemDeps.blockchain)
+    // endregion
+
+    // region DI
+    implementation(deps.hilt.android)
+    kapt(deps.hilt.kapt)
+    // endregion
+
+    // region Core
+    implementation(projects.core.local)
+    implementation(projects.core.remote)
+    implementation(projects.core.utils)
+    // endregion
+
+    // region Grow
+    implementation(projects.grow.datasource)
+    // endregion
+
+    // region Domain
+    api(projects.domain.earnVault)
+    implementation(projects.domain.earnVault.models)
+    implementation(projects.domain.models)
+    implementation(projects.domain.walletManager)
+    // endregion
+
+    // region Tests
+    testImplementation(projects.test.core)
+    // endregion
+}

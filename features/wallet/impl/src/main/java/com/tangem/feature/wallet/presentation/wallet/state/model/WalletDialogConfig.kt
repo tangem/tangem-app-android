@@ -10,6 +10,7 @@ import com.tangem.domain.models.serialization.BigDecimalSerializer
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.details.TokenAction
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
+import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoOffer
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.serialization.SerialName
@@ -61,6 +62,9 @@ internal sealed interface WalletDialogConfig {
 
     @Serializable
     data class MoneyAccountActivation(@SerialName("user_wallet_id") val userWalletId: UserWalletId) : WalletDialogConfig
+
+    @Serializable
+    data class SurveyInvite(val invite: NativeSurveyInvite) : WalletDialogConfig
 
     @Serializable
     data class AddAndManage(val userWalletId: UserWalletId) : WalletDialogConfig

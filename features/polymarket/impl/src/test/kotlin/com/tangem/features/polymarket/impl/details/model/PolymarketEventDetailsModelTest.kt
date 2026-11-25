@@ -25,6 +25,7 @@ import com.tangem.features.polymarket.impl.common.region.createPredictionRegionA
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createSoccerMatchTeams
+import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -619,6 +620,61 @@ internal class PolymarketEventDetailsModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN Up or Down event loaded WHEN resumed THEN its own screen replaces this one on the same route`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 1).right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, cryptoUpDownEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"), categoryLabel = "Crypto")
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isCryptoUpDown = true))
+        advanceTimeBy(30_000)
+        runCurrent()
+        coVerify(exactly = 1) { getEventUseCase(any(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN both toggles on WHEN a soccer event is loaded THEN the soccer screen takes it`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, phaseTwoEnabled = true, cryptoUpDownEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"))
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN Up or Down toggle off WHEN such an event is loaded THEN it stays on this screen`() = runTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), any()) } returns createCryptoEvent(index = 1).right()
+        val model = createModel(this, cryptoUpDownEnabled = false)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.uiState.value).isInstanceOf(PolymarketEventDetailsUM.Content::class.java)
+        verify(exactly = 0) { router.navigate(any(), any()) }
+        model.onDestroy()
+    }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
@@ -626,6 +682,7 @@ internal class PolymarketEventDetailsModelTest {
         eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         isSoccerMatch: Boolean? = null,
+        cryptoUpDownEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
             paramsContainer = MutableParamsContainer(
@@ -645,6 +702,7 @@ internal class PolymarketEventDetailsModelTest {
             urlOpener = urlOpener,
             polymarketFeatureToggles = mockk {
                 every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
+                every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
                 every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
             },
             getPriceHistoryUseCase = getPriceHistoryUseCase,

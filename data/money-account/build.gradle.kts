@@ -70,6 +70,10 @@ dependencies {
     implementation(projects.domain.tangempay.models)
     // endregion
 
+    // region Project - Feature api
+    implementation(projects.features.tangempay.details.api)
+    // endregion
+
     // region Test
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)

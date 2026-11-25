@@ -29,6 +29,7 @@ import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_cloud_exclamation_20
 import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.features.tangempay.entity.TangemPayMainUM
@@ -268,15 +269,15 @@ private fun TangemPaySubtitle(text: TextReference, color: Color = TangemTheme.co
 private fun TangemPayFiatAmount(text: AnnotatedString, isBalanceFlickering: Boolean, isBalanceFromCache: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (isBalanceFromCache) {
             Icon(
                 modifier = Modifier
-                    .size(12.dp)
+                    .size(20.dp)
                     .testTag(TangemPayTestTags.MAIN_SCREEN_TILE_CACHE_ICON),
-                painter = painterResource(R.drawable.ic_error_sync_24),
-                tint = TangemTheme.colors3.icon.secondary,
+                imageVector = Icons.ic_cloud_exclamation_20,
+                tint = TangemTheme.colors3.icon.primary,
                 contentDescription = null,
             )
         }

@@ -29,7 +29,7 @@ internal class NativeSurveyStateStore @Inject constructor(dataStoreFactory: AppD
             }
     }
 
-    /** Also clears the sheet refusals: an answer starts their count over. */
+    /** Also clears this survey's sheet refusal: an answer starts the count over. */
     suspend fun markAnswered(surveyId: Long, answeredAtMillis: Long, repeatAfterDays: Int?) {
         runSuspendCatching {
             dataStore.updateData { state ->

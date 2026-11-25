@@ -8,11 +8,15 @@ import com.tangem.domain.models.wallet.UserWallet
  */
 interface WalletLinkRequester {
 
-    /** Suspends until the sheet closes: [Result.Linked] once the wallet is linked, [Result.Dismissed] otherwise. */
+    /**
+     * Suspends until the sheet closes: [Result.Linked] once the wallet is linked, [Result.Dismissed] when the user
+     * closed it, [Result.Unavailable] when there was no screen to show it on.
+     */
     suspend fun requestLink(userWallet: UserWallet): Result
 
     enum class Result {
         Linked,
         Dismissed,
+        Unavailable,
     }
 }
