@@ -2656,7 +2656,6 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun quoteEditedAmount(from: SwapCurrencyStatus, to: SwapCurrencyStatus, forceUpdate: Boolean) {
-        feeSelectorGeneration++
         val isTransfer = isUpdatedToTransferMode(
             fromSwapCurrencyStatus = from,
             toSwapCurrencyStatus = to,
@@ -2667,6 +2666,7 @@ internal class SwapModel @Inject constructor(
         if (to.status.value.amount != null) isAmountChangedByUser = true
         if (dataState.selectedPairProviders.isEmpty()) return
 
+        feeSelectorGeneration++
         quoteResultJob.cancel()
         feeQuoteUpdateJob.cancel()
         singleTaskScheduler.destroyTask()
