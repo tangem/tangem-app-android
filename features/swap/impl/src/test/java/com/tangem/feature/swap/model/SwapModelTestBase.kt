@@ -44,6 +44,7 @@ import com.tangem.domain.polymarket.flow.PredictionWithdrawalTracker
 import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInteractor
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
 import com.tangem.domain.quotes.IsHighNetworkFeeUseCase
@@ -137,6 +138,7 @@ internal abstract class SwapModelTestBase {
     protected val predictionFundingWindow: PredictionFundingWindow = mockk(relaxUnitFun = true)
     protected val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase = mockk(relaxed = true)
     protected val swapFeatureToggles: SwapFeatureToggles = mockk(relaxed = true)
+    protected val polymarketWalletRelinker: PolymarketWalletRelinker = mockk(relaxed = true)
     protected val allowPermissionsHandler: AllowPermissionsHandler = mockk(relaxed = true)
     protected val getSwapUiModeUseCase: GetSwapUiModeUseCase = mockk(relaxed = true)
     protected val setSwapUiModeUseCase: SetSwapUiModeUseCase = mockk(relaxed = true)
@@ -313,6 +315,7 @@ internal abstract class SwapModelTestBase {
             getCurrencyUSDQuoteUseCase = getCurrencyUSDQuoteUseCase,
         ),
         getPredictionDepositCurrencyStatusesUseCase = getPredictionDepositCurrencyStatusesUseCase,
+        polymarketWalletRelinker = polymarketWalletRelinker,
         backupErrorWarningSender = backupErrorWarningSender,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,
