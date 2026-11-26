@@ -2,8 +2,10 @@ package com.tangem.features.earn.vault.impl.transaction
 
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
 import com.tangem.blockchain.common.Amount
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.domain.earn.vault.models.EarnVaultBatch
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStep
@@ -71,4 +73,15 @@ internal object VaultBatchTestFactory {
             unwrapGasLimit = BigInteger.valueOf(45_000),
         )
     }
+
+    fun createVerifiedDeposit(
+        owner: String,
+        market: EarnVaultMarket = createMarket(),
+        preparation: EarnVaultDepositPreparation = EarnVaultDepositPreparation(createBatch(emptyList()), BigDecimal.ONE),
+    ) = VerifiedVaultBatch.Deposit(
+        preparation = preparation,
+        market = market,
+        blockchain = Blockchain.Ethereum,
+        owner = owner,
+    )
 }

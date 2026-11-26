@@ -31,6 +31,8 @@ dependencies {
     implementation(projects.domain.models)
     implementation(projects.domain.networks)
     implementation(projects.domain.quotes)
+    implementation(projects.domain.transaction)
+    implementation(projects.domain.transaction.models)
     implementation(projects.domain.wallets)
 
     /** SDK */
