@@ -57,10 +57,12 @@ internal fun PolymarketCryptoChartStory(state: PolymarketCryptoChartStory, modif
         revision,
         state.updateMode,
     ) {
-        if (state.sample == PolymarketCryptoChartStory.Sample.Narrowing) {
-            snapshot.points
-        } else {
-            liveCryptoPoints(snapshot, revision, state.updateMode)
+        when (state.sample) {
+            // The empty sample stays empty in live mode too: that is where the loading skeleton is seen.
+            PolymarketCryptoChartStory.Sample.Narrowing,
+            PolymarketCryptoChartStory.Sample.Empty,
+            -> snapshot.points
+            else -> liveCryptoPoints(snapshot, revision, state.updateMode)
         }
     }
     val rangePolicy = remember(state.interval) {
@@ -68,7 +70,7 @@ internal fun PolymarketCryptoChartStory(state: PolymarketCryptoChartStory, modif
     }
     val time = remember(state.interval) {
         SimpleDateFormat(
-            if (state.interval == PolymarketCryptoChartStory.Interval.Minute) "HH:mm:ss" else "HH:mm",
+            if (state.interval.millis <= PolymarketCryptoChartStory.Interval.TwoMinutes.millis) "HH:mm:ss" else "HH:mm",
             Locale.US,
         )
     }
@@ -114,6 +116,8 @@ internal fun PolymarketCryptoChartStory(state: PolymarketCryptoChartStory, modif
                                 formatPrice = priceFormatter::format,
                                 formatTime = { time.format(Date(it)) },
                                 freezeAtMillis = freezeAt,
+                                renderDelayMillis = RENDER_DELAY_MILLIS,
+                                minimumPriceSpan = snapshot.minimumPriceSpan,
                             )
                         } else {
                             PolymarketCryptoChart(
@@ -136,7 +140,9 @@ internal fun PolymarketCryptoChartStory(state: PolymarketCryptoChartStory, modif
                             ChartChoice(if (state.isLive) "Stop live" else "Start live", state.isLive) {
                                 state.onLive(!state.isLive)
                             }
-                            ChartChoice("Finish interval", freezeAt != null) { freezeAt = clock.nowMillis() - 1_500 }
+                            ChartChoice("Finish interval", freezeAt != null) {
+                                freezeAt = clock.nowMillis() - RENDER_DELAY_MILLIS
+                            }
                             ChartChoice("New window", false) { generation++ }
                         }
                         ChartChoices("Quotes") {
@@ -211,3 +217,6 @@ private fun CryptoChartControls(state: PolymarketCryptoChartStory, modifier: Mod
         }
     }
 }
+
+/** As in the app, which follows the iOS chart. */
+private const val RENDER_DELAY_MILLIS = 2_500L

@@ -75,6 +75,7 @@ internal sealed interface PolymarketCryptoBodyUM {
      * @property points the coin's prices, oldest first; the same list instance as long as nothing changed
      * @property targetLabel the complete caption of the price-to-beat line, price included
      * @property freezeAtMillis the moment the chart stops at, for a window that has ended
+     * @property minimumPriceSpan the least price difference the chart's scale spreads over its height
      */
     data class Chart(
         val chartId: String,
@@ -82,6 +83,7 @@ internal sealed interface PolymarketCryptoBodyUM {
         val targetPrice: Double?,
         val targetLabel: TextReference,
         val freezeAtMillis: Long?,
+        val minimumPriceSpan: Double,
     ) : PolymarketCryptoBodyUM
 
     /** The window ended with no chart on screen, so its result takes the chart's place. */
