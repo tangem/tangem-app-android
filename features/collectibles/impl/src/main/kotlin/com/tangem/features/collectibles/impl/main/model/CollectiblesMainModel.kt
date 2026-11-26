@@ -275,7 +275,6 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun onMenuItemClick(item: CollectiblesMenuItem) {
         when (item) {
             CollectiblesMenuItem.ACTIVITY_LOG -> onActivityLogClick()
-            CollectiblesMenuItem.DELIVERIES -> onDeliveriesClick()
             CollectiblesMenuItem.HOW_IT_WORKS -> onHowItWorksClick()
             CollectiblesMenuItem.GET_ASSISTANCE -> onGetAssistanceClick()
         }
@@ -361,14 +360,9 @@ internal class CollectiblesMainModel @Inject constructor(
         router.push(CollectiblesRoute.Inventory)
     }
 
-    @Suppress("EmptyFunctionBlock")
     private fun onActivityLogClick() {
-        // TODO([REDACTED_TASK_KEY]): the activity log screen is not built yet.
-    }
-
-    @Suppress("EmptyFunctionBlock")
-    private fun onDeliveriesClick() {
-        // TODO([REDACTED_TASK_KEY]): the deliveries screen is not built yet.
+        onMenuDismiss()
+        router.push(CollectiblesRoute.ActivityLog)
     }
 
     private fun onGetAssistanceClick() {
