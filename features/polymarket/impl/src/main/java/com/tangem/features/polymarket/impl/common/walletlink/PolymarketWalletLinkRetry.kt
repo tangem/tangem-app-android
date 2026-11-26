@@ -5,7 +5,7 @@ import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -42,18 +42,18 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
         walletDeviceLinkRepository.forgetLink(userWallet).getOrElse { return false }
 
         return when (val outcome = ensureWalletLinkedUseCase.requestIfNeeded(userWallet)) {
-            Outcome.Linked -> true
-            Outcome.Dismissed -> {
+            Result.Linked -> true
+            Result.Dismissed -> {
                 TangemLogger.i("Wallet link retry: the user declined to link wallet $userWalletId")
                 declines.decline(userWalletId)
                 false
             }
-            Outcome.NotSupported -> {
+            Result.NotSupported -> {
                 TangemLogger.i("Wallet link retry: wallet $userWalletId cannot be linked, not asking again")
                 declines.decline(userWalletId)
                 false
             }
-            Outcome.StatusUnknown, Outcome.Unavailable -> {
+            Result.StatusUnknown, Result.Unavailable -> {
                 TangemLogger.e("Wallet link retry: wallet $userWalletId was not linked ($outcome)")
                 false
             }

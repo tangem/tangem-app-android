@@ -24,7 +24,7 @@ import com.tangem.domain.polymarket.model.PredictionClaimState
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkDeclines
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
@@ -265,7 +265,7 @@ internal class PolymarketPositionResultModelTest {
         runTest {
             // Arrange
             val model = createModel()
-            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
             coEvery { claimInteractor.claim(any()) } returnsMany listOf(
                 PredictionClaimFailure.WalletNotAuthorized.left(),
                 receipt(PredictionClaimState.CONFIRMED).right(),
@@ -287,7 +287,7 @@ internal class PolymarketPositionResultModelTest {
     fun `GIVEN the wallet is not authorized WHEN the user declines linking THEN a generic alert is shown`() = runTest {
         // Arrange
         val model = createModel()
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Dismissed
         coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.WalletNotAuthorized.left()
 
         // Act

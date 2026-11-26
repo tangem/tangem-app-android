@@ -28,7 +28,7 @@ import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
@@ -1891,7 +1891,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
-                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Outcome.Dismissed
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Dismissed
                 val model = createQuotingModel(result = PredictionOrderQuoteError.WalletNotAuthorized.left())
 
                 // Act
@@ -1910,7 +1910,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
-                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Outcome.Linked
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Linked
                 val model = createOrderModel(testScope = this)
                 advanceUntilIdle()
                 coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returnsMany listOf(
@@ -1939,7 +1939,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } coAnswers {
                     delay(timeMillis = LINK_MILLIS)
                     isLinked = true
-                    Outcome.Linked
+                    Result.Linked
                 }
                 val model = createQuotedModel()
                 coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } answers {
@@ -1966,7 +1966,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
-                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Outcome.Linked
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Linked
                 val model = createOrderModel(testScope = this)
                 advanceUntilIdle()
                 coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
