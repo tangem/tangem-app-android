@@ -40,7 +40,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
 import com.tangem.features.polymarket.impl.common.PolymarketLegalLine
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM
@@ -174,7 +174,7 @@ private fun PlaceFooter(order: PlacePredictionUM, intents: PolymarketQuickOrderI
         PredictionPlaceButton(
             order = order.order,
             isLoading = order.submit !is SubmitUM.Idle,
-            isEnabled = order.placeAction != PlaceActionUM.Unavailable,
+            isEnabled = order.isPlaceButtonEnabled,
             onClick = { confirmedWith ->
                 focusManager.clearFocus()
                 intents.onPlaceClick(confirmedWith = confirmedWith)
