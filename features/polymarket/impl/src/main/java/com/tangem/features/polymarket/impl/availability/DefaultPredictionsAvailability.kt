@@ -14,18 +14,19 @@ internal class DefaultPredictionsAvailability @Inject constructor(
 ) : PredictionsAvailability {
 
     override suspend fun isAvailable(): Boolean {
-        awaitWalletVariants()
+        if (!awaitWalletVariants()) return false
         val variant = abTestsManager.getValue(key = EXPERIMENT_KEY, defaultValue = OFF_VARIANT)
         return variant == ON_VARIANT
     }
 
-    private suspend fun awaitWalletVariants() {
-        val userId = userWalletsListRepository.selectedUserWalletSync()?.walletId?.hashedStringValue ?: return
-        withTimeoutOrNull(VARIANTS_TIMEOUT_MS) {
+    private suspend fun awaitWalletVariants(): Boolean {
+        val userId = userWalletsListRepository.selectedUserWalletSync()?.walletId?.hashedStringValue ?: return true
+        val isFetched = withTimeoutOrNull(VARIANTS_TIMEOUT_MS) {
             while (!abTestsManager.hasFetchedVariants(userId)) {
                 delay(VARIANTS_POLL_MS)
             }
         }
+        return isFetched != null
     }
 
     private companion object {
