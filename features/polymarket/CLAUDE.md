@@ -61,6 +61,7 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
   both flows.
 - The button shows the signer: the card/hold button signs with the owner only, the plain one with the session key
   only. A plain button that cannot sign falls back to the owner button and signs nothing.
+- The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
 - A quote older than 30 s at the tap is refused, as on iOS.
