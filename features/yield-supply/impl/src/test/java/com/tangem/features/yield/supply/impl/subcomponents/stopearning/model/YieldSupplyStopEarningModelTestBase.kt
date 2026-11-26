@@ -1,7 +1,7 @@
 package com.tangem.features.yield.supply.impl.subcomponents.stopearning.model
 
 import arrow.core.right
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
 import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.core.decompose.model.MutableParamsContainer

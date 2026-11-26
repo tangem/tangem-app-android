@@ -13,6 +13,7 @@ android {
 dependencies {
     /* Project - API */
     implementation(projects.features.survey.api)
+    implementation(projects.features.wallet.api)
 
     /* Domain */
     implementation(projects.domain.models)

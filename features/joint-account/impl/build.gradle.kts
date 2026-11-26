@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.usedesk.api)
 
     /** Domain */
     implementation(projects.domain.account)

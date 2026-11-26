@@ -1,7 +1,5 @@
 package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
 import com.tangem.common.ui.notifications.NotificationUM
@@ -20,18 +18,21 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.tokens.GetBalanceNotEnoughForFeeWarningUseCase
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsRequester
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsUpdateListener
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.extensions.orZero
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.*
-import javax.inject.Inject
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -143,7 +144,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
             networkName = currency.network.name,
             onClick = {
                 params.callback.onDismissRequest()
-                router.popTo(AppRoute.MoneyAccountDetails::class) { isSuccess ->
+                router.popTo(MoneyAccountDetailsFeatureEntry::class) { isSuccess ->
                     if (isSuccess) {
                         moneyAccountDetailsRequester.request(params.userWalletId, MoneyAccountDetailsAction.AddFunds)
                     }
@@ -184,7 +185,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
         if (params.account.isHeldOutsidePortfolio) return
 
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = params.userWalletId,
                 currency = cryptoCurrency,
             ),

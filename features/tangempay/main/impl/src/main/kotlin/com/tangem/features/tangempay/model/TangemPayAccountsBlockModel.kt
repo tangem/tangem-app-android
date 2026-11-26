@@ -4,7 +4,9 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -113,7 +115,7 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
 
     override fun openDetails(status: AccountStatus.Payment) {
         params.callback.onPaymentAccountOpened(userWalletId = status.account.userWalletId)
-        router.push(AppRoute.TangemPayDetails(status = status))
+        router.push(TangemPayDetailsFeatureEntry(status = status))
     }
 
     override fun onKycProgressClicked(userWalletId: UserWalletId) {
@@ -167,7 +169,7 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     }
 
     override fun onVerifiedClicked(userWalletId: UserWalletId) {
-        router.push(AppRoute.TangemPayVerified(userWalletId = userWalletId))
+        router.push(TangemPayOnboardingFeatureEntry.TangemPayVerified(userWalletId = userWalletId))
     }
 
     override fun onKycRejectedClicked(userWalletId: UserWalletId, customerId: String) {
@@ -233,12 +235,14 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
 
     private fun openOnboarding(userWalletId: UserWalletId) {
         router.push(
-            AppRoute.TangemPayOnboarding(mode = AppRoute.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId)),
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+            ),
         )
     }
 
     private fun openEligibility(userWalletId: UserWalletId) {
-        router.push(AppRoute.TangemPayEligibility(userWalletId = userWalletId))
+        router.push(TangemPayEligibilityFeatureEntry(userWalletId = userWalletId))
     }
 
     private fun showRegionUnavailableBottomSheet(userWalletId: UserWalletId, customerId: String?) {

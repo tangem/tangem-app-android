@@ -1,6 +1,5 @@
 package com.tangem.feature.walletsettings.utils
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.AccountCollectiblesItemUMConverter
 import com.tangem.common.ui.account.AccountJointItemUMConverter
 import com.tangem.common.ui.account.AccountPortfolioItemUMConverter
@@ -9,6 +8,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -32,6 +32,7 @@ import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM.Footer.AddAccountUM
 import com.tangem.feature.walletsettings.impl.R
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,7 @@ internal class AccountItemsDelegate @Inject constructor(
     fun loadAccount(
         wallet: UserWallet,
         onAddAccountClick: (isAddCryptoAccountEnabled: Boolean, isAddJointAccountEnabled: Boolean) -> Unit,
-        pushRoute: (AppRoute) -> Unit,
+        pushRoute: (FeatureEntry) -> Unit,
     ): Flow<List<WalletSettingsAccountsUM>> {
         if (!isAccountsSupported(wallet)) return flowOf(emptyList())
 
@@ -87,13 +88,13 @@ internal class AccountItemsDelegate @Inject constructor(
         isBalanceHidden: Boolean,
         accountsOrder: List<AccountId>?,
         onAddAccountClick: (isAddCryptoAccountEnabled: Boolean, isAddJointAccountEnabled: Boolean) -> Unit,
-        pushRoute: (AppRoute) -> Unit,
+        pushRoute: (FeatureEntry) -> Unit,
     ): List<WalletSettingsAccountsUM> = buildList {
         fun AccountStatus.CryptoPortfolio.mapCryptoPortfolio(): WalletSettingsAccountsUM {
             val accountItemUM = AccountPortfolioItemUMConverter(
                 onClick = {
                     analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonOpenExistingAccount())
-                    pushRoute(AppRoute.AccountDetails(this.account))
+                    pushRoute(AccountFeatureEntry.AccountDetails(this.account))
                 },
                 appCurrency = appCurrency,
                 accountBalance = this.tokenList.totalFiatBalance,
@@ -110,7 +111,7 @@ internal class AccountItemsDelegate @Inject constructor(
                         jointAccountCompromisedAlert.show(userWalletId = userWalletId)
                     } else {
                         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonOpenExistingAccount())
-                        pushRoute(AppRoute.AccountDetails(this.account))
+                        pushRoute(AccountFeatureEntry.AccountDetails(this.account))
                     }
                 },
                 appCurrency = appCurrency,
@@ -182,7 +183,7 @@ internal class AccountItemsDelegate @Inject constructor(
                     iconRes = R.drawable.ic_archive_24,
                     onClick = {
                         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonArchivedAccounts())
-                        pushRoute(AppRoute.ArchivedAccountList(userWalletId))
+                        pushRoute(AccountFeatureEntry.ArchivedAccountList(userWalletId))
                     },
                 )
             } else {

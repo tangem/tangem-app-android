@@ -43,6 +43,8 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
     implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.swap.api)
 
     /** Compose */
     implementation(deps.compose.foundation)

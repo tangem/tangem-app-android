@@ -1,6 +1,5 @@
 package com.tangem.features.allservices.impl.entries.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -11,6 +10,7 @@ import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.extension.isAccountsSupported
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -42,9 +42,9 @@ internal class JointAccountEntryModel @Inject constructor(
 
     fun onClick() {
         analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.JointAccount)
-        val source = AppRoute.JointAccountCreation.Source.AllServices
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
-        router.push(AppRoute.JointAccountCreation(userWalletId = null, source = source))
+        router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
     }
 
     private fun isOfferable(wallets: List<UserWallet>?): Boolean =
