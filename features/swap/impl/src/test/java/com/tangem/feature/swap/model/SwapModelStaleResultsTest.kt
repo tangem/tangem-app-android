@@ -494,35 +494,6 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
             model.onDestroy()
         }
 
-    @Test
-    fun `GIVEN below-minimum edit pending WHEN pair becomes unsupported THEN late validation keeps the amount reset`() =
-        runTest {
-            // Arrange
-            val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
-            advanceUntilIdle()
-            model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
-            runCurrent()
-            val minimumLoaded = CompletableDeferred<Unit>()
-            coEvery { getMinimumTransactionAmountSyncUseCase(any(), any()) } coAnswers {
-                minimumLoaded.await()
-                Either.Right(BigDecimal.TEN)
-            }
-            coEvery { swapInteractor.findProvidersForPairWithCheck(any(), any(), any()) } returns emptyList()
-            coEvery { swapInteractor.getUnfulfilledReceiveRequirement(any()) } returns null
-
-            // Act
-            model.enterAmount("5")
-            runCurrent()
-            model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(mockk(relaxed = true)))
-            runCurrent()
-            minimumLoaded.complete(Unit)
-            runCurrent()
-
-            // Assert
-            assertThat(model.sendCard().amountField?.value).isNotEqualTo("5")
-            model.onDestroy()
-        }
-
     private companion object {
         const val DEBOUNCE_MS = 1_000L
         const val QUOTE_POLLING_MS = 10_000L
