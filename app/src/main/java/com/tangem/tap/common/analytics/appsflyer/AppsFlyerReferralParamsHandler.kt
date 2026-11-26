@@ -41,7 +41,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         bindMarketingUid(uid = uid)
 
         if (isDeferredDeepLinkHandled.get()) {
-            TangemLogger.i("Skipping AppsFlyer conversion data: the deferred deep link is already handled by UDL")
+            storeReferralParams(
+                refcode = conversionData[DEEP_LINK_SUB_1] as? String,
+                campaign = conversionData[DEEP_LINK_SUB_2] as? String,
+            )
+            TangemLogger.i("Skipping AppsFlyer conversion data deep link: it is already handled by UDL")
             return
         }
 

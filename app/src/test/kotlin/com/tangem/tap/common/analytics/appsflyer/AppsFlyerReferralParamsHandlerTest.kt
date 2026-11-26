@@ -397,6 +397,7 @@ class AppsFlyerReferralParamsHandlerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ConversionDataReplay {
 
         @Test
@@ -439,6 +440,46 @@ class AppsFlyerReferralParamsHandlerTest {
             coVerify(exactly = 1) { appsFlyerRepository.storeNavigationDeeplink(CAMPAIGN_VALUE) }
         }
 
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN handled deferred UDL without refcode WHEN conversion data brings one THEN it is stored`(
+            model: HandledDeferredLinkModel,
+        ) = runTest {
+            // Arrange
+            every { deepLinkValueHandler.handle(any()) } returns model.isTakenByHandler
+            handler.handle(model.deepLink)
+
+            // Act
+            handler.handle(conversionData = conversionData(refcode = SUCCESS_REFCODE, campaign = SUCCESS_CAMPAIGN))
+
+            // Assert
+            coVerify(exactly = 1) {
+                appsFlyerRepository.storeIfAbsent(
+                    value = AppsFlyerConversionData(refcode = SUCCESS_REFCODE, campaign = SUCCESS_CAMPAIGN),
+                )
+            }
+        }
+
+        private fun provideTestModels(): List<HandledDeferredLinkModel> = listOf(
+            HandledDeferredLinkModel(
+                name = "Tangem Pay onboarding",
+                deepLink = createDeepLink(deepLinkValue = "tpay_mobileonboard", isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "Tangem Pay campaign",
+                deepLink = createDeepLink(deepLinkValue = CAMPAIGN_VALUE, isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "Tangem Pay af_dp",
+                deepLink = createDeepLink(deepLinkValue = null, afDp = DIRECT_URI, isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "value taken by a feature handler",
+                deepLink = createDeepLink(deepLinkValue = UNMATCHED_VALUE, isDeferred = true),
+                isTakenByHandler = true,
+            ),
+        )
+
         @Test
         fun `GIVEN direct deeplink handled by UDL WHEN handle THEN first launch data still handled`() = runTest {
             // Arrange
@@ -465,6 +506,14 @@ class AppsFlyerReferralParamsHandlerTest {
             // Assert
             coVerify(exactly = 2) { appsFlyerRepository.storeNavigationDeeplink(CAMPAIGN_VALUE) }
         }
+    }
+
+    data class HandledDeferredLinkModel(
+        val name: String,
+        val deepLink: AppsFlyerDeepLink,
+        val isTakenByHandler: Boolean = false,
+    ) {
+        override fun toString(): String = name
     }
 
     @Nested
