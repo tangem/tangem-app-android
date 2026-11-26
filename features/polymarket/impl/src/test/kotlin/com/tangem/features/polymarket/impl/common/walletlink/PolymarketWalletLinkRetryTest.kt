@@ -10,7 +10,7 @@ import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
-import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Outcome
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -82,7 +82,7 @@ internal class PolymarketWalletLinkRetryTest {
     fun `GIVEN not authorized and the user links WHEN retryOnceLinked THEN forgets the link and returns the retry`() =
         runTest {
             // Arrange
-            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
             val action = RecordingAction(NOT_AUTHORIZED, SUCCESS)
 
             // Act
@@ -101,7 +101,7 @@ internal class PolymarketWalletLinkRetryTest {
     fun `GIVEN the retry after linking fails again WHEN retryOnceLinked twice THEN asks once and stops asking`() =
         runTest {
             // Arrange
-            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
             val action = RecordingAction(NOT_AUTHORIZED)
 
             // Act
@@ -118,7 +118,7 @@ internal class PolymarketWalletLinkRetryTest {
     @Test
     fun `GIVEN the wallet cannot be linked WHEN retryOnceLinked twice THEN asks once and stops asking`() = runTest {
         // Arrange
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.NotSupported
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.NotSupported
         val action = RecordingAction(NOT_AUTHORIZED)
 
         // Act
@@ -134,7 +134,7 @@ internal class PolymarketWalletLinkRetryTest {
     @Test
     fun `GIVEN the user links WHEN relink THEN forgets the link and returns true`() = runTest {
         // Arrange
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Linked
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
 
         // Act
         val actual = retry.relink(WALLET_ID)
@@ -165,7 +165,7 @@ internal class PolymarketWalletLinkRetryTest {
     fun `GIVEN the user dismisses the sheet WHEN retryOnceLinked twice THEN returns the error and asks once`() =
         runTest {
             // Arrange
-            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Dismissed
             val action = RecordingAction(NOT_AUTHORIZED)
 
             // Act
@@ -182,8 +182,8 @@ internal class PolymarketWalletLinkRetryTest {
     @Test
     fun `GIVEN one wallet was declined WHEN retryOnceLinked for another wallet THEN shows the sheet`() = runTest {
         // Arrange
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Outcome.Dismissed
-        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(otherUserWallet) } returns Outcome.Linked
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Dismissed
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(otherUserWallet) } returns Result.Linked
         retry.retryOnceLinked(WALLET_ID, ::isNotAuthorized, RecordingAction(NOT_AUTHORIZED)::invoke)
         val action = RecordingAction(NOT_AUTHORIZED, SUCCESS)
 
@@ -196,9 +196,9 @@ internal class PolymarketWalletLinkRetryTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Outcome::class, names = ["StatusUnknown", "Unavailable"])
+    @EnumSource(value = Result::class, names = ["StatusUnknown", "Unavailable"])
     fun `GIVEN the wallet was not linked without a decline WHEN retryOnceLinked twice THEN asks again`(
-        outcome: Outcome,
+        outcome: Result,
     ) = runTest {
         // Arrange
         coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns outcome
