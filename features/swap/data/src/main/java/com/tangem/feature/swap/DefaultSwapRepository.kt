@@ -17,6 +17,7 @@ import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getObjectSyncOrNull
 import com.tangem.datasource.local.preferences.utils.storeObject
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.models.ExpressOperationType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
@@ -28,7 +29,6 @@ import com.tangem.feature.swap.domain.models.ExpressException
 import com.tangem.feature.swap.domain.models.createFromAmountWithOffset
 import com.tangem.feature.swap.domain.models.domain.*
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.request.ExchangeSentRequestBody
 import com.tangem.grow.datasource.express.models.request.PairsRequestBody
 import com.tangem.grow.datasource.express.models.response.ExchangeDataResponseWithTxDetails
 import com.tangem.grow.datasource.express.models.response.SwapPair
@@ -52,6 +52,7 @@ internal class DefaultSwapRepository(
     private val growPreferencesKeys: GrowPreferencesKeys,
     private val expressUtils: ExpressUtils,
     private val expressHistoryRepository: ExpressHistoryRepository,
+    private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     moshi: Moshi,
 ) : SwapRepository {
 
@@ -288,19 +289,15 @@ internal class DefaultSwapRepository(
         payInExtraId: String?,
     ): Either<ExpressDataError, Unit> = withContext(coroutineDispatcher.io) {
         try {
-            tangemExpressApi.exchangeSent(
-                userWalletId = userWallet.walletId.stringValue,
-                refCode = expressUtils.getRefCode(userWallet = userWallet),
-                batchId = expressUtils.getBatchId(userWallet = userWallet),
-                body = ExchangeSentRequestBody(
-                    txId = txId,
-                    fromNetwork = fromNetwork,
-                    fromAddress = fromAddress,
-                    payinAddress = payInAddress,
-                    payinExtraId = payInExtraId,
-                    txHash = txHash,
-                ),
-            ).getOrThrow()
+            expressExchangeSentRepository.send(
+                userWallet = userWallet,
+                txId = txId,
+                fromNetwork = fromNetwork,
+                fromAddress = fromAddress,
+                payInAddress = payInAddress,
+                txHash = txHash,
+                payInExtraId = payInExtraId,
+            )
             Unit.right()
         } catch (ex: Exception) {
             getDataError(ex).left()
