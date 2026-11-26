@@ -1338,6 +1338,7 @@ internal class PolymarketSessionKeyOperationRunnerTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
     }
 

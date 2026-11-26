@@ -692,6 +692,7 @@ internal class PolymarketFastTradingBannerSourceTest {
                     nextChangeAt = null,
                 ),
                 isTradable = true,
+                isSignersReadFailed = false,
             )
             return PolymarketFastTradingState(overview = overview.right(), operation = operation, finished = finished)
         }
