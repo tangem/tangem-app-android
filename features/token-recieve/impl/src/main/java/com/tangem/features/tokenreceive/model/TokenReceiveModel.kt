@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
@@ -22,6 +21,7 @@ import com.tangem.domain.tokens.SaveViewedTokenReceiveWarningUseCase
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
 import com.tangem.domain.transaction.usecase.GetReverseResolvedEnsAddressUseCase
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveModelCallback
@@ -76,8 +76,6 @@ internal class TokenReceiveModel @Inject constructor(
 
     val receiveHelperNavigation = SlotNavigation<String>()
 
-    private var isSupportChatOpened = false
-
     val warnings = tokenReceiveStateFactory.getWarnings().toImmutableList()
 
     internal val state: StateFlow<TokenReceiveUM>
@@ -128,16 +126,10 @@ internal class TokenReceiveModel @Inject constructor(
     override fun onNeedHelpClick() {
         modelScope.launch {
             val metaInfo = getWalletMetaInfoUseCase(params.config.userWalletId).getOrNull() ?: return@launch
-            router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive)) {
-                isSupportChatOpened = it
-            }
+            router.push(
+                UsedeskFeatureEntry(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive),
+            )
         }
-    }
-
-    fun onBottomSheetLeftComposition() {
-        if (!isSupportChatOpened) return
-        isSupportChatOpened = false
-        receiveHelperNavigation.dismiss()
     }
 
     override fun onWarningAcknowledged() {

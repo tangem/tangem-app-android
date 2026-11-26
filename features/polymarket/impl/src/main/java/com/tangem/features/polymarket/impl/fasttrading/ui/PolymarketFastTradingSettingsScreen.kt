@@ -113,6 +113,7 @@ private fun KeysList(
                 PolymarketFastTradingKeyRow(
                     state = row,
                     areActionsEnabled = keys.areActionsEnabled,
+                    isRevokeEnabled = keys.isRevokeEnabled,
                     onActionClick = onActionClick,
                 )
             }
@@ -147,6 +148,7 @@ private fun LazyListScope.thisDeviceSection(
         PolymarketFastTradingKeyRow(
             state = row,
             areActionsEnabled = keys.areActionsEnabled,
+            isRevokeEnabled = keys.isRevokeEnabled,
             onActionClick = onActionClick,
         )
     }
@@ -169,6 +171,7 @@ private fun LazyListScope.unknownSignersSection(
         PolymarketFastTradingUnknownSignerRow(
             state = signer,
             areActionsEnabled = keys.areActionsEnabled,
+            isRevokeEnabled = keys.isRevokeEnabled,
             onActionClick = onActionClick,
         )
     }
@@ -232,6 +235,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                     previewRow("iPad", FastTradingKeyStatusUM.ReconnectNeeded),
                 ),
                 areActionsEnabled = true,
+                isRevokeEnabled = true,
             ),
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
@@ -249,6 +253,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                     previewRow("iPhone XR", FastTradingKeyStatusUM.Active("20 Apr 2027"), isExpiringSoon = true),
                 ),
                 areActionsEnabled = true,
+                isRevokeEnabled = true,
             ),
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},

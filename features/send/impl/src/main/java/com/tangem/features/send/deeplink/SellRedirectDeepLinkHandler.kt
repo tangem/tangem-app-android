@@ -3,7 +3,6 @@ package com.tangem.features.send.deeplink
 import arrow.core.Option
 import arrow.core.getOrElse
 import arrow.core.raise.option
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.ui.utils.parseBigDecimal
@@ -14,6 +13,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.offramp.repository.OfframpRepository
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +73,7 @@ internal class SellRedirectDeepLinkHandler @Inject constructor(
                             return@launch
                         }
                         request.router.push(
-                            AppRoute.Send(
+                            SendFeatureEntry.Send(
                                 currency = cryptoCurrency,
                                 userWalletId = userWallet.walletId,
                                 transactionId = transactionId,

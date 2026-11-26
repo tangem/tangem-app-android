@@ -18,6 +18,7 @@ import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketLiveC
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoBodyUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoChartSetup
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoEventUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.details.ui.EVENT_DETAILS_HEADER_KEY
 import com.tangem.features.polymarket.impl.details.ui.EventDetailsErrorState
 import com.tangem.features.polymarket.impl.details.ui.EventIcon
@@ -43,6 +44,8 @@ internal fun PolymarketCryptoEventScreen(
     onRetryClick: () -> Unit,
     onGoToLiveClick: () -> Unit,
     onOutcomeClick: (String) -> Unit,
+    onQuickBetClick: (String, PolymarketCryptoQuickBetUM.Action) -> Unit,
+    onQuickBetDismiss: () -> Unit,
     onReadMoreClick: () -> Unit,
     onResolutionSourceClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -65,6 +68,8 @@ internal fun PolymarketCryptoEventScreen(
                     eventTitle = state.title,
                     onGoToLiveClick = onGoToLiveClick,
                     onOutcomeClick = onOutcomeClick,
+                    onQuickBetClick = onQuickBetClick,
+                    onQuickBetDismiss = onQuickBetDismiss,
                 )
             }
         },
@@ -165,6 +170,7 @@ private fun Body(state: PolymarketCryptoBodyUM, eventTitle: TextReference, chart
             formatTime = chartSetup.formatTime,
             freezeAtMillis = state.freezeAtMillis,
             renderDelayMillis = CRYPTO_CHART_RENDER_DELAY_MILLIS,
+            minimumPriceSpan = state.minimumPriceSpan,
         )
         is PolymarketCryptoBodyUM.Result -> PolymarketCryptoResultCard(
             modifier = Modifier.padding(horizontal = 16.dp),

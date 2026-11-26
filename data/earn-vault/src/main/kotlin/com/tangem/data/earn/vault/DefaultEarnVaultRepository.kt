@@ -6,21 +6,29 @@ import arrow.core.raise.either
 import arrow.core.right
 import com.tangem.core.local.datastore.RuntimeStateStore
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.data.earn.vault.converter.EarnVaultAmounts
 import com.tangem.data.earn.vault.converter.EarnVaultApyHistoryConverter
+import com.tangem.data.earn.vault.converter.EarnVaultDepositPreparationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
 import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
+import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.domain.earn.vault.EarnVaultRepository
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
+import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
@@ -30,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +51,8 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private val marketConverter: EarnVaultMarketConverter,
     private val positionsConverter: EarnVaultPositionsConverter,
     private val apyHistoryConverter: EarnVaultApyHistoryConverter,
+    private val depositPreparationConverter: EarnVaultDepositPreparationConverter,
+    private val withdrawPreparationConverter: EarnVaultWithdrawPreparationConverter,
     private val errorConverter: EarnVaultErrorConverter,
     private val dispatchers: CoroutineDispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -115,6 +126,63 @@ internal class DefaultEarnVaultRepository @Inject constructor(
             }
         }
     }
+
+    override suspend fun prepareDeposit(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal,
+    ): Either<EarnVaultError, EarnVaultDepositPreparation> = withContext(dispatchers.io) {
+        either {
+            val decimals = findMarket(marketId).token.decimals
+            val body = EarnVaultDepositPrepareBody(
+                vaultId = marketId.vaultId,
+                network = marketId.networkId,
+                address = address,
+                amount = minUnitsOf(amount, decimals),
+            )
+            val response = bodyOf(api.prepareDeposit(userWalletId.stringValue, body))
+
+            depositPreparationConverter.convert(EarnVaultDepositPreparationConverter.Input(response, amount)).bind()
+        }
+    }
+
+    override suspend fun prepareWithdraw(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal?,
+    ): Either<EarnVaultError, EarnVaultWithdrawPreparation> = withContext(dispatchers.io) {
+        either {
+            val decimals = findMarket(marketId).token.decimals
+            val body = if (amount == null) {
+                EarnVaultWithdrawPrepareBody.entire(marketId.vaultId, marketId.networkId, address)
+            } else {
+                EarnVaultWithdrawPrepareBody.partial(
+                    vaultId = marketId.vaultId,
+                    network = marketId.networkId,
+                    address = address,
+                    amount = minUnitsOf(amount, decimals),
+                )
+            }
+            val response = bodyOf(api.prepareWithdraw(userWalletId.stringValue, body))
+
+            withdrawPreparationConverter.convert(EarnVaultWithdrawPreparationConverter.Input(response, decimals)).bind()
+        }
+    }
+
+    private suspend fun Raise<EarnVaultError>.findMarket(marketId: EarnVaultMarketId): EarnVaultMarket {
+        val known = markets.getSyncOrNull() ?: run {
+            updateMarkets().bind()
+            markets.getSyncOrNull().orEmpty()
+        }
+        return known.firstOrNull { it.id == marketId } ?: raise(EarnVaultError.MarketNotFound)
+    }
+
+    private fun Raise<EarnVaultError>.minUnitsOf(amount: BigDecimal, decimals: Int): String =
+        EarnVaultAmounts.toMinUnits(amount, decimals)
+            .onLeft { TangemLogger.e("Earn vault amount rejected: ${it.reason}") }
+            .bind()
 
     private suspend fun readMarkets(): Either<EarnVaultError, Unit> = either {
         val evmMarkets = bodyOf(api.getMarkets()).items.filter { it.chainFamily == EarnVaultChainFamilyDto.EVM }

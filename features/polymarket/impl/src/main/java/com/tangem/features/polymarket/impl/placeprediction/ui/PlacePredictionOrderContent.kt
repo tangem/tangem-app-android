@@ -31,7 +31,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
-import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.side
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
@@ -87,7 +87,7 @@ internal fun PlacePredictionOrderContent(
                 PredictionPlaceButton(
                     order = state.order,
                     isLoading = !isIdle,
-                    isEnabled = state.placeAction != PlaceActionUM.Unavailable,
+                    isEnabled = state.isPlaceButtonEnabled,
                     onClick = { confirmedWith ->
                         focusManager.clearFocus()
                         intents.onPlaceClick(confirmedWith = confirmedWith)
@@ -174,12 +174,12 @@ private fun OrderBody(
     }
 }
 
-private fun PlacePredictionUM.totalText(): String? = when {
+internal fun PlacePredictionUM.totalText(): String? = when {
     enteredAmount() == null -> null
     else -> orderTotal()?.formatPolymarketMoney() ?: DASH_SIGN
 }
 
-private fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
+internal fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
     is OrderSideUM.Buy -> order.balance != null
     is OrderSideUM.Sell -> true
 }

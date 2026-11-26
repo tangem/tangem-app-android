@@ -1,5 +1,6 @@
 package com.tangem.core.navigation.email
 
+import arrow.core.Either
 import java.io.File
 
 /**
@@ -9,8 +10,8 @@ import java.io.File
  */
 interface EmailSender {
 
-    /** Send [email] or handle exception [onFail] */
-    fun send(email: Email, onFail: ((Exception) -> Unit)? = null)
+    /** Send [email], or return [NoEmailApp] if no installed app can send it */
+    fun send(email: Email): Either<NoEmailApp, Unit>
 
     data class Email(
         val address: String,
@@ -18,4 +19,6 @@ interface EmailSender {
         val message: String,
         val attachment: File? = null,
     )
+
+    data object NoEmailApp
 }

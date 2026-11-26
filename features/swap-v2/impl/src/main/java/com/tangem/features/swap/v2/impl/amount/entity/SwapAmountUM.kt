@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.express.models.ExpressRateType
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.domain.swap.models.SwapDirection
@@ -96,6 +97,7 @@ data class PriceImpact(
     val value: TextReference,
     val amountSignificance: AmountSignificance,
     val type: Type,
+    val isLiquidityWording: Boolean = false,
 ) {
     enum class Type {
         NONE, LOW, MEDIUM, HIGH
@@ -105,12 +107,24 @@ data class PriceImpact(
         LOW, MEDIUM, HIGH
     }
 
+    val isHighLoss: Boolean
+        get() = type == Type.HIGH && (!isLiquidityWording || amountSignificance == AmountSignificance.HIGH)
+
     fun shouldDisableButton(): Boolean {
         return type == Type.HIGH && amountSignificance == AmountSignificance.HIGH
     }
 
     fun shouldShowWarning(): Boolean {
         return type.ordinal > Type.LOW.ordinal && amountSignificance.ordinal > AmountSignificance.LOW.ordinal
+    }
+
+    fun warningOrNull(isLiquidityWording: Boolean): PriceImpactWarning? {
+        if (!shouldShowWarning()) return null
+        return PriceImpactWarning.resolve(
+            isSevere = type == Type.HIGH,
+            isHighAmount = amountSignificance == AmountSignificance.HIGH,
+            isLiquidityWording = isLiquidityWording,
+        )
     }
 
     companion object {

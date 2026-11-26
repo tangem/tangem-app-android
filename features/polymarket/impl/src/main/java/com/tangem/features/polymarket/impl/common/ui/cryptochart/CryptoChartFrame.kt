@@ -1,29 +1,59 @@
 package com.tangem.features.polymarket.impl.common.ui.cryptochart
 
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart.Point
+import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart.Snapshot
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart.TimeRange
-import kotlin.math.exp
 
 internal data class CryptoChartFrame(val points: List<Point>, val range: TimeRange, val scale: CryptoChartScale) {
-    fun pointAt(fraction: Float): Point? = points.priceAt(
-        range.startMillis + ((range.endMillis - range.startMillis) * fraction.coerceIn(0f, 1f)).toLong(),
-    )
+    fun pointAt(fraction: Float): Point? {
+        val timestamp = range.startMillis + ((range.endMillis - range.startMillis) * fraction.coerceIn(0f, 1f)).toLong()
+        return priceAt(timestamp)?.let { Point(timestamp, it) }
+    }
+
+    /** The price the drawn curve has at a moment; none in a gap or outside the line. */
+    fun priceAt(timestamp: Long): Double? {
+        val found = points.binarySearchBy(timestamp) { it.timestampMillis }
+        if (found >= 0) return points[found].price
+        val next = -found - 1
+        if (next == 0 || next == points.size || points[next].isSegmentStart) return null
+        // The curve between two points is shaped by one more point on each side, where the line goes on.
+        var start = next - 1
+        if (start > 0 && !points[start].isSegmentStart) start--
+        var end = next + 1
+        if (end < points.size && !points[end].isSegmentStart) end++
+        return CryptoLineCurve.valueAt(timestamp, points.subList(start, end))
+    }
 
     companion object {
-        fun from(points: List<Point>, range: TimeRange, target: Double?): CryptoChartFrame {
-            val visible = points.visiblePoints(range)
-            return CryptoChartFrame(visible, range, CryptoChartScale.from(visible, target))
+        fun from(snapshot: Snapshot): CryptoChartFrame = from(
+            points = snapshot.points,
+            range = snapshot.range,
+            target = snapshot.targetPrice,
+            minimumPriceSpan = snapshot.minimumPriceSpan,
+        )
+
+        fun from(
+            points: List<Point>,
+            range: TimeRange,
+            target: Double?,
+            minimumPriceSpan: Double = 0.0,
+            shape: CryptoLineShape = CryptoLineShape.Smooth,
+        ): CryptoChartFrame {
+            val visible = shape.points(points, range)
+            return CryptoChartFrame(visible, range, CryptoChartScale.fitted(visible, target, minimumPriceSpan))
         }
     }
 }
 
 /** Display-only interpolation. The resulting prices must never be used for orders or settlement. */
-internal class CryptoChartAnimator {
+internal class CryptoChartAnimator(private val shape: CryptoLineShape = CryptoLineShape.Smooth) {
+    private val priceScale = CryptoPriceScale()
     private var previousInput: List<Point>? = null
     private var transitionFrom: CryptoChartFrame? = null
     private var lastFrame: CryptoChartFrame? = null
     private var transitionStartedAt = 0L
-    private var previousFrameAt = 0L
+    private var quotedUntilMillis: Long? = null
+    private var minimumPriceSpan = 0.0
 
     fun frame(
         points: List<Point>,
@@ -31,7 +61,9 @@ internal class CryptoChartAnimator {
         target: Double?,
         frameMillis: Long,
         motionScale: Float,
+        minimumPriceSpan: Double = 0.0,
     ): CryptoChartFrame {
+        this.minimumPriceSpan = minimumPriceSpan
         if (previousInput !== points) {
             previousInput?.let { previous ->
                 advance(
@@ -44,6 +76,7 @@ internal class CryptoChartAnimator {
             }
             transitionFrom = lastFrame
             transitionStartedAt = frameMillis
+            quotedUntilMillis = previousInput?.lastOrNull()?.timestampMillis
             previousInput = points
         }
         return advance(
@@ -62,62 +95,67 @@ internal class CryptoChartAnimator {
         frameMillis: Long,
         motionScale: Float,
     ): CryptoChartFrame {
-        val raw = CryptoChartFrame.from(points, range, target)
-        val old = lastFrame?.takeIf { it.points.isNotEmpty() }
-        val displayed = if (old == null || motionScale == 0f || raw.points.isEmpty()) {
-            raw
-        } else {
+        val raw = shape.points(points, range)
+        val hasMotion = motionScale > 0f && raw.isNotEmpty() && lastFrame?.points?.isNotEmpty() == true
+        val visible = if (hasMotion) {
             val fraction = ((frameMillis - transitionStartedAt) / (TRANSITION_MILLIS * motionScale)).coerceIn(0f, 1f)
-            val visible = interpolate(points, raw, fraction)
-            val desired = CryptoChartScale.from(visible, target)
-            val weight = 1 - exp(-(frameMillis - previousFrameAt).toDouble() / (RANGE_SMOOTHING_MILLIS * motionScale))
-            raw.copy(
-                points = visible,
-                scale = CryptoChartScale(
-                    min = (old.scale.min + (desired.min - old.scale.min) * weight).coerceAtMost(
-                        visible.minOf { it.price },
-                    ),
-                    max = (old.scale.max + (desired.max - old.scale.max) * weight).coerceAtLeast(
-                        visible.maxOf { it.price },
-                    ),
-                ),
+            interpolate(points = points, raw = raw, range = range, fraction = fraction)
+        } else {
+            raw
+        }
+        if (!hasMotion) transitionFrom = null
+        val scale = if (visible.isEmpty()) {
+            priceScale.reset()
+            CryptoChartScale.fitted(visible, target, minimumPriceSpan)
+        } else {
+            val shown = priceScale.update(
+                minValue = visible.minOf { it.price },
+                maxValue = visible.maxOf { it.price },
+                minimumSpan = minimumPriceSpan,
+                nowMillis = frameMillis,
+                motionScale = if (hasMotion) motionScale else 0f,
+            )
+            CryptoChartScale(
+                min = shown.start,
+                max = shown.endInclusive,
+                step = requireNotNull(priceScale.step),
+                fadingStep = priceScale.fadingStep,
+                stepProgress = priceScale.stepProgress.toFloat(),
             )
         }
-        previousFrameAt = frameMillis
-        lastFrame = displayed
-        return displayed
+        return CryptoChartFrame(points = visible, range = range, scale = scale).also { lastFrame = it }
     }
 
-    private fun interpolate(points: List<Point>, raw: CryptoChartFrame, fraction: Float): List<Point> {
-        val source = transitionFrom ?: return raw.points
-        if (fraction >= 1f) return raw.points
-        val oldTip = source.points.lastOrNull() ?: return raw.points
-        val newTip = raw.points.lastOrNull() ?: return raw.points
-        val hasGap = raw.points.any { it.isSegmentStart && it.timestampMillis > oldTip.timestampMillis }
-        val isContinuousHead = !hasGap && points.priceAt(oldTip.timestampMillis) != null
-        val visible = if (isContinuousHead && newTip.timestampMillis > oldTip.timestampMillis &&
-            oldTip.timestampMillis >= raw.range.startMillis
-        ) {
-            val elapsed = ((newTip.timestampMillis - oldTip.timestampMillis) * fraction).toLong()
-            val tipTime = oldTip.timestampMillis + elapsed
-            if (tipTime == raw.range.startMillis) {
-                listOfNotNull(points.priceAt(tipTime))
-            } else {
-                points.visiblePoints(raw.range.copy(endMillis = tipTime))
-            }
+    private fun interpolate(points: List<Point>, raw: List<Point>, range: TimeRange, fraction: Float): List<Point> {
+        val source = transitionFrom ?: return raw
+        if (fraction >= 1f) return raw
+        val oldTip = source.points.lastOrNull() ?: return raw
+        val newTip = raw.lastOrNull() ?: return raw
+        // The old head may stand past its last quote, so a gap is told by that quote, not by the head.
+        val quotedUntil = quotedUntilMillis ?: oldTip.timestampMillis
+        if (raw.any { it.isSegmentStart && it.timestampMillis > quotedUntil }) return raw
+
+        val isHeadTravelling = points.priceAt(oldTip.timestampMillis) != null &&
+            newTip.timestampMillis > oldTip.timestampMillis &&
+            oldTip.timestampMillis >= range.startMillis
+        val visible = if (isHeadTravelling) {
+            val travelled = ((newTip.timestampMillis - oldTip.timestampMillis) * fraction).toLong()
+            points.upTo(tipTime = oldTip.timestampMillis + travelled, range = range)
         } else {
-            raw.points
+            raw
         }
         return visible.map { point ->
-            val before = source.points.priceAt(point.timestampMillis)
-            if (before == null || hasGap) {
-                point
-            } else {
-                point.copy(
-                    price = before.price + (point.price - before.price) * fraction,
-                )
-            }
+            // Past its head the old line is taken as flat, or a quote that comes late would make the head jump.
+            val before = source.priceAt(point.timestampMillis)
+                ?: oldTip.price.takeIf { point.timestampMillis > oldTip.timestampMillis }
+            if (before == null) point else point.copy(price = before + (point.price - before) * fraction)
         }
+    }
+
+    private fun List<Point>.upTo(tipTime: Long, range: TimeRange): List<Point> = if (tipTime == range.startMillis) {
+        listOfNotNull(priceAt(tipTime))
+    } else {
+        shape.points(this, range.copy(endMillis = tipTime))
     }
 }
 
@@ -125,4 +163,3 @@ internal fun cryptoRenderTime(nowMillis: Long, delayMillis: Long, freezeAtMillis
     (nowMillis - delayMillis).coerceAtMost(freezeAtMillis ?: Long.MAX_VALUE)
 
 private const val TRANSITION_MILLIS = 250f
-private const val RANGE_SMOOTHING_MILLIS = 120.0

@@ -3,6 +3,8 @@ package com.tangem.features.tangempay.eligibility.wallet
 import androidx.compose.runtime.Composable
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
+import com.tangem.core.ui.R
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -41,6 +43,9 @@ internal class DefaultTangemPayWalletSelectorComponent @AssistedInject construct
     init {
         val eligibleWalletsIds = params.walletsIds.toSet()
         controller.isEnabled.value = { wallet, _ -> wallet.walletId in eligibleWalletsIds }
+        controller.walletBadge.value = { wallet ->
+            resourceReference(R.string.common_added).takeIf { wallet.walletId in params.addedWalletsIds }
+        }
 
         controller.selectedAccount
             .filterNotNull()

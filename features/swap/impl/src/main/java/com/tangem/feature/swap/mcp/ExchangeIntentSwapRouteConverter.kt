@@ -1,11 +1,11 @@
 package com.tangem.feature.swap.mcp
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.SwapAmountType
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -20,7 +20,7 @@ import javax.inject.Inject
  */
 internal class ExchangeIntentSwapRouteConverter @Inject constructor(
     private val amountConverter: ExchangeIntentAmountConverter,
-) : Converter<ExchangeIntentSwapRouteConverter.Input, AppRoute.Swap> {
+) : Converter<ExchangeIntentSwapRouteConverter.Input, SwapFeatureEntry> {
 
     data class Input(
         val intent: ExchangeIntent,
@@ -29,12 +29,12 @@ internal class ExchangeIntentSwapRouteConverter @Inject constructor(
         val to: CryptoCurrency,
     )
 
-    override fun convert(value: Input): AppRoute.Swap = AppRoute.Swap(
+    override fun convert(value: Input): SwapFeatureEntry = SwapFeatureEntry(
         userWalletId = value.userWalletId,
         fromCryptoCurrency = value.from,
         toCryptoCurrency = value.to,
         screenSource = AnalyticsParam.ScreensSources.Main.value,
-        fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+        fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
         fromAmount = value.intent.prefilledFromAmount(),
         providerId = value.intent.providerId,
         intentId = value.intent.id,

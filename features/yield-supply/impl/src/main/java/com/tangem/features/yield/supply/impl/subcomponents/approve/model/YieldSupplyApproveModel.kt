@@ -126,6 +126,10 @@ internal class YieldSupplyApproveModel @Inject constructor(
         }
     }
 
+    override fun onDismissRequest() {
+        params.callback.onDismissClick()
+    }
+
     fun onClick() {
         params.callback.onTransactionProgress(true)
 

@@ -14,4 +14,11 @@ internal sealed class MoneyAccountDetailsNavigation {
 
     @Serializable
     data object BankDetailsError : MoneyAccountDetailsNavigation()
+
+    @Serializable
+    data class PaySupportAddress(
+        val address: String,
+        val sourceId: String,
+        val logsPath: String?,
+    ) : MoneyAccountDetailsNavigation()
 }

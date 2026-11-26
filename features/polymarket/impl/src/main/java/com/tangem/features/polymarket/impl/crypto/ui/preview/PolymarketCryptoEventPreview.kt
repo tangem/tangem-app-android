@@ -56,6 +56,8 @@ private fun PolymarketCryptoEventScreenPreview(
             onRetryClick = {},
             onGoToLiveClick = {},
             onOutcomeClick = {},
+            onQuickBetClick = { _, _ -> },
+            onQuickBetDismiss = {},
             onReadMoreClick = {},
             onResolutionSourceClick = {},
         )
@@ -151,6 +153,7 @@ private fun chart(freezeAtMillis: Long?) = PolymarketCryptoBodyUM.Chart(
     targetPrice = PRICE_TO_BEAT,
     targetLabel = stringReference("Target $78,541.00"),
     freezeAtMillis = freezeAtMillis,
+    minimumPriceSpan = PRICE_TO_BEAT * 0.0003,
 )
 
 private fun tabs(selectedIndex: Int): ImmutableList<TangemTabItemUM> {

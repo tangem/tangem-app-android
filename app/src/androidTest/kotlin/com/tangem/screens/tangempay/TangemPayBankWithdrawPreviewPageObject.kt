@@ -36,16 +36,14 @@ class TangemPayBankWithdrawPreviewPageObject(semanticsProvider: SemanticsNodeInt
         hasAnyAncestor(withTestTag(TangemPayTestTags.BANK_WITHDRAW_PREVIEW_SCREEN))
     }
 
-    fun sendTotalButton(total: String): KNode = child {
-        hasText(getResourceString(CoreResR.string.money_account_send_send_button, total))
+    fun payButton(total: String): KNode = child {
+        hasText(getResourceString(CoreResR.string.money_account_send_pay_button, total))
         hasClickAction()
         hasAnyAncestor(withTestTag(TangemPayTestTags.BANK_WITHDRAW_PREVIEW_SCREEN))
     }
 
-    fun doubleClickSendTotalButton(total: String) {
-        sendTotalButton(total).delegate.perform(SendTotalButtonAction.DOUBLE_CLICK) {
-            performTouchInput { doubleClick() }
-        }
+    fun doubleClickPayButton(total: String) {
+        payButton(total).delegate.perform(PayButtonAction.DOUBLE_CLICK) { performTouchInput { doubleClick() } }
     }
 
     fun amountCard(amount: String, balance: String): KNode = child {
@@ -76,7 +74,7 @@ class TangemPayBankWithdrawPreviewPageObject(semanticsProvider: SemanticsNodeInt
         useUnmergedTree = true
     }
 
-    private enum class SendTotalButtonAction : ComposeOperationType { DOUBLE_CLICK }
+    private enum class PayButtonAction : ComposeOperationType { DOUBLE_CLICK }
 }
 
 internal fun BaseTestCase.onTangemPayBankWithdrawPreviewScreen(

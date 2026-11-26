@@ -90,10 +90,12 @@ private fun convertExchangeTransaction(value: ExpressSwapConverter.Input): Excha
         status = ExpressExchangeStatus.fromRaw(entity.status),
         createdAtMillis = parseIsoMillis(entity.createdAt),
         provider = value.provider,
+        providerId = entity.providerId,
         payinHash = entity.payinHash,
         payoutHash = entity.payoutHash,
         fromAddress = entity.fromAddress,
         payoutAddress = entity.payoutAddress,
+        refundAddress = entity.refundAddress,
         fromAsset = ExpressTransactionAsset(
             id = ExpressAssetId(networkId = entity.from.network, contractAddress = entity.from.contractAddress),
             amount = entity.from.amount.toScaledBigDecimal(entity.from.decimals),

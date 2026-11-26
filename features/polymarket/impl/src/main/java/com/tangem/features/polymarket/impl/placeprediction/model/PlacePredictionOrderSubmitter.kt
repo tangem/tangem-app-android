@@ -86,13 +86,22 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         preference: PredictionOrderSigningPreference?,
         onKeyLost: () -> Unit,
     ): PlaceResultUM? {
-        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
-        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
-        preference ?: return onSessionKeyLost(onKeyLost)
         val result = place(prepared = prepared, preference = preference, onKeyLost = onKeyLost) ?: return null
         isAwaitingResultDate = true
         prepared.awaitLiveResolutionDateMillis()
         return result
+    }
+
+    /** [submit] without the wait for the date the result screen shows. */
+    suspend fun place(
+        prepared: PreparedPrediction,
+        preference: PredictionOrderSigningPreference?,
+        onKeyLost: () -> Unit,
+    ): PlaceResultUM? {
+        if (uiState.value.submit !is SubmitUM.Idle || !uiState.value.isReadyToPlace) return null
+        uiState.update(SetSubmitTransformer(submit = SubmitUM.Signing))
+        preference ?: return onSessionKeyLost(onKeyLost)
+        return placeSigned(prepared = prepared, preference = preference, onKeyLost = onKeyLost)
     }
 
     fun isSubmitting(): Boolean = isAwaitingResultDate || when (uiState.value.submit) {
@@ -105,7 +114,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         -> false
     }
 
-    private suspend fun place(
+    private suspend fun placeSigned(
         prepared: PreparedPrediction,
         preference: PredictionOrderSigningPreference,
         onKeyLost: () -> Unit,
@@ -266,8 +275,8 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private fun onPlaceError(error: PredictionPlaceOrderError): PlaceResultUM? {
         when (error) {
             is PredictionPlaceOrderError.Ambiguous -> {
-                refreshBalanceAndPositions()
-                showPlaceFailure(reason = "Order outcome unknown: $error")
+                logger.e("The order was sent and its outcome is unknown: $error")
+                return showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
             }
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
@@ -360,7 +369,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private fun PlaceResultUM.movesBalance(): Boolean = when (this) {
         is PlaceResultUM.Filled,
         is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> true
         is PlaceResultUM.NotFilled -> false

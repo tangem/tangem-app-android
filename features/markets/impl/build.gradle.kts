@@ -14,6 +14,7 @@ android {
 dependencies {
     /* Project - API */
     api(projects.features.markets.api)
+    implementation(projects.features.feed.api)
 
     /* Domain */
     api(projects.domain.appCurrency)

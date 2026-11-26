@@ -5,8 +5,9 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -23,7 +24,11 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportContext
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.*
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -91,6 +96,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     private val getBankCredentialsUseCase: GetBankCredentialsUseCase,
     private val findActiveBankOfframpOrderUseCase: FindActiveBankOfframpOrderUseCase,
     private val dismissVirtualAccountOrderFailureUseCase: DismissVirtualAccountOrderFailureUseCase,
+    private val paySupportRouting: PaySupportRouting,
     getUserWalletUseCase: GetUserWalletUseCase,
     cashbackControllerFactory: TangemPayCashbackController.Factory,
     tangemPayCurrencyFactory: TangemPayCurrencyFactory,
@@ -329,11 +335,23 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     override fun onContactSupportClicked() {
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
-        sendFeatureIsBetaSupportEmail()
+        sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.PAY_MAIN_MENU))
     }
 
-    private fun sendFeatureIsBetaSupportEmail() {
+    fun onBankingDetailsSupportClicked() {
+        sendFeatureIsBetaSupportEmail(paySupportContext = trackSupportRequest(PaySupportSource.VIRTUAL_ACCOUNT_ERROR))
+    }
+
+    private fun trackSupportRequest(source: PaySupportSource): PaySupportContext? {
+        val paySupportContext = paySupportRouting.context(source = source, status = currentStatus.value.value)
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
+        return paySupportContext
+    }
+
+    private fun sendFeatureIsBetaSupportEmail(paySupportContext: PaySupportContext? = null) {
         val customerId = currentStatus.value.customerId ?: return
         modelScope.launch {
             sendFeedbackEmailUseCase.invoke(
@@ -341,8 +359,20 @@ internal class TangemPayDetailsModel @Inject constructor(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = paySupportContext,
+            ).onLeft { error -> openPaySupportAddress(error = error, paySupportContext = paySupportContext) }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, paySupportContext: PaySupportContext?) {
+        val sourceId = paySupportContext?.source?.id ?: return
+        bottomSheetNavigation.activate(
+            TangemPayDetailsNavigation.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     override fun onCardIssueFailedBannerDismissed() {
@@ -362,11 +392,11 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(AppRoute.Kyc(userWalletId = userWalletId))
+        router.push(KycFeatureEntry(userWalletId = userWalletId))
     }
 
     override fun onCardIssueFailedSupportClick() {
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        val paySupportContext = trackSupportRequest(PaySupportSource.PAY_MAIN_FAILED_TO_ISSUE_BANNER)
         val customerId = currentStatus.value.customerId ?: return
         modelScope.launch {
             sendFeedbackEmailUseCase.invoke(
@@ -374,7 +404,8 @@ internal class TangemPayDetailsModel @Inject constructor(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = paySupportContext,
+            ).onLeft { error -> openPaySupportAddress(error = error, paySupportContext = paySupportContext) }
         }
     }
 
@@ -396,11 +427,11 @@ internal class TangemPayDetailsModel @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.SwapClicked())
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 fromCryptoCurrency = data.currency,
                 userWalletId = data.walletId,
                 screenSource = AnalyticsParam.ScreensSources.TangemPay.value,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 accountFlow = AccountFlow.TopUp,
             ),
         )

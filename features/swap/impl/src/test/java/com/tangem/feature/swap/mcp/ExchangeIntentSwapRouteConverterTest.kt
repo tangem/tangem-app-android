@@ -1,11 +1,11 @@
 package com.tangem.feature.swap.mcp
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.SwapAmountType
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -29,12 +29,12 @@ internal class ExchangeIntentSwapRouteConverterTest {
         val actual = convert(intent)
 
         // Assert
-        val expected = AppRoute.Swap(
+        val expected = SwapFeatureEntry(
             userWalletId = walletId,
             fromCryptoCurrency = from,
             toCryptoCurrency = to,
             screenSource = AnalyticsParam.ScreensSources.Main.value,
-            fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
             fromAmount = null,
             providerId = "changelly",
             intentId = "intent-1",
@@ -77,7 +77,7 @@ internal class ExchangeIntentSwapRouteConverterTest {
         assertThat(actual.fromAmount?.toPlainString()).isEqualTo(model.expected)
     }
 
-    private fun convert(intent: ExchangeIntent): AppRoute.Swap = converter.convert(
+    private fun convert(intent: ExchangeIntent): SwapFeatureEntry = converter.convert(
         ExchangeIntentSwapRouteConverter.Input(intent = intent, userWalletId = walletId, from = from, to = to),
     )
 

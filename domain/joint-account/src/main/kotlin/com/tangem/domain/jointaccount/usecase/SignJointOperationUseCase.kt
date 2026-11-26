@@ -21,6 +21,7 @@ import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.supplier.find
@@ -57,6 +58,7 @@ class SignJointOperationUseCase(
     private val refundReceiverProvider: JointRefundReceiverProvider,
     private val gasTokenResolver: JointGasTokenResolver,
     private val compositionVerifier: JointAccountCompositionVerifier,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     suspend fun prepare(
@@ -66,6 +68,10 @@ class SignJointOperationUseCase(
         displayed: JointTransferIntent,
     ): Either<JointOperationSignError, PreparedJointOperation.Signing> = either {
         val userWalletId = account.accountId.userWalletId
+
+        ensure(network.id.rawId in supportedNetworksRepository.getSupportedNetworks()) {
+            JointOperationSignError.Failed(cause = IllegalStateException("Joint accounts do not support the network"))
+        }
 
         val jointAccount = ensureNotNull(supplier.find(accountId = account.accountId)) {
             JointOperationSignError.OperationNotFound

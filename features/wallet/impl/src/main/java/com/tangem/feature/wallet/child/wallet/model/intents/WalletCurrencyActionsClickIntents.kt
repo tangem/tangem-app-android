@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.child.wallet.model.intents
 
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.bottomsheet.chooseaddress.ChooseAddressBottomSheetConfig
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
@@ -19,6 +18,7 @@ import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.TextReference
@@ -63,12 +63,18 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.domain.unwrap
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.*
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.CloseBottomSheetTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
@@ -357,7 +363,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         warnAboutBackupErrorOrProceed(accountId.userWalletId) {
             navigationRouter.push(
-                AppRoute.Onramp(
+                OnrampFeatureEntry.Onramp(
                     userWalletId = accountId.userWalletId,
                     currency = cryptoCurrencyStatus.currency,
                     source = OnrampSource.TOKEN_LONG_TAP,
@@ -433,11 +439,11 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
                 imageUrl = cryptoCurrencyStatus.currency.iconUrl,
             )
             navigationRouter.push(
-                AppRoute.MarketsTokenDetails(
+                FeedFeatureEntry.MarketsTokenDetails(
                     token = tokenMarketParams,
                     appCurrency = getSelectedAppCurrencyUseCase.unwrap(),
                     shouldShowPortfolio = false,
-                    analyticsParams = AppRoute.MarketsTokenDetails.AnalyticsParams(
+                    analyticsParams = FeedFeatureEntry.MarketsTokenDetails.AnalyticsParams(
                         blockchain = cryptoCurrencyStatus.currency.network.name,
                         source = "Main",
                     ),
@@ -461,7 +467,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
             val cryptoCurrency = cryptoCurrencyStatus.currency
 
             navigationRouter.push(
-                AppRoute.Staking(
+                StakingFeatureEntry(
                     userWalletId = accountId.userWalletId,
                     cryptoCurrency = cryptoCurrency,
                     integrationId = integrationId,
@@ -473,7 +479,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
     override fun onMultiWalletSellClick(userWalletId: UserWalletId) {
         onMultiWalletActionClick(
             statusFlow = rampStateManager.getSellInitializationStatus(),
-            route = AppRoute.SellCrypto(userWalletId = userWalletId),
+            route = OnrampFeatureEntry.Sell(userWalletId = userWalletId),
             eventCreator = MainScreenAnalyticsEvent::ButtonSell,
         )
     }
@@ -483,7 +489,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
         modelScope.launch {
             val swapRoute = getSwapRoute(
-                AppRoute.Swap(
+                SwapFeatureEntry(
                     userWalletId = userWalletId,
                     screenSource = AnalyticsParam.ScreensSources.Main.value,
                 ),
@@ -500,7 +506,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         warnAboutBackupErrorOrProceed(userWalletId) {
             onMultiWalletActionClick(
                 statusFlow = rampStateManager.getExpressInitializationStatus(userWalletId),
-                route = AppRoute.BuyCrypto(userWalletId = userWalletId),
+                route = OnrampFeatureEntry.Buy(userWalletId = userWalletId),
                 eventCreator = { MainScreenAnalyticsEvent.ButtonBuy(status = it, screenType = screenType) },
             )
         }
@@ -627,7 +633,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun onMultiWalletActionClick(
         statusFlow: Flow<Lce<Throwable, Any>>,
-        route: AppRoute,
+        route: FeatureEntry,
         eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent,
     ) {
         modelScope.launch {
@@ -656,7 +662,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         }
     }
 
-    private fun handleContent(route: AppRoute, eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent) {
+    private fun handleContent(route: FeatureEntry, eventCreator: (AnalyticsParam.Status) -> MainScreenAnalyticsEvent) {
         analyticsEventHandler.send(event = eventCreator(AnalyticsParam.Status.Success))
 
         navigationRouter.push(route = route)
@@ -668,12 +674,12 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
         uiMessageSender.send(WalletAlertUM.providersStillLoading())
     }
 
-    private suspend fun getSwapRoute(targetRoute: AppRoute): AppRoute {
+    private suspend fun getSwapRoute(targetRoute: FeatureEntry): FeatureEntry {
         val maybeSwapStories = getStoryContentUseCase.invokeSync(StoryContentIds.STORY_FIRST_TIME_SWAP.id)
         val shouldShowSwapStories = maybeSwapStories.getOrNull() != null
 
         return if (shouldShowSwapStories) {
-            AppRoute.Stories(
+            StoriesFeatureEntry(
                 storyId = StoryContentIds.STORY_FIRST_TIME_SWAP.id,
                 nextScreen = targetRoute,
                 screenSource = AnalyticsParam.ScreensSources.Main.value,
@@ -697,7 +703,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun navigateToSend(cryptoCurrencyStatus: CryptoCurrencyStatus, userWalletId: UserWalletId) {
         stateHolder.update(CloseBottomSheetTransformer(userWalletId = userWalletId))
-        val route = AppRoute.Send(
+        val route = SendFeatureEntry.Send(
             currency = cryptoCurrencyStatus.currency,
             userWalletId = userWalletId,
         )
@@ -707,7 +713,7 @@ internal class WalletCurrencyActionsClickIntentsImplementor @Inject constructor(
 
     private fun navigateToSwap(cryptoCurrencyStatus: CryptoCurrencyStatus, userWalletId: UserWalletId) {
         navigationRouter.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 fromCryptoCurrency = cryptoCurrencyStatus.currency,
                 userWalletId = userWalletId,
                 screenSource = AnalyticsParam.ScreensSources.LongTap.value,

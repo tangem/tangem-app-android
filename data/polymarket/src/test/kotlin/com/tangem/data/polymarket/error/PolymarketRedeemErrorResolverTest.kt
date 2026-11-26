@@ -51,6 +51,26 @@ internal class PolymarketRedeemErrorResolverTest {
             expected = PolymarketRedeemError.InvalidRequest("Invalid conditionId: 0x00"),
         ),
         TestModel(http(code = Code.UNAUTHORIZED), PolymarketRedeemError.Unauthorized),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.FORBIDDEN,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PolymarketRedeemError.WalletNotAuthorized,
+        ),
+        TestModel(
+            error = ApiResponseError.HttpException(
+                code = Code.UNAUTHORIZED,
+                message = "",
+                errorBody = WALLET_NOT_AUTHORIZED,
+            ),
+            expected = PolymarketRedeemError.Unauthorized,
+        ),
+        TestModel(
+            error = http(code = Code.FORBIDDEN, detail = "forbidden"),
+            expected = PolymarketRedeemError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
+        ),
         TestModel(http(code = Code.NOT_FOUND), PolymarketRedeemError.NotFound),
         TestModel(
             error = http(code = Code.UNPROCESSABLE_ENTITY, detail = "position is not redeemable"),
@@ -79,4 +99,8 @@ internal class PolymarketRedeemErrorResolverTest {
             message = "",
             errorBody = detail?.let { """{"detail":"$it"}""" },
         )
+
+    private companion object {
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+    }
 }

@@ -12,6 +12,8 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyRevocation
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
+import com.tangem.domain.polymarket.model.PolymarketWalletError
+import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.isTransient
 import com.tangem.domain.polymarket.model.newestFor
 import com.tangem.utils.logging.TangemLogger
@@ -41,6 +43,13 @@ internal class PolymarketSessionKeyRelay(
     ): Either<PolymarketSessionKeyError, PolymarketSessionKey> = resendUnanswered {
         sessionKeyRepository.revokeSessionKey(userWalletId, revocation)
     }
+
+    suspend fun isAnotherChangeSettling(
+        userWalletId: UserWalletId,
+        besides: Collection<String>,
+    ): Either<PolymarketWalletError, Boolean> =
+        polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue)
+            .map { state -> state.sessionKeys.hasSettlingChange(now = clock.instant(), besides = besides) }
 
     /**
      * @return the key's latest record, still settling if the BFF never settled it, or [Settlement.Dropped] with the
@@ -151,12 +160,14 @@ internal fun PolymarketSessionSigner.carriesTermsOf(record: PolymarketSessionKey
     val listedUntil = validUntil ?: return false
     val recordedUntil = record.validUntil ?: return false
     return address.equals(record.address, ignoreCase = true) &&
-        scopes.mapTo(mutableSetOf()) { it.uppercase() } == TRADING_SCOPES &&
+        scopes.areTradingScopes() &&
         listedUntil.epochSecond == recordedUntil.epochSecond
 }
 
 private fun PolymarketSessionSigner.maySignFor(sessionKeyAddress: String, now: Instant): Boolean =
     address.equals(sessionKeyAddress, ignoreCase = true) && validUntil?.isAfter(now) != false
+
+internal fun List<String>.areTradingScopes(): Boolean = mapTo(mutableSetOf()) { it.uppercase() } == TRADING_SCOPES
 
 private val TRADING_SCOPES = setOf("CLOB")
 private val LISTING_EXPIRY_MARGIN: Duration = 10.minutes

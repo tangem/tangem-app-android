@@ -26,6 +26,7 @@ import com.tangem.features.polymarket.impl.placeprediction.slippage.PlacePredict
 import com.tangem.features.polymarket.impl.placeprediction.status.PlacePredictionStatusComponent
 import com.tangem.features.polymarket.impl.placeprediction.summary.PlacePredictionSummaryComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
+import java.math.BigDecimal
 
 internal class PlacePredictionComponent(
     appComponentContext: AppComponentContext,
@@ -111,11 +112,16 @@ internal class PlacePredictionComponent(
         val assetId: String
         val side: PredictionOrderSide
 
+        /** End of the order's crypto Up/Down window, when the screen that opens the order has read it. */
+        val closesAtMillis: Long?
+
         data class Buy(
             override val userWalletId: UserWalletId,
             val eventId: String,
             override val marketId: String,
             override val assetId: String,
+            val amount: BigDecimal? = null,
+            override val closesAtMillis: Long? = null,
         ) : Params {
 
             override val side: PredictionOrderSide = PredictionOrderSide.BUY
@@ -125,7 +131,7 @@ internal class PlacePredictionComponent(
             override val userWalletId: UserWalletId,
             val positionId: PolymarketPositionId,
             override val marketId: String,
-            val closesAtMillis: Long? = null,
+            override val closesAtMillis: Long? = null,
         ) : Params {
 
             override val assetId: String = positionId.assetId

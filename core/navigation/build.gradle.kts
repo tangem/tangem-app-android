@@ -18,6 +18,10 @@ dependencies {
     api(deps.kotlin.coroutines)
     // endregion
 
+    // region Other libraries
+    api(deps.arrow.core)
+    // endregion
+
     // region DI
     implementation(deps.hilt.core)
     // endregion

@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -23,6 +22,7 @@ import com.tangem.domain.staking.multi.MultiStakingBalanceFetcher
 import com.tangem.domain.wallets.usecase.DerivationOutcome
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.registration.WalletLinkError.Failed.Stage
 import com.tangem.domain.wallets.usecase.DeriveCurrencyAndOwnerKeysUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.feature.wallet.link.WalletLinkAnalyticsEvent
@@ -32,6 +32,7 @@ import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnaly
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -56,6 +57,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -194,7 +197,7 @@ internal class WalletWarningsClickIntentsTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(any<WalletScreenAnalyticsEvent.MainScreen.ButtonUpgrade>()) }
         coVerify(exactly = 1) {
-            hardwareUpgradeLauncher.launch(userWalletId, AppRoute.WalletHardwareBackup.Source.UPGRADE_BANNER)
+            hardwareUpgradeLauncher.launch(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.UPGRADE_BANNER)
         }
     }
 
@@ -206,7 +209,7 @@ internal class WalletWarningsClickIntentsTest {
 
         // Assert
         coVerify(exactly = 1) {
-            hardwareUpgradeLauncher.launch(userWalletId, AppRoute.WalletHardwareBackup.Source.PERMANENT_BANNER)
+            hardwareUpgradeLauncher.launch(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.PERMANENT_BANNER)
         }
         verify(exactly = 0) { analyticsEventHandler.send(any<WalletScreenAnalyticsEvent.MainScreen.ButtonUpgrade>()) }
     }
@@ -242,14 +245,14 @@ internal class WalletWarningsClickIntentsTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class OnLinkWalletClick {
 
-        private val userWallet: UserWallet = mockk { every { walletId } returns userWalletId }
+        private val userWallet: UserWallet.Hot = mockk { every { walletId } returns userWalletId }
 
         private val walletLinkProgressHolder = WalletLinkProgressHolder()
 
         @Test
         fun `GIVEN link in progress WHEN link wallet click THEN wallet is linking and no dialog`() = runTest {
             // Arrange
-            val pendingLink = CompletableDeferred<Unit>()
+            val pendingLink = CompletableDeferred<Boolean>()
             coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { pendingLink.await().right() }
 
             // Act
@@ -259,7 +262,7 @@ internal class WalletWarningsClickIntentsTest {
             // Assert
             assertThat(walletLinkProgressHolder.isLinking(userWalletId).first()).isTrue()
             verify(exactly = 0) { uiMessageSender.send(any()) }
-            pendingLink.complete(Unit)
+            pendingLink.complete(true)
             advanceUntilIdle()
             assertThat(walletLinkProgressHolder.isLinking(userWalletId).first()).isFalse()
         }
@@ -267,7 +270,7 @@ internal class WalletWarningsClickIntentsTest {
         @Test
         fun `GIVEN link in progress WHEN link wallet clicked again THEN link is not started twice`() = runTest {
             // Arrange
-            val pendingLink = CompletableDeferred<Unit>()
+            val pendingLink = CompletableDeferred<Boolean>()
             coEvery { linkWalletToDeviceUseCase(userWallet) } coAnswers { pendingLink.await().right() }
             val implementor = createImplementor(scope = this, walletLinkProgressHolder)
             implementor.onLinkWalletClick(userWallet)
@@ -280,7 +283,7 @@ internal class WalletWarningsClickIntentsTest {
             // Assert
             coVerify(exactly = 1) { linkWalletToDeviceUseCase(userWallet) }
             verify(exactly = 1) { analyticsEventHandler.send(WalletLinkAnalyticsEvent.ButtonLinkWallet()) }
-            pendingLink.complete(Unit)
+            pendingLink.complete(true)
             advanceUntilIdle()
         }
 
@@ -308,11 +311,75 @@ internal class WalletWarningsClickIntentsTest {
             LinkFailureModel(error = WalletLinkError.Cancelled, isErrorShown = false, isCanceledReported = true),
             LinkFailureModel(error = WalletLinkError.WrongCard, isErrorShown = false, isCanceledReported = false),
             LinkFailureModel(
-                error = WalletLinkError.Failed(reason = "api"),
+                error = LINK_FAILED,
                 isErrorShown = true,
                 isCanceledReported = false,
             ),
             LinkFailureModel(error = WalletLinkError.NotSupported, isErrorShown = true, isCanceledReported = false),
+        )
+
+        @Test
+        fun `GIVEN link succeeds WHEN link wallet click THEN the link is reported with Banner`() = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns true.right()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    WalletLinkAnalyticsEvent.WalletLinked(WalletLinkAnalyticsEvent.Source.Banner),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN wallet already linked WHEN link wallet click THEN the link is not reported`() = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns false.right()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(match { it is WalletLinkAnalyticsEvent.WalletLinked })
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideReportedFailures")
+        fun `GIVEN link fails WHEN link wallet click THEN only a real failure is reported with Banner`(
+            error: WalletLinkError,
+            isFailureReported: Boolean,
+        ) = runTest {
+            // Arrange
+            coEvery { linkWalletToDeviceUseCase(userWallet) } returns error.left()
+
+            // Act
+            createImplementor(scope = this, walletLinkProgressHolder).onLinkWalletClick(userWallet)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = if (isFailureReported) 1 else 0) {
+                analyticsEventHandler.send(
+                    WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                        userWallet = userWallet,
+                        error = LINK_FAILED,
+                        source = WalletLinkAnalyticsEvent.Source.Banner,
+                    ),
+                )
+            }
+        }
+
+        private fun provideReportedFailures() = listOf(
+            Arguments.of(LINK_FAILED, true),
+            Arguments.of(WalletLinkError.Cancelled, false),
+            Arguments.of(WalletLinkError.WrongCard, false),
+            Arguments.of(WalletLinkError.NotSupported, false),
         )
     }
 
@@ -398,5 +465,9 @@ internal class WalletWarningsClickIntentsTest {
         implementor.initialize(router = mockk(relaxed = true), coroutineScope = scope)
 
         return implementor
+    }
+
+    private companion object {
+        val LINK_FAILED = WalletLinkError.Failed(stage = Stage.Register, reason = "api")
     }
 }

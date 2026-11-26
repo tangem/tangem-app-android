@@ -1,7 +1,10 @@
 package com.tangem.feature.swap.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.R
 import com.tangem.common.ui.notifications.NotificationUM
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -11,6 +14,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
@@ -30,13 +34,16 @@ import com.tangem.feature.swap.domain.models.ui.TokenSwapInfo
 import com.tangem.feature.swap.models.PredictionTopUpLimits
 import com.tangem.feature.swap.models.UiActions
 import com.tangem.feature.swap.models.states.SwapNotificationUM
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.Provider
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import com.tangem.core.ui.extensions.stringReference
@@ -578,6 +585,125 @@ internal class SwapNotificationsFactoryTest {
     // Helpers
     // -------------------------------------------------------------------------
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PriceImpactNotification {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN price impact WHEN notifications built THEN warning with the variant texts shown`(
+            model: PriceImpactModel,
+        ) {
+            // Arrange
+            every { isEvmGaslessFeeSupportedForNetwork(any()) } returns false
+            val factory = SwapNotificationsFactory(
+                actions = actions,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                appCurrencyProvider = appCurrencyProvider,
+                isLiquidityWordingProvider = Provider { model.isLiquidityWording },
+            )
+            val quoteModel = buildQuotesLoadedState(
+                providerType = ExchangeProviderType.DEX,
+                priceImpact = PriceImpact(
+                    value = BigDecimal("0.3"),
+                    amountSignificance = model.amountSignificance,
+                    type = model.type,
+                ),
+            )
+
+            // Act
+            val notifications = factory.getConfirmationStateNotifications(
+                quoteModel = quoteModel,
+                feeCryptoCurrencyStatus = buildCoinFeeStatus(),
+                swapFee = buildSwapFee(),
+                feeError = null,
+                isFeeCurrencyInStack = false,
+            )
+
+            // Assert
+            val priceImpactNotifications = notifications.filter {
+                it is SwapNotificationUM.Warning.HighPriceImpact || it is SwapNotificationUM.Warning.TradeTooHigh
+            }
+            assertThat(priceImpactNotifications).containsExactly(model.expectedNotification)
+            val config = priceImpactNotifications.single().config
+            assertThat(config.title).isEqualTo(model.expectedTitle)
+            assertThat(config.subtitle).isEqualTo(model.expectedSubtitle)
+        }
+
+        @Suppress("LongMethod")
+        private fun provideTestModels() = listOf(
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = false,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT,
+                ),
+                expectedTitle = resourceReference(R.string.swapping_high_price_impact_title),
+                expectedSubtitle = resourceReference(R.string.swapping_high_price_impact_text),
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = false,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.TRADE_TOO_LARGE,
+                ),
+                expectedTitle = resourceReference(R.string.swapping_trade_too_large_title),
+                expectedSubtitle = resourceReference(R.string.swapping_trade_too_large_text),
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_LOW_AMOUNT,
+                ),
+                expectedTitle = resourceReference(R.string.swapping_liquidity_impact_title),
+                expectedSubtitle = resourceReference(R.string.swapping_liquidity_impact_text),
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.HIGH,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_HIGH_AMOUNT,
+                ),
+                expectedTitle = resourceReference(R.string.swapping_liquidity_impact_title),
+                expectedSubtitle = resourceReference(R.string.swapping_high_price_impact_text),
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED,
+                ),
+                expectedTitle = null,
+                expectedSubtitle = resourceReference(R.string.swapping_liquidity_exceeded_text),
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.HIGH,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.TRADE_TOO_LARGE,
+                ),
+                expectedTitle = resourceReference(R.string.swapping_trade_too_large_title),
+                expectedSubtitle = resourceReference(R.string.swapping_trade_too_large_text),
+            ),
+        )
+    }
+
+    data class PriceImpactModel(
+        val type: PriceImpact.Type,
+        val amountSignificance: PriceImpact.AmountSignificance,
+        val isLiquidityWording: Boolean,
+        val expectedNotification: NotificationUM,
+        val expectedTitle: TextReference?,
+        val expectedSubtitle: TextReference,
+    )
+
     private fun buildSwapFee(): SwapFee = SwapFee(
         fee = mockk(relaxed = true),
         transactionFeeResult = mockk(relaxed = true),
@@ -649,6 +775,7 @@ internal class SwapNotificationsFactoryTest {
             feeCurrencySymbol = "ETH",
         ),
         isRestricted: Boolean = false,
+        priceImpact: PriceImpact = PriceImpact.Empty,
     ): SwapState.QuotesLoadedState {
         val toStatusValue = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
             every { amount } returns BigDecimal("1")
@@ -674,7 +801,7 @@ internal class SwapNotificationsFactoryTest {
                 swapCurrencyStatus = toSwapCurrencyStatus,
                 amountFiat = BigDecimal.ZERO,
             ),
-            priceImpact = PriceImpact.Empty,
+            priceImpact = priceImpact,
             preparedSwapConfigState = PreparedSwapConfigState(
                 balanceStatus = balanceStatus,
                 hasOutgoingTransaction = false,

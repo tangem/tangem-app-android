@@ -59,10 +59,12 @@ interface UserWalletsListRepository {
      * If the wallet already exists and [canOverride] is true, it overrides the existing wallet.
      *
      * Does not lock the wallet after saving, it should be done manually using [setLock] method.
+     * [mobileWalletOrigin] is reported with the registration of a newly added mobile wallet.
      */
     suspend fun saveWithoutLock(
         userWallet: UserWallet,
         canOverride: Boolean = true,
+        mobileWalletOrigin: MobileWalletOrigin = MobileWalletOrigin.Created,
     ): Either<SaveWalletError, UserWallet>
 
     /**
