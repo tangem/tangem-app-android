@@ -10,7 +10,6 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.doOnResume
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
@@ -38,7 +37,10 @@ import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.v2.FeedV2Component
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.pushnotifications.api.PushNotificationsBottomSheetComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
@@ -156,7 +158,7 @@ internal class WalletComponent @AssistedInject constructor(
                     params = PushNotificationsParams(
                         isBottomSheet = true,
                         modelCallbacks = model.askForPushNotificationsModelCallbacks,
-                        source = AppRoute.PushNotification.Source.Main,
+                        source = PushNotificationsFeatureEntry.Source.Main,
                     ),
                 )
                 is WalletDialogConfig.TokenReceive -> {
@@ -265,7 +267,7 @@ internal class WalletComponent @AssistedInject constructor(
                             onManageTokensClick = { accountId ->
                                 model.innerWalletRouter.openManageTokensScreen(
                                     accountId = accountId,
-                                    source = AppRoute.ManageTokens.Source.WALLET,
+                                    source = ManageTokensFeatureEntry.ManageTokens.Source.WALLET,
                                 )
                             },
                         ),
@@ -310,7 +312,7 @@ internal class WalletComponent @AssistedInject constructor(
                                     address = dialogConfig.address,
                                     amount = dialogConfig.amount?.parseBigDecimal(currency.decimals),
                                     tag = dialogConfig.memo,
-                                    entryType = AppRoute.Send.EntryType.Manual,
+                                    entryType = SendFeatureEntry.Send.EntryType.Manual,
                                 )
                             },
                             onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,

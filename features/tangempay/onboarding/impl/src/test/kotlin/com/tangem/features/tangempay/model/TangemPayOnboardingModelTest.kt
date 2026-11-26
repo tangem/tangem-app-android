@@ -11,7 +11,6 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.VideoFrameSize
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.error.UniversalError
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -25,9 +24,12 @@ import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import com.tangem.features.tangempay.onboarding.impl.R
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
 import com.tangem.features.tangempay.ui.TangemPayOnboardingScreenState
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -120,7 +122,7 @@ internal class TangemPayOnboardingModelTest {
         // Assert
         assertThat(model.uiState.value).isInstanceOf(TangemPayOnboardingScreenState.Content::class.java)
         coVerify(exactly = 0) { eligibilityManager.getTangemPayAvailability(any()) }
-        verify(exactly = 0) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+        verify(exactly = 0) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
         model.onDestroy()
     }
 
@@ -174,7 +176,7 @@ internal class TangemPayOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+        verify(exactly = 1) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
         assertThat(model.uiState.value).isInstanceOf(TangemPayOnboardingScreenState.Loading::class.java)
         verify(exactly = 0) { router.push(any(), any()) }
         model.onDestroy()
@@ -194,7 +196,7 @@ internal class TangemPayOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) { router.pop() }
-            verify(exactly = 0) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+            verify(exactly = 0) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
             coVerify(exactly = 0) { repository.validateDeeplink(any()) }
             model.onDestroy()
         }
@@ -318,8 +320,8 @@ internal class TangemPayOnboardingModelTest {
             coVerify(exactly = 1) { produceInitialDataUseCase(userWalletId) }
             verify(exactly = 1) {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayEligibility(
+                    WalletFeatureEntry,
+                    TangemPayEligibilityFeatureEntry(
                         userWalletId = userWalletId,
                     ),
                     onComplete = any(),
@@ -374,8 +376,8 @@ internal class TangemPayOnboardingModelTest {
             // Assert
             verify(exactly = 1) {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayEligibility(
+                    WalletFeatureEntry,
+                    TangemPayEligibilityFeatureEntry(
                         userWalletId = userWalletId,
                     ),
                     onComplete = any(),
@@ -516,8 +518,8 @@ internal class TangemPayOnboardingModelTest {
         coVerify(exactly = 0) { repository.createOrder(any(), any(), any()) }
         verify(exactly = 1) {
             router.replaceAll(
-                AppRoute.Wallet,
-                AppRoute.TangemPayEligibility(
+                WalletFeatureEntry,
+                TangemPayEligibilityFeatureEntry(
                     userWalletId = userWalletId,
                 ),
                 onComplete = any(),

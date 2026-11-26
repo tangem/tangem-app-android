@@ -1,7 +1,6 @@
 package com.tangem.features.txhistory.model
 
 import arrow.core.Either
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.express.models.ExchangeTransaction
@@ -10,6 +9,7 @@ import com.tangem.domain.feedback.models.SupportChatSwapInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.txhistory.model.ExpressTx
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.converter.Converter
 import io.mockk.clearMocks
@@ -17,10 +17,10 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import kotlinx.coroutines.test.runTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SwapSupportChatOpenerTest {
@@ -50,7 +50,7 @@ internal class SwapSupportChatOpenerTest {
         opener.open(userWalletId = USER_WALLET_ID, swap = swap)
 
         // Assert
-        val expectedRoute = AppRoute.Usedesk(
+        val expectedRoute = UsedeskFeatureEntry(
             walletMetaInfo = model.expectedMetaInfo,
             source = AnalyticsParam.ScreensSources.Swap,
             swap = SWAP_INFO,

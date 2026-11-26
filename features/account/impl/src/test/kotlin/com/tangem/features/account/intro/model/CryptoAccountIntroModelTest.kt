@@ -1,12 +1,12 @@
 package com.tangem.features.account.intro.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.account.CryptoAccountIntroComponent
 import com.tangem.features.account.analytics.CryptoAccountAnalyticsEvent
 import com.tangem.core.decompose.ui.UiMessage
@@ -70,7 +70,7 @@ internal class CryptoAccountIntroModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(AppRoute.CreateAccount(userWalletId = WALLET_A)) }
+        verify(exactly = 1) { router.replaceCurrent(AccountFeatureEntry.CreateAccount(userWalletId = WALLET_A)) }
     }
 
     @Test
@@ -100,7 +100,7 @@ internal class CryptoAccountIntroModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(AppRoute.CreateAccount(userWalletId = WALLET_B)) }
+        verify(exactly = 1) { router.replaceCurrent(AccountFeatureEntry.CreateAccount(userWalletId = WALLET_B)) }
         model.onDestroy()
     }
 

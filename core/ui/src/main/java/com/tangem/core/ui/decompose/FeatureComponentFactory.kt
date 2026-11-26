@@ -8,7 +8,7 @@ import com.tangem.core.navigation.FeatureEntry
  *
  * Implemented in the feature's impl module and bound into the root's factory map keyed by the entry class:
  * ```
- * @Binds @IntoMap @ClassKey(StakingEntry::class)
+ * @Binds @IntoMap @ClassKey(StakingFeatureEntry::class)
  * fun bindStakingEntry(impl: DefaultStakingComponentFactory): FeatureComponentFactory<*>
  * ```
  * For a sealed entry the key is the sealed parent, so one factory serves all of its subtypes.

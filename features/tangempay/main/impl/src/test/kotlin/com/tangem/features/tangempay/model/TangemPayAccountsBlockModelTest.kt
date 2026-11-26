@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.model
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -68,7 +68,7 @@ internal class TangemPayAccountsBlockModelTest {
         // Assert
         verifyOrder {
             callback.onPaymentAccountOpened(userWalletId = MockAccounts.userWalletId)
-            router.push(AppRoute.TangemPayDetails(status = status), any())
+            router.push(TangemPayDetailsFeatureEntry(status = status), any())
         }
         model.onDestroy()
     }

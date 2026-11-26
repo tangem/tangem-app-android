@@ -3,7 +3,7 @@ package com.tangem.features.yield.supply.impl.common
 import arrow.core.none
 import arrow.core.some
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier

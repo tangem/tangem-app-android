@@ -3,7 +3,6 @@ package com.tangem.features.feed.rwa.model.search
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.markets.tokenselector.TokenSelectorSectionUM
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
@@ -42,6 +41,7 @@ import com.tangem.features.feed.rwa.model.UserCountryResolver
 import com.tangem.features.feed.rwa.components.RwaFeedSearchTabComponent
 import com.tangem.features.feed.rwa.ui.state.RwaSearchListUM
 import com.tangem.features.feed.rwa.ui.state.RwaSearchPortfolioUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchListState
@@ -432,7 +432,7 @@ internal class RwaFeedSearchTabModelTest {
         // Assert
         verify {
             router.push(
-                AppRoute.CurrencyDetails(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
+                TokenDetailsFeatureEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
             )
         }
 

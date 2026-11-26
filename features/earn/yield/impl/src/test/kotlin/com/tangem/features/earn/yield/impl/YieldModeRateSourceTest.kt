@@ -3,7 +3,6 @@ package com.tangem.features.earn.yield.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -17,6 +16,7 @@ import com.tangem.features.earn.yield.impl.fixtures.coin
 import com.tangem.features.earn.yield.impl.fixtures.currencyStatus
 import com.tangem.features.earn.yield.impl.fixtures.token
 import com.tangem.features.earn.yield.impl.fixtures.yieldStatus
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -88,8 +88,8 @@ internal class YieldModeRateSourceTest {
 
         // Assert
         assertThat(actual.keys).containsExactly(token.id, second.id)
-        assertThat(actual.getValue(token.id).route).isEqualTo(AppRoute.YieldSupplyEntry(userWalletId, token, "5.5"))
-        assertThat(actual.getValue(second.id).route).isEqualTo(AppRoute.YieldSupplyEntry(userWalletId, second, "5.5"))
+        assertThat(actual.getValue(token.id).route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, token, "5.5"))
+        assertThat(actual.getValue(second.id).route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, second, "5.5"))
     }
 
     @Test

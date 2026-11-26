@@ -1,0 +1,46 @@
+package com.tangem.features.tangempay.components
+
+import com.tangem.core.navigation.FeatureEntry
+import com.tangem.domain.models.wallet.UserWalletId
+
+sealed interface TangemPayOnboardingFeatureEntry : FeatureEntry {
+
+    data class TangemPayOnboarding(
+        val mode: Mode,
+    ) : TangemPayOnboardingFeatureEntry {
+        sealed class Mode {
+            data class Deeplink(
+                val deeplink: String,
+            ) : Mode()
+            data class ContinueOnboarding(
+                val userWalletId: UserWalletId,
+            ) : Mode()
+            data class FirstSetup(
+                val userWalletId: UserWalletId,
+            ) : Mode()
+            data object FromBannerOnMain : Mode()
+            data object FromBannerInSettings : Mode()
+            data object FromAllServices : Mode()
+            data object MobileOnboardingDeeplink : Mode()
+        }
+    }
+
+    data object TangemPayHotWalletOnboarding : TangemPayOnboardingFeatureEntry
+
+    data class TangemPayCampaign(
+        val campaignKey: String,
+    ) : TangemPayOnboardingFeatureEntry
+
+    data class TangemPayVerified(
+        val userWalletId: UserWalletId,
+    ) : TangemPayOnboardingFeatureEntry
+
+    data class TangemPayOnboardingSuccess(
+        val product: Product,
+    ) : TangemPayOnboardingFeatureEntry {
+        enum class Product {
+            TANGEM_PAY,
+            MONEY_ACCOUNT,
+        }
+    }
+}

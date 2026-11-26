@@ -39,6 +39,7 @@ dependencies {
     /** Feature modules */
     api(projects.features.disclaimer.api)
     implementation(projects.features.pushNotifications.api)
+    implementation(projects.features.introduction.api)
 
     /** Other dependencies */
     implementation(deps.decompose)
