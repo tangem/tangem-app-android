@@ -14,7 +14,6 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyProgress
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStage
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorizationStore
-import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyRelay
 import com.tangem.domain.polymarket.sessionkey.acceptedIn
 import com.tangem.domain.polymarket.sessionkey.stageAt
 import com.tangem.domain.polymarket.signing.PolymarketRelayerDeadline
@@ -25,7 +24,6 @@ import java.time.Clock
 
 internal class PolymarketSessionKeyRenewal(
     private val submitter: PolymarketSessionKeySubmitter,
-    private val relay: PolymarketSessionKeyRelay,
     private val polymarketRepository: PolymarketRepository,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val clock: Clock,
@@ -45,7 +43,7 @@ internal class PolymarketSessionKeyRenewal(
             .bind()
         return endingPendingWhenSettled(userWalletId, pending) {
             beforeDeadline(pending.authorization, lastKnown = null) { progress ->
-                val revoking = with(submitter) { send { relay.revoke(userWalletId, pending.revocation) } }
+                val revoking = with(submitter) { sendRevocation(userWalletId, pending.revocation) }
                     .also(progress::record)
                 authorizeAfterRevocation(
                     userWalletId = userWalletId,
@@ -112,7 +110,7 @@ internal class PolymarketSessionKeyRenewal(
             val revoking = when (stage) {
                 is PolymarketPendingAuthorizationStage.RevocationSent -> stage.revoking.also(progress::record)
                 PolymarketPendingAuthorizationStage.RevocationUnsent -> {
-                    with(submitter) { send { relay.revoke(userWalletId, interrupted.revocation) } }
+                    with(submitter) { sendRevocation(userWalletId, interrupted.revocation) }
                         .also(progress::record)
                 }
                 PolymarketPendingAuthorizationStage.RevokedRecordDropped -> {
@@ -232,6 +230,7 @@ private fun PolymarketSessionKeyLifecycleError.provesPairUnusable(): Boolean = w
 private fun PolymarketSessionKeyError.isInconclusive(): Boolean = this == PolymarketSessionKeyError.Network ||
     this == PolymarketSessionKeyError.UpstreamUnavailable ||
     this == PolymarketSessionKeyError.SessionKeyBusy ||
+    this is PolymarketSessionKeyError.WalletBusy ||
     this == PolymarketSessionKeyError.WalletNotAuthorized ||
     this == PolymarketSessionKeyError.Unauthorized ||
     this is PolymarketSessionKeyError.Unknown ||
