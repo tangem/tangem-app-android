@@ -71,6 +71,7 @@ import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.domain.transfer.SwapTransferInteractor
 import com.tangem.feature.swap.ui.transfer.SwapTransferStateBuilder
+import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenBridge
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadTrigger
 import com.tangem.features.swap.SwapComponent
@@ -135,6 +136,7 @@ internal abstract class SwapModelTestBase {
     protected val predictionWithdrawalTracker: PredictionWithdrawalTracker = mockk(relaxUnitFun = true)
     protected val predictionFundingWindow: PredictionFundingWindow = mockk(relaxUnitFun = true)
     protected val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase = mockk(relaxed = true)
+    protected val swapFeatureToggles: SwapFeatureToggles = mockk(relaxed = true)
     protected val allowPermissionsHandler: AllowPermissionsHandler = mockk(relaxed = true)
     protected val getSwapUiModeUseCase: GetSwapUiModeUseCase = mockk(relaxed = true)
     protected val setSwapUiModeUseCase: SetSwapUiModeUseCase = mockk(relaxed = true)
@@ -299,6 +301,7 @@ internal abstract class SwapModelTestBase {
         predictionFundingWindow = predictionFundingWindow,
         derivePolymarketAddressesUseCase = derivePolymarketAddressesUseCase,
         allowPermissionsHandler = allowPermissionsHandler,
+        swapFeatureToggles = swapFeatureToggles,
         getSwapUiModeUseCase = getSwapUiModeUseCase,
         setSwapUiModeUseCase = setSwapUiModeUseCase,
         calculateAmountUseCase = calculateAmountUseCase,
