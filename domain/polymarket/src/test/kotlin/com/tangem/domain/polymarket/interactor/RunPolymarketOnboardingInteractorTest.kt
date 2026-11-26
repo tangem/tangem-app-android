@@ -664,6 +664,31 @@ internal class RunPolymarketOnboardingInteractorTest {
         }
 
     @Test
+    fun `GIVEN the deadline passes while the link sheet is open WHEN linked THEN the approvals are not sent again`() =
+        runTest {
+            // Arrange
+            var currentMillis = NOW_MILLIS
+            val expiringUseCase = createUseCase(nowMillis = { currentMillis })
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns NOT_AUTHORIZED.left()
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } coAnswers {
+                currentMillis += APPROVALS_DEADLINE_WINDOW_MILLIS
+                true
+            }
+
+            // Act
+            val actual = expiringUseCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketOnboardingProgress.Failed(error = NOT_AUTHORIZED, isRetryable = true),
+            )
+            coVerify(exactly = 1) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
+        }
+
+    @Test
     fun `GIVEN the approvals fail for another reason WHEN collected THEN the wallet is never asked to link`() =
         runTest {
             // Arrange
