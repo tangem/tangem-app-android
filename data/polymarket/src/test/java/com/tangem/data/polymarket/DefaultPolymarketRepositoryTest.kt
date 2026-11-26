@@ -28,6 +28,7 @@ import com.tangem.data.polymarket.signer.Base64UrlCodec
 import com.tangem.data.polymarket.signer.PolymarketHmacSigner
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
 import com.tangem.test.core.assertEitherLeft
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -88,6 +89,7 @@ import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CancellationException
@@ -113,6 +115,8 @@ import java.math.BigInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import java.util.Base64 as JavaBase64
+import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
+import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 
 internal class DefaultPolymarketRepositoryTest {
 
@@ -126,6 +130,7 @@ internal class DefaultPolymarketRepositoryTest {
     private val eventErrorResolver = PolymarketEventErrorResolver()
     private val placeOrderErrorResolver = PredictionPlaceOrderErrorResolver()
     private val dispatchers = TestingCoroutineDispatcherProvider()
+    private val networkConnectionManager: NetworkConnectionManager = mockk { every { isOnlineSync } returns true }
     private val jvmCodec = object : Base64UrlCodec {
         override fun decode(value: String): ByteArray = JavaBase64.getUrlDecoder().decode(value)
         override fun encode(bytes: ByteArray): String = JavaBase64.getUrlEncoder().encodeToString(bytes)
@@ -146,6 +151,7 @@ internal class DefaultPolymarketRepositoryTest {
         problemDetailParser = problemDetailParser,
         l2HeaderBuilder = l2HeaderBuilder,
         serverClock = serverClock,
+        networkConnectionManager = networkConnectionManager,
         dispatchers = dispatchers,
     )
 
@@ -466,6 +472,7 @@ internal class DefaultPolymarketRepositoryTest {
                 problemDetailParser = problemDetailParser,
                 l2HeaderBuilder = l2HeaderBuilder,
                 serverClock = serverClock,
+                networkConnectionManager = networkConnectionManager,
                 // The silent retry waits on a virtual-time dispatcher, so the test skips the 2s delay.
                 dispatchers = TestingCoroutineDispatcherProvider(io = StandardTestDispatcher(testScheduler)),
             )
@@ -497,7 +504,7 @@ internal class DefaultPolymarketRepositoryTest {
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 2) } returns ApiResponse.Success(
             PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 2, total = 2, hasNext = false),
         )
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
@@ -519,13 +526,92 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a loaded result page WHEN the search flow is asked to refresh it THEN the page is read again in place`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = false)),
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(refreshed), page = 1, total = 1, hasNext = false)),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            val batch = batchFlow.state.value.data.single()
+            assertThat(batch.key).isEqualTo(0)
+            assertThat(batch.data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 2) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) }
+            sourceScope.cancel()
+        }
+
+    @Test
+    fun `GIVEN an answer naming a later page than asked WHEN the search flow refreshes THEN it goes on from that page`() =
+        runTest {
+            // Arrange
+            val refreshed = EVENT_DTO.copy(title = "Refreshed")
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 1) } returnsMany listOf(
+                ApiResponse.Success(PolymarketSearchResponse(events = listOf(EVENT_DTO), page = 1, total = 1, hasNext = true)),
+                ApiResponse.Success(PolymarketSearchResponse(events = emptyList(), page = 4, total = 1, hasNext = true)),
+            )
+            coEvery { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) } returns ApiResponse.Success(
+                PolymarketSearchResponse(events = listOf(refreshed), page = 5, total = 1, hasNext = false),
+            )
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            val batchFlow = repository.searchEventsBatchFlow(
+                userWalletId = userWalletId,
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            val config = PolymarketSearchConfig(query = "uzb")
+            actions.emit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+
+            // Act
+            actions.emit(
+                BatchAction.UpdateBatches(
+                    keys = setOf(0),
+                    updateRequest = PolymarketSearchUpdateRequest(config, isListComplete = false),
+                    isAsync = true,
+                    operationId = "refresh",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(batchFlow.state.value.data.single().data.map { it.title }).containsExactly("Refreshed")
+            coVerify(exactly = 1) { api.searchEvents(walletId = WALLET_ID, query = "uzb", limit = 20, page = 5) }
+            sourceScope.cancel()
+        }
+
+    @Test
     fun `GIVEN nothing found WHEN search flow reloaded THEN an empty last page is served without an error`() =
         runTest {
             // Arrange
             coEvery { api.searchEvents(walletId = WALLET_ID, query = "nothing", limit = 20, page = 1) } returns ApiResponse.Success(
                 PolymarketSearchResponse(events = emptyList(), page = 1, total = 0, hasNext = false),
             )
-            val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+            val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
             val sourceScope = testSourceScope()
             val batchFlow = repository.searchEventsBatchFlow(
                 userWalletId = userWalletId,
@@ -548,7 +634,7 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN failing search WHEN search flow reloaded THEN the error is served without a retry`() = runTest {
         // Arrange
         coEvery { api.searchEvents(walletId = WALLET_ID, query = "boom", limit = 20, page = 1) } returns networkError()
-        val actions = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+        val actions = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
         val sourceScope = testSourceScope()
         val batchFlow = repository.searchEventsBatchFlow(
             userWalletId = userWalletId,
@@ -1006,6 +1092,23 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN no connection WHEN placeOrder THEN the order is not sent`() = runTest {
+        // Arrange
+        every { networkConnectionManager.isOnlineSync } returns false
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+        every { networkConnectionManager.isOnlineSync } returns true
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(PredictionPlaceOrderError.NoConnection)
+        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a timeout WHEN placeOrder THEN the outcome is ambiguous rather than failed`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns timeoutError()
@@ -1055,6 +1158,24 @@ internal class DefaultPolymarketRepositoryTest {
         // Assert
         assertThat(result.leftOrNull())
             .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "not enough balance"))
+    }
+
+    @Test
+    fun `GIVEN an order awaiting its match inside a 2xx WHEN placeOrder THEN its outcome is unknown`() = runTest {
+        // Arrange
+        coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
+            placeOrderResponse(isSuccess = false, errorMessage = "order match delayed due to market conditions"),
+        )
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+
+        // Assert
+        assertThat(result.leftOrNull())
+            .isEqualTo(PredictionPlaceOrderError.Ambiguous(detail = "order match delayed due to market conditions"))
     }
 
     @Test

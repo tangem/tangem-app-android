@@ -480,8 +480,8 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         buyback.value = BuybackState.InProgress(offer)
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status) {
-                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted)
+            val isAllowed = handleRegionStatus(status) { countryCode ->
+                bottomSheetNavigation.activate(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) {
                 buyback.value = BuybackState.Available(offer)

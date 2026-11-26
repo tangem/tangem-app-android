@@ -43,6 +43,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
@@ -53,6 +54,7 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -79,6 +81,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private val uiMessageSender: UiMessageSender,
     getUserWalletUseCase: GetUserWalletUseCase,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
+    detailsRequester: DefaultMoneyAccountDetailsRequester,
 ) : Model(), MoneyAccountAddFundsOptionsListener {
 
     private val params = paramsContainer.require<MoneyAccountDetailsComponent.Params>()
@@ -127,6 +130,15 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
         getBalanceHidingSettingsUseCase.isBalanceHidden()
             .onEach { isHidden -> uiState.update { it.copy(isBalanceHidden = isHidden) } }
+            .launchIn(modelScope)
+
+        detailsRequester.observe(params.userWalletId)
+            .onEach { action ->
+                delay(REQUESTED_ACTION_AFTER_BACK_NAVIGATION_DELAY_MS)
+                when (action) {
+                    MoneyAccountDetailsAction.AddFunds -> openAddFundsOptions()
+                }
+            }
             .launchIn(modelScope)
 
         refreshStatus()
@@ -211,8 +223,13 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun onAddFundsClick() {
-        val account = currentState ?: return
+        if (currentState == null) return
         analytics.send(MoneyAccountAnalyticsEvents.AddFundsClicked())
+        openAddFundsOptions()
+    }
+
+    private fun openAddFundsOptions() {
+        val account = currentState ?: return
         bottomSheetNavigation.activate(
             MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = account.balance?.depositAddress),
         )
@@ -346,5 +363,6 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private companion object {
         const val SWAP_SCREEN_SOURCE = "MoneyAccount"
+        const val REQUESTED_ACTION_AFTER_BACK_NAVIGATION_DELAY_MS = 500L
     }
 }

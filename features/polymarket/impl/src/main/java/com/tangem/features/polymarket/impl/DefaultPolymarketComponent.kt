@@ -147,7 +147,6 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
                 eventId = configuration.eventId,
                 marketId = configuration.marketId,
                 assetId = configuration.assetId,
-                amount = configuration.amount,
             ),
         )
         is PolymarketRoute.ClosePosition -> PlacePredictionComponent(

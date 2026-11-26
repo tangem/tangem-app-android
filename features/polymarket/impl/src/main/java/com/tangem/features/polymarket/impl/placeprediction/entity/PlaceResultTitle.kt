@@ -37,7 +37,6 @@ internal fun PlaceResultUM.title(side: PredictionOrderSide, partsSeparator: Stri
                 PredictionOrderSide.SELL -> R.string.prediction_close_result_no_fill_title
             },
         )
-        is PlaceResultUM.Submitted -> resourceReference(R.string.prediction_place_result_partial_title)
         is PlaceResultUM.StillProcessing -> resourceReference(R.string.prediction_place_delayed_timeout_title)
     }
 

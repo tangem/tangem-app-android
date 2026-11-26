@@ -31,6 +31,7 @@ import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.express.models.ExpressExchangeStatus
+import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.staking.GetStakingTargetsByAddressUseCase
@@ -38,6 +39,7 @@ import com.tangem.domain.staking.model.StakingTarget
 import com.tangem.domain.tokens.model.analytics.TokenExchangeAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenOnrampAnalyticsEvent
 import com.tangem.domain.tokens.model.analytics.TokenScreenAnalyticsEvent
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -95,6 +97,8 @@ internal class TxHistoryDetailsModel @Inject constructor(
     private val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase,
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase,
     private val router: Router,
+    private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
+    private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     isAddressBookCompatibleUseCase: IsAddressBookCompatibleUseCase,
     getCachedTokenInfoUseCase: GetCachedTokenInfoUseCase,
     getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -106,6 +110,7 @@ internal class TxHistoryDetailsModel @Inject constructor(
     private val params: TxHistoryDetailsComponent.Params = paramsContainer.require()
 
     private val shareTextConverter = ExpressTxToShareTextConverter()
+    private val swapSupportChatOpener = SwapSupportChatOpener(getWalletMetaInfoUseCase, router)
     private val txHistoryInfo = params.historyTxListManager.txHistoryItemFlow(params.txId)
         .shareIn(modelScope, SharingStarted.WhileSubscribed(), replay = 1)
 
@@ -236,7 +241,11 @@ internal class TxHistoryDetailsModel @Inject constructor(
             } else {
                 um
             }
-        }.also { um ->
+        }.withSwapGetHelp(
+            txInfo = txInfo,
+            isEnabled = txHistoryFeatureToggles.isSwapGetHelpEnabled,
+            onClick = ::openSupportChat,
+        ).also { um ->
             if (!isScreenOpenedAnalyticsSent) {
                 isScreenOpenedAnalyticsSent = true
                 sendScreenOpenedAnalytics(txInfo = txInfo, title = um.header.title)
@@ -245,6 +254,10 @@ internal class TxHistoryDetailsModel @Inject constructor(
     }
         .flowOn(dispatchers.default)
         .stateIn(modelScope, SharingStarted.WhileSubscribed(), initialValue = null)
+
+    private fun openSupportChat(swap: ExpressTx.Swap) {
+        modelScope.launch { swapSupportChatOpener.open(userWalletId = params.userWalletId, swap = swap) }
+    }
 
     /** Opens the contact editor prefilled with the counterparty address and its network. */
     private fun openContactCreation(candidate: ContactCandidate) {

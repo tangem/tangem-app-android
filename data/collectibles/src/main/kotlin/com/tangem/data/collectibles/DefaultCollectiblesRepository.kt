@@ -235,15 +235,20 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             CollectibleBuybackStatusConverter.convert(response.status)
         }
 
-    override suspend fun isRegionBlocked(userWalletId: UserWalletId, skipCache: Boolean): Boolean =
+    override suspend fun getRegionStatus(userWalletId: UserWalletId, skipCache: Boolean): CollectiblesRegionStatus =
         regionMutex.withLock {
-            if (!skipCache) regionStore.isBlockedOrNull()?.let { return@withLock it }
+            if (!skipCache) regionStore.getOrNull()?.let { return@withLock it }
 
-            val isBlocked = withContext(dispatchers.io) {
-                collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue).getOrThrow().isBlocked
+            val response = withContext(dispatchers.io) {
+                collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue).getOrThrow()
             }
-            regionStore.store(isBlocked)
-            isBlocked
+            val status = if (response.isBlocked) {
+                CollectiblesRegionStatus.Restricted(countryCode = response.countryCode?.takeIf(String::isNotBlank))
+            } else {
+                CollectiblesRegionStatus.Allowed
+            }
+            regionStore.store(status)
+            status
         }
 
     private suspend fun fetchMachinesPage(

@@ -1,13 +1,11 @@
-package com.tangem.features.mcp.impl.pair.model
+package com.tangem.features.mcp.api.analytics
 
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 
-/** Error codes the authorization analytics reports, in the format of the intent ones. */
-internal object McpAuthorizationErrorCode {
+/** Error codes the MCP analytics reports, in the format of the intent events. */
+object McpAnalyticsErrorCode {
 
-    /** The service answered the approval without an error, but did not grant the access. */
-    const val REFUSED = "refused"
     const val UNKNOWN = "unknown"
 
     private const val NETWORK = "network"

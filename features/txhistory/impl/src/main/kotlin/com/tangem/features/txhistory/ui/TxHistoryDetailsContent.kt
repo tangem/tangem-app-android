@@ -206,6 +206,16 @@ private fun TwoAssetsContent(
                 onClick = providerButton.onClick,
             )
         }
+        state.getHelpButton?.let { getHelpButton ->
+            TangemButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                variant = TangemButton.Variant.Secondary,
+                text = getHelpButton.text,
+                onClick = getHelpButton.onClick,
+            )
+        }
     }
 }
 

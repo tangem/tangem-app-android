@@ -134,6 +134,27 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
+        fun `GIVEN no answer from the exchange WHEN place clicked THEN the still-processing result replaces the stack`() =
+            runOrderTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                val model = createQuotedModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                val submit = model.uiState.value.submit as SubmitUM.Result
+                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                verify(exactly = 0) { messageSender.send(any()) }
+                verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
+                verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
+                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            }
+
+        @Test
         fun `GIVEN a delayed order matched with no shares WHEN close is tapped on the failure dialog THEN the order closes`() =
             runOrderTest {
                 // Arrange
@@ -210,11 +231,11 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN the failure dialog is dismissed THEN the order stays open`() =
+        fun `GIVEN the exchange refuses the order WHEN the failure dialog is dismissed THEN the order stays open`() =
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                    PredictionPlaceOrderError.Rejected(detail = "invalid amount").left()
                 val dialog = slot<DialogMessage>()
                 every { messageSender.send(capture(dialog)) } returns Unit
                 val model = createQuotedModel()
@@ -230,11 +251,11 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN close is tapped on the failure dialog THEN the order stays open`() =
+        fun `GIVEN the exchange refuses the order WHEN close is tapped on the failure dialog THEN the order stays open`() =
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                    PredictionPlaceOrderError.Rejected(detail = "invalid amount").left()
                 val dialog = slot<DialogMessage>()
                 every { messageSender.send(capture(dialog)) } returns Unit
                 val model = createQuotedModel()

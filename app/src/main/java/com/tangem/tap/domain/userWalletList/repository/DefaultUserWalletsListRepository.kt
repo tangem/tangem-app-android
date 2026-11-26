@@ -16,6 +16,7 @@ import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getSyncOrDefault
 import com.tangem.domain.appsflyer.usecase.ClearReferralInstallUseCase
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.UserWalletTransformAction
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -140,6 +141,7 @@ internal class DefaultUserWalletsListRepository(
     override suspend fun saveWithoutLock(
         userWallet: UserWallet,
         canOverride: Boolean,
+        mobileWalletOrigin: MobileWalletOrigin,
     ): Either<SaveWalletError, UserWallet> = either {
         if (canOverride.not() && userWallets.value?.any { it.walletId == userWallet.walletId } == true) {
             // the wallet was rebuilt from a fresh scan — reconcile the stored card state before rejecting
@@ -176,7 +178,7 @@ internal class DefaultUserWalletsListRepository(
         if (oldUserWallet == null && userWallet is UserWallet.Hot) {
             // A newly added hot wallet is registered with the Tangem Auth Service right away, while its
             // unlock context is fresh (fire-and-forget, idempotent per walletId).
-            walletRegistrationTrigger.get().onMobileWalletCreated(userWallet)
+            walletRegistrationTrigger.get().onMobileWalletCreated(userWallet, mobileWalletOrigin)
         }
 
         if (oldUserWallet == null && userWallet is UserWallet.Cold) {

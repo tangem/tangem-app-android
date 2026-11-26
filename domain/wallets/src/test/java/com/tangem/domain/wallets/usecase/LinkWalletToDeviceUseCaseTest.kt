@@ -29,13 +29,13 @@ internal class LinkWalletToDeviceUseCaseTest {
     @Test
     fun `GIVEN repository links the wallet WHEN invoke THEN returns right`() = runTest {
         // Arrange
-        coEvery { walletDeviceLinkRepository.link(userWallet) } returns Unit.right()
+        coEvery { walletDeviceLinkRepository.link(userWallet) } returns true.right()
 
         // Act
         val actual = useCase(userWallet)
 
         // Assert
-        assertThat(actual).isEqualTo(Unit.right())
+        assertThat(actual).isEqualTo(true.right())
         coVerify(exactly = 1) { walletDeviceLinkRepository.link(userWallet) }
     }
 

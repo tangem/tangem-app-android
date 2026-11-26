@@ -14,4 +14,7 @@ internal class DefaultTxHistoryFeatureToggles @Inject constructor(
 
     override val isSwapRateExperienceEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19144_SWAP_RATE_EXPERIENCE_ENABLED)
+
+    override val isSwapGetHelpEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19145_SWAP_GET_HELP_ENABLED)
 }

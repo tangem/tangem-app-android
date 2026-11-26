@@ -32,7 +32,7 @@ internal class GetMcpIntentHistoryUseCaseTest {
     @Test
     fun `GIVEN history page WHEN invoke THEN the session page is requested once and returned as is`() = runTest {
         // Arrange
-        val expected = McpIntentHistoryPage(items = listOf(item("first"), item("second")), nextPage = 3)
+        val expected = McpIntentHistoryPage(items = listOf(item("first"), item("second")), nextPage = 3, total = 45)
         coEvery { repository.getIntentHistory(WALLET_ID, SESSION_ID, 2, PAGE_SIZE) } returns Either.Right(expected)
 
         // Act
@@ -46,7 +46,7 @@ internal class GetMcpIntentHistoryUseCaseTest {
     @Test
     fun `GIVEN last page WHEN invoke THEN there is no next page`() = runTest {
         // Arrange
-        val expected = McpIntentHistoryPage(items = listOf(item("mine")), nextPage = null)
+        val expected = McpIntentHistoryPage(items = listOf(item("mine")), nextPage = null, total = 1)
         coEvery { repository.getIntentHistory(WALLET_ID, SESSION_ID, 1, PAGE_SIZE) } returns Either.Right(expected)
 
         // Act

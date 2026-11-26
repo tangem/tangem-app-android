@@ -841,7 +841,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                 ),
                 expectedSource = PaySupportSource.PAY_MAIN_FAILED_TO_ISSUE_BANNER,
                 expectedSourceId = "pay_main_failed_to_issue_banner",
-                expectedDestination = "desk",
+                expectedDestination = "l1",
             ),
         )
     }

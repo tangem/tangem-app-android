@@ -49,6 +49,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.TransferUM
 import com.tangem.utils.StringsSigns.TILDE_SIGN
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -67,6 +68,7 @@ private val ACCOUNT_FIELDS = setOf(
 
 internal class TangemPayBankWithdrawPreviewUMFactory(
     sourceAccount: BankWithdrawSourceAccount,
+    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") private val isMxnEnabled: Boolean,
     private val callbacks: Callbacks,
 ) {
 
@@ -215,10 +217,10 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
 
     private fun createSendText(draft: BankWithdrawDraft, charge: BankWithdrawCharge?): TextReference {
         val total = draft.totalText(charge)
-        return if (isNetworkFeeCharged && total != null) {
-            resourceReference(R.string.money_account_send_send_button, wrappedList(total))
-        } else {
-            resourceReference(R.string.common_send)
+        return when {
+            !isNetworkFeeCharged || total == null -> resourceReference(R.string.common_send)
+            isMxnEnabled -> resourceReference(R.string.money_account_send_send_button, wrappedList(total))
+            else -> resourceReference(R.string.money_account_send_pay_button, wrappedList(total))
         }
     }
 

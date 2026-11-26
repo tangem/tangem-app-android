@@ -1,8 +1,10 @@
 package com.tangem.features.moneyaccount.details.di
 
 import com.tangem.features.moneyaccount.details.component.MoneyAccountAddFundsBottomSheetComponent
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsRequester
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.DefaultMoneyAccountDetailsComponent
+import com.tangem.features.moneyaccount.details.DefaultMoneyAccountDetailsRequester
 import com.tangem.features.moneyaccount.details.addfunds.DefaultMoneyAccountAddFundsBottomSheetComponent
 import dagger.Binds
 import dagger.Module
@@ -22,4 +24,7 @@ internal interface MoneyAccountDetailsComponentModule {
     fun bindMoneyAccountAddFundsComponentFactory(
         factory: DefaultMoneyAccountAddFundsBottomSheetComponent.Factory,
     ): MoneyAccountAddFundsBottomSheetComponent.Factory
+
+    @Binds
+    fun bindMoneyAccountDetailsRequester(requester: DefaultMoneyAccountDetailsRequester): MoneyAccountDetailsRequester
 }

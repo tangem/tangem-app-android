@@ -129,7 +129,7 @@ internal class MoneyAccountClickIntentsTest {
     private fun provideTestModels() = listOf(
         SupportModel(
             isRoutingEnabled = true,
-            expectedParams = mapOf("Source" to "money_account_failed", "Destination" to "desk"),
+            expectedParams = mapOf("Source" to "money_account_failed", "Destination" to "l1"),
             expectedContext = PaySupportContext(
                 source = PaySupportSource.MONEY_ACCOUNT_FAILED,
                 customerId = "id",

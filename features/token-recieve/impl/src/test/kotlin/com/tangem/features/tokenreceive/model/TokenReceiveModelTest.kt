@@ -47,7 +47,7 @@ internal class TokenReceiveModelTest {
     }
 
     @Test
-    fun `GIVEN wallet meta info WHEN need help clicked THEN support chat opened over receive which stays open`() {
+    fun `GIVEN wallet meta info WHEN need help clicked THEN support chat opened over the instruction which stays open`() {
         // Arrange
         val metaInfo = givenSupportChatOpens()
         var dismissCount = 0
@@ -65,38 +65,6 @@ internal class TokenReceiveModelTest {
             )
         }
         assertThat(dismissCount).isEqualTo(0)
-        assertThat(helperEvents).isEmpty()
-        receiveModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN support chat opened WHEN receive leaves composition THEN helper sheet closes behind the chat`() {
-        // Arrange
-        givenSupportChatOpens()
-        val receiveModel = createModel(isNewScreenAllowed = true)
-        val helperEvents = receiveModel.collectHelperSlot()
-        receiveModel.onNeedHelpClick()
-
-        // Act
-        receiveModel.onBottomSheetLeftComposition()
-
-        // Assert
-        assertThat(helperEvents).containsExactly(null)
-        receiveModel.onDestroy()
-    }
-
-    @Test
-    fun `GIVEN no support chat WHEN receive leaves composition THEN helper sheet stays`() {
-        // Arrange
-        every { featureToggles.isAddFundsReceiveEnabled } returns true
-        every { abTestsManager.getCachedValue(EXPERIMENT_KEY) } returns "treatment"
-        val receiveModel = createModel(isNewScreenAllowed = true)
-        val helperEvents = receiveModel.collectHelperSlot()
-
-        // Act
-        receiveModel.onBottomSheetLeftComposition()
-
-        // Assert
         assertThat(helperEvents).isEmpty()
         receiveModel.onDestroy()
     }

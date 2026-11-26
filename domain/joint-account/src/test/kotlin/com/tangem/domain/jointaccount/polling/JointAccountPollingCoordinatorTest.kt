@@ -492,6 +492,86 @@ internal class JointAccountPollingCoordinatorTest {
             coVerify(exactly = 1) { fetcher.invoke(userWalletId = WALLET_ID) }
         }
 
+    @Test
+    fun `GIVEN a subscriber shows a forming account WHEN time advances THEN a fetch fires every two seconds`() =
+        runTest {
+            // Arrange
+            val coordinator = createCoordinator(testScope = this)
+            val fetchTimes = mutableListOf<Long>()
+
+            // Act
+            backgroundScope.launch {
+                coordinator.poll(walletId = WALLET_ID, isFormingAccountShown = true).collect { fetchTimes += currentTime }
+            }
+            advanceTimeBy(delayTimeMillis = 6_000L)
+            runCurrent()
+
+            // Assert
+            assertThat(fetchTimes).containsExactly(2_000L, 4_000L, 6_000L).inOrder()
+        }
+
+    @Test
+    fun `GIVEN a forming account subscriber next to a usual one WHEN it leaves THEN the pace returns to five seconds`() =
+        runTest {
+            // Arrange
+            val coordinator = createCoordinator(testScope = this)
+            val fetchTimes = mutableListOf<Long>()
+            backgroundScope.launch { coordinator.poll(walletId = WALLET_ID).collect { fetchTimes += currentTime } }
+            val formingJob = backgroundScope.launch {
+                coordinator.poll(walletId = WALLET_ID, isFormingAccountShown = true).collect { }
+            }
+            advanceTimeBy(delayTimeMillis = 4_000L)
+            runCurrent()
+
+            // Act
+            formingJob.cancel()
+            advanceTimeBy(delayTimeMillis = 12_000L)
+            runCurrent()
+
+            // Assert — the wait running when it left was already two seconds long, the next ones are back at five
+            assertThat(fetchTimes).containsExactly(2_000L, 4_000L, 6_000L, 11_000L, 16_000L).inOrder()
+        }
+
+    @Test
+    fun `GIVEN a usual wait is running WHEN a forming account subscriber joins THEN the wait is not cut short`() =
+        runTest {
+            // Arrange
+            val coordinator = createCoordinator(testScope = this)
+            val fetchTimes = mutableListOf<Long>()
+            backgroundScope.launch { coordinator.poll(walletId = WALLET_ID).collect { fetchTimes += currentTime } }
+            advanceTimeBy(delayTimeMillis = 1_000L)
+
+            // Act
+            backgroundScope.launch {
+                coordinator.poll(walletId = WALLET_ID, isFormingAccountShown = true).collect { }
+            }
+            advanceTimeBy(delayTimeMillis = 8_000L)
+            runCurrent()
+
+            // Assert
+            assertThat(fetchTimes).containsExactly(5_000L, 7_000L, 9_000L).inOrder()
+        }
+
+    @Test
+    fun `GIVEN a forming account is shown and every fetch fails WHEN time advances THEN the wait doubles from two seconds`() =
+        runTest {
+            // Arrange
+            coEvery { fetcher.invoke(userWalletId = WALLET_ID) } returns RuntimeException("503").left()
+            val coordinator = createCoordinator(testScope = this)
+            val fetchTimes = mutableListOf<Long>()
+
+            // Act
+            backgroundScope.launch {
+                coordinator.poll(walletId = WALLET_ID, isFormingAccountShown = true).collect { fetchTimes += currentTime }
+            }
+            advanceTimeBy(delayTimeMillis = 200_000L)
+            runCurrent()
+
+            // Assert
+            val waits = (listOf(0L) + fetchTimes).zipWithNext { previous, next -> next - previous }
+            assertThat(waits.take(n = 6)).containsExactly(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 32_000L).inOrder()
+        }
+
     private fun createCoordinator(testScope: TestScope): JointAccountPollingCoordinator {
         return JointAccountPollingCoordinator(
             fetcher = fetcher,

@@ -17,19 +17,24 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.tokens.GetBalanceNotEnoughForFeeWarningUseCase
 import com.tangem.domain.transaction.error.GetFeeError
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsRequester
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsComponent
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.YieldSupplyNotificationsUpdateListener
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.extensions.orZero
+import javax.inject.Inject
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.*
-import javax.inject.Inject
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class YieldSupplyNotificationsModel @Inject constructor(
     paramsContainer: ParamsContainer,
@@ -38,6 +43,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
     private val router: Router,
     private val getBalanceNotEnoughForFeeWarningUseCase: GetBalanceNotEnoughForFeeWarningUseCase,
     private val yieldSupplyNotificationsUpdateListener: YieldSupplyNotificationsUpdateListener,
+    private val moneyAccountDetailsRequester: MoneyAccountDetailsRequester,
 ) : Model() {
 
     private val params: YieldSupplyNotificationsComponent.Params = paramsContainer.require()
@@ -96,6 +102,8 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
                     addHighFeeNotificationIfNoOther(
                         shouldShowHighFeeNotification = data.shouldShowHighFeeNotification,
                     )
+                }.map { notification ->
+                    notification.replaceFeeBannerForMoneyAccount(cryptoCurrencyStatus.currency)
                 }
 
                 sendAnalytics(notifications, cryptoCurrencyStatus)
@@ -107,7 +115,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
                 val hasError = notifications.any { it !is NotificationUM.Info.YieldSupplyHighNetworkFee }
                 yieldSupplyNotificationsUpdateListener.callbackHasError(hasError)
                 yieldSupplyNotificationsUpdateListener.callbackCannotCoverFee(
-                    cannotCoverFee = notifications.any { it is NotificationUM.Error.TokenExceedsBalance },
+                    cannotCoverFee = notifications.any { it.isNotEnoughFundsForFee() },
                 )
             }.launchIn(modelScope)
     }
@@ -128,9 +136,31 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
         )
     }
 
+    private fun NotificationUM.replaceFeeBannerForMoneyAccount(currency: CryptoCurrency): NotificationUM {
+        if (params.account != AccountKind.Money || this !is NotificationUM.Error.TokenExceedsBalance) return this
+        return NotificationUM.Error.YieldSupplyUnableToCoverFee(
+            networkIconId = currency.networkIconResId,
+            currencyName = currency.name,
+            networkName = currency.network.name,
+            onClick = {
+                params.callback.onDismissRequest()
+                router.popTo(MoneyAccountDetailsFeatureEntry::class) { isSuccess ->
+                    if (isSuccess) {
+                        moneyAccountDetailsRequester.request(params.userWalletId, MoneyAccountDetailsAction.AddFunds)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun NotificationUM.isNotEnoughFundsForFee(): Boolean {
+        return this is NotificationUM.Error.TokenExceedsBalance ||
+            this is NotificationUM.Error.YieldSupplyUnableToCoverFee
+    }
+
     private fun sendAnalytics(notifications: List<NotificationUM>, cryptoCurrencyStatus: CryptoCurrencyStatus) {
         val currency = cryptoCurrencyStatus.currency
-        if (notifications.any { it is NotificationUM.Error.TokenExceedsBalance }) {
+        if (notifications.any { it.isNotEnoughFundsForFee() }) {
             analyticsEventHandler.send(
                 YieldSupplyAnalytics.NoticeNotEnoughFee(
                     token = currency.symbol,

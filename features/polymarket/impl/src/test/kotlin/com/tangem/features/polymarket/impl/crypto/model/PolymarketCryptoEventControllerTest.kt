@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketOutcome
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
@@ -22,6 +23,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -401,6 +403,70 @@ internal class PolymarketCryptoEventControllerTest {
             // Assert
             assertThat(heldBefore).isEmpty()
             assertThat(controller.content().positions.keys).containsExactly("up-0")
+        }
+
+        @Test
+        fun `GIVEN a purchase placed from the screen WHEN its position shows it THEN the outcome is confirming until then`() =
+            runTest {
+                // Arrange
+                answerHeld(index = 0)
+                var isIndexed = false
+                coEvery { positionsRepository.getPosition(ADDRESSES, match { it.assetId == "up-0" }) } answers {
+                    createPolymarketPosition(assetId = "up-0").takeIf { isIndexed }.right()
+                }
+                val controller = loaded()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                positionsUpdater.triggerUpdate(WALLET)
+                controller.onOrderPlaced(
+                    PolymarketQuickOrderPlacement(
+                        assetId = "up-0",
+                        side = PredictionOrderSide.BUY,
+                        isFillKnown = true,
+                        isPositionClosed = false,
+                    ),
+                )
+                runCurrent()
+                val confirmingBefore = controller.content().confirming
+                isIndexed = true
+                advanceTimeBy(POSITION_RETRY_MILLIS)
+                runCurrent()
+
+                // Assert
+                assertThat(confirmingBefore).containsExactly("up-0")
+                assertThat(controller.content().confirming).isEmpty()
+                assertThat(controller.content().positions.keys).containsExactly("up-0")
+            }
+
+        @Test
+        fun `GIVEN an outcome confirming WHEN the window ends THEN nothing is confirming in the state`() = runTest {
+            // Arrange
+            answerHeld(index = 0)
+            coEvery { positionsRepository.getPosition(ADDRESSES, match { it.assetId == "up-0" }) } returns null.right()
+            val controller = loaded()
+            controller.onResume()
+            runCurrent()
+            positionsUpdater.triggerUpdate(WALLET)
+            controller.onOrderPlaced(
+                PolymarketQuickOrderPlacement(
+                    assetId = "up-0",
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = true,
+                    isPositionClosed = false,
+                ),
+            )
+            runCurrent()
+            val confirmingBefore = controller.content().confirming
+
+            // Act
+            advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(confirmingBefore).containsExactly("up-0")
+            assertThat(controller.content().confirming).isEmpty()
         }
 
         @Test
@@ -1214,6 +1280,7 @@ internal class PolymarketCryptoEventControllerTest {
     private companion object {
         val WALLET = UserWalletId("011")
         val ADDRESSES: PolymarketAddresses = mockk(relaxed = true)
+        const val POSITION_RETRY_MILLIS = 2_000L
         val FEED = PolymarketCryptoPriceFeed(
             channel = "price.crypto",
             symbol = "btcusd",

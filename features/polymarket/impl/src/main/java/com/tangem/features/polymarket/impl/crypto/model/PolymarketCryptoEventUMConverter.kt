@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.formatEasternDate
 import com.tangem.features.polymarket.impl.common.buyPrice
 import com.tangem.features.polymarket.impl.common.formatPolymarketCountdown
+import com.tangem.features.polymarket.impl.common.polymarketTimeLeft
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.polymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
@@ -150,9 +151,9 @@ internal class PolymarketCryptoEventUMConverter(
             R.string.prediction_crypto_starts_in,
             wrappedList(formatPolymarketCountdown((window.start.toEpochMilli() - nowMillis).milliseconds)),
         )
-        PolymarketCryptoWindowPhase.LIVE -> resourceReference(
-            R.string.prediction_crypto_time_left,
-            wrappedList(formatPolymarketCountdown((window.end.toEpochMilli() - nowMillis).milliseconds)),
+        PolymarketCryptoWindowPhase.LIVE -> polymarketTimeLeft(
+            endMillis = window.end.toEpochMilli(),
+            nowMillis = nowMillis,
         )
         PolymarketCryptoWindowPhase.ENDED -> null
     }
@@ -192,16 +193,19 @@ internal class PolymarketCryptoEventUMConverter(
     private fun convertChart(state: PolymarketCryptoEventState.Content, digits: Int): PolymarketCryptoBodyUM.Chart {
         val window = state.windows.window
         val priceToBeat = window.priceToBeat?.takeIf { it.signum() >= 0 }
+        val points = chartPointsOf(state.points)
+        val referencePrice = priceToBeat?.toDouble() ?: points.lastOrNull()?.price ?: 0.0
         return PolymarketCryptoBodyUM.Chart(
             // The same feed goes on from one window to the next, so the chart starts over only with the feed.
             chartId = window.priceFeed?.run { "$channel:$symbol:$windowSeconds" } ?: state.windows.shown.id,
-            points = chartPointsOf(state.points),
+            points = points,
             targetPrice = priceToBeat?.toDouble(),
             targetLabel = priceToBeat?.let { price ->
                 val target = PolymarketCryptoPriceFormat.format(price, digits)
                 resourceReference(R.string.prediction_crypto_target, wrappedList(target))
             } ?: TextReference.EMPTY,
             freezeAtMillis = window.end.toEpochMilli(),
+            minimumPriceSpan = referencePrice * MINIMUM_PRICE_SPAN_SHARE,
         )
     }
 
@@ -279,6 +283,9 @@ internal class PolymarketCryptoEventUMConverter(
     private companion object {
         const val MIN_TABS = 2
         const val INLINE_MOVE_MAX_FRACTION_DIGITS = 4
+
+        /** As on iOS: a move of three hundredths of a percent already fills the chart's height. */
+        const val MINIMUM_PRICE_SPAN_SHARE = 0.0003
         val DAY: Duration = Duration.ofDays(1)
     }
 }

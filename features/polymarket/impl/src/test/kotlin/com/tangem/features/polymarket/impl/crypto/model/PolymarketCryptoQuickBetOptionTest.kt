@@ -6,6 +6,7 @@ import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Buy
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CashOut
+import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Confirming
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CustomAmount
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Profit
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
@@ -91,6 +92,35 @@ internal class PolymarketCryptoQuickBetOptionTest {
         }
 
         @Test
+        fun `GIVEN an order being confirmed WHEN of THEN that is told in place of cashing out`() {
+            // Act
+            val actual = PolymarketCryptoQuickBetOption.of(
+                buyPrice = BigDecimal("0.5"),
+                bestBid = BigDecimal("0.6"),
+                position = position(size = "10", avgPrice = "0.5"),
+                isConfirming = true,
+            )
+
+            // Assert
+            assertThat(actual).hasSize(5)
+            assertThat(actual.last()).isEqualTo(Confirming)
+        }
+
+        @Test
+        fun `GIVEN an order being confirmed and neither a price nor a position WHEN of THEN only that is told`() {
+            // Act
+            val actual = PolymarketCryptoQuickBetOption.of(
+                buyPrice = null,
+                bestBid = null,
+                position = null,
+                isConfirming = true,
+            )
+
+            // Assert
+            assertThat(actual).containsExactly(Confirming)
+        }
+
+        @Test
         fun `GIVEN nothing left of a position WHEN of THEN cashing out is not offered`() {
             // Act
             val actual = PolymarketCryptoQuickBetOption.of(
@@ -152,6 +182,24 @@ internal class PolymarketCryptoQuickBetOptionTest {
             // Assert
             assertThat(actual.payouts().first()).isEqualTo("10" to "20")
             assertThat((actual.last() as CashOut).proceeds?.toPlainString()).isEqualTo("4.0")
+        }
+
+        @Test
+        fun `GIVEN an outcome whose order is being confirmed WHEN quickBetOptions THEN only that outcome tells so`() {
+            // Arrange
+            val state = state(
+                quotes = mapOf("up-1" to quote(bestBid = "0.4", bestAsk = "0.5")),
+                positions = mapOf("up-1" to position(size = "10", avgPrice = "0.2")),
+                confirming = setOf("up-1"),
+            )
+
+            // Act
+            val confirming = state.quickBetOptions(assetId = "up-1")
+            val other = state.quickBetOptions(assetId = "down-1")
+
+            // Assert
+            assertThat(confirming.last()).isEqualTo(Confirming)
+            assertThat(other).doesNotContain(Confirming)
         }
 
         @Test
@@ -220,6 +268,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
             isAcceptingOrders: Boolean = true,
             quotes: Map<String, PolymarketLiveQuote> = emptyMap(),
             positions: Map<String, PolymarketPosition.Open> = emptyMap(),
+            confirming: Set<String> = emptySet(),
         ): PolymarketCryptoEventState.Content {
             val event = createCryptoEvent(
                 index = 1,
@@ -236,6 +285,7 @@ internal class PolymarketCryptoQuickBetOptionTest {
                 isPriceUnavailable = false,
                 quotes = quotes,
                 positions = positions,
+                confirming = confirming,
             )
         }
 

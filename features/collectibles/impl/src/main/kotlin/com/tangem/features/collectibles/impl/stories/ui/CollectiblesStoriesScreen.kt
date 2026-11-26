@@ -121,7 +121,7 @@ private fun StoriesContent(state: CollectiblesStoriesUM, modifier: Modifier = Mo
 @Composable
 private fun SlideText(slide: CollectiblesStorySlideUM) {
     Column(
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(

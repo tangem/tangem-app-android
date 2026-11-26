@@ -119,6 +119,7 @@ private fun QuickBetMenu(
             TangemMenu.Item(
                 label = option.title,
                 description = option.caption,
+                isEnabled = option.isEnabled,
                 onClick = { onOptionClick(option.action) },
             )
         }
