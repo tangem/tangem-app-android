@@ -120,15 +120,15 @@ internal class DefaultTransactionRepository(
             )
         }
 
-        val extras = if (callData != null) {
-            createTransactionDataExtras(
+        val extras = when {
+            callData != null -> createTransactionDataExtras(
                 callData = callData,
                 network = network,
                 nonce = nonce,
                 gasLimit = null,
             )
-        } else {
-            null
+            nonce != null && blockchain.isEvm() -> EthereumTransactionExtras(nonce = nonce)
+            else -> null
         }
 
         createTransaction(
