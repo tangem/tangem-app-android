@@ -1,7 +1,7 @@
 package com.tangem.features.introduction.impl.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.OneTimeEventStore
 import com.tangem.core.analytics.models.AnalyticsEvent

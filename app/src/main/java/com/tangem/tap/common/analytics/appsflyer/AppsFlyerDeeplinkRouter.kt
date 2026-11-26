@@ -3,7 +3,7 @@ package com.tangem.tap.common.analytics.appsflyer
 import androidx.core.net.toUri
 import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink
