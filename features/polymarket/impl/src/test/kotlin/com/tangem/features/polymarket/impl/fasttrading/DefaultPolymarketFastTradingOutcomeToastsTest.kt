@@ -64,9 +64,9 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
             state.value = PolymarketSessionKeyOperationState.IDLE
             every { observeOperationState(walletId) } returns state
             every { acknowledgeOutcome(walletId, any()) } answers {
-                state.value = state.value.let { current ->
-                    if (current.finished?.id == secondArg<Long>()) current.copy(finished = null) else current
-                }
+                val isAcknowledged = state.value.finished?.id == secondArg<Long>()
+                if (isAcknowledged) state.value = state.value.copy(finished = null)
+                isAcknowledged
             }
         }
     }
@@ -88,23 +88,79 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
         }
 
     @Test
-    fun `GIVEN another wallet is selected WHEN an outcome finishes THEN it waits until its wallet is selected`() =
-        runTest {
-            // Arrange
-            selectedWallet.value = walletOf(OTHER_WALLET_ID)
-            startToasts()
-            finish(USER_WALLET_ID, REVOKE_FAILED)
-            val sentWhileHidden = sent.toList()
+    fun `GIVEN an outcome held for another wallet WHEN that wallet is selected THEN it stays held`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(OTHER_WALLET_ID)
+        startToasts()
+        finish(USER_WALLET_ID, REVOKE_FAILED)
 
-            // Act
-            selectedWallet.value = walletOf(USER_WALLET_ID)
-            advanceUntilIdle()
+        // Act
+        selectedWallet.value = walletOf(USER_WALLET_ID)
+        advanceUntilIdle()
 
-            // Assert
-            assertThat(sentWhileHidden).isEmpty()
-            assertThat(sent).hasSize(1)
-            verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) }
-        }
+        // Assert
+        assertThat(sent).isEmpty()
+        verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN an outcome held for another wallet WHEN Predictions open for it THEN it is toasted`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(OTHER_WALLET_ID)
+        startToasts()
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Act
+        presentedWallets.update(owner = HOST, userWalletId = USER_WALLET_ID, isShown = false)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(sent).hasSize(1)
+        verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) }
+    }
+
+    @Test
+    fun `GIVEN a wallet just selected WHEN its new outcome finishes THEN it is toasted`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(OTHER_WALLET_ID)
+        startToasts()
+        selectedWallet.value = walletOf(USER_WALLET_ID)
+        advanceUntilIdle()
+
+        // Act
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Assert
+        assertThat(sent).hasSize(1)
+    }
+
+    @Test
+    fun `GIVEN the selected wallet is locked WHEN an outcome finishes THEN nothing is toasted`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+        startToasts()
+
+        // Act
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Assert
+        assertThat(sent).isEmpty()
+        verify(exactly = 0) { observeOperationState(any()) }
+    }
+
+    @Test
+    fun `GIVEN the host acknowledged the outcome first WHEN the observer sees it THEN nothing is toasted`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(USER_WALLET_ID)
+        every { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) } returns false
+        startToasts()
+
+        // Act
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Assert
+        assertThat(sent).isEmpty()
+    }
 
     @Test
     fun `GIVEN Predictions shown WHEN an outcome finishes THEN the host is left to toast it`() = runTest {
@@ -139,22 +195,22 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
     }
 
     @Test
-    fun `GIVEN Predictions hidden WHEN they close THEN the selected wallet outcome is toasted`() = runTest {
-        // Arrange
-        selectedWallet.value = walletOf(USER_WALLET_ID)
-        presentedWallets.update(owner = HOST, userWalletId = OTHER_WALLET_ID, isShown = false)
-        startToasts()
-        finish(USER_WALLET_ID, REVOKE_FAILED)
-        val sentWhilePresented = sent.toList()
+    fun `GIVEN an outcome held while Predictions were open for another wallet WHEN they close THEN it stays held`() =
+        runTest {
+            // Arrange
+            selectedWallet.value = walletOf(USER_WALLET_ID)
+            presentedWallets.update(owner = HOST, userWalletId = OTHER_WALLET_ID, isShown = false)
+            startToasts()
+            finish(USER_WALLET_ID, REVOKE_FAILED)
 
-        // Act
-        presentedWallets.remove(owner = HOST)
-        advanceUntilIdle()
+            // Act
+            presentedWallets.remove(owner = HOST)
+            advanceUntilIdle()
 
-        // Assert
-        assertThat(sentWhilePresented).isEmpty()
-        assertThat(sent).hasSize(1)
-    }
+            // Assert
+            assertThat(sent).isEmpty()
+            verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
+        }
 
     @Test
     fun `GIVEN an outcome without a toast WHEN it finishes THEN nothing is sent and it is acknowledged`() = runTest {
@@ -246,7 +302,10 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
             ).left(),
         )
 
-        fun walletOf(walletId: UserWalletId): UserWallet = mockk { every { this@mockk.walletId } returns walletId }
+        fun walletOf(walletId: UserWalletId, isLocked: Boolean = false): UserWallet = mockk<UserWallet.Hot> {
+            every { this@mockk.walletId } returns walletId
+            every { this@mockk.isLocked } returns isLocked
+        }
 
         fun revokeFailed(id: Long) = PolymarketSessionKeyOperationOutcome(
             id = id,
