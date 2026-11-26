@@ -3,12 +3,12 @@ package com.tangem.tap.common.analytics.appsflyer
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.models.ReferralParamValidator
-import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.extensions.uriValidate
 import com.tangem.utils.logging.TangemLogger
@@ -23,7 +23,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
     private val marketingUidBindingRepository: MarketingUidBindingRepository,
     private val coroutineScope: AppCoroutineScope,
-    private val adOfferKeyReceiver: AdOfferKeyReceiver,
+    private val deepLinkValueHandlers: Set<@JvmSuppressWildcards AppsFlyerDeepLinkValueHandler>,
 ) : AppsFlyerConversionDataHandler, AppsFlyerDeepLinkHandler {
 
     private val isDeferredDeepLinkHandled = AtomicBoolean(false)
@@ -92,7 +92,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         return when {
             storeTarget(deepLinkValue, isDeferredDelivery) -> true
             storeTarget(afDp, isDeferredDelivery) -> true
-            deepLinkValue != null && adOfferKeyReceiver.receive(deepLinkValue) -> true
+            deepLinkValue != null && deepLinkValueHandlers.any { it.handle(deepLinkValue) } -> true
             else -> {
                 @Suppress("NullableToStringCall")
                 TangemLogger.i("Ignoring deep link with value: ${deepLinkValue ?: afDp ?: "null"}")
