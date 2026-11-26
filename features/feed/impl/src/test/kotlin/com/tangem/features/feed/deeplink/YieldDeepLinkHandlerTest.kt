@@ -3,8 +3,6 @@ package com.tangem.features.feed.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -58,7 +56,7 @@ class YieldDeepLinkHandlerTest {
     fun `missing token_id falls back to earn yield`() = runTest {
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("network_id" to networkId),
         )
 
         assertThat(stack).containsExactly(
@@ -73,7 +71,7 @@ class YieldDeepLinkHandlerTest {
     fun `missing network_id falls back to earn yield`() = runTest {
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId),
+            queryParams = mapOf("token_id" to tokenId),
         )
 
         assertThat(stack).containsExactly(
@@ -90,7 +88,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
@@ -115,7 +113,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
@@ -143,7 +141,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
@@ -212,7 +210,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
@@ -235,7 +233,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
@@ -263,7 +261,7 @@ class YieldDeepLinkHandlerTest {
 
         handle(
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-            queryParams = mapOf(TOKEN_ID_KEY to tokenId, NETWORK_ID_KEY to networkId),
+            queryParams = mapOf("token_id" to tokenId, "network_id" to networkId),
         )
         advanceUntilIdle()
 
