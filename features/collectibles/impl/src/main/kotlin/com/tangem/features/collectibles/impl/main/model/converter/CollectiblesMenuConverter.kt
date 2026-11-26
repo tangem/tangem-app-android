@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
-import com.tangem.core.ui.res.generated.icons.ic_globe_20
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.features.collectibles.impl.R
@@ -14,7 +13,8 @@ import kotlinx.collections.immutable.persistentListOf
 
 internal enum class CollectiblesMenuItem(val id: String) {
     ACTIVITY_LOG("activity_log"),
-    DELIVERIES("deliveries"),
+    // TODO([REDACTED_TASK_KEY]): Deliveries is out of scope for the first release, hidden from the menu until its screen exists.
+    // DELIVERIES("deliveries"),
     HOW_IT_WORKS("how_it_works"),
     GET_ASSISTANCE("get_assistance"),
 }
@@ -33,11 +33,12 @@ internal class CollectiblesMenuConverter(
                 icon = Icons.ic_clock_20,
                 titleRef = TextReference.Res(R.string.collectibles_main_menu_activity_log),
             ),
-            item(
-                item = CollectiblesMenuItem.DELIVERIES,
-                icon = Icons.ic_globe_20,
-                titleRef = TextReference.Res(R.string.collectibles_main_menu_deliveries),
-            ),
+            // TODO([REDACTED_TASK_KEY]): Deliveries is out of scope for the first release.
+            // item(
+            //     item = CollectiblesMenuItem.DELIVERIES,
+            //     icon = Icons.ic_globe_20,
+            //     titleRef = TextReference.Res(R.string.collectibles_main_menu_deliveries),
+            // ),
             item(
                 item = CollectiblesMenuItem.HOW_IT_WORKS,
                 icon = Icons.ic_info_20,
