@@ -281,7 +281,6 @@ internal sealed interface QuoteUM {
 
 internal enum class QuoteErrorUM { Network, Unknown }
 
-/** @property assetId the token the quote prices and the order must name — the market's current one, never a legacy id */
 @Immutable
 internal data class SignableQuoteUM(
     val quote: PredictionOrderQuote,
