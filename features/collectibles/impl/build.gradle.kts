@@ -41,6 +41,7 @@ dependencies {
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.tokens)
+    implementation(projects.domain.txhistory)
     implementation(projects.domain.collectibles.models)
     implementation(projects.domain.appCurrency)
     implementation(projects.domain.appCurrency.models)
