@@ -73,6 +73,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -109,6 +110,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             analytics,
             onCloseFlow,
             callback,
+            moneyAccountFeatureToggles,
         )
         completedCount = 0
         outcomeUnknownCount = 0
@@ -116,6 +118,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         sendAttempts.clear()
         every { callback.onSendAttempted(capture(sendAttempts)) } returns Unit
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        every { moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled } returns true
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
         coEvery { completion.prepare(any(), any()) } returns Unit
@@ -140,6 +143,22 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             assertThat(state.recipientCards.map { it.rows.size }).containsExactly(2, 7, 5).inOrder()
             assertThat(state.isSendEnabled).isTrue()
             assertThat(state.isSending).isFalse()
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN money account ACH draft WHEN model created THEN fees block follows the fee breakdown toggle`(
+            isFeeBreakdownEnabled: Boolean,
+        ) {
+            // Arrange
+            every { moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled } returns isFeeBreakdownEnabled
+
+            // Act
+            val model = createModel(sourceAccount = MONEY_ACCOUNT)
+
+            // Assert
+            assertThat(summary(model).transfer?.fees != null).isEqualTo(isFeeBreakdownEnabled)
             model.onDestroy()
         }
 

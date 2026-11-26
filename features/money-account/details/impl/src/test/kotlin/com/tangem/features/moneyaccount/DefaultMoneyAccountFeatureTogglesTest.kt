@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultMoneyAccountFeatureTogglesTest {
@@ -31,6 +32,22 @@ internal class DefaultMoneyAccountFeatureTogglesTest {
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN fee breakdown toggle WHEN isBankWithdrawFeeBreakdownEnabled THEN follows the toggle`(
+        isToggleOn: Boolean,
+    ) {
+        // Arrange
+        val toggle = FeatureToggles.AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED
+        every { featureTogglesManager.isFeatureEnabled(toggle = toggle) } returns isToggleOn
+
+        // Act
+        val actual = toggles.isBankWithdrawFeeBreakdownEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isToggleOn)
     }
 
     data class YieldModeModel(val isYieldModeToggleOn: Boolean, val expected: Boolean)
