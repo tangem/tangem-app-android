@@ -1,9 +1,9 @@
 package com.tangem.features.feed.earn.model.portfolio
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.markets.RawMarketToken
 import com.tangem.domain.markets.TokenMarketInfo
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -18,9 +18,13 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager.AnalyticsParams.Companion.CategoryEarn
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -128,7 +132,7 @@ internal class EarnAddToPortfolioLauncher(
      * chosen account can stake or enter Yield Mode (joint accounts cannot), so availability is asked for that
      * currency, and its APY is used because the earn list carries a fraction while Yield Mode expects a percent.
      */
-    private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): AppRoute {
+    private suspend fun earnRoute(earnType: EarnType, result: AddToPortfolioManager.Result): FeatureEntry {
         val userWalletId = result.wallet.walletId
         val currency = result.addedCurrency.currency
         val earnRoute = when (earnType) {
@@ -136,13 +140,13 @@ internal class EarnAddToPortfolioLauncher(
             EarnType.YIELD -> yieldRoute(userWalletId, currency)
             EarnType.VAULT -> vaultRoute(userWalletId, currency)
         }
-        return earnRoute ?: AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = currency)
+        return earnRoute ?: TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = currency)
     }
 
-    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): StakingFeatureEntry? {
         val option = getStakingAvailabilityUseCase.invokeSync(userWalletId, currency).getOrNull()?.optionOrNull
             ?: return null
-        return AppRoute.Staking(
+        return StakingFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             integrationId = option.integrationId,
@@ -150,19 +154,19 @@ internal class EarnAddToPortfolioLauncher(
         )
     }
 
-    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         if (!earnFeatureToggles.isEarnEnabled) return null
-        return AppRoute.EarnEntry(
+        return EarnFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
-            source = AppRoute.EarnEntry.Source.Markets,
+            source = EarnFeatureEntry.Source.Markets,
         )
     }
 
-    private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): AppRoute? {
+    private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         val available = yieldSupplyGetAvailabilityUseCase(currency).getOrNull() as? YieldSupplyAvailability.Available
             ?: return null
-        return AppRoute.YieldSupplyEntry(
+        return YieldSupplyFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             apy = available.apy,

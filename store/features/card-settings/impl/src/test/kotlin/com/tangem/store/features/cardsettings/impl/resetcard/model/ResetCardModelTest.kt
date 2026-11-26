@@ -2,7 +2,6 @@ package com.tangem.store.features.cardsettings.impl.resetcard.model
 
 import arrow.core.left
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -14,6 +13,8 @@ import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.store.features.cardsettings.impl.common.CardSettingsAnalyticsEvent
 import com.tangem.store.features.cardsettings.impl.domain.CardSettingsInteractor
 import com.tangem.store.features.cardsettings.impl.resetcard.api.ResetCardComponent
@@ -78,7 +79,7 @@ internal class ResetCardModelTest {
         // Assert
         verify(exactly = 1) {
             router.replaceAll(
-                AppRoute.Home(entryReason = AppRoute.Home.EntryReason.LastWalletForgotten),
+                IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
                 onComplete = any(),
             )
         }
@@ -99,7 +100,7 @@ internal class ResetCardModelTest {
         model.onBackClick()
 
         // Assert
-        verify(exactly = 1) { router.popTo(AppRoute.Wallet::class, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry::class, any()) }
         verify(exactly = 0) { router.pop(any()) }
     }
 

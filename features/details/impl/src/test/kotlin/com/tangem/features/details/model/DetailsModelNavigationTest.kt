@@ -2,9 +2,9 @@ package com.tangem.features.details.model
 
 import arrow.core.left
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.Basic
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.details.entity.SelectContactSupportTypeBS
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -34,7 +34,7 @@ internal class DetailsModelNavigationTest : DetailsModelTestBase() {
         advanceUntilIdle()
 
         // Assert
-        verify { router.push(route = AppRoute.Usedesk(meta), onComplete = any()) }
+        verify { router.push(route = UsedeskFeatureEntry(meta), onComplete = any()) }
         model.onDestroy()
     }
 
@@ -71,7 +71,7 @@ internal class DetailsModelNavigationTest : DetailsModelTestBase() {
 
         // Assert
         coVerify { sendFeedbackEmailUseCase(any()) }
-        verify(exactly = 0) { router.push(route = AppRoute.Usedesk(meta), onComplete = any()) }
+        verify(exactly = 0) { router.push(route = UsedeskFeatureEntry(meta), onComplete = any()) }
         model.onDestroy()
     }
 

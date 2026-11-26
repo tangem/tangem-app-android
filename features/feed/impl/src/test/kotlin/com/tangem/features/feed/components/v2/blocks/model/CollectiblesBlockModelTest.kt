@@ -1,8 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
@@ -13,7 +11,9 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.CollectiblesBlockComponent
@@ -124,7 +124,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -150,7 +150,7 @@ internal class CollectiblesBlockModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    route = AppRoute.Collectibles(
+                    route = CollectiblesFeatureEntry(
                         userWalletId = walletAId,
                         startRoute = CollectiblesStartRoute.Onboarding,
                     ),
@@ -176,7 +176,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -262,7 +262,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -296,7 +296,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 2) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Onboarding,
                 ),

@@ -1,7 +1,7 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
@@ -44,7 +44,7 @@ internal class OnrampOperationModelTest : OnrampModelTestBase() {
 
         // Assert
         verify {
-            router.push(AppRoute.Onramp(
+            router.push(OnrampFeatureEntry.Onramp(
                 source = OnrampSource.ACTION_BUTTONS, userWalletId = userWalletId, currency = cryptoCurrency,
             ))
         }
