@@ -209,6 +209,7 @@ private fun MainInfo(state: SwapStateHolder) {
                     top.linkTo(topCard.bottom, margin = marginCard)
                 },
                 onSelectTokenClick = { state.onSelectTokenClick(TokenSelectionDirection.TO) },
+                isFullyClickable = state.isReceiveCardFullyClickable,
             )
         } else {
             TransactionCard(
@@ -217,6 +218,7 @@ private fun MainInfo(state: SwapStateHolder) {
                     top.linkTo(topCard.bottom, margin = marginCard)
                 },
                 onSelectTokenClick = { state.onSelectTokenClick(TokenSelectionDirection.TO) },
+                isFullyClickable = state.isReceiveCardFullyClickable,
             )
         }
         val marginButton = 30.dp
