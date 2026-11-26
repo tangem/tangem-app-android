@@ -7,12 +7,16 @@ import com.amplitude.experiment.ExperimentConfig
 import com.amplitude.experiment.ExperimentUser
 import com.amplitude.experiment.Variant
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.abtests.manager.ABTestTarget
+import com.tangem.core.abtests.manager.ABTestsUser
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.utils.coroutines.AppCoroutineScope
 import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.clearStaticMockk
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -44,6 +48,8 @@ internal class AmplitudeABTestsManagerTest {
     private val client: ExperimentClient = mockk()
     private val fetchFuture: Future<ExperimentClient> = mockk()
     private val config = slot<ExperimentConfig>()
+    private val deviceVariants: AmplitudeDeviceVariants = mockk(relaxed = true)
+    private val walletsVariants: AmplitudeWalletsVariants = mockk(relaxed = true)
 
     private val walletUser = experimentUser(USER_ID)
 
@@ -59,7 +65,7 @@ internal class AmplitudeABTestsManagerTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(client, fetchFuture)
+        clearMocks(client, fetchFuture, deviceVariants, walletsVariants)
         clearStaticMockk(Experiment::class)
         config.clear()
         every { Experiment.initializeWithAmplitudeAnalytics(application, API_KEY, capture(config)) } returns client
@@ -85,6 +91,75 @@ internal class AmplitudeABTestsManagerTest {
 
         // Assert
         verify(exactly = 1) { client.fetch(any()) }
+    }
+
+    @Test
+    fun `GIVEN new manager WHEN init THEN device and wallets variants are initialized`() {
+        // Act
+        createManager().init()
+
+        // Assert
+        verify(exactly = 1) { deviceVariants.init() }
+        verify(exactly = 1) { walletsVariants.init() }
+    }
+
+    @Test
+    fun `GIVEN launch wallets WHEN setLaunchWallets THEN they go to the wallets variants`() {
+        // Arrange
+        val users = listOf(ABTestsUser(userId = USER_ID, batch = BATCH, productType = PRODUCT_TYPE, firmware = FIRMWARE))
+
+        // Act
+        createManager().setLaunchWallets(users)
+
+        // Assert
+        verify(exactly = 1) { walletsVariants.setLaunchUsers(users) }
+    }
+
+    @Test
+    fun `GIVEN any wallet target WHEN getValue THEN the wallets variant is returned without the main client`() =
+        runTest {
+            // Arrange
+            coEvery { walletsVariants.getValue(FLAG_KEY, DEFAULT_VALUE) } returns ENABLED_VALUE
+            val manager = createManager()
+            manager.init()
+
+            // Act
+            val actual = manager.getValue(FLAG_KEY, DEFAULT_VALUE, ABTestTarget.AnyWallet)
+
+            // Assert
+            assertThat(actual).isEqualTo(ENABLED_VALUE)
+            verify(exactly = 0) { client.variant(any()) }
+        }
+
+    @Test
+    fun `GIVEN device target WHEN getValue THEN the device variant is returned without the main client`() = runTest {
+        // Arrange
+        coEvery { deviceVariants.getValue(FLAG_KEY, DEFAULT_VALUE) } returns ENABLED_VALUE
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.getValue(FLAG_KEY, DEFAULT_VALUE, ABTestTarget.Device)
+
+        // Assert
+        assertThat(actual).isEqualTo(ENABLED_VALUE)
+        verify(exactly = 0) { client.variant(any()) }
+    }
+
+    @Test
+    fun `GIVEN selected wallet target WHEN getValue THEN the main client variant is returned`() = runTest {
+        // Arrange
+        every { client.variant(FLAG_KEY) } returns Variant(value = ENABLED_VALUE)
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.getValue(FLAG_KEY, DEFAULT_VALUE, ABTestTarget.SelectedWallet)
+
+        // Assert
+        assertThat(actual).isEqualTo(ENABLED_VALUE)
+        coVerify(exactly = 0) { walletsVariants.getValue(any(), any()) }
+        coVerify(exactly = 0) { deviceVariants.getValue(any(), any()) }
     }
 
     @Test
@@ -402,6 +477,8 @@ internal class AmplitudeABTestsManagerTest {
         application = application,
         apiKey = API_KEY,
         scope = scope,
+        deviceVariants = deviceVariants,
+        walletsVariants = walletsVariants,
     )
 
     private companion object {
@@ -414,6 +491,8 @@ internal class AmplitudeABTestsManagerTest {
         const val PRODUCT_TYPE = "Wallet"
         const val FIRMWARE = "4.52r"
         const val FLAG_KEY = "flag_key"
+        const val ENABLED_VALUE = "treatment"
+        const val DEFAULT_VALUE = "control"
         const val KEY = "twi_1898_nps_survey"
         const val PAYLOAD = """{"survey_id":283996}"""
     }
