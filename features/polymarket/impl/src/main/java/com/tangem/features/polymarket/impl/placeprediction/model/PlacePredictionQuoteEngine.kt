@@ -171,6 +171,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private var isWalletRelinked = false
 
+    private var hasQuoted = false
+
     init {
         uiState.update(SetCollateralTransformer(currency = getPolymarketCollateralCurrencyUseCase()))
         when (val params = params) {
@@ -213,7 +215,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     fun onAmountChange(value: String, isPicked: Boolean = false) {
         uiState.update(SetAmountTransformer(value = value, isAmountFromFraction = isPicked))
-        restartQuoteLoop(withDebounce = !isPicked)
+        restartQuoteLoop(withDebounce = !isPicked, isUserAction = true)
     }
 
     private fun enterAmount(amount: BigDecimal) {
@@ -226,7 +228,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     fun onFractionClick(fraction: AmountFractionUM) {
         uiState.update(SetAmountFractionTransformer(fraction = fraction))
-        restartQuoteLoop(withDebounce = false)
+        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun applySlippage(percent: BigDecimal) {
@@ -236,13 +238,13 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             SetAmountTransformer(value = state.amountValue)
                 .transform(state.copy(slippage = SlippageUM.of(percent = percent), minAmount = null))
         }
-        restartQuoteLoop(withDebounce = false)
+        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun retryQuote() {
         if (isHeld || reloadPositionIfLost()) return
 
-        restartQuoteLoop(withDebounce = false)
+        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     fun prepare(): PreparedPrediction? {
@@ -268,7 +270,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             SetAmountTransformer(value = state.amountValue, isAmountFromFraction = state.isAmountFromFraction)
                 .transform(state)
         }
-        restartQuoteLoop(withDebounce = false)
+        restartQuoteLoop(withDebounce = false, isUserAction = true)
     }
 
     suspend fun <T> holdDuring(block: suspend () -> T): T {
@@ -501,7 +503,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         quoteJobHolder.cancel()
     }
 
-    private fun restartQuoteLoop(withDebounce: Boolean) {
+    private fun restartQuoteLoop(withDebounce: Boolean, isUserAction: Boolean = false) {
         cancelQuote()
 
         if (endWindowIfDue()) return
@@ -511,10 +513,13 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         scope.launch {
             if (withDebounce && uiState.value.isQuotable()) delay(timeMillis = QUOTE_DEBOUNCE_MILLIS)
 
-            var isFirstQuote = true
+            var canAskToLinkWallet = isUserAction || !hasQuoted
             while (isActive) {
                 val canKeepPolling = if (uiState.value.isQuotable()) {
-                    if (requestQuote(canAskToLinkWallet = isFirstQuote)) isFirstQuote = false
+                    if (requestQuote(canAskToLinkWallet = canAskToLinkWallet)) {
+                        hasQuoted = true
+                        canAskToLinkWallet = false
+                    }
                     !uiState.value.quote.isMarketClosed()
                 } else {
                     requestPrice()
@@ -595,7 +600,7 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         scope.launch {
             if (walletLinkRetry.relink(params.userWalletId)) {
                 isWalletRelinked = true
-                restartQuoteLoop(withDebounce = false)
+                restartQuoteLoop(withDebounce = false, isUserAction = true)
             }
         }.saveIn(walletRelinkJobHolder)
     }
