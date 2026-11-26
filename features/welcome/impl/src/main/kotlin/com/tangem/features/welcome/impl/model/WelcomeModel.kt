@@ -1,7 +1,6 @@
 package com.tangem.features.welcome.impl.model
 
 import com.tangem.common.core.TangemError
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.userwallet.handle
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -31,7 +30,10 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.introduction.AddWalletComponent
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -113,8 +115,8 @@ internal class WelcomeModel @Inject constructor(
                 walletsFetcher.userWallets
                     .collectLatest { userWallets ->
                         if (userWallets.isEmpty()) {
-                            val reason = AppRoute.Home.EntryReason.LastWalletForgotten
-                            router.replaceAll(AppRoute.Home(entryReason = reason))
+                            val reason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten
+                            router.replaceAll(IntroductionFeatureEntry(entryReason = reason))
                         }
 
                         wallets.value = userWallets
@@ -131,7 +133,7 @@ internal class WelcomeModel @Inject constructor(
                 userWalletsListRepository.unlockAllWallets()
                     .onRight {
                         isRoutedOut = true
-                        router.replaceAll(AppRoute.Wallet)
+                        router.replaceAll(WalletFeatureEntry)
                     }
                     .onLeft { error ->
                         error.handle(
@@ -170,7 +172,7 @@ internal class WelcomeModel @Inject constructor(
                     modelScope.launch {
                         userWalletsListRepository.unlockAllWallets()
                             .onRight {
-                                router.replaceAll(AppRoute.Wallet)
+                                router.replaceAll(WalletFeatureEntry)
                             }
                             .onLeft { error ->
                                 error.handle(
@@ -244,21 +246,21 @@ internal class WelcomeModel @Inject constructor(
                     ),
                 ).onRight {
                     userWalletsListRepository.select(userWallet.walletId)
-                    router.replaceAll(AppRoute.Wallet)
+                    router.replaceAll(WalletFeatureEntry)
                 }
             }
         }
             .onRight {
                 val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
-                    AppRoute.Onboarding(
+                    OnboardingFeatureEntry(
                         scanResponse = scanResponse,
-                        mode = AppRoute.Onboarding.Mode.AddressSync(
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(
                             userWalletId = userWallet.walletId,
                             isWalletStarted = false,
                         ),
                     )
                 } else {
-                    AppRoute.Wallet
+                    WalletFeatureEntry
                 }
                 router.replaceAll(route)
             }
@@ -276,7 +278,7 @@ internal class WelcomeModel @Inject constructor(
             // If the wallet is not locked, we can proceed to the wallet screen directly
             userWalletsListRepository.select(userWallet.walletId)
             trackSignInEvent(userWallet, AnalyticsParam.SignInType.NoSecurity)
-            router.replaceAll(AppRoute.Wallet)
+            router.replaceAll(WalletFeatureEntry)
             return@launch
         }
 
@@ -297,7 +299,7 @@ internal class WelcomeModel @Inject constructor(
             .onRight {
                 isRoutedOut = true
                 userWalletsListRepository.select(userWalletId)
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             }
             .onLeft { error ->
                 error.handle(
@@ -317,7 +319,7 @@ internal class WelcomeModel @Inject constructor(
             onAlreadyUnlocked = {
                 // this should not happen, as we check for locked state before this
                 specificWalletId?.let { userWalletsListRepository.select(it) }
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             },
             onUserCancelled = { onUserCancelled() },
             analyticsEventHandler = analyticsEventHandler,

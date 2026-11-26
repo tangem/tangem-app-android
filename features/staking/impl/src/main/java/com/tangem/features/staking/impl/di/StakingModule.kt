@@ -3,8 +3,11 @@ package com.tangem.features.staking.impl.di
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.staking.api.StakingComponent
+import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.staking.impl.DefaultStakingComponent
+import com.tangem.features.staking.impl.DefaultStakingComponentFactory
 import com.tangem.features.staking.impl.navigation.DefaultStakingRouter
 import com.tangem.features.staking.impl.navigation.InnerStakingRouter
 import com.tangem.features.staking.impl.presentation.model.StakingModel
@@ -21,6 +24,11 @@ internal interface StakingModule {
 
     @Binds
     fun bindComponentFactory(factory: DefaultStakingComponent.Factory): StakingComponent.Factory
+
+    @Binds
+    @IntoMap
+    @ClassKey(StakingFeatureEntry::class)
+    fun bindEntryFactory(factory: DefaultStakingComponentFactory): FeatureComponentFactory<*>
 
     @Binds
     @IntoMap

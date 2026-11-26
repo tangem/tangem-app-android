@@ -2,7 +2,6 @@ package com.tangem.features.jointaccount.confirmaddress.model
 
 import arrow.core.left
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -34,6 +33,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.AccountConfirmed
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ButtonAddressDoesntMatch
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ConfirmAddressScreenOpened
@@ -258,7 +258,7 @@ internal class JointAccountConfirmAddressModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo)) }
+        verify(exactly = 1) { router.push(UsedeskFeatureEntry(walletMetaInfo = metaInfo)) }
     }
 
     @Test

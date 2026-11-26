@@ -2,7 +2,6 @@ package com.tangem.features.introduction.impl.model
 
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -24,7 +23,9 @@ import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -143,7 +144,7 @@ internal class IntroductionCardScanner @Inject constructor(
                         onFailed()
                     }.onRight {
                         onNavigatedAway()
-                        router.replaceAll(AppRoute.Wallet)
+                        router.replaceAll(WalletFeatureEntry)
                     }
                 }
             },
@@ -170,12 +171,12 @@ internal class IntroductionCardScanner @Inject constructor(
                 false
             }
         val route = if (shouldAsk) {
-            AppRoute.PushNotification(
-                source = AppRoute.PushNotification.Source.FirstSignIn,
-                nextRoute = AppRoute.Wallet,
+            PushNotificationsFeatureEntry(
+                source = PushNotificationsFeatureEntry.Source.FirstSignIn,
+                nextRoute = WalletFeatureEntry,
             )
         } else {
-            AppRoute.Wallet
+            WalletFeatureEntry
         }
         router.replaceAll(route)
     }

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.R
+import com.tangem.common.ui.expressStatus.state.ExpressLinkUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -92,7 +95,7 @@ internal class SetOnrampSuccessContentConverterTest {
     }
 
     @Test
-    fun `GIVEN external tx id WHEN convert THEN it is passed through`() {
+    fun `GIVEN external tx id WHEN convert THEN transaction id is the external one`() {
         // Arrange
         val status = onrampStatus(externalTxId = "ext-123")
 
@@ -100,19 +103,65 @@ internal class SetOnrampSuccessContentConverterTest {
         val actual = converter.convert(status).asContent()
 
         // Assert
-        assertThat(actual.externalTxId).isEqualTo("ext-123")
+        assertThat(actual.transactionId).isEqualTo("ext-123")
     }
 
-    @Test
-    fun `GIVEN no external tx id WHEN convert THEN it is null`() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["   "])
+    fun `GIVEN missing or blank external tx id WHEN convert THEN transaction id falls back to express tx id`(
+        externalTxId: String?,
+    ) {
         // Arrange
-        val status = onrampStatus(externalTxId = null)
+        val status = onrampStatus(externalTxId = externalTxId)
 
         // Act
         val actual = converter.convert(status).asContent()
 
         // Assert
-        assertThat(actual.externalTxId).isNull()
+        assertThat(actual.transactionId).isEqualTo("tx")
+    }
+
+    @Test
+    fun `GIVEN no external tx id WHEN transaction id clicked THEN express tx id copied`() {
+        // Arrange
+        val copied = mutableListOf<String>()
+        val copyingConverter = SetOnrampSuccessContentConverter(
+            cryptoCurrency = cryptoCurrency,
+            transaction = transaction,
+            goToProviderClick = {},
+            onCopyClick = { copied += it },
+        )
+        val content = copyingConverter.convert(onrampStatus(externalTxId = null)).asContent()
+
+        // Act
+        content.onTransactionIdClick()
+
+        // Assert
+        assertThat(copied).containsExactly("tx")
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["   "])
+    fun `GIVEN missing or blank external tx id WHEN convert THEN status link copies express tx id`(
+        externalTxId: String?,
+    ) {
+        // Arrange
+        val copied = mutableListOf<String>()
+        val copyingConverter = SetOnrampSuccessContentConverter(
+            cryptoCurrency = cryptoCurrency,
+            transaction = transaction,
+            goToProviderClick = {},
+            onCopyClick = { copied += it },
+        )
+        val content = copyingConverter.convert(onrampStatus(externalTxId = externalTxId)).asContent()
+
+        // Act
+        (content.statusBlock.link as ExpressLinkUM.Content).onClick()
+
+        // Assert
+        assertThat(copied).containsExactly("tx")
     }
 
     private fun OnrampSuccessComponentUM.asContent() = this as OnrampSuccessComponentUM.Content

@@ -1,6 +1,8 @@
 package com.tangem.features.send.mcp
 
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.impl.R
 import android.os.SystemClock
 import arrow.core.Either
@@ -15,7 +17,6 @@ import com.arkivanov.essenty.lifecycle.resume
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.transaction.Fee
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Route
@@ -43,6 +44,7 @@ import com.tangem.features.send.mcp.model.SendIntentUM
 import com.tangem.features.send.send.SendModelTestBase
 import com.tangem.features.send.send.confirm.model.SendConfirmModel
 import com.tangem.features.send.send.ui.state.SendUM
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -145,11 +147,11 @@ internal class SendIntentNavigationTest : SendModelTestBase() {
                 SendIntentSendRouteConverter.Input(intent, testUserWalletId, currency),
             ).getOrNull(),
         )
-        val existingRoute = AppRoute.Send(testUserWalletId, currency, intentId = "in-flight")
-        val initialRoutes = if (isDuplicateBelow) listOf(AppRoute.Wallet, newRoute, existingRoute) else {
-            listOf(AppRoute.Wallet, existingRoute)
+        val existingRoute = SendFeatureEntry.Send(testUserWalletId, currency, intentId = "in-flight")
+        val initialRoutes = if (isDuplicateBelow) listOf(WalletFeatureEntry, newRoute, existingRoute) else {
+            listOf(WalletFeatureEntry, existingRoute)
         }
-        val navigation = StackNavigation<AppRoute>()
+        val navigation = StackNavigation<FeatureEntry>()
         lateinit var sendingModel: SendConfirmModel
         val context = DefaultComponentContext(lifecycle)
         val stack = context.childStack(
@@ -170,7 +172,7 @@ internal class SendIntentNavigationTest : SendModelTestBase() {
             val transformer = firstArg<(List<Route>) -> List<Route>>()
             val complete = secondArg<(Boolean) -> Unit>()
             navigation.navigate(
-                transformer = { routes -> transformer(routes).map { it as AppRoute } },
+                transformer = { routes -> transformer(routes).map { it as FeatureEntry } },
                 onComplete = { _, _ -> complete(true) },
             )
         }

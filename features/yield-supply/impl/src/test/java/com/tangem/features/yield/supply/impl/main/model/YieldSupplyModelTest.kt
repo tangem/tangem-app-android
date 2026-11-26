@@ -2,8 +2,10 @@ package com.tangem.features.yield.supply.impl.main.model
 
 import arrow.core.*
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.core.navigation.FeatureEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -675,14 +677,14 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.YieldSupplyEntry
+        val route = routeSlot.captured as YieldSupplyFeatureEntry
         assertThat(route.userWalletId).isEqualTo(userWalletId)
         assertThat(route.cryptoCurrency).isEqualTo(token)
         assertThat(route.apy).isEqualTo("5")
@@ -694,14 +696,14 @@ internal class YieldSupplyModelTest {
         coEvery { enterStatusUseCase(any(), any()) } returns YieldSupplyPendingStatus.Enter(txIds = listOf("0x1")).right()
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        assertThat((routeSlot.captured as AppRoute.YieldSupplyEntry).apy).isEmpty()
+        assertThat((routeSlot.captured as YieldSupplyFeatureEntry).apy).isEmpty()
     }
 
     @Test
@@ -723,17 +725,17 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onLearnMoreClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.Stories
+        val route = routeSlot.captured as StoriesFeatureEntry
         assertThat(route.storyId).isEqualTo(StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id)
         assertThat(route.screenSource).isEqualTo("TokenDetails")
-        assertThat(route.nextScreen).isInstanceOf(AppRoute.YieldSupplyEntry::class.java)
+        assertThat(route.nextScreen).isInstanceOf(YieldSupplyFeatureEntry::class.java)
     }
 
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {

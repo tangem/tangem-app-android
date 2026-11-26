@@ -5,7 +5,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.slot.navigate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -13,6 +12,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushZooming
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -21,10 +21,12 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.extension.isAccountsSupported
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
@@ -103,18 +105,18 @@ internal class AddAccountBlockModel @Inject constructor(
      * or the account type sheet still covers while it collapses. The component pushes it through
      * [onSheetsClosed], on the next frame when no sheet was shown.
      */
-    val routeAwaitingSheetClose: StateFlow<AppRoute?>
-        field = MutableStateFlow<AppRoute?>(value = null)
+    val routeAwaitingSheetClose: StateFlow<FeatureEntry?>
+        field = MutableStateFlow<FeatureEntry?>(value = null)
 
     init {
         observeChosenWallet()
     }
 
-    private fun openWhenSheetsClosed(route: AppRoute) {
+    private fun openWhenSheetsClosed(route: FeatureEntry) {
         routeAwaitingSheetClose.value = route
     }
 
-    fun onSheetsClosed(route: AppRoute) {
+    fun onSheetsClosed(route: FeatureEntry) {
         routeAwaitingSheetClose.value = null
         router.pushZooming(route = route, sourceKey = AddAccountBlockComponent.SHARED_TRANSITION_KEY)
     }
@@ -190,14 +192,16 @@ internal class AddAccountBlockModel @Inject constructor(
     }
 
     fun onJointAccountClick(config: AddAccountBlockComponent.BottomSheetConfig.AccountType) {
-        val source = AppRoute.JointAccountCreation.Source.MainScreen
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
         bottomSheetNavigation.dismiss()
         if (config.isJointAccountLimitReached) {
             sendJointLimitReached()
             messageSender.send(accountLimitReachedDialog(limit = AccountList.MAX_JOINT_ACCOUNTS_COUNT))
         } else {
-            openWhenSheetsClosed(AppRoute.JointAccountCreation(userWalletId = config.userWalletId, source = source))
+            openWhenSheetsClosed(
+                JointAccountFeatureEntry.JointAccountCreation(userWalletId = config.userWalletId, source = source),
+            )
         }
     }
 
@@ -224,6 +228,6 @@ internal class AddAccountBlockModel @Inject constructor(
         ?.userWalletId
 
     private fun openCryptoAccountCreation(walletId: UserWalletId) {
-        openWhenSheetsClosed(AppRoute.CreateAccount(userWalletId = walletId))
+        openWhenSheetsClosed(AccountFeatureEntry.CreateAccount(userWalletId = walletId))
     }
 }

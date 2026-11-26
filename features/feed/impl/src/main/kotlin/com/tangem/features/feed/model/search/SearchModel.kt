@@ -4,7 +4,6 @@ import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.charts.state.MarketChartData
 import com.tangem.common.ui.charts.state.converter.PriceAndTimePointValuesConverter
 import com.tangem.common.ui.charts.state.sorted
@@ -39,6 +38,7 @@ import com.tangem.features.feed.ui.search.state.MarketSearchResultUM
 import com.tangem.features.feed.ui.search.state.SearchContentUM
 import com.tangem.features.feed.ui.search.state.SearchUM
 import com.tangem.features.feed.ui.search.state.TextHintItemUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -240,7 +240,7 @@ internal class SearchModel @Inject constructor(
     private fun onSingleUserAssetClick(entry: UserAssetEntry) {
         searchAnalyticsHelper.sendPortfolioItemClicked(entry.currencyStatus.currency.symbol)
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

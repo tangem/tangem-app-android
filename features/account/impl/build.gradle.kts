@@ -41,6 +41,7 @@ dependencies {
     /** Features */
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.manageTokens.api)
     implementation(projects.domain.jointAccount)
 
     /** AndroidX libraries */

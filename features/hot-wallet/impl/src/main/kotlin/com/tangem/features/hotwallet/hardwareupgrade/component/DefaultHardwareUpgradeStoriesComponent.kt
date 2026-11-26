@@ -3,10 +3,10 @@ package com.tangem.features.hotwallet.hardwareupgrade.component
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.arkivanov.essenty.lifecycle.doOnResume
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.features.hotwallet.HardwareUpgradeStoriesComponent
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.hardwareupgrade.toStoryV2Source
 import com.tangem.features.storiesv2.StoriesV2Component
 import com.tangem.features.storiesv2.StoriesV2PendingAction
@@ -48,7 +48,10 @@ internal class DefaultHardwareUpgradeStoriesComponent @AssistedInject constructo
         lifecycle.doOnResume(isOneTime = true) {
             componentScope.launch(dispatchers.main) {
                 router.replaceCurrent(
-                    AppRoute.WalletHardwareBackup(userWalletId = params.userWalletId, source = params.source),
+                    HotWalletFeatureEntry.WalletHardwareBackup(
+                        userWalletId = params.userWalletId,
+                        source = params.source,
+                    ),
                 )
             }
         }

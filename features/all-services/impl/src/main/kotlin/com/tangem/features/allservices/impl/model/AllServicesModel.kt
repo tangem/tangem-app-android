@@ -1,6 +1,5 @@
 package com.tangem.features.allservices.impl.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -9,6 +8,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.features.allservices.impl.ui.state.AllServicesUM
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +42,7 @@ internal class AllServicesModel @Inject constructor(
     }
 
     override fun onAddCardClick() {
-        router.push(AppRoute.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.AddNew))
+        router.push(HotWalletFeatureEntry.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.AddNew))
     }
 
     private fun onBuyTangemClick() {

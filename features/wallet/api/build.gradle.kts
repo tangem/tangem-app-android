@@ -19,6 +19,7 @@ dependencies {
     /** Core */
     api(projects.core.ui)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.common.ui)
 
     /** Other */

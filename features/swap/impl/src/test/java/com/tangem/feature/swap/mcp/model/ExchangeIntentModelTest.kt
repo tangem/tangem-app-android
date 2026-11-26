@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -32,6 +31,7 @@ import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldingsResolver
 import com.tangem.feature.swap.mcp.ExchangeIntentAmountConverter
 import com.tangem.feature.swap.mcp.ExchangeIntentSwapRouteConverter
 import com.tangem.feature.swap.presentation.R
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -431,7 +431,7 @@ internal class ExchangeIntentModelTest {
     @Test
     fun `GIVEN swap already open WHEN proceed THEN it is replaced`() = runTest {
         // Arrange
-        rootStack = listOf(AppRoute.Swap(userWalletId = walletId, screenSource = "Main"))
+        rootStack = listOf(SwapFeatureEntry(userWalletId = walletId, screenSource = "Main"))
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -447,10 +447,10 @@ internal class ExchangeIntentModelTest {
     @Test
     fun `GIVEN account flow swap on top WHEN proceed THEN intent swap is pushed without replacing it`() = runTest {
         // Arrange
-        val accountFlowSwap = AppRoute.Swap(
+        val accountFlowSwap = SwapFeatureEntry(
             userWalletId = walletId,
             screenSource = "Main",
-            accountFlow = AppRoute.Swap.AccountFlow.TopUp,
+            accountFlow = SwapFeatureEntry.AccountFlow.TopUp,
         )
         rootStack = listOf(accountFlowSwap)
         val model = createModel(testScope = this)
@@ -470,10 +470,10 @@ internal class ExchangeIntentModelTest {
         // Arrange
         rootStack = listOf(
             expectedSwapRoute(),
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = walletId,
                 screenSource = "Main",
-                accountFlow = AppRoute.Swap.AccountFlow.TopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.TopUp,
             ),
         )
         val model = createModel(testScope = this)

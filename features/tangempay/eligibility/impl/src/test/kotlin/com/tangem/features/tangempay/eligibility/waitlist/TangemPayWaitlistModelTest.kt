@@ -3,7 +3,6 @@ package com.tangem.features.tangempay.eligibility.waitlist
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -20,6 +19,7 @@ import com.tangem.domain.tangempay.usecase.JoinTangemPayWaitlistUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.eligibility.TangemPayWaitlistComponent
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -244,7 +244,7 @@ internal class TangemPayWaitlistModelTest {
         verify(exactly = 1) { onDismiss() }
         verify(exactly = 1) { uiMessageSender.send(capture(message)) }
         assertThat(message.captured.message).isEqualTo(resourceReference(R.string.tangempay_waitlist_joined_message))
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry, onComplete = any()) }
         model.onDestroy()
     }
 

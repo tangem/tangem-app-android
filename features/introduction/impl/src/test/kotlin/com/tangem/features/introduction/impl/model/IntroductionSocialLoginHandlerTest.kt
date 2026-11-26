@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -12,6 +11,7 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -27,6 +27,7 @@ import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.GetAvailableSocialLoginProvidersUseCase
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.hotwallet.SocialLoginConsent
 import com.tangem.features.hotwallet.SocialLoginOutcome
 import com.tangem.features.hotwallet.SocialLoginStage
@@ -34,6 +35,7 @@ import com.tangem.features.hotwallet.SocialLoginUseCase
 import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvents
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Called
 import io.mockk.Runs
@@ -126,7 +128,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         coVerify(exactly = 1) { userWalletsListRepository.select(WALLET_ID) }
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         verify(exactly = 1) { uiMessageSender.send(any<SnackbarMessage>()) }
         assertThat(host.finishedCount).isEqualTo(1)
     }
@@ -340,7 +342,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
 
@@ -351,7 +353,7 @@ internal class IntroductionSocialLoginHandlerTest {
         dialogs.last().firstAction.onClick()
 
         // Assert
-        val chats = routes.filterIsInstance<AppRoute.Usedesk>()
+        val chats = routes.filterIsInstance<UsedeskFeatureEntry>()
         assertThat(chats.map { it.source }).containsExactly(
             AnalyticsParam.ScreensSources.SocialLogin,
             AnalyticsParam.ScreensSources.SocialLogin,
@@ -364,7 +366,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
         handler.signIn(PROVIDER, host)
@@ -375,7 +377,7 @@ internal class IntroductionSocialLoginHandlerTest {
         dialogs[0].firstAction.onClick()
 
         // Assert
-        val ids = routes.filterIsInstance<AppRoute.Usedesk>().map { it.clientEmail }
+        val ids = routes.filterIsInstance<UsedeskFeatureEntry>().map { it.clientEmail }
         assertThat(ids).hasSize(2)
         assertThat(ids.distinct()).hasSize(2)
     }
@@ -622,7 +624,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(isLeftEarly).isFalse()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         assertThat(host.progress.last()).isNull()
     }
 
@@ -653,7 +655,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(currentTime).isEqualTo(STAGE_MIN_DISPLAY_MS + 500)
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test
@@ -728,7 +730,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(host.consent).isNull()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test

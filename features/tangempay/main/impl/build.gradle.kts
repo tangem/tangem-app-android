@@ -12,9 +12,6 @@ android {
 }
 
 dependencies {
-    /** Common */
-    implementation(projects.common.routing)
-
     /** Core */
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
@@ -33,7 +30,9 @@ dependencies {
     /** Features api */
     implementation(projects.features.moneyAccount.main.api)
     implementation(projects.features.tangempay.details.api)
+    implementation(projects.features.tangempay.eligibility.api)
     implementation(projects.features.tangempay.main.api)
+    implementation(projects.features.tangempay.onboarding.api)
 
     /** Compose */
     api(deps.compose.foundation)

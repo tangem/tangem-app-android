@@ -22,6 +22,9 @@ dependencies {
     /** Project - Features */
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.tokenRecieve.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.usedesk.api)
+    implementation(projects.features.wallet.api)
 
     /** Project - Core */
     implementation(projects.core.analytics.models)
