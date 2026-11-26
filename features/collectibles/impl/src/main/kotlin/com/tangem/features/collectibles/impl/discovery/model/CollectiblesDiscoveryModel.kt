@@ -10,6 +10,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineCategories
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
+import com.tangem.domain.collectibles.usecase.ClearCollectibleGachaMachinesCacheUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineCategoriesUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachinesBatchFlowUseCase
 import com.tangem.features.collectibles.impl.R
@@ -25,16 +26,22 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @ModelScoped
 internal class CollectiblesDiscoveryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase,
     private val router: Router,
+    private val clearMachinesCacheUseCase: ClearCollectibleGachaMachinesCacheUseCase,
     paramsContainer: ParamsContainer,
     getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase,
 ) : Model() {
@@ -85,6 +92,8 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
     }
 
     fun onRefresh() {
+        clearMachinesCacheUseCase()
+
         if (categories == null) {
             loadCategories()
             return
@@ -189,16 +198,23 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
         actionsFlow.emit(BatchAction.Reload(requestParams = config))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeMachines() {
+        var reloadingShownAt: TimeMark? = null
+
         machinesBatchFlow.state
-            .onEach { batchState ->
+            .mapLatest { batchState ->
+                reloadingShownAt?.let { shownAt -> delay(MIN_RELOADING_DURATION - shownAt.elapsedNow()) }
+
                 val transformer = CollectiblesDiscoveryContentTransformer(
                     batchListState = batchState,
                     packConverter = packConverter,
                     onReloadClick = ::reload,
                     onNextPageRetryClick = ::onNextPageRetryClick,
                 )
-                uiState.update(transformer::transform)
+                val content = uiState.updateAndGet(transformer::transform).content
+                val isReloading = (content as? CollectiblesDiscoveryUM.ContentUM.Content)?.isReloading == true
+                reloadingShownAt = if (isReloading) TimeSource.Monotonic.markNow() else null
             }
             // Building the whole rows list is list-sized work; keep it off the main thread.
             .flowOn(dispatchers.default)
@@ -252,10 +268,16 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
         params.modelCallbacks.onPackClick(externalId)
     }
 
+    override fun onDestroy() {
+        clearMachinesCacheUseCase()
+        super.onDestroy()
+    }
+
     private companion object {
 
         // all packs are represented by `null` category
         private val ALL_PACKS_CATEGORY: String? = null
         private const val QUERY_DEBOUNCE_MILLIS = 500L
+        private val MIN_RELOADING_DURATION = 500.milliseconds
     }
 }

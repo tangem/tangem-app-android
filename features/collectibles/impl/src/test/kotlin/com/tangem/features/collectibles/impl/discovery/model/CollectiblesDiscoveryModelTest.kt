@@ -14,6 +14,7 @@ import com.tangem.domain.collectibles.CollectibleGachaMachinesBatchingContext
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesBatch
 import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
 import com.tangem.domain.collectibles.models.CollectiblesError
+import com.tangem.domain.collectibles.usecase.ClearCollectibleGachaMachinesCacheUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineCategoriesUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachinesBatchFlowUseCase
 import com.tangem.features.collectibles.impl.createBatchListState
@@ -33,6 +34,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,6 +60,7 @@ internal class CollectiblesDiscoveryModelTest {
     private val modelCallbacks: CollectiblesDiscoveryComponent.ModelCallbacks = mockk(relaxed = true)
     private val getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
+    private val clearMachinesCacheUseCase: ClearCollectibleGachaMachinesCacheUseCase = mockk(relaxed = true)
 
     private val batchListState = MutableStateFlow(
         createBatchListState(batches = emptyList(), status = PaginationStatus.None),
@@ -79,7 +82,7 @@ internal class CollectiblesDiscoveryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, router)
+        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, router, clearMachinesCacheUseCase)
         batchListState.value = createBatchListState(batches = emptyList(), status = PaginationStatus.None)
         coEvery { getCategoriesUseCase() } returns createCategories().right()
         every {
@@ -107,11 +110,8 @@ internal class CollectiblesDiscoveryModelTest {
     @Test
     fun `GIVEN categories fail WHEN model created THEN the screen reports an error and asks for no packs`() =
         runTest {
-            // Arrange
-            coEvery { getCategoriesUseCase() } returns CollectiblesError.Api(IllegalStateException("boom")).left()
-
             // Act
-            val fixture = startModel()
+            val fixture = startModelWithFailedCategories()
 
             // Assert
             val state = fixture.model.uiState.value
@@ -330,8 +330,7 @@ internal class CollectiblesDiscoveryModelTest {
     @Test
     fun `GIVEN categories never loaded WHEN reload is clicked THEN only they are retried`() = runTest {
         // Arrange
-        coEvery { getCategoriesUseCase() } returns CollectiblesError.Api(IllegalStateException("boom")).left()
-        val fixture = startModel()
+        val fixture = startModelWithFailedCategories()
 
         // Act
         fixture.model.clickReload()
@@ -345,8 +344,7 @@ internal class CollectiblesDiscoveryModelTest {
     @Test
     fun `GIVEN categories failed WHEN reload is clicked THEN tabs and packs show loading`() = runTest {
         // Arrange
-        coEvery { getCategoriesUseCase() } returns CollectiblesError.Api(IllegalStateException("boom")).left()
-        val fixture = startModel()
+        val fixture = startModelWithFailedCategories()
         coEvery { getCategoriesUseCase() } coAnswers { awaitCancellation() }
 
         // Act
@@ -655,11 +653,28 @@ internal class CollectiblesDiscoveryModelTest {
      * The recorder is *unconfined* so that it resumes inside the emitter's call stack: a recorder on the
      * standard test dispatcher only observes that replayed first action, and silently misses every later one.
      */
+    /**
+     * Fails the categories only after the model has started, as a network answer does: the pagination's initial
+     * state is applied by then, so it cannot overwrite the error.
+     */
+    private fun TestScope.startModelWithFailedCategories(): Fixture {
+        val categoriesAnswer = CompletableDeferred<Unit>()
+        coEvery { getCategoriesUseCase() } coAnswers {
+            categoriesAnswer.await()
+            CollectiblesError.Api(IllegalStateException("boom")).left()
+        }
+        val fixture = startModel()
+        categoriesAnswer.complete(Unit)
+        advanceUntilIdle()
+        return fixture
+    }
+
     private fun TestScope.startModel(): Fixture {
         val model = CollectiblesDiscoveryModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getCategoriesUseCase = getCategoriesUseCase,
             router = router,
+            clearMachinesCacheUseCase = clearMachinesCacheUseCase,
             paramsContainer = MutableParamsContainer(CollectiblesDiscoveryComponent.Params(modelCallbacks = modelCallbacks)),
             getMachinesBatchFlowUseCase = getMachinesBatchFlowUseCase,
         ).also { this@CollectiblesDiscoveryModelTest.model = it }

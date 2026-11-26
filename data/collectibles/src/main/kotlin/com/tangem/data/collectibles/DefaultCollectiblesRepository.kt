@@ -37,6 +37,7 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import javax.inject.Inject
 
 @Suppress("LongParameterList")
@@ -54,6 +55,18 @@ internal class DefaultCollectiblesRepository @Inject constructor(
     private val txStateConverter = CollectibleTxStateConverter(OpenedPackConverter(imagesFactory))
 
     private val regionMutex = Mutex()
+
+    private val machinesPages: MutableMap<MachinesPageKey, CollectibleGachaMachinesPage> = Collections.synchronizedMap(
+        object : LinkedHashMap<MachinesPageKey, CollectibleGachaMachinesPage>(
+            MAX_CACHED_MACHINES_PAGES,
+            LOAD_FACTOR,
+            true,
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<MachinesPageKey, CollectibleGachaMachinesPage>,
+            ): Boolean = size > MAX_CACHED_MACHINES_PAGES
+        },
+    )
 
     override suspend fun getCategories(): CollectibleGachaMachineCategories = withContext(dispatchers.io) {
         MachineCategoriesConverter.convert(collectiblesApi.getCategories().getOrThrow())
@@ -89,6 +102,10 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             generateNewKey = { keys -> keys.lastOrNull()?.inc() ?: 0 },
             batchFetcher = CollectibleGachaMachinesBatchFetcher(batchSize = batchSize, fetchPage = ::fetchMachinesPage),
         ).toBatchFlow()
+    }
+
+    override fun clearMachinesCache() {
+        machinesPages.clear()
     }
 
     override fun getMachineNftsBatchFlow(
@@ -251,6 +268,9 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         cursor: String?,
         limit: Int,
     ): CollectibleGachaMachinesPage {
+        val key = MachinesPageKey(config = config, cursor = cursor, limit = limit)
+        machinesPages[key]?.let { return it }
+
         val response = collectiblesApi.getMachines(
             categoryId = config.categoryId,
             search = config.search,
@@ -261,11 +281,15 @@ internal class DefaultCollectiblesRepository @Inject constructor(
         val machines = response.machines.map(MachineConverter::convert)
         machineStore.store(machines = machines)
 
-        return CollectibleGachaMachinesPage(
+        val page = CollectibleGachaMachinesPage(
             collectibleGachaMachines = machines,
             cursor = response.cursor,
             hasNext = response.hasNext,
         )
+        // Search results go stale with every keystroke and would crowd the categories out of the cache.
+        if (config.search.isNullOrBlank()) machinesPages[key] = page
+
+        return page
     }
 
     private suspend fun fetchMachineNftsPage(
@@ -289,5 +313,16 @@ internal class DefaultCollectiblesRepository @Inject constructor(
             nextCursor = response.nextCursor,
             hasMore = response.hasMore,
         )
+    }
+
+    private data class MachinesPageKey(
+        val config: CollectibleGachaMachinesListConfig,
+        val cursor: String?,
+        val limit: Int,
+    )
+
+    private companion object {
+        const val MAX_CACHED_MACHINES_PAGES = 32
+        const val LOAD_FACTOR = 0.75f
     }
 }
