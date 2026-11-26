@@ -33,6 +33,7 @@ dependencies {
     implementation(deps.androidx.paging.runtime)
     implementation(deps.arrow.core)
     implementation(deps.jodatime)
+    api(deps.moshi)
     implementation(deps.room.runtime)
     // endregion
 
@@ -89,6 +90,7 @@ dependencies {
 
     // region Test
     testImplementation(projects.common.test)
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(deps.kotlin.coroutines)

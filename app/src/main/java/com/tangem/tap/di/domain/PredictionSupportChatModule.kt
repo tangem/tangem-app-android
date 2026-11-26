@@ -2,6 +2,7 @@ package com.tangem.tap.di.domain
 
 import com.tangem.domain.feedback.models.SupportChatInfoProvider
 import com.tangem.domain.feedback.models.SupportChatTopic
+import com.tangem.domain.feedback.models.SupportChatTopicKey
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.support.PredictionSupportChatInfoProvider
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase

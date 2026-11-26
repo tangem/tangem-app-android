@@ -30,6 +30,7 @@ import com.tangem.domain.transaction.models.tron.TronGaslessQuote
 import com.tangem.domain.transaction.models.tron.TronGaslessSubmitResult
 import com.tangem.domain.transaction.models.tron.TronGaslessSwap
 import com.tangem.domain.transaction.models.tron.TronGaslessSwapEstimateParams
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -49,7 +50,7 @@ internal class CreateAndSendTronGaslessTransactionUseCaseTest {
     private val transactionRepository: TransactionRepository = mockk()
     private val tronGaslessTransactionRepository: TronGaslessTransactionRepository = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val gaslessSignerProvider: GaslessSignerProvider = mockk()
+    private val signerProvider: TransactionSignerProvider = mockk()
     private val accountList: AccountList = mockk()
     private val signer: TransactionSigner = mockk()
 
@@ -57,7 +58,7 @@ internal class CreateAndSendTronGaslessTransactionUseCaseTest {
         transactionRepository = transactionRepository,
         tronGaslessTransactionRepository = tronGaslessTransactionRepository,
         singleAccountListSupplier = singleAccountListSupplier,
-        gaslessSignerProvider = gaslessSignerProvider,
+        signerProvider = signerProvider,
         currentTimeMillis = { NOW_MS },
     )
 
@@ -107,7 +108,7 @@ internal class CreateAndSendTronGaslessTransactionUseCaseTest {
     @BeforeEach
     fun setUp() {
         mockkObject(CryptoCurrencyOperations)
-        every { gaslessSignerProvider(userWallet) } returns signer
+        every { signerProvider(userWallet) } returns signer
         coEvery { singleAccountListSupplier.getSyncOrNull(userWallet.walletId) } returns accountList
         with(CryptoCurrencyOperations) {
             every { accountList.getCryptoCurrency(usdtCurrency.id, null) } returns usdtCurrency.some()

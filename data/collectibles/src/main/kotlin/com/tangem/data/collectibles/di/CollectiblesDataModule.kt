@@ -9,9 +9,16 @@ import com.tangem.data.collectibles.account.DefaultCollectiblesAccountRepository
 import com.tangem.data.collectibles.account.converter.CollectiblesAccountStatusValueDTOConverter
 import com.tangem.data.collectibles.account.entity.CollectiblesAccountDTO
 import com.tangem.data.collectibles.account.store.CollectiblesAccountStore
+import com.tangem.data.collectibles.converter.CollectibleImagesFactory
+import com.tangem.data.collectibles.converter.CollectibleInventoryItemConverter
+import com.tangem.data.collectibles.converter.CollectibleNftConverter
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
+import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
+import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
+import com.tangem.data.collectibles.store.CollectiblesInventoryStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
+import com.tangem.data.collectibles.store.CollectiblesMachineNftStore
 import com.tangem.data.collectibles.store.CollectiblesMachineStore
 import com.tangem.data.collectibles.store.CollectiblesRegionStore
 import com.tangem.data.collectibles.store.DefaultCollectiblesDismissedTxRepository
@@ -35,10 +42,14 @@ import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerDerive
 import com.tangem.domain.collectibles.account.derivation.CollectiblesOwnerKeysRepository
 import com.tangem.domain.collectibles.vault.repository.GachaVaultRepository
 import com.tangem.domain.collectibles.repository.CollectiblesDismissedTxRepository
+import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.collectibles.repository.CollectiblesRepository
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
 import com.tangem.domain.common.wallets.UserWalletDataCleaner
+import com.tangem.core.remote.config.managers.ApiConfigsManager
+import com.tangem.grow.datasource.config.Collectibles
+import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Binds
 import dagger.Module
@@ -69,6 +80,12 @@ internal interface CollectiblesDataModule {
     @Binds
     @Singleton
     fun bindCollectiblesRepository(impl: DefaultCollectiblesRepository): CollectiblesRepository
+
+    @Binds
+    @Singleton
+    fun bindCollectiblesInventoryRepository(
+        impl: DefaultCollectiblesInventoryRepository,
+    ): CollectiblesInventoryRepository
 
     @Binds
     @Singleton
@@ -137,6 +154,12 @@ internal interface CollectiblesDataModule {
 
         @Provides
         @Singleton
+        fun provideCollectiblesMachineNftStore(): CollectiblesMachineNftStore {
+            return CollectiblesMachineNftStore(store = RuntimeSharedStore())
+        }
+
+        @Provides
+        @Singleton
         fun provideCollectiblesRegionStore(): CollectiblesRegionStore {
             return CollectiblesRegionStore(store = RuntimeSharedStore())
         }
@@ -151,6 +174,29 @@ internal interface CollectiblesDataModule {
                     defaultValue = DismissedTxsDTO(),
                     fileName = "collectibles_dismissed_txs",
                 ),
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectibleImagesFactory(apiConfigsManager: ApiConfigsManager): CollectibleImagesFactory {
+            return CollectibleImagesFactory(
+                baseUrl = Provider { apiConfigsManager.getEnvironmentConfig(Collectibles.ID).baseUrl },
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectiblesInventoryStore(
+            dataStoreFactory: AppDataStoreFactory,
+            imagesFactory: CollectibleImagesFactory,
+        ): CollectiblesInventoryStore {
+            return CollectiblesInventoryStore(
+                dataStore = dataStoreFactory.create(
+                    defaultValue = CollectiblesInventoryDTO(),
+                    fileName = "collectibles_inventory",
+                ),
+                itemConverter = CollectibleInventoryItemConverter(CollectibleNftConverter(imagesFactory)),
             )
         }
 

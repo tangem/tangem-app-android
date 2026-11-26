@@ -1,15 +1,22 @@
 package com.tangem.features.tokenreceive.model
 
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pushNew
+import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
+import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.tokens.SaveViewedTokenReceiveWarningUseCase
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
@@ -47,6 +54,8 @@ internal class TokenReceiveModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     featureToggles: TokenReceiveFeatureToggles,
     getAddFundsUpdateVariant: GetAddFundsUpdateVariantUseCase,
+    private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase,
+    private val router: Router,
 ) : Model(), TokenReceiveModelCallback {
 
     val params = paramsContainer.require<TokenReceiveComponent.Params>()
@@ -60,9 +69,12 @@ internal class TokenReceiveModel @Inject constructor(
         addresses = params.config.receiveAddress,
         tokenReceiveNotification = params.config.tokenReceiveNotification,
         tokenReceiveType = params.config.type,
+        shouldShowCustomBadge = params.config.shouldShowCustomBadge,
     )
 
     val stackNavigation = StackNavigation<TokenReceiveRoutes>()
+
+    val receiveHelperNavigation = SlotNavigation<String>()
 
     val warnings = tokenReceiveStateFactory.getWarnings().toImmutableList()
 
@@ -95,6 +107,27 @@ internal class TokenReceiveModel @Inject constructor(
 
     override fun onShareClick(address: String) {
         shareManager.shareText(text = address)
+    }
+
+    override fun onHowToReceiveClick(address: String) {
+        analyticsEventHandler.send(
+            TokenReceiveNewAnalyticsEvent.ButtonHowToReceive(
+                token = getTokenName(),
+                blockchainName = params.config.cryptoCurrency.network.name,
+            ),
+        )
+        receiveHelperNavigation.activate(address)
+    }
+
+    override fun onReceiveHelperDismiss() {
+        receiveHelperNavigation.dismiss()
+    }
+
+    override fun onNeedHelpClick() {
+        modelScope.launch {
+            val metaInfo = getWalletMetaInfoUseCase(params.config.userWalletId).getOrNull() ?: return@launch
+            router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive))
+        }
     }
 
     override fun onWarningAcknowledged() {

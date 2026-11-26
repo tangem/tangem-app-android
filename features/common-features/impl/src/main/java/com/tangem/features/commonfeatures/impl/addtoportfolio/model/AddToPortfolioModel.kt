@@ -268,7 +268,10 @@ internal class AddToPortfolioModel @Inject constructor(
                     middleNavigationJob?.cancel()
                     middleNavigationJob = changeNetworkNavigationFlow()
                         .launchIn(this)
-                    val route = routeToNetworkSelector(selectedPortfolio.first())
+                    val route = routeToNetworkSelector(
+                        portfolio = selectedPortfolio.first(),
+                        selectedNetworkId = selectedNetwork.replayCache.lastOrNull()?.selectedNetwork?.networkId,
+                    )
                     navigation.pushNew(route)
                 }
                 .launchIn(this)
@@ -482,8 +485,14 @@ internal class AddToPortfolioModel @Inject constructor(
         )
     }
 
-    private fun routeToNetworkSelector(portfolio: SelectedPortfolio): AddToPortfolioRoutes.NetworkSelector {
-        return AddToPortfolioRoutes.NetworkSelector(selectedPortfolio = portfolio)
+    private fun routeToNetworkSelector(
+        portfolio: SelectedPortfolio,
+        selectedNetworkId: String? = null,
+    ): AddToPortfolioRoutes.NetworkSelector {
+        return AddToPortfolioRoutes.NetworkSelector(
+            selectedPortfolio = portfolio,
+            selectedNetworkId = selectedNetworkId,
+        )
     }
 
     private fun setupPortfolioSelector(data: AvailableToAddData, launchMode: AddToPortfolioManager.LaunchMode) {

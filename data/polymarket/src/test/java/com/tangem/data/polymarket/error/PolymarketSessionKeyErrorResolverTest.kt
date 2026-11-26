@@ -32,6 +32,12 @@ internal class PolymarketSessionKeyErrorResolverTest {
         reason(Code.BAD_REQUEST, "INVALID_CALL", PolymarketSessionKeyError.InvalidCall),
         reason(Code.BAD_REQUEST, "INVALID_SIGNATURE", PolymarketSessionKeyError.InvalidSignature),
         reason(Code.FORBIDDEN, "WALLET_NOT_OWNED", PolymarketSessionKeyError.WalletNotOwned),
+        ResolveModel(http(Code.FORBIDDEN, WALLET_NOT_AUTHORIZED), PolymarketSessionKeyError.WalletNotAuthorized),
+        ResolveModel(http(Code.UNAUTHORIZED, WALLET_NOT_AUTHORIZED), PolymarketSessionKeyError.Unauthorized),
+        ResolveModel(
+            error = http(Code.FORBIDDEN, body = null),
+            expected = PolymarketSessionKeyError.Unknown(httpCode = 403, reason = null, detail = null),
+        ),
         reason(Code.NOT_FOUND, "SESSION_KEY_NOT_FOUND", PolymarketSessionKeyError.SessionKeyNotFound),
         reason(Code.CONFLICT, "WALLET_NOT_READY", PolymarketSessionKeyError.WalletNotReady),
         reason(
@@ -88,5 +94,6 @@ internal class PolymarketSessionKeyErrorResolverTest {
 
     private companion object {
         const val DETAIL = "relayer said no"
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
     }
 }

@@ -12,6 +12,8 @@ import com.tangem.data.blockaid.converters.GasEstimationResponseConverter
 import com.tangem.store.datasource.blockaid.BlockAidApi
 import com.tangem.store.datasource.blockaid.models.request.DomainScanRequest
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.network.Network
+import com.tangem.store.datasource.blockaid.models.request.BlockAidScanOptions
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.withContext
 import com.tangem.blockchain.common.TransactionData as SDKTransactionData
@@ -34,6 +36,25 @@ internal class DefaultBlockAidRepository(
             is TransactionParams.Evm -> scanEvmTransaction(data = data)
             is TransactionParams.Solana -> scanSolanaTransaction(data = data)
             is TransactionParams.Bitcoin -> scanBitcoinTransaction(data = data)
+        }
+    }
+
+    override suspend fun verifyTransactionBatch(
+        network: Network,
+        transactionDataList: List<SDKTransactionData.Uncompiled>,
+    ): CheckTransactionResult {
+        val blockchain = network.toBlockchain()
+        require(blockchain.isEvm()) { "Batch validation with BlockAid not supported by ${blockchain.fullName}" }
+
+        return withContext(dispatchers.io) {
+            val converter = BlockAidEvmScanTransactionConverter(
+                blockchain = blockchain,
+                options = listOf(BlockAidScanOptions.Validation, BlockAidScanOptions.Simulation),
+                isAggregated = true,
+            )
+            val response = api.validateEvmTransactionBulk(converter.convert(transactionDataList))
+
+            mapper.mapToDomain(response.single())
         }
     }
 

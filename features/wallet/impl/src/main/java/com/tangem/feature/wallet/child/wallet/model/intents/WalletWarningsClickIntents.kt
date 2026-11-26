@@ -249,11 +249,10 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
     override fun onLikeAppClick() {
         analyticsEventHandler.send(MainScreen.NoticeRateAppButton(AnalyticsParam.RateApp.Liked))
 
-        reviewManager.request {
-            modelScope.launch(dispatchers.main) {
-                neverToSuggestRateAppUseCase()
-            }
+        modelScope.launch(dispatchers.main) {
+            neverToSuggestRateAppUseCase()
         }
+        reviewManager.request(onUnavailable = appStoreOpener::openStorePage)
     }
 
     override fun onDislikeAppClick() {
@@ -496,8 +495,24 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
                 walletLinkProgressHolder.finish(userWallet.walletId)
             }
 
+            result.onRight { isNewLink ->
+                if (isNewLink) {
+                    analyticsEventHandler.send(
+                        WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.Banner),
+                    )
+                }
+            }
             result.onLeft { error ->
                 if (error is WalletLinkError.Cancelled) analyticsEventHandler.send(WalletLinkAnalyticsEvent.Canceled())
+                if (error is WalletLinkError.Failed) {
+                    analyticsEventHandler.send(
+                        WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                            userWallet = userWallet,
+                            error = error,
+                            source = WalletLinkAnalyticsEvent.Source.Banner,
+                        ),
+                    )
+                }
                 if (error !is WalletLinkError.Cancelled && error !is WalletLinkError.WrongCard) {
                     uiMessageSender.send(
                         DialogMessage(

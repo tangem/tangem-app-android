@@ -31,6 +31,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
 import com.tangem.features.jointaccount.confirmaddress.ui.state.JointAccountConfirmAddressUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -63,6 +64,7 @@ import com.tangem.core.ui.R as CoreUiR
 internal class JointAccountConfirmAddressModel @Inject constructor(
     paramsContainer: ParamsContainer,
     userWalletsListRepository: UserWalletsListRepository,
+    compromiseWatcher: JointAccountCompromiseWatcher,
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
@@ -98,8 +100,15 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
 
     private val isResumed = MutableStateFlow(false)
 
-    private val jointAccount: StateFlow<JointAccount?> = jointAccountListSupplier(userWalletId = params.userWalletId)
-        .map { accounts -> accounts.firstOrNull { it.cryptoAccountId == params.cryptoAccountId } }
+    /** The address is what the members share and confirm, so only an account that verifies reaches the screen */
+    private val jointAccount: StateFlow<JointAccount?> = compromiseWatcher
+        .verified(
+            userWalletId = params.userWalletId,
+            accounts = jointAccountListSupplier(userWalletId = params.userWalletId)
+                .map { accounts -> accounts.firstOrNull { it.cryptoAccountId == params.cryptoAccountId } }
+                .distinctUntilChanged(),
+            onCompromised = params.compromiseCallback::onCompromised,
+        )
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     init {
@@ -201,7 +210,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
 
         if (!ensureWalletLinked()) return
 
-        confirmJointAccountUseCase(account = account)
+        confirmJointAccountUseCase(account = account, onConfirmed = ::sendAccountConfirmed)
             .onLeft(::onConfirmError)
             .onRight(::onConfirmed)
     }
@@ -223,17 +232,19 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
         }
     }
 
-    /** Only the last signature activates the account; until then the members screen shows who is still due */
-    private fun onConfirmed(account: JointAccount) {
-        val isActivated = account.status == JointAccount.Status.ACTIVE
+    private fun sendAccountConfirmed(account: JointAccount) {
         analyticsEventHandler.send(
             JointAccountAnalyticsEvent.AccountConfirmed(
                 membersCount = account.membersCount,
                 threshold = account.threshold,
-                isAccountActivated = isActivated,
+                isAccountActivated = account.status == JointAccount.Status.ACTIVE,
             ),
         )
-        if (isActivated) {
+    }
+
+    /** Only the last signature activates the account; until then the members screen shows who is still due */
+    private fun onConfirmed(account: JointAccount) {
+        if (account.status == JointAccount.Status.ACTIVE) {
             params.onActivated()
         } else {
             router.pop()

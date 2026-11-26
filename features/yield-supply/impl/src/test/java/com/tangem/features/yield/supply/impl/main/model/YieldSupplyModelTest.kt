@@ -30,7 +30,6 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
 import com.tangem.domain.stories.models.StoryContentIds
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.yield.supply.YieldSupplyRepository
@@ -74,7 +73,6 @@ internal class YieldSupplyModelTest {
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher = mockk()
     private val nonPortfolioCurrenciesFetcher: NonPortfolioCurrenciesFetcher = mockk()
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
     private val getTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase = mockk()
     private val isAvailableUseCase: YieldSupplyIsAvailableUseCase = mockk()
     private val activateUseCase: YieldSupplyActivateUseCase = mockk()
@@ -110,7 +108,6 @@ internal class YieldSupplyModelTest {
         coEvery { singleNetworkStatusFetcher(any()) } returns Unit.right()
         coEvery { yieldModuleStatusFetcher(any()) } returns Unit.right()
         coEvery { nonPortfolioCurrenciesFetcher.fetch(any(), any()) } returns Unit
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns false
         coEvery { getTokenStatusUseCase(any()) } returns marketToken(isActive = true).right()
         coEvery { isBoostPromoEnabledUseCase(any(), any()) } returns false.right()
         coEvery { activateUseCase(any(), any(), any()) } returns true.right()
@@ -160,10 +157,7 @@ internal class YieldSupplyModelTest {
     }
 
     @Test
-    fun `GIVEN yield positions source enabled WHEN model created THEN position of the token is fetched`() = runTest {
-        // Arrange
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
-
+    fun `GIVEN a portfolio token WHEN model created THEN position of the token is fetched`() = runTest {
         // Act
         createModel()
         advanceUntilIdle()
@@ -189,9 +183,6 @@ internal class YieldSupplyModelTest {
 
     @Test
     fun `GIVEN a Money flow WHEN model created THEN only the Money account is fetched`() = runTest {
-        // Arrange
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
-
         // Act
         createModel(account = AccountKind.Money)
         advanceUntilIdle()
@@ -199,17 +190,6 @@ internal class YieldSupplyModelTest {
         // Assert
         coVerify(exactly = 1) { nonPortfolioCurrenciesFetcher.fetch(userWalletId, token.network) }
         coVerify(exactly = 0) { singleNetworkStatusFetcher(any()) }
-        coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
-    }
-
-    @Test
-    fun `GIVEN yield positions source disabled WHEN model created THEN no position is fetched`() = runTest {
-        // Act
-        createModel()
-        advanceUntilIdle()
-
-        // Assert
-        coVerify(exactly = 1) { singleNetworkStatusFetcher(any()) }
         coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
     }
 
@@ -779,7 +759,6 @@ internal class YieldSupplyModelTest {
         singleNetworkStatusFetcher = singleNetworkStatusFetcher,
         nonPortfolioCurrenciesFetcher = nonPortfolioCurrenciesFetcher,
         yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-        tokensFeatureToggles = tokensFeatureToggles,
         yieldSupplyGetTokenStatusUseCase = getTokenStatusUseCase,
         yieldSupplyIsAvailableUseCase = isAvailableUseCase,
         yieldSupplyActivateUseCase = activateUseCase,
@@ -837,7 +816,7 @@ internal class YieldSupplyModelTest {
         ),
     )
 
-    /** An active Yield Module position with the network field empty, as under the positions source toggle */
+    /** An active Yield Module position with the network field empty */
     private fun positionStatus(positionSource: StatusSource): CryptoCurrencyStatus {
         val base = status(isActive = true, effectiveProtocolBalance = BigDecimal.TEN)
         val value = base.value as CryptoCurrencyStatus.Custom

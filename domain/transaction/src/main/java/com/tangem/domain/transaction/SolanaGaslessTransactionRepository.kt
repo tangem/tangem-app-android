@@ -20,7 +20,7 @@ interface SolanaGaslessTransactionRepository {
 
     /**
      * Signs a provider-built Solana transaction for the gasless [feePayer] (account index 0), without
-     * broadcasting. With [sponsorsRent] the fee payer also pays the rent of the wallet's own new token accounts.
+     * broadcasting. With [sponsorsRent] the fee payer also pays the rent of new token accounts, whoever owns them.
      * Returns `null` if the wallet manager is unavailable or is not Solana.
      */
     @Suppress("LongParameterList")
@@ -35,8 +35,8 @@ interface SolanaGaslessTransactionRepository {
 
     /**
      * Simulates a provider-built Solana transaction as if [feePayer] paid for it, without signing. With [sponsorsRent]
-     * the fee payer also pays the rent of the wallet's own new token accounts. Returns `null` if the wallet manager is
-     * unavailable or is not Solana.
+     * the fee payer also pays the rent of new token accounts, whoever owns them. Returns `null` if the wallet manager
+     * is unavailable or is not Solana.
      */
     suspend fun simulate(
         userWalletId: UserWalletId,

@@ -1,5 +1,6 @@
 package com.tangem.grow.datasource.collectibles.models.response
 
+import com.tangem.domain.models.serialization.SerializedBigDecimal
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -128,7 +129,9 @@ data class CollectibleTxResponse(
         val gradingCompany: String?,
         @SerialName("theGrade")
         val grade: String?,
-        @SerialName("gradingID")
+        @SerialName("gradeNum")
+        val gradeNum: String?,
+        @SerialName("gradingId")
         val gradingId: String?,
         @SerialName("imageFront")
         val imageFront: String?,
@@ -138,11 +141,11 @@ data class CollectibleTxResponse(
         val rarity: String?,
         @SerialName("year")
         val year: String?,
-        @SerialName("set")
-        val set: String?,
+        @SerialName("cardName")
+        val cardName: String?,
         @SerialName("serialNumber")
         val serialNumber: String?,
         @SerialName("insuredValue")
-        val insuredValue: Long?,
+        val insuredValue: SerializedBigDecimal?,
     )
 }

@@ -6,13 +6,20 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
 import com.tangem.domain.polymarket.model.PolymarketSearchBatchingContext
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
+import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
 import com.tangem.domain.polymarket.usecase.SearchPolymarketEventsUseCase
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedClock
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketFeedWindowReload
+import com.tangem.features.polymarket.impl.common.feed.model.PolymarketWindowList
 import com.tangem.features.polymarket.impl.common.feed.model.converter.PolymarketEventUMConverter
+import com.tangem.features.polymarket.impl.common.feed.model.nearScreen
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
@@ -23,10 +30,13 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -52,6 +62,7 @@ internal class PolymarketSearchModel @Inject constructor(
     private val regionAccess: PredictionRegionAccess,
     searchPolymarketEventsUseCase: SearchPolymarketEventsUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
+    serverClock: PolymarketServerClock,
 ) : Model() {
 
     private val params = paramsContainer.require<PolymarketSearchComponent.Params>()
@@ -66,24 +77,49 @@ internal class PolymarketSearchModel @Inject constructor(
             ),
         )
 
+    private val cryptoWindowClock = serverClock.takeIf { polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled }
+    private val isResumed = MutableStateFlow(false)
+    private val visibleEventIds = MutableStateFlow(emptySet<String>())
+
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
         onOutcomeClick = ::onOutcomeClick,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        cryptoWindowClock = cryptoWindowClock,
     )
 
     // Replays the latest action: a Reload can be dispatched while the pagination is still subscribing,
     // and a shared flow without a replay cache drops what it cannot deliver yet.
-    private val actionsFlow = MutableSharedFlow<BatchAction<Int, PolymarketSearchConfig, Nothing>>(replay = 1)
+    private val actionsFlow = MutableSharedFlow<PolymarketSearchBatchAction>(replay = 1)
 
     private val searchBatchFlow = searchPolymarketEventsUseCase(
         userWalletId = params.userWalletId,
         context = PolymarketSearchBatchingContext(actionsFlow = actionsFlow, coroutineScope = modelScope),
     )
 
+    private var searchedQuery: String? = null
+
+    private val results = object : PolymarketWindowList {
+
+        override val events: Flow<List<PolymarketEvent>> = searchBatchFlow.state
+            .map { state -> state.data.flatMap { it.data }.distinctBy(PolymarketEvent::id) }
+
+        override val visibleEventIds: StateFlow<Set<String>> = this@PolymarketSearchModel.visibleEventIds
+
+        override val isLiveWindowsList = false
+
+        @Volatile
+        override var windowsReadAtMillis: Long? = null
+
+        override fun reloadPages() = reloadShownResults()
+    }
+
     init {
         observeQuery()
         observeResults()
+        modelScope.launch(dispatchers.default) {
+            PolymarketFeedWindowReload(cryptoWindowClock).watch(flowOf(results), isResumed)
+        }
     }
 
     /**
@@ -104,6 +140,18 @@ internal class PolymarketSearchModel @Inject constructor(
         }
     }
 
+    fun onResume() {
+        isResumed.value = true
+    }
+
+    fun onPause() {
+        isResumed.value = false
+    }
+
+    fun onVisibleEventsChange(eventIds: Set<String>) {
+        visibleEventIds.value = eventIds
+    }
+
     private fun onQueryChange(query: String) {
         uiState.update { it.copy(query = query) }
     }
@@ -115,6 +163,9 @@ internal class PolymarketSearchModel @Inject constructor(
             .distinctUntilChanged()
             .debounce(QUERY_DEBOUNCE_MILLIS)
             .onEach { query ->
+                visibleEventIds.value = emptySet()
+                results.windowsReadAtMillis = null
+                searchedQuery = query.takeIf { it.length >= MIN_QUERY_LENGTH }
                 if (query.length >= MIN_QUERY_LENGTH) {
                     actionsFlow.emit(BatchAction.Reload(requestParams = PolymarketSearchConfig(query = query)))
                 } else {
@@ -128,7 +179,11 @@ internal class PolymarketSearchModel @Inject constructor(
     }
 
     private fun observeResults() {
-        searchBatchFlow.state
+        val eventsNearScreen = combine(results.events, visibleEventIds) { events, visibleIds ->
+            events.nearScreen(visibleIds)
+        }
+        val redraws = PolymarketFeedClock(cryptoWindowClock).observeEvents(eventsNearScreen, isResumed)
+        combine(searchBatchFlow.state, redraws) { batchState, _ -> batchState }
             .onEach { batchState ->
                 val transformer = PolymarketSearchContentTransformer(
                     batchListState = batchState,
@@ -142,6 +197,26 @@ internal class PolymarketSearchModel @Inject constructor(
             // Building the whole results UM is list-sized work; keep it off the main thread.
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
+    }
+
+    private fun reloadShownResults() {
+        modelScope.launch {
+            val query = searchedQuery ?: return@launch
+            val state = searchBatchFlow.state.value
+            val keys = state.data.mapTo(mutableSetOf()) { it.key }
+            if (keys.isEmpty()) return@launch
+            actionsFlow.emit(
+                BatchAction.UpdateBatches(
+                    keys = keys,
+                    updateRequest = PolymarketSearchUpdateRequest(
+                        config = PolymarketSearchConfig(query = query),
+                        isListComplete = state.status is PaginationStatus.EndOfPagination,
+                    ),
+                    isAsync = true,
+                    operationId = RELOAD_OPERATION_ID,
+                ),
+            )
+        }
     }
 
     private fun reloadCurrentQuery() {
@@ -163,6 +238,7 @@ internal class PolymarketSearchModel @Inject constructor(
                 eventId = event.id,
                 userWalletId = params.userWalletId,
                 isSoccerMatch = event.isSoccerMatch,
+                isCryptoUpDown = event.cryptoWindow != null,
             ),
         )
     }
@@ -182,6 +258,7 @@ internal class PolymarketSearchModel @Inject constructor(
 
     private companion object {
         const val QUERY_DEBOUNCE_MILLIS = 500L
+        const val RELOAD_OPERATION_ID = "polymarket-search-reload"
 
         // The BFF consistently rejects queries shorter than 3 characters.
         const val MIN_QUERY_LENGTH = 3

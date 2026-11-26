@@ -137,6 +137,6 @@ private fun ConfirmButton(state: EarnConfirmUM) {
             onConfirm = state.primary.onClick,
         )
     } else {
-        EarnFlowButton(button = state.primary, modifier = Modifier.fillMaxWidth())
+        TangemButton(buttonUM = state.primary, modifier = Modifier.fillMaxWidth())
     }
 }

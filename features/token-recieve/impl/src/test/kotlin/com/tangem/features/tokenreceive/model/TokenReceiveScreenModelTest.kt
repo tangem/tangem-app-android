@@ -21,6 +21,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
+import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveScreenComponent
 import com.tangem.features.tokenreceive.entity.ReceiveAddress
 import com.tangem.features.tokenreceive.impl.R
@@ -28,6 +29,7 @@ import com.tangem.features.tokenreceive.ui.state.TokenReceiveUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -38,6 +40,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TokenReceiveScreenModelTest {
@@ -45,6 +48,7 @@ internal class TokenReceiveScreenModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val callback: TokenReceiveScreenComponent.ModelCallback = mockk(relaxed = true)
+    private val featureToggles: TokenReceiveFeatureToggles = mockk()
 
     private val defaultAddress = ReceiveAddress(
         value = "0x3987734c3379A3E2e3eF21c3C8090Cc7aBCD6260",
@@ -59,7 +63,8 @@ internal class TokenReceiveScreenModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(analyticsEventHandler, messageSender, callback)
+        clearMocks(analyticsEventHandler, messageSender, callback, featureToggles)
+        every { featureToggles.isReceiveHelperEnabled } returns true
     }
 
     @ParameterizedTest
@@ -192,6 +197,37 @@ internal class TokenReceiveScreenModelTest {
 
     data class OpenedModel(val addresses: List<ReceiveAddress>, val expectedEns: String)
 
+    @ParameterizedTest
+    @MethodSource("provideReceiveHelperModels")
+    fun `GIVEN receive helper config and toggle WHEN model created THEN how to receive row follows both`(
+        model: ReceiveHelperModel,
+    ) {
+        // Arrange
+        every { featureToggles.isReceiveHelperEnabled } returns model.isToggleEnabled
+
+        // Act
+        val screenModel = createModel(
+            receiveState = MutableStateFlow(createReceiveState(listOf(defaultAddress))),
+            shouldShowReceiveHelper = model.shouldShowReceiveHelper,
+        )
+
+        // Assert
+        assertThat(screenModel.state.value.howToReceive != null).isEqualTo(model.isRowShown)
+        screenModel.onDestroy()
+    }
+
+    private fun provideReceiveHelperModels() = listOf(
+        ReceiveHelperModel(shouldShowReceiveHelper = true, isToggleEnabled = true, isRowShown = true),
+        ReceiveHelperModel(shouldShowReceiveHelper = true, isToggleEnabled = false, isRowShown = false),
+        ReceiveHelperModel(shouldShowReceiveHelper = false, isToggleEnabled = true, isRowShown = false),
+    )
+
+    data class ReceiveHelperModel(
+        val shouldShowReceiveHelper: Boolean,
+        val isToggleEnabled: Boolean,
+        val isRowShown: Boolean,
+    )
+
     private fun sentToasts(): List<CopiedToast> {
         val messages = mutableListOf<EventMessage>()
         verify { messageSender.send(capture(messages)) }
@@ -220,7 +256,10 @@ internal class TokenReceiveScreenModelTest {
     private fun createModel(addresses: List<ReceiveAddress>): TokenReceiveScreenModel =
         createModel(receiveState = MutableStateFlow(createReceiveState(addresses)))
 
-    private fun createModel(receiveState: MutableStateFlow<TokenReceiveUM>): TokenReceiveScreenModel {
+    private fun createModel(
+        receiveState: MutableStateFlow<TokenReceiveUM>,
+        shouldShowReceiveHelper: Boolean = true,
+    ): TokenReceiveScreenModel {
         return TokenReceiveScreenModel(
             paramsContainer = MutableParamsContainer(
                 TokenReceiveScreenComponent.Params(
@@ -230,6 +269,7 @@ internal class TokenReceiveScreenModelTest {
                         userWalletId = UserWalletId("011"),
                         shouldShowMemoDisclaimer = false,
                         receiveAddress = emptyList(),
+                        shouldShowReceiveHelper = shouldShowReceiveHelper,
                     ),
                     tokenName = currency.symbol,
                     receiveState = receiveState,
@@ -240,6 +280,7 @@ internal class TokenReceiveScreenModelTest {
             dispatchers = TestingCoroutineDispatcherProvider(),
             analyticsEventHandler = analyticsEventHandler,
             messageSender = messageSender,
+            featureToggles = featureToggles,
         )
     }
 

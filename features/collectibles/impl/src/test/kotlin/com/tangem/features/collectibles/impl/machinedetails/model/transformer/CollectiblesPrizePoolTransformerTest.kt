@@ -29,7 +29,11 @@ internal class CollectiblesPrizePoolTransformerTest {
             onTurboCheckedChange = {},
             onTurboInfoClick = {},
             expectedValue = stringReference("$53.95"),
-            buyButtonText = stringReference("Open for 50 USDC"),
+            buyButton = CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = stringReference("Open for 50 USDC"),
+                isEnabled = true,
+                isLoading = false,
+            ),
             onBuyClick = {},
         ),
     )
@@ -41,6 +45,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val transformer = CollectiblesPrizePoolTransformer(
             batchListState = model.batchListState,
             onReloadClick = {},
+            onPrizeClick = {},
         )
 
         // Act
@@ -55,13 +60,13 @@ internal class CollectiblesPrizePoolTransformerTest {
         // Arrange
         val batchListState = createNftsBatchListState(
             batches = listOf(
-                listOf(createNft(id = "a"), createNft(id = "b")),
-                listOf(createNft(id = "c")),
+                listOf(createNft(nftAddress = "a"), createNft(nftAddress = "b")),
+                listOf(createNft(nftAddress = "c")),
             ),
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}).transform(content)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -75,11 +80,14 @@ internal class CollectiblesPrizePoolTransformerTest {
     fun `GIVEN a collectible served by two pages WHEN transform THEN the copies are dropped`() {
         // Arrange
         val batchListState = createNftsBatchListState(
-            batches = listOf(listOf(createNft(id = "a")), listOf(createNft(id = "a"), createNft(id = "b"))),
+            batches = listOf(
+                listOf(createNft(nftAddress = "a")),
+                listOf(createNft(nftAddress = "a"), createNft(nftAddress = "b")),
+            ),
         )
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}).transform(content)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = {}, onPrizeClick = {}).transform(content)
 
         // Assert
         val pool = (actual as CollectiblesMachineDetailsUM.Content).prizePool
@@ -100,7 +108,8 @@ internal class CollectiblesPrizePoolTransformerTest {
         val batchListState = createNftsBatchListState(status = PaginationStatus.InitialLoading)
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = onReloadClick).transform(error)
+        val actual = CollectiblesPrizePoolTransformer(batchListState, onReloadClick = onReloadClick, onPrizeClick = {})
+            .transform(error)
 
         // Assert
         assertThat((actual as CollectiblesMachineDetailsUM.Content).prizePool).isEqualTo(
@@ -118,7 +127,7 @@ internal class CollectiblesPrizePoolTransformerTest {
         val loading = CollectiblesMachineDetailsUM.Loading(onCloseClick = {})
 
         // Act
-        val actual = CollectiblesPrizePoolTransformer(createNftsBatchListState(), onReloadClick = {})
+        val actual = CollectiblesPrizePoolTransformer(createNftsBatchListState(), onReloadClick = {}, onPrizeClick = {})
             .transform(loading)
 
         // Assert

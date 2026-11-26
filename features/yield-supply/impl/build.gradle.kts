@@ -14,8 +14,10 @@ dependencies {
 
     /** Feature */
     implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.moneyAccount.details.api)
     implementation(projects.features.send.api)
     implementation(projects.features.marketing.api)
+    implementation(projects.features.onramp.api)
     implementation(projects.features.txhistory.api)
 
     /** Core */
@@ -95,8 +97,10 @@ dependencies {
     /** Tests */
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(projects.domain.core)
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
     api(deps.kotlin.coroutines)
+    api(projects.domain.moneyAccount.models)
     api(projects.domain.networks)
 }

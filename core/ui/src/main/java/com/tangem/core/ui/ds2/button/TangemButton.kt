@@ -25,7 +25,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 /**
  * Design-system v2 button supporting an optional leading icon, label, and trailing icon.
  *
- * Version: 1.3.2
+ * Version: 1.3.3
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=0-1)
  *
@@ -112,7 +112,7 @@ fun TangemButton(
  * [TangemButton] driven by a [TangemButtonUM], for screens that keep button state inside their own UI
  * models. Renders and behaves exactly like the parameter-based overload.
  *
- * Version: 1.3.2
+ * Version: 1.3.3
  *
  * [Figma](https://www.figma.com/design/AsnJ5CPHib4Qxw12gszjMS/%F0%9F%92%A0-DS-Components?node-id=0-1)
  *
@@ -140,7 +140,7 @@ fun TangemButton(buttonUM: TangemButtonUM, modifier: Modifier = Modifier) {
 
 object TangemButton {
 
-    val version = DsVersion(major = 1, minor = 3, patch = 2)
+    val version = DsVersion(major = 1, minor = 3, patch = 3)
 
     /**
      * Visual style of the button.

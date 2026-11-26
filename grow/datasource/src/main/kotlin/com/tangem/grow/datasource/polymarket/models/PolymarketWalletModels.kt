@@ -67,4 +67,5 @@ data class ProblemDetailResponse(
     @Json(name = "detail") val detail: String?,
     @Json(name = "instance") val instance: String?,
     @Json(name = "reason") val reason: String? = null,
+    @Json(name = "code") val code: String? = null,
 )

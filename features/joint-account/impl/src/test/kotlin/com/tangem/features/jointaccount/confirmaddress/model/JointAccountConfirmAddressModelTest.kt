@@ -13,6 +13,8 @@ import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.account.models.AccountList
+import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.account.supplier.SingleAccountSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
@@ -23,7 +25,10 @@ import com.tangem.domain.jointaccount.model.JointAccountFlowError
 import com.tangem.domain.jointaccount.polling.JointAccountPollingCoordinator
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.ConfirmJointAccountUseCase
+import com.tangem.domain.jointaccount.verifier.JointAccountCompositionVerifier
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -34,6 +39,8 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.But
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ConfirmAddressScreenOpened
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -59,6 +66,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +75,7 @@ internal class JointAccountConfirmAddressModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val onActivated: () -> Unit = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val supplier: SingleJointAccountListSupplier = mockk()
@@ -79,6 +88,8 @@ internal class JointAccountConfirmAddressModelTest {
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     private val pollingCoordinator: JointAccountPollingCoordinator = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val compositionVerifier: JointAccountCompositionVerifier = mockk()
+    private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
 
     private val jointAccount = MockAccounts.createJointAccount(userWalletId = USER_WALLET_ID)
 
@@ -98,8 +109,17 @@ internal class JointAccountConfirmAddressModelTest {
             userWalletsListRepository,
             getWalletMetaInfoUseCase,
             pollingCoordinator,
+            compromiseCallback,
+            compositionVerifier,
+            singleAccountListSupplier,
         )
         every { pollingCoordinator.poll(walletId = any()) } returns emptyFlow()
+        val localAccount = mockk<Account.Joint> {
+            every { accountId } returns AccountId.forJointAccount(USER_WALLET_ID, ACCOUNT_ID).getOrNull()!!
+        }
+        every { singleAccountListSupplier(USER_WALLET_ID) } returns
+            flowOf(mockk<AccountList> { every { accounts } returns listOf(localAccount) })
+        coEvery { compositionVerifier.isVerified(account = any(), jointAccount = any()) } returns true
         val coldWallet = mockk<UserWallet.Cold> {
             every { walletId } returns USER_WALLET_ID
         }
@@ -132,6 +152,49 @@ internal class JointAccountConfirmAddressModelTest {
         assertThat(model.uiState.value.address).isNull()
         assertThat(model.uiState.value.shareMessage).isNull()
     }
+
+    @Test
+    fun `GIVEN the composition does not verify WHEN model created THEN no address is shown and it is reported`() =
+        runTest {
+            // Arrange
+            coEvery { compositionVerifier.isVerified(account = any(), jointAccount = any()) } returns false
+
+            // Act
+            val model = createModel()
+
+            // Assert
+            assertThat(model.uiState.value.address).isNull()
+            assertThat(model.uiState.value.shareMessage).isNull()
+            verify(exactly = 1) { compromiseCallback.onCompromised() }
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideCompromisedUpdates")
+    fun `GIVEN shown address WHEN an update does not verify THEN the address stays and it is reported once`(
+        update: JointAccount,
+    ) = runTest {
+        // Arrange
+        val shown = confirmingAccount()
+        val accounts = MutableStateFlow(listOf(shown))
+        every { supplier.invoke(userWalletId = USER_WALLET_ID) } returns accounts
+        coEvery { compositionVerifier.isVerified(account = any(), jointAccount = update) } returns false
+        val model = createModel()
+
+        // Act
+        accounts.value = listOf(update)
+        advanceUntilIdle()
+        accounts.value = listOf(shown)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.address).isEqualTo(SAFE_ADDRESS)
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
+    }
+
+    private fun provideCompromisedUpdates() = listOf(
+        confirmingAccount().copy(safeAddress = "0x5afe000000000000000000000000000000000002"),
+        confirmingAccount().copy(members = confirmingAccount().members.dropLast(n = 1)),
+    )
 
     @Test
     fun `GIVEN cold wallet WHEN model created THEN the confirm button carries the card icon`() = runTest {
@@ -202,7 +265,7 @@ internal class JointAccountConfirmAddressModelTest {
     fun `GIVEN signing in flight WHEN mismatch clicked THEN the support chat does not open`() = runTest {
         // Arrange
         val signing = CompletableDeferred<Unit>()
-        coEvery { confirmUseCase(account = jointAccount) } coAnswers {
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } coAnswers {
             signing.await()
             confirmingAccount().right()
         }
@@ -231,7 +294,7 @@ internal class JointAccountConfirmAddressModelTest {
                 lookup.await()
                 WalletMetaInfo(USER_WALLET_ID).right()
             }
-            coEvery { confirmUseCase(account = jointAccount) } coAnswers {
+            coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } coAnswers {
                 signing.await()
                 confirmingAccount().right()
             }
@@ -254,7 +317,7 @@ internal class JointAccountConfirmAddressModelTest {
     fun `GIVEN the last signature activates the account WHEN confirm clicked THEN the flow is left as activated`() =
         runTest {
             // Arrange
-            coEvery { confirmUseCase(account = jointAccount) } returns
+            coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns
                 confirmingAccount().copy(status = JointAccount.Status.ACTIVE).right()
             val model = createModel()
 
@@ -272,7 +335,7 @@ internal class JointAccountConfirmAddressModelTest {
     @Test
     fun `GIVEN linked wallet WHEN confirm clicked THEN the link is ensured before confirming`() = runTest {
         // Arrange
-        coEvery { confirmUseCase(account = jointAccount) } returns confirmingAccount().right()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns confirmingAccount().right()
         val model = createModel()
 
         // Act
@@ -282,7 +345,7 @@ internal class JointAccountConfirmAddressModelTest {
         // Assert
         coVerifyOrder {
             ensureWalletLinkedUseCase(userWallet)
-            confirmUseCase(account = jointAccount)
+            confirmUseCase(account = jointAccount, onConfirmed = any())
         }
     }
 
@@ -298,7 +361,7 @@ internal class JointAccountConfirmAddressModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 0) { confirmUseCase(account = any()) }
+            coVerify(exactly = 0) { confirmUseCase(account = any(), onConfirmed = any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             verify(exactly = 0) { router.pop() }
             verify(exactly = 0) { onActivated() }
@@ -329,7 +392,7 @@ internal class JointAccountConfirmAddressModelTest {
     fun `GIVEN wallet not found WHEN confirm clicked THEN the account is confirmed without the link check`() = runTest {
         // Arrange
         every { getUserWalletUseCase(USER_WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
-        coEvery { confirmUseCase(account = jointAccount) } returns confirmingAccount().right()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns confirmingAccount().right()
         val model = createModel()
 
         // Act
@@ -337,14 +400,14 @@ internal class JointAccountConfirmAddressModelTest {
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 1) { confirmUseCase(account = jointAccount) }
+        coVerify(exactly = 1) { confirmUseCase(account = jointAccount, onConfirmed = any()) }
         coVerify(exactly = 0) { ensureWalletLinkedUseCase(any()) }
     }
 
     @Test
     fun `GIVEN others are still to confirm WHEN confirm clicked THEN the screen pops without a snackbar`() = runTest {
         // Arrange — the members screen behind shows who is still due, a toast would only duplicate it
-        coEvery { confirmUseCase(account = jointAccount) } returns confirmingAccount().right()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns confirmingAccount().right()
         val model = createModel()
 
         // Act
@@ -362,7 +425,7 @@ internal class JointAccountConfirmAddressModelTest {
     fun `GIVEN signing in flight WHEN confirm clicked again THEN the button loads and signs once`() = runTest {
         // Arrange
         val signing = CompletableDeferred<Unit>()
-        coEvery { confirmUseCase(account = jointAccount) } coAnswers {
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } coAnswers {
             signing.await()
             confirmingAccount().right()
         }
@@ -375,14 +438,14 @@ internal class JointAccountConfirmAddressModelTest {
 
         // Assert
         assertThat(model.uiState.value.isConfirming).isTrue()
-        coVerify(exactly = 1) { confirmUseCase(account = jointAccount) }
+        coVerify(exactly = 1) { confirmUseCase(account = jointAccount, onConfirmed = any()) }
         signing.complete(Unit)
     }
 
     @Test
     fun `GIVEN signing dismissed WHEN confirm clicked THEN no dialog and the loader stops`() = runTest {
         // Arrange
-        coEvery { confirmUseCase(account = jointAccount) } returns JointAccountFlowError.UserCancelled.left()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns JointAccountFlowError.UserCancelled.left()
         val model = createModel()
 
         // Act
@@ -398,7 +461,7 @@ internal class JointAccountConfirmAddressModelTest {
     @Test
     fun `GIVEN confirmation fails WHEN confirm clicked THEN error dialog is shown`() = runTest {
         // Arrange
-        coEvery { confirmUseCase(account = jointAccount) } returns JointAccountConfirmationError.NotMember.left()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns JointAccountConfirmationError.NotMember.left()
         val model = createModel()
 
         // Act
@@ -418,7 +481,7 @@ internal class JointAccountConfirmAddressModelTest {
         runTest {
             // Arrange
             val cause = IllegalStateException("offline")
-            coEvery { confirmUseCase(account = jointAccount) } returns JointAccountFlowError.Failed(cause).left()
+            coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns JointAccountFlowError.Failed(cause).left()
             val model = createModel()
 
             // Act
@@ -434,7 +497,7 @@ internal class JointAccountConfirmAddressModelTest {
     @Test
     fun `GIVEN user cancels the signing WHEN confirm clicked THEN no error is reported`() = runTest {
         // Arrange
-        coEvery { confirmUseCase(account = jointAccount) } returns JointAccountFlowError.UserCancelled.left()
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } returns JointAccountFlowError.UserCancelled.left()
         val model = createModel()
 
         // Act
@@ -461,7 +524,7 @@ internal class JointAccountConfirmAddressModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(JointAccountError(source = ErrorSource.Confirm, errorMessage = "No account"))
         }
-        coVerify(exactly = 0) { confirmUseCase(account = any()) }
+        coVerify(exactly = 0) { confirmUseCase(account = any(), onConfirmed = any()) }
     }
 
     @Test
@@ -512,8 +575,11 @@ internal class JointAccountConfirmAddressModelTest {
         model: ConfirmedModel,
     ) = runTest {
         // Arrange
-        coEvery { confirmUseCase(account = jointAccount) } returns
-            confirmingAccount().copy(status = model.status).right()
+        val confirmed = confirmingAccount().copy(status = model.status)
+        coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } coAnswers {
+            secondArg<(JointAccount) -> Unit>().invoke(confirmed)
+            confirmed.right()
+        }
         val confirmAddressModel = createModel()
 
         // Act
@@ -527,6 +593,30 @@ internal class JointAccountConfirmAddressModelTest {
             )
         }
     }
+
+    @Test
+    fun `GIVEN the flow closes while the list refreshes WHEN confirm clicked THEN the activation is still reported`() =
+        runTest {
+            // Arrange — the refreshed list makes the members screen close the flow before the use case returns
+            val confirmed = confirmingAccount().copy(status = JointAccount.Status.ACTIVE)
+            coEvery { confirmUseCase(account = jointAccount, onConfirmed = any()) } coAnswers {
+                secondArg<(JointAccount) -> Unit>().invoke(confirmed)
+                awaitCancellation()
+            }
+            val model = createModel()
+
+            // Act
+            model.uiState.value.onConfirmClick()
+            advanceUntilIdle()
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(AccountConfirmed(membersCount = 2, threshold = 2, isAccountActivated = true))
+            }
+            verify(exactly = 0) { onActivated() }
+        }
 
     data class ConfirmedModel(val status: JointAccount.Status, val expectedActivated: Boolean)
 
@@ -592,7 +682,12 @@ internal class JointAccountConfirmAddressModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = ACCOUNT_ID,
                     onActivated = onActivated,
+                    compromiseCallback = compromiseCallback,
                 ),
+            ),
+            compromiseWatcher = JointAccountCompromiseWatcher(
+                singleAccountListSupplier = singleAccountListSupplier,
+                compositionVerifier = compositionVerifier,
             ),
             dispatchers = createTestingCoroutineDispatcherProvider(),
             router = router,

@@ -11,6 +11,8 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessment
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
@@ -191,6 +193,36 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                     actions = persistentListOf(),
                 ),
             )
+        }
+
+        @Test
+        fun `GIVEN an activation signed at onboarding is being sent WHEN convert THEN this device shows activating`() {
+            // Arrange
+            val overview = createOverview(sessionKeys = emptyList(), localKeyAddress = OWN_ADDRESS)
+            val operation = createOperation(
+                request = PolymarketSessionKeyOperationRequest.ActivateSigned(
+                    PolymarketSessionKeyAuthorization(
+                        ownerAddress = "0x1111111111111111111111111111111111111111",
+                        depositWalletAddress = "0x2222222222222222222222222222222222222222",
+                        sessionKeyAddress = OWN_ADDRESS,
+                        deviceId = "device",
+                        deviceName = THIS_DEVICE_NAME,
+                        validUntil = "1804982000",
+                        nonce = "1",
+                        deadline = "1789431140",
+                        call = PolymarketApprovalCall(target = "0x22", value = "0", data = "0x"),
+                        signature = "0xsig",
+                    ),
+                ),
+                stage = PolymarketSessionKeyOperationStage.AUTHORIZING,
+                targetAddress = OWN_ADDRESS,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation)
+
+            // Assert
+            assertThat(actual.thisDevice.single().status).isEqualTo(FastTradingKeyStatusUM.Activating)
         }
 
         @Test

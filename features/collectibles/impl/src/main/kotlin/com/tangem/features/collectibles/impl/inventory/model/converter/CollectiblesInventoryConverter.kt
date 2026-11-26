@@ -1,17 +1,17 @@
 package com.tangem.features.collectibles.impl.inventory.model.converter
 
-import arrow.core.Either
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryMockSource
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryRefreshTrigger
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventorySearch
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
+import java.time.Instant
 
-/** `null` while the tab is still loading */
-internal typealias InventoryCards = Either<Throwable, List<CollectiblesInventoryMockSource.Card>>?
+/** `null` until the inventory is loaded once */
+internal typealias InventoryItems = List<CollectibleInventoryItem>?
 
 internal class CollectiblesInventoryConverter(
     private val tabsConverter: CollectiblesInventoryTabsConverter,
@@ -21,23 +21,28 @@ internal class CollectiblesInventoryConverter(
     private val onSearchCloseClick: () -> Unit,
 ) {
 
+    @Suppress("LongParameterList")
     fun convert(
         selectedTab: CollectiblesInventoryTab,
-        cardsByTab: Map<CollectiblesInventoryTab, InventoryCards>,
+        itemsByTab: Map<CollectiblesInventoryTab, InventoryItems>,
+        isLoadFailed: Boolean,
         refreshTrigger: CollectiblesInventoryRefreshTrigger?,
         search: CollectiblesInventorySearch,
-        searchCards: List<CollectiblesInventoryMockSource.Card>,
+        searchItems: List<CollectibleInventoryItem>,
+        now: Instant,
     ): CollectiblesInventoryUM {
         return CollectiblesInventoryUM(
-            tabs = tabsConverter.convert(selectedTab = selectedTab, cardsByTab = cardsByTab),
+            tabs = tabsConverter.convert(selectedTab = selectedTab, itemsByTab = itemsByTab),
             contentKey = if (search.isSearchMode) "search" else selectedTab.name,
             content = if (search.isSearchMode) {
-                contentConverter.convertSearch(cards = searchCards)
+                contentConverter.convertSearch(items = searchItems, now = now)
             } else {
                 contentConverter.convert(
                     tab = selectedTab,
-                    cards = cardsByTab[selectedTab],
+                    items = itemsByTab[selectedTab],
+                    isLoadFailed = isLoadFailed,
                     isReloading = refreshTrigger == CollectiblesInventoryRefreshTrigger.Reload,
+                    now = now,
                 )
             },
             isRefreshing = refreshTrigger == CollectiblesInventoryRefreshTrigger.PullToRefresh,
@@ -50,6 +55,10 @@ internal class CollectiblesInventoryConverter(
                 onCloseClick = onSearchCloseClick,
             ),
             isSearchMode = search.isSearchMode,
+            isSearchShown = search.isSearchMode || hasItems(itemsByTab),
         )
     }
+
+    private fun hasItems(itemsByTab: Map<CollectiblesInventoryTab, InventoryItems>): Boolean =
+        itemsByTab.values.any { items -> !items.isNullOrEmpty() }
 }

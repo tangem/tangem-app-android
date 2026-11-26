@@ -167,18 +167,19 @@ private fun OrderBody(
                 notifications = state.notifications,
                 side = state.order.side,
                 onRetryClick = intents::onQuoteRetryClick.takeIf { isIdle },
+                onLiveMarketClick = intents::onLiveMarketClick.takeIf { state.liveWindowEventId != null },
             )
         }
         Spacer(modifier = Modifier.height(with(LocalDensity.current) { footerHeight.toDp() }))
     }
 }
 
-private fun PlacePredictionUM.totalText(): String? = when {
+internal fun PlacePredictionUM.totalText(): String? = when {
     enteredAmount() == null -> null
     else -> orderTotal()?.formatPolymarketMoney() ?: DASH_SIGN
 }
 
-private fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
+internal fun PlacePredictionUM.isMaxPresetEnabled(): Boolean = when (val order = order) {
     is OrderSideUM.Buy -> order.balance != null
     is OrderSideUM.Sell -> true
 }

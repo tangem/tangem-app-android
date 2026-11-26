@@ -25,18 +25,16 @@ internal fun createCryptoEvent(
     finalPrice: BigDecimal? = null,
     liveEventId: String? = null,
     priceFeed: PolymarketCryptoPriceFeed? = null,
+    conditionId: String? = null,
     outcomes: List<PolymarketOutcome> = listOf(
         createPolymarketOutcome(assetId = "up-$index", title = "Up"),
         createPolymarketOutcome(assetId = "down-$index", title = "Down"),
     ),
 ): PolymarketEvent {
     val id = cryptoWindowId(index)
+    val market = createPolymarketMarket(id = "market-$index", conditionId = conditionId, eventId = id, outcomes = outcomes)
 
-    return createPolymarketEvent(
-        id = id,
-        title = title,
-        markets = listOf(createPolymarketMarket(id = "market-$index", eventId = id, outcomes = outcomes)),
-    ).copy(
+    return createPolymarketEvent(id = id, title = title, markets = listOf(market)).copy(
         cryptoWindow = PolymarketCryptoWindow(
             start = Instant.ofEpochMilli(cryptoWindowStart(index)),
             end = Instant.ofEpochMilli(cryptoWindowStart(index + 1)),

@@ -66,6 +66,10 @@ data class TokenMarketInfoResponse(
         val contractAddress: String?,
         @Json(name = "decimal_count")
         val decimalCount: Int?,
+        @Json(name = "featured")
+        val featured: Boolean? = false,
+        @Json(name = "popular")
+        val popular: Boolean? = false,
     )
 
     @JsonClass(generateAdapter = true)

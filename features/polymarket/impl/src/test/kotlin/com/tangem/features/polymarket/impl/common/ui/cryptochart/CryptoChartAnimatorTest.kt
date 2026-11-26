@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource
 
 internal class CryptoChartAnimatorTest {
     @Test
-    fun `GIVEN a new quote WHEN animating THEN the head travels between old and new times`() {
+    fun `GIVEN a new quote under the held head WHEN animating THEN the head stays and its price eases`() {
         // Arrange
         val animator = CryptoChartAnimator()
         val old = listOf(Point(0, 100.0), Point(1000, 200.0))
@@ -23,10 +23,82 @@ internal class CryptoChartAnimatorTest {
         val finished = animator.frame(updated, range, null, 260, 1f)
 
         // Assert
-        assertThat(midway.points.last()).isEqualTo(Point(1500, 250.0))
+        assertThat(midway.points.last()).isEqualTo(Point(2000, 250.0))
         assertThat(finished.points).isEqualTo(updated)
-        assertThat(midway.pointAt(0.75f)).isEqualTo(midway.points.last())
+        assertThat(midway.pointAt(1f)).isEqualTo(midway.points.last())
         assertThat(midway.scale.y(midway.points.last().price)).isAtLeast(0f)
+    }
+
+    @Test
+    fun `GIVEN a late quote under the held head WHEN the window moves on THEN the head does not jump ahead`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        val old = listOf(Point(0, 100.0), Point(1000, 200.0))
+        val updated = old + Point(2000, 300.0)
+        animator.frame(old, TimeRange(0, 2000), null, 0, 1f)
+        animator.frame(updated, TimeRange(0, 2000), null, 10, 1f)
+
+        // Act
+        val next = animator.frame(updated, TimeRange(16, 2016), null, 26, 1f)
+
+        // Assert
+        val head = next.points.last()
+        val quote = next.points.first { it.timestampMillis == 2000L }
+        assertThat(head.timestampMillis).isGreaterThan(2000L)
+        assertThat(head.price).isWithin(0.5).of(quote.price)
+        assertThat(head.price).isLessThan(210.0)
+    }
+
+    @Test
+    fun `GIVEN a change shown at once with animations off WHEN they come back on THEN it is not replayed`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        val range = TimeRange(0, 1000)
+        animator.frame(listOf(Point(0, 100.0), Point(1000, 100.0)), range, null, 0, 1f)
+        val corrected = listOf(Point(0, 100.0), Point(1000, 200.0))
+        animator.frame(corrected, range, null, 10, 0f)
+
+        // Act
+        val frame = animator.frame(corrected, range, null, 20, 1f)
+
+        // Assert
+        assertThat(frame.points).isEqualTo(corrected)
+    }
+
+    @Test
+    fun `GIVEN a blank stretch WHEN prices come back THEN the scale does not remember the old range`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        animator.frame(listOf(Point(0, 100.0), Point(1000, 110.0)), TimeRange(0, 2000), null, 0, 1f)
+        animator.frame(listOf(Point(0, 100.0), Point(1000, 110.0)), TimeRange(7000, 9000), null, 7000, 1f)
+        val fresh = listOf(Point(10_000, 100.0), Point(11_000, 105.0))
+        val range = TimeRange(10_000, 12_000)
+
+        // Act
+        val frame = animator.frame(fresh, range, null, 10_000, 1f)
+
+        // Assert
+        assertThat(frame.scale).isEqualTo(CryptoChartFrame.from(fresh, range, null).scale)
+    }
+
+    @Test
+    fun `GIVEN a head that fell behind WHEN a new quote arrives THEN the head travels to the new time`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        val old = listOf(Point(0, 100.0), Point(1000, 200.0))
+        val updated = old + Point(9000, 300.0)
+        val range = TimeRange(0, 10_000)
+        val stale = animator.frame(old, range, null, 0, 1f)
+        animator.frame(updated, range, null, 10, 1f)
+
+        // Act
+        val midway = animator.frame(updated, range, null, 135, 1f)
+        val finished = animator.frame(updated, range, null, 260, 1f)
+
+        // Assert
+        assertThat(stale.points.last()).isEqualTo(Point(6000, 200.0))
+        assertThat(midway.points.last().timestampMillis).isEqualTo(8000L)
+        assertThat(finished.points.last()).isEqualTo(Point(10_000, 300.0))
     }
 
     @Test
@@ -65,7 +137,7 @@ internal class CryptoChartAnimatorTest {
     }
 
     @Test
-    fun `GIVEN a quote every frame WHEN animating THEN the head keeps advancing and eventually settles`() {
+    fun `GIVEN a quote every frame WHEN animating THEN the head's price keeps moving and eventually settles`() {
         // Arrange
         val animator = CryptoChartAnimator()
         val range = TimeRange(0, 3000)
@@ -73,19 +145,19 @@ internal class CryptoChartAnimatorTest {
         var frame = animator.frame(points, range, null, 0, 1f)
 
         // Act
-        val displayedTimes = (1..60).map { index ->
+        val displayedPrices = (1..60).map { index ->
             val elapsed = index * 16L
             points = points + Point(1000 + elapsed, 110.0 + index)
             frame = animator.frame(points, range, null, elapsed, 1f)
-            frame.points.last().timestampMillis
+            frame.points.last().price
         }
         val settled = animator.frame(points, range, null, 1500, 1f)
 
         // Assert
-        assertThat(displayedTimes).isInStrictOrder()
-        assertThat(frame.points.last().timestampMillis).isLessThan(points.last().timestampMillis)
-        assertThat(frame.points.last().price).isGreaterThan(110.0)
-        assertThat(settled.points).isEqualTo(points)
+        assertThat(displayedPrices).isInStrictOrder()
+        assertThat(frame.points.last().timestampMillis).isEqualTo(3000L)
+        assertThat(frame.points.last().price).isLessThan(points.last().price)
+        assertThat(settled.points).isEqualTo(points + Point(3000, points.last().price))
     }
 
     @Test
@@ -143,21 +215,21 @@ internal class CryptoChartAnimatorTest {
     }
 
     @Test
-    fun `GIVEN a moving window WHEN last quote becomes stale THEN no future tail is fabricated`() {
+    fun `GIVEN a moving window WHEN the last quote is older than the head reaches THEN nothing is shown`() {
         // Arrange
         val points = listOf(Point(0, 100.0), Point(1000, 200.0))
         val animator = CryptoChartAnimator()
         animator.frame(points, TimeRange(0, 2000), null, 0, 1f)
 
         // Act
-        val frame = animator.frame(points, TimeRange(1500, 3500), null, 1500, 1f)
+        val frame = animator.frame(points, TimeRange(6500, 8500), null, 6500, 1f)
 
         // Assert
         assertThat(frame.points).isEmpty()
     }
 
     @Test
-    fun `GIVEN first point at window start WHEN next quote arrives THEN animation starts from that point`() {
+    fun `GIVEN one quote held to the edge WHEN the next quote arrives THEN the line eases up from the held price`() {
         // Arrange
         val animator = CryptoChartAnimator()
         val range = TimeRange(0, 2000)
@@ -168,11 +240,11 @@ internal class CryptoChartAnimatorTest {
         val frame = animator.frame(old + Point(1000, 200.0), range, null, 10, 1f)
 
         // Assert
-        assertThat(frame.points).isEqualTo(old)
+        assertThat(frame.points).containsExactly(Point(0, 100.0), Point(1000, 100.0), Point(2000, 100.0)).inOrder()
     }
 
     @Test
-    fun `GIVEN replaced history without old head WHEN updating THEN frame uses available history`() {
+    fun `GIVEN replaced history WHEN updating THEN the line eases from what was shown to the new history`() {
         // Arrange
         val animator = CryptoChartAnimator()
         val range = TimeRange(0, 3000)
@@ -180,10 +252,45 @@ internal class CryptoChartAnimatorTest {
         val replacement = listOf(Point(2000, 300.0), Point(3000, 400.0))
 
         // Act
-        val frame = animator.frame(replacement, range, null, 10, 1f)
+        val first = animator.frame(replacement, range, null, 10, 1f)
+        val finished = animator.frame(replacement, range, null, 260, 1f)
 
         // Assert
-        assertThat(frame.points).isEqualTo(replacement)
+        assertThat(first.points).containsExactly(Point(2000, 200.0), Point(3000, 200.0)).inOrder()
+        assertThat(finished.points).isEqualTo(replacement)
+    }
+
+    @Test
+    fun `GIVEN a calm price WHEN quotes keep coming THEN the scale stands still`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        val range = TimeRange(0, 60_000)
+        var points = listOf(Point(0, 75_000.0), Point(1_000, 75_010.0))
+        val initial = animator.frame(points, range, null, 0, 1f).scale
+
+        // Act
+        val scales = (2..30).map { second ->
+            points = points + Point(second * 1_000L, 75_005.0 + second % 3)
+            animator.frame(points, range, null, second * 1_000L, 1f).scale
+        }
+
+        // Assert
+        assertThat(scales.distinct()).containsExactly(initial)
+    }
+
+    @Test
+    fun `GIVEN a least span WHEN a nearly flat price is animated THEN the scale keeps that span`() {
+        // Arrange
+        val animator = CryptoChartAnimator()
+        val range = TimeRange(0, 60_000)
+        val points = listOf(Point(0, 75_000.0), Point(1_000, 75_000.5))
+
+        // Act
+        val scale = animator.frame(points, range, null, 0, 1f, minimumPriceSpan = 22.5).scale
+
+        // Assert
+        assertThat(scale.max - scale.min).isAtLeast(22.5)
+        assertThat(scale).isEqualTo(CryptoChartFrame.from(points, range, null, minimumPriceSpan = 22.5).scale)
     }
 
     @ParameterizedTest

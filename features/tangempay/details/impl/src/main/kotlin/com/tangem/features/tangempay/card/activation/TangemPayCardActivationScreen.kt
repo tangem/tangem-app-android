@@ -63,9 +63,16 @@ private val NumberInsetTop = 284.dp
 private val NumberToTopBarGap = 128.dp
 private val MinCardToFooterGap = 32.dp
 private val NumberGroupGap = 16.dp
+private val CardToTitleGap = 29.dp
+private val TitleToDescriptionGap = 20.dp
+private val MinNumberToTopBarGap = 16.dp
 
 @Composable
-internal fun TangemPayCardActivationScreen(state: TangemPayCardActivationUM, modifier: Modifier = Modifier) {
+internal fun TangemPayCardActivationScreen(
+    state: TangemPayCardActivationUM,
+    modifier: Modifier = Modifier,
+    isRedesigned: Boolean = false,
+) {
     TangemTopBarScaffold(
         modifier = modifier,
         topBar = {
@@ -74,12 +81,16 @@ internal fun TangemPayCardActivationScreen(state: TangemPayCardActivationUM, mod
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
                 blurBackground = false,
                 endButton = { TangemButton.Close(onClick = state.onCloseClick) },
-                contentColumn = {
-                    TangemNavigationText(
-                        text = resourceReference(R.string.tangempay_card_details_activate),
-                        role = TangemNavigationText.Role.Title,
-                        color = TangemTheme.colors3.text.staticDark.primary,
-                    )
+                contentColumn = if (isRedesigned) {
+                    null
+                } else {
+                    {
+                        TangemNavigationText(
+                            text = resourceReference(R.string.tangempay_card_details_activate),
+                            role = TangemNavigationText.Role.Title,
+                            color = TangemTheme.colors3.text.staticDark.primary,
+                        )
+                    }
                 },
             )
         },
@@ -102,10 +113,16 @@ internal fun TangemPayCardActivationScreen(state: TangemPayCardActivationUM, mod
             footer = {
                 ActivationFooter(
                     state = state,
+                    isRedesigned = isRedesigned,
                     modifier = Modifier
                         .navigationBarsPadding()
                         .imePadding(),
                 )
+            },
+            belowCard = if (isRedesigned) {
+                { ActivationDescription(state = state) }
+            } else {
+                null
             },
         )
     }
@@ -118,24 +135,40 @@ private fun ActivationContentLayout(
     modifier: Modifier = Modifier,
     card: @Composable () -> Unit,
     footer: @Composable () -> Unit,
+    belowCard: (@Composable () -> Unit)? = null,
 ) {
     Layout(
         modifier = modifier,
         content = {
             Box { card() }
             Box { footer() }
+            if (belowCard != null) Box { belowCard() }
         },
     ) { measurables, constraints ->
         val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         val cardPlaceable = measurables[0].measure(childConstraints)
         val footerPlaceable = measurables[1].measure(childConstraints)
+        val belowCardPlaceable = measurables.getOrNull(2)?.measure(childConstraints)
 
         val footerTop = constraints.maxHeight - footerPlaceable.height
         val anchoredCardTop = (topBarHeight + NumberToTopBarGap - NumberInsetTop).roundToPx()
         val maxCardTop = footerTop - (MinCardToFooterGap + numberBottom).roundToPx()
+        val belowCardOffset = (CardHeight + CardToTitleGap).roundToPx()
+        val minCardTop = (topBarHeight + MinNumberToTopBarGap - NumberInsetTop).roundToPx()
+        val placement = resolveActivationCardPlacement(
+            anchoredCardTop = anchoredCardTop,
+            maxCardTop = maxCardTop,
+            minCardTop = minCardTop,
+            maxCardTopWithBelowCard = belowCardPlaceable?.let { placeable ->
+                footerTop - MinCardToFooterGap.roundToPx() - placeable.height - belowCardOffset
+            },
+        )
 
         layout(constraints.maxWidth, constraints.maxHeight) {
-            cardPlaceable.place(x = 0, y = minOf(anchoredCardTop, maxCardTop))
+            cardPlaceable.place(x = 0, y = placement.cardTop)
+            if (placement.isBelowCardShown) {
+                belowCardPlaceable?.place(x = 0, y = placement.cardTop + belowCardOffset)
+            }
             footerPlaceable.place(x = 0, y = footerTop)
         }
     }
@@ -266,28 +299,54 @@ private fun CardArtwork(cardImageUrl: String?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActivationFooter(state: TangemPayCardActivationUM, modifier: Modifier = Modifier) {
+private fun ActivationDescription(state: TangemPayCardActivationUM, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(TitleToDescriptionGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(TangemPayTestTags.CARD_ACTIVATION_HINT),
-            text = state.hint.resolveReference(),
-            style = TangemTheme.typography3.caption.medium,
-            color = if (state.isHintError) {
-                TangemTheme.colors3.text.status.error
-            } else {
-                TangemTheme.colors3.text.secondary
-            },
+            modifier = Modifier.fillMaxWidth(),
+            text = resourceReference(R.string.tangempay_activate_card_title).resolveReference(),
+            style = TangemTheme.typography3.heading.small,
+            color = TangemTheme.colors3.text.primary,
             textAlign = TextAlign.Center,
         )
-        SpacerH(12.dp)
+        ActivationHint(state = state, style = TangemTheme.typography3.subheading.medium)
+    }
+}
+
+@Composable
+private fun ActivationHint(state: TangemPayCardActivationUM, style: TextStyle, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(TangemPayTestTags.CARD_ACTIVATION_HINT),
+        text = state.hint.resolveReference(),
+        style = style,
+        color = if (state.isHintError) {
+            TangemTheme.colors3.text.status.error
+        } else {
+            TangemTheme.colors3.text.secondary
+        },
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun ActivationFooter(state: TangemPayCardActivationUM, isRedesigned: Boolean, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = if (isRedesigned) 16.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (!isRedesigned) {
+            ActivationHint(state = state, style = TangemTheme.typography3.caption.medium)
+            SpacerH(12.dp)
+        }
         TangemButton(
             modifier = Modifier
                 .fillMaxWidth()
@@ -302,21 +361,26 @@ private fun ActivationFooter(state: TangemPayCardActivationUM, modifier: Modifie
     }
 }
 
-private fun previewActivationState(lastDigits: String = "", isHintError: Boolean = false, isLoading: Boolean = false) =
-    TangemPayCardActivationUM(
-        lastDigits = lastDigits,
-        cardImageUrl = null,
-        hint = when {
-            isLoading -> resourceReference(R.string.tangempay_card_activation_in_progress)
-            isHintError -> resourceReference(R.string.tangempay_card_activation_error)
-            else -> resourceReference(R.string.tangempay_card_activation_description)
-        },
-        isHintError = isHintError,
-        isLoading = isLoading,
-        onLastDigitsChange = {},
-        onContinueClick = {},
-        onCloseClick = {},
-    )
+private fun previewActivationState(
+    lastDigits: String = "",
+    isHintError: Boolean = false,
+    isLoading: Boolean = false,
+    isRedesigned: Boolean = false,
+) = TangemPayCardActivationUM(
+    lastDigits = lastDigits,
+    cardImageUrl = null,
+    hint = when {
+        isLoading -> resourceReference(R.string.tangempay_card_activation_in_progress)
+        isHintError -> resourceReference(R.string.tangempay_card_activation_error)
+        isRedesigned -> resourceReference(R.string.tangempay_activate_card_description)
+        else -> resourceReference(R.string.tangempay_card_activation_description)
+    },
+    isHintError = isHintError,
+    isLoading = isLoading,
+    onLastDigitsChange = {},
+    onContinueClick = {},
+    onCloseClick = {},
+)
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, name = "Light")
 @Preview(
@@ -343,5 +407,40 @@ private class CardActivationPreviewProvider :
             previewActivationState(lastDigits = "8252"),
             previewActivationState(isHintError = true),
             previewActivationState(lastDigits = "8252", isLoading = true),
+        ),
+    )
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800, name = "Redesigned Light")
+@Preview(
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 800,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    name = "Redesigned Dark",
+)
+@Composable
+private fun TangemPayCardActivationScreenRedesignedPreview(
+    @PreviewParameter(RedesignedCardActivationPreviewProvider::class) state: TangemPayCardActivationUM,
+) {
+    TangemThemePreviewRedesign {
+        TangemPayCardActivationScreen(state = state, isRedesigned = true)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 360, name = "Redesigned, no room for the description")
+@Composable
+private fun TangemPayCardActivationScreenRedesignedCompactPreview() {
+    TangemThemePreviewRedesign {
+        TangemPayCardActivationScreen(state = previewActivationState(isRedesigned = true), isRedesigned = true)
+    }
+}
+
+private class RedesignedCardActivationPreviewProvider :
+    CollectionPreviewParameterProvider<TangemPayCardActivationUM>(
+        collection = listOf(
+            previewActivationState(isRedesigned = true),
+            previewActivationState(lastDigits = "8252", isRedesigned = true),
+            previewActivationState(isHintError = true, isRedesigned = true),
+            previewActivationState(lastDigits = "8252", isLoading = true, isRedesigned = true),
         ),
     )

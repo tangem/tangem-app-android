@@ -8,7 +8,8 @@ interface JointOperationBlockaidGate {
 
     /**
      * A deployed Safe is checked by the typed data its owner signs. Blockaid reads the Safe contract to judge that, so
-     * before the first operation deploys it the inner call is checked instead, as a transaction the Safe sends.
+     * before the first operation deploys it the inner call is checked instead, as a transaction the Safe sends; a
+     * batch is checked the same way, call by call, with one verdict for all of them.
      */
     @Suppress("LongParameterList")
     suspend fun verify(

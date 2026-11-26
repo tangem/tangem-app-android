@@ -41,7 +41,12 @@ internal class JointAccountToMembersUMConverter(
             name: TextReference,
             address: String,
         ) -> Unit,
-        val onInviteClick: (cryptoAccountId: String, slot: Int, accountName: TextReference) -> Unit,
+        val onInviteClick: (
+            cryptoAccountId: String,
+            slot: Int,
+            accountName: TextReference,
+            slotStatus: SlotStatusUM,
+        ) -> Unit,
         val onConfirmAddressClick: (cryptoAccountId: String) -> Unit,
         val onApprovalsInfoClick: (threshold: Int, total: Int) -> Unit,
         val onCloseClick: () -> Unit,
@@ -158,7 +163,10 @@ internal class JointAccountToMembersUMConverter(
         }
     }
 
-    /** "Invite K members" only before any invite was issued; a joined member counts, their invite left the list */
+    /**
+     * "Invite K members" only before any invite was issued; a joined member counts, their invite left the list.
+     * A slot whose invite expired is to be invited again, the same as one that was never invited
+     */
     private fun collectingHint(
         phase: MembersScreenPhase,
         freeSlots: List<MemberUM.FreeSlot>,
@@ -166,7 +174,9 @@ internal class JointAccountToMembersUMConverter(
     ): TextReference {
         if (freeSlots.isEmpty()) return resourceReference(CoreUiR.string.joint_account_invite_members_everyone_joined)
 
-        val notInvited = freeSlots.count { slot -> slot.status is SlotStatusUM.NotInvited }
+        val notInvited = freeSlots.count { slot ->
+            slot.status is SlotStatusUM.NotInvited || slot.status is SlotStatusUM.Expired
+        }
         if (!phase.isThisDeviceCreator || notInvited == 0) {
             return pluralReference(
                 id = CoreUiR.plurals.joint_account_invite_members_awaiting_to_join,
@@ -230,7 +240,9 @@ internal class JointAccountToMembersUMConverter(
         }
 
         val factory = FreeSlotUMFactory(
-            onInviteClick = { slot, name -> callbacks.onInviteClick(account.cryptoAccountId, slot, name) },
+            onInviteClick = { slot, name, status ->
+                callbacks.onInviteClick(account.cryptoAccountId, slot, name, status)
+            },
         )
 
         return factory.create(

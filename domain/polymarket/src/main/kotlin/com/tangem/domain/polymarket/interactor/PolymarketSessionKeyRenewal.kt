@@ -232,6 +232,8 @@ private fun PolymarketSessionKeyLifecycleError.provesPairUnusable(): Boolean = w
 private fun PolymarketSessionKeyError.isInconclusive(): Boolean = this == PolymarketSessionKeyError.Network ||
     this == PolymarketSessionKeyError.UpstreamUnavailable ||
     this == PolymarketSessionKeyError.SessionKeyBusy ||
+    this == PolymarketSessionKeyError.WalletNotAuthorized ||
+    this == PolymarketSessionKeyError.Unauthorized ||
     this is PolymarketSessionKeyError.Unknown ||
     this is PolymarketSessionKeyError.RelayerRejected ||
     this is PolymarketSessionKeyError.Failure

@@ -36,14 +36,23 @@ class BuybackCollectibleUseCase @Inject constructor(
 ) {
 
     suspend operator fun invoke(userWallet: UserWallet, nftAddress: String): Either<BuybackError, Unit> {
+        var buybackId: String? = null
         val result = either {
             val tx = generateTx(userWallet, nftAddress)
+            buybackId = tx.buybackId
+
             val txHash = gachaVaultRepository.sendWithOwnerSignature(userWallet, tx.transaction)
                 .getOrElse { error -> raise(error.toBuybackError()) }
+            TangemLogger.i("buyback sent: buybackId=${tx.buybackId}, txHash=$txHash", shouldSanitize = false)
 
             reportTxHash(userWallet, tx.buybackId, txHash)
             awaitConfirmation(userWallet, tx.buybackId)
-        }.onLeft { error -> TangemLogger.e("buyback failed: $error") }
+        }.onLeft { error ->
+            TangemLogger.e(
+                "buyback failed: $error, buybackId=${buybackId ?: "[not generated]"}, nft=$nftAddress",
+                shouldSanitize = false,
+            )
+        }
 
         // Any outcome may have moved money; refreshed alongside, so the answer does not wait for it
         appScope.launch { accountStatusFetcher(CollectiblesAccountStatusFetcher.Params(userWallet.walletId)) }

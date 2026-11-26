@@ -1,17 +1,13 @@
-@file:Suppress("NullableToStringCall")
-
 package com.tangem.common.routing
 
 import android.annotation.SuppressLint
-import android.os.Bundle
-import com.tangem.common.routing.bundle.RouteBundleParams
-import com.tangem.common.routing.bundle.bundle
 import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.feedback.models.SupportChatSwapInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedMarketsOrder
@@ -36,16 +32,16 @@ import kotlinx.serialization.Serializable
 
 @SuppressLint("UnsafeOptInUsageError")
 @Serializable
-sealed class AppRoute(val path: String) : Route {
+sealed class AppRoute : Route {
 
     @Serializable
-    data object Initial : AppRoute(path = "/initial")
+    data object Initial : AppRoute()
 
     @Serializable
     data class Home(
         val launchMode: InitScreenLaunchMode = InitScreenLaunchMode.Standard,
         val entryReason: EntryReason = EntryReason.Launch,
-    ) : AppRoute(path = "/home") {
+    ) : AppRoute() {
 
         @Serializable
         enum class EntryReason {
@@ -58,19 +54,16 @@ sealed class AppRoute(val path: String) : Route {
     data class Welcome(
         @Deprecated("No longer used, will be removed in future releases")
         val launchMode: InitScreenLaunchMode = InitScreenLaunchMode.Standard,
-    ) : AppRoute(path = "/welcome"), RouteBundleParams {
-
-        override fun getBundle(): Bundle = bundle(serializer())
-    }
+    ) : AppRoute()
 
     @Serializable
     data class Disclaimer(
         val isTosAccepted: Boolean,
         val nextRoute: AppRoute? = null,
-    ) : AppRoute(path = "/disclaimer${if (isTosAccepted) "/tos_accepted" else ""}")
+    ) : AppRoute()
 
     @Serializable
-    data object Wallet : AppRoute(path = "/wallet")
+    data object Wallet : AppRoute()
 
     @Serializable
     data class CurrencyDetails(
@@ -78,7 +71,7 @@ sealed class AppRoute(val path: String) : Route {
         val currency: CryptoCurrency,
         val navigationAction: NavigationAction? = null,
         val shouldShowMarketBlock: Boolean = true,
-    ) : AppRoute(path = "/currency_details/${userWalletId.stringValue}/${currency.id.value}")
+    ) : AppRoute()
 
     @Serializable
     data class Send(
@@ -90,14 +83,7 @@ sealed class AppRoute(val path: String) : Route {
         val destinationAddress: String? = null,
         val entryType: EntryType = EntryType.Manual,
         val intentId: String? = null,
-    ) : AppRoute(
-        path = "/send/${userWalletId.stringValue}/${currency.id.value}?" +
-            "&$transactionId" +
-            "&$amount" +
-            "&$tag" +
-            "&$destinationAddress" +
-            "&$intentId",
-    ) {
+    ) : AppRoute() {
         @Serializable
         enum class EntryType {
             Manual,
@@ -108,7 +94,7 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class Details(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/details/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     /**
      * Support chat (Usedesk) screen.
@@ -118,6 +104,8 @@ sealed class AppRoute(val path: String) : Route {
      *                            analytics and the Usedesk additional fields mapped by the component.
      * @property prefilledMessage optional message sent to the chat on behalf of the user right after init
      * @property clientEmail      client email for Usedesk, for flows that have no wallet yet
+     * @property subject          passed as is to the logs provider of the [source] topic, e.g. a failed tx id
+     * @property swap             swap the chat is opened about, attached to the ticket for support
      */
     @Serializable
     data class Usedesk(
@@ -125,27 +113,29 @@ sealed class AppRoute(val path: String) : Route {
         val source: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.Settings,
         val prefilledMessage: String? = null,
         val clientEmail: String? = null,
-    ) : AppRoute(path = "/usedesk/${walletMetaInfo.userWalletId}")
+        val subject: String? = null,
+        val swap: SupportChatSwapInfo? = null,
+    ) : AppRoute()
 
     @Serializable
     data class CardSettings(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/card_settings/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
-    data object AppSettings : AppRoute(path = "/app_settings")
+    data object AppSettings : AppRoute()
 
     @Serializable
     data class Collectibles(
         val userWalletId: UserWalletId,
         val startRoute: CollectiblesStartRoute,
-    ) : AppRoute(path = "/collectibles")
+    ) : AppRoute()
 
     @Serializable
     data class ManageTokens(
         val source: Source,
         val accountId: AccountId? = null,
-    ) : AppRoute(path = "${source.name.lowercase()}/manage_tokens/${accountId?.value}") {
+    ) : AppRoute() {
 
         /**
          * Source of launching the screen.
@@ -165,40 +155,25 @@ sealed class AppRoute(val path: String) : Route {
         val source: Source,
         val shouldShowSendViaSwapNotification: Boolean,
         val analyticsCategoryName: String,
-    ) : AppRoute(path = "/$source/choose_managed_tokens/$userWalletId/${initialCurrency.id.value}") {
+    ) : AppRoute() {
         enum class Source {
             SendViaSwap,
         }
     }
 
     @Serializable
-    data class WalletConnectSessions(val userWalletId: UserWalletId) : AppRoute(path = "/wallet_connect_sessions")
+    data class WalletConnectSessions(val userWalletId: UserWalletId) : AppRoute()
 
     @Serializable
     data class AddressBook(
         val addressBookOpenMode: AddressBookOpenMode = AddressBookOpenMode.Default,
-    ) : AppRoute(
-        path = when (addressBookOpenMode) {
-            is AddressBookOpenMode.WithContactCreation ->
-                "/address_book/${addressBookOpenMode.address}-${addressBookOpenMode.networkId}"
-            is AddressBookOpenMode.ContactSelection -> "/address_book/select/${addressBookOpenMode.networkId}"
-            AddressBookOpenMode.Default -> "/address_book"
-        },
-    )
+    ) : AppRoute()
 
     @Serializable
-    data class QrScanning(val source: Source) : AppRoute(path = "/$source/qr_scanning${source.path}") {
+    data class QrScanning(val source: Source) : AppRoute() {
 
         @Serializable
         sealed class Source {
-            val path: String
-                get() = when (this) {
-                    is Send -> "/$networkName"
-                    WalletConnect -> ""
-                    MainScreen -> ""
-                    AddressBook -> ""
-                }
-
             data class Send(val networkName: String) : Source()
 
             data object WalletConnect : Source()
@@ -212,7 +187,7 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class ReferralProgram(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/referral_program")
+    ) : AppRoute()
 
     @Serializable
     data class Swap(
@@ -225,11 +200,7 @@ sealed class AppRoute(val path: String) : Route {
         val fromAmount: SerializedBigDecimal? = null,
         val providerId: String? = null,
         val intentId: String? = null,
-    ) : AppRoute(
-        path = "/swap" +
-            "/${fromCryptoCurrency?.id?.value}" +
-            "/${userWalletId.stringValue}",
-    ) {
+    ) : AppRoute() {
         @Serializable
         enum class CurrencyPosition {
             FROM,
@@ -272,20 +243,18 @@ sealed class AppRoute(val path: String) : Route {
     }
 
     @Serializable
-    data object AppCurrencySelector : AppRoute(path = "/app_currency_selector")
-
-    @Serializable
     data class Staking(
         val userWalletId: UserWalletId,
         val cryptoCurrency: CryptoCurrency,
         val integrationId: StakingIntegrationID,
-    ) : AppRoute(path = "/staking/${userWalletId.stringValue}/${cryptoCurrency.id.value}/${integrationId.value}")
+        val source: AnalyticsParam.ScreensSources? = null,
+    ) : AppRoute()
 
     @Serializable
     data class PushNotification(
         val source: Source,
         val nextRoute: AppRoute? = null,
-    ) : AppRoute(path = "/push_notification") {
+    ) : AppRoute() {
         enum class Source {
             /** Launch-time ask after accepting the ToS on the Disclaimer screen, before any wallet exists. */
             Stories,
@@ -310,24 +279,24 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class WalletSettings(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/wallet_settings/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class PushNotificationSettings(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/push_notification_settings/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class WalletBackup(
         val userWalletId: UserWalletId,
         val isColdWalletOptionShown: Boolean,
-    ) : AppRoute(path = "/wallet_backup/${userWalletId.stringValue}/$isColdWalletOptionShown")
+    ) : AppRoute()
 
     @Serializable
     data class WalletHardwareBackup(
         val userWalletId: UserWalletId,
         val source: Source,
-    ) : AppRoute(path = "/wallet_hardware_backup/${userWalletId.stringValue}") {
+    ) : AppRoute() {
 
         /** Entry point the hardware wallet upgrade was started from, passed on through the story if one is shown */
         enum class Source {
@@ -342,18 +311,18 @@ sealed class AppRoute(val path: String) : Route {
     data class HardwareUpgradeStories(
         val userWalletId: UserWalletId,
         val source: WalletHardwareBackup.Source,
-    ) : AppRoute(path = "/hardware_upgrade_stories/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class CreateCloudBackup(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/create_cloud_backup/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class Markets(
         val preselectedOrder: PreselectedMarketsOrder? = null,
         val preselectedInterval: PreselectedMarketsInterval? = null,
-    ) : AppRoute(path = "/markets")
+    ) : AppRoute()
 
     @Serializable
     data class MarketsTokenDetails(
@@ -364,7 +333,7 @@ sealed class AppRoute(val path: String) : Route {
         val preselectedSection: PreselectedTokenDetailsSection? = null,
         val shouldOpenExchanges: Boolean = false,
         val exchangesCount: Int? = null,
-    ) : AppRoute(path = "/markets_token_details/${token.id}/$shouldShowPortfolio") {
+    ) : AppRoute() {
 
         @Serializable
         data class AnalyticsParams(
@@ -379,26 +348,22 @@ sealed class AppRoute(val path: String) : Route {
         val userWalletId: UserWalletId,
         val currency: CryptoCurrency,
         val initialFiatAmount: SerializedBigDecimal? = null,
-    ) : AppRoute(path = "/onramp/${userWalletId.stringValue}/${currency.symbol}"), RouteBundleParams {
-        override fun getBundle(): Bundle = bundle(serializer())
-    }
+    ) : AppRoute()
 
     @Serializable
     data class OnrampSuccess(
         val txId: String,
-    ) : AppRoute(path = "/onramp/success/$txId"), RouteBundleParams {
-        override fun getBundle(): Bundle = bundle(serializer())
-    }
+    ) : AppRoute()
 
     @Serializable
     data class BuyCrypto(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/buy_crypto/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class SellCrypto(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/sell_crypto/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     /**
      * Onboarding V2
@@ -409,7 +374,7 @@ sealed class AppRoute(val path: String) : Route {
     data class Onboarding(
         val scanResponse: ScanResponse,
         val mode: Mode = Mode.Onboarding,
-    ) : AppRoute(path = "/onboarding_v2/$mode") {
+    ) : AppRoute() {
 
         @Serializable
         sealed class Mode {
@@ -429,48 +394,45 @@ sealed class AppRoute(val path: String) : Route {
         val nextScreen: AppRoute? = null,
         val screenSource: String,
         val shouldMarkAsSeenOnClose: Boolean = true,
-    ) : AppRoute(path = "/stories$storyId")
+    ) : AppRoute()
 
     @Serializable
     data class NFT(
         val userWalletId: UserWalletId,
         val walletName: String,
-    ) : AppRoute(path = "/nft/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class NFTSend(
         val userWalletId: UserWalletId,
         val nftAsset: NFTAsset,
         val nftCollectionName: String,
-    ) : AppRoute(path = "/send/nft/${userWalletId.stringValue}/$nftCollectionName/${nftAsset.id}")
+    ) : AppRoute()
 
     @Serializable
-    object CreateWalletSelection : AppRoute(path = "/create_wallet_selection")
-
-    @Serializable
-    data object CreateWalletStart : AppRoute(path = "/create_wallet_start")
+    data object CreateWalletStart : AppRoute()
 
     @Serializable
     data class CreateHardwareWallet(
         val source: AnalyticsParam.ScreensSources,
-    ) : AppRoute(path = "/create_hardware_wallet")
+    ) : AppRoute()
 
     @Serializable
     data class CreateMobileWallet(
         val source: AnalyticsParam.ScreensSources,
-    ) : AppRoute(path = "/create_mobile_wallet")
+    ) : AppRoute()
 
     @Serializable
     data class UpgradeWallet(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/upgrade_wallet/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class AddExistingWallet(
         val mode: Mode = Mode.RecoveryPhrase,
         val shouldSendOnboardingStarted: Boolean = false,
         val analyticsSource: AnalyticsParam.ScreensSources = AnalyticsParam.ScreensSources.ImportWallet,
-    ) : AppRoute(path = "/add_existing_wallet") {
+    ) : AppRoute() {
 
         @Serializable
         enum class Mode { RecoveryPhrase, CloudRestore }
@@ -480,7 +442,7 @@ sealed class AppRoute(val path: String) : Route {
     data class WalletActivation(
         val userWalletId: UserWalletId,
         val isBackupExists: Boolean,
-    ) : AppRoute(path = "/wallet_activation/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class CreateWalletBackup(
@@ -490,7 +452,7 @@ sealed class AppRoute(val path: String) : Route {
         val isUpgradeFlow: Boolean = false,
         val nextScreen: AppRoute? = null,
         val shouldShowBackButton: Boolean = true,
-    ) : AppRoute(path = "/create_wallet_backup/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class UpdateAccessCode(
@@ -499,44 +461,44 @@ sealed class AppRoute(val path: String) : Route {
         val nextScreen: AppRoute? = null,
         val shouldShowBackButton: Boolean = true,
         val canSkip: Boolean = false,
-    ) : AppRoute(path = "/update_access_code/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class ViewPhrase(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/view_seed_phrase/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class ForgetWallet(
         val userWalletId: UserWalletId,
         val shouldDeleteCloudBackup: Boolean = false,
         val shouldDeleteSocialRecovery: Boolean = false,
-    ) : AppRoute(path = "/forget_wallet/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class SendEntryPoint(
         val userWalletId: UserWalletId,
         val currency: CryptoCurrency,
         val shouldStartWithSwap: Boolean = false,
-    ) : AppRoute(
-        path = "/send_entry_point/${userWalletId.stringValue}/${currency.id.value}?",
-    )
+    ) : AppRoute()
 
     @Serializable
     data class CreateAccount(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/create_account/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     /** Crypto account intro for callers that can't tell which wallet: it asks, then opens [CreateAccount]. */
     @Serializable
-    data object CryptoAccountIntro : AppRoute(path = "/crypto_account_intro")
+    data class CryptoAccountIntro(
+        val source: AnalyticsParam.ScreensSources,
+    ) : AppRoute()
 
     /** [userWalletId] is null when the caller can't tell which wallet: the flow asks after its intro. */
     @Serializable
     data class JointAccountCreation(
         val userWalletId: UserWalletId?,
         val source: Source,
-    ) : AppRoute(path = "/joint_account_creation" + userWalletId?.let { "/${it.stringValue}" }.orEmpty()) {
+    ) : AppRoute() {
 
         enum class Source {
             AddAccount,
@@ -548,7 +510,7 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class JointAccountJoin(
         val inviteId: String,
-    ) : AppRoute(path = "/joint_account_join/$inviteId")
+    ) : AppRoute()
 
     @Serializable
     /** [cryptoAccountId] is null only in navigation state saved before the field existed: the screen falls back
@@ -556,47 +518,45 @@ sealed class AppRoute(val path: String) : Route {
     data class JointAccountMembers(
         val userWalletId: UserWalletId,
         val cryptoAccountId: String? = null,
-    ) : AppRoute(
-        path = "/joint_account_members/${userWalletId.stringValue}" + cryptoAccountId?.let { "/$it" }.orEmpty(),
-    )
+    ) : AppRoute()
 
     @Serializable
     data class EditAccount(
         val account: Account.Personal,
-    ) : AppRoute(path = "/edit_account/${account.accountId.value}")
+    ) : AppRoute()
 
     @Serializable
     data class AccountDetails(
         val account: Account.CryptoPortfolio,
-    ) : AppRoute(path = "/account_details/${account.accountId.value}")
+    ) : AppRoute()
 
     @Serializable
     data class ArchivedAccountList(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/archived_account/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
     data class TangemPayDetails(
         val status: AccountStatus.Payment,
         val initialRoute: TangemPayDetailsInitialRoute = TangemPayDetailsInitialRoute.ACCOUNT_DETAILS,
         val isOpenedFromKycPush: Boolean = false,
-    ) : AppRoute(path = "/tangem_pay_details/${status.account}")
+    ) : AppRoute()
 
     @Serializable
-    data object TangemPayHotWalletOnboarding : AppRoute(path = "/tangem_pay_hot_wallet_onboarding")
+    data object TangemPayHotWalletOnboarding : AppRoute()
 
     @Serializable
-    data object AllServices : AppRoute(path = "/all_services")
+    data object AllServices : AppRoute()
 
     @Serializable
     data class TangemPayCampaign(
         val campaignKey: String,
-    ) : AppRoute(path = "/tangem_pay_campaign")
+    ) : AppRoute()
 
     @Serializable
     data class TangemPayOnboarding(
         val mode: Mode,
-    ) : AppRoute(path = "/tangem_pay_onboarding/$mode") {
+    ) : AppRoute() {
 
         @Serializable
         sealed class Mode {
@@ -622,6 +582,9 @@ sealed class AppRoute(val path: String) : Route {
             data object FromBannerInSettings : Mode()
 
             @Serializable
+            data object FromAllServices : Mode()
+
+            @Serializable
             data object MobileOnboardingDeeplink : Mode()
         }
     }
@@ -629,12 +592,12 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class TangemPayVerified(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/tangem_pay_verified")
+    ) : AppRoute()
 
     @Serializable
     data class TangemPayOnboardingSuccess(
         @SerialName("product") val product: Product,
-    ) : AppRoute(path = "/tangem_pay_onboarding_success") {
+    ) : AppRoute() {
 
         @Serializable
         enum class Product {
@@ -647,27 +610,29 @@ sealed class AppRoute(val path: String) : Route {
     }
 
     @Serializable
-    data class Kyc(val userWalletId: UserWalletId) : AppRoute(path = "/kyc")
+    data class Kyc(val userWalletId: UserWalletId) : AppRoute()
 
     @Serializable
     data class TangemPayEligibility(
         val userWalletId: UserWalletId,
-    ) : AppRoute(path = "/tangem_pay_eligibility")
+    ) : AppRoute()
 
     @Serializable
     data class MoneyAccountDetails(
         val userWalletId: UserWalletId,
         val isOpenedFromKycPush: Boolean = false,
-    ) : AppRoute(path = "/money_account_details/${userWalletId.stringValue}")
+    ) : AppRoute()
 
     @Serializable
-    data class Survey(val token: String, val displayId: String? = null) : AppRoute(path = "/survey")
+    data class Survey(val token: String, val displayId: String? = null) : AppRoute()
 
     /**
      * @property stage the lifecycle stage label of the entry point, empty when it has none
      * @property repeatAfterDays how long an answer closes the survey on this device; null closes it for good
      * @property isAlreadyAnswered opens straight on the thank-you screen, for a survey answered within its term
      * @property isFromCache the entry point got the survey from the cache, without a request to the vendor
+     * @property retryAfterCloseDays how long a first refusal keeps the invitation sheet away; null falls back to
+     *                               [repeatAfterDays]
      */
     @Serializable
     data class NativeSurvey(
@@ -678,7 +643,8 @@ sealed class AppRoute(val path: String) : Route {
         val userWalletId: UserWalletId,
         val isAlreadyAnswered: Boolean,
         val isFromCache: Boolean,
-    ) : AppRoute(path = "/native_survey/$surveyId") {
+        val retryAfterCloseDays: Int? = null,
+    ) : AppRoute() {
 
         enum class Source { SHEET, PUSH, BANNER, LINK }
     }
@@ -689,7 +655,8 @@ sealed class AppRoute(val path: String) : Route {
         val cryptoCurrency: CryptoCurrency,
         val apy: String,
         val account: AccountKind = AccountKind.Portfolio,
-    ) : AppRoute(path = "/yield_supply_entry/${userWalletId.stringValue}/${cryptoCurrency.symbol}") {
+        val source: AnalyticsParam.ScreensSources? = null,
+    ) : AppRoute() {
 
         /**
          * The kind of account the flow was opened from; its currencies are looked up and refreshed there only.
@@ -712,7 +679,7 @@ sealed class AppRoute(val path: String) : Route {
         val cryptoCurrency: CryptoCurrency,
         val source: Source,
         val start: Start = Start.Auto,
-    ) : AppRoute(path = "/earn_entry/${userWalletId.stringValue}/${cryptoCurrency.symbol}") {
+    ) : AppRoute() {
 
         @Serializable
         enum class Source { TokenPage, Markets, Deeplink, EarnBanner, YieldSheet, ForYou }
@@ -734,22 +701,28 @@ sealed class AppRoute(val path: String) : Route {
     @Serializable
     data class Polymarket(
         val userWalletId: UserWalletId? = null,
-    ) : AppRoute(path = "/polymarket")
+    ) : AppRoute()
 
     @Serializable
-    data class NewsDetails(val newsId: Int) : AppRoute(path = "/news_details/$newsId")
+    data class NewsDetails(val newsId: Int) : AppRoute()
 
     @Serializable
     data class News(
         val categoryId: Int? = null,
-    ) : AppRoute(path = "/news")
+    ) : AppRoute()
 
+    /**
+     * With [isTypeLocked] and a [preselectedEarnType], opens Earn for that type only (its intro, then its
+     * assets) instead of the Earn feed with the type preselected.
+     */
     @Serializable
     data class Earn(
         val preselectedEarnType: PreselectedEarnType? = null,
         val preselectedNetworkId: String? = null,
-    ) : AppRoute(path = "/earn")
+        val isTypeLocked: Boolean = false,
+        val source: AnalyticsParam.ScreensSources? = null,
+    ) : AppRoute()
 
     @Serializable
-    data class PromoPage(val url: String) : AppRoute(path = "/promo_page")
+    data class PromoPage(val url: String) : AppRoute()
 }

@@ -8,8 +8,8 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
 import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.deeplink.MarketingDeeplink
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.MarketingDeeplink
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
@@ -31,6 +31,7 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.ds.image.DeviceIconUM
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -38,6 +39,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.haptic.VibratorHapticManager
 import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.account.status.usecase.IsAccountsModeEnabledUseCase
 import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
@@ -1173,6 +1175,17 @@ internal class TokenDetailsModel @Inject constructor(
         uiState.value = stateFactory.getStateWithRemovedRentNotification()
     }
 
+    private fun onAddFundsLongClick() {
+        val copiedMessage = onCopyAddress() ?: return
+        uiMessageSender.send(
+            TangemToastMessage(
+                label = copiedMessage,
+                appearance = TangemToast.Appearance.Success,
+                isClosable = false,
+            ),
+        )
+    }
+
     override fun onCopyAddress(): TextReference? {
         val networkAddress = cryptoCurrencyStatus?.value?.networkAddress ?: return null
         val addresses = networkAddress.availableAddresses.mapToAddressModels(cryptoCurrency).toImmutableList()
@@ -1723,7 +1736,7 @@ internal class TokenDetailsModel @Inject constructor(
         redesignStateController.update(
             BindAddFundsActionButtonTransformer(
                 onClick = ::onAddFundsClick,
-                onLongClick = { onCopyAddress() },
+                onLongClick = ::onAddFundsLongClick,
             ),
         )
         redesignStateController.update(BindTransferActionButtonTransformer(onClick = ::onTransferClick))

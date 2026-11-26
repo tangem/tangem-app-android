@@ -2,7 +2,7 @@ package com.tangem.features.collectibles.impl.main.ui.state
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
@@ -12,7 +12,7 @@ internal data class CollectiblesMainUM(
     val balance: BalanceUM,
     val actions: ImmutableList<TangemButtonUM>,
     val collection: CollectionUM?,
-    val isRegionRestricted: Boolean,
+    val regionRestrictionDescription: TextReference?,
     val relink: RelinkUM,
     val pendingPacks: ImmutableList<PendingPackUM>,
     val menu: MenuUM,

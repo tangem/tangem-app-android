@@ -95,7 +95,7 @@ internal class YieldModePromoTriggerTest {
         coEvery { earnRepository.getYieldOffers() } returns earnOffers.right()
         every { singleAccountStatusListSupplier(userWalletId) } returns flowOf(statusList)
         resolveTo(ready)
-        coEvery { getYieldModePromoVariantUseCase() } returns YieldModePromoVariant.USER_MAX_APY
+        coEvery { getYieldModePromoVariantUseCase(userWalletId) } returns YieldModePromoVariant.USER_MAX_APY
         every { analytics.send(capture(sentEvents)) } just runs
     }
 
@@ -136,7 +136,7 @@ internal class YieldModePromoTriggerTest {
     @MethodSource("provideVariantModels")
     fun `GIVEN a ready offer WHEN findOffer THEN the variant picks the arm`(model: VariantModel) = runTest {
         // Arrange
-        coEvery { getYieldModePromoVariantUseCase() } returns model.variant
+        coEvery { getYieldModePromoVariantUseCase(userWalletId) } returns model.variant
 
         // Act
         val actual = createTrigger().findOfferWithDefaults()
@@ -163,6 +163,19 @@ internal class YieldModePromoTriggerTest {
         coVerify(exactly = 0) { earnRepository.getYieldOffers() }
     }
 
+    @Test
+    fun `GIVEN variants not fetched for the wallet WHEN findOffer THEN skipped as the variant not ready`() = runTest {
+        // Arrange
+        coEvery { getYieldModePromoVariantUseCase(userWalletId) } returns null
+
+        // Act
+        val actual = createTrigger().findOfferWithDefaults()
+
+        // Assert
+        assertThat(actual).isNull()
+        assertThat(sentEvents).containsExactly(PromoScreenSkipped(SkipReason.VariantNotReady))
+    }
+
     @ParameterizedTest
     @MethodSource("provideSkipModels")
     fun `GIVEN the check fails WHEN findOffer THEN skipped with the reason and the variant is not read`(
@@ -177,7 +190,7 @@ internal class YieldModePromoTriggerTest {
         // Assert
         assertThat(actual).isNull()
         assertThat(sentEvents).containsExactly(PromoScreenSkipped(model.expected))
-        coVerify(exactly = 0) { getYieldModePromoVariantUseCase() }
+        coVerify(exactly = 0) { getYieldModePromoVariantUseCase(userWalletId) }
     }
 
     @Test
@@ -256,7 +269,7 @@ internal class YieldModePromoTriggerTest {
             // Assert
             assertThat(actual).isNull()
             assertThat(sentEvents).containsExactly(PromoScreenSkipped(SkipReason.SurfaceBusy))
-            coVerify(exactly = 0) { getYieldModePromoVariantUseCase() }
+            coVerify(exactly = 0) { getYieldModePromoVariantUseCase(userWalletId) }
         }
 
     private fun provideTestModels() = listOf(
@@ -324,7 +337,7 @@ internal class YieldModePromoTriggerTest {
     }
 
     private fun hangOnVariant() {
-        coEvery { getYieldModePromoVariantUseCase() } coAnswers { awaitCancellation() }
+        coEvery { getYieldModePromoVariantUseCase(userWalletId) } coAnswers { awaitCancellation() }
     }
 
     private fun resolveTo(resolution: YieldModePromoResolution) {

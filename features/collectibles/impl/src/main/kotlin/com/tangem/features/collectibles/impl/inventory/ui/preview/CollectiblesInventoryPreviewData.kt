@@ -132,5 +132,6 @@ internal object CollectiblesInventoryPreviewData {
             onActiveChange = {},
         ),
         isSearchMode = false,
+        isSearchShown = true,
     )
 }

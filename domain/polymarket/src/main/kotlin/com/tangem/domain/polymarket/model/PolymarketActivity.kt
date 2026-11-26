@@ -62,5 +62,7 @@ data class PolymarketActivityPage(val items: List<PolymarketActivity>, val nextC
 sealed interface PolymarketActivityError : PolymarketError {
     data object Network : PolymarketActivityError
 
+    data object WalletNotAuthorized : PolymarketActivityError
+
     data class Unknown(val httpCode: Int?, val detail: String?) : PolymarketActivityError
 }

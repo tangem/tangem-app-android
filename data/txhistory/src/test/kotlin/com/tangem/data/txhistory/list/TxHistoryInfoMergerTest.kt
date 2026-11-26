@@ -1054,10 +1054,12 @@ internal class TxHistoryInfoMergerTest {
             status = status,
             createdAtMillis = createdAtMillis,
             provider = provider,
+            providerId = "provider-id",
             payinHash = payinHash,
             payoutHash = payoutHash,
             fromAddress = fromAddress,
             payoutAddress = payoutAddress,
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(fromCurrency),
                 amount = fromAmount,

@@ -67,10 +67,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         onEditClick = { edited += it },
         onRailClick = { railClicks++ },
     )
-    private val factory = TangemPayBankWithdrawPreviewUMFactory(
-        sourceAccount = BankWithdrawSourceAccount.Payment(userWalletId),
-        callbacks = callbacks,
-    )
+    private val factory = factoryFor(account = BankWithdrawSourceAccount.Payment(userWalletId))
 
     @BeforeEach
     fun resetState() {
@@ -362,7 +359,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     @MethodSource("provideFromModels")
     fun `GIVEN source account WHEN create THEN amount card is from that account`(model: FromModel) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(draft = savedDraft(), state = PreviewState()) as Summary
@@ -392,11 +389,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideFooterModels")
-    fun `GIVEN source account and network fee WHEN create THEN rail fee footer and button follow the account`(
+    fun `GIVEN source account, network fee and MXN toggle WHEN create THEN rail fee footer and button follow them`(
         model: FooterModel,
     ) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account, isMxnEnabled = model.isMxnEnabled)
 
         // Act
         val actual = accountFactory.create(
@@ -414,6 +411,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     private fun provideFooterModels() = listOf(
         FooterModel(
             account = BankWithdrawSourceAccount.Payment(userWalletId),
+            isMxnEnabled = true,
             networkFee = BigDecimal.ZERO,
             expectedRailFee = "$1",
             expectedSummary = resourceReference(
@@ -423,7 +421,8 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             expectedSendText = resourceReference(R.string.common_send),
         ),
         FooterModel(
-            account = BankWithdrawSourceAccount.Money(userWalletId, productInstanceId = "instance-1"),
+            account = MONEY_ACCOUNT,
+            isMxnEnabled = false,
             networkFee = BigDecimal("0.03"),
             expectedRailFee = "$1.03",
             expectedSummary = resourceReference(
@@ -432,10 +431,22 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
             ),
             expectedSendText = resourceReference(R.string.money_account_send_pay_button, wrappedList("$501.03")),
         ),
+        FooterModel(
+            account = MONEY_ACCOUNT,
+            isMxnEnabled = true,
+            networkFee = BigDecimal("0.03"),
+            expectedRailFee = "$1.03",
+            expectedSummary = resourceReference(
+                R.string.money_account_send_fees_footer,
+                wrappedList(resourceReference(R.string.tangempay_bank_transfer_fee_ach)),
+            ),
+            expectedSendText = resourceReference(R.string.money_account_send_send_button, wrappedList("$501.03")),
+        ),
     )
 
     internal data class FooterModel(
         val account: BankWithdrawSourceAccount,
+        val isMxnEnabled: Boolean,
         val networkFee: BigDecimal,
         val expectedRailFee: String,
         val expectedSummary: TextReference,
@@ -614,7 +625,7 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     }
 
     @Test
-    fun `GIVEN money account SPEI draft without a quote yet WHEN create THEN quote values shimmer and Pay waits`() {
+    fun `GIVEN money account SPEI draft without a quote yet WHEN create THEN quote values shimmer and Send waits`() {
         // Act
         val actual = moneyAccountFactory().create(draft = speiDraft(), state = PreviewState()) as Summary
 
@@ -633,12 +644,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
         assertThat(actual.isSendEnabled).isFalse()
         assertThat(actual.sendText).isEqualTo(
-            resourceReference(R.string.money_account_send_pay_button, wrappedList("$500.03")),
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
         )
     }
 
     @Test
-    fun `GIVEN money account SPEI draft and a locked quote WHEN create THEN quote terms shown and Pay enabled`() {
+    fun `GIVEN money account SPEI draft and a locked quote WHEN create THEN quote terms shown and Send enabled`() {
         // Arrange
         val state = PreviewState(quote = LockedQuote(quote = speiQuote(), secondsLeft = 868))
 
@@ -647,16 +658,16 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
         // Assert
         val transfer = requireNotNull(actual.transfer)
-        assertThat(transfer.route.fee).isEqualTo("$5.48")
+        assertThat(transfer.route.fee).isEqualTo("$5.59")
         assertThat(transfer.conversion).isEqualTo(
             ConversionUM(
                 rate = "1 USD = 18.7 MXN",
-                recipientGets = "MX$9,247.15",
+                recipientGets = "MX$9,350",
                 rateLock = RateLockUM.Countdown(
                     text = resourceReference(R.string.money_account_send_rate_lock, wrappedList("14:28")),
                 ),
-                fees = speiFees(railFee = "$5.45"),
-                total = "$5.48",
+                fees = speiFees(railFee = "$5.56"),
+                total = "$5.59",
             ),
         )
         assertThat(transfer.sendingSummary).isEqualTo(
@@ -664,7 +675,27 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
         assertThat(actual.isSendEnabled).isTrue()
         assertThat(actual.sendText).isEqualTo(
-            resourceReference(R.string.money_account_send_pay_button, wrappedList("$500.03")),
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
+        )
+    }
+
+    @Test
+    fun `GIVEN quote off the requested amount WHEN create THEN its fees stay hidden and Send waits`() {
+        // Arrange
+        val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
+        val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
+
+        // Act
+        val actual = moneyAccountFactory().create(draft = speiDraft(), state = state) as Summary
+
+        // Assert
+        val transfer = requireNotNull(actual.transfer)
+        assertThat(transfer.route.fee).isNull()
+        assertThat(transfer.conversion?.fees).isEqualTo(speiFees(railFee = null))
+        assertThat(transfer.conversion?.total).isNull()
+        assertThat(actual.isSendEnabled).isFalse()
+        assertThat(actual.sendText).isEqualTo(
+            resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
         )
     }
 
@@ -679,9 +710,9 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         // Assert
         val transfer = requireNotNull(actual.transfer)
         val conversion = requireNotNull(transfer.conversion)
-        assertThat(transfer.route.fee).isEqualTo("~$5.53")
-        assertThat(conversion.fees).isEqualTo(speiFees(railFee = "~$5.50"))
-        assertThat(conversion.total).isEqualTo("~$5.53")
+        assertThat(transfer.route.fee).isEqualTo("~$5.59")
+        assertThat(conversion.fees).isEqualTo(speiFees(railFee = "~$5.56"))
+        assertThat(conversion.total).isEqualTo("~$5.59")
         assertThat(conversion.rateLock).isEqualTo(
             RateLockUM.Countdown(text = resourceReference(R.string.money_account_send_rate_lock, wrappedList("00:05"))),
         )
@@ -704,11 +735,11 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideNoConversionModels")
-    fun `GIVEN transfer that does not convert WHEN create THEN no conversion block and Pay does not wait`(
+    fun `GIVEN transfer that does not convert WHEN create THEN no conversion block and Send does not wait`(
         model: NoConversionModel,
     ) {
         // Arrange
-        val accountFactory = TangemPayBankWithdrawPreviewUMFactory(sourceAccount = model.account, callbacks = callbacks)
+        val accountFactory = factoryFor(account = model.account)
 
         // Act
         val actual = accountFactory.create(draft = model.draft, state = PreviewState()) as Summary
@@ -725,10 +756,14 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
 
     internal data class NoConversionModel(val account: BankWithdrawSourceAccount, val draft: BankWithdrawDraft)
 
-    private fun moneyAccountFactory() = TangemPayBankWithdrawPreviewUMFactory(
-        sourceAccount = MONEY_ACCOUNT,
-        callbacks = callbacks,
-    )
+    private fun moneyAccountFactory() = factoryFor(account = MONEY_ACCOUNT)
+
+    private fun factoryFor(account: BankWithdrawSourceAccount, isMxnEnabled: Boolean = true) =
+        TangemPayBankWithdrawPreviewUMFactory(
+            sourceAccount = account,
+            isMxnEnabled = isMxnEnabled,
+            callbacks = callbacks,
+        )
 
     private fun speiFees(railFee: String?) = persistentListOf(
         FeeRowUM(
@@ -747,7 +782,6 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
     )
 
     private fun speiQuote() = bankOfframpQuote(
-        feeAmount = BigDecimal("5.45"),
         expiresAt = DateTime.parse("2026-11-10T10:15:00Z"),
     )
 

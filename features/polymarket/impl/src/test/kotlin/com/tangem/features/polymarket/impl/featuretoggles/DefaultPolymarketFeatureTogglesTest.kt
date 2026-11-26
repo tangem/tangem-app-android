@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultPolymarketFeatureTogglesTest {
@@ -18,7 +19,7 @@ internal class DefaultPolymarketFeatureTogglesTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN toggles WHEN crypto up down is read THEN it is on only with phase two and fast orders`(
+    fun `GIVEN toggles WHEN crypto up down is read THEN it follows its own toggle alone`(
         model: CryptoUpDownModel,
     ) {
         // Arrange
@@ -39,6 +40,25 @@ internal class DefaultPolymarketFeatureTogglesTest {
         assertThat(actual).isEqualTo(model.expected)
     }
 
+    @ParameterizedTest
+    @CsvSource("true, false", "false, true")
+    fun `GIVEN other toggles in the opposite state WHEN event charts is read THEN it follows its own toggle alone`(
+        isEventChartsOn: Boolean,
+        areOtherTogglesOn: Boolean,
+    ) {
+        // Arrange
+        every { featureTogglesManager.isFeatureEnabled(any()) } returns areOtherTogglesOn
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED)
+        } returns isEventChartsOn
+
+        // Act
+        val actual = toggles.isPolymarketEventChartsEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isEventChartsOn)
+    }
+
     data class CryptoUpDownModel(
         val isPhaseTwoOn: Boolean,
         val isFastOrdersOn: Boolean,
@@ -48,8 +68,9 @@ internal class DefaultPolymarketFeatureTogglesTest {
 
     private fun provideTestModels() = listOf(
         CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
-        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = false),
-        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = false),
+        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = false, isFastOrdersOn = true, isCryptoUpDownOn = true, expected = true),
+        CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = false, isCryptoUpDownOn = true, expected = true),
         CryptoUpDownModel(isPhaseTwoOn = true, isFastOrdersOn = true, isCryptoUpDownOn = false, expected = false),
     )
 }

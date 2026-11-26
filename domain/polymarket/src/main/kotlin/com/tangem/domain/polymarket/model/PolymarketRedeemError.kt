@@ -10,6 +10,8 @@ sealed interface PolymarketRedeemError : PolymarketError {
 
     data object Unauthorized : PolymarketRedeemError
 
+    data object WalletNotAuthorized : PolymarketRedeemError
+
     /** `404` — the id is unknown **or belongs to another wallet**; stop polling, never retry. */
     data object NotFound : PolymarketRedeemError
 

@@ -27,8 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerWMax
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.checkbox.TangemCheckmark
 import com.tangem.core.ui.ds2.search.TangemSearch
@@ -107,15 +106,12 @@ private fun BoxScope.Content(state: SelectNetworksUM, modifier: Modifier = Modif
         }
     }
     TangemButton(
+        buttonUM = state.doneButton,
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = doneButtonVerticalPadding)
             .imePadding(),
-        onClick = state.doneButton.onClick,
-        isEnabled = state.doneButton.isEnabled,
-        size = TangemButton.Size.X12,
-        text = state.doneButton.text,
     )
 }
 
@@ -282,7 +278,8 @@ private fun Preview_SelectNetworksContent() {
                 selectAllButton = SelectNetworksUM.SelectAllButtonUM.SelectAll,
                 doneButton = TangemButtonUM(
                     text = TextReference.Res(R.string.common_done),
-                    type = TangemButtonType.Primary,
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X12,
                     isEnabled = true,
                     onClick = {},
                 ),

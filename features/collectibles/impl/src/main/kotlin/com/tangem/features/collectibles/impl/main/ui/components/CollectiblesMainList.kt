@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -91,7 +92,7 @@ private fun LazyListScope.headerItem(state: CollectiblesMainUM, isHeaderShown: B
         Column(modifier = Modifier.alpha(alpha).animateContentSize()) {
             CollectiblesBalanceBlock(balance = state.balance)
             CollectiblesActionsBlock(actions = state.actions)
-            if (state.isRegionRestricted) RegionRestrictedBanner()
+            state.regionRestrictionDescription?.let { description -> RegionRestrictedBanner(description) }
             (state.relink as? CollectiblesMainUM.RelinkUM.Shown)?.let { relink -> RelinkBanner(relink = relink) }
             CollectiblesPendingPacks(packs = state.pendingPacks, modifier = Modifier.padding(bottom = 8.dp))
             state.collection?.let { collection -> CollectiblesCollectionWidget(state = collection) }
@@ -100,10 +101,10 @@ private fun LazyListScope.headerItem(state: CollectiblesMainUM, isHeaderShown: B
 }
 
 @Composable
-private fun RegionRestrictedBanner() {
+private fun RegionRestrictedBanner(description: TextReference) {
     TangemMessageBanner(
         title = resourceReference(R.string.collectibles_region_restrictions_title),
-        description = resourceReference(R.string.collectibles_region_restrictions_subtitle),
+        description = description,
         variant = TangemMessageBanner.Variant.Warning,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
     )
