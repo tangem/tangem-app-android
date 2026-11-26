@@ -1560,6 +1560,8 @@
   <string name="money_account_main_status_dialog_view_status">Visualizza stato</string>
   <string name="money_account_main_status_failed">Non riuscito</string>
   <string name="money_account_main_status_verification">Verifica in corso…</string>
+  <string name="money_account_main_status_yield_mode_disabled">Modalità rendimento disattivata</string>
+  <string name="money_account_main_status_yield_mode_enabled">Modalità rendimento attivata</string>
   <string name="money_account_onboarding_currency_card_caption">Valuta del conto</string>
   <string name="money_account_onboarding_description">Funziona come un normale conto bancario. Basato sulle criptovalute e interamente sotto il Suo controllo.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay non è una banca. Le coordinate del conto sono fornite da SSB Bank. I fondi sono detenuti come USDC, non come depositi presso SSB Bank. USDC non è assicurato dalla FDIC.</string>
@@ -1587,6 +1589,7 @@
   <string name="money_account_send_pay_button">Paga %s</string>
   <string name="money_account_send_rate_lock">Tasso bloccato per %s</string>
   <string name="money_account_send_recipient_gets">Il destinatario riceve</string>
+  <string name="money_account_send_send_button">Invia %s</string>
   <string name="money_account_send_unavailable_description">Riprovare tra 5 minuti</string>
   <string name="money_account_send_unavailable_title">Operazione attualmente non disponibile</string>
   <string name="news_all_news">Tutte le notizie</string>

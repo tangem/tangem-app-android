@@ -470,6 +470,7 @@
   <string name="common_privacy_policy">Política de privacidad</string>
   <string name="common_range">%1$s-%2$s</string>
   <string name="common_range_with_space">%1$s — %2$s</string>
+  <string name="common_rate">Tipo de cambio</string>
   <string name="common_read_more">Leer más</string>
   <string name="common_receive">Recibir</string>
   <string name="common_received">Recibido</string>
@@ -1652,6 +1653,8 @@
   <string name="money_account_main_status_dialog_view_status">Ver estado</string>
   <string name="money_account_main_status_failed">Error</string>
   <string name="money_account_main_status_verification">Verificación en curso…</string>
+  <string name="money_account_main_status_yield_mode_disabled">Modo Rendimiento desactivado</string>
+  <string name="money_account_main_status_yield_mode_enabled">Modo Rendimiento activado</string>
   <string name="money_account_onboarding_currency_card_caption">Moneda de la cuenta</string>
   <string name="money_account_onboarding_description">Funciona como una cuenta bancaria normal, con tecnología cripto y totalmente bajo su control.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay no es un banco. Los datos de la cuenta los proporciona SSB Bank. Los fondos se mantienen como USDC, no como depósitos en SSB Bank. USDC no está asegurado por la FDIC.</string>
@@ -1679,6 +1682,7 @@
   <string name="money_account_send_pay_button">Pagar %s</string>
   <string name="money_account_send_rate_lock">Tipo de cambio fijo por %s</string>
   <string name="money_account_send_recipient_gets">El destinatario recibe</string>
+  <string name="money_account_send_send_button">Enviar %s</string>
   <string name="money_account_send_unavailable_description">Inténtelo de nuevo en 5 minutos</string>
   <string name="money_account_send_unavailable_title">Operación no disponible en este momento</string>
   <string name="news_all_news">Todas las noticias</string>
@@ -2855,10 +2859,17 @@
   <string name="swapping_high_price_impact_title">Alto impacto en los precios</string>
   <string name="swapping_insufficient_funds">Fondos insuficientes</string>
   <string name="swapping_insufficient_funds_description">No hay fondos suficientes para completar esta transacción. Reduzca el importe a recibir o añada más fondos.</string>
+  <string name="swapping_liquidity_exceeded_text">Este intercambio supera la liquidez disponible y daría lugar a una cotización notablemente peor. Pruebe a reducir el importe, elegir otro proveedor u otro token.</string>
+  <string name="swapping_liquidity_impact_text">El volumen de este intercambio puede afectar de forma significativa al precio. Recibirá menos que la cotización actual del mercado. Pruebe a reducir el importe, elegir otro proveedor u otro token.</string>
+  <string name="swapping_liquidity_impact_title">Impacto en la liquidez</string>
   <string name="swapping_permission_header">Dar autorización</string>
+  <string name="swapping_rate_experience_button">Valorar experiencia</string>
+  <string name="swapping_rate_experience_sheet_title">Valore su experiencia</string>
   <string name="swapping_rate_experience_title">Valore su experiencia con el proveedor</string>
   <string name="swapping_rate_feedback_placeholder">Escriba sus comentarios (opcional)</string>
+  <string name="swapping_rate_feedback_sent">Comentarios enviados</string>
   <string name="swapping_rate_feedback_submit">Enviar comentarios</string>
+  <string name="swapping_rate_feedback_subtitle">Puede dejar comentarios adicionales</string>
   <string name="swapping_rate_feedback_title">¿Qué influyó en su \nexperiencia?</string>
   <string name="swapping_swap_action">Intercambiar</string>
   <string name="swapping_swap_action_in_progress">Intercambiando...</string>
@@ -3443,6 +3454,10 @@
   <string name="tangempay_withdraw_bank_error_recipient_region">Las transferencias a la región del destinatario no están disponibles por ahora</string>
   <string name="tangempay_withdraw_bank_error_region_title">Las transferencias no están disponibles</string>
   <string name="tangempay_withdraw_bank_error_sender_region">Las transferencias desde tu región no están disponibles por ahora</string>
+  <plurals name="tangempay_withdraw_bank_eta_business_days">
+    <item quantity="one">%d día hábil</item>
+    <item quantity="other">%d días hábiles</item>
+  </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">El mismo día hábil</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">En unos minutos</string>
   <string name="tangempay_withdraw_bank_field_account_number">Número de cuenta</string>
@@ -3609,6 +3624,7 @@
   <string name="twins_recreate_toolbar">Tangem Twin</string>
   <string name="twins_recreate_warning">Esta acción es irreversible. No tendrá acceso la billetera antigua.</string>
   <string name="twins_scan_twin_with_number">Toque la tarjeta gemela con el número %s y no la retire hasta el final de la operación</string>
+  <string name="tx_history_details_get_help_button">Obtener ayuda</string>
   <string name="unexpected_error_description">Por favor, inténtelo de nuevo más tarde. Si el problema persiste, póngase en contacto con el servicio de soporte.</string>
   <string name="unexpected_error_title">¡Algo salió mal!</string>
   <string name="universal_error">Hemos encontrado un error. Código de error: %s. Póngase en contacto con nuestro servicio de soporte.</string>
