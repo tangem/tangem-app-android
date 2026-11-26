@@ -1,7 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.INTERVAL_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ORDER_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.markets.PreselectedMarketsInterval
@@ -25,3 +23,6 @@ internal class MarketsDeepLinkHandler @Inject constructor() : DeepLinkHandler {
         const val DEEPLINK_KEY = "tangem://markets"
     }
 }
+
+private const val ORDER_KEY = "order"
+private const val INTERVAL_KEY = "interval"

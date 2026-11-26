@@ -1,8 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.SECTION_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
@@ -52,7 +50,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN assets section WHEN handled THEN requests the real assets section`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "assets"))
+        handle(queryParams = mapOf("section" to "assets"))
 
         // Assert
         verify(exactly = 1) { feedEntryController.request(FeedEntryRequest(section = FeedSection.Assets)) }
@@ -61,7 +59,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN unknown section WHEN handled THEN requests no section so the default tab opens`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "nonsense"))
+        handle(queryParams = mapOf("section" to "nonsense"))
 
         // Assert
         verify(exactly = 1) { feedEntryController.request(FeedEntryRequest(section = null)) }
@@ -70,7 +68,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN category WHEN handled THEN it is forwarded unvalidated for the tab to resolve`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "crypto", CATEGORY_KEY to "layer-1"))
+        handle(queryParams = mapOf("section" to "crypto", "category" to "layer-1"))
 
         // Assert
         verify(exactly = 1) {
@@ -83,7 +81,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN blank category WHEN handled THEN no category is requested`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "crypto", CATEGORY_KEY to " "))
+        handle(queryParams = mapOf("section" to "crypto", "category" to " "))
 
         // Assert
         verify(exactly = 1) { feedEntryController.request(FeedEntryRequest(section = FeedSection.Crypto)) }
@@ -92,7 +90,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN earn section and staking type WHEN handled THEN requests that earn type`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "earn", TYPE_KEY to "staking"))
+        handle(queryParams = mapOf("section" to "earn", TYPE_KEY to "staking"))
 
         // Assert
         verify(exactly = 1) {
@@ -105,7 +103,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN a type the app has no filter for WHEN handled THEN the section opens unfiltered`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "earn", TYPE_KEY to "embedded_yield"))
+        handle(queryParams = mapOf("section" to "earn", TYPE_KEY to "embedded_yield"))
 
         // Assert
         verify(exactly = 1) { feedEntryController.request(FeedEntryRequest(section = FeedSection.Earn)) }
@@ -133,7 +131,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @Test
     fun `GIVEN for you section WHEN handled THEN the wallet is uncovered`() {
         // Act
-        handle(queryParams = mapOf(SECTION_KEY to "foryou"))
+        handle(queryParams = mapOf("section" to "foryou"))
 
         // Assert
         verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
@@ -141,19 +139,19 @@ internal class DiscoverDeepLinkHandlerTest {
 
     private fun provideTestModels() = listOf(
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "foryou"),
+            queryParams = mapOf("section" to "foryou"),
             expected = FeedEntryRequest(isForYou = true),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "foryou", FILTER_KEY to "category", CATEGORY_KEY to "layer-1"),
+            queryParams = mapOf("section" to "foryou", FILTER_KEY to "category", "category" to "layer-1"),
             expected = FeedEntryRequest(isForYou = true),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "crypto", FILTER_KEY to "category"),
+            queryParams = mapOf("section" to "crypto", FILTER_KEY to "category"),
             expected = FeedEntryRequest(section = FeedSection.Crypto, sheet = FeedFilterSheet.Category),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "crypto", FILTER_KEY to "category", CATEGORY_KEY to "layer-1"),
+            queryParams = mapOf("section" to "crypto", FILTER_KEY to "category", "category" to "layer-1"),
             expected = FeedEntryRequest(
                 section = FeedSection.Crypto,
                 categoryId = "layer-1",
@@ -161,15 +159,15 @@ internal class DiscoverDeepLinkHandlerTest {
             ),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "assets", FILTER_KEY to "category"),
+            queryParams = mapOf("section" to "assets", FILTER_KEY to "category"),
             expected = FeedEntryRequest(section = FeedSection.Assets, sheet = FeedFilterSheet.Category),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "earn", FILTER_KEY to "network"),
+            queryParams = mapOf("section" to "earn", FILTER_KEY to "network"),
             expected = FeedEntryRequest(section = FeedSection.Earn, sheet = FeedFilterSheet.Network),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "earn", FILTER_KEY to "type", TYPE_KEY to "staking"),
+            queryParams = mapOf("section" to "earn", FILTER_KEY to "type", TYPE_KEY to "staking"),
             expected = FeedEntryRequest(
                 section = FeedSection.Earn,
                 earnType = PreselectedEarnType.Staking,
@@ -177,19 +175,19 @@ internal class DiscoverDeepLinkHandlerTest {
             ),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "crypto", FILTER_KEY to "type"),
+            queryParams = mapOf("section" to "crypto", FILTER_KEY to "type"),
             expected = FeedEntryRequest(section = FeedSection.Crypto),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "assets", FILTER_KEY to "network"),
+            queryParams = mapOf("section" to "assets", FILTER_KEY to "network"),
             expected = FeedEntryRequest(section = FeedSection.Assets),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "earn", FILTER_KEY to "category"),
+            queryParams = mapOf("section" to "earn", FILTER_KEY to "category"),
             expected = FeedEntryRequest(section = FeedSection.Earn),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "earn", FILTER_KEY to "nonsense"),
+            queryParams = mapOf("section" to "earn", FILTER_KEY to "nonsense"),
             expected = FeedEntryRequest(section = FeedSection.Earn),
         ),
         EntryModel(
@@ -197,7 +195,7 @@ internal class DiscoverDeepLinkHandlerTest {
             expected = FeedEntryRequest(),
         ),
         EntryModel(
-            queryParams = mapOf(SECTION_KEY to "assets"),
+            queryParams = mapOf("section" to "assets"),
             expected = FeedEntryRequest(section = FeedSection.Assets),
         ),
     )

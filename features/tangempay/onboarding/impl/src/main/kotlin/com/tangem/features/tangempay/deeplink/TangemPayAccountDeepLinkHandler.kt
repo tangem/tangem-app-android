@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.SCREEN_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -116,3 +115,5 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
         )
     }
 }
+
+private const val SCREEN_KEY = "screen"

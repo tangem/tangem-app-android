@@ -1,7 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.SECTION_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -46,3 +44,6 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
         const val FILTER_KEY = "filter"
     }
 }
+
+private const val SECTION_KEY = "section"
+private const val CATEGORY_KEY = "category"
