@@ -45,7 +45,7 @@ internal class ReceiveHelperInstructionFactoryTest {
     inner class Exchange {
 
         @Test
-        fun `GIVEN ERC20 token WHEN create for Coinbase THEN five steps with token and network args`() {
+        fun `GIVEN ERC20 token WHEN create for Coinbase THEN five steps with token and network args and no tip`() {
             // Arrange
             val factory = ReceiveHelperInstructionFactory(currency = usdt, reserveAmount = null)
             val expected = ReceiveHelperInstruction(
@@ -86,7 +86,7 @@ internal class ReceiveHelperInstructionFactoryTest {
                         description = resourceReference(R.string.receive_helper_coinbase_send_description),
                     ),
                 ),
-                tip = resourceReference(R.string.receive_helper_other_tip),
+                tip = null,
             )
 
             // Act

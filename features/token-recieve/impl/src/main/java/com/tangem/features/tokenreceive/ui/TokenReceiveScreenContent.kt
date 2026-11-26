@@ -42,6 +42,7 @@ import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_chevron_expand_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
@@ -164,7 +165,7 @@ private fun HowToReceiveRow(state: HowToReceiveUM) {
                 ) {
                     TangemIcon(
                         TangemIconUM.Icon(
-                            imageVector = Icons.ic_info_20,
+                            imageVector = Icons.ic_chevron_expand_20,
                             tintReference = { TangemTheme.colors3.icon.primary },
                         ),
                     )
