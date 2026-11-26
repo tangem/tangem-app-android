@@ -24,6 +24,8 @@ interface CollectiblesRepository {
         batchSize: Int,
     ): CollectibleGachaMachinesBatchFlow
 
+    fun clearMachinesCache()
+
     fun getMachineNftsBatchFlow(
         context: CollectibleGachaMachineNftsBatchingContext,
         batchSize: Int,
