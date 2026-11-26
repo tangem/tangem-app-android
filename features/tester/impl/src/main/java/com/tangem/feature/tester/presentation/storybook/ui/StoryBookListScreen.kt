@@ -23,7 +23,6 @@ import com.tangem.feature.tester.presentation.storybook.page.contextmenu.tangemC
 import com.tangem.feature.tester.presentation.storybook.page.deviceicon.deviceIconStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.dsComponentsListStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.headerrow.tangemHeaderRowStoryFactory
-import com.tangem.feature.tester.presentation.storybook.page.message.tangemMessageStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.opportunities.opportunitiesBGStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.pagerindicator.tangemPagerIndicatorStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.placeholder.placeholderStoryFactory
@@ -52,7 +51,6 @@ private fun buildStories() = listOf(
     StoryItem(title = "🏷️ Badge", factory = tangemBadgeStoryFactory),
     StoryItem(title = "✨ Opportunities BG", factory = opportunitiesBGStoryFactory),
     StoryItem(title = "🌌 Northern Lights Background", factory = northernLightsStoryFactory),
-    StoryItem(title = "💬 Message", factory = tangemMessageStoryFactory),
     StoryItem(title = "☑️ Checkbox", factory = tangemCheckboxStoryFactory),
     StoryItem(title = "🪙 Token Row", factory = tangemTokenRowStoryFactory),
     StoryItem(title = "📑 Header Row", factory = tangemHeaderRowStoryFactory),
