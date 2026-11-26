@@ -4,6 +4,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.lending.impl.supplier.LendingAssetState
 import com.tangem.features.earn.lending.impl.supplier.LendingSnapshot
+import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
@@ -33,8 +34,8 @@ internal class LendingSummaryConverter(
             rate = rate,
             position = position?.let { EarnPositionSummary(it.cryptoAmount) },
             source = state.source,
-            onClickAction = position?.let { LendingNavigationAction.OpenPosition }
-                ?: LendingNavigationAction.OpenPicker,
+            onClickAction = position?.let { EarnNavigationAction.OpenPosition }
+                ?: EarnNavigationAction.OpenPicker,
         )
     }
 }

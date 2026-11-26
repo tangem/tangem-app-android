@@ -76,15 +76,12 @@ internal fun createRateEntry(
     route: Route? = null,
 ) = EarnRateEntry(rate = rate, isActive = isActive, source = source, route = route)
 
-/**
- * A product whose summaries, rank, legacy flag and refresh result are set by the test; everything else comes from the
- * Lending fake. [summariesCalls] counts calls of `summaries`, [collectCount] counts collections of the returned flow,
- * [refreshCalls] counts calls of `refresh`.
- */
 internal class TestEarnProduct(
     override val id: EarnProductId,
     override val rank: Int = 0,
-    private val summariesFlow: Flow<Map<CryptoCurrency.ID, EarnProductSummary>> = emptyFlow(),
+    summariesFlow: Flow<Map<CryptoCurrency.ID, EarnProductSummary>> = emptyFlow(),
+    private val offersFlow: Flow<Map<CryptoCurrency.ID, List<EarnProductSummary>>> =
+        summariesFlow.map { summaries -> summaries.mapValues { (_, summary) -> listOf(summary) } },
     private val refreshResult: Either<Throwable, Unit> = Unit.right(),
     override val badgeAccent: EarnBadgeAccent = EarnBadgeAccent.Success,
     private val loadingCurrencies: Set<CryptoCurrency.ID> = emptySet(),
@@ -115,7 +112,7 @@ internal class TestEarnProduct(
         summariesWalletIdsLog += userWalletId
         return flow {
             collectCount++
-            emitAll(summariesFlow.map { EarnSummaries(byCurrency = it, loadingCurrencies = loadingCurrencies) })
+            emitAll(offersFlow.map { EarnSummaries(byCurrency = it, loadingCurrencies = loadingCurrencies) })
         }
     }
 
