@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.collectLatest
  * Full chart with foreground-only motion and touch inspection. [timeRange] is the caller's window policy;
  * its argument already includes [renderDelayMillis] and is capped at [freezeAtMillis]. No window duration is assumed.
  * Change [windowId] when switching events/windows to discard the old animation and selection.
+ * [minimumPriceSpan] is the least price difference the scale spreads over its height.
+ * With no [points] yet the chart shows its loading skeleton.
  * Rendering never subscribes to a price source or derives an event's result.
  */
 @Composable
@@ -37,12 +39,30 @@ fun PolymarketLiveCryptoChart(
     modifier: Modifier = Modifier,
     freezeAtMillis: Long? = null,
     renderDelayMillis: Long = DEFAULT_RENDER_DELAY_MILLIS,
+    minimumPriceSpan: Double = 0.0,
 ) {
     require(renderDelayMillis >= 0)
+    if (points.isEmpty()) {
+        CryptoChartSkeleton(modifier)
+        return
+    }
     key(windowId) {
-        val snapshot = remember(points, targetPrice, timeRange, timeProvider, freezeAtMillis, renderDelayMillis) {
+        val snapshot = remember(
+            points,
+            targetPrice,
+            timeRange,
+            timeProvider,
+            freezeAtMillis,
+            renderDelayMillis,
+            minimumPriceSpan,
+        ) {
             val time = cryptoRenderTime(timeProvider.nowMillis(), renderDelayMillis, freezeAtMillis)
-            Snapshot(points, timeRange(time), targetPrice)
+            Snapshot(
+                points = points,
+                range = timeRange(time),
+                targetPrice = targetPrice,
+                minimumPriceSpan = minimumPriceSpan,
+            )
         }
         val frame = rememberCryptoChartFrame(
             snapshot = snapshot,
@@ -72,9 +92,7 @@ private fun rememberCryptoChartFrame(
     freezeAtMillis: Long?,
     renderDelayMillis: Long,
 ): State<CryptoChartFrame> {
-    val frame = remember { mutableStateOf(
-        CryptoChartFrame.from(snapshot.points, snapshot.range, snapshot.targetPrice),
-    ) }
+    val frame = remember { mutableStateOf(CryptoChartFrame.from(snapshot)) }
     val latestSnapshot = rememberUpdatedState(snapshot)
     val latestRange = rememberUpdatedState(timeRange)
     val latestFreeze = rememberUpdatedState(freezeAtMillis)
@@ -104,6 +122,7 @@ private fun rememberCryptoChartFrame(
                         target = data.targetPrice,
                         frameMillis = frameMillis,
                         motionScale = if (isSettled) 0f else scale,
+                        minimumPriceSpan = data.minimumPriceSpan,
                     )
                     if (isSettled) break
                     if (scale == 0f) delay(REDUCED_MOTION_REFRESH_MILLIS)

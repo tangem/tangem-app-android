@@ -49,6 +49,7 @@ internal fun cryptoFixture(sample: Story.Sample, interval: Story.Interval, targe
             Story.Target.Below -> base - amplitude * 10
             Story.Target.Hidden -> null
         },
+        minimumPriceSpan = base * 0.0003,
     )
 }
 

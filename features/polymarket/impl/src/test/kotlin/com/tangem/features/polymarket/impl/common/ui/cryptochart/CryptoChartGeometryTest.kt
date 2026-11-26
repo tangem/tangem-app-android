@@ -36,7 +36,7 @@ internal class CryptoChartGeometryTest {
     }
 
     @Test
-    fun `GIVEN only old observations WHEN displaying new window THEN no price is extrapolated`() {
+    fun `GIVEN a quote a little before the window WHEN clipping THEN the line holds its price across the window`() {
         // Arrange
         val points = listOf(Point(0, 100.0), Point(10, 200.0))
 
@@ -44,8 +44,32 @@ internal class CryptoChartGeometryTest {
         val visible = points.visiblePoints(TimeRange(20, 30))
 
         // Assert
-        assertThat(visible).isEmpty()
+        assertThat(visible).containsExactly(Point(20, 200.0), Point(30, 200.0)).inOrder()
         assertThat(points.priceAt(20)).isNull()
+    }
+
+    @Test
+    fun `GIVEN a quote inside a long window WHEN clipping THEN the head stops five seconds after it`() {
+        // Arrange
+        val points = listOf(Point(0, 100.0), Point(1_000, 200.0))
+
+        // Act
+        val visible = points.visiblePoints(TimeRange(0, 60_000))
+
+        // Assert
+        assertThat(visible).containsExactly(Point(0, 100.0), Point(1_000, 200.0), Point(6_000, 200.0)).inOrder()
+    }
+
+    @Test
+    fun `GIVEN quotes older than the head reaches WHEN clipping THEN nothing is shown`() {
+        // Arrange
+        val points = listOf(Point(0, 100.0), Point(1_000, 200.0))
+
+        // Act
+        val visible = points.visiblePoints(TimeRange(7_000, 60_000))
+
+        // Assert
+        assertThat(visible).isEmpty()
     }
 
     @Test
@@ -62,7 +86,7 @@ internal class CryptoChartGeometryTest {
 
     @ParameterizedTest
     @ValueSource(longs = [0, 50, 100])
-    fun `GIVEN one observation WHEN displaying its interval THEN exactly one point is shown`(timestamp: Long) {
+    fun `GIVEN one observation WHEN displaying its interval THEN the line runs from it to the end`(timestamp: Long) {
         // Arrange
         val point = Point(timestamp, 100.0)
 
@@ -70,7 +94,7 @@ internal class CryptoChartGeometryTest {
         val visible = listOf(point).visiblePoints(TimeRange(0, 100))
 
         // Assert
-        assertThat(visible).containsExactly(point)
+        assertThat(visible).isEqualTo(listOf(point, Point(100, 100.0)).distinct())
     }
 
     @ParameterizedTest
@@ -80,9 +104,11 @@ internal class CryptoChartGeometryTest {
         val points = listOf(Point(0, price), Point(10, price))
 
         // Act
-        val scale = CryptoChartScale.from(points, null)
-        val labels = scale.ticks(11).map {
-            BigDecimal.valueOf(it).setScale(scale.fractionDigits(11), RoundingMode.HALF_UP).toPlainString()
+        val scale = CryptoChartScale.fitted(points, target = null, minimumSpan = 0.0)
+        val labels = buildList {
+            scale.forEachTick { value, fractionDigits, _ ->
+                add(BigDecimal.valueOf(value).setScale(fractionDigits, RoundingMode.HALF_UP).toPlainString())
+            }
         }
 
         // Assert
@@ -90,7 +116,68 @@ internal class CryptoChartGeometryTest {
         assertThat(scale.y(price)).isAtMost(1f)
         assertThat(scale.min).isAtLeast(0.0)
         assertThat(scale.max).isGreaterThan(scale.min)
-        assertThat(labels.distinct()).hasSize(11)
+        assertThat(labels.size).isIn(5..11)
+        assertThat(labels).containsNoDuplicates()
+    }
+
+    @Test
+    fun `GIVEN a grid changing its step WHEN listing ticks THEN shared lines stay and the rest cross-fade`() {
+        // Arrange
+        val scale = CryptoChartScale(min = 100.0, max = 120.0, step = 10.0, fadingStep = 5.0, stepProgress = 0.25f)
+
+        // Act
+        val ticks = buildList { scale.forEachTick { value, _, alpha -> add(value to alpha) } }
+
+        // Assert
+        assertThat(ticks).containsExactly(
+            100.0 to 1f,
+            110.0 to 1f,
+            120.0 to 1f,
+            105.0 to 0.75f,
+            115.0 to 0.75f,
+        ).inOrder()
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = [1e16, 1e-11, 4.9e-324])
+    fun `GIVEN a price no feed would send WHEN scaling THEN the ticks are few and the price has a place`(
+        price: Double,
+    ) {
+        // Arrange
+        val points = listOf(Point(0, price), Point(10, price))
+
+        // Act
+        val scale = CryptoChartScale.fitted(points, target = null, minimumSpan = 0.0)
+        var ticks = 0
+        scale.forEachTick { _, _, _ -> ticks++ }
+
+        // Assert
+        assertThat(ticks).isAtMost(CryptoChartScale.MAXIMUM_TICK_COUNT + 1)
+        assertThat(scale.y(price).isNaN()).isFalse()
+    }
+
+    @Test
+    fun `GIVEN a scale of no height WHEN placing a price THEN it stands in the middle`() {
+        // Arrange
+        val scale = CryptoChartScale(min = 100.0, max = 100.0, step = 1.0)
+
+        // Act
+        val y = scale.y(100.0)
+
+        // Assert
+        assertThat(y).isEqualTo(0.5f)
+    }
+
+    @Test
+    fun `GIVEN a least span wider than the prices WHEN scaling THEN the range covers that span`() {
+        // Arrange
+        val points = listOf(Point(0, 75_000.0), Point(10, 75_001.0))
+
+        // Act
+        val scale = CryptoChartScale.fitted(points, target = null, minimumSpan = 22.5)
+
+        // Assert
+        assertThat(scale.max - scale.min).isAtLeast(22.5)
     }
 
     @Test
@@ -99,10 +186,10 @@ internal class CryptoChartGeometryTest {
         val points = listOf(Point(0, 75_000.0), Point(10, 75_010.0))
 
         // Act
-        val scale = CryptoChartScale.from(points, 10_000.0)
+        val scale = CryptoChartScale.fitted(points, target = 10_000.0, minimumSpan = 0.0)
 
         // Assert
-        assertThat(scale).isEqualTo(CryptoChartScale.from(points, null))
+        assertThat(scale).isEqualTo(CryptoChartScale.fitted(points, target = null, minimumSpan = 0.0))
         assertThat(scale.y(10_000.0)).isGreaterThan(1f)
     }
 
