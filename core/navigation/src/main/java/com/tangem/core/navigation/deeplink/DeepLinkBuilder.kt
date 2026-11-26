@@ -1,12 +1,11 @@
-package com.tangem.common.routing.deeplink
+package com.tangem.core.navigation.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.TANGEM_SCHEME
 import java.net.URLEncoder
 
 /** Builder class for constructing deep links with a fluent interface */
 class DeepLinkBuilder {
 
-    private var scheme: String = TANGEM_SCHEME
+    private var scheme: String = DeepLinkScheme.Tangem.scheme
     private var action: String = ""
     private val pathParams: MutableList<String> = mutableListOf()
     private val queryParams: MutableMap<String, String> = mutableMapOf()
