@@ -38,4 +38,9 @@ internal class DefaultSwapFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.AND_19147_SWAP_FROM_AMOUNT_BEFORE_TO_ENABLED,
         )
+
+    override val isSwapLiquidityImpactEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.AND_19148_SWAP_LIQUIDITY_IMPACT_ENABLED,
+        )
 }
