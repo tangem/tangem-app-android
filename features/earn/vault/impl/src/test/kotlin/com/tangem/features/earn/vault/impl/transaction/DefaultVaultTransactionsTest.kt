@@ -20,6 +20,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createBatch
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createMarket
+import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createVerifiedDeposit
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -67,12 +68,7 @@ internal class DefaultVaultTransactionsTest {
         val actual = transactions.prepareDeposit(userWallet, state, amount)
 
         // Assert
-        val expected = VerifiedVaultBatch.Deposit(
-            preparation = preparation,
-            market = market,
-            blockchain = Blockchain.Ethereum,
-            owner = OWNER,
-        )
+        val expected = createVerifiedDeposit(owner = OWNER, market = market, preparation = preparation)
         assertThat(actual).isEqualTo(expected.right())
         coVerifyOrder {
             repository.prepareDeposit(walletId, market.id, OWNER, amount)
@@ -192,12 +188,7 @@ internal class DefaultVaultTransactionsTest {
     fun `GIVEN verified deposit WHEN build THEN builder gets stored market, blockchain and prepared owner`() {
         // Arrange
         val fee = mockk<Fee.Ethereum>()
-        val deposit = VerifiedVaultBatch.Deposit(
-            preparation = EarnVaultDepositPreparation(createBatch(emptyList()), amount),
-            market = market,
-            blockchain = Blockchain.Ethereum,
-            owner = OWNER,
-        )
+        val deposit = createVerifiedDeposit(owner = OWNER, market = market)
         every { builder.deposit(any(), any(), any(), any(), any()) } returns emptyList<VaultStepTransaction>().right()
 
         // Act

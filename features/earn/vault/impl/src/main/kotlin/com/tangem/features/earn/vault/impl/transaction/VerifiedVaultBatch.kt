@@ -11,18 +11,25 @@ internal sealed interface VerifiedVaultBatch {
     val market: EarnVaultMarket
     val blockchain: Blockchain
     val owner: String
+    val batchId: String
 
     data class Deposit(
         val preparation: EarnVaultDepositPreparation,
         override val market: EarnVaultMarket,
         override val blockchain: Blockchain,
         override val owner: String,
-    ) : VerifiedVaultBatch
+    ) : VerifiedVaultBatch {
+
+        override val batchId: String get() = preparation.batch.batchId
+    }
 
     data class Withdrawal(
         val preparation: EarnVaultWithdrawPreparation,
         override val market: EarnVaultMarket,
         override val blockchain: Blockchain,
         override val owner: String,
-    ) : VerifiedVaultBatch
+    ) : VerifiedVaultBatch {
+
+        override val batchId: String get() = preparation.batch.batchId
+    }
 }
