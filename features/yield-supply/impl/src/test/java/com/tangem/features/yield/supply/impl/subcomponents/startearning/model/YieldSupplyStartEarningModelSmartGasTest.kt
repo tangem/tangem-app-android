@@ -11,6 +11,7 @@ import com.tangem.blockchain.common.Token
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.domain.account.models.AccountStatusList
@@ -35,6 +36,8 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -549,6 +552,43 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
             }
         }
 
+    @Test
+    fun `GIVEN Money account token cannot pay WHEN fee loaded THEN fee error in the token not the native coin`() =
+        runTest {
+            // Arrange
+            stubBatchEstimate(nativeFee().right())
+            stubPickedEstimate(cryptoCurrencyStatus, GetFeeError.GaslessError.NoSupportedTokensFound.left())
+            val model = createMoneyAccountModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+            assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
+            coVerify {
+                notificationsUpdateTrigger.triggerUpdate(
+                    YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.GaslessError.NotEnoughFunds),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN Money account token can pay WHEN fee loaded THEN fee quoted in the token`() = runTest {
+        // Arrange
+        stubBatchEstimate(nativeFee().right())
+        stubPickedEstimate(cryptoCurrencyStatus, gaslessFee(token.id).right())
+        val model = createMoneyAccountModel()
+
+        // Act
+        advanceUntilIdle()
+
+        // Assert
+        val feeUM = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
+        assertThat(feeUM.gaslessFee).isEqualTo(gaslessFee(token.id))
+        assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
+    }
+
     @ParameterizedTest
     @MethodSource("enterAmountSupport")
     fun `GIVEN module enter amount support WHEN fee loaded THEN entered token offered only if supported`(
@@ -620,6 +660,12 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
         assertThat(params.feeCryptoCurrencyStatus).isEqualTo(nativeFeeStatus)
         val shownFee = checkNotNull(params.onLoadFeeExtended).invoke(null).getOrNull()
         assertThat(shownFee?.feeTokenId).isEqualTo(usdc.id)
+    }
+
+    private fun TestScope.createMoneyAccountModel(): YieldSupplyStartEarningModel {
+        every { currencyStatusResolver.observe(userWalletId, token, any()) } returns flowOf(cryptoCurrencyStatus.some())
+        coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any(), true) } returns nativeFeeStatus.right()
+        return createModel(account = AccountKind.Money, statusResolver = currencyStatusResolver)
     }
 
     private fun stubPickedEstimate(

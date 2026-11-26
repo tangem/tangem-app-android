@@ -61,5 +61,6 @@ internal class YieldSupplyNotificationsComponent(
 
     interface ModelCallback {
         fun onFeeReload()
+        fun onDismissRequest()
     }
 }
