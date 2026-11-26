@@ -3,6 +3,7 @@ package com.tangem.tap.routing.utils
 import android.net.Uri
 import androidx.core.net.toUri
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.PromoPageUrlValidator
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -32,7 +33,7 @@ internal class PromoPageRouter @Inject constructor(
         appCoroutineScope.launch { promoPageRepository.setPage(page) }
     }
 
-    fun observe(scope: CoroutineScope, currentRoute: Flow<AppRoute?>, router: Router) {
+    fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
         combine(
             promoPageRepository.observePage(),
             currentRoute,

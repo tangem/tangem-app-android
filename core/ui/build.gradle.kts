@@ -207,6 +207,7 @@ dependencies {
     // region Core modules
     api(projects.core.decompose)
     api(projects.core.error)
+    api(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.utils)
     // endregion

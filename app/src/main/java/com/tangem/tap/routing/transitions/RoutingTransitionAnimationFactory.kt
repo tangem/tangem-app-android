@@ -13,12 +13,13 @@ import com.tangem.core.decompose.ui.stack.animation.scale
 import com.tangem.core.decompose.ui.stack.animation.slideAndFade
 import com.tangem.core.decompose.ui.stack.animation.stackAnimator
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 
 @OptIn(ExperimentalDecomposeApi::class)
 object RoutingTransitionAnimationFactory {
 
     @Suppress("MagicNumber")
-    fun create(appRoute: AppRoute): StackAnimator {
+    fun create(appRoute: FeatureEntry): StackAnimator {
         return when (appRoute) {
             is AppRoute.Welcome,
             is AppRoute.Home,
