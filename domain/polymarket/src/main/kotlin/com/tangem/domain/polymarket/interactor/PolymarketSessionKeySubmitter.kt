@@ -44,7 +44,9 @@ internal class PolymarketSessionKeySubmitter(
                 TangemLogger.i("Polymarket session key authorization expired before it was sent")
                 PolymarketSessionKeyLifecycleError.StaleSignature(cause = null)
             }
-            val result = relay.authorize(userWalletId, authorization)
+            val result = requestOnceLinked(isSendable = { !isExpired(authorization) }) {
+                relay.authorize(userWalletId, authorization)
+            }
             val busyResendDelay = busyResendDelay(result, authorization.deadline)
             val rejection = result.leftOrNull() as? PolymarketSessionKeyError.RelayerRejected
             when {
@@ -59,7 +61,7 @@ internal class PolymarketSessionKeySubmitter(
                     )
                     delay(RELAYER_REJECTION_RETRY_DELAY)
                 }
-                else -> return authorization to send { result }
+                else -> return authorization to sent(result)
             }
         }
     }
@@ -88,7 +90,11 @@ internal class PolymarketSessionKeySubmitter(
 
     suspend fun SessionKeyOperationScope.send(
         request: suspend () -> Either<PolymarketSessionKeyError, PolymarketSessionKey>,
-    ): PolymarketSessionKey = request()
+    ): PolymarketSessionKey = sent(requestOnceLinked(request = request))
+
+    private fun SessionKeyOperationScope.sent(
+        result: Either<PolymarketSessionKeyError, PolymarketSessionKey>,
+    ): PolymarketSessionKey = result
         .mapLeft { error ->
             if (error.needsNewSignature()) {
                 TangemLogger.i("Polymarket session key batch refused for its signature: $error")
@@ -98,6 +104,21 @@ internal class PolymarketSessionKeySubmitter(
             }
         }
         .bind()
+
+    private suspend fun SessionKeyOperationScope.requestOnceLinked(
+        isSendable: () -> Boolean = { true },
+        request: suspend () -> Either<PolymarketSessionKeyError, PolymarketSessionKey>,
+    ): Either<PolymarketSessionKeyError, PolymarketSessionKey> {
+        val result = request()
+        val link = walletLink ?: return result
+        if (result.leftOrNull() != PolymarketSessionKeyError.WalletNotAuthorized || !isSendable()) return result
+        if (!link.relinkOnce() || !isSendable()) return result
+
+        TangemLogger.i("Polymarket session key request sent again as signed after linking the wallet")
+        return request().onLeft { error ->
+            if (error == PolymarketSessionKeyError.WalletNotAuthorized) link.stopAsking()
+        }
+    }
 
     suspend fun SessionKeyOperationScope.awaitRevoked(
         userWalletId: UserWalletId,
