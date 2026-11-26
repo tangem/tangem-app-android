@@ -31,7 +31,7 @@ internal class SetOnrampSuccessContentConverter(
 ) : Converter<OnrampStatus, OnrampSuccessComponentUM> {
     // Not every provider reports its own transaction ID; the Express one is always there and support can trace it
     private val OnrampStatus.transactionId: String
-        get() = externalTxId ?: txId
+        get() = externalTxId?.takeIf { it.isNotBlank() } ?: txId
 
     override fun convert(value: OnrampStatus): OnrampSuccessComponentUM {
         return OnrampSuccessComponentUM.Content(
