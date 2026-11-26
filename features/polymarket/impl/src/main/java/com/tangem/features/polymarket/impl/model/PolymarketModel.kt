@@ -15,6 +15,7 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUs
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresentedWallets
 import com.tangem.features.polymarket.impl.fasttrading.fastTradingActivationFailedMessage
 import com.tangem.features.polymarket.impl.fasttrading.model.PolymarketSessionKeyMessagesFactory
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -48,6 +49,7 @@ internal class PolymarketModel @Inject constructor(
     private val acknowledgeSessionKeyOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase,
     private val observeFastTrading: ObservePolymarketFastTradingUseCase,
     private val onboardingFastTrading: PolymarketOnboardingFastTradingHandover,
+    private val presentedWallets: PolymarketPresentedWallets,
     private val router: Router,
     private val messageSender: UiMessageSender,
     override val dispatchers: CoroutineDispatcherProvider,
@@ -65,7 +67,21 @@ internal class PolymarketModel @Inject constructor(
             toastSessionKeyOutcomes()
             toastSubmittedOperations()
             reportFailedOnboardingActivations()
+            presentSettledWallet()
         }
+    }
+
+    override fun onDestroy() {
+        presentedWallets.remove(owner = this)
+        super.onDestroy()
+    }
+
+    private fun presentSettledWallet() {
+        combine(settledWalletId, isVisible) { walletId, isVisible -> walletId to isVisible }
+            .onEach { (walletId, isVisible) ->
+                presentedWallets.update(owner = this, userWalletId = walletId, isShown = isVisible && walletId != null)
+            }
+            .launchIn(modelScope)
     }
 
     fun onSettledWalletChanged(userWalletId: UserWalletId?) {
