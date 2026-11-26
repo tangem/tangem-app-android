@@ -51,6 +51,7 @@ internal class OnrampOffersStateFactory(
                                 paymentMethod = currentQuote.paymentMethod,
                                 providerId = currentQuote.provider.id,
                                 providerName = currentQuote.provider.info.name,
+                                providerImageUrl = currentQuote.provider.info.imageLarge,
                                 rate = currentQuote.toAmount.value.format {
                                     crypto(
                                         symbol = currentQuote.toAmount.symbol,
@@ -101,6 +102,7 @@ internal class OnrampOffersStateFactory(
             paymentMethod = quote.paymentMethod,
             providerId = quote.provider.id,
             providerName = quote.provider.info.name,
+            providerImageUrl = quote.provider.info.imageLarge,
             rate = quote.toAmount.value.format {
                 crypto(
                     symbol = quote.toAmount.symbol,
