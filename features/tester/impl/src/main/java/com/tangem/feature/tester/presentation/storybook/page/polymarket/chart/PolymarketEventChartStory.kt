@@ -57,8 +57,8 @@ internal fun PolymarketEventChartStory(modifier: Modifier = Modifier) {
         remember { PolymarketEventChartSession(PolymarketChartContent.create(event, fixtureTime, conditions)) }
     val state by session.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val formatter = remember(state.selectedPeriod) {
-        SimpleDateFormat(if (state.selectedPeriod == PolymarketChartPeriod.Max) "MMM d" else "HH:mm", Locale.ENGLISH)
+    val formatter = remember(state.displayedPeriod) {
+        SimpleDateFormat(if (state.displayedPeriod == PolymarketChartPeriod.Max) "MMM d" else "HH:mm", Locale.ENGLISH)
     }
     EventChartRequests(session = session, event = event, conditions = conditions, response = response)
     LaunchedEffect(isPlaying, isShowingDetails, lifecycle) {
@@ -93,6 +93,7 @@ internal fun PolymarketEventChartStory(modifier: Modifier = Modifier) {
                                 emptyTitle = stringReference("No data yet"),
                                 emptyDescription = stringReference("The chart will appear after the first predictions"),
                                 legendLineCount = if (state.content.outcomes.size <= 2) 1 else 2,
+                                displayedPeriodId = state.displayedPeriod.id,
                             )
                         }
                     }
