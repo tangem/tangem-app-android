@@ -59,7 +59,7 @@ internal class PolymarketSportsUMConverterTest {
         )
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, true).convert(event, game)
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(event, game)
 
         // Assert
         assertThat(actual.sports?.homeScore).isEqualTo("1")
@@ -73,7 +73,7 @@ internal class PolymarketSportsUMConverterTest {
         val event = createEvent().copy(teams = listOf(home, away))
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, true).convert(event, createGame())
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(event, createGame())
 
         // Assert
         assertThat(actual.sports).isNull()
@@ -87,7 +87,7 @@ internal class PolymarketSportsUMConverterTest {
         val game = createGame().copy(period = period)
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, true).convert(createEvent(), game)
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(createEvent(), game)
 
         // Assert
         assertThat(actual.sports?.isLive).isFalse()
@@ -104,7 +104,7 @@ internal class PolymarketSportsUMConverterTest {
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
             onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
-            isPhaseTwoEnabled = true,
+            isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act
@@ -132,7 +132,7 @@ internal class PolymarketSportsUMConverterTest {
         )
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true).convert(event, game)
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(event, game)
 
         // Assert
         assertThat(actual.rows.single().outcomes.map { it.title })
@@ -146,7 +146,7 @@ internal class PolymarketSportsUMConverterTest {
         val event = createEvent(label)
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true).convert(event, createGame())
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(event, createGame())
 
         // Assert
         assertThat(actual.sports).isNull()
@@ -163,7 +163,7 @@ internal class PolymarketSportsUMConverterTest {
         val withDraw = event.copy(markets = listOf(market.copy(outcomes = market.outcomes + createPolymarketOutcome(title = draw))))
 
         // Act
-        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true).convert(withDraw, createGame())
+        val actual = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = true, isSportsEnabled = true).convert(withDraw, createGame())
 
         // Assert
         assertThat(actual.sports).isNull()
@@ -188,7 +188,7 @@ internal class PolymarketSportsUMConverterTest {
             },
         )
         val converter = PolymarketEventUMConverter(
-            {}, { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) }, isPhaseTwoEnabled = true,
+            {}, { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act

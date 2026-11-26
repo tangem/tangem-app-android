@@ -85,6 +85,7 @@ internal class PolymarketSearchModel @Inject constructor(
         onEventClick = ::onEventClick,
         onOutcomeClick = ::onOutcomeClick,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled,
         cryptoWindowClock = cryptoWindowClock,
     )
 
