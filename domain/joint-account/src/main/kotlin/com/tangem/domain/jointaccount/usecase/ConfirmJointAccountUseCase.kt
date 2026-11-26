@@ -112,9 +112,9 @@ class ConfirmJointAccountUseCase(
 
     /**
      * The address the composition resolves to, recomputed by the app — the backend's value alone is never
-     * trusted. Which Safe singleton the backend deploys is undecided (alignment №21), so the address is
-     * computed under every supported singleton and the backend's value picks the matching one; no match means
-     * the composition does not resolve to the announced address, and confirmation is blocked.
+     * trusted. The backend deploys the Safe singleton on every network, so that is the only one the address is
+     * computed under; no match means the composition does not resolve to the announced address, and
+     * confirmation is blocked.
      *
      * Once confirmed, the backend's lower-case spelling is what gets signed: the payload is compared with the
      * stored account byte by byte, and a checksummed address would not match it.
