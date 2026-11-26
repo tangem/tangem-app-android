@@ -3,14 +3,6 @@ package com.tangem.feature.swap.deeplink
 import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_AMOUNT_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.PROVIDER_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_TOKEN_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Route
@@ -270,7 +262,7 @@ internal class SwapDeepLinkHandlerTest {
             // Act
             handle(
                 this,
-                mapOf(WALLET_ID_KEY to walletId.stringValue, FROM_USER_WALLET_ID_KEY to other.stringValue),
+                mapOf(WALLET_ID_KEY to walletId.stringValue, "from_user_wallet_id" to other.stringValue),
             )
             advanceUntilIdle()
 
@@ -285,7 +277,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId)
 
         // Act
-        handle(this, mapOf(FROM_USER_WALLET_ID_KEY to "099"))
+        handle(this, mapOf("from_user_wallet_id" to "099"))
         advanceUntilIdle()
 
         // Assert
@@ -299,7 +291,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId)
 
         // Act — a non-hex id from untrusted deeplink input must not crash UserWalletId construction
-        handle(this, mapOf(FROM_USER_WALLET_ID_KEY to "not-a-hex-id"))
+        handle(this, mapOf("from_user_wallet_id" to "not-a-hex-id"))
         advanceUntilIdle()
 
         // Assert
@@ -421,7 +413,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId)
 
         // Act
-        handle(this, mapOf(FROM_TOKEN_ID_KEY to "btc"))
+        handle(this, mapOf("from_token_id" to "btc"))
         advanceUntilIdle()
 
         // Assert
@@ -450,10 +442,10 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
             ),
         )
         advanceUntilIdle()
@@ -477,10 +469,10 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    TO_TOKEN_ID_KEY to "eth",
-                    TO_NETWORK_ID_KEY to "ethereum",
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "to_token_id" to "eth",
+                    "to_network_id" to "ethereum",
                 ),
             )
             advanceUntilIdle()
@@ -499,10 +491,10 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
             ),
         )
         advanceUntilIdle()
@@ -517,7 +509,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId)
 
         // Act
-        handle(this, mapOf(FROM_AMOUNT_KEY to "10"))
+        handle(this, mapOf("from_amount" to "10"))
         advanceUntilIdle()
 
         // Assert
@@ -531,7 +523,7 @@ internal class SwapDeepLinkHandlerTest {
         val expected = bareSwap(walletId)
 
         // Act
-        handle(this, mapOf(PROVIDER_ID_KEY to "changelly"))
+        handle(this, mapOf("provider_id" to "changelly"))
         advanceUntilIdle()
 
         // Assert
@@ -552,7 +544,7 @@ internal class SwapDeepLinkHandlerTest {
         // Act
         handle(
             this,
-            mapOf(TO_TOKEN_ID_KEY to "eth", TO_NETWORK_ID_KEY to "ethereum", FROM_AMOUNT_KEY to "10"),
+            mapOf("to_token_id" to "eth", "to_network_id" to "ethereum", "from_amount" to "10"),
         )
         advanceUntilIdle()
 
@@ -573,7 +565,7 @@ internal class SwapDeepLinkHandlerTest {
         // Act
         handle(
             this,
-            mapOf(FROM_TOKEN_ID_KEY to "btc", FROM_NETWORK_ID_KEY to "bitcoin", FROM_AMOUNT_KEY to "10"),
+            mapOf("from_token_id" to "btc", "from_network_id" to "bitcoin", "from_amount" to "10"),
         )
         advanceUntilIdle()
 
@@ -598,11 +590,11 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
-                FROM_AMOUNT_KEY to "10",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
+                "from_amount" to "10",
             ),
         )
         advanceUntilIdle()
@@ -637,10 +629,10 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    TO_TOKEN_ID_KEY to "eth",
-                    TO_NETWORK_ID_KEY to "ethereum",
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "to_token_id" to "eth",
+                    "to_network_id" to "ethereum",
                 ),
             )
             advanceUntilIdle()
@@ -677,11 +669,11 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
-                PROVIDER_ID_KEY to "CHANGELLY",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
+                "provider_id" to "CHANGELLY",
             ),
         )
         advanceUntilIdle()
@@ -706,11 +698,11 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
-                PROVIDER_ID_KEY to "1inch",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
+                "provider_id" to "1inch",
             ),
         )
         advanceUntilIdle()
@@ -735,10 +727,10 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                TO_TOKEN_ID_KEY to "eth",
-                TO_NETWORK_ID_KEY to "ethereum",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "to_token_id" to "eth",
+                "to_network_id" to "ethereum",
             ),
         )
         advanceUntilIdle()
@@ -767,9 +759,9 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    TO_TOKEN_ID_KEY to "eth",
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "to_token_id" to "eth",
                 ),
             )
             advanceUntilIdle()
@@ -792,9 +784,9 @@ internal class SwapDeepLinkHandlerTest {
         handle(
             this,
             mapOf(
-                FROM_TOKEN_ID_KEY to "btc",
-                FROM_NETWORK_ID_KEY to "bitcoin",
-                PROVIDER_ID_KEY to "changelly",
+                "from_token_id" to "btc",
+                "from_network_id" to "bitcoin",
+                "provider_id" to "changelly",
             ),
         )
         advanceUntilIdle()
@@ -828,9 +820,9 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    FROM_USER_ACCOUNT_ID_KEY to secondAccountId.value,
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "from_user_account_id" to secondAccountId.value,
                 ),
             )
             advanceUntilIdle()
@@ -859,9 +851,9 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    FROM_USER_ACCOUNT_ID_KEY to "does-not-exist",
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "from_user_account_id" to "does-not-exist",
                 ),
             )
             advanceUntilIdle()
@@ -896,10 +888,10 @@ internal class SwapDeepLinkHandlerTest {
             handle(
                 this,
                 mapOf(
-                    FROM_TOKEN_ID_KEY to "btc",
-                    FROM_NETWORK_ID_KEY to "bitcoin",
-                    TO_TOKEN_ID_KEY to "eth",
-                    TO_NETWORK_ID_KEY to "ethereum",
+                    "from_token_id" to "btc",
+                    "from_network_id" to "bitcoin",
+                    "to_token_id" to "eth",
+                    "to_network_id" to "ethereum",
                 ),
             )
             advanceUntilIdle()
