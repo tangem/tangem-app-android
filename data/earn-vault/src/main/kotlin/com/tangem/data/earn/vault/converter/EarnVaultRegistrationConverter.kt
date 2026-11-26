@@ -35,7 +35,7 @@ internal class EarnVaultRegistrationConverter @Inject constructor() :
     private fun Raise<EarnVaultError.InvalidPreparation>.convertStep(
         step: EarnVaultSignedStep,
     ): EarnVaultSignedTransactionDto {
-        ensure(step.nonce <= MAX_WIRE_NONCE) {
+        ensure(step.nonce.signum() >= 0 && step.nonce <= MAX_WIRE_NONCE) {
             EarnVaultError.InvalidPreparation("Nonce ${step.nonce} is out of range")
         }
         return EarnVaultSignedTransactionDto(

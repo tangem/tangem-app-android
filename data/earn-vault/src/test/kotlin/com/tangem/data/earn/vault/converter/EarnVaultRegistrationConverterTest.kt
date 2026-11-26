@@ -53,17 +53,24 @@ internal class EarnVaultRegistrationConverterTest {
         assertThat(actual).isEqualTo(expected.right())
     }
 
-    @Test
-    fun `GIVEN a nonce beyond the wire range WHEN convert THEN InvalidPreparation`() {
-        // Arrange
-        val nonce = BigInteger.valueOf(Long.MAX_VALUE).inc()
-        val registration = createRegistration(transactions = listOf(createSignedStep(nonce = nonce)))
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class NonceRange {
 
-        // Act
-        val actual = converter.convert(registration)
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a nonce outside the wire range WHEN convert THEN InvalidPreparation`(nonce: BigInteger) {
+            // Arrange
+            val registration = createRegistration(transactions = listOf(createSignedStep(nonce = nonce)))
 
-        // Assert
-        assertThat(actual).isEqualTo(EarnVaultError.InvalidPreparation("Nonce $nonce is out of range").left())
+            // Act
+            val actual = converter.convert(registration)
+
+            // Assert
+            assertThat(actual).isEqualTo(EarnVaultError.InvalidPreparation("Nonce $nonce is out of range").left())
+        }
+
+        private fun provideTestModels() = listOf(BigInteger.valueOf(Long.MAX_VALUE).inc(), BigInteger.ONE.negate())
     }
 
     @Nested
