@@ -1235,6 +1235,51 @@ internal class PolymarketFastTradingKeysUMConverterTest {
         }
 
         @Test
+        fun `GIVEN this device key to reactivate while another key is pending WHEN convert THEN reactivate is not offered`() {
+            // Arrange
+            val expired = createKey(address = OWN_ADDRESS, status = PolymarketSessionKeyStatus.EXPIRED)
+            val overview = createOverview(
+                sessionKeys = listOf(expired, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(expired),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.flatMap { it.actions }).doesNotContain(FastTradingKeyActionUM.Reactivate)
+            assertThat(actual.activateBanner).isNull()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
+        fun `GIVEN an operation runs and this device has nothing to show WHEN convert THEN the pending notice is shown`() {
+            // Arrange
+            val previous = createKey(
+                address = PREVIOUS_ADDRESS,
+                status = PolymarketSessionKeyStatus.REVOKING,
+                deviceId = THIS_DEVICE_ID,
+            )
+            val overview = createOverview(
+                sessionKeys = listOf(previous, createKey()),
+                localKeyAddress = null,
+                deviceState = PolymarketSessionKeyDeviceState.WaitingForPrevious(previous),
+            )
+            val operation = createOperation(
+                request = PolymarketSessionKeyOperationRequest.Revoke(OTHER_ADDRESS),
+                stage = PolymarketSessionKeyOperationStage.REVOKING,
+                targetAddress = OTHER_ADDRESS,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = operation)
+
+            // Assert
+            assertThat(actual.thisDevice).isEmpty()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+        }
+
+        @Test
         fun `GIVEN this device key is active while another key revokes WHEN convert THEN no notice is shown`() {
             // Arrange
             val overview = createOverview(

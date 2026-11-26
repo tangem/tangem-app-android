@@ -57,6 +57,8 @@ internal class PolymarketFastTradingKeysUMConverter(
         val deviceState = overview.assessment.deviceState
         val submittedOperation = operation?.takeIf { it.stage != PolymarketSessionKeyOperationStage.SIGNING }
         val rowOperation = operation?.takeIf { it.request.isStartedFromRow } ?: submittedOperation
+        val settlingKey = overview.wallet.sessionKeys.newestPerAddress().firstOrNull { it.isSettlingAt(now) }
+        val isActivationBlocked = operation == null && settlingKey != null
         val context = RowContext(
             now = now,
             submittedOperation = submittedOperation,
@@ -64,7 +66,9 @@ internal class PolymarketFastTradingKeysUMConverter(
             operationTarget = rowOperation?.targetAddress?.lowercase(),
             localKeyAddress = localKeyAddress,
             reactivatedAddress = (deviceState as? PolymarketSessionKeyDeviceState.Reenable)
-                ?.sessionKey?.address?.lowercase(),
+                ?.sessionKey?.address?.lowercase()
+                ?.takeUnless { isActivationBlocked },
+            settlingKey = settlingKey,
             missingOnExchange = reconciliation?.missingOnExchange.orEmpty(),
             listedSigners = reconciliation?.listedSigners.orEmpty(),
             foreignAddresses = foreignSigners.mapTo(mutableSetOf()) { it.address.lowercase() },
@@ -173,7 +177,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         ownRow: KeyRow?,
         context: RowContext,
     ): FastTradingThisDeviceSection {
-        val settlingKey = overview.wallet.sessionKeys.newestPerAddress().firstOrNull { it.isSettlingAt(context.now) }
+        val settlingKey = context.settlingKey
         if (operation == null && settlingKey == null && overview.isExchangeUnreadable()) {
             return FastTradingThisDeviceSection.STATUS_UNAVAILABLE
         }
@@ -183,7 +187,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             (operation != null || settlingKey == null)
         val rows = thisDeviceRowsOf(listOfNotNull(ownRow), context)
         val activateBanner = activateBannerOf(isActivationInBanner, operation)
-        val isEmpty = operation == null && rows.isEmpty() && activateBanner == null
+        val isEmpty = rows.isEmpty() && activateBanner == null
         return FastTradingThisDeviceSection(
             rows = rows,
             activateBanner = activateBanner,
@@ -348,6 +352,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         val operationTarget: String?,
         val localKeyAddress: String?,
         val reactivatedAddress: String?,
+        val settlingKey: PolymarketSessionKey?,
         val missingOnExchange: Set<String>,
         val listedSigners: Set<String>,
         val foreignAddresses: Set<String>,
