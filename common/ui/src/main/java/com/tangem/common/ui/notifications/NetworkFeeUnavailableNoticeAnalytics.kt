@@ -6,7 +6,8 @@ import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEven
 
 /**
  * Sends [NetworkFeeUnavailableAnalyticsEvent] once per appearance of the fee-unreachable banner: notification lists
- * are rebuilt on every input change, so the event fires again only after the banner has gone and come back.
+ * are rebuilt on every input change, so the event fires again only after the banner has gone and come back, or
+ * after [onRetry] on a screen that keeps the banner shown while the fee reloads.
  */
 class NetworkFeeUnavailableNoticeAnalytics(
     analyticsEventHandler: AnalyticsEventHandler,
@@ -25,6 +26,10 @@ class NetworkFeeUnavailableNoticeAnalytics(
         } else {
             sender.reset(EVENT_KEY)
         }
+    }
+
+    fun onRetry() {
+        sender.reset(EVENT_KEY)
     }
 
     private companion object {
