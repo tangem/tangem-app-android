@@ -1362,10 +1362,10 @@ internal class DefaultPolymarketRepositoryTest {
         coEvery { clobApi.getOrder(capture(headers), ORDER_ID) } returns ApiResponse.Success(
             PolymarketOrderResponse(
                 id = ORDER_ID,
-                status = "ORDER_STATUS_MATCHED",
-                price = "0.52",
-                originalSize = "100000000",
-                sizeMatched = "37500000",
+                status = "MATCHED",
+                price = "0.148",
+                originalSize = "6.75675",
+                sizeMatched = "6.993007",
             ),
         )
 
@@ -1376,9 +1376,9 @@ internal class DefaultPolymarketRepositoryTest {
         assertThat(result).isEqualTo(
             PredictionOrderState(
                 status = PredictionOrderStatus.Matched,
-                price = BigDecimal("0.52"),
-                originalSize = BigDecimal("100.000000"),
-                sizeMatched = BigDecimal("37.500000"),
+                price = BigDecimal("0.148"),
+                originalSize = BigDecimal("6.75675"),
+                sizeMatched = BigDecimal("6.993007"),
             ).right(),
         )
         val timestamp = headers.captured.getValue("POLY_TIMESTAMP")
