@@ -12,6 +12,7 @@ import io.github.classgraph.ScanResult
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.lang.reflect.ParameterizedType
 
 /**
  * Scans the app's classpath, which holds every feature impl, so that an entry a feature forgot to bind fails here
@@ -36,7 +37,7 @@ internal class FeatureEntryRegistrationTest {
     fun `GIVEN entries on the classpath WHEN matched against bound factory keys THEN each has exactly one factory`() {
         // Arrange
         val entries = entryClasses()
-        val keys = boundFactoryKeys()
+        val keys = factoryBindings().map(FactoryBinding::key).toSet()
 
         // Act
         val mismatches = entries.mapNotNull { entry ->
@@ -49,6 +50,22 @@ internal class FeatureEntryRegistrationTest {
         assertWithMessage("Entries without exactly one FeatureComponentFactory").that(mismatches).isEmpty()
     }
 
+    @Test
+    fun `GIVEN factory bindings WHEN key compared with the entry type the factory handles THEN they match`() {
+        // Arrange
+        val bindings = factoryBindings()
+
+        // Act
+        val mismatches = bindings.mapNotNull { (key, factory) ->
+            val entryType = factory.handledEntryType()
+            "${factory.name}: key ${key.name}, handles ${entryType?.name}".takeIf { entryType != key }
+        }
+
+        // Assert
+        assertWithMessage("Factory bindings found in modules").that(bindings).isNotEmpty()
+        assertWithMessage("Factories bound under a key they don't handle").that(mismatches).isEmpty()
+    }
+
     private fun entryClasses(): List<Class<*>> {
         val ownTestOutput = javaClass.protectionDomain.codeSource.location.toURI()
 
@@ -59,13 +76,26 @@ internal class FeatureEntryRegistrationTest {
             .map(ClassInfo::loadClass)
     }
 
-    private fun boundFactoryKeys(): Set<Class<*>> {
+    private fun factoryBindings(): List<FactoryBinding> {
         return scan.getClassesWithAnnotation(Module::class.java)
             .flatMap { module -> module.loadClass().declaredMethods.asList() }
             .filter { method -> method.returnType == FeatureComponentFactory::class.java }
-            .mapNotNull { method -> method.getAnnotation(ClassKey::class.java)?.value?.java }
-            .toSet()
+            .mapNotNull { method ->
+                val key = method.getAnnotation(ClassKey::class.java)?.value?.java ?: return@mapNotNull null
+                FactoryBinding(key = key, factory = method.parameterTypes.single())
+            }
     }
+
+    private fun Class<*>.handledEntryType(): Class<*>? {
+        val factoryType = genericInterfaces
+            .filterIsInstance<ParameterizedType>()
+            .firstOrNull { type -> type.rawType == FeatureComponentFactory::class.java }
+            ?: return superclass?.handledEntryType()
+
+        return factoryType.actualTypeArguments.single() as? Class<*>
+    }
+
+    private data class FactoryBinding(val key: Class<*>, val factory: Class<*>)
 
     private companion object {
         const val ROOT_PACKAGE = "com.tangem"
