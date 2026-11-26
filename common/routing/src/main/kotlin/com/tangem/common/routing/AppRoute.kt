@@ -5,7 +5,7 @@ import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.feedback.models.SupportChatSwapInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -32,7 +32,7 @@ import kotlinx.serialization.Serializable
 
 @SuppressLint("UnsafeOptInUsageError")
 @Serializable
-sealed class AppRoute : Route {
+sealed class AppRoute : FeatureEntry {
 
     @Serializable
     data object Initial : AppRoute()
