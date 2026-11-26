@@ -10,6 +10,7 @@ android {
 
 dependencies {
     implementation(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.ui)
     implementation(projects.domain.marketing.models)
     implementation(projects.domain.models)

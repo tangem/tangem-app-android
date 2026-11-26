@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.analytics)
     api(projects.core.analytics.models)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.remote)
     api(projects.core.ui)
 

@@ -7,7 +7,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 /**
  * @property currentRate the rate the header shows, the same one the Info screen headlines
- * @property scale vertical axis range and grid step, sized to the tallest bar
+ * @property scale vertical axis range and grid step, sized to the tallest and the lowest bar
  * @property xLabels month names, oldest first; the UI spreads them evenly under the plot
  * @property selectedBar index into [bars] while a finger is down on the chart, `null` otherwise
  * @property onCalculatorClick `null` hides the calculator button
@@ -46,8 +46,9 @@ internal data class EarnApyAverageUM(
 )
 
 /**
+ * @property min bottom of the vertical axis: 0, or a whole number of [step]s below the lowest bar when one is negative
  * @property max top of the vertical axis, a whole number of [step]s at or above the tallest bar
  * @property decimals fraction digits a grid label needs to write [step] out
  */
 @Immutable
-internal data class EarnApyScale(val max: Double, val step: Double, val decimals: Int)
+internal data class EarnApyScale(val min: Double, val max: Double, val step: Double, val decimals: Int)

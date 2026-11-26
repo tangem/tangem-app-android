@@ -9,6 +9,8 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.StringsSigns.THREE_STARS
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -29,7 +31,6 @@ import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -88,7 +89,7 @@ internal class CollectiblesMainModelTest {
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
     private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
     private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase = mockk()
-    private val supportChatRoute: AppRoute.Usedesk = mockk()
+    private val supportChatRoute: UsedeskFeatureEntry = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -403,7 +404,7 @@ internal class CollectiblesMainModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    match<AppRoute.Swap> { it.fromCryptoCurrency == MockCollectibles.usdc },
+                    match<SwapFeatureEntry> { it.fromCryptoCurrency == MockCollectibles.usdc },
                     onComplete = any(),
                 )
             }
@@ -569,7 +570,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.push(any<AppRoute.Swap>(), onComplete = any()) }
+            verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), onComplete = any()) }
             model.onDestroy()
         }
     }

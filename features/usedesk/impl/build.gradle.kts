@@ -25,6 +25,8 @@ dependencies {
 
     /** Features api */
     api(projects.features.usedesk.api)
+    implementation(projects.features.referral.api)
+    implementation(projects.features.wallet.api)
 
     /** Domain */
     api(projects.domain.feedback)

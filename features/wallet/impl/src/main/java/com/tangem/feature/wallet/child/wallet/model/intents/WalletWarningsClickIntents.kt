@@ -1,7 +1,6 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute.*
 import com.tangem.common.ui.notifications.NotificationId
 import com.tangem.common.ui.userwallet.handle
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -45,6 +44,7 @@ import com.tangem.domain.tokens.model.details.NavigationAction
 import com.tangem.domain.wallets.usecase.*
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.yield.supply.usecase.YieldSupplySetShouldShowMainPromoUseCase
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.feature.wallet.link.WalletLinkAnalyticsEvent
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent
 import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnalyticsEvent.MainScreen
@@ -54,7 +54,9 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.WalletEvent
 import com.tangem.feature.wallet.presentation.wallet.state.utils.WalletEventSender
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -313,9 +315,9 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
         analyticsEventHandler.send(MainScreen.ButtonFinalizeActivation())
         val userWalletId = stateHolder.getSelectedWalletId()
         val route = if (isBackupExists) {
-            WalletActivation(userWalletId = userWalletId, isBackupExists = true)
+            HotWalletFeatureEntry.WalletActivation(userWalletId = userWalletId, isBackupExists = true)
         } else {
-            WalletBackup(
+            HotWalletFeatureEntry.WalletBackup(
                 userWalletId = userWalletId,
                 isColdWalletOptionShown = true,
             )
@@ -427,14 +429,17 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
 
     override fun onUpgradeHotWalletClick(userWalletId: UserWalletId) {
         analyticsEventHandler.send(MainScreen.ButtonUpgrade())
-        launchHardwareUpgrade(userWalletId, WalletHardwareBackup.Source.UPGRADE_BANNER)
+        launchHardwareUpgrade(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.UPGRADE_BANNER)
     }
 
     override fun onPermanentUpgradeBannerClick(userWalletId: UserWalletId) {
-        launchHardwareUpgrade(userWalletId, WalletHardwareBackup.Source.PERMANENT_BANNER)
+        launchHardwareUpgrade(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.PERMANENT_BANNER)
     }
 
-    private fun launchHardwareUpgrade(userWalletId: UserWalletId, source: WalletHardwareBackup.Source) {
+    private fun launchHardwareUpgrade(
+        userWalletId: UserWalletId,
+        source: HotWalletFeatureEntry.WalletHardwareBackup.Source,
+    ) {
         modelScope.launch(dispatchers.main) {
             // Whichever ends first: a slow experiment fetch must not navigate once the user has left the screen.
             merge(
@@ -468,9 +473,9 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
 
     override fun onYieldBoostBannerClick(userWalletId: UserWalletId) {
         navigationRouter.push(
-            Stories(
+            StoriesFeatureEntry(
                 storyId = StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id,
-                nextScreen = Earn(preselectedEarnType = PreselectedEarnType.Yield),
+                nextScreen = FeedFeatureEntry.Earn(preselectedEarnType = PreselectedEarnType.Yield),
                 screenSource = "YieldMainBanner",
                 shouldMarkAsSeenOnClose = false,
             ),

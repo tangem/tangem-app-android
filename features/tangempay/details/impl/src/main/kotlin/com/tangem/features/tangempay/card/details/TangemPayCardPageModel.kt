@@ -6,8 +6,8 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -866,10 +866,10 @@ internal class TangemPayCardPageModel @Inject constructor(
     override fun onClickSwap(data: TangemPayTopUpData) {
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 fromCryptoCurrency = data.currency,
                 userWalletId = data.walletId,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.TangemPay.value,
                 accountFlow = AccountFlow.TopUp,
             ),

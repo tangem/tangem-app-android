@@ -61,7 +61,10 @@ internal class EarnApyChartConverter @Inject constructor() {
 
         return header.copy(
             bars = bars.toImmutableList(),
-            scale = EarnApyChartAxis.scaleOf(tallestColumn = bars.maxOfOrNull(EarnApyBarUM::value) ?: 0.0),
+            scale = EarnApyChartAxis.scaleOf(
+                lowestColumn = bars.minOfOrNull(EarnApyBarUM::value) ?: 0.0,
+                tallestColumn = bars.maxOfOrNull(EarnApyBarUM::value) ?: 0.0,
+            ),
             average = history.average?.let { average(fraction = it, type = current.type, locale = locale) },
             xLabels = EarnApyChartAxis.monthLabels(columnStarts = dates, locale = locale).toImmutableList(),
         )
@@ -129,7 +132,7 @@ internal class EarnApyChartConverter @Inject constructor() {
         rateTitle = rateTitle(rate.type),
         currentRate = currentRate(rate, locale),
         bars = persistentListOf(),
-        scale = EarnApyChartAxis.scaleOf(tallestColumn = 0.0),
+        scale = EarnApyChartAxis.scaleOf(lowestColumn = 0.0, tallestColumn = 0.0),
         average = null,
         xLabels = persistentListOf(),
         selectedBar = null,

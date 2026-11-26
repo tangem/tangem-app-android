@@ -2,7 +2,6 @@ package com.tangem.features.hotwallet.walletbackup.model
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
@@ -24,6 +23,8 @@ import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cloud_24_filled
 import com.tangem.core.ui.utils.DateTimeFormatters
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import org.joda.time.DateTime
 import com.tangem.domain.cloudbackup.analytics.analyticsMessage
 import com.tangem.domain.cloudbackup.models.CloudBackupError
@@ -364,7 +365,7 @@ internal class WalletBackupModel @Inject constructor(
                 )
         } else {
             router.push(
-                AppRoute.WalletActivation(
+                HotWalletFeatureEntry.WalletActivation(
                     userWalletId = params.userWalletId,
                     isBackupExists = false,
                 ),
@@ -401,7 +402,7 @@ internal class WalletBackupModel @Inject constructor(
     }
 
     private fun openCreateCloudBackup() {
-        router.push(AppRoute.CreateCloudBackup(params.userWalletId))
+        router.push(HotWalletInnerRoute.CreateCloudBackup(params.userWalletId))
     }
 
     private fun onCloudAccessFailed(error: CloudBackupError) = when {
@@ -444,7 +445,7 @@ internal class WalletBackupModel @Inject constructor(
             val repository = cloudBackupRepository.get()
             // a legacy backup has no account of its own, so the new one must not silently go to the pinned one
             if (!repository.hasAccountOf(params.userWalletId.stringValue)) repository.signOut()
-            router.push(AppRoute.CreateCloudBackup(params.userWalletId))
+            router.push(HotWalletInnerRoute.CreateCloudBackup(params.userWalletId))
         }
     }
 
@@ -629,7 +630,7 @@ internal class WalletBackupModel @Inject constructor(
                         TangemLogger.e("Error while export seed phrase: $it")
                     },
                     ifRight = { seedPhrasePrivateInfo ->
-                        router.push(AppRoute.ViewPhrase(params.userWalletId))
+                        router.push(HotWalletFeatureEntry.ViewPhrase(params.userWalletId))
                     },
                 )
         }
@@ -638,9 +639,9 @@ internal class WalletBackupModel @Inject constructor(
     private fun onHardwareWalletClick() {
         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonHardwareUpdate())
         router.push(
-            AppRoute.WalletHardwareBackup(
+            HotWalletFeatureEntry.WalletHardwareBackup(
                 userWalletId = params.userWalletId,
-                source = AppRoute.WalletHardwareBackup.Source.BACKUP,
+                source = HotWalletFeatureEntry.WalletHardwareBackup.Source.BACKUP,
             ),
         )
     }

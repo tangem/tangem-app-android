@@ -1,9 +1,9 @@
 package com.tangem.features.collectibles.impl.packopenfailed.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.packopenfailed.CollectiblesPackOpenFailedComponent
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
@@ -22,7 +22,7 @@ internal class CollectiblesPackOpenFailedModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
-    private val supportChatRoute: AppRoute.Usedesk = mockk()
+    private val supportChatRoute: UsedeskFeatureEntry = mockk()
 
     @BeforeEach
     fun resetMocks() {

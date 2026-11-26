@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.markets.tokenselector.TokenSelectorSectionUM
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
@@ -43,6 +42,7 @@ import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSearchAnalyticsEvent
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -343,7 +343,7 @@ internal class EarnFeedSearchTabModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(ofType<AppRoute.CurrencyDetails>(), any()) }
+        verify(exactly = 1) { router.push(ofType<TokenDetailsFeatureEntry>(), any()) }
         verify(exactly = 1) { analyticsEventHandler.send(ofType<EarnSearchAnalyticsEvent.PortfolioItemClicked>()) }
     }
 

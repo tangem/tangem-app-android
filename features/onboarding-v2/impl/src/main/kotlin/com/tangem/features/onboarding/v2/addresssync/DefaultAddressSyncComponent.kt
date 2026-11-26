@@ -12,7 +12,6 @@ import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -28,8 +27,10 @@ import com.tangem.features.onboarding.v2.addresssync.ui.AddressSyncContent
 import com.tangem.features.onboarding.v2.addresssync.ui.loading.AddressSyncLoading
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
+import com.tangem.features.wallet.WalletFeatureEntry
 
 @OptIn(DelicateDecomposeApi::class)
 @Suppress("LongParameterList")
@@ -99,9 +100,9 @@ internal class DefaultAddressSyncComponent(
 
     private fun handleExit() {
         if (addressSyncParams.isWalletStarted) {
-            router.popTo(AppRoute.Wallet)
+            router.popTo(WalletFeatureEntry)
         } else {
-            router.replaceAll(AppRoute.Wallet)
+            router.replaceAll(WalletFeatureEntry)
         }
     }
 
@@ -181,7 +182,7 @@ internal class DefaultAddressSyncComponent(
                         )
                     }
                 },
-                source = AppRoute.PushNotification.Source.Onboarding,
+                source = PushNotificationsFeatureEntry.Source.Onboarding,
                 isBackHandledByHost = true,
             ),
         )

@@ -76,12 +76,14 @@ import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.impl.ui.EARN_CHART_DIMMED_ALPHA
+import com.tangem.features.earn.impl.widgets.chart.model.EarnApyChartAxis
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyAverageUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyBarUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyChartUM
 import com.tangem.features.earn.impl.widgets.chart.ui.state.EarnApyScale
 import kotlinx.collections.immutable.ImmutableList
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val COLUMN_THICKNESS = 4.dp
@@ -149,7 +151,8 @@ private fun DataPlot(state: EarnApyChartUM, modifier: Modifier = Modifier) {
 
         val columnsLayer = rememberColumnsLayer(
             selectedBar = state.selectedBar,
-            axisMax = state.scale.max * (PLOT_AREA_HEIGHT / PLOT_HEIGHT),
+            axisMin = state.scale.min,
+            axisMax = state.scale.min + (state.scale.max - state.scale.min) * (PLOT_AREA_HEIGHT / PLOT_HEIGHT),
             columnSpacing = columnSpacing(plotWidth = maxWidth, columnCount = values.size),
         )
         val average = state.average
@@ -254,7 +257,12 @@ private fun columnSpacing(plotWidth: Dp, columnCount: Int): Dp {
  * knows, and the grid, the axis labels and the average label can be placed against it.
  */
 @Composable
-private fun rememberColumnsLayer(selectedBar: Int?, axisMax: Double, columnSpacing: Dp): ColumnCartesianLayer {
+private fun rememberColumnsLayer(
+    selectedBar: Int?,
+    axisMin: Double,
+    axisMax: Double,
+    columnSpacing: Dp,
+): ColumnCartesianLayer {
     val accent = TangemTheme.colors3.text.accent.blue
     val normal = rememberLineComponent(
         color = accent,
@@ -273,7 +281,7 @@ private fun rememberColumnsLayer(selectedBar: Int?, axisMax: Double, columnSpaci
         columnProvider = provider,
         columnCollectionSpacing = columnSpacing,
         mergeMode = { MergeMode.grouped() },
-        axisValueOverrider = remember(axisMax) { AxisValueOverrider.fixed(minY = 0.0, maxY = axisMax) },
+        axisValueOverrider = remember(axisMin, axisMax) { AxisValueOverrider.fixed(minY = axisMin, maxY = axisMax) },
     )
 }
 
@@ -364,9 +372,11 @@ private fun rememberSelectionListener(onBarSelect: (Int?) -> Unit): CartesianMar
  */
 @Composable
 private fun PlotGrid(scale: EarnApyScale, modifier: Modifier = Modifier) {
-    val intervals = (scale.max / scale.step).roundToInt()
+    val intervals = ((scale.max - scale.min) / scale.step).roundToInt()
     val labels = remember(scale) {
-        (intervals downTo 0).map { interval -> gridLabel(value = interval * scale.step, decimals = scale.decimals) }
+        (intervals downTo 0).map { interval ->
+            gridLabel(value = scale.min + interval * scale.step, decimals = scale.decimals)
+        }
     }
     val lineColor = TangemTheme.colors3.border.secondary
 
@@ -416,8 +426,11 @@ private fun PlotGrid(scale: EarnApyScale, modifier: Modifier = Modifier) {
     }
 }
 
-private fun gridLabel(value: Double, decimals: Int): String =
-    String.format(Locale.getDefault(), "%.${decimals}f", value) + "%"
+private fun gridLabel(value: Double, decimals: Int): String {
+    val zeroSnapped = if (abs(value) < EarnApyChartAxis.VALUE_TOLERANCE) 0.0 else value
+
+    return String.format(Locale.getDefault(), "%.${decimals}f", zeroSnapped) + "%"
+}
 
 @Composable
 private fun rememberReferenceLine(average: Double, color: Color): HorizontalLine {
@@ -438,7 +451,7 @@ private fun rememberReferenceLine(average: Double, color: Color): HorizontalLine
 @Composable
 private fun rememberAverageLabelOffset(average: EarnApyAverageUM, scale: EarnApyScale): Dp {
     return remember(scale, average) {
-        val averageRatio = (average.value / scale.max).coerceIn(0.0, 1.0).toFloat()
+        val averageRatio = ((average.value - scale.min) / (scale.max - scale.min)).coerceIn(0.0, 1.0).toFloat()
         val lineY = PLOT_TOP + PLOT_HEIGHT * (1f - averageRatio)
 
         lineY - AVERAGE_LABEL_HEIGHT / 2

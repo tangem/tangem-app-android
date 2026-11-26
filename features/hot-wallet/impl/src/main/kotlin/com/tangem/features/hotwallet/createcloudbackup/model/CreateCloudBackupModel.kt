@@ -5,7 +5,6 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.right
 import com.tangem.common.core.TangemSdkError
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -36,6 +35,7 @@ import com.tangem.domain.wallets.usecase.GetHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -318,7 +318,7 @@ internal class CreateCloudBackupModel @Inject constructor(
         val hotWallet = getUserWalletUseCase(params.userWalletId).getOrElse { null } as? UserWallet.Hot
         if (hotWallet != null && hotWallet.hotWalletId.authType == HotWalletId.AuthType.NoPassword) {
             router.replaceCurrent(
-                AppRoute.UpdateAccessCode(
+                HotWalletFeatureEntry.UpdateAccessCode(
                     userWalletId = params.userWalletId,
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     // the wallet is already backed up to the cloud, so the access code must be skippable

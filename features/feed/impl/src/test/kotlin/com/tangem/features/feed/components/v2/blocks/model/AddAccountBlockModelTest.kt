@@ -1,7 +1,6 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.ZoomTransitions
@@ -14,11 +13,13 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.extension.isAccountsSupported
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent.BottomSheetConfig
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
 import com.tangem.features.feed.components.v2.trackSlot
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import io.mockk.clearMocks
@@ -196,7 +197,7 @@ internal class AddAccountBlockModelTest {
 
             // Assert
             assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AppRoute.CreateAccount(userWalletId = walletAId))
+                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletAId))
             // the path dismisses before navigating, which is a no-op on an empty slot — but no sheet opens
             assertThat(openedSheets.filterNotNull()).isEmpty()
             model.onDestroy()
@@ -342,7 +343,7 @@ internal class AddAccountBlockModelTest {
 
             // Assert
             assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AppRoute.CreateAccount(userWalletId = walletBId))
+                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
             model.onDestroy()
         }
 
@@ -365,7 +366,7 @@ internal class AddAccountBlockModelTest {
 
         // Assert
         assertThat(model.routeAwaitingSheetClose.value)
-            .isEqualTo(AppRoute.CreateAccount(userWalletId = walletBId))
+            .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
         model.onDestroy()
     }
 
@@ -386,7 +387,7 @@ internal class AddAccountBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.CreateAccount(userWalletId = walletAId),
+                route = AccountFeatureEntry.CreateAccount(userWalletId = walletAId),
                 onComplete = any(),
             )
         }
@@ -480,9 +481,9 @@ internal class AddAccountBlockModelTest {
         model.onJointAccountClick(config)
 
         // Assert
-        val source = AppRoute.JointAccountCreation.Source.MainScreen
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen
         assertThat(model.routeAwaitingSheetClose.value).isEqualTo(
-            AppRoute.JointAccountCreation(userWalletId = walletAId, source = source),
+            JointAccountFeatureEntry.JointAccountCreation(userWalletId = walletAId, source = source),
         )
         verify(exactly = 1) {
             analyticsEventHandler.send(event = JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
@@ -513,7 +514,7 @@ internal class AddAccountBlockModelTest {
         verifyOrder {
             analyticsEventHandler.send(
                 event = JointAccountAnalyticsEvent.ButtonCreateJointAccount(
-                    source = AppRoute.JointAccountCreation.Source.MainScreen,
+                    source = JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen,
                 ),
             )
             analyticsEventHandler.send(

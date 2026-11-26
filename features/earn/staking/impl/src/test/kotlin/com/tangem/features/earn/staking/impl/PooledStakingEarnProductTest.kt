@@ -7,6 +7,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.res.R as ResR
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.ImageReference
@@ -414,7 +415,7 @@ internal class PooledStakingEarnProductTest {
     }
 
     @Test
-    fun `GIVEN any action WHEN actionHandler onActionClick THEN navigator gets exactly AppRoute Staking`() = runTest {
+    fun `GIVEN any action WHEN actionHandler onActionClick THEN navigator gets exactly FeatureEntry Staking`() = runTest {
         // Arrange
         val params = EarnProduct.Params(userWalletId, ethereum)
         every { accountStatusListSupplier(userWalletId) } returns flowOf(accountList(status(ethereum)))

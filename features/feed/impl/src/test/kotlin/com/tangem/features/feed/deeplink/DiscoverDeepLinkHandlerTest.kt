@@ -1,11 +1,11 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.SECTION_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.feed.deeplink.DiscoverDeepLinkHandler.Companion.FILTER_KEY
@@ -13,6 +13,7 @@ import com.tangem.features.feed.v2.FeedEntryController
 import com.tangem.features.feed.v2.FeedEntryRequest
 import com.tangem.features.feed.v2.FeedFilterSheet
 import com.tangem.features.feed.v2.FeedSection
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -35,7 +36,7 @@ internal class DiscoverDeepLinkHandlerTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(router, feedEntryController)
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
         every { feedEntryController.request(any()) } just Runs
     }
 
@@ -116,7 +117,7 @@ internal class DiscoverDeepLinkHandlerTest {
         handle(queryParams = emptyMap())
 
         // Assert
-        verify(exactly = 1) { router.popTo(AppRoute.Wallet, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
     }
 
     @ParameterizedTest
@@ -135,7 +136,7 @@ internal class DiscoverDeepLinkHandlerTest {
         handle(queryParams = mapOf(SECTION_KEY to "foryou"))
 
         // Assert
-        verify(exactly = 1) { router.popTo(AppRoute.Wallet, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
     }
 
     private fun provideTestModels() = listOf(

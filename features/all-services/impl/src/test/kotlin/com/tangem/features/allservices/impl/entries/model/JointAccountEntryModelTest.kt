@@ -3,12 +3,12 @@ package com.tangem.features.allservices.impl.entries.model
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.hot.sdk.model.HotWalletId
@@ -84,7 +84,7 @@ internal class JointAccountEntryModelTest {
         // Arrange
         userWallets.value = listOf(hotWallet(isLocked = false))
         val model = createModel()
-        val source = AppRoute.JointAccountCreation.Source.AllServices
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices
 
         // Act
         model.onClick()
@@ -96,7 +96,7 @@ internal class JointAccountEntryModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.JointAccount))
         }
-        verify(exactly = 1) { router.push(AppRoute.JointAccountCreation(userWalletId = null, source = source)) }
+        verify(exactly = 1) { router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source)) }
         model.onDestroy()
     }
 

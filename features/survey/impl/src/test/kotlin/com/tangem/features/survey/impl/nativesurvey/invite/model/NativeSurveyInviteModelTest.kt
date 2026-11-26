@@ -1,13 +1,13 @@
 package com.tangem.features.survey.impl.nativesurvey.invite.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.features.survey.NativeSurveyInvite
 import com.tangem.features.survey.NativeSurveyInviteComponent
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.invite.DefaultNativeSurveyInviteTrigger
@@ -109,7 +109,7 @@ internal class NativeSurveyInviteModelTest {
                 opener.open(
                     NativeSurveyOpener.Request(
                         surveyId = SURVEY_ID,
-                        source = AppRoute.NativeSurvey.Source.SHEET,
+                        source = SurveyFeatureEntry.NativeSurvey.Source.SHEET,
                         stage = STAGE,
                         repeatAfterDays = 180,
                         retryAfterCloseDays = 30,
