@@ -1118,6 +1118,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
 
                 // Assert
                 coVerify(exactly = 2) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
                 coVerify(exactly = 1) { signBatches(any(), any()) }
                 coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
                 verify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
@@ -2702,6 +2703,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             coEvery { polymarketRepository.getRelayerNonce(OWNER) } returns BigInteger.valueOf(8).right()
             coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) } returns
                 PolymarketSessionKeyError.WalletNotAuthorized.left()
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
             givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.REVOKED)))
 
             // Act
@@ -2714,6 +2716,8 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 ),
             )
             assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isEqualTo(pending)
+            coVerify(exactly = 0) { walletRelinker.relink(any()) }
+            coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, pending.authorization) }
         }
 
         @Test
