@@ -111,18 +111,35 @@ internal class DefaultTransactionRepositoryTest {
             coVerify(exactly = 0) { walletManagersFacade.wrapYieldSendWithModuleUpgrade(any(), any(), any()) }
         }
 
-        @Test
-        fun `GIVEN coin transfer with custom nonce WHEN createTransferTransaction THEN extras carry the nonce`() =
-            runTest {
-                // Arrange
-                val repository = createRepository()
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN coin transfer WHEN createTransferTransaction THEN extras carry nonce only on EVM`(
+            model: CoinTransferModel,
+        ) = runTest {
+            // Arrange
+            coEvery {
+                walletManagersFacade.getOrCreateWalletManager(
+                    userWalletId = userWalletId,
+                    blockchain = model.blockchain,
+                    derivationPath = model.network.derivationPath.value,
+                )
+            } returns walletManager
+            val repository = createRepository()
 
-                // Act
-                val actual = repository.createTransfer(amount = coinAmount, nonce = CUSTOM_NONCE)
+            // Act
+            val actual = repository.createTransferTransaction(
+                amount = Amount(value = BigDecimal.ONE, blockchain = model.blockchain),
+                fee = null,
+                memo = null,
+                destination = DESTINATION_ADDRESS,
+                userWalletId = userWalletId,
+                network = model.network,
+                nonce = model.nonce,
+            )
 
-                // Assert
-                assertThat(actual.extras).isEqualTo(EthereumTransactionExtras(nonce = CUSTOM_NONCE))
-            }
+            // Assert
+            assertThat(actual.extras).isEqualTo(model.expectedExtras)
+        }
 
         @Test
         fun `GIVEN token transfer with custom nonce WHEN createTransferTransaction THEN extras carry the nonce`() =
@@ -140,17 +157,26 @@ internal class DefaultTransactionRepositoryTest {
                 assertThat((actual.extras as EthereumTransactionExtras).nonce).isEqualTo(CUSTOM_NONCE)
             }
 
-        @Test
-        fun `GIVEN coin transfer without nonce WHEN createTransferTransaction THEN no extras`() = runTest {
-            // Arrange
-            val repository = createRepository()
-
-            // Act
-            val actual = repository.createTransfer(amount = coinAmount)
-
-            // Assert
-            assertThat(actual.extras).isNull()
-        }
+        private fun provideTestModels() = listOf(
+            CoinTransferModel(
+                blockchain = Blockchain.Ethereum,
+                network = network,
+                nonce = CUSTOM_NONCE,
+                expectedExtras = EthereumTransactionExtras(nonce = CUSTOM_NONCE),
+            ),
+            CoinTransferModel(
+                blockchain = Blockchain.Ethereum,
+                network = network,
+                nonce = null,
+                expectedExtras = null,
+            ),
+            CoinTransferModel(
+                blockchain = Blockchain.Bitcoin,
+                network = bitcoinNetwork,
+                nonce = CUSTOM_NONCE,
+                expectedExtras = null,
+            ),
+        )
     }
 
     @Nested
@@ -357,6 +383,13 @@ internal class DefaultTransactionRepositoryTest {
         val expectedError: Class<out BlockchainSdkError>,
     )
 
+    data class CoinTransferModel(
+        val blockchain: Blockchain,
+        val network: Network,
+        val nonce: BigInteger?,
+        val expectedExtras: EthereumTransactionExtras?,
+    )
+
     data class SendModel(
         val callData: SmartContractCallData,
         val sendResult: Result<TransactionsSendResult>,
@@ -410,7 +443,13 @@ internal class DefaultTransactionRepositoryTest {
 
         val CUSTOM_NONCE: BigInteger = BigInteger.valueOf(13)
 
-        val coinAmount = Amount(value = BigDecimal.ONE, blockchain = Blockchain.Ethereum)
+        val bitcoinNetwork = network.copy(
+            id = Network.ID(value = "bitcoin", derivationPath = Network.DerivationPath.None),
+            name = "Bitcoin",
+            currencySymbol = "BTC",
+            standardType = Network.StandardType.Unspecified("bitcoin"),
+            canHandleTokens = false,
+        )
 
         val token = Token(
             name = "USD Coin",
