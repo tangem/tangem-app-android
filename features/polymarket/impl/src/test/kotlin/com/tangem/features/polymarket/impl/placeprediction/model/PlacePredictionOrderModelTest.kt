@@ -2005,6 +2005,26 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
+        fun `GIVEN a quote was shown WHEN the screen resumes and the wallet is not authorized THEN the link sheet is not shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    PredictionOrderQuoteError.WalletNotAuthorized.left()
+                model.onPause()
+
+                // Act
+                model.onResume()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 2) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+                coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
+            }
+
+        @Test
         fun `GIVEN another quote error WHEN the quote loads THEN it is not retried and the link sheet is not shown`() =
             runOrderTest {
                 // Arrange
