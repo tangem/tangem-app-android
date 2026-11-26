@@ -66,6 +66,8 @@ internal class StateBuilder(
     private val isAccountsModeProvider: Provider<Boolean>,
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
+    private val isSourceAmountBeforeReceiveTokenEnabled: Boolean = false,
+    private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
 ) {
     private val iconStateConverter = CryptoCurrencyToIconStateConverter()
 
@@ -76,6 +78,7 @@ internal class StateBuilder(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         appCurrencyProvider = appCurrencyProvider,
         predictionTopUpLimitsProvider = predictionTopUpLimitsProvider,
+        isLiquidityWordingProvider = isLiquidityWordingProvider,
     )
 
     fun createInitialLoadingState(swapUIMode: SwapUIMode = SwapUIMode.Detailed): SwapStateHolder {
@@ -111,6 +114,7 @@ internal class StateBuilder(
             onSwapUIModeChange = actions.onSwapUIModeChange,
             onSwapTypeMenuOpened = actions.onSwapTypeMenuOpened,
             onTronBannerShown = actions.onTronBannerShown,
+            isReceiveCardFullyClickable = isSourceAmountBeforeReceiveTokenEnabled,
         )
     }
 
@@ -125,7 +129,7 @@ internal class StateBuilder(
                 swapCurrencyStatus = fromSwapCurrencyStatus,
                 emptyAmountState = emptyAmountState,
                 isFromCard = true,
-                isEnabled = toSwapCurrencyStatus != null,
+                isEnabled = isSourceAmountInputEnabled(toSwapCurrencyStatus),
             ),
             receiveCardData = createCardState(
                 swapCurrencyStatus = toSwapCurrencyStatus,
@@ -206,7 +210,7 @@ internal class StateBuilder(
                     accountTitleUM = getCardAccountTitle(fromSwapCurrencyStatus.account, isFromCard = true),
                     isEnabled = true,
                 ),
-            ),
+            ).withPreQuoteBalanceCheck(fromSwapCurrencyStatus),
             receiveCardData = uiStateHolder.receiveCardData.copy(
                 type = TransactionCardType.ReadOnly(
                     accountTitleUM = getCardAccountTitle(toSwapCurrencyStatus.account, isFromCard = false),
@@ -245,7 +249,7 @@ internal class StateBuilder(
                 emptyAmountState = emptyAmountState,
                 isFromCard = true,
                 shouldResetAmount = shouldResetAmount,
-                isEnabled = toSwapCurrencyStatus != null,
+                isEnabled = isSourceAmountInputEnabled(toSwapCurrencyStatus),
             ),
             receiveCardData = uiStateHolder.receiveCardData.updateCurrencyStatus(
                 swapCurrencyStatus = toSwapCurrencyStatus,
@@ -321,7 +325,7 @@ internal class StateBuilder(
                 tokenSymbol = stringReference(swapCurrencyStatus.currency.symbol),
                 balance = swapCurrencyStatus.status.getFormattedAmount(),
                 isBalanceHidden = isBalanceHiddenProvider(),
-                type = cardType,
+                type = cardType.keepingMinimumErrorOf(previous = type),
                 amountField = if (isFromCard) {
                     if (amountField == null) {
                         emptyAmountField(swapCurrencyStatus)
@@ -337,7 +341,7 @@ internal class StateBuilder(
                 } else {
                     amountField
                 },
-            )
+            ).withPreQuoteBalanceCheck(swapCurrencyStatus)
         }
     }
 
@@ -468,20 +472,25 @@ internal class StateBuilder(
         toSwapCurrencyStatus: SwapCurrencyStatus,
         notifications: ImmutableList<NotificationUM>,
     ): SwapStateHolder {
-        if (uiStateHolder.sendCardData !is SwapCardState.SwapCardData) return uiStateHolder
+        val sendCard = uiStateHolder.sendCardData as? SwapCardState.SwapCardData ?: return uiStateHolder
+        val readOnly = TransactionCardType.ReadOnly(
+            accountTitleUM = getCardAccountTitle(fromSwapCurrencyStatus.account, isFromCard = true),
+        )
         return uiStateHolder.copy(
-            sendCardData = SwapCardState.SwapCardData(
-                type = TransactionCardType.ReadOnly(
-                    accountTitleUM = getCardAccountTitle(fromSwapCurrencyStatus.account, isFromCard = true),
-                ),
-                amountField = displayAmountField(value = "0", status = fromSwapCurrencyStatus),
-                amountEquivalent = getFormattedFiatAmount(BigDecimal.ZERO),
-                currencyIconState = iconStateConverter.convert(fromSwapCurrencyStatus.status),
-                tokenSymbol = stringReference(fromSwapCurrencyStatus.currency.symbol),
-                balance = fromSwapCurrencyStatus.status.getFormattedAmount(),
-                isBalanceHidden = isBalanceHiddenProvider(),
-                appCurrency = appCurrencyProvider(),
-            ),
+            sendCardData = if (isSourceAmountBeforeReceiveTokenEnabled) {
+                sendCard.copy(type = readOnly)
+            } else {
+                sendCard.copy(
+                    type = readOnly,
+                    amountField = displayAmountField(value = "0", status = fromSwapCurrencyStatus),
+                    amountEquivalent = getFormattedFiatAmount(BigDecimal.ZERO),
+                    currencyIconState = iconStateConverter.convert(fromSwapCurrencyStatus.status),
+                    tokenSymbol = stringReference(fromSwapCurrencyStatus.currency.symbol),
+                    balance = fromSwapCurrencyStatus.status.getFormattedAmount(),
+                    isBalanceHidden = isBalanceHiddenProvider(),
+                    appCurrency = appCurrencyProvider(),
+                )
+            },
             receiveCardData = SwapCardState.SwapCardData(
                 type = TransactionCardType.ReadOnly(
                     accountTitleUM = getCardAccountTitle(toSwapCurrencyStatus.account, isFromCard = false),
@@ -525,7 +534,7 @@ internal class StateBuilder(
                     accountTitleUM = getCardAccountTitle(fromSwapCurrencyStatus.account, isFromCard = true),
                     isEnabled = true,
                 ),
-            ),
+            ).withPreQuoteBalanceCheck(fromSwapCurrencyStatus),
             receiveCardData = uiStateHolder.receiveCardData.copy(
                 type = TransactionCardType.ReadOnly(
                     accountTitleUM = getCardAccountTitle(toSwapCurrencyStatus.account, isFromCard = false),
@@ -635,10 +644,10 @@ internal class StateBuilder(
                             value = "(${StringsSigns.MINUS}${priceImpact.value.format { percent() }})",
                             spanStyleReference = {
                                 SpanStyle(
-                                    color = when (priceImpact.type) {
-                                        PriceImpact.Type.HIGH -> TangemTheme.colors3.text.accent.red
-                                        PriceImpact.Type.MEDIUM -> TangemTheme.colors3.text.accent.yellow
-                                        else -> TangemTheme.colors3.text.secondary
+                                    color = if (priceImpact.isHighLoss(isLiquidityWordingProvider())) {
+                                        TangemTheme.colors3.text.accent.red
+                                    } else {
+                                        TangemTheme.colors3.text.accent.yellow
                                     },
                                 )
                             },
@@ -1040,6 +1049,43 @@ internal class StateBuilder(
                 ),
                 amountEquivalent = amountEquivalent,
                 type = sendInput,
+            ).withPreQuoteBalanceCheck(fromSwapCurrencyStatus),
+        )
+    }
+
+    private fun isSourceAmountInputEnabled(toSwapCurrencyStatus: SwapCurrencyStatus?): Boolean {
+        return toSwapCurrencyStatus != null || isSourceAmountBeforeReceiveTokenEnabled
+    }
+
+    private fun TransactionCardType.keepingMinimumErrorOf(previous: TransactionCardType): TransactionCardType {
+        if (!isSourceAmountBeforeReceiveTokenEnabled) return this
+        val current = this as? TransactionCardType.Inputtable ?: return this
+        val earlier = previous as? TransactionCardType.Inputtable ?: return this
+        if (earlier.inputError !is TransactionCardType.InputError.WrongAmount) return this
+        return current.copy(inputError = earlier.inputError, accountTitleUM = earlier.accountTitleUM)
+    }
+
+    private fun SwapCardState.SwapCardData.withPreQuoteBalanceCheck(
+        fromSwapCurrencyStatus: SwapCurrencyStatus,
+    ): SwapCardState.SwapCardData {
+        if (!isSourceAmountBeforeReceiveTokenEnabled) return this
+        val amount = amountField?.cryptoAmount?.value
+        val inputtable = type as? TransactionCardType.Inputtable ?: return this
+        if (inputtable.inputError is TransactionCardType.InputError.WrongAmount) return this
+        val balance = fromSwapCurrencyStatus.status.value.amount ?: return this
+        val isInsufficientFunds = amount != null && amount > balance
+        return copy(
+            type = inputtable.copy(
+                inputError = if (isInsufficientFunds) {
+                    TransactionCardType.InputError.InsufficientFunds
+                } else {
+                    TransactionCardType.InputError.Empty
+                },
+                accountTitleUM = if (isInsufficientFunds) {
+                    AccountTitleUM.Text(TextReference.Res(R.string.swapping_insufficient_funds))
+                } else {
+                    getCardAccountTitle(fromSwapCurrencyStatus.account, isFromCard = true)
+                },
             ),
         )
     }
@@ -1056,7 +1102,7 @@ internal class StateBuilder(
                 emptyAmountState = emptyAmountState,
                 isFromCard = true,
                 shouldResetAmount = false,
-                isEnabled = toSwapCurrencyStatus != null,
+                isEnabled = isSourceAmountInputEnabled(toSwapCurrencyStatus),
             ),
             receiveCardData = uiState.receiveCardData.updateCurrencyStatus(
                 swapCurrencyStatus = toSwapCurrencyStatus,

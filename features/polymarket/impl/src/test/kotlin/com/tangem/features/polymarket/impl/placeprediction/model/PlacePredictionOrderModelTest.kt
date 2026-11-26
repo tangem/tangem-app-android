@@ -28,6 +28,7 @@ import com.tangem.domain.polymarket.model.PredictionPriceError
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionRoute
@@ -46,6 +47,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
@@ -937,6 +939,71 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
                 coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+            }
+
+        @Test
+        fun `GIVEN the session key check has not answered WHEN the order is quoted THEN the place button is disabled`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                    delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
+                    SIGNING_WINDOW
+                }
+
+                // Act
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isReadyToPlace).isTrue()
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isFalse()
+            }
+
+        @Test
+        fun `GIVEN a quoted order WHEN the session key check answers THEN the place button is enabled in its style`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                    delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
+                    SIGNING_WINDOW
+                }
+                val model = createQuotedModel()
+
+                // Act
+                advanceTimeBy(delayTimeMillis = SESSION_KEY_LOOKUP_MILLIS + 1)
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN session keys disabled WHEN the order is quoted THEN the place button is enabled`() = runOrderTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+
+            // Act
+            val model = createQuotedModel()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        }
+
+        @Test
+        fun `GIVEN the wallet is not found WHEN the order is quoted THEN the place button is enabled`() =
+            runOrderTest {
+                // Arrange
+                every { getUserWalletUseCase(any()) } returns GetUserWalletError.UserWalletNotFound.left()
+
+                // Act
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
             }
 
         private fun TestScope.openOrderModel(): PlacePredictionOrderModel {
@@ -1907,9 +1974,11 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN the wallet is not authorized for the quote WHEN it loads THEN the unknown quote error is shown`() =
+        fun `GIVEN the wallet is not authorized and the user declines linking WHEN the quote loads THEN the unknown quote error is shown`() =
             runOrderTest {
                 // Arrange
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Dismissed
                 val model = createQuotingModel(result = PredictionOrderQuoteError.WalletNotAuthorized.left())
 
                 // Act
@@ -1919,6 +1988,142 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Assert
                 assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
                 assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+                coVerify(exactly = 1) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is not authorized WHEN the user links it THEN the quote is requested again and shown`() =
+            runOrderTest {
+                // Arrange
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Linked
+                val model = createOrderModel(testScope = this)
+                advanceUntilIdle()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returnsMany listOf(
+                    PredictionOrderQuoteError.WalletNotAuthorized.left(),
+                    createQuote().right(),
+                )
+                model.onResume()
+
+                // Act
+                model.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+                // Assert
+                coVerify(exactly = 2) { getQuoteUseCase(userWalletId = USER_WALLET_ID, request = any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
+                assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Ready)
+            }
+
+        @Test
+        fun `GIVEN the link sheet is open WHEN the quote loop restarts THEN the link is asked once and the quote reloads once linked`() =
+            runOrderTest {
+                // Arrange
+                var isLinked = false
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } coAnswers {
+                    delay(timeMillis = LINK_MILLIS)
+                    isLinked = true
+                    Result.Linked
+                }
+                val model = createQuotedModel()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } answers {
+                    if (isLinked) createQuote().right() else PredictionOrderQuoteError.WalletNotAuthorized.left()
+                }
+                model.onAmountChange(value = "20")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+                // Act
+                model.onPause()
+                model.onResume()
+                runCurrent()
+                advanceTimeBy(delayTimeMillis = LINK_MILLIS)
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { walletDeviceLinkRepository.forgetLink(any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isInstanceOf(QuoteUM.Content::class.java)
+            }
+
+        @Test
+        fun `GIVEN the wallet was linked WHEN the quote is still not authorized THEN the link sheet is not shown again`() =
+            runOrderTest {
+                // Arrange
+                coEvery { walletDeviceLinkRepository.forgetLink(any()) } returns Unit.right()
+                coEvery { ensureWalletLinkedUseCase.requestIfNeeded(any()) } returns Result.Linked
+                val model = createOrderModel(testScope = this)
+                advanceUntilIdle()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    PredictionOrderQuoteError.WalletNotAuthorized.left()
+                model.onResume()
+
+                // Act
+                model.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                model.onAmountChange(value = "20")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+
+                // Assert
+                coVerify(exactly = 3) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
+            }
+
+        @Test
+        fun `GIVEN the wallet is not authorized on a periodic poll WHEN the quote reloads THEN the link sheet is not shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    PredictionOrderQuoteError.WalletNotAuthorized.left()
+
+                // Act
+                advanceTimeBy(delayTimeMillis = QUOTE_POLL_INTERVAL_MILLIS)
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 2) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+                coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
+            }
+
+        @Test
+        fun `GIVEN a quote was shown WHEN the screen resumes and the wallet is not authorized THEN the link sheet is not shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotedModel()
+                coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                    PredictionOrderQuoteError.WalletNotAuthorized.left()
+                model.onPause()
+
+                // Act
+                model.onResume()
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 2) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+                coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
+            }
+
+        @Test
+        fun `GIVEN another quote error WHEN the quote loads THEN it is not retried and the link sheet is not shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotingModel(result = PredictionOrderQuoteError.Network.left())
+
+                // Act
+                advanceTimeBy(delayTimeMillis = QUOTE_MILLIS)
+                runCurrent()
+
+                // Assert
+                coVerify(exactly = 1) { getQuoteUseCase(userWalletId = any(), request = any()) }
+                coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
             }
 
         @Test
@@ -2096,7 +2301,9 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
     private companion object {
         val HELD = BigDecimal("51.234567")
         const val SIGNING_MILLIS = 1_000L
+        const val SESSION_KEY_LOOKUP_MILLIS = 5_000L
         const val QUOTE_MILLIS = 1_000L
+        const val LINK_MILLIS = 10_000L
         const val MAX_QUOTE_AGE_MILLIS = 30_000L
     }
 }

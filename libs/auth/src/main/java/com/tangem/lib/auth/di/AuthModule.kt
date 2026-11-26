@@ -26,6 +26,7 @@ import com.tangem.lib.auth.dpop.DpopProofFactory
 import com.tangem.lib.auth.dpop.internal.DefaultDpopProofFactory
 import com.tangem.lib.auth.http.DpopAuthorizationInterceptor
 import com.tangem.lib.auth.http.SessionAuthenticator
+import com.tangem.lib.auth.http.StaleWalletLinkCleaner
 import com.tangem.lib.auth.nonce.AuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DefaultAuthNonceDecryptor
 import com.tangem.lib.auth.nonce.internal.DisabledAuthNonceDecryptor
@@ -35,6 +36,7 @@ import com.tangem.lib.auth.session.SessionTokensStore
 import com.tangem.lib.auth.performance.TracingNonceRequestTracker
 import com.tangem.lib.auth.performance.NonceRequestTracker
 import com.tangem.lib.auth.performance.TimeoutReportingNonceRequestTracker
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.internal.AuthErrorConverter
 import com.tangem.lib.auth.session.internal.DefaultDeviceRegistrar
@@ -45,6 +47,7 @@ import com.tangem.lib.auth.session.internal.DisabledSessionTokensStore
 import com.tangem.lib.auth.session.internal.WalletRegistrationLocks
 import com.tangem.lib.auth.session.internal.SignedRequestPayload
 import com.tangem.sdk.storage.AndroidSecureStorageV2
+import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.Lazy
@@ -278,8 +281,20 @@ internal object AuthModule {
         store: SessionTokensStore,
         proofFactory: DpopProofFactory,
         refresher: Lazy<SessionTokenRefresher>,
+        walletNotAuthorizedErrorParser: WalletNotAuthorizedErrorParser,
+        walletRegistrar: Lazy<WalletRegistrar>,
+        appScope: AppCoroutineScope,
     ): Interceptor {
-        return DpopAuthorizationInterceptor(store, proofFactory, refresher)
+        return DpopAuthorizationInterceptor(
+            store = store,
+            proofFactory = proofFactory,
+            refresher = refresher,
+            staleWalletLinkCleaner = StaleWalletLinkCleaner(
+                errorParser = walletNotAuthorizedErrorParser,
+                walletRegistrar = walletRegistrar,
+                appScope = appScope,
+            ),
+        )
     }
 
     @Provides

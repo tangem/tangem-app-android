@@ -32,7 +32,10 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
 
 - Opening the gate prompts for nothing — no NFC, no biometrics (domain invariant 1) — except the device-link sheet
   for a wallet known to be unlinked; a scan or unlock happens only on a tap there, and dismissing it closes the feature.
-- Main repeats the link check on open and closes the feature on refusal; actions inside the feature don't ask.
+- Main repeats the link check on open and closes the feature on refusal. Inside the feature only a user action the
+  BFF refuses with 403 `WALLET_NOT_AUTHORIZED` asks again, once, via `PolymarketWalletLinkRetry`; background work never asks.
+- A retry never signs twice: a 403 after the signature is retried only by resending the signed payload (the
+  withdrawal, through `PolymarketWalletRelinker` from swap). Session key operations and onboarding are not retried.
 - `Undetermined` is not "no account": a wallet onboarded on another device lands on Welcome too, and Start finds
   its account. Don't add copy that says "create".
 - `READ_ONLY` means a region restriction; such users still reach Main, browse and withdraw. Reuse it for another
@@ -60,6 +63,7 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
   both flows.
 - The button shows the signer: the card/hold button signs with the owner only, the plain one with the session key
   only. A plain button that cannot sign falls back to the owner button and signs nothing.
+- The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
 - A quote older than 30 s at the tap is refused, as on iOS.

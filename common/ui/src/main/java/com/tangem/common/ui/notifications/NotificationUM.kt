@@ -229,7 +229,7 @@ sealed class NotificationUM(val config: NotificationConfig) {
     }
 
     open class Warning(
-        title: TextReference,
+        title: TextReference?,
         subtitle: TextReference,
         iconResId: Int = R.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,

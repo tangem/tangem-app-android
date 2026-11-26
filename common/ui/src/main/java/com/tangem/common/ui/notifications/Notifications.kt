@@ -17,13 +17,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.notifications.Notification
+import com.tangem.core.ui.components.notifications.NotificationConfig
 import com.tangem.core.ui.ds.TangemPagerIndicator
-import com.tangem.core.ui.ds.button.TangemButtonType
 import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.message.TangemMessageButtonUM
-import com.tangem.core.ui.ds.message.TangemMessageEffect
-import com.tangem.core.ui.ds.message.TangemMessageIconPosition
-import com.tangem.core.ui.ds.message.TangemMessageUM
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.extensions.clickableSingle
@@ -75,12 +72,12 @@ fun LazyListScope.notifications(
 /**
  * Displays a list of notifications using the DS3 [TangemMessageBanner].
  *
- * @param notifications List of TangemMessageUM objects to be displayed.
+ * @param notifications Notifications to be displayed.
  * @param modifier Optional Modifier for the notifications.
  * @param hasPaddingAbove Boolean indicating whether to add padding above the first notification.
  */
 fun LazyListScope.notifications(
-    notifications: ImmutableList<TangemMessageUM>,
+    notifications: ImmutableList<MessageBannerUM>,
     modifier: Modifier = Modifier,
     hasPaddingAbove: Boolean = false,
 ) {
@@ -91,7 +88,7 @@ fun LazyListScope.notifications(
         itemContent = { i, item ->
             val topPadding = if (i == 0 && hasPaddingAbove) 0.dp else 8.dp
             MessageBanner(
-                messageUM = item,
+                state = item,
                 modifier = modifier
                     .padding(top = topPadding)
                     .animateItem(null, null, null),
@@ -100,105 +97,115 @@ fun LazyListScope.notifications(
     )
 }
 
-/**
- * Renders a [TangemMessageUM] with the DS3 [TangemMessageBanner], decomposing the message model into the
- * banner's parameters: title/subtitle become the header, [TangemMessageUM.messageEffect] selects the
- * [TangemMessageBanner.Variant], the icon fills `slotStart`, the close handler maps to the [CloseButton]
- * preset in `slotEnd`, and each button maps to the primary/secondary slot by its [TangemButtonType].
- */
 @Composable
-fun MessageBanner(messageUM: TangemMessageUM, modifier: Modifier = Modifier) {
-    val icon: (@Composable () -> Unit)? = messageUM.iconUM?.let { iconUM ->
+fun MessageBanner(state: MessageBannerUM, modifier: Modifier = Modifier) {
+    val icon: (@Composable () -> Unit)? = state.icon?.let { iconUM ->
         {
             TangemIcon(
                 tangemIconUM = iconUM,
                 modifier = Modifier
-                    .size(messageUM.iconSize)
+                    .size(state.iconSize)
                     .testTag(NotificationTestTags.ICON),
             )
         }
     }
-    val closeButton: (@Composable () -> Unit)? = messageUM.onCloseClick?.let { onCloseClick ->
+    val closeButton: (@Composable () -> Unit)? = state.onCloseClick?.let { onCloseClick ->
         { TangemMessageBanner.CloseButton(onClick = onCloseClick) }
     }
-    // The close button owns the end slot, so an icon can only move there when there is no close button.
-    val isIconTrailing = messageUM.iconPosition == TangemMessageIconPosition.Trailing && closeButton == null
+    val isIconTrailing = state.isIconTrailing && closeButton == null
 
     TangemMessageBanner(
         modifier = modifier
             .testTag(NotificationTestTags.CONTAINER)
-            .conditional(messageUM.onClick != null) {
-                clickableSingle(onClick = requireNotNull(messageUM.onClick))
+            .conditional(state.onClick != null) {
+                clickableSingle(onClick = requireNotNull(state.onClick))
             },
-        title = messageUM.title ?: messageUM.subtitle,
-        description = messageUM.title?.let { messageUM.subtitle },
-        variant = messageUM.variant ?: messageUM.messageEffect.toBannerVariant(),
-        showGlowRing = messageUM.shouldShowGlowRing ?: messageUM.messageEffect.hasGlowRing(),
-        contentAlign = if (messageUM.isCentered) {
-            TangemMessageBanner.ContentAlign.Center
-        } else {
-            TangemMessageBanner.ContentAlign.Start
-        },
-        secondaryButton = messageUM.buttonsUM
-            .firstOrNull { it.type == TangemButtonType.Secondary }
-            ?.toBannerButton(),
-        primaryButton = messageUM.buttonsUM
-            .firstOrNull { it.type != TangemButtonType.Secondary }
-            ?.toBannerButton(),
+        title = state.title,
+        description = state.description,
+        variant = state.variant,
+        showGlowRing = state.shouldShowGlowRing,
+        contentAlign = state.contentAlign,
+        secondaryButton = state.secondaryButton,
+        primaryButton = state.primaryButton,
         slotStart = icon.takeUnless { isIconTrailing },
         slotEnd = closeButton ?: icon.takeIf { isIconTrailing },
     )
 }
 
 /**
- * Legacy fallback used only when [TangemMessageUM.variant] is `null`: maps the DS2
- * [TangemMessageEffect] to a DS3 banner [TangemMessageBanner.Variant] (background). The legacy
- * [Warning][TangemMessageEffect.Warning] alert becomes the red [Error][TangemMessageBanner.Variant.Error],
- * everything else keeps the neutral [Solid][TangemMessageBanner.Variant.Solid] background.
- *
- * Note this collapses four effects onto **two** of the banner's six variants — `Default`, `Warning`,
- * `Success` and `Info` are unreachable through it. Set [TangemMessageUM.variant] explicitly rather
- * than adding cases here; [TangemMessageEffect] is a DS2 leftover and this path is on its way out.
+ * Renders a legacy [NotificationConfig] with the DS3 [TangemMessageBanner]. The icon is trailing unless a close
+ * button is shown.
  */
-private fun TangemMessageEffect.toBannerVariant(): TangemMessageBanner.Variant = when (this) {
-    TangemMessageEffect.Warning -> TangemMessageBanner.Variant.Error
-    TangemMessageEffect.Magic,
-    TangemMessageEffect.Card,
-    TangemMessageEffect.None,
-    -> TangemMessageBanner.Variant.Solid
+@Composable
+fun MessageBanner(
+    config: NotificationConfig,
+    variant: TangemMessageBanner.Variant,
+    modifier: Modifier = Modifier,
+    shouldShowGlowRing: Boolean = false,
+) {
+    MessageBanner(
+        state = MessageBannerUM(
+            id = NOTIFICATION_CONFIG_BANNER_ID,
+            title = config.title ?: config.subtitle,
+            description = config.title?.let { config.subtitle },
+            variant = variant,
+            shouldShowGlowRing = shouldShowGlowRing,
+            icon = config.toIconUM(),
+            iconSize = config.iconSize,
+            isIconTrailing = true,
+            secondaryButton = config.buttonsState?.secondaryBannerButton(),
+            primaryButton = config.buttonsState?.primaryBannerButton(),
+            onCloseClick = config.onCloseClick,
+        ),
+        modifier = modifier,
+    )
 }
 
-/**
- * Whether the DS3 banner shows a glow ring for this effect. The ring color follows the
- * [variant][toBannerVariant] — the multi-color [Magic][TangemGlowRing.Variant.Magic] ring for the
- * [Solid][TangemMessageBanner.Variant.Solid] vibrant effects and the red ring for the
- * [Error][TangemMessageBanner.Variant.Error] alert; [None][TangemMessageEffect.None] stays flat.
- */
-private fun TangemMessageEffect.hasGlowRing(): Boolean = when (this) {
-    TangemMessageEffect.Warning,
-    TangemMessageEffect.Magic,
-    TangemMessageEffect.Card,
-    -> true
-    TangemMessageEffect.None -> false
+private const val NOTIFICATION_CONFIG_BANNER_ID = "notification_config"
+
+private fun NotificationConfig.toIconUM(): TangemIconUM {
+    if (iconUrl != null) return TangemIconUM.Url(url = iconUrl, fallbackRes = iconResId)
+    return when (iconTint) {
+        NotificationConfig.IconTint.Unspecified -> TangemIconUM.Image(imageRes = iconResId)
+        NotificationConfig.IconTint.Accent -> TangemIconUM.Icon(iconResId) { TangemTheme.colors3.icon.accent.blue }
+        NotificationConfig.IconTint.Attention -> TangemIconUM.Icon(iconResId) { TangemTheme.colors3.icon.accent.yellow }
+        NotificationConfig.IconTint.Warning -> TangemIconUM.Icon(iconResId) { TangemTheme.colors3.icon.accent.red }
+    }
 }
 
-/** Maps a [TangemMessageButtonUM] to a [TangemMessageBanner.Button], keeping its trailing icon. */
-private fun TangemMessageButtonUM.toBannerButton(): TangemMessageBanner.Button = TangemMessageBanner.Button(
-    text = text,
-    onClick = onClick,
-    iconEnd = tangemIconUM,
-    isLoading = isLoading,
-)
+private fun NotificationConfig.ButtonsState.secondaryBannerButton(): TangemMessageBanner.Button? = when (this) {
+    is NotificationConfig.ButtonsState.PrimaryButtonConfig -> null
+    is NotificationConfig.ButtonsState.SecondaryButtonConfig -> TangemMessageBanner.Button(
+        text = text,
+        onClick = onClick,
+        iconEnd = iconResId?.let(TangemIconUM::Icon),
+        isLoading = shouldShowProgress,
+    )
+    is NotificationConfig.ButtonsState.PairButtonsConfig -> TangemMessageBanner.Button(primaryText, onPrimaryClick)
+    is NotificationConfig.ButtonsState.SecondaryPairButtonsConfig -> TangemMessageBanner.Button(leftText, onLeftClick)
+}
+
+private fun NotificationConfig.ButtonsState.primaryBannerButton(): TangemMessageBanner.Button? = when (this) {
+    is NotificationConfig.ButtonsState.PrimaryButtonConfig -> TangemMessageBanner.Button(
+        text = text,
+        onClick = onClick,
+        iconEnd = iconResId?.let(TangemIconUM::Icon),
+        isLoading = shouldShowProgress,
+    )
+    is NotificationConfig.ButtonsState.SecondaryButtonConfig -> null
+    is NotificationConfig.ButtonsState.PairButtonsConfig -> TangemMessageBanner.Button(secondaryText, onSecondaryClick)
+    is NotificationConfig.ButtonsState.SecondaryPairButtonsConfig -> TangemMessageBanner.Button(rightText, onRightClick)
+}
 
 /**
  * Displays a list of notifications in a stacked manner using a HorizontalPager.
  * If there are multiple notifications, a PagerIndicator is shown below the notifications.
  *
- * @param notifications     List of TangemMessageUM objects to be displayed.
+ * @param notifications     Notifications to be displayed.
  * @param modifier          Optional Modifier for the notifications.
  */
 fun LazyListScope.notificationsCarousel(
-    notifications: ImmutableList<TangemMessageUM>?,
+    notifications: ImmutableList<MessageBannerUM>?,
     modifier: Modifier = Modifier,
 ) {
     item {
@@ -221,7 +228,7 @@ fun LazyListScope.notificationsCarousel(
                         .animateItem(null, null, null),
                 ) { page ->
                     MessageBanner(
-                        messageUM = notifications[page],
+                        state = notifications[page],
                         modifier = modifier,
                     )
                 }
@@ -240,7 +247,7 @@ fun LazyListScope.notificationsCarousel(
 @Preview(showBackground = true, widthDp = 360)
 @Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 private fun StackedNotifications_Preview(
-    @PreviewParameter(StackedNotificationsPreviewProvider::class) params: ImmutableList<TangemMessageUM>,
+    @PreviewParameter(StackedNotificationsPreviewProvider::class) params: ImmutableList<MessageBannerUM>,
 ) {
     TangemThemePreviewRedesign {
         val contentColor = TangemTheme.colors3.bg.primary
@@ -256,29 +263,29 @@ private fun StackedNotifications_Preview(
     }
 }
 
-private class StackedNotificationsPreviewProvider : PreviewParameterProvider<ImmutableList<TangemMessageUM>> {
-    override val values: Sequence<ImmutableList<TangemMessageUM>>
+private class StackedNotificationsPreviewProvider : PreviewParameterProvider<ImmutableList<MessageBannerUM>> {
+    override val values: Sequence<ImmutableList<MessageBannerUM>>
         get() = sequenceOf(
             persistentListOf(
-                TangemMessageUM(
+                MessageBannerUM(
                     id = "0",
                     title = stringReference("First notification"),
-                    subtitle = stringReference("This is the first notification"),
-                    messageEffect = TangemMessageEffect.Magic,
+                    description = stringReference("This is the first notification"),
+                    variant = TangemMessageBanner.Variant.Solid,
                 ),
             ),
             persistentListOf(
-                TangemMessageUM(
+                MessageBannerUM(
                     id = "0",
                     title = stringReference("First notification"),
-                    subtitle = stringReference("This is the first notification"),
-                    messageEffect = TangemMessageEffect.Magic,
+                    description = stringReference("This is the first notification"),
+                    variant = TangemMessageBanner.Variant.Solid,
                 ),
-                TangemMessageUM(
+                MessageBannerUM(
                     id = "1",
                     title = stringReference("Second notification"),
-                    subtitle = stringReference("This is the second notification"),
-                    messageEffect = TangemMessageEffect.Card,
+                    description = stringReference("This is the second notification"),
+                    variant = TangemMessageBanner.Variant.Solid,
                 ),
             ),
         )

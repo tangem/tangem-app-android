@@ -54,6 +54,7 @@ class SwapFeeSelectorBlockComponent @AssistedInject constructor(
                 isTronGaslessSupported = !params.isTransferMode,
                 onLoadSponsoredFee = params.repository::loadSponsoredFee.takeIf { !params.isTransferMode },
                 blockAppearance = FeeSelectorParams.BlockAppearance.Plain,
+                isSmartGasInitiallyPicked = params.isSmartGasInitiallyPicked,
             ),
             onResult = params.repository::onResult,
         )
@@ -108,6 +109,7 @@ class SwapFeeSelectorBlockComponent @AssistedInject constructor(
         val analyticsParams: AnalyticsParams,
         val repository: ModelRepository,
         val isTransferMode: Boolean,
+        val isSmartGasInitiallyPicked: Boolean? = null,
     )
 
     @AssistedFactory

@@ -28,6 +28,7 @@ internal data class OnrampOfferUM(
     val paymentMethod: OnrampPaymentMethod,
     val providerId: String,
     val providerName: String,
+    val providerImageUrl: String = "",
     val rate: String,
     val diff: TextReference?,
     val onBuyClicked: () -> Unit,

@@ -105,6 +105,36 @@ internal class SubmitPredictionClaimInteractorTest {
     }
 
     @Test
+    fun `GIVEN the call lookup refuses an unlinked wallet WHEN claimed THEN it fails as not authorized and nothing is signed`() =
+        runTest {
+            // Arrange
+            coEvery { redeemRepository.getCalls(any(), any(), any()) } returns
+                PolymarketRedeemError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletNotAuthorized.left())
+            coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the submit refuses an unlinked wallet WHEN claimed THEN it is rejected after one signature`() = runTest {
+        // Arrange
+        coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.WalletNotAuthorized.left()
+
+        // Act
+        val actual = interactor.claim(params())
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PredictionClaimFailure.Rejected(PolymarketRedeemError.WalletNotAuthorized).left(),
+        )
+        coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN served calls that do not redeem the position WHEN claimed THEN nothing is signed and they are refused`() =
         runTest {
             // Arrange

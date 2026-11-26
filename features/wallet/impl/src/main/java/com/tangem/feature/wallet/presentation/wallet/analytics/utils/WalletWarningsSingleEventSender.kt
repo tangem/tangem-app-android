@@ -5,7 +5,6 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.bottomsheets.message.*
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.domain.models.wallet.UserWallet
@@ -80,7 +79,7 @@ internal class WalletWarningsSingleEventSender @Inject constructor(
                     // We check that map contains the first seen wallet (will return null instead false/true otherwise)
                     // and for this wallet we haven't shown the activation bs yet (check that returns false, not true)
                     if (isActivationBottomSheetShown[userWalletId] == false) {
-                        if (event.messageEffect == TangemMessageEffect.Warning && event.isBackupExists.not()) {
+                        if (event.isCritical && event.isBackupExists.not()) {
                             showFinishActivationBottomSheet(userWalletId)
                         }
                         isActivationBottomSheetShown[userWalletId] = true
