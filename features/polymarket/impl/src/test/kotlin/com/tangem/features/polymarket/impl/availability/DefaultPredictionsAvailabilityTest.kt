@@ -83,20 +83,21 @@ internal class DefaultPredictionsAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN variants never fetched WHEN availability checked THEN returns after timeout using getValue`() = runTest {
-        // Arrange
-        val abTestsManager = abTestsManager(variant = "off")
-        every { abTestsManager.hasFetchedVariants(WALLET_HASH) } returns false
-        val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet()))
+    fun `GIVEN variants never fetched WHEN availability checked THEN unavailable after timeout without stale value`() =
+        runTest {
+            // Arrange
+            val abTestsManager = abTestsManager(variant = "on")
+            every { abTestsManager.hasFetchedVariants(WALLET_HASH) } returns false
+            val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet()))
 
-        // Act
-        val actual = availability.isAvailable()
+            // Act
+            val actual = availability.isAvailable()
 
-        // Assert
-        assertThat(actual).isFalse()
-        assertThat(currentTime).isEqualTo(5_000L)
-        coVerify(exactly = 1) { abTestsManager.getValue(key = "twi_1576_polymarket", defaultValue = "off") }
-    }
+            // Assert
+            assertThat(actual).isFalse()
+            assertThat(currentTime).isEqualTo(5_000L)
+            coVerify(exactly = 0) { abTestsManager.getValue(any(), any()) }
+        }
 
     @Test
     fun `GIVEN no selected wallet WHEN availability checked THEN hasFetchedVariants is not called`() = runTest {
