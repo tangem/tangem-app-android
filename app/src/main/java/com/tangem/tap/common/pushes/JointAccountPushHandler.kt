@@ -1,8 +1,8 @@
 package com.tangem.tap.common.pushes
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.ACCOUNT_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.TYPE_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.WALLET_ID_KEY
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.supplier.SingleAccountListSupplier

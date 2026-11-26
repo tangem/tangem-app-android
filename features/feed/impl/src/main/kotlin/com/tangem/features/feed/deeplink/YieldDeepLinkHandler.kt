@@ -1,7 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushIfAbsent
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -96,3 +94,6 @@ internal class YieldDeepLinkHandler @Inject constructor(
         const val DEEPLINK_KEY = "tangem://yield"
     }
 }
+
+private const val NETWORK_ID_KEY = "network_id"
+private const val TOKEN_ID_KEY = "token_id"

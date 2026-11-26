@@ -2,7 +2,6 @@ package com.tangem.tap.common.pushes
 
 import android.content.Context
 import com.google.firebase.messaging.RemoteMessage
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.feature.usedesk.api.SupportChatVisibilityProvider
 import com.tangem.test.core.ProvideTestModels
 import io.customer.messagingpush.CustomerIOFirebaseMessagingService
@@ -72,7 +71,7 @@ internal class PushMessageDispatcherTest {
     ) {
         // Arrange
         val data = buildMap {
-            model.type?.let { put(TYPE_KEY, it) }
+            model.type?.let { put("type", it) }
             put("title", "Support")
             put("body", "New reply")
         }
