@@ -345,31 +345,35 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
             onFaqClick = {},
             onFaqDismiss = {},
         ),
-        PolymarketFastTradingSettingsUM.Content(
-            onBackClick = {},
-            keys = FastTradingKeysUM(
-                isUnknownSignersWarningShown = false,
-                unknownSigners = persistentListOf(),
-                thisDevice = persistentListOf(),
-                activateBanner = null,
-                thisDeviceNotice = FastTradingThisDeviceNoticeUM.StatusUnavailable,
-                otherDevices = persistentListOf(
-                    previewRow("iPhone XR", FastTradingKeyStatusUM.Revoking),
-                ),
-                areActionsEnabled = true,
-                isRevokeEnabled = true,
-            ),
-            pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
-            onActionClick = {},
-            onActivateClick = {},
-            onRetryClick = {},
-            revokeConfirmation = null,
-            isFaqShown = false,
-            onFaqClick = {},
-            onFaqDismiss = {},
-        ),
+        noticePreview(FastTradingThisDeviceNoticeUM.StatusUnavailable),
+        noticePreview(FastTradingThisDeviceNoticeUM.ChangeInProgress),
+        noticePreview(FastTradingThisDeviceNoticeUM.RevocationPending),
         PolymarketFastTradingSettingsUM.Loading(onBackClick = {}),
         PolymarketFastTradingSettingsUM.Error(onBackClick = {}, onRetryClick = {}),
+    )
+
+    private fun noticePreview(notice: FastTradingThisDeviceNoticeUM) = PolymarketFastTradingSettingsUM.Content(
+        onBackClick = {},
+        keys = FastTradingKeysUM(
+            isUnknownSignersWarningShown = false,
+            unknownSigners = persistentListOf(),
+            thisDevice = persistentListOf(),
+            activateBanner = null,
+            thisDeviceNotice = notice,
+            otherDevices = persistentListOf(
+                previewRow("iPhone XR", FastTradingKeyStatusUM.Revoking),
+            ),
+            areActionsEnabled = true,
+            isRevokeEnabled = true,
+        ),
+        pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
+        onActionClick = {},
+        onActivateClick = {},
+        onRetryClick = {},
+        revokeConfirmation = null,
+        isFaqShown = false,
+        onFaqClick = {},
+        onFaqDismiss = {},
     )
 
     private fun previewRow(name: String, status: FastTradingKeyStatusUM, isExpiringSoon: Boolean = false) =
