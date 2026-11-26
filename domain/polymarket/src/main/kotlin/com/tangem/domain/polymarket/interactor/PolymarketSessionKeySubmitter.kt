@@ -69,16 +69,25 @@ internal class PolymarketSessionKeySubmitter(
     suspend fun SessionKeyOperationScope.sendRevocation(
         userWalletId: UserWalletId,
         revocation: PolymarketSessionKeyRevocation,
-    ): PolymarketSessionKey = send {
+    ): PolymarketSessionKey = sent(
+        requestOnceLinked(isSendable = { !isExpired(revocation) }) {
+            revokeResendingWhileBusy(userWalletId, revocation)
+        },
+    )
+
+    private suspend fun revokeResendingWhileBusy(
+        userWalletId: UserWalletId,
+        revocation: PolymarketSessionKeyRevocation,
+    ): Either<PolymarketSessionKeyError, PolymarketSessionKey> {
         val result = relay.revoke(userWalletId, revocation)
-        val busyResendDelay = busyResendDelay(result, revocation.deadline) ?: return@send result
+        val busyResendDelay = busyResendDelay(result, revocation.deadline) ?: return result
         if (isAnotherChangeSettling(userWalletId, revocation)) {
             TangemLogger.i("Polymarket wallet busy with another session key change, the revocation is not sent again")
-            return@send result
+            return result
         }
         TangemLogger.i("Polymarket wallet busy, sending the same revocation in $busyResendDelay")
         delay(busyResendDelay)
-        relay.revoke(userWalletId, revocation)
+        return relay.revoke(userWalletId, revocation)
     }
 
     private suspend fun isAnotherChangeSettling(
@@ -87,10 +96,6 @@ internal class PolymarketSessionKeySubmitter(
     ): Boolean = relay.isAnotherChangeSettling(userWalletId, besides = listOf(revocation.sessionKeyAddress))
         .onLeft { TangemLogger.e("Polymarket session keys not read before resending a busy revocation: $it") }
         .getOrElse { false }
-
-    suspend fun SessionKeyOperationScope.send(
-        request: suspend () -> Either<PolymarketSessionKeyError, PolymarketSessionKey>,
-    ): PolymarketSessionKey = sent(requestOnceLinked(request = request))
 
     private fun SessionKeyOperationScope.sent(
         result: Either<PolymarketSessionKeyError, PolymarketSessionKey>,
@@ -163,6 +168,11 @@ internal class PolymarketSessionKeySubmitter(
     }
 
     fun isExpired(authorization: PolymarketSessionKeyAuthorization): Boolean = !timeLeft(authorization).isPositive()
+
+    private fun isExpired(revocation: PolymarketSessionKeyRevocation): Boolean = !PolymarketRelayerDeadline.timeLeft(
+        deadline = revocation.deadline,
+        nowMillis = nowWithMarginMillis(),
+    ).isPositive()
 
     fun timeLeft(authorization: PolymarketSessionKeyAuthorization): Duration = PolymarketRelayerDeadline.timeLeft(
         deadline = authorization.deadline,
