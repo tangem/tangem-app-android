@@ -57,6 +57,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   batch past its deadline with `Expired` and keeps it until the 5 min grace ends.
 - `signatureType = 3` (deposit wallet) in ERC-7739. Exchange and domain only via `PolymarketExchangeDomain.of`;
   anything else is refused before the card is asked. The signed order is re-validated before it is sent.
+- The quote is checked against the request before the card is asked (iOS rule): same side, no more given than
+  entered, implied price within the user's slippage plus a tick of the quoted average price.
 - SELL: `makerAmount = shares`, `takerAmount = collateral`; BUY the reverse.
 - An order sent without a usable answer is looked up by its EIP-712 hash, the CLOB order id, for 30 s like a delayed
   one; "not found" means not visible yet. An outcome still unknown then is "still processing", never a failure.

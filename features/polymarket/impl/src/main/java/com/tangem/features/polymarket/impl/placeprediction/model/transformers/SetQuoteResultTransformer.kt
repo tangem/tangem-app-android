@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.placeprediction.model.transformers
 import arrow.core.Either
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
@@ -15,8 +16,8 @@ import com.tangem.utils.transformer.Transformer
 
 internal class SetQuoteResultTransformer(
     private val result: Either<PredictionOrderQuoteError, PredictionOrderQuote>,
+    private val request: PredictionOrderQuoteRequest,
     private val receivedAtMillis: Long,
-    private val assetId: String,
 ) : Transformer<PlacePredictionUM> {
 
     override fun transform(prevState: PlacePredictionUM): PlacePredictionUM {
@@ -69,7 +70,7 @@ internal class SetQuoteResultTransformer(
             expected = quote.expectedExecutionAmount,
             feeTotal = quote.fees.total,
             total = quote.total,
-            signable = SignableQuoteUM(quote = quote, receivedAtMillis = receivedAtMillis, assetId = assetId),
+            signable = SignableQuoteUM(quote = quote, request = request, receivedAtMillis = receivedAtMillis),
         )
     }
 }

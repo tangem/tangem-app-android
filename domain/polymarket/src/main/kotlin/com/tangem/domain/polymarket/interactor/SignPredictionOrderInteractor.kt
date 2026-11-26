@@ -5,12 +5,14 @@ import arrow.core.raise.either
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
 import com.tangem.domain.polymarket.signing.PredictionOrderPayload
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
+import com.tangem.domain.polymarket.usecase.PredictionOrderQuoteVerifier
 import com.tangem.domain.polymarket.usecase.ValidatePredictionOrderUseCase
 import java.security.SecureRandom
 
@@ -24,6 +26,10 @@ class SignPredictionOrderInteractor(
         request: PredictionSignRequest,
     ): Either<PredictionOrderFailure, PredictionSignedOrder> = either {
         val addresses = request.addresses
+
+        PredictionOrderQuoteVerifier.verify(quote = request.quote, request = request.quoteRequest)
+            .mapLeft(PredictionOrderFailure::Invalid)
+            .bind()
 
         val draft = buildDraft(
             quote = request.quote,
@@ -87,6 +93,7 @@ class SignPredictionOrderInteractor(
 data class PredictionSignRequest(
     val addresses: PolymarketAddresses,
     val quote: PredictionOrderQuote,
+    val quoteRequest: PredictionOrderQuoteRequest,
     val assetId: String,
     val side: PredictionOrderSide,
     val isNegRisk: Boolean,

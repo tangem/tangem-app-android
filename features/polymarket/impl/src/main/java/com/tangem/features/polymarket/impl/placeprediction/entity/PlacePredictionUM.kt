@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
@@ -282,7 +283,15 @@ internal enum class QuoteErrorUM { Network, Unknown }
 
 /** @property assetId the token the quote prices and the order must name — the market's current one, never a legacy id */
 @Immutable
-internal data class SignableQuoteUM(val quote: PredictionOrderQuote, val receivedAtMillis: Long, val assetId: String)
+internal data class SignableQuoteUM(
+    val quote: PredictionOrderQuote,
+    val request: PredictionOrderQuoteRequest,
+    val receivedAtMillis: Long,
+) {
+
+    val assetId: String
+        get() = request.assetId
+}
 
 internal fun QuoteUM.payout(): BigDecimal? = (this as? QuoteUM.Content)?.expected
 
