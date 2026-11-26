@@ -37,6 +37,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - Main repeats the link check on open and closes the feature on refusal. Inside the feature only a user action
   the BFF refuses with 403 `WALLET_NOT_AUTHORIZED` asks again, once, via `PolymarketWalletLinkRetry`; background
   work never asks.
+- A retry never signs twice: a 403 after the signature is retried only by resending the signed payload (the
+  withdrawal, through `PolymarketWalletRelinker` from swap). Session key operations and onboarding are not
+  retried.
 - `Undetermined` is not "no account": a wallet onboarded on another device lands on Welcome too, and Start finds
   its account. No copy that says "create".
 - `READ_ONLY` is a region restriction and nothing else (domain invariant 6): such users still reach Main, browse
@@ -67,6 +70,7 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   sheet.
 - The button shows the signer: card/hold signs with the owner only, plain with the session key only. A plain
   button that cannot sign falls back to the owner button and signs nothing.
+- The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
 - A quote older than 30 s at the tap is refused, as on iOS.

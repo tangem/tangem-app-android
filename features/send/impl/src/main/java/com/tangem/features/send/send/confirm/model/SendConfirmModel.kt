@@ -330,7 +330,13 @@ internal class SendConfirmModel @Inject constructor(
                 feeToken = feeToken.takeIf { isFeeInSmartGasToken() } as? CryptoCurrency.Token,
             )
             .fold(
-                ifLeft = ::showJointOperationError,
+                ifLeft = { error ->
+                    if (error is JointOperationCreateError.AlreadyCreated) {
+                        onJointOperationCreated(account = account, feeToken = feeToken)
+                    } else {
+                        showJointOperationError(error)
+                    }
+                },
                 ifRight = { prepared -> onJointOperationPrepared(prepared = prepared, feeToken = feeToken) },
             )
     }
@@ -456,7 +462,9 @@ internal class SendConfirmModel @Inject constructor(
         _uiState.update(SendConfirmSendingStateTransformer(isSending = false))
         sendJointOperationError(error)
         when (error) {
-            is JointOperationCreateError.UserCancelled -> Unit
+            is JointOperationCreateError.UserCancelled,
+            is JointOperationCreateError.AlreadyCreated,
+            -> Unit
             is JointOperationCreateError.SlotBusy -> alertFactory.getJointSlotBusyState()
             is JointOperationCreateError.AccountNotReady -> alertFactory.getJointAccountNotReadyState()
             is JointOperationCreateError.NetworkStateMoved -> alertFactory.getJointNetworkStateMovedState()
@@ -482,6 +490,7 @@ internal class SendConfirmModel @Inject constructor(
         val analyticsEvent = when (error) {
             is JointOperationCreateError.UserCancelled,
             is JointOperationCreateError.Malicious,
+            is JointOperationCreateError.AlreadyCreated,
             -> return
             is JointOperationCreateError.Failed -> JointAccountError(
                 source = ErrorSource.CreateOperation,

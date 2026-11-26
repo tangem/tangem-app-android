@@ -47,6 +47,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.SlippageUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.canShowFeeBreakdown
 import com.tangem.features.polymarket.impl.placeprediction.entity.enteredAmount
+import com.tangem.features.polymarket.impl.placeprediction.entity.isPlaceButtonEnabled
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.converter.PredictionFeeSheetUMConverter
@@ -938,6 +939,71 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 // Assert
                 assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
                 coVerify(exactly = 0) { signingRouter.sessionKeySigningWindow(userWalletId = any()) }
+            }
+
+        @Test
+        fun `GIVEN the session key check has not answered WHEN the order is quoted THEN the place button is disabled`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                    delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
+                    SIGNING_WINDOW
+                }
+
+                // Act
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isReadyToPlace).isTrue()
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isFalse()
+            }
+
+        @Test
+        fun `GIVEN a quoted order WHEN the session key check answers THEN the place button is enabled in its style`() =
+            runOrderTest {
+                // Arrange
+                coEvery { signingRouter.sessionKeySigningWindow(userWalletId = USER_WALLET_ID) } coAnswers {
+                    delay(timeMillis = SESSION_KEY_LOOKUP_MILLIS)
+                    SIGNING_WINDOW
+                }
+                val model = createQuotedModel()
+
+                // Act
+                advanceTimeBy(delayTimeMillis = SESSION_KEY_LOOKUP_MILLIS + 1)
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
+                assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.PLAIN)
+            }
+
+        @Test
+        fun `GIVEN session keys disabled WHEN the order is quoted THEN the place button is enabled`() = runOrderTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns false
+
+            // Act
+            val model = createQuotedModel()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
+            assertThat(model.uiState.value.placeButtonStyle).isEqualTo(PlaceButtonStyleUM.CARD)
+        }
+
+        @Test
+        fun `GIVEN the wallet is not found WHEN the order is quoted THEN the place button is enabled`() =
+            runOrderTest {
+                // Arrange
+                every { getUserWalletUseCase(any()) } returns GetUserWalletError.UserWalletNotFound.left()
+
+                // Act
+                val model = createQuotedModel()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.isPlaceButtonEnabled).isTrue()
             }
 
         private fun TestScope.openOrderModel(): PlacePredictionOrderModel {
@@ -2235,6 +2301,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
     private companion object {
         val HELD = BigDecimal("51.234567")
         const val SIGNING_MILLIS = 1_000L
+        const val SESSION_KEY_LOOKUP_MILLIS = 5_000L
         const val QUOTE_MILLIS = 1_000L
         const val LINK_MILLIS = 10_000L
         const val MAX_QUOTE_AGE_MILLIS = 30_000L

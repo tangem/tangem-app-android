@@ -7,6 +7,7 @@ import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
@@ -15,7 +16,7 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
     private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
     private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
     private val declines: PolymarketWalletLinkDeclines,
-) {
+) : PolymarketWalletRelinker {
 
     suspend fun <E, T> retryOnceLinked(
         userWalletId: UserWalletId,
@@ -31,7 +32,7 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
         return retried
     }
 
-    suspend fun relink(userWalletId: UserWalletId): Boolean {
+    override suspend fun relink(userWalletId: UserWalletId): Boolean {
         if (declines.isDeclined(userWalletId)) return false
 
         val userWallet = getUserWalletUseCase(userWalletId).getOrElse { error ->
@@ -60,7 +61,7 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
         }
     }
 
-    fun stopAsking(userWalletId: UserWalletId) {
+    override fun stopAsking(userWalletId: UserWalletId) {
         TangemLogger.i("Wallet link retry: wallet $userWalletId is refused after linking, not asking again")
         declines.decline(userWalletId)
     }
