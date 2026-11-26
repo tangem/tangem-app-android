@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.positionresult.model
 
 import arrow.core.left
+import arrow.core.nonEmptyListOf
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -15,10 +16,12 @@ import com.tangem.domain.polymarket.flow.PredictionPositionsUpdateEmitter
 import com.tangem.domain.polymarket.interactor.PredictionClaimFailure
 import com.tangem.domain.polymarket.interactor.SubmitPredictionClaimInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.model.PolymarketPositionResult
 import com.tangem.domain.polymarket.model.PolymarketRedeemError
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.model.PolymarketSigningError
+import com.tangem.domain.polymarket.model.PredictionClaimBatch
 import com.tangem.domain.polymarket.model.PredictionClaimReceipt
 import com.tangem.domain.polymarket.model.PredictionClaimState
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
@@ -323,6 +326,75 @@ internal class PolymarketPositionResultModelTest {
         }
 
     @Test
+    fun `GIVEN the signed claim is refused as unlinked WHEN the user links THEN the same batch is resubmitted once and the screen pops`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
+            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.SignedNotAuthorized(BATCH).left()
+            coEvery { claimInteractor.resubmit(any(), any()) } returns receipt(PredictionClaimState.CONFIRMED).right()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { claimInteractor.claim(any()) }
+            coVerify(exactly = 1) { claimInteractor.resubmit(any(), BATCH) }
+            coVerify(exactly = 1) { walletDeviceLinkRepository.forgetLink(userWallet) }
+            verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(WALLET) }
+            verify(exactly = 1) { router.pop() }
+            verify(exactly = 0) { messageSender.send(any()) }
+        }
+
+    @Test
+    fun `GIVEN the signed claim is refused as unlinked WHEN the user declines linking THEN nothing is resubmitted and a generic alert is shown`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Dismissed
+            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.SignedNotAuthorized(BATCH).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 1) { claimInteractor.claim(any()) }
+            coVerify(exactly = 0) { claimInteractor.resubmit(any(), any()) }
+            verify(exactly = 1) {
+                messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_generic)))
+            }
+            verify(exactly = 0) { router.pop() }
+        }
+
+    @Test
+    fun `GIVEN the resubmit is refused as unlinked again WHEN the user claims twice THEN the link sheet is shown once`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
+            coEvery { claimInteractor.claim(any()) } returns PredictionClaimFailure.SignedNotAuthorized(BATCH).left()
+            coEvery { claimInteractor.resubmit(any(), any()) } returns
+                PredictionClaimFailure.SignedNotAuthorized(BATCH).left()
+
+            // Act
+            model.onActionClick()
+            runCurrent()
+            model.onActionClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { claimInteractor.claim(any()) }
+            coVerify(exactly = 1) { claimInteractor.resubmit(any(), BATCH) }
+            coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
+            verify(exactly = 2) {
+                messageSender.send(DialogMessage(message = resourceReference(R.string.prediction_claim_error_generic)))
+            }
+            verify(exactly = 0) { router.pop() }
+        }
+
+    @Test
     fun `GIVEN another claim failure WHEN the claim returns THEN it is not retried and the link sheet is not shown`() =
         runTest {
             // Arrange
@@ -396,5 +468,13 @@ internal class PolymarketPositionResultModelTest {
         val WALLET = UserWalletId("033")
         const val OWNER = "0xabc0000000000000000000000000000000000001"
         const val DEPOSIT_WALLET = "0xdef0000000000000000000000000000000000002"
+        val BATCH = PredictionClaimBatch(
+            ownerAddress = OWNER,
+            depositWalletAddress = DEPOSIT_WALLET,
+            nonce = "9",
+            deadline = "1787346800",
+            calls = nonEmptyListOf(PolymarketApprovalCall(target = "0xada2", value = "0", data = "0x01b7037c")),
+            signature = "0xsignature",
+        )
     }
 }
