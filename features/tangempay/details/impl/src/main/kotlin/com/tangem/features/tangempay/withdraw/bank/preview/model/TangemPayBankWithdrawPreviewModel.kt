@@ -84,6 +84,7 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
     private val umFactory = TangemPayBankWithdrawPreviewUMFactory(
         sourceAccount = params.sourceAccount,
         isMxnEnabled = moneyAccountFeatureToggles.isMxnEnabled,
+        isBankWithdrawFeeBreakdownEnabled = moneyAccountFeatureToggles.isBankWithdrawFeeBreakdownEnabled,
         callbacks = TangemPayBankWithdrawPreviewUMFactory.Callbacks(
             onBackClick = ::onBackClick,
             onCloseClick = ::onCloseClick,
