@@ -17,7 +17,6 @@ android {
     }
 }
 dependencies {
-    implementation(projects.core.abTests)
     implementation(projects.core.remote)
     /* Project - API */
     implementation(projects.features.allServices.api)
