@@ -536,6 +536,7 @@ internal class DefaultMcpRepositoryTest {
                     ),
                 ),
                 nextPage = null,
+                total = 21,
             )
             assertThat(actual).isEqualTo(Either.Right(expected))
             coVerify(exactly = 1) { mcpApi.getIntentHistory(walletId.stringValue, SESSION_ID, page = 2, limit = 20) }

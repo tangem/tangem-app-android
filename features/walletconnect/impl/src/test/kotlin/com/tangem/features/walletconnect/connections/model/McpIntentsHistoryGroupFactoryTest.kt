@@ -127,20 +127,16 @@ internal class McpIntentsHistoryGroupFactoryTest {
     @Test
     fun `GIVEN intent row WHEN clicked THEN its intent is passed on`() {
         // Arrange
-        val onIntentClick: (McpRequest.Intent) -> Unit = mockk(relaxed = true)
-        val items = listOf(send(id = "intent", at = TODAY.at(hour = 12)))
-        val row = factory.create(items = items, agentConnectedAtMillis = null, onIntentClick = onIntentClick)
+        val onIntentClick: (McpIntentHistoryItem) -> Unit = mockk(relaxed = true)
+        val item = send(id = "intent", at = TODAY.at(hour = 12))
+        val row = factory.create(items = listOf(item), agentConnectedAtMillis = null, onIntentClick = onIntentClick)
             .single().rows.single()
 
         // Act
         row.onClick!!()
 
         // Assert
-        val expected = McpRequest.Intent(
-            id = "intent",
-            source = McpRequest.Intent.Source.Transaction(McpRequest.Intent.Source.Transaction.Type.SEND),
-        )
-        verify(exactly = 1) { onIntentClick(expected) }
+        verify(exactly = 1) { onIntentClick(item) }
     }
 
     private fun LocalDate.at(hour: Int): Long = toDateTime(org.joda.time.LocalTime(hour, 0)).millis

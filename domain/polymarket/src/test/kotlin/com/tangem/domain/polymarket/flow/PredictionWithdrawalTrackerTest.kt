@@ -302,6 +302,27 @@ internal class PredictionWithdrawalTrackerTest {
     }
 
     @Test
+    fun `GIVEN the session is not authorized WHEN polled THEN polling continues up to the attempt cap`() = runTest {
+        // Arrange
+        stored = record(transactionId = TX_ID)
+        coEvery { getState(any(), any()) } returnsMany listOf(
+            PredictionWithdrawError.Unauthorized.left(),
+            PredictionWithdrawError.WalletNotAuthorized.left(),
+            PredictionWithdrawError.Unauthorized.left(),
+        )
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(60.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 3) { getState(any(), any()) }
+        assertThat(stored).isEqualTo(record(transactionId = TX_ID))
+    }
+
+    @Test
     fun `GIVEN a loop is running WHEN tracked again THEN one loop runs`() = runTest {
         // Arrange
         stored = record(transactionId = TX_ID)

@@ -6,5 +6,5 @@ import kotlinx.serialization.Serializable
 internal sealed interface CollectiblesOnboardingBottomSheetConfig {
 
     @Serializable
-    data object RegionRestricted : CollectiblesOnboardingBottomSheetConfig
+    data class RegionRestricted(val countryCode: String?) : CollectiblesOnboardingBottomSheetConfig
 }

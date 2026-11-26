@@ -19,14 +19,23 @@ internal sealed class BackendAuthAnalyticsEvent(
      * Wallet binding never surfaces to the user, and failures that don't reach the server are invisible
      * on the backend — so this event is the only production signal of how often binding fails.
      */
-    class WalletLinked : BackendAuthAnalyticsEvent(event = "Wallet Linked")
+    class WalletLinked(source: Source) : BackendAuthAnalyticsEvent(
+        event = "Wallet Linked",
+        params = mapOf("Source" to source.value),
+    )
 
-    class WalletRegistrationFailed(walletType: WalletType, stage: Stage, reason: String) : BackendAuthAnalyticsEvent(
+    class WalletRegistrationFailed(
+        walletType: WalletType,
+        stage: Stage,
+        reason: String,
+        source: Source,
+    ) : BackendAuthAnalyticsEvent(
         event = "Wallet Registration Failed",
         params = mapOf(
             "Wallet Type" to walletType.value,
             "Stage" to stage.value,
             "Reason" to reason,
+            "Source" to source.value,
         ),
     ) {
 
@@ -41,5 +50,18 @@ internal sealed class BackendAuthAnalyticsEvent(
             Prepare("Prepare"),
             Submit("Submit"),
         }
+    }
+
+    /** The user scenario that started the registration */
+    enum class Source(val value: String) {
+        Scan("Scan"),
+        CreateWallet("Create Wallet"),
+        ImportWallet("Import Wallet"),
+        Upgrade("Upgrade"),
+        Backup("Backup"),
+        Derivation("Derivation"),
+        Sign("Sign"),
+        AppLaunch("App Launch"),
+        Unlock("Unlock"),
     }
 }

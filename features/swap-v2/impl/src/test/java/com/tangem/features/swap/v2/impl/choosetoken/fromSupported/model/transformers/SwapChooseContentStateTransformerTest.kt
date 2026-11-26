@@ -46,6 +46,7 @@ internal class SwapChooseContentStateTransformerTest {
     private fun transformer(pairs: SwapCurrencies) = SwapChooseContentStateTransformer(
         pairs = pairs,
         tokenName = tokenName,
+        sourceNetworks = emptyList(),
         onNetworkClick = { _, _ -> },
         onDismiss = {},
         onSwapClick = {},

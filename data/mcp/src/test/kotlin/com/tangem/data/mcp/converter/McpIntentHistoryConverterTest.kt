@@ -64,6 +64,7 @@ internal class McpIntentHistoryConverterTest {
                     domainItem(source = Source.Transaction(Source.Transaction.Type.SEND), id = "older"),
                 ),
                 nextPage = null,
+                total = 2,
             ),
         )
     }
@@ -124,7 +125,11 @@ internal class McpIntentHistoryConverterTest {
 
             // Assert
             assertThat(actual).isEqualTo(
-                McpIntentHistoryPage(items = listOf(domainItem(Source.Express(Source.Express.Type.EXCHANGE))), nextPage = 3),
+                McpIntentHistoryPage(
+                    items = listOf(domainItem(Source.Express(Source.Express.Type.EXCHANGE))),
+                    nextPage = 3,
+                    total = 5,
+                ),
             )
         }
 
@@ -144,6 +149,7 @@ internal class McpIntentHistoryConverterTest {
                 McpIntentHistoryPage(
                     items = listOf(domainItem(Source.Express(Source.Express.Type.EXCHANGE))),
                     nextPage = null,
+                    total = 3,
                 ),
             )
         }
@@ -160,7 +166,7 @@ internal class McpIntentHistoryConverterTest {
             val actual = response.toDomain()
 
             // Assert
-            assertThat(actual).isEqualTo(McpIntentHistoryPage(items = emptyList(), nextPage = 2))
+            assertThat(actual).isEqualTo(McpIntentHistoryPage(items = emptyList(), nextPage = 2, total = 3))
         }
     }
 

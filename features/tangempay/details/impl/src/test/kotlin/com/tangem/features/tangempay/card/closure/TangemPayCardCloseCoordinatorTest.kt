@@ -240,7 +240,7 @@ internal class TangemPayCardCloseCoordinatorTest {
 
             // Assert
             verify(exactly = 1) {
-                analytics.send(Basic.ButtonSupport(sourceId = "close_card_error", destination = "desk"))
+                analytics.send(Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"))
             }
             coVerify(exactly = 1) {
                 sendFeedbackEmailUseCase(
@@ -283,7 +283,7 @@ internal class TangemPayCardCloseCoordinatorTest {
         private fun provideTestModels() = listOf(
             NoCustomerIdModel(
                 isPaySupportRoutingEnabled = true,
-                expectedEvent = Basic.ButtonSupport(sourceId = "close_card_error", destination = "desk"),
+                expectedEvent = Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"),
             ),
             NoCustomerIdModel(
                 isPaySupportRoutingEnabled = false,

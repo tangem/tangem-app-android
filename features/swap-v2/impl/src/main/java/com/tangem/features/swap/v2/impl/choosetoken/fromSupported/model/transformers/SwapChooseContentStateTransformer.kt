@@ -2,6 +2,9 @@ package com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.transfo
 
 import com.tangem.common.ui.extensions.iconResId
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
+import com.tangem.domain.managetokens.model.NetworkRank
+import com.tangem.domain.managetokens.model.rank
 import com.tangem.domain.express.models.ExpressRateType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrency.ID.Companion.MAIN_NETWORK_L2_TYPE_NAME
@@ -11,8 +14,11 @@ import com.tangem.domain.swap.models.SwapCurrencies
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkUM
+import com.tangem.features.managetokens.entity.toNetworkLabelUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory.getErrorMessage
+import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory.getErrorModal
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory.getSwapAvailableMessage
+import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory.getSwapAvailableModal
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.transformer.Transformer
 import kotlinx.collections.immutable.toPersistentList
@@ -20,6 +26,7 @@ import kotlinx.collections.immutable.toPersistentList
 internal class SwapChooseContentStateTransformer(
     private val pairs: SwapCurrencies,
     private val tokenName: String,
+    private val sourceNetworks: List<SourceNetwork>,
     private val onNetworkClick: (SwapCurrencies, CryptoCurrency) -> Unit,
     private val onDismiss: () -> Unit,
     private val onSwapClick: (CryptoCurrency) -> Unit,
@@ -30,8 +37,9 @@ internal class SwapChooseContentStateTransformer(
             val network = cryptoCurrency.network
 
             val isMain = cryptoCurrency is CryptoCurrency.Coin
+            val isL2Network = BlockchainUtils.isL2Network(networkId = network.rawId)
             val subtitle = when {
-                BlockchainUtils.isL2Network(networkId = network.rawId) -> MAIN_NETWORK_L2_TYPE_NAME
+                isL2Network -> MAIN_NETWORK_L2_TYPE_NAME
                 isMain -> MAIN_NETWORK_TYPE_NAME
                 network.standardType !is Network.StandardType.Unspecified -> network.standardType.name
                 else -> ""
@@ -48,6 +56,11 @@ internal class SwapChooseContentStateTransformer(
                     }
                 },
                 onNetworkClick = { onNetworkClick(pairs, availableCurrency.currencyStatus.currency) },
+                label = network.toSwapNetworkRank(
+                    isMainNetwork = isMain,
+                    isL2Network = isL2Network,
+                    sourceNetworks = sourceNetworks,
+                ).toNetworkLabelUM(networkId = network.rawId),
             )
         }.toPersistentList()
 
@@ -70,6 +83,10 @@ internal class SwapChooseContentStateTransformer(
                                 tokenName = tokenName,
                                 onSwapClick = { onSwapClick(swapTargetCurrency) },
                             ),
+                            messageModal = getSwapAvailableModal(
+                                tokenName = tokenName,
+                                onSwapClick = { onSwapClick(swapTargetCurrency) },
+                            ),
                         )
                     }
                     else -> SwapChooseTokenNetworkContentUM.Error(
@@ -77,9 +94,23 @@ internal class SwapChooseContentStateTransformer(
                             tokenName = tokenName,
                             onDismiss = onDismiss,
                         ),
+                        messageModal = getErrorModal(tokenName = tokenName, onDismiss = onDismiss),
                     )
                 },
             ),
         )
     }
 }
+
+/** The token's own rank for this network when it lists it; otherwise the rank of the network type alone */
+internal fun Network.toSwapNetworkRank(
+    isMainNetwork: Boolean,
+    isL2Network: Boolean,
+    sourceNetworks: List<SourceNetwork>,
+): NetworkRank = sourceNetworks.firstOrNull { it.network.rawId == rawId }?.rank
+    ?: NetworkRank.of(
+        isFeatured = false,
+        isPopular = false,
+        isMainNetwork = isMainNetwork,
+        isL2Network = isL2Network,
+    )

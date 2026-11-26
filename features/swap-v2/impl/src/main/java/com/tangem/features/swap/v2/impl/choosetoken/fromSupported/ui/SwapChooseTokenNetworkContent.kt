@@ -36,6 +36,7 @@ import com.tangem.core.ui.test.ChooseNetworkBottomSheetTestTags
 import com.tangem.features.swap.v2.impl.R
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseNetworkUM
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.entity.SwapChooseTokenNetworkContentUM
+import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenFactory
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -197,6 +198,7 @@ private class PreviewProvider : PreviewParameterProvider<SwapChooseTokenNetworkC
                         onClick { closeBs() }
                     }
                 },
+                messageModal = SwapChooseTokenFactory.getErrorModal(tokenName = "Shiba Inu", onDismiss = {}),
             ),
             SwapChooseTokenNetworkContentUM.Content(
                 messageContent = messageBottomSheetUM {

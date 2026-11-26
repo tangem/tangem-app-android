@@ -39,7 +39,7 @@ object MockCollectibles {
             suffix = CryptoCurrency.ID.Suffix.RawID(rawId = "usd-coin"),
         ),
         network = usdcNetwork,
-        name = "USD Coin",
+        name = "USDC",
         symbol = "USDC",
         decimals = decimals,
         iconUrl = null,

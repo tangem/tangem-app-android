@@ -226,14 +226,14 @@ internal class PaySupportRoutingTest {
     )
 
     private fun provideTestModels() = listOf(
-        desk(PaySupportSource.CARD_SCREEN_MENU, "card_screen_menu", "Card"),
-        desk(PaySupportSource.CARD_SCREEN_FOOTER, "card_screen_footer", "Card delivery"),
-        desk(PaySupportSource.PAY_MAIN_FAILED_TO_ISSUE_BANNER, "pay_main_failed_to_issue_banner", "Card issuing"),
         desk(PaySupportSource.VIRTUAL_ACCOUNT_ERROR, "virtual_account_error", "Banking details"),
         desk(PaySupportSource.KYC_REJECTED_POPUP, "kyc_rejected_popup", "Verification"),
-        desk(PaySupportSource.CLOSE_CARD_ERROR, "close_card_error", "Card closing"),
-        desk(PaySupportSource.MONEY_ACCOUNT_FAILED, "money_account_failed", "Money account"),
-        desk(PaySupportSource.WITHDRAWAL_ERROR, "withdrawal_error", "Withdrawal"),
+        l1(PaySupportSource.CARD_SCREEN_MENU, "card_screen_menu", "Card"),
+        l1(PaySupportSource.CARD_SCREEN_FOOTER, "card_screen_footer", "Card delivery"),
+        l1(PaySupportSource.PAY_MAIN_FAILED_TO_ISSUE_BANNER, "pay_main_failed_to_issue_banner", "Card issuing"),
+        l1(PaySupportSource.CLOSE_CARD_ERROR, "close_card_error", "Card closing"),
+        l1(PaySupportSource.MONEY_ACCOUNT_FAILED, "money_account_failed", "Money account"),
+        l1(PaySupportSource.WITHDRAWAL_ERROR, "withdrawal_error", "Withdrawal"),
         l1(PaySupportSource.PAY_MAIN_MENU, "pay_main_menu", "General question"),
         l1(PaySupportSource.MONEY_ACCOUNT_MENU, "money_account_menu", "Money account"),
         l1(PaySupportSource.TRANSACTION_DETAILS, "transaction_details", "Transaction"),

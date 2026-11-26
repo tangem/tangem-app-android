@@ -956,6 +956,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
         speiAvailability = speiAvailability,
         withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private companion object {

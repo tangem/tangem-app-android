@@ -6,8 +6,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.R
 import com.tangem.core.ui.ds2.toast.TangemToast
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.models.wallet.UserWalletId
@@ -507,7 +508,7 @@ internal class RatingModelTest {
                 verify(exactly = 1) {
                     uiMessageSender.send(
                         TangemToastMessage(
-                            label = stringReference("Feedback sent"),
+                            label = resourceReference(R.string.swapping_rate_feedback_sent),
                             appearance = TangemToast.Appearance.Success,
                         ),
                     )

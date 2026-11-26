@@ -230,8 +230,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Fill in '$ownAccount' '$checkingAccount' recipient '${EMILY.fullName}'") {
                 fillTangemPayNewBankRecipient(ownAccount, checkingAccount, EMILY)
             }
-            step("Assert 'Send $payTotal' button is displayed") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendTotalButton(payTotal).assertIsDisplayed() } }
+            step("Assert 'Pay $payTotal' button is displayed") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() } }
             }
             step("Click on 'Back' button") { tapBackButton() }
             step("Assert bank name '${EMILY.bankName}' is kept") {
@@ -430,8 +430,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Assert '$feesFooter' footer is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(feesFooter).assertIsDisplayed() }
             }
-            step("Assert 'Send $payTotal' button is displayed") {
-                onTangemPayBankWithdrawPreviewScreen { sendTotalButton(payTotal).assertIsDisplayed() }
+            step("Assert 'Pay $payTotal' button is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() }
             }
             step("Assert no bank-offramp route is created") {
                 assertEquals(routeCountBefore, countMoneyAccountBankWithdrawRoutes())
@@ -498,8 +498,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Assert '${wireRoute.title}' route with fee '${wireRoute.fee}' is displayed on 'Confirm transfer'") {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(wireRoute).assertIsDisplayed() } }
             }
-            step("Assert 'Send $payTotal' button is displayed") {
-                onTangemPayBankWithdrawPreviewScreen { sendTotalButton(payTotal).assertIsDisplayed() }
+            step("Assert 'Pay $payTotal' button is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() }
             }
             step("Close 'Confirm transfer' screen") { closeMoneyAccountBankWithdrawPreview() }
             step("Return to 'Main' screen") { returnToMainFromMoneyAccount() }

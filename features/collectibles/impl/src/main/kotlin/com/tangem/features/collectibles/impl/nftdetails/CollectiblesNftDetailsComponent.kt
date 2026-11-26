@@ -62,8 +62,9 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         config: CollectiblesNftDetailsBottomSheetConfig,
         componentContext: ComponentContext,
     ): ComposableBottomSheetComponent = when (config) {
-        CollectiblesNftDetailsBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
+        is CollectiblesNftDetailsBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
             appComponentContext = childByContext(componentContext),
+            countryCode = config.countryCode,
             onDismiss = { dismissBottomSheet(config) },
         )
     }

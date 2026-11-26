@@ -409,7 +409,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN place clicked THEN summary shows the support dialog`() =
+        fun `GIVEN no answer from the exchange WHEN place clicked THEN the still-processing result is shown`() =
             runTest {
                 // Arrange
                 val amountModel = createAmountModel(testScope = this)
@@ -420,6 +420,33 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 val model = createSummaryModel(testScope = this, amountModel = amountModel)
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
                     PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+
+                // Act
+                model.tapPlace()
+                advanceUntilIdle()
+
+                // Assert
+                val submit = model.uiState.value.submit as SubmitUM.Result
+                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                verify(exactly = 0) { messageSender.send(any()) }
+                verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the exchange refuses the order WHEN place clicked THEN summary shows the support dialog`() =
+            runTest {
+                // Arrange
+                val amountModel = createAmountModel(testScope = this)
+                advanceUntilIdle()
+                amountModel.onResume()
+                amountModel.onAmountChange(value = "10")
+                advanceTimeBy(delayTimeMillis = QUOTE_DEBOUNCE_MILLIS + 1)
+                val model = createSummaryModel(testScope = this, amountModel = amountModel)
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.Rejected(detail = "invalid amount").left()
                 val dialog = slot<DialogMessage>()
                 every { messageSender.send(capture(dialog)) } returns Unit
                 val walletMetaInfo = mockk<WalletMetaInfo>()

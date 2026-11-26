@@ -1,7 +1,6 @@
 package com.tangem.features.polymarket.impl.common.feed.model
 
 import com.tangem.domain.polymarket.PolymarketServerClock
-import com.tangem.domain.polymarket.model.PolymarketCategoryFilter.CryptoPeriod
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -10,27 +9,38 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** Reads the loaded pages of a feed again soon after a crypto Up/Down window near the screen has ended. */
+/** A paged list of events whose crypto Up/Down windows are reloaded as they end. */
+internal interface PolymarketWindowList {
+
+    val events: Flow<List<PolymarketEvent>>
+
+    val visibleEventIds: StateFlow<Set<String>>
+
+    /** The backend lists only live windows: an ended one means it has not moved on yet. */
+    val isLiveWindowsList: Boolean
+
+    var windowsReadAtMillis: Long?
+
+    fun reloadPages()
+}
+
+/** Reads the loaded pages of a list again soon after a crypto Up/Down window near the screen has ended. */
 internal class PolymarketFeedWindowReload(
     private val clock: PolymarketServerClock?,
-    private val reload: (PolymarketCategoryFeed) -> Unit = { feed -> feed.poller.refreshLoadedPagesAhead() },
+    private val reload: (PolymarketWindowList) -> Unit = PolymarketWindowList::reloadPages,
 ) {
 
-    suspend fun watch(feeds: Flow<PolymarketCategoryFeed>, isResumed: StateFlow<Boolean>) {
+    suspend fun watch(lists: Flow<PolymarketWindowList>, isResumed: StateFlow<Boolean>) {
         val clock = clock ?: return
-        feeds.collectLatest { feed -> Watch(feed, clock).run(isResumed) }
+        lists.collectLatest { list -> Watch(list, clock).run(isResumed) }
     }
 
-    private inner class Watch(private val feed: PolymarketCategoryFeed, private val clock: PolymarketServerClock) {
-
-        /** The backend lists only live windows under these filters: an ended one means it has not moved on yet. */
-        private val isLiveWindowsList = feed.config.filter in WINDOW_LENGTHS
+    private inner class Watch(private val feed: PolymarketWindowList, private val clock: PolymarketServerClock) {
 
         private var endedWindowReloads = 0
 
         suspend fun run(isResumed: StateFlow<Boolean>) {
-            combine(feed.batchFlow.state, feed.visibleEventIds, isResumed) { state, visibleIds, resumed ->
-                val events = state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id)
+            combine(feed.events, feed.visibleEventIds, isResumed) { events, visibleIds, resumed ->
                 if (feed.windowsReadAtMillis == null && events.isNotEmpty()) {
                     feed.windowsReadAtMillis = clock.nowMillis()
                 }
@@ -46,7 +56,7 @@ internal class PolymarketFeedWindowReload(
             if (windowEnds.isEmpty()) return
             while (true) {
                 val readAt = feed.windowsReadAtMillis ?: return
-                val isRetry = isLiveWindowsList &&
+                val isRetry = feed.isLiveWindowsList &&
                     endedWindowReloads < MAX_ENDED_WINDOW_RELOADS &&
                     windowEnds.any { it <= readAt }
                 val reloadAtMillis = if (isRetry) {
@@ -67,12 +77,5 @@ internal class PolymarketFeedWindowReload(
         const val WINDOW_END_RELOAD_MILLIS = 2_000L
         const val ENDED_WINDOW_RETRY_MILLIS = 5_000L
         const val MAX_ENDED_WINDOW_RELOADS = 4
-        val WINDOW_LENGTHS = setOf(
-            CryptoPeriod.FiveMinutes,
-            CryptoPeriod.FifteenMinutes,
-            CryptoPeriod.OneHour,
-            CryptoPeriod.FourHours,
-            CryptoPeriod.Daily,
-        )
     }
 }

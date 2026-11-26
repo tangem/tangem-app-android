@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountDetails
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
@@ -23,6 +24,7 @@ import com.tangem.features.tangempay.withdraw.bank.navigation.TangemPayBankWithd
 import com.tangem.features.tangempay.withdraw.bank.preview.TangemPayBankWithdrawPreviewComponent
 import com.tangem.features.tangempay.withdraw.bank.preview.completion.NewRecipientListener
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +45,7 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     private val getTangemPayRegionsUseCase: GetTangemPayRegionsUseCase,
     private val speiAvailability: BankWithdrawSpeiAvailability,
     withdrawAnalyticsFactory: BankWithdrawAnalytics.Factory,
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles,
 ) : Model(), TangemPayBankWithdrawPreviewComponent.ModelCallback {
 
     private val params = paramsContainer.require<TangemPayBankWithdrawComponent.Params>()
@@ -58,6 +61,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
 
     val isSavedAccountsLoaded: StateFlow<Boolean>
         field = MutableStateFlow(false)
+
+    @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED")
+    val isMxnEnabled: Boolean
+        get() = moneyAccountFeatureToggles.isMxnEnabled
 
     private val savedNewRecipients = mutableSetOf<BankAccountDetails>()
 

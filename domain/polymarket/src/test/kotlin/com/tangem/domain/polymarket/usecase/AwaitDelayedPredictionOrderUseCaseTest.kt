@@ -149,8 +149,32 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
     private fun provideUnknownStatusErrors() = listOf(
         PredictionOrderStateError.Timeout,
         PredictionOrderStateError.Network,
+        PredictionOrderStateError.NotFound,
         PredictionOrderStateError.Unknown(httpCode = 500, detail = null),
         PredictionOrderStateError.Unknown(httpCode = 503, detail = "upstream unavailable"),
+        PredictionOrderStateError.Unknown(httpCode = null, detail = "unreadable body"),
+    )
+
+    @ParameterizedTest
+    @MethodSource("provideLastingReadErrors")
+    fun `GIVEN a read that another read would not mend WHEN invoked THEN the order stays unconfirmed at once`(
+        error: PredictionOrderStateError,
+    ) = runTest {
+        // Arrange
+        coEvery { repository.getOrder(OWNER_IDENTITY, ORDER_ID) } returns error.left()
+
+        // Act
+        val actual = useCase(addresses = ADDRESSES, orderId = ORDER_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Unconfirmed)
+        assertThat(currentTime).isEqualTo(READ_INTERVAL_MILLIS)
+        coVerify(exactly = 1) { repository.getOrder(OWNER_IDENTITY, ORDER_ID) }
+    }
+
+    private fun provideLastingReadErrors() = listOf(
+        PredictionOrderStateError.Unauthorized(detail = "invalid signature"),
+        PredictionOrderStateError.Unknown(httpCode = 400, detail = "bad request"),
     )
 
     @ParameterizedTest
@@ -179,27 +203,50 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
 
     private fun provideTestModels() = listOf(
         FinalAnswerModel(
-            name = "canceled",
-            answer = order(status = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_CANCELED")).right(),
+            name = "canceled with nothing filled",
+            answer = order(status = CANCELED, sizeMatched = BigDecimal.ZERO).right(),
         ),
         FinalAnswerModel(
-            name = "invalid",
-            answer = order(status = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_INVALID")).right(),
-        ),
-        FinalAnswerModel(name = "404", answer = PredictionOrderStateError.NotFound.left()),
-        FinalAnswerModel(
-            name = "4xx",
-            answer = PredictionOrderStateError.Unknown(httpCode = 400, detail = "bad request").left(),
-        ),
-        FinalAnswerModel(
-            name = "no http code",
-            answer = PredictionOrderStateError.Unknown(httpCode = null, detail = "unreadable body").left(),
-        ),
-        FinalAnswerModel(
-            name = "refused credentials",
-            answer = PredictionOrderStateError.Unauthorized(detail = "invalid signature").left(),
+            name = "invalid with nothing filled",
+            answer = order(status = INVALID, sizeMatched = BigDecimal.ZERO).right(),
         ),
     )
+
+    @ParameterizedTest
+    @MethodSource("provideClosedStatuses")
+    fun `GIVEN the book closed the order and its fill is missing WHEN invoked THEN the order stays unconfirmed`(
+        status: PredictionOrderStatus,
+    ) = runTest {
+        // Arrange
+        coEvery { repository.getOrder(OWNER_IDENTITY, ORDER_ID) } returns
+            order(status = status, sizeMatched = null).right()
+
+        // Act
+        val actual = useCase(addresses = ADDRESSES, orderId = ORDER_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Unconfirmed)
+        coVerify(exactly = 1) { repository.getOrder(OWNER_IDENTITY, ORDER_ID) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideClosedStatuses")
+    fun `GIVEN the book closed the order after a partial fill WHEN invoked THEN the fill is returned`(
+        status: PredictionOrderStatus,
+    ) = runTest {
+        // Arrange
+        val partlyFilled = order(status = status, sizeMatched = BigDecimal("40"))
+        coEvery { repository.getOrder(OWNER_IDENTITY, ORDER_ID) } returns partlyFilled.right()
+
+        // Act
+        val actual = useCase(addresses = ADDRESSES, orderId = ORDER_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Matched(order = partlyFilled))
+        coVerify(exactly = 1) { repository.getOrder(OWNER_IDENTITY, ORDER_ID) }
+    }
+
+    private fun provideClosedStatuses() = listOf(CANCELED, INVALID)
 
     @Test
     fun `GIVEN an order placed on the session route WHEN invoked THEN it is read with the session identity`() = runTest {
@@ -208,8 +255,8 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
             address = "0x5e55000000000000000000000000000000000001",
             credentials = PolymarketApiCredentials(apiKey = "session", secret = "s", passphrase = "p"),
         )
-        coEvery { repository.getOrder(session, ORDER_ID) } returns
-            PredictionOrderStateError.NotFound.left()
+        val matched = order(status = PredictionOrderStatus.Matched)
+        coEvery { repository.getOrder(session, ORDER_ID) } returns matched.right()
 
         // Act
         val actual = useCase(
@@ -219,13 +266,13 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         )
 
         // Assert
-        assertThat(actual).isInstanceOf(DelayedPredictionOrderOutcome.Failed::class.java)
+        assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Matched(order = matched))
         coVerify(exactly = 1) { repository.getOrder(session, ORDER_ID) }
         coVerify(exactly = 0) { getApiCredentials(any()) }
     }
 
     @Test
-    fun `GIVEN no stored credentials WHEN invoked THEN nothing is read and the wait fails`() = runTest {
+    fun `GIVEN no stored credentials WHEN invoked THEN nothing is read and the order is unconfirmed`() = runTest {
         // Arrange
         coEvery { getApiCredentials(userWalletId = USER_WALLET_ID) } returns null
 
@@ -233,7 +280,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         val actual = useCase(addresses = ADDRESSES, orderId = ORDER_ID)
 
         // Assert
-        assertThat(actual).isInstanceOf(DelayedPredictionOrderOutcome.Failed::class.java)
+        assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Unconfirmed)
         coVerify(exactly = 0) { repository.getOrder(any(), any()) }
     }
 
@@ -254,11 +301,14 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         job.cancel()
     }
 
-    private fun order(status: PredictionOrderStatus) = PredictionOrderState(
+    private fun order(
+        status: PredictionOrderStatus,
+        sizeMatched: BigDecimal? = BigDecimal("100"),
+    ) = PredictionOrderState(
         status = status,
         price = BigDecimal("0.52"),
         originalSize = BigDecimal("100"),
-        sizeMatched = BigDecimal("100"),
+        sizeMatched = sizeMatched,
     )
 
     private companion object {
@@ -267,6 +317,8 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         const val READ_INTERVAL_MILLIS = 10_000L
         const val MAX_READS = 3
 
+        val CANCELED = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_CANCELED")
+        val INVALID = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_INVALID")
         val USER_WALLET_ID = UserWalletId("011")
         val CREDENTIALS = PolymarketApiCredentials(apiKey = "key", secret = "secret", passphrase = "pass")
         val OWNER_IDENTITY = PolymarketClobIdentity.Owner(address = OWNER, credentials = CREDENTIALS)

@@ -13,6 +13,7 @@ import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUMFactory
 import com.tangem.features.tangempay.withdraw.bank.success.ui.TangemPayBankWithdrawSuccessScreen
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.coroutines.flow.StateFlow
 
 /** Closing state of the wizard: the order is signed and the backend is moving the money. */
@@ -33,6 +34,7 @@ internal class TangemPayBankWithdrawSuccessComponent(
             TangemPayBankWithdrawSuccessUMFactory.create(
                 draft = draft,
                 sourceAccount = params.sourceAccount,
+                isMxnEnabled = params.isMxnEnabled,
                 shownAt = shownAt,
                 onCloseClick = params.onDoneClick,
             )
@@ -43,6 +45,7 @@ internal class TangemPayBankWithdrawSuccessComponent(
     data class Params(
         val draft: StateFlow<BankWithdrawDraft>,
         val sourceAccount: BankWithdrawSourceAccount,
+        @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") val isMxnEnabled: Boolean,
         val onDoneClick: () -> Unit,
     )
 

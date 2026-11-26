@@ -55,6 +55,9 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.domain.polymarket.model.PolymarketSearchBatchAction
+import com.tangem.domain.polymarket.model.PolymarketSearchUpdateRequest
+import com.tangem.features.polymarket.impl.crypto.model.cryptoWindowStart
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketSearchModelTest {
@@ -67,7 +70,7 @@ internal class PolymarketSearchModelTest {
         BatchListState<Int, List<PolymarketEvent>>(data = emptyList(), status = PaginationStatus.None),
     )
     private val contextSlot = slot<PolymarketSearchBatchingContext>()
-    private val dispatchedActions = mutableListOf<BatchAction<Int, PolymarketSearchConfig, Nothing>>()
+    private val dispatchedActions = mutableListOf<PolymarketSearchBatchAction>()
 
     private var model: PolymarketSearchModel? = null
 
@@ -493,6 +496,130 @@ internal class PolymarketSearchModelTest {
             model.onPause()
         }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN a window among the shown results WHEN it ends THEN the loaded pages are asked again with the toggle on`(
+        isCryptoUpDownEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val model = createModel(testScope = this, isCryptoUpDownEnabled = isCryptoUpDownEnabled)
+        model.uiState.value.onQueryChange("bitcoin")
+        advanceUntilIdle()
+        batchState.value = BatchListState(
+            data = listOf(
+                Batch(key = 0, data = listOf(createCryptoEvent(index = 1))),
+                Batch(key = 1, data = listOf(createPolymarketEvent(id = "plain"))),
+            ),
+            status = PaginationStatus.EndOfPagination,
+        )
+        model.onVisibleEventsChange(setOf("w1"))
+        model.onResume()
+        runCurrent()
+
+        // Act
+        val untilReload = cryptoWindowStart(index = 2) + 2_000 - (duringCryptoWindow(index = 1) + currentTime)
+        advanceTimeBy(untilReload - 1)
+        runCurrent()
+        val askedBeforeTheMoment = refreshes()
+        advanceTimeBy(1)
+        runCurrent()
+        model.onPause()
+
+        // Assert
+        assertThat(askedBeforeTheMoment).isEmpty()
+        assertThat(refreshes().map { it.keys }).isEqualTo(if (isCryptoUpDownEnabled) listOf(setOf(0, 1)) else emptyList())
+        assertThat(refreshes().map { it.updateRequest }).isEqualTo(
+            if (isCryptoUpDownEnabled) {
+                listOf(PolymarketSearchUpdateRequest(PolymarketSearchConfig(query = "bitcoin"), isListComplete = true))
+            } else {
+                emptyList()
+            },
+        )
+        assertThat(refreshes().map { it.isAsync }).isEqualTo(if (isCryptoUpDownEnabled) listOf(true) else emptyList())
+    }
+
+    @Test
+    fun `GIVEN results that have more pages behind them WHEN a window ends THEN the ask says the list is not complete`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = BatchListState(
+                data = listOf(Batch(key = 0, data = listOf(createCryptoEvent(index = 1)))),
+                status = PaginationStatus.Paginating(
+                    lastResult = BatchFetchResult.Success(data = emptyList(), isEmpty = false, isLast = false),
+                ),
+            )
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(cryptoWindowStart(index = 2) + 2_000 - (duringCryptoWindow(index = 1) + currentTime))
+            runCurrent()
+            model.onPause()
+
+            // Assert
+            assertThat(refreshes().map { it.updateRequest }).containsExactly(
+                PolymarketSearchUpdateRequest(PolymarketSearchConfig(query = "bitcoin"), isListComplete = false),
+            )
+        }
+
+    @Test
+    fun `GIVEN a window about to end WHEN a longer query is searched THEN its results are asked with the new query`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = resultsOf(createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.onQueryChange("bitcoin up")
+            advanceTimeBy(600)
+            runCurrent()
+            model.onVisibleEventsChange(setOf("w1"))
+            advanceTimeBy(cryptoWindowStart(index = 2) + 60_000 - (duringCryptoWindow(index = 1) + currentTime))
+            runCurrent()
+            model.onPause()
+
+            // Assert
+            assertThat(refreshes().map { it.updateRequest }).containsExactly(
+                PolymarketSearchUpdateRequest(PolymarketSearchConfig(query = "bitcoin up"), isListComplete = true),
+            )
+        }
+
+    @Test
+    fun `GIVEN a window about to end WHEN another query is searched THEN the results of the old one are not asked`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this, isCryptoUpDownEnabled = true)
+            model.uiState.value.onQueryChange("bitcoin")
+            advanceUntilIdle()
+            batchState.value = resultsOf(createCryptoEvent(index = 1))
+            model.onVisibleEventsChange(setOf("w1"))
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.uiState.value.onQueryChange("bi")
+            advanceTimeBy(600)
+            runCurrent()
+            model.onVisibleEventsChange(setOf("w1"))
+            advanceTimeBy(cryptoWindowStart(index = 2) - duringCryptoWindow(index = 1) + 60_000)
+            runCurrent()
+            model.onPause()
+
+            // Assert
+            assertThat(refreshes()).isEmpty()
+        }
+
+    private fun refreshes() = dispatchedActions.filterIsInstance<BatchAction.UpdateBatches<Int, PolymarketSearchUpdateRequest>>()
+
     private fun resultsOf(vararg events: PolymarketEvent) = BatchListState(
         data = listOf(Batch(key = 0, data = events.toList())),
         status = PaginationStatus.EndOfPagination,
@@ -523,7 +650,7 @@ internal class PolymarketSearchModelTest {
             object : PolymarketSearchBatchFlow {
                 override val state: StateFlow<BatchListState<Int, List<PolymarketEvent>>> = batchState
                 override val updateResults:
-                    SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<PolymarketEvent>>>> =
+                    SharedFlow<Pair<PolymarketSearchUpdateRequest, BatchUpdateResult<Int, List<PolymarketEvent>>>> =
                     MutableSharedFlow()
             }
         }

@@ -16,7 +16,7 @@ internal sealed interface CollectiblesMainBottomSheetConfig {
     data object PaymentInProgress : CollectiblesMainBottomSheetConfig
 
     @Serializable
-    data object RegionRestricted : CollectiblesMainBottomSheetConfig
+    data class RegionRestricted(val countryCode: String?) : CollectiblesMainBottomSheetConfig
 
     @Serializable
     data class PackUnopened(
