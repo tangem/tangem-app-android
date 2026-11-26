@@ -148,8 +148,16 @@ class PolymarketSessionKeyStateService(
 
     private fun idleTimeout(cycle: ReconcileCycle, isPolling: Boolean): Duration? {
         if (isPolling) return PolymarketSessionKeyRelay.POLL_INTERVAL
-        val retry = cycle.takeElapsedChangeRetry() ?: return timeUntil(cycle.nextChangeAt)
+        val retry = cycle.takeElapsedChangeRetry() ?: return listOfNotNull(
+            timeUntil(cycle.nextChangeAt),
+            signersReadRetryDelay(cycle),
+        ).minOrNull()
         return backoffDelay(retry)
+    }
+
+    private fun signersReadRetryDelay(cycle: ReconcileCycle): Duration? {
+        if (!cycle.isSignersReadFailed) return null
+        return backoffDelay(attempt = cycle.signersReadRetries, base = SIGNERS_READ_RETRY, cap = MAX_SIGNERS_READ_RETRY)
     }
 
     private fun timeUntil(moment: Instant?): Duration? {
@@ -158,9 +166,13 @@ class PolymarketSessionKeyStateService(
         return (moment.toEpochMilli() - now.toEpochMilli()).milliseconds.coerceAtLeast(Duration.ZERO)
     }
 
-    private fun backoffDelay(attempt: Int): Duration {
+    private fun backoffDelay(
+        attempt: Int,
+        base: Duration = PolymarketSessionKeyRelay.POLL_INTERVAL,
+        cap: Duration = MAX_BACKOFF,
+    ): Duration {
         val doublings = attempt.coerceAtMost(MAX_DOUBLINGS)
-        return (PolymarketSessionKeyRelay.POLL_INTERVAL * (1 shl doublings)).coerceAtMost(MAX_BACKOFF)
+        return (base * (1 shl doublings)).coerceAtMost(cap)
     }
 
     private data class ReconciledCycle(val number: Long, val overview: SessionKeyOverviewResult)
@@ -169,6 +181,14 @@ class PolymarketSessionKeyStateService(
 
         var nextChangeAt: Instant? = null
             private set
+
+        var isSignersReadFailed = false
+            private set
+
+        var signersReadRetries = 0
+            private set
+
+        private var isPollingWait = false
 
         private var hasLoaded = false
         private var isSettling = false
@@ -196,6 +216,8 @@ class PolymarketSessionKeyStateService(
                 restarts = 0
                 isSettling = loaded.wallet.sessionKeys.newestPerAddress().any { key -> key.status.isSettling() }
                 nextChangeAt = loaded.assessment.nextChangeAt
+                isSignersReadFailed = loaded.isSignersReadFailed
+                if (!isSignersReadFailed) signersReadRetries = 0
                 true
             },
         )
@@ -206,6 +228,7 @@ class PolymarketSessionKeyStateService(
             if (isSettling && !isPolling) {
                 TangemLogger.i("Polymarket session keys still settling after $polls polls, waiting for a refresh")
             }
+            isPollingWait = isPolling
             return isPolling
         }
 
@@ -218,6 +241,7 @@ class PolymarketSessionKeyStateService(
 
         fun endWait(isRefreshed: Boolean) {
             polls = if (isRefreshed) 0 else polls + 1
+            if (!isRefreshed && !isPollingWait && isSignersReadFailed) signersReadRetries++
         }
     }
 
@@ -227,5 +251,7 @@ class PolymarketSessionKeyStateService(
         const val SETTLE_REFRESHES = 100
         val MAX_BACKOFF: Duration = 1.minutes
         const val MAX_DOUBLINGS = 5
+        val SIGNERS_READ_RETRY: Duration = 30.seconds
+        val MAX_SIGNERS_READ_RETRY: Duration = 5.minutes
     }
 }

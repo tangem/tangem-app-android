@@ -1580,6 +1580,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 nextChangeAt = null,
             ),
             isTradable = true,
+            isSignersReadFailed = false,
         )
 
         fun activation(stage: PolymarketSessionKeyOperationStage, target: String) = createOperation(
