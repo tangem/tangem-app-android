@@ -9,6 +9,7 @@ import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.IOException
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -25,6 +26,47 @@ internal class PredictionPlaceOrderErrorResolverTest {
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
+
+    @ParameterizedTest
+    @MethodSource("provideUnplacedModels")
+    fun resolveUnplaced(model: UnplacedModel) {
+        // Act
+        val actual = resolver.resolveUnplaced(message = model.message)
+
+        // Assert
+        assertThat(actual).isEqualTo(model.expected)
+    }
+
+    internal data class UnplacedModel(
+        val name: String,
+        val message: String?,
+        val expected: PredictionPlaceOrderError,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private fun provideUnplacedModels() = listOf(
+        UnplacedModel(
+            name = "a refusal is a rejection",
+            message = "not enough balance / allowance",
+            expected = PredictionPlaceOrderError.Rejected(detail = "not enough balance / allowance"),
+        ),
+        UnplacedModel(
+            name = "no message is a rejection still",
+            message = null,
+            expected = PredictionPlaceOrderError.Rejected(detail = null),
+        ),
+        UnplacedModel(
+            name = "a duplicate is held by the exchange: its outcome is unknown",
+            message = "order 0x310aecad is invalid. Duplicated.",
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "order 0x310aecad is invalid. Duplicated."),
+        ),
+        UnplacedModel(
+            name = "an order awaiting its match may still fill: its outcome is unknown",
+            message = "order match delayed due to market conditions",
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "order match delayed due to market conditions"),
+        ),
+    )
 
     internal data class ResolveModel(
         val name: String,
@@ -65,6 +107,27 @@ internal class PredictionPlaceOrderErrorResolverTest {
             expected = PredictionPlaceOrderError.NoLiquidity(detail = FAK_NO_MATCH),
         ),
         ResolveModel(
+            name = "a duplicate means an earlier copy of the order reached the exchange: its outcome is unknown",
+            error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = DUPLICATED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED),
+        ),
+        ResolveModel(
+            name = "an order awaiting its match may still fill: its outcome is unknown",
+            error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = MATCH_DELAYED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = MATCH_DELAYED),
+        ),
+        ResolveModel(
+            name = "the same body on another 4xx is the exchange refusing the order",
+            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = null, errorBody = MATCH_DELAYED),
+            expected = PredictionPlaceOrderError.Rejected(detail = MATCH_DELAYED),
+        ),
+        ResolveModel(
+            name = "a duplicate on a session order is no refusal of the session key",
+            error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = DUPLICATED),
+            identity = SESSION,
+            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED),
+        ),
+        ResolveModel(
             name = "the same body on a 401 is still about our credentials",
             error = ApiResponseError.HttpException(code = Code.UNAUTHORIZED, message = null, errorBody = FAK_NO_MATCH),
             expected = PredictionPlaceOrderError.Unauthorized(detail = FAK_NO_MATCH),
@@ -82,6 +145,74 @@ internal class PredictionPlaceOrderErrorResolverTest {
             name = "a 5xx is no verdict on the order, so its outcome is unknown",
             error = ApiResponseError.HttpException(code = Code.INTERNAL_SERVER_ERROR, message = null, errorBody = "x"),
             expected = PredictionPlaceOrderError.Ambiguous(detail = "x"),
+        ),
+        ResolveModel(
+            name = "cancel-only trading refuses the order",
+            error = ApiResponseError.HttpException(
+                code = Code.SERVICE_UNAVAILABLE,
+                message = null,
+                errorBody = CANCEL_ONLY,
+            ),
+            expected = PredictionPlaceOrderError.Rejected(detail = CANCEL_ONLY),
+        ),
+        ResolveModel(
+            name = "post-only trading refuses the order",
+            error = ApiResponseError.HttpException(
+                code = Code.SERVICE_UNAVAILABLE,
+                message = null,
+                errorBody = POST_ONLY,
+            ),
+            expected = PredictionPlaceOrderError.Rejected(detail = POST_ONLY),
+        ),
+        ResolveModel(
+            name = "paused trading refuses the order",
+            error = ApiResponseError.HttpException(
+                code = Code.SERVICE_UNAVAILABLE,
+                message = null,
+                errorBody = TRADING_DISABLED,
+            ),
+            expected = PredictionPlaceOrderError.Rejected(detail = TRADING_DISABLED),
+        ),
+        ResolveModel(
+            name = "an order timed out before the book is refused",
+            error = ApiResponseError.HttpException(
+                code = Code.INTERNAL_SERVER_ERROR,
+                message = null,
+                errorBody = ORDER_TIMED_OUT,
+            ),
+            expected = PredictionPlaceOrderError.Rejected(detail = ORDER_TIMED_OUT),
+        ),
+        ResolveModel(
+            name = "a 503 that names no pause is no verdict on the order",
+            error = ApiResponseError.HttpException(
+                code = Code.SERVICE_UNAVAILABLE,
+                message = null,
+                errorBody = "upstream connect error",
+            ),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "upstream connect error"),
+        ),
+        ResolveModel(
+            name = "a gateway timing out is no verdict on the order, whatever its text",
+            error = ApiResponseError.HttpException(
+                code = Code.GATEWAY_TIMEOUT,
+                message = null,
+                errorBody = ORDER_TIMED_OUT,
+            ),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = ORDER_TIMED_OUT),
+        ),
+        ResolveModel(
+            name = "a pause text on a 500 is no verdict on the order",
+            error = ApiResponseError.HttpException(
+                code = Code.INTERNAL_SERVER_ERROR,
+                message = null,
+                errorBody = TRADING_DISABLED,
+            ),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = TRADING_DISABLED),
+        ),
+        ResolveModel(
+            name = "a 5xx without a body is no verdict on the order",
+            error = ApiResponseError.HttpException(code = Code.BAD_GATEWAY, message = null, errorBody = null),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = null),
         ),
         ResolveModel(
             name = "an unclassifiable failure may still have reached the exchange",
@@ -111,7 +242,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
             name = "a bare 403 on a session order is a geoblock, not a refusal of the key",
             error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = null, errorBody = GEOBLOCKED),
             identity = SESSION,
-            expected = PredictionPlaceOrderError.Ambiguous(detail = GEOBLOCKED),
+            expected = PredictionPlaceOrderError.Rejected(detail = GEOBLOCKED),
         ),
         ResolveModel(
             name = "a 403 naming the API key on a session order refuses the session key",
@@ -160,9 +291,18 @@ internal class PredictionPlaceOrderErrorResolverTest {
             expected = PredictionPlaceOrderError.Rejected(detail = INVALID_SIGNATURE),
         ),
         ResolveModel(
-            name = "a 403 on an owner order leaves the outcome unknown as before",
+            name = "a 403 on an owner order is the exchange's refusal: the order is not live",
             error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = null, errorBody = "forbidden"),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "forbidden"),
+            expected = PredictionPlaceOrderError.Rejected(detail = "forbidden"),
+        ),
+        ResolveModel(
+            name = "a 429 is a refusal too: the exchange did not take the order",
+            error = ApiResponseError.HttpException(
+                code = Code.TOO_MANY_REQUESTS,
+                message = null,
+                errorBody = "slow down",
+            ),
+            expected = PredictionPlaceOrderError.Rejected(detail = "slow down"),
         ),
     )
 
@@ -171,7 +311,16 @@ internal class PredictionPlaceOrderErrorResolverTest {
         const val SIGNER_REFUSED = "{\"error\":\"the order signer address has to be the address of the API KEY\"}"
         const val GEOBLOCKED = "{\"error\":\"Trading restricted in your region\"}"
         const val API_KEY_REFUSED = "{\"error\":\"api key not allowed\"}"
-        const val MIN_SIZE = "{\"error\":\"invalid amount for a marketable BUY order, min size: 1\"}"
+        const val CANCEL_ONLY = "{\"error\":\"Trading is currently cancel-only. New orders are not accepted, " +
+            "but cancels are allowed.\"}"
+        const val POST_ONLY = "{\"error\":\"post-only mode: only post-only orders and cancels are allowed\"," +
+            "\"code\":\"post_only_mode\",\"retry_after_seconds\":79}"
+        const val TRADING_DISABLED =
+            "{\"error\":\"Trading is currently disabled. Check polymarket.com for updates\"}"
+        const val ORDER_TIMED_OUT = "{\"error\":\"order timed out\"}"
+        const val MATCH_DELAYED = "{\"error\":\"order match delayed due to market conditions\"}"
+        const val DUPLICATED = "{\"error\":\"order 0x310aecad is invalid. Duplicated.\"}"
+        const val MIN_SIZE ="{\"error\":\"invalid amount for a marketable BUY order, min size: 1\"}"
         val CREDENTIALS = PolymarketApiCredentials(apiKey = "key", secret = "c2VjcmV0", passphrase = "pass")
         val OWNER = PolymarketClobIdentity.Owner(address = "0xowner", credentials = CREDENTIALS)
         val SESSION = PolymarketClobIdentity.Session(address = "0xsession", credentials = CREDENTIALS)

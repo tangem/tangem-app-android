@@ -89,6 +89,7 @@ dependencies {
     implementation(projects.features.wallet.api)
     implementation(projects.features.markets.api)
     implementation(projects.features.marketing.api)
+    implementation(projects.features.onramp.api)
     implementation(projects.features.pushNotifications.api)
     implementation(projects.features.txhistory.api)
     implementation(projects.features.jointAccount.api)

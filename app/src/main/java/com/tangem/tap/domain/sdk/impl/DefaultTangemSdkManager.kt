@@ -53,6 +53,8 @@ import com.tangem.tap.domain.tasks.tangempay.*
 import com.tangem.tap.domain.twins.CreateFirstTwinWalletTask
 import com.tangem.tap.domain.twins.CreateSecondTwinWalletTask
 import com.tangem.tap.domain.twins.FinalizeTwinTask
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
+import com.tangem.tap.domain.walletregistration.ColdWalletRegistrationMode
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.R
@@ -155,7 +157,7 @@ internal class DefaultTangemSdkManager(
             ),
             cardId = cardId,
             initialMessage = message,
-            registerColdWallet = true,
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Scan),
         ).also { sendAnalytics(result = it, source = source) }
     }
 
@@ -171,7 +173,7 @@ internal class DefaultTangemSdkManager(
             },
         )
 
-        return runTaskAsync(
+        return startSessionAsync(
             runnable = CreateProductWalletTask(
                 cardTypesResolver = scanResponse.cardTypesResolver,
                 shouldReset = shouldReset,
@@ -184,8 +186,9 @@ internal class DefaultTangemSdkManager(
             } else {
                 Message(resources.getStringSafe(R.string.initial_message_create_wallet_body))
             },
+            accessCode = null,
             iconScanRes = if (scanResponse.cardTypesResolver.isRing()) R.drawable.img_hand_scan_ring else null,
-            registerColdWallet = true,
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.CreateWallet),
         )
             .doOnResult { tangemSdk.config.setupForProduct(ProductType.ANY) }
     }
@@ -237,8 +240,12 @@ internal class DefaultTangemSdkManager(
             },
             accessCode = null,
             iconScanRes = null,
-            registerColdWallet = true,
-            shouldForceColdRegistration = shouldForceColdRegistration,
+            // A forced registration rebinds the walletId a mobile wallet held before the upgrade
+            coldWalletRegistration = if (shouldForceColdRegistration) {
+                ColdWalletRegistrationMode.Enabled(Source.Upgrade, shouldForce = true)
+            } else {
+                ColdWalletRegistrationMode.Enabled(Source.ImportWallet)
+            },
         )
             .doOnResult { tangemSdk.config.setupForProduct(ProductType.ANY) }
     }
@@ -272,7 +279,7 @@ internal class DefaultTangemSdkManager(
             runnable = DeriveMultipleWalletPublicKeysTask(derivations),
             cardId = cardId,
             preflightReadFilter = preflightReadFilter,
-            registerColdWallet = true,
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation),
         )
     }
 
@@ -284,7 +291,7 @@ internal class DefaultTangemSdkManager(
         runTaskAsyncReturnOnMain(
             runnable = DeriveWalletPublicKeyTask(walletPublicKey, derivation),
             cardId = cardId,
-            registerColdWallet = true,
+            coldWalletRegistration = ColdWalletRegistrationMode.Enabled(Source.Derivation),
         )
     }
 
@@ -298,7 +305,8 @@ internal class DefaultTangemSdkManager(
             ),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.card_settings_reset_card_to_factory)),
-            registerColdWallet = false, // reset wipes the card — nothing to register
+            // reset wipes the card — nothing to register
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -311,7 +319,8 @@ internal class DefaultTangemSdkManager(
                     cardNumber.toString(),
                 ),
             ),
-            registerColdWallet = false, // reset wipes the card — nothing to register
+            // reset wipes the card — nothing to register
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -330,7 +339,7 @@ internal class DefaultTangemSdkManager(
             runnable = SetUserCodeCommand.changePasscode(null),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_change_passcode_body)),
-            registerColdWallet = false,
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -339,7 +348,7 @@ internal class DefaultTangemSdkManager(
             runnable = SetUserCodeCommand.changeAccessCode(null),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_change_access_code_body)),
-            registerColdWallet = false,
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -348,7 +357,7 @@ internal class DefaultTangemSdkManager(
             runnable = SetUserCodeCommand.resetUserCodes(),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
-            registerColdWallet = false,
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -360,7 +369,7 @@ internal class DefaultTangemSdkManager(
             runnable = SetUserCodeRecoveryAllowedTask(enabled),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
-            registerColdWallet = false,
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
     }
 
@@ -372,7 +381,7 @@ internal class DefaultTangemSdkManager(
             runnable = ScanTask(allowRequestAccessCodeFromRepository),
             cardId = cardId,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
-            registerColdWallet = false,
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
             .map { CardDTO(it) }
     }
@@ -392,8 +401,12 @@ internal class DefaultTangemSdkManager(
         initialMessage = initialMessage,
         accessCode = accessCode,
         iconScanRes = iconScanRes,
-        registerColdWallet = registerColdWallet,
-        shouldForceColdRegistration = false,
+        // Of the callers outside this class only derive-and-sign registers the card
+        coldWalletRegistration = if (registerColdWallet) {
+            ColdWalletRegistrationMode.Enabled(Source.Sign)
+        } else {
+            ColdWalletRegistrationMode.Disabled
+        },
     )
 
     @Suppress("LongParameterList")
@@ -404,13 +417,11 @@ internal class DefaultTangemSdkManager(
         initialMessage: Message?,
         accessCode: String?,
         @DrawableRes iconScanRes: Int?,
-        registerColdWallet: Boolean,
-        shouldForceColdRegistration: Boolean,
+        coldWalletRegistration: ColdWalletRegistrationMode,
     ): CompletionResult<T> = coroutineScope {
-        val actualRunnable = if (registerColdWallet) {
-            withColdWalletRegistration(runnable, shouldForceColdRegistration)
-        } else {
-            runnable
+        val actualRunnable = when (coldWalletRegistration) {
+            is ColdWalletRegistrationMode.Enabled -> wrapWithColdRegistration(runnable, coldWalletRegistration)
+            ColdWalletRegistrationMode.Disabled -> runnable
         }
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { continuation ->
@@ -433,35 +444,47 @@ internal class DefaultTangemSdkManager(
         cardId: String? = null,
         initialMessage: Message? = null,
         preflightReadFilter: PreflightReadFilter? = null,
-        registerColdWallet: Boolean,
+        coldWalletRegistration: ColdWalletRegistrationMode,
     ): CompletionResult<T> {
-        val result = runTaskAsync(
+        val result = startSessionAsync(
             runnable = runnable,
             preflightReadFilter = preflightReadFilter,
             cardId = cardId,
             initialMessage = initialMessage,
-            registerColdWallet = registerColdWallet,
+            accessCode = null,
+            iconScanRes = null,
+            coldWalletRegistration = coldWalletRegistration,
         )
         return withContext(Dispatchers.Main) { result }
     }
 
-    /**
-     * Wraps [runnable] so that the card is bound to the device via cold wallet registration on the
-     * same NFC tap — after [runnable] succeeds, or mid-scan before the card attestation (see
-     * [ColdWalletRegistrationHost]). Applied only when the call site opts in via
-     * `registerColdWallet = true` — currently scan / wallet creation / key derivation; signing opts in separately in `TangemSigner`, and the primary
-     * card's backup finalization calls this directly. Twin and walletless cards are skipped inside
-     * [WalletRegistrationLauncher]. The registration is launched on the card session's own scope
-     * (see [RegisterColdWalletRunnable]), so it can't outlive the tap.
-     */
+    /** The primary card's backup finalization is the only card session started outside this class that registers */
     override fun <T> withColdWalletRegistration(
         runnable: CardSessionRunnable<T>,
         shouldForceRegistration: Boolean,
+    ): CardSessionRunnable<T> = wrapWithColdRegistration(
+        runnable = runnable,
+        registration = ColdWalletRegistrationMode.Enabled(Source.Backup, shouldForce = shouldForceRegistration),
+    )
+
+    /**
+     * Wraps [runnable] so that the card is bound to the device via cold wallet registration on the
+     * same NFC tap — after [runnable] succeeds, or mid-scan before the card attestation (see
+     * [ColdWalletRegistrationHost]). Applied only when the call site enables the registration — currently scan /
+     * wallet creation / key derivation; signing opts in separately in `TangemSigner`, and the primary
+     * card's backup finalization goes through [withColdWalletRegistration]. Twin and walletless cards are skipped
+     * inside [WalletRegistrationLauncher]. The registration is launched on the card session's own scope
+     * (see [RegisterColdWalletRunnable]), so it can't outlive the tap.
+     */
+    private fun <T> wrapWithColdRegistration(
+        runnable: CardSessionRunnable<T>,
+        registration: ColdWalletRegistrationMode.Enabled,
     ): CardSessionRunnable<T> {
         return RegisterColdWalletRunnable(
             inner = runnable,
             launcher = walletRegistrationLauncher.get(),
-            shouldForceRegistration = shouldForceRegistration,
+            source = registration.source,
+            shouldForceRegistration = registration.shouldForce,
         )
     }
 
@@ -589,7 +612,8 @@ internal class DefaultTangemSdkManager(
             cardId = null,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,
-            registerColdWallet = false, // Tangem Pay — not a cold wallet registration target
+            // Tangem Pay — not a cold wallet registration target
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
 
         return when (result) {
@@ -606,7 +630,8 @@ internal class DefaultTangemSdkManager(
             cardId = null,
             initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
             preflightReadFilter = preflightReadFilter,
-            registerColdWallet = false, // Tangem Pay — not a cold wallet registration target
+            // Tangem Pay — not a cold wallet registration target
+            coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
         )
 
         return when (result) {
@@ -625,7 +650,8 @@ internal class DefaultTangemSdkManager(
                 cardId = null,
                 initialMessage = Message(resources.getStringSafe(R.string.initial_message_tap_header)),
                 preflightReadFilter = preflightReadFilter,
-                registerColdWallet = false, // Tangem Pay — not a cold wallet registration target
+                // Tangem Pay — not a cold wallet registration target
+                coldWalletRegistration = ColdWalletRegistrationMode.Disabled,
             )
 
             return@coroutineScope when (result) {

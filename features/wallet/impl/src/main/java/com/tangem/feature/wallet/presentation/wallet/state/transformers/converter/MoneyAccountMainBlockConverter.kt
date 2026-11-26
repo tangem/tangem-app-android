@@ -10,12 +10,14 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.feature.wallet.child.wallet.model.intents.MoneyAccountIntents
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
 import com.tangem.utils.converter.Converter
 
 internal class MoneyAccountMainBlockConverter(
     private val moneyAccountIntents: MoneyAccountIntents,
+    private val isYieldModeEnabled: Boolean,
 ) : Converter<AccountStatus.Money, MoneyAccountMainUM> {
 
     override fun convert(value: AccountStatus.Money): MoneyAccountMainUM {
@@ -55,10 +57,11 @@ internal class MoneyAccountMainBlockConverter(
     }
 
     private fun MoneyAccountStatusValue.Account.Active.toUM(userWalletId: UserWalletId): MoneyAccountMainUM {
-        val subtitleRes = if (isKycAdditionalInfoRequired) {
-            R.string.tangempay_action_required_title
-        } else {
-            R.string.money_account_main_status_active_v2
+        val subtitleRes = when {
+            isKycAdditionalInfoRequired -> R.string.tangempay_action_required_title
+            !isYieldModeEnabled -> R.string.money_account_main_status_active_v2
+            cryptoCurrencyStatus?.value?.yieldSupply != null -> R.string.money_account_main_status_yield_mode_enabled
+            else -> R.string.money_account_main_status_yield_mode_disabled
         }
         return MoneyAccountMainUM.Content(
             subtitle = resourceReference(subtitleRes),
@@ -72,7 +75,7 @@ internal class MoneyAccountMainBlockConverter(
         val currency = getJavaCurrencyByCode(currencyCode)
         return MoneyAccountMainUM.BalanceUM(
             amount = stringReference(
-                cryptoAmount.format {
+                displayedAmount.format {
                     fiat(
                         fiatCurrencyCode = currency.currencyCode,
                         fiatCurrencySymbol = currency.symbol,

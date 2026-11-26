@@ -64,9 +64,6 @@ import com.tangem.core.ui.components.tokenlist.state.PortfolioItemContentUM
 import com.tangem.core.ui.components.tokenlist.state.PortfolioTokensListItemUM
 import com.tangem.core.ui.components.tokenlist.state.TokensListItemUM
 import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.button.SecondaryTangemButton
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds.image.TangemDeviceIcon
 import com.tangem.core.ui.ds.image.TangemIcon
@@ -78,6 +75,7 @@ import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds.row.token.internal.TokenRowTitle
 import com.tangem.core.ui.ds2.accountrow.Section
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.expandable.EXPANDABLE_ROW_REVEAL_DURATION_MILLIS
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
@@ -947,12 +945,12 @@ private fun PredefinedTokenItem(
             isBalanceHidden = false,
             modifier = Modifier.weight(1f),
         )
-        SecondaryTangemButton(
-            onClick = state.onAddClick,
+        TangemButton(
             modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X9,
             text = resourceReference(R.string.common_add),
-            size = TangemButtonSize.X9,
-            shape = TangemButtonShape.Default,
+            onClick = state.onAddClick,
         )
     }
 }
@@ -980,12 +978,12 @@ private fun PredefinedTokenRow(state: PredefinedTokenItemUM, modifier: Modifier 
             ),
             modifier = Modifier.weight(1f),
         )
-        SecondaryTangemButton(
-            onClick = state.onAddClick,
+        TangemButton(
             modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X9,
             text = resourceReference(R.string.common_add),
-            size = TangemButtonSize.X9,
-            shape = TangemButtonShape.Default,
+            onClick = state.onAddClick,
         )
     }
 }

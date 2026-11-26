@@ -17,6 +17,7 @@ import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
 import com.tangem.domain.polymarket.model.PredictionOrderQuoteError
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderStatus
 import com.tangem.domain.polymarket.model.PredictionOrderState
@@ -37,6 +38,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonSty
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionFeeSheetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PriceErrorUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteErrorUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SharesProceedsUM
@@ -132,6 +134,27 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
+        fun `GIVEN no answer from the exchange WHEN place clicked THEN the still-processing result replaces the stack`() =
+            runOrderTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                val model = createQuotedModel()
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                val submit = model.uiState.value.submit as SubmitUM.Result
+                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                verify(exactly = 0) { messageSender.send(any()) }
+                verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
+                verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
+                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+            }
+
+        @Test
         fun `GIVEN a delayed order matched with no shares WHEN close is tapped on the failure dialog THEN the order closes`() =
             runOrderTest {
                 // Arrange
@@ -208,11 +231,11 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN the failure dialog is dismissed THEN the order stays open`() =
+        fun `GIVEN the exchange refuses the order WHEN the failure dialog is dismissed THEN the order stays open`() =
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                    PredictionPlaceOrderError.Rejected(detail = "invalid amount").left()
                 val dialog = slot<DialogMessage>()
                 every { messageSender.send(capture(dialog)) } returns Unit
                 val model = createQuotedModel()
@@ -228,11 +251,11 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN close is tapped on the failure dialog THEN the order stays open`() =
+        fun `GIVEN the exchange refuses the order WHEN close is tapped on the failure dialog THEN the order stays open`() =
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                    PredictionPlaceOrderError.Rejected(detail = "invalid amount").left()
                 val dialog = slot<DialogMessage>()
                 every { messageSender.send(capture(dialog)) } returns Unit
                 val model = createQuotedModel()
@@ -1358,6 +1381,43 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
+        fun `GIVEN a buy opened with an amount WHEN it comes in front THEN the amount is entered and quoted at once`() =
+            runOrderTest {
+                // Arrange
+                val quoted = mutableListOf<String>()
+                coEvery { getQuoteUseCase(any(), request = any()) } coAnswers {
+                    quoted += secondArg<PredictionOrderQuoteRequest>().amount.toPlainString()
+                    createQuote().right()
+                }
+                val model = createOrderModel(testScope = this, params = BUY_PARAMS.copy(amount = BigDecimal("25")))
+                runCurrent()
+
+                // Act
+                model.onResume()
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.amountValue).isEqualTo("25")
+                assertThat(model.uiState.value.isAmountFromFraction).isTrue()
+                assertThat(quoted).containsExactly("25")
+            }
+
+        @Test
+        fun `GIVEN a buy opened with no amount WHEN it comes in front THEN nothing is entered`() = runOrderTest {
+            // Arrange
+            val model = createOrderModel(testScope = this)
+            runCurrent()
+
+            // Act
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.amountValue).isEmpty()
+            coVerify(exactly = 0) { getQuoteUseCase(any(), request = any()) }
+        }
+
+        @Test
         fun `GIVEN a picked preset WHEN an amount is typed THEN the field keeps the typed cursor`() = runOrderTest {
             // Arrange
             val model = createOrderModel(testScope = this)
@@ -1843,6 +1903,21 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Loading)
+                assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
+            }
+
+        @Test
+        fun `GIVEN the wallet is not authorized for the quote WHEN it loads THEN the unknown quote error is shown`() =
+            runOrderTest {
+                // Arrange
+                val model = createQuotingModel(result = PredictionOrderQuoteError.WalletNotAuthorized.left())
+
+                // Act
+                advanceTimeBy(delayTimeMillis = QUOTE_MILLIS)
+                runCurrent()
+
+                // Assert
+                assertThat(model.uiState.value.quote).isEqualTo(QuoteUM.Error(reason = QuoteErrorUM.Unknown))
                 assertThat(model.uiState.value.placeAction).isEqualTo(PlaceActionUM.Unavailable)
             }
 

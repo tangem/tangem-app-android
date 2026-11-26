@@ -47,6 +47,7 @@ dependencies {
     implementation(projects.domain.stories)
     implementation(projects.domain.stories.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
 
     /** Kotlin */
     implementation(deps.jodatime)

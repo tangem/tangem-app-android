@@ -128,18 +128,18 @@ internal object TangemPayBankWithdrawPreviewData {
             route = transfer.route.copy(fee = "$1.03"),
             sendingSummary = stringReference("Fees include ACH service charge and estimated network fee"),
         ),
-        sendText = stringReference("Pay $501.03"),
+        sendText = stringReference("Send $501.03"),
     )
 
     private val speiConversion = ConversionUM(
         rate = "1 USD = 18.7 MXN",
-        recipientGets = "MX$9,247.15",
+        recipientGets = "MX$9,350",
         rateLock = RateLockUM.Countdown(text = stringReference("Rate lock for 14:28")),
         fees = persistentListOf(
-            FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.50"),
+            FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.56"),
             FeeRowUM(label = stringReference("Polygon network"), value = "~$0.01"),
         ),
-        total = "$5.51",
+        total = "$5.57",
     )
 
     val summarySpeiQuoted = summaryMoneyAccount.copy(
@@ -148,7 +148,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 rail = BankRail.SPEI,
                 title = stringReference("SPEI"),
                 eta = resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes),
-                fee = "$5.51",
+                fee = "$5.57",
             ),
             conversion = speiConversion,
             sendingSummary = stringReference("Fees include SPEI service charge and estimated network fee"),
@@ -168,7 +168,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 onClick = {},
             ),
         ),
-        sendText = stringReference("Pay $500.01"),
+        sendText = stringReference("Send $505.57"),
     )
 
     val summarySpeiQuoteLoading = summarySpeiQuoted.copy(

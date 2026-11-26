@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.domain.yield.supply.YieldSupplyWrappedNativeFactory
 import io.mockk.coEvery
@@ -19,16 +18,13 @@ class YieldSupplyIsAvailableUseCaseTest {
 
     private val repository: YieldSupplyRepository = mockk()
     private val wrappedNativeFactory: YieldSupplyWrappedNativeFactory = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
     private val useCase = YieldSupplyIsAvailableUseCase(
         yieldSupplyRepository = repository,
         wrappedNativeFactory = wrappedNativeFactory,
-        tokensFeatureToggles = tokensFeatureToggles,
     )
 
     @BeforeEach
     fun setUp() {
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
         every { wrappedNativeFactory.create(any()) } returns null
     }
 
@@ -45,22 +41,6 @@ class YieldSupplyIsAvailableUseCaseTest {
             // Assert
             assertThat(actual).isFalse()
             coVerify(exactly = 0) { repository.isYieldSupplySupported(any(), any()) }
-        }
-
-    @Test
-    fun `GIVEN the wrapped native token and yield contribution disabled WHEN invoke THEN the repository answers`() =
-        runTest {
-            // Arrange
-            val token = createToken(derivationPath = Network.DerivationPath.None)
-            every { tokensFeatureToggles.isYieldContributionEnabled } returns false
-            every { wrappedNativeFactory.create(token.network) } returns token
-            coEvery { repository.isYieldSupplySupported(WALLET_ID, token) } returns true
-
-            // Act
-            val actual = useCase(WALLET_ID, token)
-
-            // Assert
-            assertThat(actual).isTrue()
         }
 
     @Test

@@ -1,6 +1,7 @@
 package com.tangem.features.marketing.impl.concierge.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +32,11 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
+import com.tangem.core.ui.ds2.surface.materialStrokeBrush
 import com.tangem.core.ui.ds2.modalstatus.TangemModalStatus
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItem
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
+import com.tangem.core.ui.extensions.conditional
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -149,6 +153,7 @@ private fun Header(modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Modifier = Modifier) {
+    val strokeBrush = materialStrokeBrush()
     Column(modifier = modifier) {
         Column(
             modifier = Modifier.padding(bottom = 6.dp),
@@ -195,6 +200,10 @@ private fun Question(question: ConciergeDemandSurveyUM.QuestionUM, modifier: Mod
                         isSelected = option.isSelected,
                         onClick = option.onClick,
                     ),
+                    modifier = Modifier.conditional(option.isSelected) {
+                        border(width = 1.dp, brush = strokeBrush, shape = CircleShape)
+                    },
+                    variant = TangemTabItem.Variant.Transparent,
                 )
             }
         }

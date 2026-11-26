@@ -100,7 +100,7 @@ internal fun CollectiblesInventoryScreen(
             CollectiblesSearchFooter(
                 state = state.search,
                 focusRequester = focusRequester,
-                isShown = true,
+                isShown = state.isSearchShown,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { size -> footerHeight = size.height },

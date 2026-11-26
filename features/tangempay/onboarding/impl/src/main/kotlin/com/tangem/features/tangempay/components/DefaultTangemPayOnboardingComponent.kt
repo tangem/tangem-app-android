@@ -58,7 +58,11 @@ internal class DefaultTangemPayOnboardingComponent @AssistedInject constructor(
         return when (navigation) {
             is TangemPayOnboardingNavigation.WalletSelector -> walletSelectorComponentFactory.create(
                 context = context,
-                params = TangemPayWalletSelectorComponent.Params(listener = model, walletsIds = navigation.walletsIds),
+                params = TangemPayWalletSelectorComponent.Params(
+                    listener = model,
+                    walletsIds = navigation.walletsIds,
+                    addedWalletsIds = navigation.addedWalletsIds,
+                ),
             )
         }
     }

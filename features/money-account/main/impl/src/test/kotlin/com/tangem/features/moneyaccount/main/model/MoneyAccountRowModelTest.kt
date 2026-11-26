@@ -1,0 +1,146 @@
+package com.tangem.features.moneyaccount.main.model
+
+import com.google.common.truth.Truth.assertThat
+import com.tangem.common.routing.AppRoute
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
+import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.ui.UiMessage
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.message.ModalMessage
+import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
+import com.tangem.domain.feedback.SendFeedbackEmailUseCase
+import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
+import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
+import io.mockk.coVerify
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+internal class MoneyAccountRowModelTest {
+
+    private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
+    private val moneyAccountFeatureToggles: MoneyAccountFeatureToggles = mockk()
+    private val uiMessageSender: UiMessageSender = mockk(relaxUnitFun = true)
+    private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val router: Router = mockk(relaxUnitFun = true)
+    private val callback: MoneyAccountRowComponent.ModelCallback = mockk(relaxUnitFun = true)
+
+    private val userWalletId = UserWalletId(stringValue = "0123456789ABCDEF")
+
+    @BeforeEach
+    fun setUp() {
+        clearMocks(
+            singleAccountStatusListSupplier,
+            moneyAccountFeatureToggles,
+            uiMessageSender,
+            sendFeedbackEmailUseCase,
+            analyticsEventHandler,
+            router,
+            callback,
+        )
+    }
+
+    @Test
+    fun `GIVEN failed money account modal WHEN contact support clicked THEN support analytics sent`() = runTest {
+        // Arrange
+        val message = slot<UiMessage>()
+        val model = createModel(scope = this)
+        model.onMoneyAccountFailedClicked(userWalletId = userWalletId, customerId = "id")
+        verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+        val contactSupportButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+        val event = slot<AnalyticsEvent>()
+
+        // Act
+        contactSupportButton.onClick { }
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(capture(event)) }
+        assertThat(event.captured.id).isEqualTo("[Basic] Request Support")
+        assertThat(event.captured.params).isEqualTo(mapOf("Source" to "Tangem Pay"))
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN failed money account modal WHEN contact support clicked THEN money account support email sent`() =
+        runTest {
+            // Arrange
+            val message = slot<UiMessage>()
+            val model = createModel(scope = this)
+            model.onMoneyAccountFailedClicked(userWalletId = userWalletId, customerId = "id")
+            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
+            val contactSupportButton = (message.captured as ModalMessage).messageModalUM.buttons.single()
+
+            // Act
+            contactSupportButton.onClick { }
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase(
+                    type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
+                        walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
+                        customerId = "id",
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN failed money account WHEN clicked THEN support analytics not sent until button clicked`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountFailedClicked(userWalletId = userWalletId, customerId = "id")
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN money account row WHEN clicked THEN account opening reported and details opened`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+
+        // Act
+        model.onMoneyAccountClicked(userWalletId = userWalletId)
+
+        // Assert
+        verifyOrder {
+            callback.onMoneyAccountOpened(userWalletId = userWalletId)
+            router.push(AppRoute.MoneyAccountDetails(userWalletId = userWalletId), any())
+        }
+        model.onDestroy()
+    }
+
+    private fun createModel(scope: TestScope): MoneyAccountRowModel {
+        return MoneyAccountRowModel(
+            paramsContainer = MutableParamsContainer(MoneyAccountRowComponent.Params(callback = callback)),
+            dispatchers = scope.createTestingCoroutineDispatcherProvider(),
+            singleAccountStatusListSupplier = singleAccountStatusListSupplier,
+            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
+            uiMessageSender = uiMessageSender,
+            sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+            analyticsEventHandler = analyticsEventHandler,
+            router = router,
+        )
+    }
+}

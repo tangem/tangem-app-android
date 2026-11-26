@@ -20,11 +20,11 @@ import kotlinx.serialization.builtins.serializer
 
 internal class DefaultCryptoAccountIntroComponent @AssistedInject constructor(
     @Assisted appComponentContext: AppComponentContext,
-    @Assisted @Suppress("UnusedPrivateMember") params: Unit,
+    @Assisted params: CryptoAccountIntroComponent.Params,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
 ) : CryptoAccountIntroComponent, AppComponentContext by appComponentContext {
 
-    private val model: CryptoAccountIntroModel = getOrCreateModel()
+    private val model: CryptoAccountIntroModel = getOrCreateModel(params = params)
 
     private val walletSelectorSlot = childSlot(
         source = model.walletPicker.navigation,
@@ -51,6 +51,9 @@ internal class DefaultCryptoAccountIntroComponent @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory : CryptoAccountIntroComponent.Factory {
-        override fun create(context: AppComponentContext, params: Unit): DefaultCryptoAccountIntroComponent
+        override fun create(
+            context: AppComponentContext,
+            params: CryptoAccountIntroComponent.Params,
+        ): DefaultCryptoAccountIntroComponent
     }
 }

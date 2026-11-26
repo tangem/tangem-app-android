@@ -28,12 +28,15 @@ dependencies {
 
     /** DI */
     implementation(deps.hilt.android)
+    implementation(deps.androidx.annotation)
     implementation(deps.androidx.appCompat)
     implementation(deps.haze)
+    implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
     kapt(deps.hilt.kapt)
 
     /** Common */
+    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core modules */
@@ -47,13 +50,17 @@ dependencies {
     implementation(projects.core.decompose)
 
     /** Domain modules */
+    implementation(projects.domain.feedback)
+    implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.transaction)
     implementation(projects.domain.tokens)
     implementation(projects.domain.tokens.models)
 
     /** Libs */
+    implementation(projects.libs.blockchainSdk)
     implementation(projects.libs.crypto)
+    implementation(tangemDeps.blockchain)
 
     /** Feature Apis */
     implementation(projects.features.tokenRecieve.api)

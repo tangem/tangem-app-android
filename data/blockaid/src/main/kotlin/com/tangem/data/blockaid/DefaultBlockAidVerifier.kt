@@ -6,7 +6,9 @@ import com.domain.blockaid.models.dapp.DAppData
 import com.domain.blockaid.models.transaction.CheckTransactionResult
 import com.domain.blockaid.models.transaction.TransactionData
 import com.tangem.domain.blockaid.BlockAidVerifier
+import com.tangem.domain.models.network.Network
 import javax.inject.Inject
+import com.tangem.blockchain.common.TransactionData as SDKTransactionData
 
 /**
  * Verifies the safety of DApps and WalletConnect transactions
@@ -27,5 +29,12 @@ class DefaultBlockAidVerifier @Inject constructor(
      */
     override suspend fun verifyTransaction(data: TransactionData): Either<Throwable, CheckTransactionResult> {
         return Either.catch { repository.verifyTransaction(data) }
+    }
+
+    override suspend fun verifyTransactionBatch(
+        network: Network,
+        transactionDataList: List<SDKTransactionData.Uncompiled>,
+    ): Either<Throwable, CheckTransactionResult> {
+        return Either.catch { repository.verifyTransactionBatch(network, transactionDataList) }
     }
 }

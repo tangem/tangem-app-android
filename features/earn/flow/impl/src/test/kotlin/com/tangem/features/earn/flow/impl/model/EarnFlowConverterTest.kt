@@ -6,7 +6,6 @@ import com.tangem.common.ui.amountScreen.AmountScreenClickIntents
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
@@ -444,8 +443,8 @@ internal class EarnFlowConverterTest {
             val actual = confirm(walletIcon = CoreUiR.drawable.ic_tangem_24).primary
 
             // Assert
-            assertThat(actual.tangemIconUM).isEqualTo(TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_tangem_24))
-            assertThat(actual.iconPosition).isEqualTo(TangemButtonIconPosition.End)
+            assertThat(actual.iconEnd).isEqualTo(TangemIconUM.Icon(iconRes = CoreUiR.drawable.ic_tangem_24))
+            assertThat(actual.iconStart).isNull()
         }
 
         @Test
@@ -454,7 +453,7 @@ internal class EarnFlowConverterTest {
             val actual = confirm(walletIcon = null).primary
 
             // Assert
-            assertThat(actual.tangemIconUM).isNull()
+            assertThat(actual.iconEnd).isNull()
         }
 
         @ParameterizedTest
@@ -467,7 +466,7 @@ internal class EarnFlowConverterTest {
 
             // Assert
             assertThat(
-                ConfirmButtonModel(actual.isHoldToConfirm, actual.primary.tangemIconUM),
+                ConfirmButtonModel(actual.isHoldToConfirm, actual.primary.iconEnd),
             ).isEqualTo(model.expected)
         }
 

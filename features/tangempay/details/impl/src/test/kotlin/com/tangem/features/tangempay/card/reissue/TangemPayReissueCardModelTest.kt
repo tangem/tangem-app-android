@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.reissue
 
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -29,7 +30,7 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class TangemPayReissueCardModelTest : TangemPayModelTestBase() {
 
-    private val cardId = "test_card_id"
+    private val card = tangemPayCard()
     private val userWalletId = UserWalletId("123")
 
     private val listener: ReissueCardListener = mockk(relaxed = true)
@@ -40,7 +41,7 @@ internal class TangemPayReissueCardModelTest : TangemPayModelTestBase() {
     private val params = TangemPayReissueCardComponent.Params(
         listener = listener,
         userWalletId = userWalletId,
-        cardId = cardId,
+        card = card,
     )
 
     @BeforeEach
@@ -83,7 +84,7 @@ internal class TangemPayReissueCardModelTest : TangemPayModelTestBase() {
         // Arrange
         coEvery { cardDetailsRepository.getCardBalance(userWalletId) } returns balance(amount = "10").right()
         coEvery { reissueCardRepository.getReissueCardFee(userWalletId) } returns fee(amount = "1").right()
-        coEvery { reissueCardUseCase(userWalletId, cardId) } coAnswers { CompletableDeferred<Nothing>().await() }
+        coEvery { reissueCardUseCase(userWalletId, card) } coAnswers { CompletableDeferred<Nothing>().await() }
         val model = createModel()
 
         // Act

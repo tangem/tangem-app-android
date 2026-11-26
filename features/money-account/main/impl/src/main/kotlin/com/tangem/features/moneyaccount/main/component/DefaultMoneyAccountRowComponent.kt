@@ -1,0 +1,86 @@
+package com.tangem.features.moneyaccount.main.component
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.decompose.value.subscribe
+import com.tangem.core.decompose.context.AppComponentContext
+import com.tangem.core.decompose.context.childByContext
+import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.moneyaccount.main.model.MoneyAccountRowModel
+import com.tangem.features.moneyaccount.main.model.MoneyAccountRowSheetConfig
+import com.tangem.features.moneyaccount.main.ui.MoneyAccountMainBlockContent
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+
+internal class DefaultMoneyAccountRowComponent @AssistedInject constructor(
+    @Assisted context: AppComponentContext,
+    @Assisted params: MoneyAccountRowComponent.Params,
+    private val moneyAccountActivationComponentFactory: MoneyAccountActivationComponent.Factory,
+) : MoneyAccountRowComponent, AppComponentContext by context {
+
+    private val model: MoneyAccountRowModel = getOrCreateModel(params = params)
+
+    private val bottomSheetSlot = childSlot(
+        source = model.bottomSheetNavigation,
+        serializer = MoneyAccountRowSheetConfig.serializer(),
+        handleBackButton = true,
+        childFactory = { config, componentContext ->
+            when (config) {
+                is MoneyAccountRowSheetConfig.Activation -> moneyAccountActivationComponentFactory.create(
+                    context = childByContext(componentContext),
+                    params = MoneyAccountActivationComponent.Params(
+                        userWalletId = config.userWalletId,
+                        callback = model,
+                    ),
+                )
+            }
+        },
+    )
+
+    init {
+        bottomSheetSlot.subscribe(lifecycle) { slot -> if (slot.child != null) model.onBottomSheetShown() }
+    }
+
+    @Composable
+    override fun Row(userWalletId: UserWalletId, isBalanceHidden: Boolean, modifier: Modifier) {
+        val state by model.state(userWalletId).collectAsStateWithLifecycle()
+        MoneyAccountMainBlockContent(
+            state = state,
+            isBalanceHidden = isBalanceHidden,
+            isGrouped = false,
+            modifier = modifier.animateContentSize(),
+        )
+    }
+
+    @Composable
+    override fun GroupedRow(userWalletId: UserWalletId, isBalanceHidden: Boolean, modifier: Modifier) {
+        val state by model.state(userWalletId).collectAsStateWithLifecycle()
+        MoneyAccountMainBlockContent(
+            state = state,
+            isBalanceHidden = isBalanceHidden,
+            isGrouped = true,
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    override fun BottomSheet() {
+        val slot by bottomSheetSlot.subscribeAsState()
+        slot.child?.instance?.BottomSheet()
+    }
+
+    @AssistedFactory
+    interface Factory : MoneyAccountRowComponent.Factory {
+        override fun create(
+            context: AppComponentContext,
+            params: MoneyAccountRowComponent.Params,
+        ): DefaultMoneyAccountRowComponent
+    }
+}

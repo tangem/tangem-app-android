@@ -12,11 +12,11 @@ class JointWalletNotLinkedResolver(moshi: Moshi) {
     fun isWalletNotLinked(error: Throwable): Boolean {
         if (error !is ApiResponseError.HttpException || error.code != Code.FORBIDDEN) return false
 
-        val errorCode = error.errorBody
+        val bodyCode = error.errorBody
             ?.let { body -> runCatching { errorAdapter.fromJson(body) }.getOrNull() }
-            ?.errorCode
+            ?.code
 
-        return errorCode == WALLET_NOT_AUTHORIZED
+        return bodyCode == WALLET_NOT_AUTHORIZED
     }
 
     private companion object {

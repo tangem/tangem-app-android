@@ -47,7 +47,9 @@ internal class SetQuoteResultTransformer(
     private fun toError(error: PredictionOrderQuoteError): QuoteUM.Error = QuoteUM.Error(
         reason = when (error) {
             PredictionOrderQuoteError.Network -> QuoteErrorUM.Network
-            is PredictionOrderQuoteError.Unknown -> QuoteErrorUM.Unknown
+            PredictionOrderQuoteError.WalletNotAuthorized,
+            is PredictionOrderQuoteError.Unknown,
+            -> QuoteErrorUM.Unknown
         },
     )
 

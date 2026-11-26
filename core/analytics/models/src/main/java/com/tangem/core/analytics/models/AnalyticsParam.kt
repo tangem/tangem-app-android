@@ -124,6 +124,8 @@ sealed class AnalyticsParam {
         UnsupportedDevice("Unsupported Device"),
         CritUpdate("Crit Update"),
         JointAccount("Joint Account"),
+        Receive("Receive"),
+        AllServices("All Services"),
     }
 
     sealed class TxSentFrom(val value: String) {
@@ -351,6 +353,7 @@ sealed class AnalyticsParam {
         const val PERIOD = "Period"
         const val INFO = "Info"
         const val SOURCE = "Source"
+        const val DESTINATION = "Destination"
         const val BALANCE = "Balance"
         const val TOKENS_COUNT = "Tokens Count"
         const val APY = "APY"
@@ -404,6 +407,7 @@ sealed class AnalyticsParam {
         const val CHOSEN_TOKEN = "Token Chosen"
         const val ENS = "ENS"
         const val ENS_ADDRESS = "ENS Address"
+        const val EXCHANGE = "Exchange"
         const val ACCOUNT_DERIVATION_FROM = "Account Derivation (from)"
         const val ACCOUNT_DERIVATION_TO = "Account Derivation (to)"
         const val FEE_TOKEN = "Fee Token"

@@ -115,6 +115,7 @@ private fun WelcomeScreen(
         },
     ) { contentPadding ->
         PolymarketWelcomeContent(
+            state = state,
             video = video,
             scrollState = scrollState,
             contentPadding = contentPadding,
@@ -213,6 +214,7 @@ private fun previewState(isInProgress: Boolean) = PolymarketOnboardingUM.Welcome
     onTangemTermsClick = {},
     isRegionRestrictionsShown = false,
     onRegionRestrictionsDismiss = {},
+    fastTrading = PolymarketOnboardingUM.FastTrading(isEnabled = true, onToggle = {}),
 )
 
 private fun previewReconnectState() = PolymarketOnboardingUM.Reconnect(

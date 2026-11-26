@@ -55,7 +55,7 @@ internal class TangemPayCloseCardModel @Inject constructor(
         modelScope.launch {
             closeTangemPayCardUseCase(
                 userWalletId = params.userWalletId,
-                cardId = params.cardId,
+                card = params.card,
             ).onLeft {
                 state.update { uiState -> uiState.copy(isClosingInProgress = false) }
                 uiMessageSender.send(SnackbarMessage(resourceReference(R.string.common_something_went_wrong)))

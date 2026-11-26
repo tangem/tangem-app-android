@@ -4,8 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.AddFundsUM
 import com.tangem.feature.tokendetails.presentation.tokendetails.state.TokenBalanceTypeUM
@@ -85,8 +84,8 @@ class BindAddFundsActionButtonTransformerTest {
         val original = state.balanceBlockUM.addFundsButton
         val updated = result.balanceBlockUM.addFundsButton
         assertThat(updated.text).isEqualTo(original.text)
-        assertThat(updated.tangemIconUM).isEqualTo(original.tangemIconUM)
-        assertThat(updated.type).isEqualTo(original.type)
+        assertThat(updated.iconStart).isEqualTo(original.iconStart)
+        assertThat(updated.variant).isEqualTo(original.variant)
         assertThat(updated.isEnabled).isEqualTo(original.isEnabled)
     }
 
@@ -132,7 +131,6 @@ class BindAddFundsActionButtonTransformerTest {
 
     private fun button(text: String, onClick: () -> Unit) = TangemButtonUM(
         text = stringReference(text),
-        type = TangemButtonType.Secondary,
         onClick = onClick,
     )
 }
