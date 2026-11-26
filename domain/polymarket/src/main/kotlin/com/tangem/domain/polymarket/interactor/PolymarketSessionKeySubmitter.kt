@@ -1,6 +1,7 @@
 package com.tangem.domain.polymarket.interactor
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.ensure
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
@@ -69,10 +70,21 @@ internal class PolymarketSessionKeySubmitter(
     ): PolymarketSessionKey = send {
         val result = relay.revoke(userWalletId, revocation)
         val busyResendDelay = busyResendDelay(result, revocation.deadline) ?: return@send result
+        if (isAnotherChangeSettling(userWalletId, revocation)) {
+            TangemLogger.i("Polymarket wallet busy with another session key change, the revocation is not sent again")
+            return@send result
+        }
         TangemLogger.i("Polymarket wallet busy, sending the same revocation in $busyResendDelay")
         delay(busyResendDelay)
         relay.revoke(userWalletId, revocation)
     }
+
+    private suspend fun isAnotherChangeSettling(
+        userWalletId: UserWalletId,
+        revocation: PolymarketSessionKeyRevocation,
+    ): Boolean = relay.isAnotherChangeSettling(userWalletId, besides = listOf(revocation.sessionKeyAddress))
+        .onLeft { TangemLogger.e("Polymarket session keys not read before resending a busy revocation: $it") }
+        .getOrElse { false }
 
     suspend fun SessionKeyOperationScope.send(
         request: suspend () -> Either<PolymarketSessionKeyError, PolymarketSessionKey>,
