@@ -12,6 +12,8 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyRevocation
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
+import com.tangem.domain.polymarket.model.PolymarketWalletError
+import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.isTransient
 import com.tangem.domain.polymarket.model.newestFor
 import com.tangem.utils.logging.TangemLogger
@@ -41,6 +43,13 @@ internal class PolymarketSessionKeyRelay(
     ): Either<PolymarketSessionKeyError, PolymarketSessionKey> = resendUnanswered {
         sessionKeyRepository.revokeSessionKey(userWalletId, revocation)
     }
+
+    suspend fun isAnotherChangeSettling(
+        userWalletId: UserWalletId,
+        besides: Collection<String>,
+    ): Either<PolymarketWalletError, Boolean> =
+        polymarketRepository.getWalletStatusByWalletId(walletId = userWalletId.stringValue)
+            .map { state -> state.sessionKeys.hasSettlingChange(now = clock.instant(), besides = besides) }
 
     /**
      * @return the key's latest record, still settling if the BFF never settled it, or [Settlement.Dropped] with the

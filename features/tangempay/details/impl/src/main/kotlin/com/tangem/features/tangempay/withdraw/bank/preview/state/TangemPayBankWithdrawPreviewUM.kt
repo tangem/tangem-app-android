@@ -47,6 +47,7 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val amount: AmountCardUM,
         val route: RouteUM,
         val conversion: ConversionUM?,
+        val fees: FeesUM?,
         val sendingSummary: TextReference,
     )
 
@@ -55,7 +56,11 @@ internal sealed interface TangemPayBankWithdrawPreviewUM {
         val rate: String?,
         val recipientGets: String?,
         val rateLock: RateLockUM,
-        val fees: ImmutableList<FeeRowUM>,
+    )
+
+    @Immutable
+    data class FeesUM(
+        val rows: ImmutableList<FeeRowUM>,
         val total: String?,
     )
 

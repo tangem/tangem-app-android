@@ -87,6 +87,13 @@ interface WalletRegistrar {
     suspend fun forgetRegistration(walletId: String): Either<WalletRegistrationError, Unit>
 
     /**
+     * Like [forgetRegistration], for a wallet a service refused as not linked to this device, but keeps the marker
+     * when the current session already carries [walletId]: such a refusal answered a request sent before the wallet
+     * was linked.
+     */
+    suspend fun forgetRefusedRegistration(walletId: String): Either<WalletRegistrationError, Unit>
+
+    /**
      * Records [walletId] as registered without a network call, for a registration that reached the same endpoint
      * through another client (the social binding), so the next [register] is skipped. Takes no wallet lock: that
      * client calls it while still holding one.

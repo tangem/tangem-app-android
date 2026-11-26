@@ -5,67 +5,30 @@ invariants: `domain/polymarket/CLAUDE.md`.
 
 ## The contract is a hypothesis
 
-Every documented status code and field shape on this epic has been wrong at least once (a `404` that was a
-`400`, UUPS that was a beacon, a 6-call approvals batch that became 13 and then 17, a `walletId` whose
-meaning reversed). Read the contract from Notion (`Tangem Wallet / Features / Polymarket Integration`), never from
-memory; pages change without notice. Check a page's last-edited date against the date below and update it
-in the same PR as the code.
+Documented status codes and field shapes on this epic have been wrong again and again. Read the contract from
+Notion, never from memory: pages change without notice. `CONTRACTS.md` beside this file lists the pages with
+the date the code last matched each one; move that date in the same PR as the code.
 
-- [BFF onboarding](https://app.notion.com/p/39e5d34eb6788042b112e10747b02827) — `/wallet*`, approvals, `walletId` · 10.09.2026
-- [BFF discovery](https://app.notion.com/p/3965d34eb6788015af10eed189d2f6e8) — `/categories`, `/events`, `/search` · 30.10.2026 (page updated 16.10.2026; categories/filter checked live on PROD)
-- [Soccer match](https://app.notion.com/p/4095d34eb6788145b4a0dc1efdfb561a) — `/sports/soccer/events/{id}` · 11.11.2026 (page revised 05.11.2026; dev responses checked)
-- [Order flow](https://app.notion.com/p/3ab5d34eb678803e8462c1b95681bdb6) — `/orders/quote`, CLOB order, positions · 26.08.2026
-- [Mobile order placement](https://app.notion.com/p/3c35d34eb6788044b0eed0781c44ef18) — order screen rules · 01.09.2026
-- [Deposit & withdraw guide](https://app.notion.com/p/3cd5d34eb6788087b7f2c748c6b24a46) — bridge, `/withdraw`, minimums · 17.09.2026
-- [Deposit use cases](https://app.notion.com/p/3d55d34eb6788088b536d7d22b5143cc) — add-funds cases · 08.09.2026
-- [Tradezone balance](https://app.notion.com/p/3dc5d34eb6788099b050dd757a787996) — polling, `/value`, PnL · 21.09.2026 (PnL not implemented)
-- [Polymarket V2 client migration](https://app.notion.com/p/8805d34eb67882d98db581e4245436a6) — Data API `/v2/value` (v1 is off from 24.10.2026), cursor-paged `/positions` and `/positions/closed` · 13.10.2026
-- [Positions & rewards](https://app.notion.com/p/3c15d34eb67880859ea2f883ac086d02) — positions, claim · 22.10.2026 (page updated 16.09.2026)
-- [Close position](https://app.notion.com/p/3dd5d34eb6788087a944c0d8a60af953) — sell rules · 17.09.2026 (cases 5/7/8 not implemented)
-- [Session keys](https://app.notion.com/p/3ea5d34eb67880bcbbf9c4fc82ae4260) — `/wallet/session-keys*`, `sessionKeys`, `reason`, CLOB `session-signers` · 21.10.2026 (checked against the service openapi of the same day)
+## What the contracts leave to the client
 
-Activity history (`/activity`, `/activity/deposits/reconcile`) was checked against an OpenAPI export on
-28.09.2026.
-
-Live quote rules were checked against [Live data on Predictions feed](https://app.notion.com/p/3fb5d34eb67881a9b682d77162585dfd)
-on 19.10.2026 (page edited 16.10.2026). The repository overlays prices only; callers keep BFF polling
-for metadata and for quotes whose status is not LIVE. After 60 seconds without a book update it requests
-a fresh subscription snapshot, allowing 5 seconds for a response before marking the quote STALE.
-The grace period is a client policy; the spec only fixes the 60-second watchdog threshold.
-
-Sports state follows section 2 of the same spec ([REDACTED_TASK_KEY]): REST `dataFetchedAt` competes with WS
-`last_update` (or receive time). Repeated frames refresh liveness but not presentation. Live scores
-fall back to REST after 60 seconds of silence; finished scores do not expire. Source timestamps accept
-ISO-8601 and epoch seconds/milliseconds defensively: `last_update` was absent in the 19.10 live sample.
-`ObservePolymarketSportsStateUseCase` retains REST team indices with home/away sides; consumers must use
-the same mapping for score and price buttons. Its nonzero `resnapshotRevision` changes after reconnect;
-the screen owns the resulting REST fetch. Connection status comes from `PolymarketSportsSocket.state()`;
-observing it alone never opens the socket. Resuming an existing observer while connected also requests
-a snapshot. A fast reconnect may be conflated by the state flow; keep REST polling as the fallback.
-
-Discovery and open-position sports metadata was checked against `tangem-09.10.2026-api-docs.json` on
-09.10.2026. Sports fields are optional and nullable; `live` is required. Keep scores and periods as raw
-provider strings and teams in provider order. `dataFetchedAt` dates the backend's snapshot, not game end.
-
-Discovery categories checked on `api.tangem.org` on 30.10.2026 return nested `subcategories` and
-`filters` in v1, matching iOS #7571. The older MB-691 description of a flat v2 list does not match
-that response. A subcategory is requested through the same `category` parameter; All uses the parent
-id. `filter=games|props` is optional and must survive pagination. Missing/null lists remain compatible
-with old responses. Category labels may be Lokalise keys; preserve them as supplied.
-
-Soccer detail always returns the main match, including for a child ID. `NOT_A_MATCH` is a 404,
-not a generic-event fallback. Tabs/cards/positions retain BFF order; unknown keys/templates and
-invalid card references are skipped. `startTime` is kickoff; `startDate` is event creation.
-Picker labels can repeat: identify positions by market ID, retain the signed position line separately
-from the raw market line, and use each referenced market's trading metadata and outcome asset ID.
+- **Live quotes.** The repository overlays prices only; callers keep BFF polling for metadata and for quotes
+  whose status is not LIVE. After 60 s without a book update it asks for a fresh subscription snapshot and waits
+  5 s before marking the quote STALE. The 5 s are a client policy; the spec fixes only the 60 s.
+- **Categories** (v1, checked on `api.tangem.org`) come with nested `subcategories` and `filters`, as iOS #7571
+  reads them; the older MB-691 description of a flat v2 list does not match. A subcategory is requested through
+  the same `category` parameter; All uses the parent id. `filter=games|props` is optional and must survive
+  pagination. Missing or null lists stay compatible with old responses. Category labels may be Lokalise keys:
+  preserve them as supplied.
+- **Sports** (state, the observer, metadata, the soccer match) are a rule of their own,
+  `.claude/rules/polymarket/sports.md`. It loads by itself with any Polymarket file named `*Sport*`, `*Soccer*`
+  or `*Score*`; read it before other work on scores.
 
 ## Wire-format traps (each one cost a device session)
 
-- **`resolutionSource` is an optional nullable string, separate from `polymarketRulesUrl`.** Live dev
-  responses checked on 22.10.2026 carry URLs or `null` on events (feed, search, details and series).
-  The Discovery and Positions Notion contracts do not document it yet. Closed positions currently omit
-  it even when the event has a source; open-position coverage is unverified because the test wallet was
-  empty. Preserve the value and accept a missing field until the backend rollout is complete.
+- **`resolutionSource` is an optional nullable string, separate from `polymarketRulesUrl`.** Dev responses
+  carry URLs or `null` on events (feed, search, details, series); the Notion contracts do not document it.
+  Closed positions omit it even when the event has a source; open positions are unverified. Preserve the value
+  and accept a missing field.
 - **The CLOB answers `400 "Could not derive api key!"`, not `404`, for an address with no key yet.** That
   body, and the `404` the spec documents, are the only answers that send `DeriveApiCredentialsUseCase` to
   `POST auth/api-key`.
@@ -112,10 +75,10 @@ deliberate exceptions:
 
 - The pagination fetchers (events, positions, activity) throw into the pagination layer — that layer's
   contract.
-- CLOB `POST order` maps network / timeout to `Ambiguous`, not `Network`: the order may have been placed
-  despite the failed response. So is a `400 … Duplicated.`: OkHttp replays a request whose connection failed,
-  and the copy is refused because the exchange holds the first one; and `order match delayed due to market
-  conditions`, an order still waiting for its match, whether it comes as a `400` or inside a `2xx`. A `5xx` is
+- CLOB `POST order` never calls an order that may be live a failure. `Ambiguous`, not `Network`, is a network
+  error or timeout (the order may have been placed); a `400 … Duplicated.` (OkHttp replays a request whose
+  connection failed, and the exchange refuses the copy because it holds the first); and `order match delayed
+  due to market conditions`, an order still waiting for its match, as a `400` or inside a `2xx`. A `5xx` is
   `Rejected` only for a `503` trading pause (cancel-only, post-only, disabled) or a `500` `order timed out`;
   those texts come from the [CLOB error reference](https://docs.polymarket.com/resources/error-codes)
   (25.11.2026), not from live answers.

@@ -3,6 +3,7 @@ package com.tangem.features.swap.v2.impl.notifications.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -12,7 +13,10 @@ import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.domain.swap.models.SwapAmountType
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
+import com.tangem.features.swap.v2.impl.amount.entity.PriceImpact
 import com.tangem.features.swap.v2.impl.common.entity.SwapQuoteUM
 import com.tangem.features.swap.v2.impl.notifications.DefaultSwapNotificationsUpdateTrigger
 import com.tangem.features.swap.v2.impl.notifications.SwapNotificationsComponent
@@ -20,6 +24,7 @@ import com.tangem.features.swap.v2.impl.notifications.SwapNotificationsComponent
 import com.tangem.features.swap.v2.impl.notifications.SwapNotificationsUpdateListener
 import com.tangem.features.swap.v2.impl.notifications.entity.SwapNotificationUM
 import com.tangem.features.swap.v2.impl.sendviaswap.analytics.SendWithSwapAnalyticEvents
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -33,7 +38,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
@@ -50,6 +58,7 @@ internal class SwapNotificationsModelTest {
     }
     private val updateTrigger: DefaultSwapNotificationsUpdateTrigger = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val featureToggles: SendWithSwapFeatureToggles = mockk()
 
     private val currencyFactory = MockCryptoCurrencyFactory()
     private val fromCurrency = currencyFactory.createCoin(Blockchain.Ethereum)
@@ -59,9 +68,10 @@ internal class SwapNotificationsModelTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(updateTrigger, analyticsEventHandler)
+        clearMocks(updateTrigger, analyticsEventHandler, featureToggles)
         sentEvents.clear()
         every { analyticsEventHandler.send(capture(sentEvents)) } just Runs
+        every { featureToggles.isSwapLiquidityImpactEnabled } returns false
     }
 
     @Test
@@ -249,10 +259,141 @@ internal class SwapNotificationsModelTest {
         model.onDestroy()
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PriceImpactNotification {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN price impact WHEN model created THEN warning variant shown and its analytics sent`(
+            model: PriceImpactModel,
+        ) = runTest {
+            // Arrange
+            every { featureToggles.isSwapLiquidityImpactEnabled } returns model.isLiquidityWording
+            val swapModel = createModel(
+                testScope = this,
+                quote = contentQuote(isRestricted = false),
+                priceImpact = PriceImpact(
+                    value = TextReference.EMPTY,
+                    amountSignificance = model.amountSignificance,
+                    type = model.type,
+                ),
+            )
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(swapModel.uiState.value).containsExactly(model.expectedNotification)
+            val event = sentEvents.single()
+            assertThat(event.id).isEqualTo(model.expectedEventId)
+            assertThat(event.params).isEqualTo(
+                mapOf(
+                    "Send Token" to fromCurrency.symbol,
+                    "Receive Token" to toCurrency.symbol,
+                    "Send Blockchain" to fromCurrency.network.name,
+                    "Receive Blockchain" to toCurrency.network.name,
+                    "Provider" to provider.name,
+                ),
+            )
+            coVerify { updateTrigger.callbackHasError(false) }
+            swapModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN price impact up to 10 percent WHEN model created THEN no warning and no analytics`() = runTest {
+            // Arrange
+            every { featureToggles.isSwapLiquidityImpactEnabled } returns true
+            val swapModel = createModel(
+                testScope = this,
+                quote = contentQuote(isRestricted = false),
+                priceImpact = PriceImpact(
+                    value = TextReference.EMPTY,
+                    amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                    type = PriceImpact.Type.LOW,
+                ),
+            )
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(swapModel.uiState.value).isEmpty()
+            assertThat(sentEvents).isEmpty()
+            swapModel.onDestroy()
+        }
+
+        private fun provideTestModels() = listOf(
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = false,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT,
+                ),
+                expectedEventId = "[Token / Send] Notice - High price impact",
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.HIGH,
+                isLiquidityWording = false,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.TRADE_TOO_LARGE,
+                ),
+                expectedEventId = "[Token / Send] Notice - Trade too large",
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_LOW_AMOUNT,
+                ),
+                expectedEventId = "[Token / Send] Notice - High price impact",
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.MEDIUM,
+                amountSignificance = PriceImpact.AmountSignificance.HIGH,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.HighPriceImpact(
+                    PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_HIGH_AMOUNT,
+                ),
+                expectedEventId = "[Token / Send] Notice - High price impact",
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.MEDIUM,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED,
+                ),
+                expectedEventId = "[Token / Send] Notice - Trade too large",
+            ),
+            PriceImpactModel(
+                type = PriceImpact.Type.HIGH,
+                amountSignificance = PriceImpact.AmountSignificance.HIGH,
+                isLiquidityWording = true,
+                expectedNotification = SwapNotificationUM.Warning.TradeTooHigh(
+                    PriceImpactWarning.Severe.TRADE_TOO_LARGE,
+                ),
+                expectedEventId = "[Token / Send] Notice - Trade too large",
+            ),
+        )
+    }
+
+    data class PriceImpactModel(
+        val type: PriceImpact.Type,
+        val amountSignificance: PriceImpact.AmountSignificance,
+        val isLiquidityWording: Boolean,
+        val expectedNotification: NotificationUM,
+        val expectedEventId: String,
+    )
+
     private fun notificationData(
         quote: SwapQuoteUM?,
         toCryptoCurrency: CryptoCurrency? = toCurrency,
         amountType: SwapAmountType? = null,
+        priceImpact: PriceImpact? = null,
     ) = SwapNotificationData(
         quote = quote,
         fromCryptoCurrency = fromCurrency,
@@ -262,6 +403,7 @@ internal class SwapNotificationsModelTest {
             CryptoCurrencyStatus(currency = it, value = mockk(relaxed = true))
         },
         amountType = amountType,
+        priceImpact = priceImpact,
     )
 
     private fun geoRestrictionEvent(direction: String) = SendWithSwapAnalyticEvents.NoticeGeoRestriction(
@@ -277,12 +419,14 @@ internal class SwapNotificationsModelTest {
         quote: SwapQuoteUM?,
         toCryptoCurrency: CryptoCurrency? = toCurrency,
         amountType: SwapAmountType? = null,
+        priceImpact: PriceImpact? = null,
     ): SwapNotificationsModel {
         val params = SwapNotificationsComponent.Params(
             swapNotificationData = notificationData(
                 quote = quote,
                 toCryptoCurrency = toCryptoCurrency,
                 amountType = amountType,
+                priceImpact = priceImpact,
             ),
         )
         return SwapNotificationsModel(
@@ -292,6 +436,7 @@ internal class SwapNotificationsModelTest {
             swapAmountUpdateTrigger = mockk(relaxed = true),
             isMemoRequiredUseCase = mockk(relaxed = true),
             analyticsEventHandler = analyticsEventHandler,
+            sendWithSwapFeatureToggles = featureToggles,
             paramsContainer = MutableParamsContainer(value = params),
         )
     }

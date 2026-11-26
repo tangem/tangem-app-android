@@ -17,7 +17,6 @@ import com.tangem.feature.tester.presentation.storybook.entity.StoryBookUM
 import com.tangem.feature.tester.presentation.storybook.entity.StoryPageFactory
 import com.tangem.feature.tester.presentation.storybook.page.background.northernLightsStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.badge.tangemBadgeStoryFactory
-import com.tangem.feature.tester.presentation.storybook.page.buttons.buttonsStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.checkbox.tangemCheckboxStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.contextmenu.tangemContextMenuStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.deviceicon.deviceIconStoryFactory
@@ -47,7 +46,6 @@ private fun buildStories() = listOf(
     StoryItem(title = "Polymarket · Probability chart", factory = probabilityChartStoryFactory),
     StoryItem(title = "💎 DS Components", factory = dsComponentsListStoryFactory),
     StoryItem(title = "🎬 Stories Player", factory = storiesV2StoryFactory),
-    StoryItem(title = "🔘 Buttons", factory = buttonsStoryFactory),
     StoryItem(title = "🏷️ Badge", factory = tangemBadgeStoryFactory),
     StoryItem(title = "✨ Opportunities BG", factory = opportunitiesBGStoryFactory),
     StoryItem(title = "🌌 Northern Lights Background", factory = northernLightsStoryFactory),

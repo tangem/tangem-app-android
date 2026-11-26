@@ -28,6 +28,7 @@ internal class SwapAmountSelectQuoteTransformer(
     private val primaryMinimumAmountBoundary: EnterAmountBoundary? = null,
     private val primaryFiatRateUSD: BigDecimal?,
     private val secondaryFiatRateUSD: BigDecimal?,
+    private val isLiquidityWording: Boolean = false,
 ) : Transformer<SwapAmountUM> {
 
     override fun transform(prevState: SwapAmountUM): SwapAmountUM {
@@ -59,6 +60,7 @@ internal class SwapAmountSelectQuoteTransformer(
             secondaryFiatRateUSD = secondaryFiatRateUSD,
             primaryCryptoCurrencyStatus = prevState.primaryCryptoCurrencyStatus,
             secondaryCryptoCurrencyStatus = prevState.secondaryCryptoCurrencyStatus,
+            isLiquidityWording = isLiquidityWording,
         )
 
         val hasInsufficientFundsForFixed = hasInsufficientFundsForFixed(prevState, quoteContent)
