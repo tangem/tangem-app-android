@@ -110,14 +110,10 @@ internal fun rememberSearchLead(
 private const val FIRST_DISCOVERY_ITEM_INDEX = 1
 
 /**
- * New content (another tab, entering or leaving search) starts from its first row, the band docked above it.
- * A list still showing its leading blocks is left as it is, and so is the scroll into search, which already
- * ends on the first row.
+ * Scroll to the first machine's row when tab is changed or search is opened/closed
  */
 @Composable
 internal fun FirstRowOnReloadEffect(listState: LazyListState, isReloading: Boolean, isEnteringSearch: Boolean) {
-    // Relaunched once the scroll into search is done: a list entered past its leading blocks has nothing to
-    // scroll there, so it would otherwise stay wherever it was.
     LaunchedEffect(listState, isReloading, isEnteringSearch) {
         if (!isReloading || isEnteringSearch) return@LaunchedEffect
 
