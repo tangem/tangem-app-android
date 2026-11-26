@@ -18,6 +18,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
@@ -348,8 +349,18 @@ internal class MoneyAccountDetailsModel @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = context,
-            )
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        bottomSheetNavigation.activate(
+            MoneyAccountDetailsNavigation.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     private fun MoneyAccountStatusValue.Account.toScreenOpenedEvent() = MoneyAccountAnalyticsEvents.AccountScreenOpened(

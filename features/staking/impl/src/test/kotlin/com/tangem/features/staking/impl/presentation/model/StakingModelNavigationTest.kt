@@ -1,6 +1,7 @@
 package com.tangem.features.staking.impl.presentation.model
 
 import arrow.core.Either
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.common.ui.amountScreen.converters.AmountAccountConverter
@@ -387,7 +388,7 @@ internal class StakingModelNavigationTest : StakingModelTestBase() {
             val walletMetaInfo: WalletMetaInfo = mockk(relaxed = true)
             coEvery { getWalletMetaInfoUseCase(userWalletId = any()) } returns Either.Right(walletMetaInfo)
             every { saveBlockchainErrorUseCase(error = any()) } just Runs
-            coEvery { sendFeedbackEmailUseCase(type = any()) } just Runs
+            coEvery { sendFeedbackEmailUseCase(type = any()) } returns Unit.right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -560,7 +561,7 @@ internal class StakingModelNavigationTest : StakingModelTestBase() {
             val walletMetaInfo: WalletMetaInfo = mockk(relaxed = true)
             coEvery { getWalletMetaInfoUseCase(userWalletId = any()) } returns Either.Right(walletMetaInfo)
             every { saveBlockchainErrorUseCase(error = any()) } just Runs
-            coEvery { sendFeedbackEmailUseCase(type = any()) } just Runs
+            coEvery { sendFeedbackEmailUseCase(type = any()) } returns Unit.right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -775,7 +776,7 @@ internal class StakingModelNavigationTest : StakingModelTestBase() {
             // Arrange
             coEvery { getWalletMetaInfoUseCase(userWalletId = any()) } returns Either.Right(mockk(relaxed = true))
             every { saveBlockchainErrorUseCase(error = any()) } just Runs
-            coEvery { sendFeedbackEmailUseCase(type = any()) } just Runs
+            coEvery { sendFeedbackEmailUseCase(type = any()) } returns Unit.right()
 
             val model = createModel(testScope = this)
             advanceUntilIdle()

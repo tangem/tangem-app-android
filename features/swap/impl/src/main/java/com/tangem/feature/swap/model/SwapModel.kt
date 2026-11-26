@@ -66,6 +66,7 @@ import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.BlockchainErrorInfo
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.marketing.models.MarketingScreen
@@ -170,6 +171,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFe
 import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
 import com.tangem.features.swap.SwapFeatureToggles
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.lib.crypto.BlockchainUtils.isTron
@@ -483,6 +485,7 @@ internal class SwapModel @Inject constructor(
 
     val flatSheetSlotNavigation = SlotNavigation<SwapBottomSheetRoute>()
     val glassSheetSlotNavigation = SlotNavigation<SwapBottomSheetRoute>()
+    val paySupportSlotNavigation = SlotNavigation<PaySupportAddressComponent.Params>()
 
     internal val providersSheetSource: StateFlow<ChooseProviderSheetSource>
         field = MutableStateFlow(
@@ -2950,8 +2953,21 @@ internal class SwapModel @Inject constructor(
             )
             val event = context?.toRequestSupportEvent() ?: Basic.ButtonSupport(source = ScreensSources.Swap)
             analyticsEventHandler.send(event)
-            sendFeedbackEmailUseCase(email, paySupportContext = context)
+            sendFeedbackEmailUseCase(
+                type = email,
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        paySupportSlotNavigation.activate(
+            PaySupportAddressComponent.Params(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     /**
