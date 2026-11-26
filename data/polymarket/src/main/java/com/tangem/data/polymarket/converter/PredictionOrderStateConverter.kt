@@ -20,7 +20,8 @@ internal object PredictionOrderStateConverter : Converter<PolymarketOrderRespons
         val status = this?.trim() ?: return PredictionOrderStatus.Other(raw = null)
         return when (status) {
             PolymarketClobOrderFormat.STATUS_MATCHED -> PredictionOrderStatus.Matched
-            in PolymarketClobOrderFormat.REJECTED_STATUSES -> PredictionOrderStatus.Rejected(raw = status)
+            in PolymarketClobOrderFormat.CANCELED_STATUSES -> PredictionOrderStatus.Canceled(raw = status)
+            PolymarketClobOrderFormat.STATUS_INVALID -> PredictionOrderStatus.Rejected(raw = status)
             else -> PredictionOrderStatus.Other(raw = this)
         }
     }
