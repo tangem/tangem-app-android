@@ -280,6 +280,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
             ).left()
         }
 
+        val orderHash = Either
+            .catch { PolymarketOrderTypedDataBuilder.orderHash(order = signedOrder.order, domain = signedOrder.domain) }
+            .mapLeft { PredictionPlaceOrderError.NotSent(detail = it.message) }
+            .getOrElse { return@withContext it.left() }
+
         val json = Either
             .catch { PolymarketPlaceOrderBodyBuilder.build(
                 signedOrder = signedOrder,
@@ -310,16 +315,22 @@ internal class DefaultPolymarketRepository @Inject constructor(
                 ).bind()
 
                 Either.catch { PredictionPlaceOrderConverter.convert(value = response) }
-                    .mapLeft { PredictionPlaceOrderError.Ambiguous(detail = it.message) }
+                    .mapLeft { PredictionPlaceOrderError.Ambiguous(detail = it.message, orderHash = orderHash) }
                     .flatMap { result ->
                         if (result.isSuccess) {
                             result.right()
                         } else {
-                            placeOrderErrorResolver.resolveUnplaced(message = result.errorMessage).left()
+                            placeOrderErrorResolver.resolveUnplaced(
+                                message = result.errorMessage,
+                                orderHash = orderHash,
+                            ).left()
                         }
                     }
+                    .onRight { result -> logForeignOrderId(returned = result.orderId, computed = orderHash) }
             },
-            onError = { placeOrderErrorResolver.resolve(error = it, identity = identity).left() },
+            onError = {
+                placeOrderErrorResolver.resolve(error = it, identity = identity, orderHash = orderHash).left()
+            },
         )
     }
 
@@ -670,12 +681,18 @@ internal class DefaultPolymarketRepository @Inject constructor(
             PredictionPriceError.Unknown(httpCode = null, detail = cause.message ?: message)
     }
 
+    private fun logForeignOrderId(returned: String?, computed: String) {
+        if (returned != null && !returned.equals(computed, ignoreCase = true)) {
+            TangemLogger.e("The exchange named the order $returned, while $computed was computed for it")
+        }
+    }
+
     private fun ApiResponseError.toOrderStateError(): PredictionOrderStateError = when (this) {
         is ApiResponseError.NetworkException -> PredictionOrderStateError.Network
         is ApiResponseError.TimeoutException -> PredictionOrderStateError.Timeout
-        is ApiResponseError.HttpException -> when (code) {
-            Code.UNAUTHORIZED -> PredictionOrderStateError.Unauthorized(detail = errorBody)
-            Code.NOT_FOUND -> PredictionOrderStateError.NotFound
+        is ApiResponseError.HttpException -> when {
+            code == Code.UNAUTHORIZED -> PredictionOrderStateError.Unauthorized(detail = errorBody)
+            code == Code.NOT_FOUND || code.numericCode in SUCCESS_CODES -> PredictionOrderStateError.NotFound
             else -> PredictionOrderStateError.Unknown(httpCode = code.numericCode, detail = errorBody)
         }
         is ApiResponseError.UnknownException ->
@@ -727,6 +744,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
 
         val SYNC_BALANCE_ALLOWANCE_TIMEOUT = 5.seconds
         val ORDER_READ_TIMEOUT = 5.seconds
+        val SUCCESS_CODES = 200..299
 
         const val HTTP_METHOD_POST = "POST"
         val JSON_MEDIA_TYPE = "application/json".toMediaType()

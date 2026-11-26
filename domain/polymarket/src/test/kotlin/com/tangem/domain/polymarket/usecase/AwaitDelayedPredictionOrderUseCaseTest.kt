@@ -147,9 +147,9 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
     )
 
     private fun provideUnknownStatusErrors() = listOf(
+        PredictionOrderStateError.NotFound,
         PredictionOrderStateError.Timeout,
         PredictionOrderStateError.Network,
-        PredictionOrderStateError.NotFound,
         PredictionOrderStateError.Unknown(httpCode = 500, detail = null),
         PredictionOrderStateError.Unknown(httpCode = 503, detail = "upstream unavailable"),
         PredictionOrderStateError.Unknown(httpCode = null, detail = "unreadable body"),
@@ -179,7 +179,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN the book gives a final answer other than a match WHEN invoked THEN the wait fails at once`(
+    fun `GIVEN the book gives a final answer WHEN invoked THEN the wait ends at once with its outcome`(
         model: FinalAnswerModel,
     ) = runTest {
         // Arrange
@@ -189,7 +189,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         val actual = useCase(addresses = ADDRESSES, orderId = ORDER_ID)
 
         // Assert
-        assertThat(actual).isInstanceOf(DelayedPredictionOrderOutcome.Failed::class.java)
+        assertThat(actual).isEqualTo(model.expected)
         assertThat(currentTime).isEqualTo(READ_INTERVAL_MILLIS)
         coVerify(exactly = 1) { repository.getOrder(OWNER_IDENTITY, ORDER_ID) }
     }
@@ -197,6 +197,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
     internal data class FinalAnswerModel(
         val name: String,
         val answer: Either<PredictionOrderStateError, PredictionOrderState>,
+        val expected: DelayedPredictionOrderOutcome,
     ) {
         override fun toString(): String = name
     }
@@ -205,10 +206,12 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         FinalAnswerModel(
             name = "canceled with nothing filled",
             answer = order(status = CANCELED, sizeMatched = BigDecimal.ZERO).right(),
+            expected = DelayedPredictionOrderOutcome.NotFilled,
         ),
         FinalAnswerModel(
             name = "invalid with nothing filled",
             answer = order(status = INVALID, sizeMatched = BigDecimal.ZERO).right(),
+            expected = DelayedPredictionOrderOutcome.Failed(detail = "Order $ORDER_ID is ORDER_STATUS_INVALID"),
         ),
     )
 
@@ -317,7 +320,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         const val READ_INTERVAL_MILLIS = 10_000L
         const val MAX_READS = 3
 
-        val CANCELED = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_CANCELED")
+        val CANCELED = PredictionOrderStatus.Canceled(raw = "ORDER_STATUS_CANCELED")
         val INVALID = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_INVALID")
         val USER_WALLET_ID = UserWalletId("011")
         val CREDENTIALS = PolymarketApiCredentials(apiKey = "key", secret = "secret", passphrase = "pass")
