@@ -23,6 +23,7 @@ internal sealed interface PolymarketFastTradingSettingsUM {
         val pullToRefreshConfig: PullToRefreshConfig,
         val onActionClick: (FastTradingKeyActionUM) -> Unit,
         val onActivateClick: () -> Unit,
+        val onRetryClick: () -> Unit,
         val revokeConfirmation: FastTradingRevokeConfirmationUM?,
         val isFaqShown: Boolean,
         val onFaqClick: () -> Unit,
@@ -44,6 +45,7 @@ internal data class FastTradingKeysUM(
     val unknownSigners: ImmutableList<FastTradingUnknownSignerUM>,
     val thisDevice: ImmutableList<FastTradingKeyRowUM>,
     val activateBanner: FastTradingActivateBannerUM?,
+    val thisDeviceNotice: FastTradingThisDeviceNoticeUM?,
     val otherDevices: ImmutableList<FastTradingKeyRowUM>,
     val areActionsEnabled: Boolean,
     val isRevokeEnabled: Boolean,
@@ -51,6 +53,16 @@ internal data class FastTradingKeysUM(
 
 @Immutable
 internal data class FastTradingActivateBannerUM(val isLoading: Boolean, val isEnabled: Boolean)
+
+@Immutable
+internal sealed interface FastTradingThisDeviceNoticeUM {
+
+    data object StatusUnavailable : FastTradingThisDeviceNoticeUM
+
+    data object ChangeInProgress : FastTradingThisDeviceNoticeUM
+
+    data object RevocationPending : FastTradingThisDeviceNoticeUM
+}
 
 @Immutable
 internal data class FastTradingUnknownSignerUM(

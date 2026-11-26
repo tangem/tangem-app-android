@@ -93,6 +93,7 @@ internal class PolymarketFastTradingSettingsModel(
                         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = isRefreshing) { refresh() },
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,
+                        onRetryClick = ::refresh,
                         revokeConfirmation = stillOffered?.confirmation,
                         isFaqShown = isFaqShown,
                         onFaqClick = { this.isFaqShown.value = true },
