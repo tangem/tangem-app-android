@@ -57,7 +57,8 @@ internal class WalletTokenCurrencyItemConverter(
 
     override fun convert(value: CryptoCurrencyStatus): TangemTokenRowUM {
         val headline = earnOverviews[value.currency.id]?.headline
-        val pendingOperation = jointPendingOperations.firstOrNull { it.transfer.currency.id == value.currency.id }
+        val pendingOperation = jointPendingOperations
+            .firstOrNull { it.transfer.currency.id == value.currency.id && !it.hasOwnSignature }
 
         return TangemTokenRowUM.Content(
             id = value.currency.id.value,
