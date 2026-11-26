@@ -18,6 +18,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -288,6 +289,29 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
     }
 
     @Test
+    fun `GIVEN reads that take their time WHEN the order stays unseen THEN the read time counts against the budget`() =
+        runTest {
+            // Arrange
+            val timedUseCase = AwaitDelayedPredictionOrderUseCase(
+                polymarketRepository = repository,
+                getApiCredentials = getApiCredentials,
+                timeSource = testScheduler.timeSource,
+            )
+            coEvery { repository.getOrder(OWNER_IDENTITY, ORDER_ID) } coAnswers {
+                delay(timeMillis = SLOW_READ_MILLIS)
+                PredictionOrderStateError.NotFound.left()
+            }
+
+            // Act
+            val actual = timedUseCase(addresses = ADDRESSES, orderId = ORDER_ID)
+
+            // Assert
+            assertThat(actual).isEqualTo(DelayedPredictionOrderOutcome.Unconfirmed)
+            assertThat(currentTime).isEqualTo(2 * (READ_INTERVAL_MILLIS + SLOW_READ_MILLIS))
+            coVerify(exactly = 2) { repository.getOrder(OWNER_IDENTITY, ORDER_ID) }
+        }
+
+    @Test
     fun `GIVEN the first read is pending WHEN time passes THEN the first read waits out one interval`() = runTest {
         // Arrange
         coEvery { repository.getOrder(OWNER_IDENTITY, ORDER_ID) } returns
@@ -318,6 +342,7 @@ internal class AwaitDelayedPredictionOrderUseCaseTest {
         const val ORDER_ID = "0x6b2e"
         const val OWNER = "0x1111111111111111111111111111111111111111"
         const val READ_INTERVAL_MILLIS = 10_000L
+        const val SLOW_READ_MILLIS = 5_000L
         const val MAX_READS = 3
 
         val CANCELED = PredictionOrderStatus.Canceled(raw = "ORDER_STATUS_CANCELED")
