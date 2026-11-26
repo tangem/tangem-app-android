@@ -269,9 +269,9 @@ internal fun isSupportedDeferredDeeplink(uri: String): Boolean = uri == TANGEM_P
 
 private fun isReadyForPredictions(delivery: PendingPredictionsDeeplink.Delivery, route: FeatureEntry?): Boolean =
     when (delivery) {
-        PendingPredictionsDeeplink.Delivery.Deferred -> route is AppRoute.Wallet
+        PendingPredictionsDeeplink.Delivery.Deferred -> route is WalletFeatureEntry
         PendingPredictionsDeeplink.Delivery.Click -> route != null && !isNavigationBlocked(route) && when (route) {
-            is AppRoute.Home, is AppRoute.Stories -> false
+            is IntroductionFeatureEntry, is StoriesFeatureEntry -> false
             else -> true
         }
     }
