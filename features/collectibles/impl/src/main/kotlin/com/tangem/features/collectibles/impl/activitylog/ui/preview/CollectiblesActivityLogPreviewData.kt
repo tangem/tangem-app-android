@@ -67,8 +67,11 @@ internal object CollectiblesActivityLogPreviewData {
                 ),
             ),
         ),
+        isBalanceHidden = false,
         onCloseClick = {},
     )
+
+    val balanceHidden = content.copy(isBalanceHidden = true)
 
     val loading = content.copy(content = ContentUM.Loading)
 
