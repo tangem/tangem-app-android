@@ -49,10 +49,10 @@
     },
     {
         "name": "AND_19695_PAY_SUPPORT_ROUTING_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     }
 ]
