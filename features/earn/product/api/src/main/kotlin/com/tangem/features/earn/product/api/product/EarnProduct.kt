@@ -26,6 +26,10 @@ interface EarnProduct {
 
     val analytics: EarnProductAnalytics
 
+    /** The product offers several variants per currency (`<id>:<variant>`), so its plain [id] names none of them */
+    val hasVariants: Boolean
+        get() = false
+
     /** Documents of the provider the confirmation asks the user to agree with; `null` hides the line */
     val legal: EarnLegal?
         get() = null
