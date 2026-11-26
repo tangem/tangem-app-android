@@ -201,9 +201,9 @@ internal class PolymarketFastTradingKeysUMConverter(
         is FastTradingKeyStatusUM.Active,
         is FastTradingKeyStatusUM.Paused,
         FastTradingKeyStatusUM.UnknownSigner,
+        FastTradingKeyStatusUM.ReconnectNeeded,
         -> persistentListOf(revoke)
         is FastTradingKeyStatusUM.Expired,
-        FastTradingKeyStatusUM.ReconnectNeeded,
         FastTradingKeyStatusUM.ActivationFailed,
         FastTradingKeyStatusUM.Unknown,
         -> if (isListed) persistentListOf(revoke) else persistentListOf()
