@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -226,6 +227,44 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN fee unreachable banner WHEN retry tapped and banner shown again THEN event sent again`() = runTest {
+        // Arrange
+        val model = createModel(feeStatus = statusOf(usdc))
+        updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+        advanceUntilIdle()
+
+        // Act
+        model.clickFeeRetry()
+        updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 2) {
+            analytics.send(NetworkFeeUnavailableAnalyticsEvent(NetworkFeeUnavailableAnalyticsEvent.Source.Earning))
+        }
+        verify(exactly = 1) { callback.onFeeReload() }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fee unreachable banner WHEN notifications rebuilt without retry THEN event sent once`() = runTest {
+        // Arrange
+        val model = createModel(feeStatus = statusOf(usdc))
+
+        // Act
+        repeat(2) {
+            updates.emit(YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.UnknownError))
+            advanceUntilIdle()
+        }
+
+        // Assert
+        verify(exactly = 1) {
+            analytics.send(NetworkFeeUnavailableAnalyticsEvent(NetworkFeeUnavailableAnalyticsEvent.Source.Earning))
+        }
+        model.onDestroy()
+    }
+
     private suspend fun TestScope.createModelWithFeeBanner(account: AccountKind): YieldSupplyNotificationsModel {
         coEvery { getBalanceNotEnoughForFeeWarningUseCase(any(), any(), any(), any()) } returns
             CryptoCurrencyWarning.BalanceNotEnoughForFee(tokenCurrency = token, coinCurrency = usdc).right()
@@ -238,6 +277,11 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
     private fun YieldSupplyNotificationsModel.clickFeeBanner() {
         val notification = uiState.value.single() as NotificationUM.Error.TokenExceedsBalance
         notification.onClick?.invoke()
+    }
+
+    private fun YieldSupplyNotificationsModel.clickFeeRetry() {
+        val notification = uiState.value.filterIsInstance<NotificationUM.Warning.NetworkFeeUnreachable>().single()
+        notification.onRefresh()
     }
 
     private fun YieldSupplyNotificationsModel.clickMoneyFeeBanner() {
