@@ -197,6 +197,26 @@ internal class PolymarketOrderSigningRouterTest {
                 expected = PredictionOrderSigningRoute.Owner,
             ),
             BffModel(
+                case = "record without scopes",
+                state = walletState(keys = listOf(sessionKey(scopes = emptyList()))),
+                expected = PredictionOrderSigningRoute.Owner,
+            ),
+            BffModel(
+                case = "record scoped to ALL",
+                state = walletState(keys = listOf(sessionKey(scopes = listOf("ALL")))),
+                expected = PredictionOrderSigningRoute.Owner,
+            ),
+            BffModel(
+                case = "record scoped to CLOB and ALL",
+                state = walletState(keys = listOf(sessionKey(scopes = listOf("CLOB", "ALL")))),
+                expected = PredictionOrderSigningRoute.Owner,
+            ),
+            BffModel(
+                case = "record scoped to clob in lowercase",
+                state = walletState(keys = listOf(sessionKey(scopes = listOf("clob")))),
+                expected = PredictionOrderSigningRoute.Session(identity = SESSION_IDENTITY),
+            ),
+            BffModel(
                 case = "record expiring exactly in ten minutes",
                 state = walletState(keys = listOf(sessionKey(validUntil = NOW + Duration.ofMinutes(10)))),
                 expected = PredictionOrderSigningRoute.Owner,
@@ -391,13 +411,14 @@ internal class PolymarketOrderSigningRouterTest {
             isEnabled: Boolean = true,
             validUntil: Instant? = VALID_UNTIL,
             authorizedAt: Instant? = NOW - Duration.ofDays(1),
+            scopes: List<String> = listOf("CLOB"),
         ) = PolymarketSessionKey(
             address = address,
             deviceId = DEVICE_ID,
             deviceName = "Pixel 9",
             isEnabled = isEnabled,
             status = status,
-            scopes = listOf("CLOB"),
+            scopes = scopes,
             validUntil = validUntil,
             renewAfter = validUntil?.minus(Duration.ofDays(3)),
             authorizedAt = authorizedAt,
