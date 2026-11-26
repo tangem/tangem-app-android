@@ -1,7 +1,6 @@
 package com.tangem.features.survey.impl.nativesurvey.screen.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -13,6 +12,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.survey.NativeSurveyComponent
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent
 import com.tangem.features.survey.impl.nativesurvey.analytics.NativeSurveyAnalyticsEvent.CloseMethod
 import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
@@ -209,7 +209,9 @@ internal class NativeSurveyModel @Inject constructor(
     private fun finish() {
         if (isFinished) return
         isFinished = true
-        router.navigate(transformer = { stack -> stack.filterNot { route -> route is AppRoute.NativeSurvey } })
+        router.navigate(
+            transformer = { stack -> stack.filterNot { route -> route is SurveyFeatureEntry.NativeSurvey } },
+        )
     }
 
     /** The error alert outlives the screen, and its late dismissal must not close anything once the screen is gone. */

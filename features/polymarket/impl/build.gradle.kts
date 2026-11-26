@@ -17,6 +17,9 @@ dependencies {
     api(projects.features.commonFeatures.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.usedesk.api)
 
     /** Common */
     implementation(projects.common.ui)

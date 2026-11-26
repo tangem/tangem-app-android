@@ -4,7 +4,6 @@ import arrow.core.left
 import arrow.core.right
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -33,6 +32,7 @@ import com.tangem.feature.wallet.presentation.wallet.analytics.WalletScreenAnaly
 import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvider
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -197,7 +197,7 @@ internal class WalletWarningsClickIntentsTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(any<WalletScreenAnalyticsEvent.MainScreen.ButtonUpgrade>()) }
         coVerify(exactly = 1) {
-            hardwareUpgradeLauncher.launch(userWalletId, AppRoute.WalletHardwareBackup.Source.UPGRADE_BANNER)
+            hardwareUpgradeLauncher.launch(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.UPGRADE_BANNER)
         }
     }
 
@@ -209,7 +209,7 @@ internal class WalletWarningsClickIntentsTest {
 
         // Assert
         coVerify(exactly = 1) {
-            hardwareUpgradeLauncher.launch(userWalletId, AppRoute.WalletHardwareBackup.Source.PERMANENT_BANNER)
+            hardwareUpgradeLauncher.launch(userWalletId, HotWalletFeatureEntry.WalletHardwareBackup.Source.PERMANENT_BANNER)
         }
         verify(exactly = 0) { analyticsEventHandler.send(any<WalletScreenAnalyticsEvent.MainScreen.ButtonUpgrade>()) }
     }
