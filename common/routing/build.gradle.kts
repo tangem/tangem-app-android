@@ -26,6 +26,7 @@ dependencies {
     // region Core
     api(projects.core.analytics.models)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     // endregion
 
     // region Domain

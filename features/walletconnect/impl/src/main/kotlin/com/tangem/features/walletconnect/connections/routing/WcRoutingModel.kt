@@ -2,6 +2,7 @@ package com.tangem.features.walletconnect.connections.routing
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -114,7 +115,7 @@ internal class WcRoutingModel @Inject constructor(
         isReady
     }.first { it }
 
-    fun onAppRouteChange(appRoute: AppRoute) {
+    fun onAppRouteChange(appRoute: FeatureEntry) {
         permittedAppRoute.value = when (appRoute) {
             AppRoute.Initial,
             is AppRoute.Welcome,
