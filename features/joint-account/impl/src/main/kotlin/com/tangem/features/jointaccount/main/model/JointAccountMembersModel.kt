@@ -113,6 +113,8 @@ internal class JointAccountMembersModel @Inject constructor(
 
     private var lastSeenStatus: JointAccount.Status? = null
 
+    private val isAccountForming = MutableStateFlow(false)
+
     private val resolvedAccountFlow: Flow<JointAccount?> = compromiseWatcher.verified(
         userWalletId = params.userWalletId,
         accounts = jointAccountListSupplier(userWalletId = params.userWalletId)
@@ -154,6 +156,7 @@ internal class JointAccountMembersModel @Inject constructor(
     private fun observeAccount() {
         resolvedAccountFlow
             .onEach(::leaveOnActivation)
+            .onEach { account -> isAccountForming.value = account?.status in FORMING_STATUSES }
             .onEach(::promptPushPermissionOnce)
             .flatMapLatest { account ->
                 if (account == null) return@flatMapLatest flowOf(null)
@@ -281,9 +284,13 @@ internal class JointAccountMembersModel @Inject constructor(
      * cold start, a failed refresh) must poll too, or it could never recover; [pollingCoordinator] paces itself.
      */
     private fun subscribePolling() {
-        isResumed
-            .flatMapLatest { resumed ->
-                if (resumed) pollingCoordinator.poll(walletId = params.userWalletId) else emptyFlow()
+        combine(isResumed, isAccountForming, ::Pair)
+            .flatMapLatest { (resumed, isForming) ->
+                if (resumed) {
+                    pollingCoordinator.poll(walletId = params.userWalletId, isFormingAccountShown = isForming)
+                } else {
+                    emptyFlow()
+                }
             }
             .launchIn(modelScope)
     }
@@ -406,6 +413,10 @@ internal class JointAccountMembersModel @Inject constructor(
         val ownAddress: String?,
     )
     // endregion
+
+    private companion object {
+        val FORMING_STATUSES = setOf(JointAccount.Status.PENDING, JointAccount.Status.CONFIRMING)
+    }
 }
 
 /** A member's slot offers no invite, so it has no status to report */
