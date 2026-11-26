@@ -28,12 +28,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
-import com.tangem.core.ui.ds.message.TangemMessage
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.modal.TangemModal
@@ -353,7 +354,7 @@ private fun AllOffersErrorDs(errorNotification: NotificationUM) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
     ) {
-        TangemMessage(config = errorNotification.config)
+        MessageBanner(config = errorNotification.config, variant = TangemMessageBanner.Variant.Light)
     }
 }
 
