@@ -4,8 +4,10 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
@@ -19,6 +21,8 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_right_left_20
 import com.tangem.core.ui.res.generated.icons.ic_shield_checkmark_20
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.account.CryptoAccountIntroComponent
+import com.tangem.features.account.analytics.CryptoAccountAnalyticsEvent
 import com.tangem.features.account.intro.ui.state.CryptoAccountIntroUM
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -36,8 +40,10 @@ import javax.inject.Inject
 @ModelScoped
 internal class CryptoAccountIntroModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
+    paramsContainer: ParamsContainer,
     private val router: Router,
     private val messageSender: UiMessageSender,
+    analyticsEventHandler: AnalyticsEventHandler,
     accountWalletPickerFactory: AccountWalletPicker.Factory,
 ) : Model() {
 
@@ -47,6 +53,8 @@ internal class CryptoAccountIntroModel @Inject constructor(
     val walletPicker: AccountWalletPicker = accountWalletPickerFactory.create(scope = modelScope)
 
     init {
+        val params = paramsContainer.require<CryptoAccountIntroComponent.Params>()
+        analyticsEventHandler.send(CryptoAccountAnalyticsEvent.OnboardingScreenOpened(source = params.source))
         walletPicker.picks
             .onEach { pick ->
                 when (pick) {

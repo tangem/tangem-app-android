@@ -24,6 +24,7 @@ internal fun PredictionNotificationsBlock(
     side: PredictionOrderSide,
     onRetryClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onLiveMarketClick: (() -> Unit)? = null,
 ) {
     // Emitting an empty column would still take a slot in the parent's spacing, doubling the gap below the amount.
     if (notifications.isEmpty()) return
@@ -35,14 +36,18 @@ internal fun PredictionNotificationsBlock(
                 description = notification.description(),
                 variant = notification.variant(),
                 showGlowRing = notification !is PredictionNotificationUM.AwaitingFunds,
-                primaryButton = if (notification.isRetryable()) {
-                    TangemMessageBanner.Button(
+                primaryButton = when {
+                    notification.isRetryable() -> TangemMessageBanner.Button(
                         text = resourceReference(R.string.common_retry),
                         onClick = onRetryClick ?: {},
                         isEnabled = onRetryClick != null,
                     )
-                } else {
-                    null
+                    notification is PredictionNotificationUM.MarketClosed && onLiveMarketClick != null ->
+                        TangemMessageBanner.Button(
+                            text = resourceReference(R.string.prediction_crypto_go_to_live_market),
+                            onClick = onLiveMarketClick,
+                        )
+                    else -> null
                 },
                 slotEnd = notification.slotEnd(),
             )

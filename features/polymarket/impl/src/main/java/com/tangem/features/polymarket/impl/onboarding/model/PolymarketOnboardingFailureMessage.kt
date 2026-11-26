@@ -31,6 +31,7 @@ private fun PolymarketWalletError.toFailureMessage(): TextReference = when (this
     PolymarketWalletError.RelayerUnavailable ->
         resourceReference(R.string.prediction_onboarding_error_polymarket_unavailable)
     PolymarketWalletError.WalletNotDeployed,
+    PolymarketWalletError.WalletNotAuthorized,
     PolymarketWalletError.Network,
     is PolymarketWalletError.Unexpected,
     -> unknownFailure()

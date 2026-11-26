@@ -77,6 +77,29 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
+        fun `GIVEN a buy opened with an amount WHEN the amount step comes in front THEN it is entered and quoted`() =
+            runTest {
+                // Arrange
+                val quoted = mutableListOf<String>()
+                coEvery { getQuoteUseCase(any(), request = any()) } coAnswers {
+                    quoted += secondArg<PredictionOrderQuoteRequest>().amount.toPlainString()
+                    createQuote().right()
+                }
+                val model = createAmountModel(testScope = this, params = BUY_PARAMS.copy(amount = BigDecimal("50")))
+                runCurrent()
+
+                // Act
+                model.onResume()
+                runCurrent()
+                val amount = model.uiState.value.amountValue
+                model.onDestroy()
+
+                // Assert
+                assertThat(amount).isEqualTo("50")
+                assertThat(quoted).containsExactly("50")
+            }
+
+        @Test
         fun `GIVEN amount entered WHEN debounce elapses THEN quote requested once`() = runTest {
             // Arrange
             val model = createAmountModel(testScope = this)

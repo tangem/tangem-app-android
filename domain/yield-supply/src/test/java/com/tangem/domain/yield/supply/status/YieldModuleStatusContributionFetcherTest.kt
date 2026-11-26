@@ -5,12 +5,10 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.test.mock.yield.MockYieldSupply
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -19,10 +17,8 @@ import org.junit.jupiter.api.Test
 internal class YieldModuleStatusContributionFetcherTest {
 
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
     private val contributionFetcher = YieldModuleStatusContributionFetcher(
         yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-        tokensFeatureToggles = tokensFeatureToggles,
     )
 
     private val userWalletId = UserWalletId("011")
@@ -35,21 +31,7 @@ internal class YieldModuleStatusContributionFetcherTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(yieldModuleStatusFetcher, tokensFeatureToggles)
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
-    }
-
-    @Test
-    fun `GIVEN yield contribution disabled WHEN fetch THEN returns right without fetching`() = runTest {
-        // Arrange
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns false
-
-        // Act
-        val actual = contributionFetcher.fetch(userWalletId, listOf(token))
-
-        // Assert
-        assertThat(actual).isEqualTo(Unit.right())
-        coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
+        clearMocks(yieldModuleStatusFetcher)
     }
 
     @Test

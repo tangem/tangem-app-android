@@ -1,0 +1,42 @@
+package com.tangem.features.mcp.impl.pair.model
+
+import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
+import com.tangem.features.mcp.api.McpFeatureToggles
+import javax.inject.Inject
+
+/** Asks the user to link the wallet to this device before an agent is authorized to use it. */
+internal class McpWalletLinkGate @Inject constructor(
+    private val mcpFeatureToggles: McpFeatureToggles,
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
+) {
+
+    val isEnabled: Boolean
+        get() = mcpFeatureToggles.isWalletLinkingEnabled
+
+    /** Wallets that can't be linked are not offered to an agent at all. */
+    fun canBeLinked(wallet: UserWallet): Boolean = walletDeviceLinkRepository.canBeLinked(wallet)
+
+    /** Opens the linking sheet for a wallet that is not linked. */
+    suspend fun ensureLinked(wallet: UserWallet): McpLinkResult {
+        if (!isEnabled) return McpLinkResult.Linked
+
+        return when (ensureWalletLinkedUseCase.requestIfNeeded(wallet)) {
+            Result.Linked -> McpLinkResult.Linked
+            Result.NotSupported -> McpLinkResult.NotSupported
+            Result.Dismissed -> McpLinkResult.Dismissed
+            Result.StatusUnknown, Result.Unavailable -> McpLinkResult.TryLater
+        }
+    }
+
+    /** Links [wallet] again after the backend refused an approval because it is not linked to this device. */
+    suspend fun relink(wallet: UserWallet): McpLinkResult {
+        return walletDeviceLinkRepository.forgetLink(wallet).fold(
+            ifLeft = { McpLinkResult.TryLater },
+            ifRight = { ensureLinked(wallet) },
+        )
+    }
+}

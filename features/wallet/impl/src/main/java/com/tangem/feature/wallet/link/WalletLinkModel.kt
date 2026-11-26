@@ -14,6 +14,7 @@ import com.tangem.core.ui.message.modal.messageModalUM
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.registration.WalletLinkError
 import com.tangem.domain.wallets.registration.WalletLinkRequester
+import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
 import com.tangem.domain.wallets.usecase.LinkWalletToDeviceUseCase
 import com.tangem.feature.wallet.impl.R
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -22,6 +23,7 @@ import com.tangem.utils.coroutines.saveIn
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +34,7 @@ import javax.inject.Inject
 internal class WalletLinkModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val linkWalletToDeviceUseCase: LinkWalletToDeviceUseCase,
+    private val getWalletLinkStatusUseCase: GetWalletLinkStatusUseCase,
     private val uiMessageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
 ) : Model() {
@@ -50,6 +53,9 @@ internal class WalletLinkModel @Inject constructor(
      * waiting closes its sheet and cancels the linking it started.
      */
     suspend fun request(userWallet: UserWallet): WalletLinkRequester.Result = requestMutex.withLock {
+        // A request queued behind another one for the same wallet must not ask to link it again
+        if (getWalletLinkStatusUseCase(userWallet).firstOrNull() == true) return WalletLinkRequester.Result.Linked
+
         withContext(dispatchers.mainImmediate) {
             val result = CompletableDeferred<WalletLinkRequester.Result>()
             pendingResult = result
@@ -90,12 +96,28 @@ internal class WalletLinkModel @Inject constructor(
                         }
                         WalletLinkError.WrongCard -> showSheet(userWallet, isLoading = false)
                         else -> {
+                            if (error is WalletLinkError.Failed) {
+                                analyticsEventHandler.send(
+                                    WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                                        userWallet = userWallet,
+                                        error = error,
+                                        source = WalletLinkAnalyticsEvent.Source.BottomSheet,
+                                    ),
+                                )
+                            }
                             close(WalletLinkRequester.Result.Dismissed)
                             showErrorDialog()
                         }
                     }
                 },
-                ifRight = { close(WalletLinkRequester.Result.Linked) },
+                ifRight = { isNewLink ->
+                    if (isNewLink) {
+                        analyticsEventHandler.send(
+                            WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.BottomSheet),
+                        )
+                    }
+                    close(WalletLinkRequester.Result.Linked)
+                },
             )
         }.saveIn(linkJobHolder)
     }

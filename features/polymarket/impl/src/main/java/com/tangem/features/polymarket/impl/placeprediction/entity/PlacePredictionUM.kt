@@ -38,6 +38,8 @@ internal data class PlacePredictionUM(
     val isAmountFromFraction: Boolean = false,
     val placeButtonStyle: PlaceButtonStyleUM = PlaceButtonStyleUM.HOLD,
     val holdResetKey: Int = 0,
+    val isWindowEnded: Boolean = false,
+    val liveWindowEventId: String? = null,
 ) {
 
     companion object {

@@ -13,6 +13,7 @@ import com.tangem.domain.tangempay.order.OrdersStore
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.OnboardingRepository
+import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class RestoreOrdersUseCaseTest {
@@ -37,21 +39,24 @@ internal class RestoreOrdersUseCaseTest {
     private val ordersStore: OrdersStore = mockk()
     private val orderPoller: OrderPoller = mockk()
     private val onboardingRepository: OnboardingRepository = mockk()
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
 
     private val useCase = RestoreOrdersUseCase(
         orderRepository = orderRepository,
         ordersStore = ordersStore,
         orderPoller = orderPoller,
         onboardingRepository = onboardingRepository,
+        tangemPayFeatureToggles = tangemPayFeatureToggles,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(orderRepository, ordersStore, orderPoller, onboardingRepository)
+        clearMocks(orderRepository, ordersStore, orderPoller, onboardingRepository, tangemPayFeatureToggles)
+        every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
         coEvery { onboardingRepository.isTangemPayInitialDataProduced(USER_WALLET_ID) } returns true
         coEvery { ordersStore.getAll(USER_WALLET_ID) } returns emptyList()
         coEvery { ordersStore.save(any()) } just Runs
-        every { orderPoller.launchPolling(any()) } just Runs
+        every { orderPoller.launchPolling(any(), any()) } just Runs
         coEvery { orderRepository.findOrders(any(), any(), any()) } returns emptyList<TangemPayOrder>().right()
     }
 
@@ -66,7 +71,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerify(exactly = 0) { ordersStore.getAll(any()) }
         coVerify(exactly = 0) { orderRepository.findOrders(any(), any(), any()) }
-        verify(exactly = 0) { orderPoller.launchPolling(any()) }
+        verify(exactly = 0) { orderPoller.launchPolling(any(), any()) }
     }
 
     @Test
@@ -78,15 +83,16 @@ internal class RestoreOrdersUseCaseTest {
         useCase(USER_WALLET_ID)
 
         // Assert
-        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
         coVerify(exactly = 0) { ordersStore.save(any()) }
     }
 
     @Test
-    fun `GIVEN active backend order not stored WHEN invoke THEN it is saved and polled`() = runTest {
+    fun `GIVEN active backend order not stored WHEN invoke THEN it is saved and polled from its snapshot`() = runTest {
         // Arrange
         val backendOrder = OrderRef(userWalletId = USER_WALLET_ID, id = "backend-order")
-        coEvery { orderRepository.findOrders(any(), any(), any()) } returns listOf(order(backendOrder.id)).right()
+        val backendSnapshot = order(backendOrder.id)
+        coEvery { orderRepository.findOrders(any(), any(), any()) } returns listOf(backendSnapshot).right()
 
         // Act
         useCase(USER_WALLET_ID)
@@ -94,7 +100,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerifyOrder {
             ordersStore.save(backendOrder)
-            orderPoller.launchPolling(backendOrder)
+            orderPoller.launchPolling(backendOrder, backendSnapshot)
         }
     }
 
@@ -109,12 +115,18 @@ internal class RestoreOrdersUseCaseTest {
             useCase(USER_WALLET_ID)
 
             // Assert
-            verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+            verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
             coVerify(exactly = 0) { ordersStore.save(any()) }
         }
 
-    @Test
-    fun `GIVEN wallet WHEN invoke THEN active freeze and unfreeze orders are requested`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideRequestedTypesModels")
+    fun `GIVEN card close and reissue toggle WHEN invoke THEN active orders of supported types are requested`(
+        model: RequestedTypesModel,
+    ) = runTest {
+        // Arrange
+        every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns model.isToggleEnabled
+
         // Act
         useCase(USER_WALLET_ID)
 
@@ -122,7 +134,7 @@ internal class RestoreOrdersUseCaseTest {
         coVerify(exactly = 1) {
             orderRepository.findOrders(
                 userWalletId = USER_WALLET_ID,
-                types = setOf(TangemPayOrder.Type.CARD_FREEZE, TangemPayOrder.Type.CARD_UNFREEZE),
+                types = model.expectedTypes,
                 statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
             )
         }
@@ -133,11 +145,12 @@ internal class RestoreOrdersUseCaseTest {
         runTest {
             // Arrange
             val backendOrder = OrderRef(userWalletId = USER_WALLET_ID, id = "backend-order")
+            val backendSnapshot = order(backendOrder.id)
             coEvery { ordersStore.getAll(USER_WALLET_ID) } returns listOf(STORED_ORDER)
             coEvery { orderRepository.findOrders(any(), any(), any()) } returnsMany listOf(
                 TangemPayApiError.ServerUnavailable.left(),
                 TangemPayApiError.UnknownWithoutCode.left(),
-                listOf(order(backendOrder.id)).right(),
+                listOf(backendSnapshot).right(),
             )
 
             // Act
@@ -145,12 +158,12 @@ internal class RestoreOrdersUseCaseTest {
 
             // Assert
             coVerifyOrder {
-                orderPoller.launchPolling(STORED_ORDER)
+                orderPoller.launchPolling(STORED_ORDER, null)
                 orderRepository.findOrders(any(), any(), any())
                 orderRepository.findOrders(any(), any(), any())
                 orderRepository.findOrders(any(), any(), any())
                 ordersStore.save(backendOrder)
-                orderPoller.launchPolling(backendOrder)
+                orderPoller.launchPolling(backendOrder, backendSnapshot)
             }
             assertThat(currentTime).isEqualTo(RETRY_DELAY_MILLIS * 2)
         }
@@ -170,7 +183,7 @@ internal class RestoreOrdersUseCaseTest {
         // Assert
         coVerify(exactly = 1) { orderRepository.findOrders(any(), any(), any()) }
         coVerify(exactly = 0) { ordersStore.save(any()) }
-        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER) }
+        verify(exactly = 1) { orderPoller.launchPolling(STORED_ORDER, null) }
         assertThat(currentTime).isEqualTo(0)
     }
 
@@ -186,6 +199,27 @@ internal class RestoreOrdersUseCaseTest {
         status = TangemPayOrder.Status.PROCESSING,
         step = OrderStep.UNKNOWN,
         details = OrderDetails.CardFreeze(productInstanceId = "pi-1"),
+    )
+
+    private fun provideRequestedTypesModels() = listOf(
+        RequestedTypesModel(
+            isToggleEnabled = false,
+            expectedTypes = setOf(TangemPayOrder.Type.CARD_FREEZE, TangemPayOrder.Type.CARD_UNFREEZE),
+        ),
+        RequestedTypesModel(
+            isToggleEnabled = true,
+            expectedTypes = setOf(
+                TangemPayOrder.Type.CARD_FREEZE,
+                TangemPayOrder.Type.CARD_UNFREEZE,
+                TangemPayOrder.Type.CARD_CLOSE,
+                TangemPayOrder.Type.CARD_REISSUE_VIRTUAL,
+            ),
+        ),
+    )
+
+    internal data class RequestedTypesModel(
+        val isToggleEnabled: Boolean,
+        val expectedTypes: Set<TangemPayOrder.Type>,
     )
 
     private companion object {

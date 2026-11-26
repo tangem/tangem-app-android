@@ -6,12 +6,10 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
@@ -19,14 +17,18 @@ import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchFlow
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
+import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
+import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.createMachine
@@ -63,8 +65,10 @@ internal class CollectiblesMachineDetailsModelTest {
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase = mockk()
     private val getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
-    private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase = mockk()
+    private val accountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
+
+    private val statusFlow = MutableStateFlow<CollectiblesAccountStatusValue>(ONBOARDED)
 
     private val batchListState = MutableStateFlow(
         createNftsBatchListState(batches = emptyList(), status = PaginationStatus.None),
@@ -74,7 +78,7 @@ internal class CollectiblesMachineDetailsModelTest {
     private val batchFlow = object : CollectibleGachaMachineNftsBatchFlow {
         override val state: StateFlow<CollectibleGachaMachineNftsBatchListState> = batchListState
         override val updateResults:
-            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleGachaMachineNft>>>> = MutableSharedFlow()
+            SharedFlow<Pair<Nothing, BatchUpdateResult<Int, List<CollectibleNft>>>> = MutableSharedFlow()
     }
 
     private val batchingContextSlot = slot<CollectibleGachaMachineNftsBatchingContext>()
@@ -84,8 +88,16 @@ internal class CollectiblesMachineDetailsModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getMachineUseCase, getPrizePoolBatchFlowUseCase, router, messageSender, getRegionStatusUseCase)
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        clearMocks(
+            getMachineUseCase,
+            getPrizePoolBatchFlowUseCase,
+            router,
+            getRegionStatusUseCase,
+            accountStatusSupplier,
+        )
+        statusFlow.value = ONBOARDED
+        every { accountStatusSupplier(USER_WALLET_ID) } returns statusFlow
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         batchListState.value = createNftsBatchListState(batches = emptyList(), status = PaginationStatus.None)
         dispatchedActions.clear()
         coEvery { getMachineUseCase(any(), any()) } returns createMachine().right()
@@ -203,6 +215,29 @@ internal class CollectiblesMachineDetailsModelTest {
         }
 
     @Test
+    fun `GIVEN a loaded pool WHEN a prize tapped THEN its details open as not owned`() = runModelTest {
+        // Arrange
+        val model = startModel()
+        batchListState.value = loadedPool()
+        runCurrent()
+        val pool = (model.uiState.value as CollectiblesMachineDetailsUM.Content).prizePool
+        val prize = (pool as CollectiblesMachineDetailsUM.PrizePoolUM.Content).rows.first().prizes.first()
+
+        // Act
+        prize.onClick()
+
+        // Assert
+        verify(exactly = 1) {
+            router.push(
+                CollectiblesRoute.NftDetails(
+                    nftAddress = prize.id,
+                    ownership = CollectibleNftOwnership.NotOwned,
+                ),
+            )
+        }
+    }
+
+    @Test
     fun `GIVEN the pool loads before the machine WHEN the machine arrives THEN the pool is shown`() = runModelTest {
         // Arrange
         val machine = CompletableDeferred<MachineResult>()
@@ -233,10 +268,107 @@ internal class CollectiblesMachineDetailsModelTest {
 
         // Assert
         val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
-        assertThat(footer.buyButtonText).isEqualTo(
-            resourceReference(R.string.collectibles_machine_open_button, wrappedList(usdc("50"))),
+        assertThat(footer.buyButton).isEqualTo(
+            CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = resourceReference(R.string.collectibles_machine_open_button, wrappedList(usdc("50"))),
+                isEnabled = true,
+                isLoading = false,
+            ),
         )
         assertThat(footer.expectedValue).isEqualTo(stringReference("$53.95"))
+    }
+
+    @Test
+    fun `GIVEN the account needs a relink WHEN model created THEN the buy button is disabled and asks to relink`() =
+        runModelTest {
+            // Arrange
+            statusFlow.value = UPDATE_REQUIRED
+
+            // Act
+            val model = startModel()
+
+            // Assert
+            val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
+            assertThat(footer.buyButton).isEqualTo(RELINK_BUTTON)
+        }
+
+    @Test
+    fun `GIVEN the pack is shown WHEN the account starts to need a relink THEN the buy button is disabled`() =
+        runModelTest {
+            // Arrange
+            val model = startModel()
+
+            // Act
+            statusFlow.value = UPDATE_REQUIRED
+            runCurrent()
+
+            // Assert
+            val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
+            assertThat(footer.buyButton).isEqualTo(RELINK_BUTTON)
+        }
+
+    @Test
+    fun `GIVEN the account needs a relink WHEN it is relinked THEN the open button comes back`() = runModelTest {
+        // Arrange
+        coEvery { getMachineUseCase(any(), any()) } returns createMachine(price = BigDecimal("50")).right()
+        statusFlow.value = UPDATE_REQUIRED
+        val model = startModel()
+
+        // Act
+        statusFlow.value = ONBOARDED
+        runCurrent()
+
+        // Assert
+        val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
+        assertThat(footer.buyButton).isEqualTo(
+            CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = resourceReference(R.string.collectibles_machine_open_button, wrappedList(usdc("50"))),
+                isEnabled = true,
+                isLoading = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN the account needs a relink WHEN a failed machine is retried successfully THEN the relink button is shown`() =
+        runModelTest {
+            // Arrange
+            statusFlow.value = UPDATE_REQUIRED
+            coEvery { getMachineUseCase(EXTERNAL_ID, false) } returns CollectiblesError.Api(IllegalStateException()).left()
+            coEvery { getMachineUseCase(EXTERNAL_ID, true) } returns createMachine().right()
+            val model = startModel()
+
+            // Act
+            (model.uiState.value as CollectiblesMachineDetailsUM.Error).onReloadClick()
+            runCurrent()
+
+            // Assert
+            val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
+            assertThat(footer.buyButton).isEqualTo(RELINK_BUTTON)
+        }
+
+    @Test
+    fun `GIVEN the region check is in flight WHEN buy tapped THEN the open button spins`() = runModelTest {
+        // Arrange
+        coEvery { getMachineUseCase(any(), any()) } returns createMachine(price = BigDecimal("50")).right()
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } coAnswers {
+            CompletableDeferred<CollectiblesRegionStatus>().await()
+        }
+        val model = startModel()
+
+        // Act
+        (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.onBuyClick()
+        runCurrent()
+
+        // Assert
+        val footer = (model.uiState.value as CollectiblesMachineDetailsUM.Content).footer
+        assertThat(footer.buyButton).isEqualTo(
+            CollectiblesMachineDetailsUM.BuyButtonUM(
+                textRef = resourceReference(R.string.collectibles_machine_open_button, wrappedList(usdc("50"))),
+                isEnabled = true,
+                isLoading = true,
+            ),
+        )
     }
 
     @Test
@@ -291,7 +423,7 @@ internal class CollectiblesMachineDetailsModelTest {
     fun `GIVEN a restricted region WHEN buy tapped THEN the restriction is shown instead of the order`() =
         runModelTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.RESTRICTED
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
             val model = startModel()
             val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
             var shownSheet: CollectiblesMachineDetailsBottomSheetConfig? = null
@@ -302,33 +434,26 @@ internal class CollectiblesMachineDetailsModelTest {
             runCurrent()
 
             // Assert
-            assertThat(shownSheet).isEqualTo(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted)
+            assertThat(shownSheet).isEqualTo(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
             coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
             verify(inverse = true) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
-            assertThat((model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.isBuyLoading).isFalse()
+            assertThat((model.uiState.value as CollectiblesMachineDetailsUM.Content).footer.buyButton.isLoading).isFalse()
         }
 
     @Test
-    fun `GIVEN the region check fails WHEN buy tapped THEN a generic error is shown and the next tap asks again`() =
-        runModelTest {
-            // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
-            val model = startModel()
-            val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
+    fun `GIVEN the region check fails WHEN buy tapped THEN the order is opened`() = runModelTest {
+        // Arrange
+        coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+        val model = startModel()
+        val content = model.uiState.value as CollectiblesMachineDetailsUM.Content
 
-            // Act
-            content.footer.onBuyClick()
-            runCurrent()
-            content.footer.onBuyClick()
-            runCurrent()
+        // Act
+        content.footer.onBuyClick()
+        runCurrent()
 
-            // Assert
-            verify(exactly = 2) {
-                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
-            }
-            coVerify(exactly = 2) { getRegionStatusUseCase(USER_WALLET_ID, any()) }
-            verify(inverse = true) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
-        }
+        // Assert
+        verify(exactly = 1) { router.push(any<CollectiblesRoute.ConfirmOrder>()) }
+    }
 
     @Test
     fun `GIVEN the machine is shown WHEN turbo info tapped THEN the turbo explainer opens`() = runModelTest {
@@ -556,8 +681,8 @@ internal class CollectiblesMachineDetailsModelTest {
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getMachineUseCase = getMachineUseCase,
             router = router,
-            messageSender = messageSender,
             getRegionStatusUseCase = getRegionStatusUseCase,
+            accountStatusSupplier = accountStatusSupplier,
             paramsContainer = MutableParamsContainer(
                 CollectiblesMachineDetailsComponent.Params(userWalletId = USER_WALLET_ID, externalId = EXTERNAL_ID),
             ),
@@ -580,6 +705,13 @@ internal class CollectiblesMachineDetailsModelTest {
         const val EXTERNAL_ID = "pokemon_50"
         val USER_WALLET_ID = UserWalletId("aa")
         const val POLLING_DELAY_MS = 10_000L
+        val ONBOARDED = CollectiblesAccountStatusValue.Onboarded(source = StatusSource.ACTUAL)
+        val UPDATE_REQUIRED = CollectiblesAccountStatusValue.UpdateRequired(source = StatusSource.ACTUAL)
+        val RELINK_BUTTON = CollectiblesMachineDetailsUM.BuyButtonUM(
+            textRef = resourceReference(R.string.collectibles_machine_relink_button),
+            isEnabled = false,
+            isLoading = false,
+        )
     }
 }
 

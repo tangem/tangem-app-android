@@ -28,6 +28,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionErrorCode
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionStatusDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionsResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import kotlinx.serialization.json.JsonElement
@@ -86,6 +87,18 @@ internal class EarnVaultDtoTest {
         }
 
         @Test
+        fun `GIVEN market before Gauntlet published apy WHEN parsed THEN both apy are null`() {
+            // Arrange
+            val body = marketJson("currentApy" to JsonNull, "projectionApy" to JsonNull)
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultMarketDto>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(createEthMarket().copy(currentApy = null, projectionApy = null))
+        }
+
+        @Test
         fun `GIVEN values this app does not know WHEN market parsed THEN they fall back to UNKNOWN`() {
             // Arrange
             val body = marketJson(
@@ -129,6 +142,25 @@ internal class EarnVaultDtoTest {
         }
 
         @Test
+        fun `GIVEN apy history without points WHEN parsed THEN average is null`() {
+            // Arrange
+            val body = """{"points":[],"averageApy":null,"asOf":"2026-11-12T01:00:00.000Z","stale":false}"""
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultApyHistoryResponse>(body)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                EarnVaultApyHistoryResponse(
+                    points = emptyList(),
+                    averageApy = null,
+                    asOf = "2026-11-12T01:00:00.000Z",
+                    isStale = false,
+                ),
+            )
+        }
+
+        @Test
         fun `GIVEN contract positions json WHEN parsed THEN amounts stay in smallest units`() {
             // Arrange
             val body = """
@@ -160,6 +192,45 @@ internal class EarnVaultDtoTest {
                             isStale = false,
                         ),
                     ),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN only earned is stale and a market is uncomputed WHEN positions parsed THEN earnedStale and unavailable are read`() {
+            // Arrange
+            val body = """
+                {"items":[{"vaultId":"eth-enhanced-yield","network":"ethereum",
+                "balance":{"amount":"1000000000000000000","usd":"3250.12"},
+                "pendingWithdraw":{"amount":"0","usd":"0"},
+                "earned":{"amount":"0","usd":"0"},
+                "wrappedOwed":{"amount":"0","usd":"0"},
+                "unitsLockedUntil":null,"asOf":"2026-11-12T10:00:00.000Z","stale":false,"earnedStale":true}],
+                "unavailable":[{"vaultId":"eth-prime","network":"ethereum"}]}
+            """.trimIndent()
+
+            // Act
+            val actual = json.decodeFromString<EarnVaultPositionsResponse>(body)
+
+            // Assert
+            val zero = EarnVaultMoneyDto(amount = "0", usd = "0")
+            assertThat(actual).isEqualTo(
+                EarnVaultPositionsResponse(
+                    items = listOf(
+                        EarnVaultPositionDto(
+                            vaultId = "eth-enhanced-yield",
+                            network = "ethereum",
+                            balance = EarnVaultMoneyDto(amount = "1000000000000000000", usd = "3250.12"),
+                            pendingWithdraw = zero,
+                            earned = zero,
+                            wrappedOwed = zero,
+                            unitsLockedUntil = null,
+                            asOf = "2026-11-12T10:00:00.000Z",
+                            isStale = false,
+                            isEarnedStale = true,
+                        ),
+                    ),
+                    unavailable = listOf(EarnVaultUnavailableMarketDto(vaultId = "eth-prime", network = "ethereum")),
                 ),
             )
         }

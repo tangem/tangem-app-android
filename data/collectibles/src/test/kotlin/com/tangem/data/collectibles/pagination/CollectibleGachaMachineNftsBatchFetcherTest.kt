@@ -2,9 +2,9 @@ package com.tangem.data.collectibles.pagination
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.collectibles.MachineFactory
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsPage
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.exception.EndOfPaginationException
 import kotlinx.coroutines.test.runTest
@@ -12,47 +12,58 @@ import org.junit.jupiter.api.Test
 
 internal class CollectibleGachaMachineNftsBatchFetcherTest {
 
-    private val requestedPages = mutableListOf<Int>()
+    private val requestedCursors = mutableListOf<String?>()
 
     private fun createFetcher(
         batchSize: Int = 50,
-        pages: Map<Int, CollectibleGachaMachineNftsPage> = emptyMap(),
-        onFetch: (Int) -> Unit = {},
+        pages: Map<String?, CollectibleGachaMachineNftsPage> = emptyMap(),
+        onFetch: (String?) -> Unit = {},
     ) = CollectibleGachaMachineNftsBatchFetcher(
         batchSize = batchSize,
-        fetchPage = { _, page, _ ->
-            requestedPages += page
-            onFetch(page)
-            pages[page] ?: error("no page $page")
+        fetchPage = { _, cursor, _ ->
+            requestedCursors += cursor
+            onFetch(cursor)
+            pages[cursor] ?: error("no page for cursor $cursor")
         },
     )
 
     private fun createPage(
-        nfts: List<CollectibleGachaMachineNft> = listOf(MachineFactory.createNft()),
-        page: Int = 1,
+        nfts: List<CollectibleNft> = listOf(MachineFactory.createNft()),
+        nextCursor: String? = null,
         hasMore: Boolean = false,
-    ) = CollectibleGachaMachineNftsPage(nfts = nfts, page = page, hasMore = hasMore)
+    ) = CollectibleGachaMachineNftsPage(nfts = nfts, nextCursor = nextCursor, hasMore = hasMore)
 
     private val config = CollectibleGachaMachineNftsListConfig(externalId = "pokemon_50")
 
     @Test
-    fun `GIVEN more pages WHEN fetchFirst THEN result is not the last one`() = runTest {
+    fun `GIVEN more pages WHEN fetchFirst THEN the first page is requested without a cursor`() = runTest {
         // Arrange
-        val fetcher = createFetcher(pages = mapOf(1 to createPage(hasMore = true)))
+        val fetcher = createFetcher(pages = mapOf(null to createPage(nextCursor = "c2", hasMore = true)))
 
         // Act
         val actual = fetcher.fetchFirst(config)
 
         // Assert
-        assertThat(actual).isInstanceOf(BatchFetchResult.Success::class.java)
         assertThat((actual as BatchFetchResult.Success).isLast).isFalse()
-        assertThat(requestedPages).containsExactly(1)
+        assertThat(requestedCursors).containsExactly(null)
     }
 
     @Test
     fun `GIVEN no more pages WHEN fetchFirst THEN result is the last one`() = runTest {
         // Arrange
-        val fetcher = createFetcher(pages = mapOf(1 to createPage(hasMore = false)))
+        val fetcher = createFetcher(pages = mapOf(null to createPage(hasMore = false)))
+
+        // Act
+        val actual = fetcher.fetchFirst(config)
+
+        // Assert
+        assertThat((actual as BatchFetchResult.Success).isLast).isTrue()
+    }
+
+    @Test
+    fun `GIVEN more pages but no cursor WHEN fetchFirst THEN result is the last one`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(pages = mapOf(null to createPage(nextCursor = null, hasMore = true)))
 
         // Act
         val actual = fetcher.fetchFirst(config)
@@ -64,7 +75,7 @@ internal class CollectibleGachaMachineNftsBatchFetcherTest {
     @Test
     fun `GIVEN an empty page WHEN fetchFirst THEN result is empty`() = runTest {
         // Arrange
-        val fetcher = createFetcher(pages = mapOf(1 to createPage(nfts = emptyList())))
+        val fetcher = createFetcher(pages = mapOf(null to createPage(nfts = emptyList())))
 
         // Act
         val actual = fetcher.fetchFirst(config)
@@ -74,12 +85,12 @@ internal class CollectibleGachaMachineNftsBatchFetcherTest {
     }
 
     @Test
-    fun `GIVEN a loaded page WHEN fetchNext THEN the following page is requested`() = runTest {
+    fun `GIVEN a loaded page WHEN fetchNext THEN the next page is requested with its cursor`() = runTest {
         // Arrange
         val fetcher = createFetcher(
             pages = mapOf(
-                1 to createPage(hasMore = true),
-                2 to createPage(page = 2, hasMore = false),
+                null to createPage(nextCursor = "c2", hasMore = true),
+                "c2" to createPage(hasMore = false),
             ),
         )
         val first = fetcher.fetchFirst(config)
@@ -89,56 +100,35 @@ internal class CollectibleGachaMachineNftsBatchFetcherTest {
 
         // Assert
         assertThat((actual as BatchFetchResult.Success).isLast).isTrue()
-        assertThat(requestedPages).containsExactly(1, 2).inOrder()
-    }
-
-    @Test
-    fun `GIVEN the backend repeats a page number WHEN fetchNext THEN the pagination still advances`() = runTest {
-        // Arrange
-        val fetcher = createFetcher(
-            pages = mapOf(
-                1 to createPage(page = 1, hasMore = true),
-                // the echoed page is wrong; the fetcher must not ask for page 1 again
-                2 to createPage(page = 1, hasMore = true),
-                3 to createPage(page = 1, hasMore = false),
-            ),
-        )
-        val first = fetcher.fetchFirst(config)
-        val second = fetcher.fetchNext(overrideRequestParams = null, lastResult = first)
-
-        // Act
-        fetcher.fetchNext(overrideRequestParams = null, lastResult = second)
-
-        // Assert
-        assertThat(requestedPages).containsExactly(1, 2, 3).inOrder()
+        assertThat(requestedCursors).containsExactly(null, "c2").inOrder()
     }
 
     @Test
     fun `GIVEN the last page WHEN fetchNext THEN pagination ends without a request`() = runTest {
         // Arrange
-        val fetcher = createFetcher(pages = mapOf(1 to createPage(hasMore = false)))
+        val fetcher = createFetcher(pages = mapOf(null to createPage(hasMore = false)))
         val first = fetcher.fetchFirst(config)
-        requestedPages.clear()
+        requestedCursors.clear()
 
         // Act
         val actual = fetcher.fetchNext(overrideRequestParams = null, lastResult = first)
 
         // Assert
         assertThat((actual as BatchFetchResult.Error).throwable).isInstanceOf(EndOfPaginationException::class.java)
-        assertThat(requestedPages).isEmpty()
+        assertThat(requestedCursors).isEmpty()
     }
 
     @Test
-    fun `GIVEN a page that failed WHEN fetchNext THEN the same page is requested again`() = runTest {
+    fun `GIVEN a page that failed WHEN fetchNext THEN it is requested again with the same cursor`() = runTest {
         // Arrange
         var shouldFail = true
         val fetcher = createFetcher(
             pages = mapOf(
-                1 to createPage(hasMore = true),
-                2 to createPage(page = 2, hasMore = false),
+                null to createPage(nextCursor = "c2", hasMore = true),
+                "c2" to createPage(hasMore = false),
             ),
-            onFetch = { page ->
-                if (page == 2 && shouldFail) {
+            onFetch = { cursor ->
+                if (cursor == "c2" && shouldFail) {
                     shouldFail = false
                     error("boom")
                 }
@@ -153,6 +143,19 @@ internal class CollectibleGachaMachineNftsBatchFetcherTest {
         // Assert
         assertThat(failed).isInstanceOf(BatchFetchResult.Error::class.java)
         assertThat(retried).isInstanceOf(BatchFetchResult.Success::class.java)
-        assertThat(requestedPages).containsExactly(1, 2, 2).inOrder()
+        assertThat(requestedCursors).containsExactly(null, "c2", "c2").inOrder()
+    }
+
+    @Test
+    fun `GIVEN a new config WHEN fetchFirst THEN pagination restarts without a cursor`() = runTest {
+        // Arrange
+        val fetcher = createFetcher(pages = mapOf(null to createPage(nextCursor = "c2", hasMore = true)))
+        fetcher.fetchFirst(config)
+
+        // Act
+        fetcher.fetchFirst(CollectibleGachaMachineNftsListConfig(externalId = "sports_25"))
+
+        // Assert
+        assertThat(requestedCursors).containsExactly(null, null).inOrder()
     }
 }

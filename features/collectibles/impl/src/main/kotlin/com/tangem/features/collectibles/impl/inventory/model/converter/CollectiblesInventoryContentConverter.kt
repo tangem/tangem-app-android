@@ -5,45 +5,47 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
-import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryMockSource
+import com.tangem.domain.collectibles.models.CollectibleInventoryItem
+import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
+import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 internal class CollectiblesInventoryContentConverter(
-    private val onCardClick: (cardId: String) -> Unit,
+    private val onCardClick: (nftAddress: String) -> Unit,
     private val onReloadClick: () -> Unit,
 ) {
 
-    fun convert(tab: CollectiblesInventoryTab, cards: InventoryCards, isReloading: Boolean): ContentUM {
-        return cards?.fold(
-            ifLeft = {
-                ContentUM.Error(
-                    message = resourceReference(R.string.collectibles_inventory_load_error),
-                    isReloading = isReloading,
-                    onReloadClick = onReloadClick,
-                )
-            },
-            ifRight = { loadedCards ->
-                if (loadedCards.isEmpty()) {
-                    ContentUM.Empty(message = convertEmptyMessage(tab))
-                } else {
-                    ContentUM.Items(items = convertItems(tab = tab, cards = loadedCards))
-                }
-            },
-        ) ?: ContentUM.Loading(info = convertInfo(tab))
+    fun convert(
+        tab: CollectiblesInventoryTab,
+        items: InventoryItems,
+        isLoadFailed: Boolean,
+        isReloading: Boolean,
+        now: Instant,
+    ): ContentUM = when {
+        items == null && isLoadFailed -> ContentUM.Error(
+            message = resourceReference(R.string.collectibles_inventory_load_error),
+            isReloading = isReloading,
+            onReloadClick = onReloadClick,
+        )
+        items == null -> ContentUM.Loading(info = convertInfo(tab))
+        items.isEmpty() -> ContentUM.Empty(message = convertEmptyMessage(tab))
+        else -> ContentUM.Items(items = convertItems(tab = tab, items = items, now = now))
     }
 
-    fun convertSearch(cards: List<CollectiblesInventoryMockSource.Card>): ContentUM {
-        return if (cards.isEmpty()) {
+    fun convertSearch(items: List<CollectibleInventoryItem>, now: Instant): ContentUM {
+        return if (items.isEmpty()) {
             ContentUM.Empty(message = resourceReference(R.string.collectibles_main_search_empty))
         } else {
-            ContentUM.Items(items = cards.map(::convertCard).toImmutableList())
+            ContentUM.Items(items = items.map { item -> convertCard(item = item, now = now) }.toImmutableList())
         }
     }
 
@@ -54,9 +56,11 @@ internal class CollectiblesInventoryContentConverter(
 
     private fun convertItems(
         tab: CollectiblesInventoryTab,
-        cards: List<CollectiblesInventoryMockSource.Card>,
+        items: List<CollectibleInventoryItem>,
+        now: Instant,
     ): ImmutableList<ItemUM> {
-        return (listOfNotNull(convertInfo(tab)) + cards.map(::convertCard)).toImmutableList()
+        val cards = items.map { item -> convertCard(item = item, now = now) }
+        return (listOfNotNull(convertInfo(tab)) + cards).toImmutableList()
     }
 
     private fun convertInfo(tab: CollectiblesInventoryTab) = when (tab) {
@@ -66,18 +70,34 @@ internal class CollectiblesInventoryContentConverter(
         CollectiblesInventoryTab.Collection -> null
     }
 
-    private fun convertCard(card: CollectiblesInventoryMockSource.Card) = ItemUM.Card(
-        id = card.id,
-        imageUrl = card.imageUrl,
-        title = stringReference(card.title),
-        price = stringReference(card.price),
-        grade = stringReference(card.grade),
-        timeLeft = card.timeLeft?.let(::convertTimeLeft),
-        onClick = { onCardClick(card.id) },
-    )
+    private fun convertCard(item: CollectibleInventoryItem, now: Instant): ItemUM.Card {
+        val nft = item.nft
+        val grade = CollectibleCardNameFormatter.grade(gradingCompany = nft.grade?.company, gradeNum = nft.grade?.value)
+
+        return ItemUM.Card(
+            id = nft.nftAddress,
+            imageUrl = nft.images.thumbnail,
+            title = stringReference(
+                CollectibleCardNameFormatter.title(
+                    year = nft.year,
+                    serialNumber = nft.serialNumber,
+                    cardName = nft.cardName,
+                ),
+            ),
+            price = stringReference(nft.insuredValue.formatUsd()),
+            grade = stringReference(grade.orEmpty()),
+            timeLeft = item.buybackOffer?.expiresAt?.let { expiresAt -> convertTimeLeft(expiresAt, now) },
+            onClick = { onCardClick(nft.nftAddress) },
+        )
+    }
+
+    private fun convertTimeLeft(expiresAt: Instant, now: Instant): TextReference {
+        if (!expiresAt.isAfter(now)) return resourceReference(R.string.collectibles_inventory_timer_expired)
+
+        return convertTimeLeft((expiresAt.toEpochMilli() - now.toEpochMilli()).milliseconds)
+    }
 
     private fun convertTimeLeft(timeLeft: Duration): TextReference = when {
-        timeLeft <= Duration.ZERO -> resourceReference(R.string.collectibles_inventory_timer_expired)
         timeLeft < 1.minutes -> resourceReference(R.string.collectibles_inventory_timer_under_minute)
         timeLeft < 1.hours -> resourceReference(
             id = R.string.collectibles_inventory_timer_minutes,

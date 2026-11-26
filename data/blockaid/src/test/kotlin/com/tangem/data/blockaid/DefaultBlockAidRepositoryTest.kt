@@ -6,8 +6,14 @@ import com.domain.blockaid.models.transaction.CheckTransactionResult
 import com.domain.blockaid.models.transaction.TransactionData
 import com.domain.blockaid.models.transaction.TransactionParams
 import com.google.common.truth.Truth
+import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
+import com.tangem.blockchain.common.Amount
+import com.tangem.blockchain.common.Blockchain
+import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterWithNativeCallData
+import com.tangem.domain.models.network.Network
 import com.tangem.store.datasource.blockaid.BlockAidApi
 import com.tangem.store.datasource.blockaid.models.request.DomainScanRequest
+import com.tangem.store.datasource.blockaid.models.request.EvmTransactionBulkScanRequest
 import com.tangem.store.datasource.blockaid.models.request.EvmTransactionScanRequest
 import com.tangem.store.datasource.blockaid.models.request.SolanaTransactionScanRequest
 import com.tangem.store.datasource.blockaid.models.response.DomainScanResponse
@@ -19,6 +25,8 @@ import io.mockk.impl.annotations.MockK
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import com.tangem.blockchain.common.TransactionData as SDKTransactionData
 
 class DefaultBlockAidRepositoryTest {
 
@@ -106,4 +114,32 @@ class DefaultBlockAidRepositoryTest {
         verify { mapper.mapToSolanaRequest(data) }
         verify { mapper.mapToDomain(response) }
     }
+
+    @Test
+    fun `GIVEN evm transactions WHEN verify transaction batch THEN one aggregated validation is asked and mapped`() =
+        runTest {
+            // Arrange
+            val network = mockk<Network> { every { id.rawId } returns Network.RawID(value = "ethereum") }
+            val transaction = SDKTransactionData.Uncompiled(
+                amount = Amount(value = BigDecimal.ZERO, blockchain = Blockchain.Ethereum),
+                fee = null,
+                sourceAddress = "0x1111111111111111111111111111111111111111",
+                destinationAddress = "0x2222222222222222222222222222222222222222",
+                extras = EthereumTransactionExtras(callData = EthereumYieldSupplyEnterWithNativeCallData),
+            )
+            val request = slot<EvmTransactionBulkScanRequest>()
+            val response = mockk<TransactionScanResponse>()
+            val expected = mockk<CheckTransactionResult>()
+            coEvery { api.validateEvmTransactionBulk(capture(request)) } returns listOf(response)
+            every { mapper.mapToDomain(response) } returns expected
+
+            // Act
+            val actual = repository.verifyTransactionBatch(network = network, transactionDataList = listOf(transaction))
+
+            // Assert
+            Truth.assertThat(actual).isEqualTo(expected)
+            Truth.assertThat(request.captured.options).containsExactly("validation", "simulation").inOrder()
+            Truth.assertThat(request.captured.aggregated).isTrue()
+            Truth.assertThat(request.captured.data).hasSize(1)
+        }
 }

@@ -4,8 +4,8 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.deeplink.resolveMarketingDeeplink
-import com.tangem.common.routing.deeplink.toContextualRoute
+import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
+import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -20,7 +20,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
 import com.tangem.domain.onramp.*
 import com.tangem.domain.onramp.analytics.OnrampAnalyticsEvent
-import com.tangem.domain.onramp.model.OnrampAvailability
 import com.tangem.domain.onramp.model.OnrampCountry
 import com.tangem.domain.onramp.model.OnrampProviderWithQuote
 import com.tangem.domain.onramp.model.OnrampQuote
@@ -93,7 +92,6 @@ internal class OnrampMainComponentModel @Inject constructor(
 
     val params = paramsContainer.require<OnrampMainComponent.Params>()
 
-    private val isCountryByIpEnabled: Boolean = onrampFeatureToggles.isCountryByIpEnabled
     private val isNewDesignSystemEnabled: Boolean = onrampFeatureToggles.isNewDesignSystemEnabled
 
     private val onrampAmountButtonUMStateFactory: OnrampAmountButtonUMStateFactory by lazy(LazyThreadSafetyMode.NONE) {
@@ -218,14 +216,14 @@ internal class OnrampMainComponentModel @Inject constructor(
     private var ipRestrictedRegionName: String? = null
     private var ipRestrictedCountryId: String? = null
     private var selectedCountry: OnrampCountry? = null
-    private var isIpCheckPending = isCountryByIpEnabled
+    private var isIpCheckPending = true
     private var ipCheckError: OnrampError? = null
     private var hasStarted = false
     val isBuyRestricted: Boolean
         get() = isCountryBlocked || isIpCheckPending || ipCheckError != null || ipRestrictedRegionName != null
 
     val isBuyEnabled: StateFlow<Boolean>
-        field = MutableStateFlow(!isCountryByIpEnabled)
+        field = MutableStateFlow(false)
 
     val bottomSheetNavigation: SlotNavigation<OnrampMainBottomSheetConfig> = SlotNavigation()
     val demandSurveyNavigation: SlotNavigation<ConciergeDemandSurveyComponent.Params> = SlotNavigation()
@@ -237,15 +235,9 @@ internal class OnrampMainComponentModel @Inject constructor(
         subscribeToAmountChanges()
         subscribeToQuotesUpdate()
         subscribeOnOffers()
-        if (isCountryByIpEnabled) {
-            modelScope.launch {
-                clearOnrampCacheUseCase()
-                resetOnrampCountryUseCase()
-                launchAvailabilityCheck()
-                subscribeToCountryAndCurrencyUpdates()
-            }
-        } else {
-            modelScope.launch { clearOnrampCacheUseCase() }
+        modelScope.launch {
+            clearOnrampCacheUseCase()
+            resetOnrampCountryUseCase()
             launchAvailabilityCheck()
             subscribeToCountryAndCurrencyUpdates()
         }
@@ -253,7 +245,7 @@ internal class OnrampMainComponentModel @Inject constructor(
 
     override fun onDestroy() {
         appCoroutineScope.launch {
-            if (isCountryByIpEnabled) resetOnrampCountryUseCase()
+            resetOnrampCountryUseCase()
             clearOnrampCacheUseCase.invoke()
         }
         quotesTaskScheduler.cancelTask()
@@ -278,11 +270,7 @@ internal class OnrampMainComponentModel @Inject constructor(
     }
 
     override fun openSettings() {
-        if (isCountryByIpEnabled) {
-            bottomSheetNavigation.activate(OnrampMainBottomSheetConfig.SelectCountry)
-        } else {
-            params.openSettings.invoke()
-        }
+        bottomSheetNavigation.activate(OnrampMainBottomSheetConfig.SelectCountry)
     }
 
     override fun openCurrenciesList() {
@@ -345,7 +333,7 @@ internal class OnrampMainComponentModel @Inject constructor(
     }
 
     fun onStart() {
-        if (hasStarted && isCountryByIpEnabled) {
+        if (hasStarted) {
             // A failed lookup left an error and no offers; an unchanged country won't reload them, so start over.
             if (ipCheckError != null) onRefresh() else launchAvailabilityCheck()
         }
@@ -427,18 +415,14 @@ internal class OnrampMainComponentModel @Inject constructor(
     }
 
     private suspend fun checkAvailability() {
-        val detectedCountry = if (isCountryByIpEnabled) {
-            val result = checkIpRegionRestriction()
-            result.onLeft(::handleOnrampError).getOrNull() ?: return
-        } else {
-            null
-        }
-        val result = checkOnrampAvailabilityUseCase(userWallet, isCountryByIpEnabled, detectedCountry)
+        val detectedCountry = checkIpRegionRestriction().onLeft(::handleOnrampError).getOrNull() ?: return
+        val result = checkOnrampAvailabilityUseCase(
+            userWallet = userWallet,
+            isCountryByIpEnabled = true,
+            detectedCountry = detectedCountry,
+        )
         currentCoroutineContext().ensureActive()
         result.onLeft(::handleOnrampError)
-            .onRight { availability ->
-                if (!isCountryByIpEnabled) handleOnrampAvailability(availability)
-            }
     }
 
     private suspend fun checkIpRegionRestriction(): Either<OnrampError, OnrampCountry> {
@@ -468,7 +452,7 @@ internal class OnrampMainComponentModel @Inject constructor(
     // The IP region banner already covers the restricted IP country, so only another unsupported country
     // picked by hand blocks the screen.
     private fun isUnsupportedPick(country: OnrampCountry): Boolean {
-        return isCountryByIpEnabled && !country.isOnrampAvailable && country.id != ipRestrictedCountryId
+        return !country.isOnrampAvailable && country.id != ipRestrictedCountryId
     }
 
     private fun updateRegionRestriction() {
@@ -483,17 +467,6 @@ internal class OnrampMainComponentModel @Inject constructor(
             isCountryBlocked = isCountryBlocked,
             isBuyEnabled = !isBuyRestricted,
         )
-    }
-
-    private fun handleOnrampAvailability(availability: OnrampAvailability) {
-        // "Buy not supported" notification has priority over the residency flow.
-        if (state.value.buyNotSupportedMessage != null) return
-        when (availability) {
-            is OnrampAvailability.Available -> Unit
-            is OnrampAvailability.ConfirmResidency,
-            is OnrampAvailability.NotSupported,
-            -> bottomSheetNavigation.activate(OnrampMainBottomSheetConfig.ConfirmResidency(availability.country))
-        }
     }
 
     private fun onCloseClick() {
@@ -544,7 +517,7 @@ internal class OnrampMainComponentModel @Inject constructor(
                         if (isNewDesignSystemEnabled) {
                             state.update { stateFactory.getCountryFlagState(it, country.image, country.name) }
                         }
-                        if (isCountryByIpEnabled && isIpCheckPending) awaitLatestAvailabilityCheck()
+                        if (isIpCheckPending) awaitLatestAvailabilityCheck()
                         selectedCountry = country
                         if (isUnsupportedPick(country)) {
                             showCountryNotSupported(country)
@@ -588,7 +561,7 @@ internal class OnrampMainComponentModel @Inject constructor(
         } else {
             updatedState
         }
-        return if (isCountryByIpEnabled) withRegionRestriction(withFlag) else withFlag
+        return withRegionRestriction(withFlag)
     }
 
     /**

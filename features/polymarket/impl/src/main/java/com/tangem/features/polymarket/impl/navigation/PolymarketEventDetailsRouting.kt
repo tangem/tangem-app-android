@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.navigation
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 
@@ -15,10 +16,17 @@ internal val PolymarketEvent.isSoccerMatch: Boolean
 internal fun PolymarketRoute.EventDetails.createEventDetailsComponent(
     context: AppComponentContext,
     isPhaseTwoEnabled: Boolean,
-): ComposableContentComponent = if (isPhaseTwoEnabled && isSoccerMatch == true) {
-    PolymarketSoccerComponent(context, PolymarketSoccerComponent.Params(eventId, userWalletId))
-} else {
-    PolymarketEventDetailsComponent(
+    isCryptoUpDownEnabled: Boolean,
+): ComposableContentComponent = when {
+    isCryptoUpDownEnabled && isCryptoUpDown -> PolymarketCryptoEventComponent(
+        context,
+        PolymarketCryptoEventComponent.Params(eventId, userWalletId, categoryLabel),
+    )
+    isPhaseTwoEnabled && isSoccerMatch == true -> PolymarketSoccerComponent(
+        context,
+        PolymarketSoccerComponent.Params(eventId, userWalletId),
+    )
+    else -> PolymarketEventDetailsComponent(
         context,
         PolymarketEventDetailsComponent.Params(
             eventId = eventId,

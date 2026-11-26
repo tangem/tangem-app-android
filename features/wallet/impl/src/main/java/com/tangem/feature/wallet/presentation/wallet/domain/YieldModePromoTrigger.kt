@@ -87,8 +87,12 @@ internal class YieldModePromoTrigger @Inject constructor(
             val result = either {
                 val ready = untilEnd(end) { resolve(userWalletId, yieldSupplyApy) }.bind()
                 ensureNotEnded(end, isSurfaceBusy)
-                // Reading the variant may wait for the experiments to load, so the check can still end meanwhile
-                val offer = untilEnd(end) { ready.offerFor(getYieldModePromoVariantUseCase()).right() }.bind()
+                // Reading the variant suspends, so the check can still end meanwhile
+                val offer = untilEnd(end) {
+                    getYieldModePromoVariantUseCase(userWalletId)
+                        ?.let { ready.offerFor(it).right() }
+                        ?: SkipReason.VariantNotReady.left()
+                }.bind()
                 ensureNotEnded(end, isSurfaceBusy)
                 offer
             }

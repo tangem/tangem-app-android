@@ -21,14 +21,10 @@ import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameter
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.buttons.actions.ActionButtonConfig
-import com.tangem.core.ui.ds.button.TangemButton
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
-import com.tangem.core.ui.ds.button.TangemButtonShape
-import com.tangem.core.ui.ds.button.TangemButtonSize
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
@@ -115,14 +111,12 @@ private fun PairButtons(state: EmptyTransactionsBlockState.ButtonsState.PairButt
 
 private fun ActionButtonConfig.toButtonUM(): TangemButtonUM = TangemButtonUM(
     text = text,
-    tangemIconUM = TangemIconUM.Icon(iconRes = iconResId),
-    type = TangemButtonType.Secondary,
-    size = TangemButtonSize.X12,
-    isEnabled = isEnabled,
+    variant = TangemButton.Variant.Secondary,
+    size = TangemButton.Size.X12,
     isLoading = isInProgress,
+    isEnabled = isEnabled,
+    iconEnd = TangemIconUM.Icon(iconRes = iconResId),
     onClick = onClick,
-    shape = TangemButtonShape.Rounded,
-    iconPosition = TangemButtonIconPosition.End,
 )
 
 @Composable

@@ -21,6 +21,7 @@ import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.lib.auth.session.WalletRegistrationError
 import com.tangem.lib.auth.session.WalletRegistrationResult
 import com.tangem.lib.auth.session.WalletSigner
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.Source
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.Stage
 import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent.WalletRegistrationFailed.WalletType
@@ -85,7 +86,7 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.register(capture(slot), any()) } returns
             WalletRegistrationResult.Registered.right()
 
-        launcher.registerMobile(hotWallet(walletIdBytes))
+        launcher.registerMobile(hotWallet(walletIdBytes), SOURCE)
 
         assertThat(slot.captured).isEqualTo(java.util.Base64.getEncoder().encodeToString(walletIdBytes))
     }
@@ -230,7 +231,13 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.forgetRegistration(any()) } returns Unit.right()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), null, shouldForce = true)
+        launcher.registerColdInSession(
+            session = mockk<CardSession>(),
+            card = mockk<Card>(relaxed = true),
+            nonce = null,
+            source = SOURCE,
+            shouldForce = true,
+        )
 
         // Assert
         coVerify(exactly = 1) { walletRegistrar.forgetRegistration(COLD_WALLET_ID_BASE64) }
@@ -247,7 +254,13 @@ internal class WalletRegistrationLauncherTest {
             coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
 
             // Act
-            launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), nonce, shouldForce = true)
+            launcher.registerColdInSession(
+                session = mockk<CardSession>(),
+                card = mockk<Card>(relaxed = true),
+                nonce = nonce,
+                source = SOURCE,
+                shouldForce = true,
+            )
 
             // Assert
             coVerifyOrder {
@@ -262,7 +275,7 @@ internal class WalletRegistrationLauncherTest {
         stubColdCard()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), null)
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), null, SOURCE)
 
         // Assert
         coVerify(exactly = 0) { walletRegistrar.forgetRegistration(any()) }
@@ -276,7 +289,7 @@ internal class WalletRegistrationLauncherTest {
         val card = mockk<Card>(relaxed = true) { every { cardId } returns TWIN_CARD_ID }
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), card, mockk<WalletNonce>(), shouldForce = true)
+        launcher.registerColdInSession(mockk<CardSession>(), card, mockk<WalletNonce>(), SOURCE, shouldForce = true)
 
         // Assert
         coVerify(exactly = 0) { walletRegistrar.forgetRegistration(any()) }
@@ -288,7 +301,7 @@ internal class WalletRegistrationLauncherTest {
         val expected = mockk<WalletNonce>()
         coEvery { walletRegistrar.requestNonce() } returns expected.right()
 
-        val nonce = launcher.prefetchColdNonce()
+        val nonce = launcher.prefetchColdNonce(SOURCE)
 
         assertThat(nonce).isEqualTo(expected)
     }
@@ -311,11 +324,13 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.register(any(), any()) } returns error.left()
 
         // Act
-        launcher.registerMobile(hotWallet())
+        launcher.registerMobile(hotWallet(), SOURCE)
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Mobile, Stage.Register, error.toString()))
+            analyticsEventHandler.send(
+                WalletRegistrationFailed(WalletType.Mobile, Stage.Register, error.toString(), SOURCE),
+            )
         }
     }
 
@@ -328,11 +343,40 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.register(any(), any()) } returns result.right()
 
         // Act
-        launcher.registerMobile(hotWallet())
+        launcher.registerMobile(hotWallet(), SOURCE)
 
         // Assert
         val expectedCount = if (result == WalletRegistrationResult.Registered) 1 else 0
-        verify(exactly = expectedCount) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked()) }
+        verify(exactly = expectedCount) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked(SOURCE)) }
+    }
+
+    @Test
+    fun `GIVEN NoPassword wallet WHEN retryMobileRegistrations THEN the link is reported with App Launch`() = runTest {
+        // Act
+        launcher.retryMobileRegistrations(listOf(hotWallet(authType = HotWalletId.AuthType.NoPassword)))
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked(Source.AppLaunch))
+        }
+    }
+
+    @Test
+    fun `GIVEN unlocked wallet WHEN registerUnlockedMobileWallet THEN the link is reported with Unlock`() = runTest {
+        // Arrange
+        val wallet = hotWallet(authType = HotWalletId.AuthType.NoPassword)
+        val hotWalletId = wallet.hotWalletId
+        coEvery { walletRegistrar.isRegistered(any()) } returns false
+        every { hotWalletAccessor.getContextualUnlock(hotWalletId) } returns null
+        coEvery { hotWalletAccessor.unlockContextual(hotWalletId) } returns mockk()
+
+        // Act
+        launcher.registerUnlockedMobileWallet(wallet)
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked(Source.Unlock))
+        }
     }
 
     @Test
@@ -342,12 +386,12 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.register(any(), any()) } throws exception
 
         // Act
-        launcher.registerMobile(hotWallet())
+        launcher.registerMobile(hotWallet(), SOURCE)
 
         // Assert
         verify(exactly = 1) {
             analyticsEventHandler.send(
-                WalletRegistrationFailed(WalletType.Mobile, Stage.Register, exception.toString()),
+                WalletRegistrationFailed(WalletType.Mobile, Stage.Register, exception.toString(), SOURCE),
             )
         }
     }
@@ -359,11 +403,11 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.requestNonce() } returns error.left()
 
         // Act
-        launcher.prefetchColdNonce()
+        launcher.prefetchColdNonce(SOURCE)
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Nonce, error.toString()))
+            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Nonce, error.toString(), SOURCE))
         }
     }
 
@@ -376,12 +420,12 @@ internal class WalletRegistrationLauncherTest {
         }
 
         // Act
-        val nonce = launcher.prefetchColdNonce()
+        val nonce = launcher.prefetchColdNonce(SOURCE)
 
         // Assert
         assertThat(nonce).isNull()
         verify(exactly = 1) {
-            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Nonce, "Timeout"))
+            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Nonce, "Timeout", SOURCE))
         }
     }
 
@@ -393,11 +437,13 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns error.left()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>())
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>(), SOURCE)
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Prepare, error.toString()))
+            analyticsEventHandler.send(
+                WalletRegistrationFailed(WalletType.Cold, Stage.Prepare, error.toString(), SOURCE),
+            )
         }
     }
 
@@ -411,11 +457,13 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.submit(prepared) } returns error.left()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>())
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>(), SOURCE)
 
         // Assert
         verify(exactly = 1) {
-            analyticsEventHandler.send(WalletRegistrationFailed(WalletType.Cold, Stage.Submit, error.toString()))
+            analyticsEventHandler.send(
+                WalletRegistrationFailed(WalletType.Cold, Stage.Submit, error.toString(), SOURCE),
+            )
         }
     }
 
@@ -428,11 +476,11 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.submit(prepared) } returns WalletRegistrationResult.Registered.right()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>())
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>(), SOURCE)
 
         // Assert
         coVerify(exactly = 1) { walletRegistrar.submit(prepared) }
-        verify(exactly = 1) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked()) }
+        verify(exactly = 1) { analyticsEventHandler.send(BackendAuthAnalyticsEvent.WalletLinked(SOURCE)) }
         verify(exactly = 0) { analyticsEventHandler.send(any<WalletRegistrationFailed>()) }
     }
 
@@ -446,7 +494,12 @@ internal class WalletRegistrationLauncherTest {
             coEvery { walletRegistrar.submit(prepared) } returns WalletRegistrationResult.AlreadyRegistered.right()
 
             // Act
-            launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>())
+            launcher.registerColdInSession(
+                mockk<CardSession>(),
+                mockk<Card>(relaxed = true),
+                mockk<WalletNonce>(),
+                SOURCE,
+            )
 
             // Assert
             coVerify(exactly = 1) { walletRegistrar.submit(prepared) }
@@ -460,7 +513,7 @@ internal class WalletRegistrationLauncherTest {
         coEvery { walletRegistrar.prepare(any(), any(), any(), any()) } returns null.right()
 
         // Act
-        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>())
+        launcher.registerColdInSession(mockk<CardSession>(), mockk<Card>(relaxed = true), mockk<WalletNonce>(), SOURCE)
 
         // Assert
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
@@ -490,5 +543,6 @@ internal class WalletRegistrationLauncherTest {
         val COLD_WALLET_ID = ByteArray(32) { 3 }
         val COLD_WALLET_ID_BASE64: String = java.util.Base64.getEncoder().encodeToString(COLD_WALLET_ID)
         const val TWIN_CARD_ID = "CB61000000000001"
+        val SOURCE = Source.Scan
     }
 }

@@ -94,7 +94,6 @@ private val PreviewSellBack = SellBackButtonUM(
 private val RewardCardPreviewUM = RewardCardUM(
     rarity = resourceReference(R.string.collectibles_open_pack_pull_uncommon),
     accent = RewardCardAccent.Green,
-    title = "2024 Series One",
-    editionNumber = "#216",
-    marketValue = "$62.00",
+    title = "2024 #216 Pikachu",
+    subtitle = "PSA 10 • $62.00",
 )

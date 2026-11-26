@@ -45,6 +45,8 @@ internal class UsedeskModel @Inject constructor(
 
     private val logsTopic = logsTopicFor(params.source)
 
+    private val additionalFields = UsedeskAdditionalFields()
+
     val state: StateFlow<UsedeskState>
         field = MutableStateFlow(UsedeskState(usedeskChatConfiguration = null))
 
@@ -63,7 +65,7 @@ internal class UsedeskModel @Inject constructor(
                         clientId = clientId,
                         clientEmail = params.clientEmail ?: params.walletMetaInfo.userWalletId?.stringValue,
                         clientInitMessage = params.prefilledMessage,
-                        additionalFields = additionalFieldsFor(params.source),
+                        additionalFields = additionalFields.build(source = params.source, swap = params.swap),
                         tokenTtlMillis = usedeskTokenTtlManager.getTokenTtlMillisSync(),
                     ),
                 )
@@ -100,7 +102,11 @@ internal class UsedeskModel @Inject constructor(
     fun provideLogsFile(onReady: (File?) -> Unit) {
         modelScope.launch {
             val file = runSuspendCatching {
-                getSupportChatLogsUseCase(walletMetaInfo = params.walletMetaInfo, topic = logsTopic)
+                getSupportChatLogsUseCase(
+                    walletMetaInfo = params.walletMetaInfo,
+                    topic = logsTopic,
+                    subject = params.subject,
+                )
             }.getOrNull()
             withContext(dispatchers.main) { onReady(file) }
         }
@@ -111,15 +117,9 @@ internal class UsedeskModel @Inject constructor(
         super.onDestroy()
     }
 
-    private fun additionalFieldsFor(source: ScreensSources): Map<Long, String> = when (source) {
-        ScreensSources.Swap -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SWAP_ADDITIONAL_FIELD_VALUE)
-        ScreensSources.SocialLogin -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE)
-        ScreensSources.Predictions -> mapOf(SOURCE_ADDITIONAL_FIELD_ID to PREDICTIONS_ADDITIONAL_FIELD_VALUE)
-        else -> emptyMap()
-    }
-
     private fun logsTopicFor(source: ScreensSources): SupportChatTopic? = when (source) {
         ScreensSources.Predictions -> SupportChatTopic.PREDICTIONS
+        ScreensSources.Collectibles -> SupportChatTopic.PACKS
         else -> null
     }
 
@@ -141,10 +141,5 @@ internal class UsedeskModel @Inject constructor(
         const val URL_CHAT_API = "https://ud.tangem.org"
         const val COMPANY_ID = "2"
         const val CHANNEL_ID = "54"
-
-        const val SOURCE_ADDITIONAL_FIELD_ID = 245L
-        const val SWAP_ADDITIONAL_FIELD_VALUE = "swap"
-        const val SOCIAL_LOGIN_ADDITIONAL_FIELD_VALUE = "social_login"
-        const val PREDICTIONS_ADDITIONAL_FIELD_VALUE = "polymarket"
     }
 }

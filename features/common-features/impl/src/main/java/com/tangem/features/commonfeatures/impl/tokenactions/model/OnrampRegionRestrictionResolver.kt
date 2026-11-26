@@ -2,15 +2,11 @@ package com.tangem.features.commonfeatures.impl.tokenactions.model
 
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.onramp.GetOnrampCountryByIpUseCase
-import com.tangem.features.onramp.featuretoggles.OnrampFeatureToggles
 import javax.inject.Inject
 
 internal class OnrampRegionRestrictionResolver @Inject constructor(
     private val getOnrampCountryByIpUseCase: GetOnrampCountryByIpUseCase,
-    private val onrampFeatureToggles: OnrampFeatureToggles,
 ) {
-
-    val isEnabled: Boolean get() = onrampFeatureToggles.isCountryByIpEnabled
 
     suspend fun resolve(userWallet: UserWallet): OnrampRegionState {
         val country = getOnrampCountryByIpUseCase(userWallet).getOrNull() ?: return OnrampRegionState.Unknown

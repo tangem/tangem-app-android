@@ -15,12 +15,11 @@ import javax.inject.Inject
 
 /**
  * Lets a screen show only the joint account data that verifies: every backend update is checked before it reaches
- * the screen, and the first one that does not closes the screen with the alert instead.
+ * the screen, and the first one that does not is reported instead; nothing is emitted after it.
  */
 internal class JointAccountCompromiseWatcher @Inject constructor(
     private val singleAccountListSupplier: SingleAccountListSupplier,
     private val compositionVerifier: JointAccountCompositionVerifier,
-    private val jointAccountCompromisedAlert: JointAccountCompromisedAlert,
 ) {
 
     fun verified(
@@ -34,10 +33,7 @@ internal class JointAccountCompromiseWatcher @Inject constructor(
             when {
                 isClosed.get() -> Unit
                 account == null || isVerified(userWalletId = userWalletId, jointAccount = account) -> emit(account)
-                isClosed.compareAndSet(false, true) -> {
-                    onCompromised()
-                    jointAccountCompromisedAlert.show(userWalletId = userWalletId)
-                }
+                isClosed.compareAndSet(false, true) -> onCompromised()
             }
         }
     }

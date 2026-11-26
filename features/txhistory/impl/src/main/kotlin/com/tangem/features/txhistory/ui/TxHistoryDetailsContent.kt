@@ -6,8 +6,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ internal fun TxHistoryDetailsContent(
     state: TxHistoryDetailsUM,
     modifier: Modifier = Modifier,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     when (state) {
         is TxHistoryDetailsUM.SingleAsset -> SingleAssetContent(state = state, modifier = modifier)
@@ -38,6 +41,7 @@ internal fun TxHistoryDetailsContent(
             state = state,
             modifier = modifier,
             ratingContent = ratingContent,
+            isRatingInActionsRow = isRatingInActionsRow,
         )
     }
 }
@@ -140,6 +144,7 @@ private fun TwoAssetsContent(
     state: TxHistoryDetailsUM.TwoAssets,
     modifier: Modifier = Modifier,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     val from = state.from
     val to = state.to
@@ -169,7 +174,7 @@ private fun TwoAssetsContent(
         // already-rated deal, which draws nothing, costs no gap. The last card stays composed for the exit animation.
         val lastRatingContent = rememberLastNonNull(ratingContent)
         AnimatedVisibility(
-            visible = ratingContent != null,
+            visible = ratingContent != null && !isRatingInActionsRow,
             enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -187,6 +192,9 @@ private fun TwoAssetsContent(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         )
+        if (isRatingInActionsRow) {
+            SwapActionsRow(ratingContent = ratingContent)
+        }
         // Bottom "Go to provider" / "Go to verification" CTA — only on a provider-actionable terminal with a link.
         state.providerButton?.let { providerButton ->
             TangemButton(
@@ -197,6 +205,35 @@ private fun TwoAssetsContent(
                 text = providerButton.text,
                 onClick = providerButton.onClick,
             )
+        }
+        state.getHelpButton?.let { getHelpButton ->
+            TangemButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                variant = TangemButton.Variant.Secondary,
+                text = getHelpButton.text,
+                onClick = getHelpButton.onClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwapActionsRow(ratingContent: (@Composable (Modifier) -> Unit)?) {
+    val lastRatingContent = rememberLastNonNull(ratingContent)
+    AnimatedVisibility(
+        visible = ratingContent != null,
+        enter = fadeIn(animationSpec = tween(delayMillis = 300)) + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            lastRatingContent?.invoke(Modifier.weight(1f))
         }
     }
 }

@@ -4,8 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -231,7 +231,8 @@ internal class UpdateNetworksContentTransformerTest {
         selectAllButton = SelectAllButtonUM.Empty,
         doneButton = TangemButtonUM(
             text = TextReference.Res(R.string.common_done),
-            type = TangemButtonType.Primary,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
             isEnabled = isDoneEnabled,
             onClick = {},
         ),

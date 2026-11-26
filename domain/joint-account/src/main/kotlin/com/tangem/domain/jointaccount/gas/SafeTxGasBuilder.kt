@@ -19,6 +19,7 @@ import java.math.BigInteger
 class SafeTxGasBuilder(
     private val networkReader: JointNetworkReader,
     private val refundReceiverProvider: JointRefundReceiverProvider,
+    private val batchGasEstimator: JointBatchGasEstimator,
 ) {
 
     suspend fun build(
@@ -26,6 +27,39 @@ class SafeTxGasBuilder(
         network: Network,
         call: SafeInnerCall,
         gasToken: SafeGasToken,
+    ): Either<Throwable, SafeTx> = assemble(
+        userWalletId = userWalletId,
+        network = network,
+        gasToken = gasToken,
+        payload = Payload(call = call, operation = SafeTx.OPERATION_CALL) {
+            estimateCall(userWalletId = userWalletId, network = network, call = call)
+        },
+    )
+
+    /**
+     * A batch is a delegate call of [multiSendCall], which a node cannot estimate as a call from the Safe, so
+     * `safeTxGas` is the sum over [innerCalls] — the calls [multiSendCall] packs, in the same order.
+     */
+    suspend fun buildBatch(
+        userWalletId: UserWalletId,
+        network: Network,
+        multiSendCall: SafeInnerCall,
+        innerCalls: List<SafeInnerCall>,
+        gasToken: SafeGasToken,
+    ): Either<Throwable, SafeTx> = assemble(
+        userWalletId = userWalletId,
+        network = network,
+        gasToken = gasToken,
+        payload = Payload(call = multiSendCall, operation = SafeTx.OPERATION_DELEGATE_CALL) {
+            estimateBatch(userWalletId = userWalletId, network = network, calls = innerCalls)
+        },
+    )
+
+    private suspend fun assemble(
+        userWalletId: UserWalletId,
+        network: Network,
+        gasToken: SafeGasToken,
+        payload: Payload,
     ): Either<Throwable, SafeTx> = either {
         val refundReceiver = Either
             .catch { refundReceiverProvider.refundReceiver() }
@@ -44,23 +78,15 @@ class SafeTxGasBuilder(
             BigInteger.ZERO
         }
 
-        val estimate = networkReader
-            .estimateGasLimit(
-                userWalletId = userWalletId,
-                network = network,
-                to = call.to,
-                value = call.value,
-                data = call.data,
-            )
-            .bind()
+        val estimate = payload.estimate().bind()
 
         val gasPrice = networkReader.getGasPrice(userWalletId = userWalletId, network = network).bind()
 
         SafeTx(
-            to = call.to,
-            value = call.value,
-            data = call.data,
-            operation = SafeTx.OPERATION_CALL,
+            to = payload.call.to,
+            value = payload.call.value,
+            data = payload.call.data,
+            operation = payload.operation,
             safeTxGas = estimate.withSafeTxGasMargin(),
             baseGas = if (isDeployed) SAFE_BASE_GAS else SAFE_BASE_GAS + DEPLOY_GAS,
             gasPrice = gasToken.gasPriceInTokenCurrency(coinGasPrice = gasPrice.withGasPriceMargin()),
@@ -69,6 +95,44 @@ class SafeTxGasBuilder(
             nonce = nonce,
         )
     }
+
+    private suspend fun estimateCall(
+        userWalletId: UserWalletId,
+        network: Network,
+        call: SafeInnerCall,
+    ): Either<Throwable, BigInteger> = networkReader.estimateGasLimit(
+        userWalletId = userWalletId,
+        network = network,
+        to = call.to,
+        value = call.value,
+        data = call.data,
+    )
+
+    /**
+     * Without a simulation each call is estimated by the node on its own. That only holds for calls that do not
+     * depend on each other: a call relying on an earlier one reverts there, and the batch is not built.
+     */
+    private suspend fun estimateBatch(
+        userWalletId: UserWalletId,
+        network: Network,
+        calls: List<SafeInnerCall>,
+    ): Either<Throwable, BigInteger> = either {
+        ensure(calls.isNotEmpty()) { IllegalArgumentException("A batch without inner calls") }
+
+        when (val estimate = batchGasEstimator.estimate(userWalletId, network, calls)) {
+            is JointBatchGasEstimate.Estimated -> estimate.gas
+            JointBatchGasEstimate.Reverted -> raise(IllegalStateException("The batch reverts in the simulation"))
+            JointBatchGasEstimate.Unavailable -> calls.fold(BigInteger.ZERO) { total, call ->
+                total + estimateCall(userWalletId = userWalletId, network = network, call = call).bind()
+            }
+        }
+    }
+
+    private class Payload(
+        val call: SafeInnerCall,
+        val operation: Int,
+        val estimate: suspend () -> Either<Throwable, BigInteger>,
+    )
 
     /** Rounded up, so an odd estimate never lands below the margin */
     private fun BigInteger.withSafeTxGasMargin(): BigInteger =

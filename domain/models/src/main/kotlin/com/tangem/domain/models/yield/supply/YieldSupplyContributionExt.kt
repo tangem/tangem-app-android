@@ -7,11 +7,10 @@ import com.tangem.domain.models.currency.balance.contributionOrNull
 /**
  * Yield supply status of this currency, or `null` when yield supply is not active on it.
  *
- * Read yield through this accessor, never through [CryptoCurrencyStatus.Value.yieldSupplyStatus]. The field comes from
- * the SDK balance read, which reports a token as yield supply only while it is active; the [YieldSupplyContribution]
- * answers when the field is empty. An inactive contribution is answered as `null` too, so both sources keep the
- * field's meaning: readers rely on it — a non-null status routes a send through the Yield Module.
- * The field and the `yieldSupplyStatus ?:` half go away with TWI_1948_YIELD_CONTRIBUTION_ENABLED.
+ * Read yield through this accessor, never through [CryptoCurrencyStatus.Value.yieldSupplyStatus]. The field is legacy
+ * and no longer filled by the status factory; the [YieldSupplyContribution] answers instead. An inactive contribution
+ * is answered as `null`, keeping the field's meaning: readers rely on it — a non-null status routes a send through the
+ * Yield Module.
  */
 val CryptoCurrencyStatus.Value.yieldSupply: YieldSupplyStatus?
     get() = yieldSupplyStatus ?: contributionOrNull<YieldSupplyContribution>()?.status?.takeIf { it.isActive }

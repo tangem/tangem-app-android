@@ -150,6 +150,7 @@ private fun previewState(ratingState: RatingUM.RatingState) = RatingUM(
     state = ratingState,
     feedbackBottomSheet = TangemBottomSheetConfig.Empty,
     onRatingSelected = {},
+    onRateExperienceClick = {},
 )
 
 // endregion

@@ -35,5 +35,12 @@ sealed interface PredictionPlaceOrderError : PolymarketError {
 
     data class NotSent(val detail: String?) : PredictionPlaceOrderError
 
+    /** The device was offline when the signed order was about to go out: it was not sent. */
+    data object NoConnection : PredictionPlaceOrderError
+
+    /** The order went out and nothing tells whether the exchange took it: it may be live. */
     data class Ambiguous(val detail: String?) : PredictionPlaceOrderError
+
+    /** The order's crypto Up/Down window ended while the order was on its way out: it was not sent. */
+    data object MarketClosed : PredictionPlaceOrderError
 }

@@ -36,7 +36,6 @@ import com.tangem.domain.wallets.usecase.GetHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -65,7 +64,6 @@ internal class CreateCloudBackupModel @Inject constructor(
     private val createCloudBackupUseCase: CreateCloudBackupUseCase,
     private val setCloudBackupStateUseCase: SetCloudBackupStateUseCase,
     private val cloudBackupRepository: CloudBackupRepository,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val saveBackupPasswordUseCase: SaveBackupPasswordUseCase,
 ) : Model() {
 
@@ -132,7 +130,7 @@ internal class CreateCloudBackupModel @Inject constructor(
 
         uiState.value = buildPreparingUM()
         modelScope.launch {
-            cloudBackupRepository.inAccountOf(params.userWalletId.stringValue, hotWalletFeatureToggles) {
+            cloudBackupRepository.inAccountOf(params.userWalletId.stringValue) {
                 cloudBackupRepository.getAccountInfo(interactive = true)
             }.fold(
                 ifLeft = ::onAuthError,
@@ -293,7 +291,7 @@ internal class CreateCloudBackupModel @Inject constructor(
         privateInfo.passphrase?.fill(' ')
 
         try {
-            cloudBackupRepository.inAccountOf(params.userWalletId.stringValue, hotWalletFeatureToggles) {
+            cloudBackupRepository.inAccountOf(params.userWalletId.stringValue) {
                 createCloudBackupUseCase(
                     walletId = params.userWalletId.stringValue,
                     walletName = hotWallet.name,
@@ -413,11 +411,6 @@ private fun List<String>.joinToCharArray(separator: Char): CharArray {
 }
 
 /** A wallet whose backup went missing is backed up again into its own account, never into the pinned one */
-private suspend fun <T> CloudBackupRepository.inAccountOf(
-    walletId: String,
-    toggles: HotWalletFeatureToggles,
-    block: suspend () -> T,
-): T {
-    val isAccountKnown = toggles.isMultipleHotWalletsEnabled && hasAccountOf(walletId)
-    return if (isAccountKnown) withAccountOf(walletId, block) else block()
+private suspend fun <T> CloudBackupRepository.inAccountOf(walletId: String, block: suspend () -> T): T {
+    return if (hasAccountOf(walletId)) withAccountOf(walletId, block) else block()
 }

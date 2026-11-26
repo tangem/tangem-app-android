@@ -74,6 +74,8 @@ import kotlinx.collections.immutable.persistentListOf
  *  of the two-asset body. It receives the modifier carrying its place in the layout and is expected to apply it only
  *  to what it draws, so a card that has nothing left to show (an already-rated deal) leaves no gap behind. `null`
  *  hides the card outright (non-swap txs).
+ * @param isRatingInActionsRow Whether [ratingContent] is the "Rate experience" button of the actions row under the
+ *  info rows rather than the card above them.
  */
 @Composable
 internal fun TxHistoryDetailsModalBottomSheetContent(
@@ -83,6 +85,7 @@ internal fun TxHistoryDetailsModalBottomSheetContent(
     signers: JointOperationSignersUM? = null,
     onBack: () -> Unit = onDismiss,
     ratingContent: (@Composable (Modifier) -> Unit)? = null,
+    isRatingInActionsRow: Boolean = false,
 ) {
     TangemModal<TxHistoryDetailsUM>(
         config = TangemBottomSheetConfig(
@@ -119,6 +122,7 @@ internal fun TxHistoryDetailsModalBottomSheetContent(
                         JointOperationRoutes.Operation -> TxHistoryDetailsContent(
                             state = um,
                             ratingContent = ratingContent,
+                            isRatingInActionsRow = isRatingInActionsRow,
                         )
                         JointOperationRoutes.Signers -> signers?.let { JointOperationSignersContent(state = it) }
                     }
@@ -337,6 +341,10 @@ private fun previewTwoAssets() = TxHistoryDetailsUM.TwoAssets(
     ),
     providerButton = TxHistoryDetailsUM.ProviderButtonUM(
         text = stringReference("Go to provider"),
+        onClick = {},
+    ),
+    getHelpButton = TxHistoryDetailsUM.GetHelpButtonUM(
+        text = stringReference("Get help"),
         onClick = {},
     ),
 )
