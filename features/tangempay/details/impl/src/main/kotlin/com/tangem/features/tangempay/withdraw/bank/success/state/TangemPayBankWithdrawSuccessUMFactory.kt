@@ -15,6 +15,7 @@ import com.tangem.features.tangempay.withdraw.bank.model.recipientDetails
 import com.tangem.features.tangempay.withdraw.bank.model.scheduledCharge
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUM.RowUM
 import com.tangem.features.tangempay.withdraw.toFullName
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.toImmutableList
 import org.joda.time.DateTime
 import java.util.Currency
@@ -25,11 +26,12 @@ internal object TangemPayBankWithdrawSuccessUMFactory {
     fun create(
         draft: BankWithdrawDraft,
         sourceAccount: BankWithdrawSourceAccount,
+        @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED") isMxnEnabled: Boolean,
         shownAt: Long,
         onCloseClick: () -> Unit,
     ): TangemPayBankWithdrawSuccessUM {
         val details = draft.recipientDetails()
-        val amount = draft.sentAmount(isFeeIncluded = sourceAccount.isNetworkFeeCharged)
+        val amount = draft.sentAmount(isFeeIncluded = sourceAccount.isNetworkFeeCharged && isMxnEnabled)
         val isSpei = details?.rail == BankRail.SPEI
         return TangemPayBankWithdrawSuccessUM(
             title = if (amount == null) {

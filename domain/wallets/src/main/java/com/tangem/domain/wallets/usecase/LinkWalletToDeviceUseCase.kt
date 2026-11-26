@@ -10,6 +10,6 @@ class LinkWalletToDeviceUseCase @Inject constructor(
     private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
 ) {
 
-    suspend operator fun invoke(userWallet: UserWallet): Either<WalletLinkError, Unit> =
+    suspend operator fun invoke(userWallet: UserWallet): Either<WalletLinkError, Boolean> =
         walletDeviceLinkRepository.link(userWallet)
 }

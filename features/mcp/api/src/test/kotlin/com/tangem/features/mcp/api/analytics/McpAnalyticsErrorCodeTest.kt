@@ -1,4 +1,4 @@
-package com.tangem.features.mcp.impl.pair.model
+package com.tangem.features.mcp.api.analytics
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponseError
@@ -9,13 +9,13 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.io.IOException
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class McpAuthorizationErrorCodeTest {
+internal class McpAnalyticsErrorCodeTest {
 
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN error WHEN mapped THEN error code matches the spec`(model: ErrorCodeModel) {
         // Act
-        val actual = McpAuthorizationErrorCode.of(model.error)
+        val actual = McpAnalyticsErrorCode.of(model.error)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -23,6 +23,7 @@ internal class McpAuthorizationErrorCodeTest {
 
     private fun provideTestModels() = listOf(
         ErrorCodeModel(error = httpException(ApiResponseError.HttpException.Code.BAD_REQUEST), expected = "400"),
+        ErrorCodeModel(error = httpException(ApiResponseError.HttpException.Code.FORBIDDEN), expected = "403"),
         ErrorCodeModel(error = httpException(ApiResponseError.HttpException.Code.NOT_FOUND), expected = "404"),
         ErrorCodeModel(
             error = httpException(ApiResponseError.HttpException.Code.INTERNAL_SERVER_ERROR),

@@ -67,6 +67,7 @@ internal object PolymarketSessionKeyMessagesFactory {
         failure.isCancelled -> null
         failure.error is PolymarketSessionKeyLifecycleError.Unsettled -> null
         failure.isBusy() -> errorToast(R.string.prediction_session_key_toast_busy)
+        failure.isWalletBusy() -> errorToast(R.string.prediction_session_key_wallet_busy)
         else -> errorToast(failureMessageId(request, failure.isAfterRevocation))
     }
 
@@ -95,6 +96,9 @@ internal object PolymarketSessionKeyMessagesFactory {
         }
 
     private fun PolymarketSessionKeyOperationFailure.isBusy(): Boolean = !isAfterRevocation && error in BUSY_ERRORS
+
+    private fun PolymarketSessionKeyOperationFailure.isWalletBusy(): Boolean = !isAfterRevocation &&
+        (error as? PolymarketSessionKeyLifecycleError.Failed)?.cause is PolymarketSessionKeyError.WalletBusy
 
     private fun infoToast(@StringRes messageId: Int): SnackbarMessage =
         SnackbarMessage(message = resourceReference(messageId))

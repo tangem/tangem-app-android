@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.essenty.lifecycle.doOnPause
 import com.arkivanov.essenty.lifecycle.doOnResume
 import com.tangem.core.decompose.context.AppComponentContext
@@ -12,6 +13,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
 import com.tangem.features.polymarket.impl.crypto.ui.PolymarketCryptoEventScreen
+import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 
 internal class PolymarketCryptoEventComponent(
     appComponentContext: AppComponentContext,
@@ -19,6 +21,13 @@ internal class PolymarketCryptoEventComponent(
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: PolymarketCryptoEventModel = getOrCreateModel(params)
+
+    private val quickOrderSlot = polymarketQuickOrderSlot(
+        navigation = model.quickOrderNavigation,
+        hasLiveMarket = model::hasLiveMarket,
+        onLiveMarketClick = model::onGoToLiveClick,
+        onPlaced = model::onQuickOrderPlaced,
+    )
 
     init {
         lifecycle.doOnResume { model.onResume() }
@@ -28,6 +37,8 @@ internal class PolymarketCryptoEventComponent(
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
+        val quickOrder by quickOrderSlot.subscribeAsState()
+
         PolymarketCryptoEventScreen(
             modifier = modifier,
             state = state,
@@ -41,6 +52,8 @@ internal class PolymarketCryptoEventComponent(
             onReadMoreClick = model::onReadMoreClick,
             onResolutionSourceClick = model::onResolutionSourceClick,
         )
+
+        quickOrder.child?.instance?.BottomSheet()
     }
 
     data class Params(val eventId: String, val userWalletId: UserWalletId, val categoryLabel: String?)

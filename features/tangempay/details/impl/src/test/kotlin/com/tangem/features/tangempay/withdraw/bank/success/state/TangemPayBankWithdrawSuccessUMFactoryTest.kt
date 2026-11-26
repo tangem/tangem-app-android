@@ -199,9 +199,15 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
 
     @ParameterizedTest
     @MethodSource("provideTitleAmountModels")
-    fun `GIVEN source account WHEN built THEN title states what leaves the account`(model: TitleAmountModel) {
+    fun `GIVEN source account and MXN toggle WHEN built THEN title states the total only for the account on MXN`(
+        model: TitleAmountModel,
+    ) {
         // Act
-        val actual = create(draft = model.draft, sourceAccount = model.sourceAccount)
+        val actual = create(
+            draft = model.draft,
+            sourceAccount = model.sourceAccount,
+            isMxnEnabled = model.isMxnEnabled,
+        )
 
         // Assert
         assertThat(actual.title).isEqualTo(
@@ -212,16 +218,25 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     private fun provideTitleAmountModels() = listOf(
         TitleAmountModel(
             sourceAccount = paymentAccount,
+            isMxnEnabled = true,
             draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
             expectedAmount = "$500",
         ),
         TitleAmountModel(
             sourceAccount = moneyAccount,
+            isMxnEnabled = false,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
+            expectedAmount = "$500",
+        ),
+        TitleAmountModel(
+            sourceAccount = moneyAccount,
+            isMxnEnabled = true,
             draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
             expectedAmount = "$501.03",
         ),
         TitleAmountModel(
             sourceAccount = moneyAccount,
+            isMxnEnabled = true,
             draft = savedDraft().copy(
                 amount = BigDecimal("3.00"),
                 destination = speiDestination(),
@@ -231,6 +246,7 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
         ),
         TitleAmountModel(
             sourceAccount = moneyAccount,
+            isMxnEnabled = true,
             draft = savedDraft().copy(
                 amount = BigDecimal("3.00"),
                 destination = speiDestination(),
@@ -243,6 +259,7 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
 
     internal data class TitleAmountModel(
         val sourceAccount: BankWithdrawSourceAccount,
+        val isMxnEnabled: Boolean,
         val draft: BankWithdrawDraft,
         val expectedAmount: String,
     )
@@ -250,9 +267,11 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     private fun create(
         draft: BankWithdrawDraft,
         sourceAccount: BankWithdrawSourceAccount = paymentAccount,
+        isMxnEnabled: Boolean = true,
     ) = TangemPayBankWithdrawSuccessUMFactory.create(
         draft = draft,
         sourceAccount = sourceAccount,
+        isMxnEnabled = isMxnEnabled,
         shownAt = shownAt,
         onCloseClick = onCloseClick,
     )

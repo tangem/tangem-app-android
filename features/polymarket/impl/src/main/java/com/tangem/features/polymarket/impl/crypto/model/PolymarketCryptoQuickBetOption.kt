@@ -22,6 +22,9 @@ internal sealed interface PolymarketCryptoQuickBetOption {
      */
     data class CashOut(val proceeds: BigDecimal?, val profit: Profit?) : PolymarketCryptoQuickBetOption
 
+    /** An order for the outcome went out and its position does not show it yet: nothing to cash out for now. */
+    data object Confirming : PolymarketCryptoQuickBetOption
+
     /** @property ratio [amount] as a part of what the position cost */
     data class Profit(val amount: BigDecimal, val ratio: BigDecimal)
 
@@ -33,17 +36,23 @@ internal sealed interface PolymarketCryptoQuickBetOption {
         /**
          * @param buyPrice price the outcome can be bought at; without one nothing is offered to buy
          * @param bestBid the best bid for the outcome, which prices the position
+         * @param isConfirming an order for the outcome is not shown by its position yet, so that is not offered
          */
         fun of(
             buyPrice: BigDecimal?,
             bestBid: BigDecimal?,
             position: PolymarketPosition.Open?,
+            isConfirming: Boolean = false,
         ): List<PolymarketCryptoQuickBetOption> = buildList {
             if (buyPrice != null) {
                 AMOUNTS.forEach { amount -> add(Buy(amount = amount, payout = payout(amount, buyPrice))) }
                 add(CustomAmount)
             }
-            position?.takeIf { it.size.signum() > 0 }?.let { add(cashOut(position = it, bestBid = bestBid)) }
+            if (isConfirming) {
+                add(Confirming)
+            } else {
+                position?.takeIf { it.size.signum() > 0 }?.let { add(cashOut(position = it, bestBid = bestBid)) }
+            }
         }
 
         private fun payout(amount: BigDecimal, price: BigDecimal): BigDecimal? {
@@ -78,5 +87,6 @@ internal fun PolymarketCryptoEventState.Content.quickBetOptions(assetId: String)
         buyPrice = quote.buyPrice(restPrice = outcome.probability),
         bestBid = quote?.takeIf { it.status == PolymarketLiveQuote.Status.LIVE }?.bestBid,
         position = positions[assetId],
+        isConfirming = assetId in confirming,
     )
 }

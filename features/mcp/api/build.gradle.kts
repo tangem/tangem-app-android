@@ -12,4 +12,8 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.ui)
     api(projects.domain.mcp.models)
+
+    implementation(projects.core.remote)
+
+    testImplementation(projects.test.core)
 }

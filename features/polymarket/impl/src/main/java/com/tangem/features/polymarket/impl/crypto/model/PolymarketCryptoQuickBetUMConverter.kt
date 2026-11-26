@@ -41,6 +41,12 @@ internal object PolymarketCryptoQuickBetUMConverter {
             ),
             caption = option.profit?.let { profit -> stringReference(profit.format()) },
         )
+        PolymarketCryptoQuickBetOption.Confirming -> PolymarketCryptoQuickBetUM(
+            action = PolymarketCryptoQuickBetUM.Action.CashOut,
+            title = resourceReference(R.string.prediction_cash_out),
+            caption = resourceReference(R.string.prediction_crypto_confirming_order),
+            isEnabled = false,
+        )
     }
 
     private fun PolymarketCryptoQuickBetOption.Profit.format(): String {

@@ -124,7 +124,7 @@ internal class CollectiblesPackOpeningModelTest {
             imagePreloader,
             getRegionStatusUseCase,
         )
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
         every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Opened(PACK))
         statusFlow.value = onboarded(usdcAmount = "1000")
@@ -1419,7 +1419,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN a restricted region WHEN sell back tapped THEN the restriction is shown and no sale starts`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.RESTRICTED
+                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
                 val model = openPack()
                 var shownSheet: CollectiblesConfirmOrderBottomSheetConfig? = null
                 model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -1430,7 +1430,7 @@ internal class CollectiblesPackOpeningModelTest {
 
                 // Assert
                 assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
-                assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted)
+                assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
                 verify(exactly = 0) { router.pop() }
@@ -1439,7 +1439,7 @@ internal class CollectiblesPackOpeningModelTest {
         @Test
         fun `GIVEN the region check fails WHEN sell back tapped THEN the sale starts`() = runTest {
             // Arrange
-            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
             coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
             val model = openPack()
 

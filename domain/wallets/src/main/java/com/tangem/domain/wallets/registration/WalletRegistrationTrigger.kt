@@ -1,5 +1,6 @@
 package com.tangem.domain.wallets.registration
 
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.hot.sdk.model.HotAuth
 
@@ -18,7 +19,7 @@ interface WalletRegistrationTrigger {
      * returns immediately, so callers on a short-lived scope (a screen model destroyed on navigation)
      * don't cancel the in-flight registration.
      */
-    fun onMobileWalletCreated(userWallet: UserWallet.Hot)
+    fun onMobileWalletCreated(userWallet: UserWallet.Hot, origin: MobileWalletOrigin)
 
     /**
      * Retries MOBILE registration for hot wallets that have just been unlocked. A wallet whose

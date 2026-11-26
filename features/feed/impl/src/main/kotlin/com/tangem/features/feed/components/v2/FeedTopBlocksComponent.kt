@@ -48,6 +48,7 @@ internal class FeedTopBlocksComponent(
     private val blocks: List<FeedBlock> = listOf(
         ForYouBlockComponent(
             context = child(key = ForYouBlockComponent.KEY),
+            isTile = params.isServicesBlockEnabled,
             blocksAnalytics = blocksAnalytics,
         ),
         if (params.isServicesBlockEnabled) {
