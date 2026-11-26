@@ -362,6 +362,33 @@ class AppsFlyerReferralParamsHandlerTest {
             }
 
         @Test
+        fun `GIVEN predictions conversion data consumed WHEN deferred udl follows THEN not pending again`() =
+            runTest {
+                // Arrange
+                handler.handle(conversionData = conversionData(deepLinkValue = "predictions"))
+                pendingPredictionsDeeplink.consume()
+
+                // Act
+                handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+
+                // Assert
+                assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+            }
+
+        @Test
+        fun `GIVEN deferred predictions consumed WHEN predictions click follows THEN pending again`() = runTest {
+            // Arrange
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = true))
+            pendingPredictionsDeeplink.consume()
+
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = "predictions", isDeferred = false))
+
+            // Assert
+            assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+        }
+
+        @Test
         fun `GIVEN predictions with refcode WHEN handle THEN referral params still stored`() = runTest {
             // Act
             handler.handle(createDeepLink(deepLinkValue = "predictions", refcode = SUCCESS_REFCODE))
