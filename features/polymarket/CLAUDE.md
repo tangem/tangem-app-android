@@ -5,15 +5,24 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 ## Toggles
 
-- `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` (`isPolymarketPhaseTwoEnabled`) gates D2: sports cards and scores, the
-  soccer screen, abbreviated outcome labels, live quotes. Gate the data subscriptions as well as the UI: a hidden
-  component must not leave its socket or polling running. With D2 off the D1 REST presentation and the outcome
-  click targets stay. Test both values at each integration boundary; reusable data and socket code may stay
-  flag-independent and cold. Scores and the soccer match have their own rules:
-  `.claude/rules/polymarket/sports.md`.
+- `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` (`isPolymarketPhaseTwoEnabled`) gates the rest of D2: abbreviated
+  outcome labels on the feed cards and the generic event screen, Games/Questions filters and See all on Main,
+  the price animation, the network choice on Add funds. A category browsed by subcategories (crypto with
+  Up/Down on) opens its screen without it.
+- `TWI_1880_POLYMARKET_SPORTS_ENABLED` (`isPolymarketSportsEnabled`) alone switches live sports on the feed and
+  the category screen: the scores socket, the score cards and live quotes of live events. Search has no live
+  data. `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED` (`isPolymarketSoccerMatchEnabled`) alone switches the soccer
+  match screen, which shows the BFF's own labels. Neither needs phase two or the other, as on iOS: with the
+  match toggle off a score card opens the generic event screen. Scores and the soccer match have their own
+  rules: `.claude/rules/polymarket/sports.md`.
+- Whatever the toggle, gate the data subscriptions as well as the UI: a hidden component must not leave its
+  socket or polling running. With a toggle off its part keeps the D1 REST presentation and the outcome click
+  targets. Test both values at each integration boundary; reusable data and socket code may stay
+  flag-independent and cold.
 - `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` alone switches the probability chart and its price-history requests
-  on the event and soccer screens, with D2 off too, as on iOS. The soccer screen itself stays under phase two.
-- `TWI_1882_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
+  on the event and soccer screens, with D2 off too, as on iOS. The soccer screen itself stays under its own
+  toggle.
+- `TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
   stream and quotes, as on iOS. An event is Up/Down by its `cryptoWindow`, never by `eventType`, which is
   `crypto` for every crypto event.
 - `TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED` (`isPolymarketFastOrdersEnabled`) picks the order flow and gates

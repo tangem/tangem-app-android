@@ -155,12 +155,14 @@ internal class PolymarketMainModel @Inject constructor(
         )
 
     private val isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled
+    private val isSportsEnabled = polymarketFeatureToggles.isPolymarketSportsEnabled
     private val isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled
 
     private val eventUMConverter = PolymarketEventUMConverter(
         onEventClick = ::onEventClick,
         onOutcomeClick = ::onOutcomeClick,
         isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
         cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
     )
 
@@ -226,7 +228,7 @@ internal class PolymarketMainModel @Inject constructor(
         getEvents = getPolymarketEventsBatchFlowUseCase,
         observeSports = observePolymarketSportsStateUseCase,
         observeQuotes = observePolymarketLiveQuotesUseCase,
-        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
         eventConverter = eventUMConverter,
         onStaleData = staleDataReporter::report,
     )

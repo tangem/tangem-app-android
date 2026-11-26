@@ -184,7 +184,7 @@ internal class PolymarketEventDetailsModel @Inject constructor(
             polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled && loaded.cryptoWindow != null -> { route ->
                 route.copy(isCryptoUpDown = true)
             }
-            polymarketFeatureToggles.isPolymarketPhaseTwoEnabled && isSoccerMatch -> { route ->
+            polymarketFeatureToggles.isPolymarketSoccerMatchEnabled && isSoccerMatch -> { route ->
                 route.copy(isSoccerMatch = true)
             }
             else -> null
