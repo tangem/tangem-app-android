@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.join.invitepreview.state.transformers
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -50,11 +51,12 @@ internal class UpdateInvitePreviewWalletsTransformerTest {
     }
 
     @Test
-    fun `GIVEN two wallets WHEN transform THEN wallet row shows the selected wallet name`() {
+    fun `GIVEN two wallets WHEN transform THEN wallet row shows the selected wallet with its icon`() {
         // Arrange
         val transformer = createTransformer(
             wallets = listOf(firstWallet, secondWallet),
             selectedWallet = secondWallet,
+            selectedWalletIcon = DeviceIconUM.Mobile,
         )
 
         // Act
@@ -62,6 +64,7 @@ internal class UpdateInvitePreviewWalletsTransformerTest {
 
         // Assert
         assertThat(actual.wallet?.name).isEqualTo(secondWallet.name)
+        assertThat(actual.wallet?.deviceIcon).isEqualTo(DeviceIconUM.Mobile)
     }
 
     @Test
@@ -92,9 +95,11 @@ internal class UpdateInvitePreviewWalletsTransformerTest {
     private fun createTransformer(
         wallets: List<UserWallet>,
         selectedWallet: UserWallet?,
+        selectedWalletIcon: DeviceIconUM? = DeviceIconUM.Stub(cardsCount = 1),
     ): UpdateInvitePreviewWalletsTransformer = UpdateInvitePreviewWalletsTransformer(
         wallets = wallets,
         selectedWallet = selectedWallet,
+        selectedWalletIcon = selectedWalletIcon,
         onWalletRowClick = {},
     )
 }

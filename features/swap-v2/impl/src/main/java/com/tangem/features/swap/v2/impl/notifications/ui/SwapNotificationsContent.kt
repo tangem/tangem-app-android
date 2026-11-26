@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.components.notifications.Notification
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.features.swap.v2.impl.notifications.entity.SwapNotificationUM
 import kotlinx.collections.immutable.ImmutableList
 
@@ -38,7 +39,10 @@ internal fun LazyListScope.swapNotifications(
                     else -> TangemTheme.colors3.bg.disabled
                 },
                 iconTint = when (item) {
-                    is SwapNotificationUM.Warning.TradeTooHigh -> TangemTheme.colors3.icon.accent.red
+                    is SwapNotificationUM.Warning.TradeTooHigh -> when (item.variant) {
+                        PriceImpactWarning.Severe.TRADE_TOO_LARGE -> TangemTheme.colors3.icon.accent.red
+                        PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> null
+                    }
                     is SwapNotificationUM.Error,
                     is NotificationUM.Error.TokenExceedsBalance,
                     is NotificationUM.Warning,

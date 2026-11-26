@@ -1,5 +1,7 @@
 package com.tangem.data.mcp.repository
 
+import com.tangem.core.remote.json.NetworkJsonFactory
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -217,6 +219,7 @@ internal class DefaultMcpRepositoryAgentTest {
         dispatchers = dispatchers,
         mcpClientConverter = McpClientConverter(),
         agentStore = createStore(),
+        walletNotAuthorizedErrorParser = WalletNotAuthorizedErrorParser(NetworkJsonFactory.create()),
     )
 
     private fun createStore() = McpAgentStore(

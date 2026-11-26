@@ -20,6 +20,7 @@ import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.AppRoute.Swap.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.permission.state.ApproveType
 import com.tangem.common.ui.notifications.NetworkFeeUnavailableNoticeAnalytics
@@ -97,6 +98,9 @@ import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketDepositAsset
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionWithdrawDestination
+import com.tangem.domain.polymarket.model.PredictionWithdrawError
+import com.tangem.domain.polymarket.model.PredictionWithdrawalReceipt
+import com.tangem.domain.polymarket.model.PreparedPredictionWithdrawal
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionDepositCurrencyStatusesUseCase
 import com.tangem.domain.polymarket.usecase.GetPredictionWithdrawDestinationsUseCase
@@ -246,6 +250,7 @@ internal class SwapModel @Inject constructor(
     private val recordTokenTransferFromSwapUseCase: RecordTokenTransferFromSwapUseCase,
     private val predictionTopUpLimitsResolver: PredictionTopUpLimitsResolver,
     private val getPredictionDepositCurrencyStatusesUseCase: GetPredictionDepositCurrencyStatusesUseCase,
+    private val polymarketWalletRelinker: PolymarketWalletRelinker,
     performanceTracer: PerformanceTracer,
 ) : Model() {
 
@@ -362,6 +367,7 @@ internal class SwapModel @Inject constructor(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         predictionTopUpLimitsProvider = Provider { predictionTopUpLimits },
         isSourceAmountBeforeReceiveTokenEnabled = isSourceAmountBeforeReceiveTokenEnabled,
+        isLiquidityWordingProvider = Provider { swapFeatureToggles.isSwapLiquidityImpactEnabled },
     )
 
     private val amountDebouncer = Debouncer()
@@ -2210,12 +2216,36 @@ internal class SwapModel @Inject constructor(
             return
         }
         submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
-            .flatMap { prepared -> submitPredictionWithdrawalInteractor.confirm(prepared) }
+            .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
             .fold(
                 ifLeft = ::handlePredictionWithdrawalFailure,
                 ifRight = { showPredictionWithdrawalSent() },
             )
     }
+
+    private suspend fun confirmPredictionWithdrawal(
+        prepared: PreparedPredictionWithdrawal,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
+        if (!confirmed.isRefusedAsUnlinked()) return confirmed
+
+        val userWalletId = prepared.userWalletId
+
+        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
+            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
+                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
+        } else {
+            confirmed
+        }
+        if (result.isRefusedAsUnlinked()) {
+            submitPredictionWithdrawalInteractor.discardUnsent(prepared)
+                .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
+        }
+        return result
+    }
+
+    private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
+        leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
 
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
