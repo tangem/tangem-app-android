@@ -107,7 +107,9 @@ internal class PolymarketModelTest {
             finished.value = null
             every { observeOutcome(walletId) } returns finished
             every { acknowledgeOutcome(walletId, any()) } answers {
-                finished.value = finished.value?.takeIf { it.id != secondArg<Long>() }
+                val isAcknowledged = finished.value?.id == secondArg<Long>()
+                if (isAcknowledged) finished.value = null
+                isAcknowledged
             }
         }
         operations.forEach { (walletId, running) ->
@@ -190,6 +192,19 @@ internal class PolymarketModelTest {
                 .isEqualTo(resourceReference(R.string.prediction_session_key_toast_revocation_failed))
             verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) }
         }
+
+    @Test
+    fun `GIVEN outcome acknowledged elsewhere first WHEN host sees it THEN nothing is sent`() = runTest {
+        // Arrange
+        createVisibleModel(USER_WALLET_ID)
+        every { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) } returns false
+
+        // Act
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+
+        // Assert
+        verify(exactly = 0) { messageSender.send(any()) }
+    }
 
     @Test
     fun `GIVEN outcome without toast WHEN it arrives THEN nothing is sent and outcome acknowledged`() = runTest {

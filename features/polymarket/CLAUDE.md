@@ -40,7 +40,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - Analytics names are the analysts' contract: never invent one, wait for the spec.
 - Outcome toasts of session key operations reach the user anywhere in the app: the shown Predictions host toasts its
   own wallet, otherwise `PolymarketFastTradingOutcomeToasts` does for the wallet Predictions are open for, else the
-  selected one. An outcome of any other wallet stays unacknowledged until its wallet comes up.
+  selected one while the app is unlocked. An outcome of any other wallet is held, unacknowledged, until Predictions
+  open for its wallet; selecting the wallet does not release it, as on iOS. Only the caller that acknowledges an
+  outcome toasts it.
 
 ## Entry gate
 

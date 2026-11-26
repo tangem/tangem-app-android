@@ -2,7 +2,9 @@ package com.tangem.features.polymarket.impl.fasttrading
 
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationOutcome
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutcomeUseCase
@@ -14,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -39,30 +42,39 @@ internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
         return combine(
             presentedWallets.presence,
             userWalletsListRepository.selectedUserWallet,
-        ) { presence, selectedWallet ->
-            if (presence.isShown) null else presence.userWalletId ?: selectedWallet?.walletId
-        }
+            ::targetOf,
+        )
             .distinctUntilChanged()
-            .flatMapLatest { walletId -> walletId?.let(::observeOutcomes) ?: emptyFlow() }
+            .flatMapLatest { target -> target?.let(::observeOutcomes) ?: emptyFlow() }
             .mapNotNull { (walletId, outcome) -> toastOf(walletId, outcome) }
     }
 
-    private fun observeOutcomes(
-        userWalletId: UserWalletId,
-    ): Flow<Pair<UserWalletId, PolymarketSessionKeyOperationOutcome>> = observeOperationState(userWalletId)
-        .map { state -> state.finished }
-        .distinctUntilChanged()
-        .filterNotNull()
-        .map { outcome -> userWalletId to outcome }
+    private fun targetOf(presence: PolymarketPresence, selectedWallet: UserWallet?): Target? = when {
+        presence.isShown || selectedWallet?.isLocked == true -> null
+        presence.userWalletId != null -> Target(userWalletId = presence.userWalletId, isHeldOutcomeShown = true)
+        selectedWallet != null -> Target(userWalletId = selectedWallet.walletId, isHeldOutcomeShown = false)
+        else -> null
+    }
+
+    private fun observeOutcomes(target: Target): Flow<Pair<UserWalletId, PolymarketSessionKeyOperationOutcome>> {
+        val outcomes = observeOperationState(target.userWalletId)
+            .map { state -> state.finished }
+            .distinctUntilChanged()
+        return outcomes
+            .drop(if (target.isHeldOutcomeShown) 0 else 1)
+            .filterNotNull()
+            .map { outcome -> target.userWalletId to outcome }
+    }
 
     private fun toastOf(userWalletId: UserWalletId, outcome: PolymarketSessionKeyOperationOutcome): SnackbarMessage? {
-        val toast = PolymarketSessionKeyMessagesFactory.create(outcome)
-        acknowledgeOutcome(userWalletId, outcome.id)
-        if (toast == null) return null
+        if (!acknowledgeOutcome(userWalletId, outcome.id)) return null
+        val toast = PolymarketSessionKeyMessagesFactory.create(outcome) ?: return null
         if (outcome.request is PolymarketSessionKeyOperationRequest.ActivateSigned) {
             onboardingFastTrading.reportFailure(userWalletId)
             return null
         }
         return toast
     }
+
+    private data class Target(val userWalletId: UserWalletId, val isHeldOutcomeShown: Boolean)
 }

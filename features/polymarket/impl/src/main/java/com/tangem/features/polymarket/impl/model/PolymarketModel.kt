@@ -127,15 +127,14 @@ internal class PolymarketModel @Inject constructor(
         .flatMapLatest { walletId -> if (walletId == null) emptyFlow() else observe(walletId) }
 
     private fun toast(userWalletId: UserWalletId, outcome: PolymarketSessionKeyOperationOutcome) {
-        val toast = PolymarketSessionKeyMessagesFactory.create(outcome)
+        if (!acknowledgeSessionKeyOutcome(userWalletId, outcome.id)) return
+        val toast = PolymarketSessionKeyMessagesFactory.create(outcome) ?: return
 
-        when {
-            toast == null -> Unit
-            outcome.request is PolymarketSessionKeyOperationRequest.ActivateSigned ->
-                onboardingFastTrading.reportFailure(userWalletId)
-            else -> messageSender.send(toast)
+        if (outcome.request is PolymarketSessionKeyOperationRequest.ActivateSigned) {
+            onboardingFastTrading.reportFailure(userWalletId)
+        } else {
+            messageSender.send(toast)
         }
-        acknowledgeSessionKeyOutcome(userWalletId, outcome.id)
     }
 
     /** Over the main screen only: at the gate, or under another screen, the failure waits. */
