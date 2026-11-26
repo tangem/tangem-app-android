@@ -89,6 +89,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   like an accepted order whose fill cannot be read, ends as "still processing" in every presentation. A refusal
   is only an answer saying the exchange did not take the order (a `4xx`, a trading pause) or a device known to
   be offline before the send. The mapping is in `data/polymarket/CLAUDE.md`.
+- An unanswered order is read back by its hash like a delayed one and ends in a result or "still processing",
+  never back at an idle button.
 - `/positions/outcome` answers `null` for several seconds after a fill, even for an outcome already held.
 - A `TangemModal` sizes itself by intrinsic height: `BoxWithConstraints` (the amount field) and lazy lists crash
   it unless they sit under a fixed height, and a text without `maxLines` in the content slot of its top
