@@ -1,7 +1,7 @@
 package com.tangem.tap.common.analytics.appsflyer
 
 import androidx.core.net.toUri
-import com.tangem.common.routing.AppRoute
+import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
@@ -201,7 +201,7 @@ internal fun isFreshInstallEntry(currentRoute: FeatureEntry?): Boolean = when (c
 // the Tangem Pay flows these links open, so a pending link never stacks a second one on top of them.
 internal fun isNavigationBlocked(currentRoute: FeatureEntry?): Boolean = when (currentRoute) {
     null,
-    is AppRoute.Initial,
+    is InitialRoute,
     is WelcomeFeatureEntry,
     is PushNotificationsFeatureEntry,
     is DisclaimerFeatureEntry,
