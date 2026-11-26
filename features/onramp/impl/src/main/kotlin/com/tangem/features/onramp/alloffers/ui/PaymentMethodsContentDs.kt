@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import coil.compose.SubcomposeAsyncImage
@@ -129,6 +130,20 @@ private fun PaymentMethodBodyDs(methodUM: AllOffersPaymentMethodUM, modifier: Mo
     }
 }
 
+internal fun paymentMethodIconPadding(type: PaymentMethodType): Dp = when (type) {
+    PaymentMethodType.CARD,
+    PaymentMethodType.GOOGLE_PAY,
+    PaymentMethodType.REVOLUT_PAY,
+    PaymentMethodType.SEPA,
+    -> WideLogoIconPadding
+    PaymentMethodType.MOONPAY_BALANCE,
+    PaymentMethodType.OTHER,
+    -> BrandIconPadding
+}
+
+private val WideLogoIconPadding = 8.dp
+private val BrandIconPadding = 10.dp
+
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 @Composable
 private fun PaymentMethodIconDs(method: OnrampPaymentMethod, modifier: Modifier = Modifier) {
@@ -142,7 +157,7 @@ private fun PaymentMethodIconDs(method: OnrampPaymentMethod, modifier: Modifier 
             .size(40.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(tileColor)
-            .padding(10.dp)
+            .padding(paymentMethodIconPadding(method.type))
             .testTag(SelectPaymentMethodBottomSheetTestTags.PAYMENT_METHOD_ICON),
         model = ImageRequest.Builder(context = LocalContext.current)
             .data(method.themedImageUrl())
