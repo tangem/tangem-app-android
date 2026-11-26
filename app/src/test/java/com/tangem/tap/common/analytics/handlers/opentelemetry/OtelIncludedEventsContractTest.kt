@@ -70,6 +70,14 @@ internal class OtelIncludedEventsContractTest {
             expectedDroppedParams = setOf("Members Count", "Threshold"),
         ),
         ContractModel(
+            event = JointAccountAnalyticsEvent.AccountConfirmed(
+                membersCount = 3,
+                threshold = 2,
+                isAccountActivated = true,
+            ),
+            expectedDroppedParams = setOf("Members Count", "Threshold", "Account Activated"),
+        ),
+        ContractModel(
             event = Basic.TransactionSent(
                 sentFrom = AnalyticsParam.TxSentFrom.Send(
                     blockchain = "Ethereum",
