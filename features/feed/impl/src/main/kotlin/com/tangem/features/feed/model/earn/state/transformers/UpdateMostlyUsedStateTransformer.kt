@@ -17,6 +17,7 @@ internal class UpdateMostlyUsedStateTransformer(
 
     private val converter = EarnTokenWithCurrencyToListItemUMConverter(
         onItemClick = { token -> onItemClick(token, EarnSource.MOSTLY_USED_SOURCE) },
+        isProductShown = false,
     )
 
     override fun transform(prevState: EarnUM): EarnUM {
