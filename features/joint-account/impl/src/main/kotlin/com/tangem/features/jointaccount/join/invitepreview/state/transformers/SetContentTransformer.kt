@@ -1,6 +1,7 @@
 package com.tangem.features.jointaccount.join.invitepreview.state.transformers
 
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.domain.jointaccount.model.JointAccountInvitePreview
 import com.tangem.domain.models.account.CryptoPortfolioIcon
 import com.tangem.domain.models.wallet.UserWallet
@@ -12,6 +13,7 @@ internal class SetContentTransformer(
     private val preview: JointAccountInvitePreview,
     private val wallets: List<UserWallet>,
     private val selectedWallet: UserWallet?,
+    private val selectedWalletIcon: DeviceIconUM?,
     private val onRequiredApprovalsClick: () -> Unit,
     private val onCreatorInfoClick: () -> Unit,
     private val onContinueClick: () -> Unit,
@@ -30,7 +32,12 @@ internal class SetContentTransformer(
             totalMembers = preview.config.membersCount,
             creatorName = preview.creator.name,
             creatorAddress = preview.creator.address,
-            wallet = resolveWalletRow(wallets, selectedWallet, onWalletRowClick),
+            wallet = resolveWalletRow(
+                wallets = wallets,
+                selectedWallet = selectedWallet,
+                selectedWalletIcon = selectedWalletIcon,
+                onWalletRowClick = onWalletRowClick,
+            ),
             onRequiredApprovalsClick = onRequiredApprovalsClick,
             onCreatorInfoClick = onCreatorInfoClick,
             onContinueClick = onContinueClick,
