@@ -67,7 +67,7 @@ internal class SendFeedbackEmailUseCaseTest {
             verify(exactly = 1) {
                 feedbackRepository.sendEmail(
                     FeedbackEmail(
-                        address = "support@tangempay.com",
+                        address = "support@tangem.com",
                         subject = "[Tangem Pay] Card",
                         message = "$PREFACE\n\n$bodyWithContext",
                         file = archive,
