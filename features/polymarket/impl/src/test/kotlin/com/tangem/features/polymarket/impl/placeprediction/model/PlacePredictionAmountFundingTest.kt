@@ -5,7 +5,6 @@ import arrow.core.right
 import com.arkivanov.decompose.router.slot.dismiss
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
@@ -17,6 +16,7 @@ import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetC
 import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionNotificationUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.TradingPermissionUM
+import com.tangem.features.swap.SwapFeatureEntry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -109,15 +109,15 @@ internal class PlacePredictionAmountFundingTest : PlacePredictionModelTestBase()
                 val slot = FakeSlotHost(model.fundingSheetNavigation)
                 advanceUntilIdle()
                 model.onAddFundsClick()
-                val route = slot<AppRoute.Swap>()
+                val route = slot<SwapFeatureEntry>()
                 every { router.push(capture(route), any()) } returns Unit
 
                 // Act
                 model.onSwapClick()
 
                 // Assert
-                assertThat(route.captured.fromCurrencyPosition).isEqualTo(AppRoute.Swap.CurrencyPosition.TO)
-                assertThat(route.captured.accountFlow).isEqualTo(AppRoute.Swap.AccountFlow.PredictionTopUp)
+                assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.TO)
+                assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionTopUp)
                 assertThat(route.captured.screenSource).isEqualTo(AnalyticsParam.ScreensSources.Predictions.value)
                 assertThat(slot.configuration).isNull()
             }

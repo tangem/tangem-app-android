@@ -64,6 +64,7 @@ dependencies {
 
     /** Feature Apis */
     implementation(projects.features.tokenRecieve.api)
+    implementation(projects.features.usedesk.api)
 
     /** Tests */
     testImplementation(projects.test.core)

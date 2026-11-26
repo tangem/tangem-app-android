@@ -1,7 +1,6 @@
 package com.tangem.features.hotwallet.addexistingwallet.entry
 
 import com.arkivanov.decompose.router.stack.*
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -21,6 +20,7 @@ import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.hotwallet.SetAccessCodeSkippedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.features.hotwallet.AddExistingWalletComponent
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.addexistingwallet.entry.routing.AddExistingWalletRoute
 import com.tangem.features.hotwallet.addexistingwallet.im.port.AddExistingWalletImportComponent
 import com.tangem.features.hotwallet.restorecloudbackup.RestoreCloudBackupComponent
@@ -30,6 +30,7 @@ import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComp
 import com.tangem.features.hotwallet.stepper.api.HotWalletStepperComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,8 +62,8 @@ internal class AddExistingWalletModel @Inject constructor(
 
     val stackNavigation = StackNavigation<AddExistingWalletRoute>()
     val startRoute = when (params.mode) {
-        AppRoute.AddExistingWallet.Mode.RecoveryPhrase -> AddExistingWalletRoute.Import
-        AppRoute.AddExistingWallet.Mode.CloudRestore -> AddExistingWalletRoute.RestoreCloudBackup
+        HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase -> AddExistingWalletRoute.Import
+        HotWalletFeatureEntry.AddExistingWallet.Mode.CloudRestore -> AddExistingWalletRoute.RestoreCloudBackup
     }
     val currentRoute: MutableStateFlow<AddExistingWalletRoute> = MutableStateFlow(startRoute)
 
@@ -225,7 +226,7 @@ internal class AddExistingWalletModel @Inject constructor(
     inner class MobileWalletSetupFinishedModelCallbacks :
         MobileWalletSetupFinishedComponent.ModelCallbacks {
         override fun onFinishClick() {
-            router.replaceAll(AppRoute.Wallet)
+            router.replaceAll(WalletFeatureEntry)
         }
     }
 }

@@ -37,10 +37,14 @@ import com.tangem.domain.onboarding.repository.OnboardingRepository
 import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.WalletLinkComponent
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.promobanners.api.swapcashback.CampaignsComponent
 import com.tangem.features.walletconnect.components.WcRoutingComponent
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
@@ -188,25 +192,25 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         router.replaceAll(initialRoute)
     }
 
-    private suspend fun resolveStartRoute(): AppRoute {
+    private suspend fun resolveStartRoute(): FeatureEntry {
         val userWallets = userWalletsListRepository.userWalletsSync()
 
         return when {
             userWallets.isEmpty() -> navigateForEmptyWallets()
-            userWallets.any { it.isLocked } -> AppRoute.Welcome(launchMode = launchMode)
-            else -> AppRoute.Wallet
+            userWallets.any { it.isLocked } -> WelcomeFeatureEntry(launchMode = launchMode)
+            else -> WalletFeatureEntry
         }
     }
 
-    private suspend fun onInitialRouteResolved(route: AppRoute) {
+    private suspend fun onInitialRouteResolved(route: FeatureEntry) {
         isInitialized.value = true
-        if (route is AppRoute.Wallet) trackSignInEvent()
+        if (route is WalletFeatureEntry) trackSignInEvent()
         checkForUnfinishedBackup()
     }
 
     // AppsFlyer deep links (referral, tpay_mobileonboard) are routed reactively by AppsFlyerDeeplinkRouter
     // once we settle on a screen a deep link may leave — not resolved here.
-    private fun navigateForEmptyWallets(): AppRoute = AppRoute.Home(launchMode = launchMode)
+    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionFeatureEntry(launchMode = launchMode)
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -297,9 +301,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private fun resumeUnfinishedBackup(scanResponse: ScanResponse) {
         router.replaceAll(
-            AppRoute.Onboarding(
+            OnboardingFeatureEntry(
                 scanResponse = scanResponse,
-                mode = AppRoute.Onboarding.Mode.ContinueFinalize,
+                mode = OnboardingFeatureEntry.Mode.ContinueFinalize,
             ),
         )
     }

@@ -3,11 +3,11 @@ package com.tangem.features.feed.earn.model.portfolio
 import arrow.core.left
 import arrow.core.right
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnType
@@ -23,10 +23,14 @@ import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSource
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -199,7 +203,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     earnType = EarnType.STAKING,
                     addedCurrency = solana,
                     stakingAvailability = StakingAvailability.Available(solanaStaking),
-                    expected = AppRoute.Staking(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana),
+                    expected = StakingFeatureEntry(userWalletId, solana, StakingIntegrationID.StakeKit.Coin.Solana),
                 ),
                 RouteModel(
                     trigger = trigger,
@@ -207,7 +211,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     addedCurrency = solana,
                     stakingAvailability = StakingAvailability.Available(solanaStaking),
                     screenSource = AnalyticsParam.ScreensSources.AllServices,
-                    expected = AppRoute.Staking(
+                    expected = StakingFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = solana,
                         integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
@@ -219,21 +223,21 @@ internal class EarnAddToPortfolioLauncherTest {
                     earnType = EarnType.STAKING,
                     addedCurrency = solana,
                     stakingAvailability = StakingAvailability.TemporaryUnavailable,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = solana),
+                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = solana),
                 ),
                 RouteModel(
                     trigger = trigger,
                     earnType = EarnType.STAKING,
                     addedCurrency = solana,
                     stakingAvailability = null,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = solana),
+                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = solana),
                 ),
                 RouteModel(
                     trigger = trigger,
                     earnType = EarnType.YIELD,
                     addedCurrency = usdt,
                     yieldAvailability = YieldSupplyAvailability.Available(apy = AVAILABLE_APY),
-                    expected = AppRoute.YieldSupplyEntry(
+                    expected = YieldSupplyFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = usdt,
                         apy = AVAILABLE_APY,
@@ -245,7 +249,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     addedCurrency = usdt,
                     yieldAvailability = YieldSupplyAvailability.Available(apy = AVAILABLE_APY),
                     screenSource = AnalyticsParam.ScreensSources.AllServices,
-                    expected = AppRoute.YieldSupplyEntry(
+                    expected = YieldSupplyFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = usdt,
                         apy = AVAILABLE_APY,
@@ -257,24 +261,24 @@ internal class EarnAddToPortfolioLauncherTest {
                     earnType = EarnType.YIELD,
                     addedCurrency = usdt,
                     yieldAvailability = YieldSupplyAvailability.Unavailable,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = usdt),
+                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = usdt),
                 ),
                 RouteModel(
                     trigger = trigger,
                     earnType = EarnType.YIELD,
                     addedCurrency = usdt,
                     yieldAvailability = null,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = usdt),
+                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = usdt),
                 ),
                 RouteModel(
                     trigger = trigger,
                     earnType = EarnType.VAULT,
                     addedCurrency = ethereum,
-                    expected = AppRoute.EarnEntry(
+                    expected = EarnFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = ethereum,
-                        source = AppRoute.EarnEntry.Source.Markets,
-                        start = AppRoute.EarnEntry.Start.Auto,
+                        source = EarnFeatureEntry.Source.Markets,
+                        start = EarnFeatureEntry.Start.Auto,
                     ),
                 ),
                 RouteModel(
@@ -282,7 +286,7 @@ internal class EarnAddToPortfolioLauncherTest {
                     earnType = EarnType.VAULT,
                     addedCurrency = ethereum,
                     isEarnEnabled = false,
-                    expected = AppRoute.CurrencyDetails(userWalletId = userWalletId, currency = ethereum),
+                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = ethereum),
                 ),
             )
         }
@@ -294,7 +298,7 @@ internal class EarnAddToPortfolioLauncherTest {
         val trigger: Trigger,
         val earnType: EarnType,
         val addedCurrency: CryptoCurrency,
-        val expected: AppRoute,
+        val expected: FeatureEntry,
         val isEarnEnabled: Boolean = true,
         val screenSource: AnalyticsParam.ScreensSources? = null,
         /** `null` makes the use case fail. */

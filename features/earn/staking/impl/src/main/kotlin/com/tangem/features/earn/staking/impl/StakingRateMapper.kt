@@ -1,6 +1,5 @@
 package com.tangem.features.earn.staking.impl
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.staking.model.StakingAvailability
@@ -14,6 +13,7 @@ import com.tangem.domain.staking.model.stakingSource
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.product.EarnRateEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
 import javax.inject.Inject
 
 internal class StakingRateMapper @Inject constructor() {
@@ -35,7 +35,7 @@ internal class StakingRateMapper @Inject constructor() {
             rate = EarnProductRate(fraction = reward.rate, type = reward.type.toEarnRateType()),
             isActive = isActive,
             source = status.value.stakingSource,
-            route = AppRoute.Staking(userWalletId, status.currency, option.integrationId),
+            route = StakingFeatureEntry(userWalletId, status.currency, option.integrationId),
         )
     }
 

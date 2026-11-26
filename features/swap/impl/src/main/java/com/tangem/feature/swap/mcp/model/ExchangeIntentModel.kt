@@ -1,7 +1,6 @@
 package com.tangem.feature.swap.mcp.model
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -20,6 +19,7 @@ import com.tangem.domain.swap.usecase.GetExchangeIntentUseCase
 import com.tangem.feature.swap.mcp.ExchangeIntentSwapRouteConverter
 import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldings
 import com.tangem.feature.swap.mcp.holdings.ExchangeIntentHoldingsResolver
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.swap.mcp.ExchangeIntentComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -224,16 +224,16 @@ internal class ExchangeIntentModel @Inject constructor(
     }
 
     /** Opens Swap in place of an open one, unless that one is an account flow: it is a different one using Swap. */
-    private fun openSwap(route: AppRoute.Swap) {
+    private fun openSwap(route: SwapFeatureEntry) {
         router.navigate(
             transformer = { stack ->
                 val currentRoute = stack.lastOrNull()
-                val isAccountFlowOnTop = currentRoute is AppRoute.Swap && currentRoute.accountFlow != null
+                val isAccountFlowOnTop = currentRoute is SwapFeatureEntry && currentRoute.accountFlow != null
                 when {
                     isAccountFlowOnTop && route !in stack -> stack + route
                     currentRoute == route -> stack
                     route in stack -> stack.take(stack.lastIndexOf(route) + 1)
-                    currentRoute is AppRoute.Swap -> stack.dropLast(1) + route
+                    currentRoute is SwapFeatureEntry -> stack.dropLast(1) + route
                     else -> stack + route
                 }
             },

@@ -35,6 +35,9 @@ dependencies {
 
     /* Project - Libs */
     implementation(projects.libs.tangemSdkApi)
+    implementation(projects.features.introduction.api)
+    implementation(projects.features.onboardingV2.api)
+    implementation(projects.features.wallet.api)
     implementation(tangemDeps.card.core)
 
     /* AndroidX */

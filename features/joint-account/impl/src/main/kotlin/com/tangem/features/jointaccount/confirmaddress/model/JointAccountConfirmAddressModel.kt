@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.confirmaddress.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -28,6 +27,7 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
@@ -183,7 +183,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
         val metaInfo = getWalletMetaInfoUseCase(params.userWalletId).getOrNull() ?: return
         if (uiState.value.isConfirming) return
 
-        router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo))
+        router.push(UsedeskFeatureEntry(walletMetaInfo = metaInfo))
     }
 
     private fun onConfirmClick() {

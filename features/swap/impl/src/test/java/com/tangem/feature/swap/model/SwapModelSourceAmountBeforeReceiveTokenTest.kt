@@ -2,7 +2,7 @@ package com.tangem.feature.swap.model
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.common.ui.account.AccountTitleUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.account.Account

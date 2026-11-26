@@ -1,7 +1,6 @@
 package com.tangem.features.pushnotifications.impl.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.notifications.NotificationId
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -14,6 +13,7 @@ import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.pushnotificationpreferences.MarkPushNotificationFirstActivationDoneUseCase
 import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
@@ -45,23 +45,23 @@ internal class PushNotificationsModel @Inject constructor(
     val params: PushNotificationsParams = paramsContainer.require()
 
     val source = when (params.source) {
-        AppRoute.PushNotification.Source.Stories -> AnalyticsParam.ScreensSources.Stories
-        AppRoute.PushNotification.Source.Main -> AnalyticsParam.ScreensSources.Main
-        AppRoute.PushNotification.Source.Onboarding,
-        AppRoute.PushNotification.Source.ColdCreation,
-        AppRoute.PushNotification.Source.HotCreation,
-        AppRoute.PushNotification.Source.FirstSignIn,
+        PushNotificationsFeatureEntry.Source.Stories -> AnalyticsParam.ScreensSources.Stories
+        PushNotificationsFeatureEntry.Source.Main -> AnalyticsParam.ScreensSources.Main
+        PushNotificationsFeatureEntry.Source.Onboarding,
+        PushNotificationsFeatureEntry.Source.ColdCreation,
+        PushNotificationsFeatureEntry.Source.HotCreation,
+        PushNotificationsFeatureEntry.Source.FirstSignIn,
         -> AnalyticsParam.ScreensSources.Onboarding
     }
 
     // Permission Status names the exact point; the soft-ask events keep their coarser, long-standing values.
     private val permissionStatusSource = when (params.source) {
-        AppRoute.PushNotification.Source.Stories -> AnalyticsParam.ScreensSources.Stories
-        AppRoute.PushNotification.Source.Main -> AnalyticsParam.ScreensSources.MainRequestSheet
-        AppRoute.PushNotification.Source.Onboarding -> AnalyticsParam.ScreensSources.Onboarding
-        AppRoute.PushNotification.Source.ColdCreation -> AnalyticsParam.ScreensSources.ColdCreation
-        AppRoute.PushNotification.Source.HotCreation -> AnalyticsParam.ScreensSources.HotCreation
-        AppRoute.PushNotification.Source.FirstSignIn -> AnalyticsParam.ScreensSources.FirstSignIn
+        PushNotificationsFeatureEntry.Source.Stories -> AnalyticsParam.ScreensSources.Stories
+        PushNotificationsFeatureEntry.Source.Main -> AnalyticsParam.ScreensSources.MainRequestSheet
+        PushNotificationsFeatureEntry.Source.Onboarding -> AnalyticsParam.ScreensSources.Onboarding
+        PushNotificationsFeatureEntry.Source.ColdCreation -> AnalyticsParam.ScreensSources.ColdCreation
+        PushNotificationsFeatureEntry.Source.HotCreation -> AnalyticsParam.ScreensSources.HotCreation
+        PushNotificationsFeatureEntry.Source.FirstSignIn -> AnalyticsParam.ScreensSources.FirstSignIn
     }
 
     private val _isDoubleAskSheetShown = MutableStateFlow(false)
@@ -131,7 +131,7 @@ internal class PushNotificationsModel @Inject constructor(
     }
 
     private fun isOnWalletScreen(): Boolean =
-        params.isBottomSheet && params.source == AppRoute.PushNotification.Source.Main
+        params.isBottomSheet && params.source == PushNotificationsFeatureEntry.Source.Main
 
     private suspend fun proceedAfterLater() {
         neverRequestPermissionUseCase(PUSH_PERMISSION)

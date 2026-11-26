@@ -1,7 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.SECTION_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -13,6 +12,7 @@ import com.tangem.domain.markets.GetTokenMarketInfoUseCase
 import com.tangem.domain.markets.PreselectedTokenDetailsSection
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,7 +29,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
 
         if (tokenId.isNullOrEmpty()) {
             TangemLogger.e("Markets token details deeplink does not contain token_id")
-            router.push(AppRoute.Markets())
+            router.push(FeedFeatureEntry.Markets())
             return
         }
 
@@ -49,7 +49,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
             }
 
             router.push(
-                AppRoute.MarketsTokenDetails(
+                FeedFeatureEntry.MarketsTokenDetails(
                     token = TokenMarketParams(
                         id = rawTokenId,
                         name = tokenInfo.name,

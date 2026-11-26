@@ -36,6 +36,8 @@ dependencies {
     /** Features api */
     implementation(projects.features.moneyAccount.main.api)
     implementation(projects.features.tangempay.details.api)
+    implementation(projects.features.moneyAccount.details.api)
+    implementation(projects.features.tangempay.onboarding.api)
 
     /** Compose */
     api(deps.compose.foundation)

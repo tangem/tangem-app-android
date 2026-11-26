@@ -17,6 +17,13 @@ dependencies {
     api(projects.features.onboardingV2.api)
     api(projects.features.wallet.api)
     implementation(projects.features.introduction.api)
+    implementation(projects.features.addressBook.api)
+    implementation(projects.features.disclaimer.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.usedesk.api)
+    implementation(projects.features.walletSettings.api)
+    implementation(projects.features.walletconnect.api)
+    implementation(projects.store.features.appSettings.api)
 
     /* Project - Core */
     api(projects.core.analytics)

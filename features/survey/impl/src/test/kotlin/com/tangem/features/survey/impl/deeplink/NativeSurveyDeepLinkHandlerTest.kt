@@ -2,9 +2,9 @@ package com.tangem.features.survey.impl.deeplink
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.opener.NativeSurveyOpener
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
@@ -89,12 +89,12 @@ internal class NativeSurveyDeepLinkHandlerTest {
                 "repeat_after_days" to "180",
                 "channel" to "push",
             ),
-            expected = request(source = AppRoute.NativeSurvey.Source.PUSH, stage = "funded_30d", repeatAfterDays = 180),
+            expected = request(source = SurveyFeatureEntry.NativeSurvey.Source.PUSH, stage = "funded_30d", repeatAfterDays = 180),
         ),
         LinkModel(
             case = "banner channel",
             queryParams = mapOf("survey_id" to "283996", "channel" to "banner"),
-            expected = request(source = AppRoute.NativeSurvey.Source.BANNER),
+            expected = request(source = SurveyFeatureEntry.NativeSurvey.Source.BANNER),
         ),
         LinkModel(
             case = "unknown channel",
@@ -124,7 +124,7 @@ internal class NativeSurveyDeepLinkHandlerTest {
     )
 
     private fun request(
-        source: AppRoute.NativeSurvey.Source = AppRoute.NativeSurvey.Source.LINK,
+        source: SurveyFeatureEntry.NativeSurvey.Source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
         stage: String = "",
         repeatAfterDays: Int? = null,
     ) = NativeSurveyOpener.Request(

@@ -1,12 +1,14 @@
 package com.tangem.features.jointaccount.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.jointaccount.entry.JointAccountInnerRoute
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -35,8 +37,8 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         clearMocks(router, jointAccountFeatureToggles, analyticsEventHandler)
         every { jointAccountFeatureToggles.isJointAccountEnabled } returns true
         coEvery { router.contains(any()) } returns false
-        every { router.push(any<AppRoute>(), any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } just Runs
+        every { router.push(any<FeatureEntry>(), any()) } just Runs
+        every { router.popTo(any<FeatureEntry>(), any()) } just Runs
     }
 
     @ParameterizedTest
@@ -52,12 +54,12 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         // Assert
         if (model.expectedInviteId != null) {
             verify {
-                router.push(route = AppRoute.JointAccountJoin(inviteId = model.expectedInviteId), onComplete = any())
+                router.push(route = JointAccountInnerRoute.JointAccountJoin(inviteId = model.expectedInviteId), onComplete = any())
             }
             verify(exactly = 1) { analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteLinkOpened()) }
         } else {
-            verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-            verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
         }
     }
@@ -73,14 +75,14 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-        verify { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
     fun `GIVEN the same invite already in the stack WHEN handle deeplink THEN nothing is pushed`() = runTest {
         // Arrange
-        coEvery { router.contains(AppRoute.JointAccountJoin(inviteId = "test-invite-id")) } returns true
+        coEvery { router.contains(JointAccountInnerRoute.JointAccountJoin(inviteId = "test-invite-id")) } returns true
         val uri = fakeUri(listOf("joint-account", "join", "test-invite-id"))
 
         // Act
@@ -88,15 +90,15 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<AppRoute>(), any()) }
-        verify(exactly = 0) { router.popTo(any<AppRoute>(), any()) }
+        verify(exactly = 0) { router.push(any<FeatureEntry>(), any()) }
+        verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
     @Test
     fun `GIVEN another invite on top WHEN handle deeplink THEN the new invite is pushed`() = runTest {
         // Arrange
-        coEvery { router.contains(AppRoute.JointAccountJoin(inviteId = "other-invite-id")) } returns true
+        coEvery { router.contains(JointAccountInnerRoute.JointAccountJoin(inviteId = "other-invite-id")) } returns true
         val uri = fakeUri(listOf("joint-account", "join", "test-invite-id"))
 
         // Act
@@ -104,7 +106,7 @@ internal class JointAccountInviteDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.push(route = AppRoute.JointAccountJoin(inviteId = "test-invite-id"), onComplete = any()) }
+        verify { router.push(route = JointAccountInnerRoute.JointAccountJoin(inviteId = "test-invite-id"), onComplete = any()) }
     }
 
     private fun provideTestModels() = listOf(

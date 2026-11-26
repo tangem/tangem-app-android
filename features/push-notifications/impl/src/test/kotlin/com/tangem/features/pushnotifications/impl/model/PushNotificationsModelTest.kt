@@ -2,13 +2,13 @@ package com.tangem.features.pushnotifications.impl.model
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.notifications.NotificationId
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,6 +16,8 @@ import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.pushnotificationpreferences.MarkPushNotificationFirstActivationDoneUseCase
 import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
@@ -100,7 +102,7 @@ internal class PushNotificationsModelTest {
         val model = createModel(
             testScope = this,
             isBottomSheet = true,
-            source = AppRoute.PushNotification.Source.Main,
+            source = PushNotificationsFeatureEntry.Source.Main,
         )
         advanceUntilIdle()
 
@@ -377,7 +379,7 @@ internal class PushNotificationsModelTest {
     @ParameterizedTest
     @MethodSource("providePermissionStatusSources")
     fun `GIVEN a source WHEN permission is answered THEN Permission Status carries the point it came from`(
-        source: AppRoute.PushNotification.Source,
+        source: PushNotificationsFeatureEntry.Source,
         expected: AnalyticsParam.ScreensSources,
         isAllowed: Boolean,
     ) = runTest {
@@ -404,14 +406,14 @@ internal class PushNotificationsModelTest {
     private fun createMainSheetModel(testScope: TestScope): PushNotificationsModel = createModel(
         testScope = testScope,
         isBottomSheet = true,
-        source = AppRoute.PushNotification.Source.Main,
+        source = PushNotificationsFeatureEntry.Source.Main,
     )
 
     private fun createModel(
         testScope: TestScope,
         isBottomSheet: Boolean = false,
-        source: AppRoute.PushNotification.Source = AppRoute.PushNotification.Source.Onboarding,
-        nextRoute: AppRoute? = null,
+        source: PushNotificationsFeatureEntry.Source = PushNotificationsFeatureEntry.Source.Onboarding,
+        nextRoute: FeatureEntry? = null,
         paramsContainer: ParamsContainer = MutableParamsContainer(
             value = PushNotificationsParams(
                 isBottomSheet = isBottomSheet,
@@ -436,16 +438,16 @@ internal class PushNotificationsModelTest {
     }
 
     companion object {
-        val NEXT_ROUTE: AppRoute = AppRoute.Home()
+        val NEXT_ROUTE: FeatureEntry = IntroductionFeatureEntry()
 
         @JvmStatic
         fun providePermissionStatusSources(): List<Arguments> = listOf(
-            AppRoute.PushNotification.Source.Stories to AnalyticsParam.ScreensSources.Stories,
-            AppRoute.PushNotification.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
-            AppRoute.PushNotification.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
-            AppRoute.PushNotification.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
-            AppRoute.PushNotification.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
-            AppRoute.PushNotification.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
+            PushNotificationsFeatureEntry.Source.Stories to AnalyticsParam.ScreensSources.Stories,
+            PushNotificationsFeatureEntry.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
+            PushNotificationsFeatureEntry.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
+            PushNotificationsFeatureEntry.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
+            PushNotificationsFeatureEntry.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
+            PushNotificationsFeatureEntry.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
         ).flatMap { (source, expected) ->
             listOf(Arguments.of(source, expected, true), Arguments.of(source, expected, false))
         }

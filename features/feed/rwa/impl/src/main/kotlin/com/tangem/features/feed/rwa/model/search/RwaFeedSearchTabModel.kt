@@ -1,6 +1,5 @@
 package com.tangem.features.feed.rwa.model.search
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.markets.tokenselector.UserAssetEntrySectionsConverter
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -37,6 +36,7 @@ import com.tangem.features.feed.rwa.model.list.RwaSort
 import com.tangem.features.feed.rwa.ui.state.RwaSearchListUM
 import com.tangem.features.feed.rwa.ui.state.RwaSearchPortfolioUM
 import com.tangem.features.feed.rwa.ui.state.RwaSearchUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -395,7 +395,7 @@ internal class RwaFeedSearchTabModel @Inject constructor(
         )
         // not a FeedRoute: FeedRouter falls through to the app router for these
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

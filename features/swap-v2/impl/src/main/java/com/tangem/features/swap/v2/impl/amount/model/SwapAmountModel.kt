@@ -3,7 +3,6 @@ package com.tangem.features.swap.v2.impl.amount.model
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.amountScreen.converters.MaxEnterAmountConverter
 import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.common.ui.amountScreen.models.EnterAmountBoundary
@@ -14,6 +13,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.ui.utils.parseBigDecimal
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.swap.v2.impl.amount.store.SwapBestRateAnimationStore
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -325,11 +325,11 @@ internal class SwapAmountModel @Inject constructor(
             val isEditMode = amountParams.route.isEditMode
             val selectedCurrency = (uiState.value as? SwapAmountUM.Content)?.secondaryCryptoCurrencyStatus?.currency
             router.push(
-                AppRoute.ChooseManagedTokens(
+                ManageTokensFeatureEntry.ChooseManagedTokens(
                     userWalletId = userWallet.walletId,
                     initialCurrency = primaryCryptoCurrency,
                     selectedCurrency = selectedCurrency.takeIf { isEditMode },
-                    source = AppRoute.ChooseManagedTokens.Source.SendViaSwap,
+                    source = ManageTokensFeatureEntry.ChooseManagedTokens.Source.SendViaSwap,
                     shouldShowSendViaSwapNotification = isShowSendViaSwapNotification,
                     analyticsCategoryName = params.analyticsCategoryName,
                 ),

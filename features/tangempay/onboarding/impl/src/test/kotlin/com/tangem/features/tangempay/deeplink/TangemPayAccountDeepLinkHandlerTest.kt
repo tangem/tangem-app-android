@@ -1,8 +1,8 @@
 package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
@@ -13,6 +13,9 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
@@ -51,7 +54,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
         clearMocks(router, userWalletsListRepository, paymentAccountStatusFetcher, paymentAccountStatusSupplier)
         mockkObject(TangemLogger)
         every { TangemLogger.i(any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         coEvery { userWalletsListRepository.selectedUserWalletSync() } returns unlockedWallet()
         every { paymentAccountStatusSupplier.invoke(any<UserWalletId>()) } returns flowOf(paymentStatus())
     }
@@ -81,7 +84,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    route = AppRoute.TangemPayDetails(status = status, initialRoute = model.expectedRoute),
+                    route = TangemPayDetailsFeatureEntry(status = status, initialRoute = model.expectedRoute),
                     onComplete = any(),
                 )
             }
@@ -118,9 +121,9 @@ internal class TangemPayAccountDeepLinkHandlerTest {
 
             // Assert
             verify(exactly = 1) {
-                router.push(route = AppRoute.TangemPayVerified(userWalletId = USER_WALLET_ID), onComplete = any())
+                router.push(route = TangemPayOnboardingFeatureEntry.TangemPayVerified(userWalletId = USER_WALLET_ID), onComplete = any())
             }
-            verify(exactly = 0) { router.push(any<AppRoute.TangemPayDetails>(), any()) }
+            verify(exactly = 0) { router.push(any<TangemPayDetailsFeatureEntry>(), any()) }
         }
 
         @Test
@@ -135,7 +138,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
 
             // Assert
             verify(exactly = 0) { router.push(any(), any()) }
-            verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         }
     }
 
@@ -157,9 +160,9 @@ internal class TangemPayAccountDeepLinkHandlerTest {
 
             // Assert
             verify(exactly = if (model.isOpenable) 1 else 0) {
-                router.push(any<AppRoute.TangemPayDetails>(), any())
+                router.push(any<TangemPayDetailsFeatureEntry>(), any())
             }
-            verify(atLeast = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+            verify(atLeast = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         }
 
         @Test
@@ -172,8 +175,8 @@ internal class TangemPayAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
-            verify(exactly = 0) { router.push(any<AppRoute.TangemPayDetails>(), any()) }
+            verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
+            verify(exactly = 0) { router.push(any<TangemPayDetailsFeatureEntry>(), any()) }
         }
 
         @Test
@@ -186,7 +189,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 0) { router.push(any<AppRoute.TangemPayDetails>(), any()) }
+            verify(exactly = 0) { router.push(any<TangemPayDetailsFeatureEntry>(), any()) }
         }
 
         @Test
@@ -199,7 +202,7 @@ internal class TangemPayAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 0) { router.push(any<AppRoute.TangemPayDetails>(), any()) }
+            verify(exactly = 0) { router.push(any<TangemPayDetailsFeatureEntry>(), any()) }
         }
 
         private fun provideTestModels() = listOf(

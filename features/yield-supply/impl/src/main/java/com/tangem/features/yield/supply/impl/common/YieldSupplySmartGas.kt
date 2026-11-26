@@ -3,7 +3,7 @@ package com.tangem.features.yield.supply.impl.common
 import arrow.core.Either
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.TransactionSender
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.domain.models.currency.CryptoCurrency

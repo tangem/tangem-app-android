@@ -17,6 +17,7 @@ dependencies {
     api(projects.features.tokenRecieve.api)
     api(projects.features.wallet.api)
     implementation(projects.features.manageTokens.api)
+    implementation(projects.features.tokendetails.api)
 
     /** Core modules */
     api(projects.core.analytics)
