@@ -37,6 +37,7 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionWithdrawalInterac
 import com.tangem.domain.polymarket.model.PredictionTransferCallCodec
 import com.tangem.domain.polymarket.signing.PolymarketSigningSession
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.polymarket.usecase.AwaitDelayedPredictionOrderUseCase
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
@@ -415,6 +416,7 @@ internal object PolymarketDomainModule {
         polymarketOnboardedStore: PolymarketOnboardedStore,
         predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
         fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
+        walletRelinker: PolymarketWalletRelinker,
     ): RunPolymarketOnboardingInteractor = RunPolymarketOnboardingInteractor(
         signingSession = signingSession,
         deriveAddresses = deriveAddresses,
@@ -428,6 +430,7 @@ internal object PolymarketDomainModule {
         polymarketOnboardedStore = polymarketOnboardedStore,
         predictionAccountStatusFetcher = predictionAccountStatusFetcher,
         fastTradingSigning = fastTradingSigning,
+        walletRelinker = walletRelinker,
     )
 
     @Provides

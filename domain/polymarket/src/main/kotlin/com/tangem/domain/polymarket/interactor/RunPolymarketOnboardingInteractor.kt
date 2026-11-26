@@ -13,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
 import com.tangem.domain.polymarket.model.PolymarketSignedOnboarding
+import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
 import com.tangem.domain.polymarket.signing.PolymarketApprovalsPayload
@@ -31,6 +32,7 @@ import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
 import com.tangem.domain.polymarket.usecase.isRetryable
 import com.tangem.domain.polymarket.usecase.toOnboardingError
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -71,8 +73,11 @@ class RunPolymarketOnboardingInteractor(
     private val polymarketOnboardedStore: PolymarketOnboardedStore,
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
     private val fastTradingSigning: PolymarketOnboardingAuthorizationSigning,
+    private val walletRelinker: PolymarketWalletRelinker,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
+
+    private val approvalsSender = OnceLinkedApprovalsSender(submitApprovals, walletRelinker, nowMillis)
 
     operator fun invoke(
         userWalletId: UserWalletId,
@@ -263,7 +268,7 @@ class RunPolymarketOnboardingInteractor(
             if (!current.isDeployComplete()) {
                 current = awaitStatus(addresses, PolymarketWalletStatus.DEPLOYED, from = current) ?: return
             }
-            current = step { submitApprovals(addresses, requireNotNull(signed.approvals)) } ?: return
+            current = step { approvalsSender.submit(addresses, requireNotNull(signed.approvals)) } ?: return
             if (reportFailure(current)) return
         }
 
@@ -433,5 +438,32 @@ class RunPolymarketOnboardingInteractor(
         const val MAX_CONSECUTIVE_POLL_FAILURES = 3
         const val MILLIS_IN_SECOND = 1000L
         const val NETWORK_IN_SESSION_TIMEOUT_MILLIS = 10_000L
+    }
+}
+
+private class OnceLinkedApprovalsSender(
+    private val submitApprovals: SubmitApprovalsUseCase,
+    private val walletRelinker: PolymarketWalletRelinker,
+    private val nowMillis: () -> Long,
+) {
+
+    suspend fun submit(
+        addresses: PolymarketAddresses,
+        approvals: PolymarketSignedOnboarding.SignedApprovals,
+    ): Either<PolymarketOnboardingError, PolymarketWalletStatus> {
+        val userWalletId = addresses.userWalletId
+        val submitted = submitApprovals(addresses, approvals)
+        if (submitted.leftOrNull() != UNLINKED) return submitted
+        if (PolymarketRelayerDeadline.isExpired(approvals.payload.deadline, nowMillis())) return submitted
+        if (!walletRelinker.relink(userWalletId)) return submitted
+
+        TangemLogger.i("Onboarding: sending the signed approvals again after linking the wallet")
+        return submitApprovals(addresses, approvals).onLeft {
+            if (it == UNLINKED) walletRelinker.stopAsking(userWalletId)
+        }
+    }
+
+    private companion object {
+        val UNLINKED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)
     }
 }

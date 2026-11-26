@@ -73,8 +73,15 @@ internal class PolymarketPositionResultModel @Inject constructor(
             )
             walletLinkRetry.retryOnceLinked(
                 userWalletId = params.userWalletId,
-                isNotAuthorized = { failure -> failure == PredictionClaimFailure.WalletNotAuthorized },
-                action = { claimInteractor.claim(claimParams) },
+                result = claimInteractor.claim(claimParams),
+                isNotAuthorized = { failure -> failure.isNotAuthorized() },
+                retry = { refusal ->
+                    if (refusal is PredictionClaimFailure.SignedNotAuthorized) {
+                        claimInteractor.resubmit(params = claimParams, batch = refusal.batch)
+                    } else {
+                        claimInteractor.claim(claimParams)
+                    }
+                },
             ).fold(
                 ifLeft = { failure ->
                     setClaimProgress(isInProgress = false)
@@ -116,6 +123,10 @@ internal class PolymarketPositionResultModel @Inject constructor(
                     else -> showError(R.string.prediction_claim_error_generic)
                 }
             }
+            is PredictionClaimFailure.SignedNotAuthorized -> {
+                TangemLogger.e("The backend refused the signed claim: the wallet is not linked to the device")
+                showError(R.string.prediction_claim_error_generic)
+            }
             PredictionClaimFailure.WalletBusy -> showError(R.string.prediction_session_key_wallet_busy)
             is PredictionClaimFailure.NothingToRedeem -> {
                 TangemLogger.i(
@@ -136,6 +147,9 @@ internal class PolymarketPositionResultModel @Inject constructor(
             }
         }
     }
+
+    private fun PredictionClaimFailure.isNotAuthorized(): Boolean =
+        this == PredictionClaimFailure.WalletNotAuthorized || this is PredictionClaimFailure.SignedNotAuthorized
 
     private fun setClaimProgress(isInProgress: Boolean) {
         uiState.update { state ->
