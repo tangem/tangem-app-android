@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class DefaultTransactionRepositoryTest {
 
@@ -108,6 +109,47 @@ internal class DefaultTransactionRepositoryTest {
             // Assert
             assertThat(actual.callData()).isNotInstanceOf(EthereumYieldSupplyUpgradeToAndCallCallData::class.java)
             coVerify(exactly = 0) { walletManagersFacade.wrapYieldSendWithModuleUpgrade(any(), any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN coin transfer with custom nonce WHEN createTransferTransaction THEN extras carry the nonce`() =
+            runTest {
+                // Arrange
+                val repository = createRepository()
+
+                // Act
+                val actual = repository.createTransfer(amount = coinAmount, nonce = CUSTOM_NONCE)
+
+                // Assert
+                assertThat(actual.extras).isEqualTo(EthereumTransactionExtras(nonce = CUSTOM_NONCE))
+            }
+
+        @Test
+        fun `GIVEN token transfer with custom nonce WHEN createTransferTransaction THEN extras carry the nonce`() =
+            runTest {
+                // Arrange
+                val repository = createRepository()
+
+                // Act
+                val actual = repository.createTransfer(
+                    amount = Amount(token = token, value = BigDecimal.ONE),
+                    nonce = CUSTOM_NONCE,
+                )
+
+                // Assert
+                assertThat((actual.extras as EthereumTransactionExtras).nonce).isEqualTo(CUSTOM_NONCE)
+            }
+
+        @Test
+        fun `GIVEN coin transfer without nonce WHEN createTransferTransaction THEN no extras`() = runTest {
+            // Arrange
+            val repository = createRepository()
+
+            // Act
+            val actual = repository.createTransfer(amount = coinAmount)
+
+            // Assert
+            assertThat(actual.extras).isNull()
         }
     }
 
@@ -327,16 +369,18 @@ internal class DefaultTransactionRepositoryTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
-    private suspend fun DefaultTransactionRepository.createTransfer(amount: Amount): TransactionData.Uncompiled =
-        createTransferTransaction(
-            amount = amount,
-            fee = null,
-            memo = null,
-            destination = DESTINATION_ADDRESS,
-            userWalletId = userWalletId,
-            network = network,
-            nonce = null,
-        )
+    private suspend fun DefaultTransactionRepository.createTransfer(
+        amount: Amount,
+        nonce: BigInteger? = null,
+    ): TransactionData.Uncompiled = createTransferTransaction(
+        amount = amount,
+        fee = null,
+        memo = null,
+        destination = DESTINATION_ADDRESS,
+        userWalletId = userWalletId,
+        network = network,
+        nonce = nonce,
+    )
 
     private fun TransactionData.Uncompiled.callData(): SmartContractCallData =
         requireNotNull((extras as EthereumTransactionExtras).callData)
@@ -363,6 +407,10 @@ internal class DefaultTransactionRepositoryTest {
             transactionExtrasType = Network.TransactionExtrasType.NONE,
             nameResolvingType = Network.NameResolvingType.NONE,
         )
+
+        val CUSTOM_NONCE: BigInteger = BigInteger.valueOf(13)
+
+        val coinAmount = Amount(value = BigDecimal.ONE, blockchain = Blockchain.Ethereum)
 
         val token = Token(
             name = "USD Coin",
