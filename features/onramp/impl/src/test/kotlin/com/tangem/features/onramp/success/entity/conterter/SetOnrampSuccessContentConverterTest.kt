@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -103,10 +105,14 @@ internal class SetOnrampSuccessContentConverterTest {
         assertThat(actual.transactionId).isEqualTo("ext-123")
     }
 
-    @Test
-    fun `GIVEN no external tx id WHEN convert THEN transaction id falls back to express tx id`() {
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["   "])
+    fun `GIVEN missing or blank external tx id WHEN convert THEN transaction id falls back to express tx id`(
+        externalTxId: String?,
+    ) {
         // Arrange
-        val status = onrampStatus(externalTxId = null)
+        val status = onrampStatus(externalTxId = externalTxId)
 
         // Act
         val actual = converter.convert(status).asContent()
