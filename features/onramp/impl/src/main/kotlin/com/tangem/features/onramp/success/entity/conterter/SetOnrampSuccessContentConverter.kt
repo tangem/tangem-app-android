@@ -55,7 +55,7 @@ internal class SetOnrampSuccessContentConverter(
             providerImageUrl = transaction.providerImageUrl,
             statusBlock = convertStatuses(
                 status = value.status,
-                externalTxId = value.externalTxId,
+                externalTxId = value.transactionId,
             ),
             activeStatus = value.status,
             statusVariant = value.status.toScreenVariant(),
