@@ -214,7 +214,8 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
                 )
                 val content = uiState.updateAndGet(transformer::transform).content
                 val isReloading = (content as? CollectiblesDiscoveryUM.ContentUM.Content)?.isReloading == true
-                reloadingShownAt = if (isReloading) TimeSource.Monotonic.markNow() else null
+                val isLoading = content is CollectiblesDiscoveryUM.ContentUM.Loading
+                reloadingShownAt = if (isReloading || isLoading) TimeSource.Monotonic.markNow() else null
             }
             // Building the whole rows list is list-sized work; keep it off the main thread.
             .flowOn(dispatchers.default)

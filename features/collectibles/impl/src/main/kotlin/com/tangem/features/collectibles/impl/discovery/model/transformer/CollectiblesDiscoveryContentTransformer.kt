@@ -41,7 +41,7 @@ internal class CollectiblesDiscoveryContentTransformer(
             is PaginationStatus.InitialLoading,
             -> when (prev) {
                 is CollectiblesDiscoveryUM.ContentUM.Content -> prev.copy(isReloading = true)
-                is CollectiblesDiscoveryUM.ContentUM.Empty -> prev
+                is CollectiblesDiscoveryUM.ContentUM.Empty,
                 is CollectiblesDiscoveryUM.ContentUM.Loading,
                 is CollectiblesDiscoveryUM.ContentUM.Error,
                 -> CollectiblesDiscoveryUM.ContentUM.Loading
