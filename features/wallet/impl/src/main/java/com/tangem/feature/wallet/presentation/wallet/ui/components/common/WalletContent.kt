@@ -93,30 +93,32 @@ internal fun WalletListContent(
                         modifier = movableItemModifier,
                     )
                 }
-            } else when (val tangemPayGroupUM = currentWallet.tangemPayGroupUM) {
-                is TangemPayGroupUM.Content -> tangemPayGroup(
-                    groupUM = tangemPayGroupUM,
-                    tangemPayComponent = tangemPayComponent,
-                    tangemPayUM = currentWallet.tangemPayMainUM,
-                    moneyAccountComponent = moneyAccountComponent,
-                    moneyAccountUM = currentWallet.moneyAccountMainUM,
-                    isBalanceHidden = isBalanceHidden,
-                    modifier = movableItemModifier,
-                )
-                TangemPayGroupUM.Hidden -> {
-                    tangemPay(
+            } else {
+                when (val tangemPayGroupUM = currentWallet.tangemPayGroupUM) {
+                    is TangemPayGroupUM.Content -> tangemPayGroup(
+                        groupUM = tangemPayGroupUM,
                         tangemPayComponent = tangemPayComponent,
                         tangemPayUM = currentWallet.tangemPayMainUM,
-                        isBalanceHidden = isBalanceHidden,
-                        modifier = itemModifier,
-                    )
-
-                    moneyAccount(
                         moneyAccountComponent = moneyAccountComponent,
                         moneyAccountUM = currentWallet.moneyAccountMainUM,
                         isBalanceHidden = isBalanceHidden,
-                        modifier = itemModifier,
+                        modifier = movableItemModifier,
                     )
+                    TangemPayGroupUM.Hidden -> {
+                        tangemPay(
+                            tangemPayComponent = tangemPayComponent,
+                            tangemPayUM = currentWallet.tangemPayMainUM,
+                            isBalanceHidden = isBalanceHidden,
+                            modifier = itemModifier,
+                        )
+
+                        moneyAccount(
+                            moneyAccountComponent = moneyAccountComponent,
+                            moneyAccountUM = currentWallet.moneyAccountMainUM,
+                            isBalanceHidden = isBalanceHidden,
+                            modifier = itemModifier,
+                        )
+                    }
                 }
             }
 
