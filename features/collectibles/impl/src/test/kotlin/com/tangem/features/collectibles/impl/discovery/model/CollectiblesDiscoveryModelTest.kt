@@ -576,6 +576,31 @@ internal class CollectiblesDiscoveryModelTest {
         }
 
     @Test
+    fun `GIVEN a query over a selected category WHEN search is closed THEN the catalogue reloads once`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+        advanceUntilIdle()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        fixture.model.uiState.value.search.onQueryChange("pokemon")
+        advanceUntilIdle()
+
+        // Act
+        fixture.model.uiState.value.search.onCloseClick?.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(fixture.actions)
+            .containsExactly(
+                reload(),
+                reload(categoryId = "sports"),
+                reload(search = "pokemon"),
+                reload(categoryId = "sports"),
+            )
+            .inOrder()
+    }
+
+    @Test
     fun `GIVEN an active search WHEN back is pressed THEN search is closed and the screen stays`() = runTest {
         // Arrange
         val fixture = startModel()
