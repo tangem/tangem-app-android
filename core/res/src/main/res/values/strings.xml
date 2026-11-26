@@ -3396,8 +3396,8 @@
   <string name="swapping_high_price_impact_title">High price impact</string>
   <string name="swapping_insufficient_funds">Insufficient funds</string>
   <string name="swapping_insufficient_funds_description">Not enough funds to complete this transaction. Reduce the amount to receive or add more funds.</string>
-  <string name="swapping_liquidity_exceeded_text">This trade exceeds available liquidity and would result in a significantly worse rate. Try reducing the amount, choosing different provider or token.</string>
-  <string name="swapping_liquidity_impact_text">This trade size may significantly affect the price. You will receive less than the current market rate. Try reducing the amount, choosing different provider or token.</string>
+  <string name="swapping_liquidity_exceeded_text">This trade exceeds available liquidity and would result in a significantly worse rate. Try reducing the amount or choosing a different provider or token.</string>
+  <string name="swapping_liquidity_impact_text">This trade size may significantly affect the price. You will receive less than the current market rate. Try reducing the amount or choosing a different provider or token.</string>
   <string name="swapping_liquidity_impact_title">Liquidity impact</string>
   <string name="swapping_permission_header">Give Permission</string>
   <string name="swapping_rate_experience_button">Rate experience</string>
@@ -4126,6 +4126,10 @@
     <item quantity="one">Top %d asset</item>
     <item quantity="other">Top %d assets</item>
   </plurals>
+  <string name="transaction_history_account_activated">Account activated</string>
+  <string name="transaction_history_account_activated_subtitle">for network reserve</string>
+  <string name="transaction_history_account_activation_explanation_description">Your %1$s account is now active. %2$s is held as a required network reserve.</string>
+  <string name="transaction_history_account_activation_explanation_title">What does that mean?</string>
   <string name="transaction_history_approve_high_risk_subtitle">You\'re connected. Funds may be at risk. Consider revoking access.</string>
   <string name="transaction_history_approve_high_risk_title">High Risk</string>
   <string name="transaction_history_approved_amount">Approved amount</string>
@@ -4622,6 +4626,7 @@
   <string name="wc_connections_no_walletconnect_wallets">None of your wallets support WalletConnect</string>
   <string name="wc_connections_qr_scan_hint">Open the dApp or AI agent and scan its connection QR code.</string>
   <string name="wc_connections_subtitle">Connect to dApps or MCP</string>
+  <string name="wc_connections_unlock_wallets_toast">Unlock your wallets to view connections</string>
   <string name="wc_contents">Contents</string>
   <string name="wc_copy_data_button_text">Copy data</string>
   <string name="wc_custom_allowance_title">Custom allowance</string>
