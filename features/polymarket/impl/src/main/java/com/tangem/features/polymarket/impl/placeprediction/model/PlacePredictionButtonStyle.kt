@@ -42,11 +42,13 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
     private var signingWindowExpiry: Job? = null
 
     init {
-        getUserWalletUseCase(userWalletId).onRight { userWallet ->
-            val style = if (userWallet.isHotWallet) PlaceButtonStyleUM.HOLD else PlaceButtonStyleUM.CARD
-            ownerStyle = style
-            uiState.update { it.copy(placeButtonStyle = style) }
-        }
+        getUserWalletUseCase(userWalletId)
+            .onRight { userWallet ->
+                val style = if (userWallet.isHotWallet) PlaceButtonStyleUM.HOLD else PlaceButtonStyleUM.CARD
+                ownerStyle = style
+                uiState.update { state -> state.copy(placeButtonStyle = style, isSignerKnown = false) }
+            }
+            .onLeft { uiState.update { state -> state.copy(isSignerKnown = true) } }
     }
 
     fun checkSessionKey() {
@@ -90,6 +92,7 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
         if (sessionKeyStyle != PlaceButtonStyleUM.PLAIN) return
 
         sessionKeyStyle = null
+        uiState.update { it.copy(isSignerKnown = false) }
         checkSessionKey()
     }
 
@@ -101,7 +104,9 @@ internal class PlacePredictionButtonStyle @AssistedInject constructor(
 
     fun applyIfIdle() {
         val style = sessionKeyStyle ?: return
-        uiState.update { state -> if (state.submit is SubmitUM.Idle) state.copy(placeButtonStyle = style) else state }
+        uiState.update { state ->
+            if (state.submit is SubmitUM.Idle) state.copy(placeButtonStyle = style, isSignerKnown = true) else state
+        }
     }
 
     @AssistedFactory
