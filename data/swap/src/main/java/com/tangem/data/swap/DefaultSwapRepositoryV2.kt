@@ -11,6 +11,7 @@ import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.swap.converter.SwapDataConverter
 import com.tangem.data.swap.converter.TokenInfoConverter
 import com.tangem.datasource.api.common.response.getOrThrow
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.express.models.*
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -29,7 +30,6 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.grow.datasource.crypto.DataSignatureVerifier
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.request.ExchangeSentRequestBody
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo
 import com.tangem.grow.datasource.express.models.request.PairsRequestBody
 import com.tangem.grow.datasource.express.models.response.ExchangeDataResponseWithTxDetails
@@ -52,6 +52,7 @@ import javax.inject.Inject
 internal class DefaultSwapRepositoryV2 @Inject constructor(
     private val tangemExpressApi: TangemExpressApi,
     private val expressRepository: ExpressRepository,
+    private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     private val coroutineDispatcher: CoroutineDispatcherProvider,
     private val expressUtils: ExpressUtils,
     private val dataSignatureVerifier: DataSignatureVerifier,
@@ -386,21 +387,15 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
         txExtraId: String?,
     ) {
         val (currency, status) = fromCryptoCurrencyStatus
-        withContext(coroutineDispatcher.io) {
-            tangemExpressApi.exchangeSent(
-                userWalletId = userWallet.walletId.stringValue,
-                refCode = expressUtils.getRefCode(userWallet = userWallet),
-                batchId = expressUtils.getBatchId(userWallet = userWallet),
-                body = ExchangeSentRequestBody(
-                    txId = txId,
-                    fromNetwork = currency.network.rawId,
-                    fromAddress = status.networkAddress?.defaultAddress?.value.orEmpty(),
-                    payinAddress = payInAddress,
-                    payinExtraId = txExtraId,
-                    txHash = txHash,
-                ),
-            ).getOrThrow()
-        }
+        expressExchangeSentRepository.send(
+            userWallet = userWallet,
+            txId = txId,
+            fromNetwork = currency.network.rawId,
+            fromAddress = status.networkAddress?.defaultAddress?.value.orEmpty(),
+            payInAddress = payInAddress,
+            txHash = txHash,
+            payInExtraId = txExtraId,
+        )
     }
 
     private suspend fun CoroutineScope.getPairsInternal(
