@@ -37,7 +37,7 @@ internal class StaleWalletLinkCleanerTest {
     @BeforeEach
     fun setup() {
         clearMocks(walletRegistrar)
-        coEvery { walletRegistrar.forgetRegistration(any()) } returns Unit.right()
+        coEvery { walletRegistrar.forgetRefusedRegistration(any()) } returns Unit.right()
     }
 
     @Test
@@ -51,7 +51,7 @@ internal class StaleWalletLinkCleanerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { walletRegistrar.forgetRegistration("CgsM") }
+        coVerify(exactly = 1) { walletRegistrar.forgetRefusedRegistration("CgsM") }
     }
 
     @ParameterizedTest
@@ -68,7 +68,7 @@ internal class StaleWalletLinkCleanerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { walletRegistrar.forgetRegistration(any()) }
+        coVerify(exactly = 0) { walletRegistrar.forgetRefusedRegistration(any()) }
     }
 
     private fun provideTestModels() = listOf(
