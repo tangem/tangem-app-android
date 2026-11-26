@@ -157,6 +157,36 @@ internal class CryptoChartGeometryTest {
     }
 
     @Test
+    fun `GIVEN points far apart WHEN reading the frame between them THEN the price is the drawn curve's`() {
+        // Arrange
+        val points = listOf(Point(0, 100.0), Point(10_000, 110.0), Point(20_000, 100.0))
+        val frame = CryptoChartFrame.from(points, TimeRange(0, 20_000), null, shape = CryptoLineShape.Raw)
+
+        // Act
+        val between = frame.priceAt(5_000)
+        val atPoint = frame.priceAt(10_000)
+        val inspected = frame.pointAt(0.25f)
+
+        // Assert
+        assertThat(between).isEqualTo(106.25)
+        assertThat(atPoint).isEqualTo(110.0)
+        assertThat(inspected).isEqualTo(Point(5_000, 106.25))
+    }
+
+    @Test
+    fun `GIVEN a gap and the ends of the line WHEN reading the frame there THEN there is no price`() {
+        // Arrange
+        val points = listOf(Point(1_000, 100.0), Point(2_000, 110.0), Point(4_000, 100.0, isSegmentStart = true))
+        val frame = CryptoChartFrame.from(points, TimeRange(0, 4_000), null, shape = CryptoLineShape.Raw)
+
+        // Act
+        val prices = listOf(500L, 3_000L, 4_000L).map(frame::priceAt)
+
+        // Assert
+        assertThat(prices).containsExactly(null, null, 100.0).inOrder()
+    }
+
+    @Test
     fun `GIVEN a scale of no height WHEN placing a price THEN it stands in the middle`() {
         // Arrange
         val scale = CryptoChartScale(min = 100.0, max = 100.0, step = 1.0)
