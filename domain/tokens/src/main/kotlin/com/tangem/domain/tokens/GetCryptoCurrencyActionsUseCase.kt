@@ -2,6 +2,7 @@ package com.tangem.domain.tokens
 
 import com.tangem.domain.core.lce.Lce
 import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
@@ -40,6 +41,7 @@ class GetCryptoCurrencyActionsUseCase(
     private val stakingRepository: StakingRepository,
     private val storiesRepository: StoriesRepository,
     private val dispatchers: CoroutineDispatcherProvider,
+    jointSupportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     private val unreachableActionsFactory = UnreachableActionsFactory(
@@ -59,6 +61,7 @@ class GetCryptoCurrencyActionsUseCase(
     private val jointAccountActionsFactory = JointAccountActionsFactory(
         walletManagersFacade = walletManagersFacade,
         rampStateManager = rampManager,
+        supportedNetworksRepository = jointSupportedNetworksRepository,
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)

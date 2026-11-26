@@ -1,14 +1,12 @@
 package com.tangem.features.collectibles.impl.machinedetails.model.transformer
 
-import com.tangem.core.res.R
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
-import com.tangem.features.collectibles.impl.common.formatter.formatUsdc
+import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesBuyButtonConverter
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesMachineDetailRowsConverter
 import com.tangem.features.collectibles.impl.machinedetails.model.converter.CollectiblesMachineTiersConverter
+import com.tangem.features.collectibles.impl.machinedetails.model.state.CollectiblesBuyButtonState
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
 import com.tangem.utils.transformer.Transformer
 
@@ -34,12 +32,8 @@ internal class CollectiblesUpdateMachineDetailsTransformer(
                 onTurboCheckedChange = onTurboCheckedChange,
                 onTurboInfoClick = onTurboInfoClick,
                 expectedValue = stringReference(machine.expectedValue.formatUsd()),
-                buyButtonText = resourceReference(
-                    id = R.string.collectibles_machine_open_button,
-                    formatArgs = wrappedList(machine.price.formatUsdc(minDecimals = 0)),
-                ),
+                buyButton = CollectiblesBuyButtonConverter(machine).convert(CollectiblesBuyButtonState.Ready),
                 onBuyClick = onBuyClick,
-                isBuyLoading = previousContent?.footer?.isBuyLoading == true,
             ),
         )
     }

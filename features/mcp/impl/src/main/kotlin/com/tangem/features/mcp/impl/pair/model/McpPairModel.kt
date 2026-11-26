@@ -29,6 +29,7 @@ import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.mcp.api.analytics.McpAnalyticsErrorCode
 import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.McpPairComponent
 import com.tangem.utils.annotations.RemoveWithToggle
@@ -38,6 +39,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** The service answered the approval without an error, but did not grant the access. */
+private const val REFUSED_ERROR_CODE = "refused"
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -102,7 +106,7 @@ internal class McpPairModel @Inject constructor(
         modelScope.launch {
             mcpRepository.getDeviceVerification(userCode = params.request.userCode)
                 .fold(
-                    ifLeft = { error -> onPairFailed(McpAuthorizationErrorCode.of(error)) },
+                    ifLeft = { error -> onPairFailed(McpAnalyticsErrorCode.of(error)) },
                     ifRight = { loaded ->
                         verification.value = loaded
                         analytics.send(McpAuthorizationAnalyticsEvent.AgentConnectionRequested(loaded))
@@ -222,7 +226,7 @@ internal class McpPairModel @Inject constructor(
     private fun pair(walletId: UserWalletId, isRelinkAllowed: Boolean = true) {
         val verification = verification.value
         if (verification == null) {
-            onPairFailed(McpAuthorizationErrorCode.UNKNOWN)
+            onPairFailed(McpAnalyticsErrorCode.UNKNOWN)
             return
         }
 
@@ -233,14 +237,14 @@ internal class McpPairModel @Inject constructor(
                         if (error is McpWalletNotLinkedException && walletLinkGate.isEnabled && isRelinkAllowed) {
                             relinkAndPair(walletId)
                         } else {
-                            onPairFailed(McpAuthorizationErrorCode.of(error))
+                            onPairFailed(McpAnalyticsErrorCode.of(error))
                         }
                     },
                     ifRight = { result ->
                         if (result.isSuccess) {
                             onPaired(verification, walletId)
                         } else {
-                            onPairFailed(McpAuthorizationErrorCode.REFUSED)
+                            onPairFailed(REFUSED_ERROR_CODE)
                         }
                     },
                 )
@@ -254,7 +258,7 @@ internal class McpPairModel @Inject constructor(
     private suspend fun relinkAndPair(walletId: UserWalletId) {
         val wallet = portfolioFetcher.data.first().balances[walletId]?.userWallet
         if (wallet == null) {
-            onPairFailed(McpAuthorizationErrorCode.UNKNOWN)
+            onPairFailed(McpAnalyticsErrorCode.UNKNOWN)
             return
         }
         pendingConnect.startLinking(walletId)

@@ -39,6 +39,7 @@ dependencies {
     api(projects.domain.tangempay)
     api(projects.domain.walletManager)
     implementation(projects.domain.card)
+    implementation(projects.domain.jointAccount)
     // endregion
 
     // region Domain models

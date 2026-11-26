@@ -170,6 +170,7 @@ private fun Body(state: PolymarketCryptoBodyUM, eventTitle: TextReference, chart
             formatTime = chartSetup.formatTime,
             freezeAtMillis = state.freezeAtMillis,
             renderDelayMillis = CRYPTO_CHART_RENDER_DELAY_MILLIS,
+            minimumPriceSpan = state.minimumPriceSpan,
         )
         is PolymarketCryptoBodyUM.Result -> PolymarketCryptoResultCard(
             modifier = Modifier.padding(horizontal = 16.dp),
