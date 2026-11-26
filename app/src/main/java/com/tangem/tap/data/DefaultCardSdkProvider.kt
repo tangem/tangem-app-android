@@ -30,7 +30,9 @@ import com.tangem.operations.backup.BackupRepo
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
 import com.tangem.sdk.api.TangemSdkManager
+import com.tangem.sdk.api.featuretoggles.CardSdkFeatureToggles
 import com.tangem.sdk.AndroidStringLocator
+import com.tangem.sdk.CardSdkFeatureToggles as SdkFeatureToggles
 import com.tangem.sdk.DefaultSessionViewDelegate
 import com.tangem.sdk.extensions.*
 import com.tangem.sdk.nfc.AndroidNfcAvailabilityProvider
@@ -58,6 +60,7 @@ internal class DefaultCardSdkProvider @Inject constructor(
     private val apiConfigsManager: ApiConfigsManager,
     private val tangemSdkManager: Lazy<TangemSdkManager>,
     private val foregroundActivityProvider: ForegroundActivityProvider,
+    private val cardSdkFeatureToggles: CardSdkFeatureToggles,
     appInfoProvider: AppInfoProvider,
     tangemApiKeyHeaderProvider: TangemApiKeyHeaderProvider,
 ) : CardSdkProvider, CardSdkOwner, BackupServiceProvider {
@@ -170,7 +173,13 @@ internal class DefaultCardSdkProvider @Inject constructor(
         val authenticationManager = TangemSdk.initAuthenticationManager(activity)
         val keystoreManager = TangemSdk.initKeystoreManager(authenticationManager, secureStorage)
 
-        val viewDelegate = DefaultSessionViewDelegate(nfcManager, activity)
+        val viewDelegate = DefaultSessionViewDelegate(
+            nfcManager = nfcManager,
+            activity = activity,
+            featureToggles = SdkFeatureToggles(
+                isNewUserCodeUiEnabled = cardSdkFeatureToggles.isNewUserCodeFlowsEnabled,
+            ),
+        )
         viewDelegate.sdkConfig = config
 
         val androidNfcAvailabilityProvider = AndroidNfcAvailabilityProvider(activity)
