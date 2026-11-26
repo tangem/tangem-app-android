@@ -35,12 +35,12 @@ internal class DefaultAdOfferKeyReceiverTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class Receive {
+    inner class Handle {
 
         @Test
-        fun `GIVEN offer key WHEN receive THEN key is stored and taken`() = runTest {
+        fun `GIVEN offer key WHEN handle THEN key is stored and taken`() = runTest {
             // Act
-            val actual = receiver.receive(OFFER_KEY)
+            val actual = receiver.handle(OFFER_KEY)
 
             // Assert
             assertThat(actual).isTrue()
@@ -49,14 +49,14 @@ internal class DefaultAdOfferKeyReceiverTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN value the feature does not take WHEN receive THEN key is neither stored nor taken`(
+        fun `GIVEN value the feature does not take WHEN handle THEN key is neither stored nor taken`(
             model: RejectedValueModel,
         ) = runTest {
             // Arrange
             every { featureToggles.isAdLinkOfferEnabled } returns model.isToggleEnabled
 
             // Act
-            val actual = receiver.receive(model.value)
+            val actual = receiver.handle(model.value)
 
             // Assert
             assertThat(actual).isFalse()

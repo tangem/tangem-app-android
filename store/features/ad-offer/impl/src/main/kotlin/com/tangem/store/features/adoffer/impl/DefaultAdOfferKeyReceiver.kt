@@ -1,6 +1,7 @@
 package com.tangem.store.features.adoffer.impl
 
 import android.net.Uri
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -12,9 +13,9 @@ internal class DefaultAdOfferKeyReceiver @Inject constructor(
     private val featureToggles: AdOfferFeatureToggles,
     private val keyStore: AdOfferKeyStore,
     private val appCoroutineScope: AppCoroutineScope,
-) : AdOfferKeyReceiver {
+) : AdOfferKeyReceiver, AppsFlyerDeepLinkValueHandler {
 
-    override fun receive(deepLinkValue: String): Boolean {
+    override fun handle(deepLinkValue: String): Boolean {
         if (!featureToggles.isAdLinkOfferEnabled) return false
         val key = AdOfferKey.from(deepLinkValue) ?: return false
 
@@ -29,7 +30,7 @@ internal class DefaultAdOfferKeyReceiver @Inject constructor(
         if (link.scheme != MARKETING_LINK_SCHEME || link.host != MARKETING_LINK_HOST) return
 
         val deepLinkValue = link.getQueryParameter(DEEP_LINK_VALUE_PARAM) ?: return
-        if (!receive(deepLinkValue)) TangemLogger.i("Ignoring marketing link value: $deepLinkValue")
+        if (!handle(deepLinkValue)) TangemLogger.i("Ignoring marketing link value: $deepLinkValue")
     }
 
     private companion object {
