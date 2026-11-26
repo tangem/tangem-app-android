@@ -61,6 +61,7 @@ dependencies {
 
     /** Tangem SDK */
     implementation(tangemDeps.blockchain)
+    implementation(projects.libs.blockchainSdk)
 
     /** Compose */
     api(deps.compose.coil)
