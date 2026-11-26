@@ -86,8 +86,10 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   for a key the device no longer holds `KeyMissing`, and nothing is sent. Refused, it never resumes a kept renewal
   pair: that pair belongs to the operation that signed it.
 - Nothing is signed twice without the user: a refused or expired signature → `StaleSignature`. Only an unanswered or
-  `502` send is repeated, or a `WALLET_NOT_AUTHORIZED` one once the user linked the wallet. Exception: the authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says
-  `REVOKED` while the revocation is in flight; iOS does not resend).
+  `502` send is repeated, or a `WALLET_NOT_AUTHORIZED` one once the user linked the wallet; the link sheet waits
+  under the deposit wallet lock, so claims and withdrawals answer `WalletBusy` meanwhile. Exception: the
+  authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says `REVOKED` while the revocation is in
+  flight; iOS does not resend).
 - A key the BFF stops listing while `REVOKING` counts as revoked only once Polymarket no longer lists the signer;
   otherwise the outcome is unsettled and the next refresh shows the truth.
 - The outcome stays in the runner until the host acknowledges it; nothing offers Activate while an operation runs.

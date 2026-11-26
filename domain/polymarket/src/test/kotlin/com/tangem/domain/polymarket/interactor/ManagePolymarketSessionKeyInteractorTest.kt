@@ -1705,6 +1705,33 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             }
 
         @Test
+        fun `GIVEN the deadline passes while the link sheet is open WHEN revoke THEN the revocation is not sent again`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } coAnswers {
+                    delay(REVOCATION_WINDOW_MILLIS)
+                    true
+                }
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, FOREIGN).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotAuthorized).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) }
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                verify(exactly = 0) { walletRelinker.stopAsking(any()) }
+            }
+
+        @Test
         fun `GIVEN an unknown signer the BFF never lists WHEN revoke THEN it counts as revoked`() = runTest {
             // Arrange
             val revocation = revocation(address = FOREIGN)
@@ -2373,6 +2400,23 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 // Assert
                 assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletNotAuthorized.left())
                 coVerify(exactly = 1) { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) }
+            }
+
+        @Test
+        fun `GIVEN the wallet is still not authorized after linking WHEN setEnabled THEN it stops asking`() =
+            runTest {
+                // Arrange
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) } returns
+                    PolymarketSessionKeyError.WalletNotAuthorized.left()
+
+                // Act
+                val actual = createInteractor().setEnabled(USER_WALLET_ID, KEY, isEnabled = true)
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletNotAuthorized.left())
+                coVerify(exactly = 2) { sessionKeyRepository.setSessionKeyEnabled(USER_WALLET_ID, KEY, true) }
+                verify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
             }
 
         @Test
@@ -3542,6 +3586,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         val VALID_UNTIL: Instant = NOW.plusSeconds(180L * 24 * 60 * 60)
         val DEADLINE = (NOW.epochSecond + 600).toString()
         val FOLLOW_UP_DEADLINE = (NOW.epochSecond + 1_200).toString()
+        const val REVOCATION_WINDOW_MILLIS = 600_000L
         val CALL = PolymarketApprovalCall(target = DEPOSIT_WALLET, value = "0", data = "0x")
         val OWNER_CREDENTIALS = PolymarketApiCredentials(apiKey = "owner", secret = "s", passphrase = "p")
         val SESSION_CREDENTIALS = PolymarketApiCredentials(apiKey = "session", secret = "s", passphrase = "p")
