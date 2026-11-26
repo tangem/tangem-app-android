@@ -18,6 +18,7 @@ import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
@@ -109,6 +110,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.io.File
 import java.math.BigDecimal
 import java.util.Currency
 import com.tangem.core.ui.R as CoreUiR
@@ -763,6 +765,33 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             }
             model.onDestroy()
         }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no mail app WHEN a support entry clicked THEN pay support sheet opened`(case: SupportClickCase) =
+            runTest {
+                // Arrange
+                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+                coEvery { sendFeedbackEmailUseCase.invoke(any(), any()) } returns
+                    NoMailAppError(address = "support@tangempay.com", attachment = File("log.zip")).left()
+                val model = createModel(testScope = this, statusValue = cardIssueFailedStatus())
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+                advanceUntilIdle()
+
+                // Act
+                case.click(model)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(openedSheets.last()).isEqualTo(
+                    TangemPayDetailsNavigation.PaySupportAddress(
+                        address = "support@tangempay.com",
+                        sourceId = case.expectedSourceId,
+                        logsPath = "log.zip",
+                    ),
+                )
+                model.onDestroy()
+            }
 
         @ParameterizedTest
         @ProvideTestModels

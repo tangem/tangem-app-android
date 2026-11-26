@@ -35,6 +35,7 @@ import com.tangem.core.ui.res.generated.icons.ic_trash_bin_20
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
@@ -216,6 +217,11 @@ internal class TangemPayCardPageModel @Inject constructor(
             closeCoordinator.closedCards
                 .filter { it.userWalletId == userWalletId }
                 .onEach { onCardClosed(it.cardId) }
+                .launchIn(modelScope)
+
+            closeCoordinator.noMailAppCards
+                .filter { it.userWalletId == userWalletId }
+                .onEach { openPaySupportAddress(error = it.error, sourceId = PaySupportSource.CLOSE_CARD_ERROR.id) }
                 .launchIn(modelScope)
 
             combine(
@@ -928,8 +934,18 @@ internal class TangemPayCardPageModel @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = paySupportContext,
-            )
+            ).onLeft { error -> openPaySupportAddress(error = error, sourceId = source.id) }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        bottomSheetNavigation.activate(
+            TangemPayCardNavigation.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     fun onShowVirtualAccountRequisites(bankCredentials: BankCredentials) {

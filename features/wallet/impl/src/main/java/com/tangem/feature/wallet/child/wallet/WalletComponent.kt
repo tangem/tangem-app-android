@@ -41,6 +41,7 @@ import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.pushnotifications.api.PushNotificationsBottomSheetComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
@@ -69,6 +70,7 @@ internal class WalletComponent @AssistedInject constructor(
     moneyAccountMainBlockComponentFactory: MoneyAccountMainBlockComponent.Factory,
     polymarketWalletBlockComponentFactory: PolymarketWalletBlockComponent.Factory,
     private val tangemPayTransactionBottomSheetComponentFactory: TangemPayTransactionBottomSheetComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val renameWalletComponentFactory: RenameWalletComponent.Factory,
     private val askBiometryComponentFactory: AskBiometryComponent.Factory,
     private val pushNotificationsBottomSheetComponent: PushNotificationsBottomSheetComponent.Factory,
@@ -331,6 +333,15 @@ internal class WalletComponent @AssistedInject constructor(
                         ),
                     )
                 }
+                is WalletDialogConfig.PaySupportAddress -> paySupportAddressComponentFactory.create(
+                    context = childByContext(componentContext),
+                    params = PaySupportAddressComponent.Params(
+                        address = dialogConfig.address,
+                        sourceId = dialogConfig.sourceId,
+                        logsPath = dialogConfig.logsPath,
+                    ),
+                    onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                )
             }
         },
     )
