@@ -454,14 +454,17 @@ private class OnceLinkedApprovalsSender(
         val userWalletId = addresses.userWalletId
         val submitted = submitApprovals(addresses, approvals)
         if (submitted.leftOrNull() != UNLINKED) return submitted
-        if (PolymarketRelayerDeadline.isExpired(approvals.payload.deadline, nowMillis())) return submitted
-        if (!walletRelinker.relink(userWalletId)) return submitted
+        if (approvals.isExpired()) return submitted
+        if (!walletRelinker.relink(userWalletId) || approvals.isExpired()) return submitted
 
         TangemLogger.i("Onboarding: sending the signed approvals again after linking the wallet")
         return submitApprovals(addresses, approvals).onLeft {
             if (it == UNLINKED) walletRelinker.stopAsking(userWalletId)
         }
     }
+
+    private fun PolymarketSignedOnboarding.SignedApprovals.isExpired(): Boolean =
+        PolymarketRelayerDeadline.isExpired(payload.deadline, nowMillis())
 
     private companion object {
         val UNLINKED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)
