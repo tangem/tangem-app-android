@@ -5,7 +5,8 @@ import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
-import com.tangem.domain.polymarket.model.newestPerAddress
+import com.tangem.domain.polymarket.model.hasSettlingChange
+import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
@@ -15,26 +16,22 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transformLatest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
-private val PENDING_SETTLING_WINDOW: Duration = Duration.ofMinutes(10)
 private val DAY: Duration = Duration.ofDays(1)
 private val ACTIVATED_ANEW = setOf(PolymarketSessionKeyStatus.FAILED, PolymarketSessionKeyStatus.REVOKED)
 
 private typealias Dismissals = Map<PolymarketFastTradingBannerKind, Instant?>
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketFastTradingBannerSource(
     private val observeFastTrading: ObservePolymarketFastTradingUseCase,
     private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
@@ -69,21 +66,15 @@ internal class PolymarketFastTradingBannerSource(
             flow2 = observeDismissals(userWalletId),
             flow3 = rechecks,
         ) { state, dismissals, _ -> state to dismissals }
-            .transformLatest { (state, dismissals) ->
-                var now = clock.instant()
-                while (true) {
-                    emit(
-                        select(
-                            state = state,
-                            dismissals = dismissals,
-                            now = now,
-                            includesUnknownSigners = includesUnknownSigners,
-                        ),
-                    )
-                    val boundary = nextBoundary(state, dismissals, now) ?: break
-                    delay(Duration.between(now, boundary).toMillis())
-                    now = boundary
-                }
+            .tickingAtBoundaries(clock) { (state, dismissals), now -> nextBoundary(state, dismissals, now) }
+            .map { (stateAndDismissals, now) ->
+                val (state, dismissals) = stateAndDismissals
+                select(
+                    state = state,
+                    dismissals = dismissals,
+                    now = now,
+                    includesUnknownSigners = includesUnknownSigners,
+                )
             }
             .distinctUntilChanged()
     }
@@ -112,7 +103,7 @@ internal class PolymarketFastTradingBannerSource(
         val overview = state.overview.getOrNull() ?: return null
         if (includesUnknownSigners && overview.hasForeignSigners()) return PolymarketFastTradingBanner.UnknownSigners
         if (state.operation != null) return null
-        if (overview.wallet.sessionKeys.newestPerAddress().any { it.isSettlingAt(now) }) return null
+        if (overview.wallet.sessionKeys.hasSettlingChange(now)) return null
 
         val banner = offerFor(overview.assessment.deviceState, now) ?: return null
         val kind = banner.dismissibleKind() ?: return banner
@@ -167,9 +158,7 @@ internal class PolymarketFastTradingBannerSource(
 
     private fun nextBoundary(state: PolymarketFastTradingState, dismissals: Dismissals, now: Instant): Instant? {
         val overview = state.overview.getOrNull()
-        val pendingEnds = overview?.wallet?.sessionKeys.orEmpty().newestPerAddress()
-            .filter { it.status == PolymarketSessionKeyStatus.PENDING }
-            .map { it.createdAt.plus(PENDING_SETTLING_WINDOW) }
+        val pendingEnds = listOfNotNull(overview?.wallet?.sessionKeys.orEmpty().nextPendingSettlingEnd(now))
         val dismissalEnds = dismissals.mapNotNull { (kind, dismissedAt) -> dismissedAt?.plus(kind.dismissalPeriod) }
         val extensionBoundary = overview?.assessment?.deviceState?.extendableKey()?.let { extensionBoundary(it, now) }
         return (pendingEnds + dismissalEnds + listOfNotNull(extensionBoundary)).filter { it > now }.minOrNull()
@@ -193,12 +182,6 @@ internal class PolymarketFastTradingBannerSource(
     private fun PolymarketSessionKeyOverview.hasForeignSigners(): Boolean {
         val reconciliation = assessment.reconciliation as? PolymarketSessionKeyReconciliation.Checked ?: return false
         return reconciliation.foreignSigners.isNotEmpty()
-    }
-
-    private fun PolymarketSessionKey.isSettlingAt(now: Instant): Boolean = when (status) {
-        PolymarketSessionKeyStatus.REVOKING -> true
-        PolymarketSessionKeyStatus.PENDING -> now < createdAt.plus(PENDING_SETTLING_WINDOW)
-        else -> false
     }
 }
 

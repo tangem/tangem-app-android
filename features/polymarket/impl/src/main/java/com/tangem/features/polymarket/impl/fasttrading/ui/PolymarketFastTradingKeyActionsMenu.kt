@@ -36,21 +36,23 @@ import kotlinx.collections.immutable.ImmutableList
 internal fun PolymarketFastTradingKeyActionsMenu(
     actions: ImmutableList<FastTradingKeyActionUM>,
     isEnabled: Boolean,
+    isRevokeEnabled: Boolean,
     onActionClick: (FastTradingKeyActionUM) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     var anchorHeightPx by remember { mutableIntStateOf(0) }
     val menuOffset = with(LocalDensity.current) { DpOffset(x = 0.dp, y = -anchorHeightPx.toDp()) }
-    LaunchedEffect(isEnabled) {
-        if (!isEnabled) isExpanded = false
+    val isMenuEnabled = isEnabled && actions.any { it.isEnabled(isRevokeEnabled) }
+    LaunchedEffect(isMenuEnabled) {
+        if (!isMenuEnabled) isExpanded = false
     }
     Box(modifier = modifier.onSizeChanged { anchorHeightPx = it.height }) {
         TangemButton(
             variant = TangemButton.Variant.Ghost,
             size = TangemButton.Size.X9,
             iconStart = TangemIconUM.Icon(Icons.ic_dots_horizontal_20),
-            isEnabled = isEnabled,
+            isEnabled = isMenuEnabled,
             contentDescription = stringResourceSafe(R.string.common_more),
             onClick = { isExpanded = true },
         )
@@ -63,6 +65,7 @@ internal fun PolymarketFastTradingKeyActionsMenu(
             actions.forEach { action ->
                 KeyActionMenuItem(
                     action = action,
+                    isEnabled = action.isEnabled(isRevokeEnabled),
                     onClick = {
                         isExpanded = false
                         onActionClick(action)
@@ -74,23 +77,29 @@ internal fun PolymarketFastTradingKeyActionsMenu(
 }
 
 @Composable
-private fun KeyActionMenuItem(action: FastTradingKeyActionUM, onClick: () -> Unit) {
+private fun KeyActionMenuItem(action: FastTradingKeyActionUM, isEnabled: Boolean, onClick: () -> Unit) {
     when (action) {
         FastTradingKeyActionUM.Extend -> TangemContextMenuItem(
             title = resourceReference(R.string.prediction_session_key_extend),
             onClick = onClick,
+            isEnabled = isEnabled,
         )
         FastTradingKeyActionUM.Reactivate -> TangemContextMenuItem(
             title = resourceReference(R.string.prediction_session_key_reactivate),
             onClick = onClick,
+            isEnabled = isEnabled,
         )
         is FastTradingKeyActionUM.Revoke -> TangemContextMenuItem(
             title = resourceReference(R.string.prediction_session_key_revoke),
             isDestructive = true,
             onClick = onClick,
+            isEnabled = isEnabled,
         )
     }
 }
+
+private fun FastTradingKeyActionUM.isEnabled(isRevokeEnabled: Boolean): Boolean =
+    this !is FastTradingKeyActionUM.Revoke || isRevokeEnabled
 
 @Preview(name = "Key actions menu", widthDp = 240)
 @Preview(name = "Key actions menu dark", widthDp = 240, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -100,6 +109,7 @@ private fun KeyActionMenuItemPreview() {
         Box(modifier = Modifier.background(TangemTheme.colors3.bg.primary)) {
             KeyActionMenuItem(
                 action = FastTradingKeyActionUM.Revoke("0x1", RevokeSubject.UnknownSigner),
+                isEnabled = true,
                 onClick = {},
             )
         }

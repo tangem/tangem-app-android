@@ -160,10 +160,33 @@ class SubmitPredictionWithdrawalInteractor(
         depositWalletLock.withBatchOrBusy(userWalletId) {
             either {
                 val record = readRecordLocked(userWalletId) ?: raise(PredictionWithdrawalFailure.NothingToResend)
+                ensure(record.transactionId != null || !record.isPastDeadline()) {
+                    PredictionWithdrawalFailure.Expired
+                }
 
                 send(userWalletId = userWalletId, walletId = walletId, batch = record.batch)
             }
         }.getOrElse { walletBusy() }
+
+    suspend fun discardUnsent(prepared: PreparedPredictionWithdrawal): Either<PredictionWithdrawalFailure, Unit> =
+        depositWalletLock.withBatchOrBusy(prepared.userWalletId) {
+            either {
+                val userWalletId = prepared.userWalletId
+                val record = readStoredRecord(userWalletId)
+                val isOwnUnsentBatch = record?.transactionId == null && record?.batch?.isSignedFrom(prepared) == true
+                if (record == null || !isOwnUnsentBatch) return@either
+
+                runSuspendCatching { store.clearBatch(userWalletId, record.batch) }
+                    .getOrElse { raise(PredictionWithdrawalFailure.PersistenceFailed(it)) }
+                TangemLogger.i("The unsent withdrawal was discarded")
+            }
+        }.getOrElse { walletBusy() }
+
+    private fun PredictionWithdrawalBatch.isSignedFrom(prepared: PreparedPredictionWithdrawal): Boolean =
+        ownerAddress == prepared.ownerAddress && deadline == prepared.deadline && call == prepared.call
+
+    private fun PredictionWithdrawalRecord.isPastDeadline(): Boolean =
+        PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = clock.millis())
 
     private fun walletBusy(): Either<PredictionWithdrawalFailure, Nothing> {
         TangemLogger.i("Polymarket withdrawal refused: a session key operation holds the deposit wallet")

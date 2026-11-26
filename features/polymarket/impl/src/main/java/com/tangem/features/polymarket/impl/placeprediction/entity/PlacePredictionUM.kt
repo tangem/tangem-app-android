@@ -38,6 +38,7 @@ internal data class PlacePredictionUM(
     val isAmountFromFraction: Boolean = false,
     val placeButtonStyle: PlaceButtonStyleUM = PlaceButtonStyleUM.HOLD,
     val holdResetKey: Int = 0,
+    val isSignerKnown: Boolean = false,
     val isWindowEnded: Boolean = false,
     val liveWindowEventId: String? = null,
 ) {
@@ -118,6 +119,9 @@ internal fun PlacePredictionUM.canPollPrice(): Boolean = when (val order = order
 
 internal val PlacePredictionUM.isReadyToPlace: Boolean
     get() = placeAction == PlaceActionUM.Ready
+
+internal val PlacePredictionUM.isPlaceButtonEnabled: Boolean
+    get() = isReadyToPlace && isSignerKnown
 
 internal fun PlacePredictionUM.isTradable(): Boolean =
     isMarketAcceptingOrders && PredictionNotificationUM.MarketClosed !in notifications

@@ -2,6 +2,7 @@ package com.tangem.features.jointaccount.join.invitepreview.ui.state
 
 import androidx.compose.runtime.Immutable
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.core.ui.ds.image.DeviceIconUM
 
 @Immutable
 internal sealed interface JointAccountInvitePreviewUM {
@@ -25,6 +26,7 @@ internal sealed interface JointAccountInvitePreviewUM {
 
         data class WalletUM(
             val name: String,
+            val deviceIcon: DeviceIconUM,
             val onClick: () -> Unit,
         )
     }

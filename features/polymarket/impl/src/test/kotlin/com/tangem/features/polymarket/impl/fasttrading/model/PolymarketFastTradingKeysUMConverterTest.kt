@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.time.Clock
 import java.time.Duration
@@ -441,6 +442,69 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.Revoking)
             assertThat(actual.otherDevices.single().actions).isEmpty()
             assertThat(actual.thisDevice.single().actions).isEqualTo(revokeOf(OWN_ADDRESS))
+            assertThat(actual.isRevokeEnabled).isFalse()
+        }
+
+        @Test
+        fun `GIVEN no key settles and no running operation WHEN convert THEN revoke is enabled`() {
+            // Arrange
+            val overview = createOverview(sessionKeys = listOf(createKey(address = OWN_ADDRESS), createKey()))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isTrue()
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = PolymarketSessionKeyStatus::class, names = ["PENDING", "REVOKING"])
+        fun `GIVEN a key of another device settles WHEN convert THEN only revoke is disabled`(
+            status: PolymarketSessionKeyStatus,
+        ) {
+            // Arrange
+            val settlingKey = createKey(address = FOREIGN_ADDRESS, status = status)
+            val overview = createOverview(sessionKeys = listOf(createKey(address = OWN_ADDRESS), createKey(), settlingKey))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isFalse()
+            assertThat(actual.areActionsEnabled).isTrue()
+            assertThat(actual.thisDevice.single().actions).isEqualTo(revokeOf(OWN_ADDRESS))
+            assertThat(actual.otherDevices.first().actions).isEqualTo(revokeOf(OTHER_ADDRESS))
+        }
+
+        @Test
+        fun `GIVEN this device key revokes WHEN convert THEN revoke is disabled`() {
+            // Arrange
+            val ownRevoking = createKey(address = OWN_ADDRESS, status = PolymarketSessionKeyStatus.REVOKING)
+            val overview = createOverview(sessionKeys = listOf(ownRevoking, createKey()))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isFalse()
+            assertThat(actual.areActionsEnabled).isTrue()
+        }
+
+        @Test
+        fun `GIVEN a key pending longer than the settling window WHEN convert THEN revoke is enabled`() {
+            // Arrange
+            val stalePending = createKey(
+                address = FOREIGN_ADDRESS,
+                status = PolymarketSessionKeyStatus.PENDING,
+                createdAt = NOW.minus(Duration.ofMinutes(11)),
+            )
+            val overview = createOverview(sessionKeys = listOf(createKey(), stalePending))
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.isRevokeEnabled).isTrue()
         }
     }
 
