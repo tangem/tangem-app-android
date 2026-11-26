@@ -79,15 +79,22 @@ sealed class JointAccountAnalyticsEvent(
         ),
     )
 
-    /** [isAccountActivated] tells whether this confirmation was the last one the account was waiting for */
-    class AccountConfirmed(membersCount: Int, threshold: Int, isAccountActivated: Boolean) : JointAccountAnalyticsEvent(
-        event = "Account Confirmed",
-        params = mapOf(
-            MEMBERS_COUNT to membersCount.toString(),
-            THRESHOLD to threshold.toString(),
-            ACCOUNT_ACTIVATED to if (isAccountActivated) "Yes" else "No",
+    /**
+     * [isAccountActivated] tells whether this confirmation was the last one the account was waiting for.
+     * Mirrored to monitoring as the base for the share of members reporting a mismatched address
+     */
+    class AccountConfirmed(membersCount: Int, threshold: Int, isAccountActivated: Boolean) :
+        JointAccountAnalyticsEvent(
+            event = "Account Confirmed",
+            params = mapOf(
+                MEMBERS_COUNT to membersCount.toString(),
+                THRESHOLD to threshold.toString(),
+                ACCOUNT_ACTIVATED to if (isAccountActivated) "Yes" else "No",
+            ),
         ),
-    )
+        OtelIncludedEvent {
+        override val otelMetric = OtelMetric.Counter()
+    }
 
     /** Mirrored to monitoring: every click is a member reporting an address that differs from the one they were told */
     class ButtonAddressDoesntMatch(membersCount: Int, threshold: Int) :

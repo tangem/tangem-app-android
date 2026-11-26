@@ -23,6 +23,19 @@ internal class McpSessionsAnalyticsEventTest {
             .isEqualTo("[MCP Sessions] Agent Disconnected" to mapOf("Agent Name" to model.expected))
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN agent identity WHEN intents history button created THEN agent name falls back from origin to name`(
+        model: AgentNameModel,
+    ) {
+        // Act
+        val event = McpSessionsAnalyticsEvent.ButtonIntentsHistory(session(origin = model.origin, name = model.name))
+
+        // Assert
+        assertThat(event.id to event.params)
+            .isEqualTo("[MCP Sessions] Button - Intents History" to mapOf("Agent Name" to model.expected))
+    }
+
     private fun provideTestModels() = listOf(
         AgentNameModel(origin = "claude.ai", name = "Claude", expected = "claude.ai"),
         AgentNameModel(origin = "claude.ai", name = null, expected = "claude.ai"),

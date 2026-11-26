@@ -1,5 +1,6 @@
 package com.tangem.features.walletconnect.connections.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -8,7 +9,10 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.mcp.McpRequestService
 import com.tangem.domain.mcp.models.McpIntentHistoryItem
+import com.tangem.domain.mcp.models.McpRequest
+import com.tangem.domain.mcp.models.analytics.McpIntentHistoryAnalyticsEvent
 import com.tangem.domain.mcp.usecase.GetMcpIntentHistoryUseCase
+import com.tangem.features.mcp.api.analytics.McpAnalyticsErrorCode
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
 import com.tangem.features.walletconnect.connections.entity.McpIntentsHistoryUM
 import com.tangem.features.walletconnect.impl.R
@@ -27,6 +31,7 @@ internal class McpIntentsHistoryModel @Inject constructor(
     private val getMcpIntentHistoryUseCase: GetMcpIntentHistoryUseCase,
     private val mcpRequestService: McpRequestService,
     private val messageSender: UiMessageSender,
+    private val analytics: AnalyticsEventHandler,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
@@ -61,13 +66,23 @@ internal class McpIntentsHistoryModel @Inject constructor(
 
         modelScope.launch {
             getMcpIntentHistoryUseCase(walletId = params.walletId, sessionId = params.sessionId, page = page).fold(
-                ifLeft = {
+                ifLeft = { error ->
+                    val errorCode = McpAnalyticsErrorCode.of(error)
+                    analytics.send(McpIntentHistoryAnalyticsEvent.HistoryLoadFailed(errorCode = errorCode))
                     showError()
                     if (loadedPages > 0) {
                         showContent(nextPage = McpIntentsHistoryUM.NextPage.Error(onRetry = ::loadNextPage))
                     }
                 },
                 ifRight = { page ->
+                    if (loadedPages == 0) {
+                        analytics.send(
+                            McpIntentHistoryAnalyticsEvent.HistoryScreenOpened(
+                                agentName = params.analyticsAgentName,
+                                total = page.total,
+                            ),
+                        )
+                    }
                     loadedItems = (loadedItems + page.items).distinctBy(McpIntentHistoryItem::intentId)
                     nextPage = page.nextPage
                     loadedPages++
@@ -92,11 +107,18 @@ internal class McpIntentsHistoryModel @Inject constructor(
         val groups = groupFactory.create(
             items = loadedItems,
             agentConnectedAtMillis = params.connectedAtMillis.takeIf { this.nextPage == null },
-            onIntentClick = { request -> mcpRequestService.request(request.copy(walletId = params.walletId)) },
+            onIntentClick = ::onIntentClick,
         )
 
         uiState.value = uiState.value.copy(
             content = McpIntentsHistoryUM.Content.Data(groups = groups.toImmutableList(), nextPage = nextPage),
+        )
+    }
+
+    private fun onIntentClick(item: McpIntentHistoryItem) {
+        analytics.send(McpIntentHistoryAnalyticsEvent.IntentSelected(source = item.source, status = item.status))
+        mcpRequestService.request(
+            McpRequest.Intent(id = item.intentId, source = item.source, walletId = params.walletId),
         )
     }
 
