@@ -17,6 +17,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.survey.NativeSurveyComponent
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.COMMENT_QUESTION_ID
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.COMMENT_TEXT
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SCORE_QUESTION_ID
@@ -34,6 +35,7 @@ import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepos
 import com.tangem.features.survey.impl.nativesurvey.repository.SurveySubmitError
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM.BodyUM
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -358,7 +360,7 @@ internal class NativeSurveyModelTest {
     fun `GIVEN a sheet survey WHEN the form is abandoned and gone THEN the sheet is refused`(method: CloseMethod) =
         runTest {
             // Arrange
-            val model = createModel(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+            val model = createModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
 
             // Act
             when (method) {
@@ -394,7 +396,7 @@ internal class NativeSurveyModelTest {
     ) = runTest {
         // Arrange
         coEvery { repository.submit(any(), any(), any(), any()) } returns error.left()
-        val model = createModel(source = AppRoute.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
+        val model = createModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
         model.form().scoreClick()(9)
         model.form().onSubmitClick()
         advanceUntilIdle()
@@ -447,9 +449,9 @@ internal class NativeSurveyModelTest {
             val model = createModel()
             val transformer = slot<(List<Route>) -> List<Route>>()
             every { router.navigate(capture(transformer), any()) } returns Unit
-            val survey = AppRoute.NativeSurvey(
+            val survey = SurveyFeatureEntry.NativeSurvey(
                 surveyId = SURVEY_ID,
-                source = AppRoute.NativeSurvey.Source.LINK,
+                source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
                 stage = STAGE,
                 repeatAfterDays = REPEAT_AFTER_DAYS,
                 userWalletId = USER_WALLET_ID,
@@ -461,8 +463,8 @@ internal class NativeSurveyModelTest {
             model.form().onCloseClick()
 
             // Assert
-            assertThat(transformer.captured(listOf(AppRoute.Wallet, survey, AppRoute.Initial)))
-                .containsExactly(AppRoute.Wallet, AppRoute.Initial)
+            assertThat(transformer.captured(listOf(WalletFeatureEntry, survey, AppRoute.Initial)))
+                .containsExactly(WalletFeatureEntry, AppRoute.Initial)
                 .inOrder()
         }
 
@@ -482,7 +484,7 @@ internal class NativeSurveyModelTest {
 
     private fun TestScope.createModel(
         isAlreadyAnswered: Boolean = false,
-        source: AppRoute.NativeSurvey.Source = AppRoute.NativeSurvey.Source.LINK,
+        source: SurveyFeatureEntry.NativeSurvey.Source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
         isFromCache: Boolean = true,
         retryAfterCloseDays: Int? = null,
     ): NativeSurveyModel {
@@ -546,13 +548,13 @@ internal class NativeSurveyModelTest {
     )
 
     private fun provideTestModels() = listOf(
-        SourceModel(source = AppRoute.NativeSurvey.Source.SHEET, expected = SurveySource.SHEET),
-        SourceModel(source = AppRoute.NativeSurvey.Source.PUSH, expected = SurveySource.PUSH),
-        SourceModel(source = AppRoute.NativeSurvey.Source.BANNER, expected = SurveySource.BANNER),
-        SourceModel(source = AppRoute.NativeSurvey.Source.LINK, expected = SurveySource.LINK),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, expected = SurveySource.SHEET),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.PUSH, expected = SurveySource.PUSH),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.BANNER, expected = SurveySource.BANNER),
+        SourceModel(source = SurveyFeatureEntry.NativeSurvey.Source.LINK, expected = SurveySource.LINK),
     )
 
-    data class SourceModel(val source: AppRoute.NativeSurvey.Source, val expected: SurveySource)
+    data class SourceModel(val source: SurveyFeatureEntry.NativeSurvey.Source, val expected: SurveySource)
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("0A1B2C3D4E5F")

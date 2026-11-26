@@ -19,6 +19,7 @@ dependencies {
     api(projects.features.commonFeatures.api)
     api(projects.features.manageTokens.api)
     api(projects.features.swapV2.api)
+    implementation(projects.features.swap.api)
 
     /* Project - Core */
     api(projects.core.analytics)

@@ -36,6 +36,8 @@ dependencies {
     implementation(projects.features.tokendetails.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.rating.api)
+    implementation(projects.features.addressBook.api)
+    implementation(projects.features.usedesk.api)
 
     /** Domain */
     api(projects.domain.account.status)

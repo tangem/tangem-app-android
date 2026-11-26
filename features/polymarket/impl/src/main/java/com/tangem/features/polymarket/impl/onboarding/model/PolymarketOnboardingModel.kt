@@ -1,6 +1,5 @@
 package com.tangem.features.polymarket.impl.onboarding.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -30,6 +29,7 @@ import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.stories.GetStoryContentUseCase
 import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContentIds
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
@@ -314,7 +314,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
             if (isNewAccount) reportAccountCreated()
 
             if (isNewAccount && isStoryAvailable()) {
-                router.push(AppRoute.Stories(storyId = STORY_ID, screenSource = STORY_SOURCE))
+                router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
             }
 
             openFeed()

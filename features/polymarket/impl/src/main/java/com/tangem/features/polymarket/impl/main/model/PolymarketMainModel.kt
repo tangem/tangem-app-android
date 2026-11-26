@@ -12,7 +12,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.SnackbarMessage
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.account.PredictionAccountStatusValue
@@ -24,6 +23,7 @@ import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionBalancePoller
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
@@ -55,6 +55,7 @@ import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -275,7 +276,7 @@ internal class PolymarketMainModel @Inject constructor(
             getWalletMetaInfoUseCase(params.userWalletId)
                 .onRight { metaInfo ->
                     router.push(
-                        AppRoute.Usedesk(
+                        UsedeskFeatureEntry(
                             walletMetaInfo = metaInfo,
                             source = AnalyticsParam.ScreensSources.Predictions,
                         ),
@@ -550,12 +551,12 @@ internal class PolymarketMainModel @Inject constructor(
     private fun openWithdraw() {
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return reportUnconfirmedAddress()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = AppRoute.Swap.AccountFlow.PredictionWithdraw,
+                accountFlow = SwapFeatureEntry.AccountFlow.PredictionWithdraw,
             ),
         )
     }
@@ -568,12 +569,12 @@ internal class PolymarketMainModel @Inject constructor(
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
         fundingSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = AppRoute.Swap.AccountFlow.PredictionTopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.PredictionTopUp,
             ),
         )
     }

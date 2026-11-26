@@ -5,7 +5,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.model.ParamsContainer
@@ -30,8 +29,10 @@ import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletBackupComponent
+import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.hotwallet.walletbackup.entity.BackupStatus
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.UnlockHotWallet
@@ -338,7 +339,7 @@ internal class WalletBackupModelTest {
 
         verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonRecoveryPhrase> { true }) }
         coVerify { unlockHotWalletContextualUseCase.invoke(hotWalletId) }
-        verify { router.push(route = AppRoute.ViewPhrase(userWalletId = walletId), onComplete = any()) }
+        verify { router.push(route = HotWalletFeatureEntry.ViewPhrase(userWalletId = walletId), onComplete = any()) }
     }
 
     @Test
@@ -357,7 +358,7 @@ internal class WalletBackupModelTest {
             verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonRecoveryPhrase> { true }) }
             coVerify { unlockHotWalletContextualUseCase.invoke(hotWalletId) }
             verify(exactly = 0) {
-                router.push(route = AppRoute.ViewPhrase(userWalletId = walletId), onComplete = any())
+                router.push(route = HotWalletFeatureEntry.ViewPhrase(userWalletId = walletId), onComplete = any())
             }
         }
 
@@ -390,7 +391,7 @@ internal class WalletBackupModelTest {
         coVerify(exactly = 0) { unlockHotWalletContextualUseCase.invoke(any()) }
         verify {
             router.push(
-                route = AppRoute.WalletActivation(userWalletId = walletId, isBackupExists = false),
+                route = HotWalletFeatureEntry.WalletActivation(userWalletId = walletId, isBackupExists = false),
                 onComplete = any(),
             )
         }
@@ -406,9 +407,9 @@ internal class WalletBackupModelTest {
         verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonHardwareUpdate> { true }) }
         verify {
             router.push(
-                route = AppRoute.WalletHardwareBackup(
+                route = HotWalletFeatureEntry.WalletHardwareBackup(
                     userWalletId = walletId,
-                    source = AppRoute.WalletHardwareBackup.Source.BACKUP,
+                    source = HotWalletFeatureEntry.WalletHardwareBackup.Source.BACKUP,
                 ),
                 onComplete = any(),
             )
@@ -612,7 +613,7 @@ internal class WalletBackupModelTest {
 
             // Assert
             coVerify(exactly = 0) { cloudBackupRepository.signOut() }
-            verify(exactly = 1) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+            verify(exactly = 1) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
             model.onDestroy()
         }
 
@@ -640,7 +641,7 @@ internal class WalletBackupModelTest {
             // Assert
             coVerifyOrder {
                 cloudBackupRepository.signOut()
-                router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any())
+                router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any())
             }
             model.onDestroy()
         }
@@ -1001,7 +1002,7 @@ internal class WalletBackupModelTest {
             // Assert
             assertThat(model.uiState.value.googleDriveStatus).isEqualTo(BackupStatus.Done)
             coVerify(exactly = 1) { setCloudBackupStateUseCase("011", isBackedUp = true) }
-            verify(exactly = 0) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+            verify(exactly = 0) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
             model.onDestroy()
         }
 
@@ -1020,7 +1021,7 @@ internal class WalletBackupModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
         coVerify(exactly = 0) { setCloudBackupStateUseCase(any(), isBackedUp = true) }
         model.onDestroy()
     }
@@ -1047,7 +1048,7 @@ internal class WalletBackupModelTest {
                 cloudBackupRepository.signOut()
                 cloudBackupRepository.findBackups(interactive = true)
             }
-            verify(exactly = 1) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+            verify(exactly = 1) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
             model.onDestroy()
         }
 
@@ -1072,7 +1073,7 @@ internal class WalletBackupModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
         coVerify(exactly = 1) { cloudBackupRepository.findBackups(interactive = false) }
         model.onDestroy()
     }
@@ -1093,7 +1094,7 @@ internal class WalletBackupModelTest {
 
         // Assert
         assertThat(model.uiState.value.googleDriveStatus).isEqualTo(BackupStatus.NoBackup)
-        verify(exactly = 0) { router.push(route = AppRoute.CreateCloudBackup(walletId), onComplete = any()) }
+        verify(exactly = 0) { router.push(route = HotWalletInnerRoute.CreateCloudBackup(walletId), onComplete = any()) }
         model.onDestroy()
     }
 

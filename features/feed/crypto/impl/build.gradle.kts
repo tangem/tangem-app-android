@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.features.feed.api)
     implementation(projects.features.feed.crypto.api)
     implementation(projects.features.promoBanners.api)
+    implementation(projects.features.tokendetails.api)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)
