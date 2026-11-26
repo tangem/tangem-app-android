@@ -701,7 +701,7 @@
   <string name="common_privacy_policy">Datenschutzrichtlinie</string>
   <string name="common_range">%1$s-%2$s</string>
   <string name="common_range_with_space">%1$s — %2$s</string>
-  <string name="common_rate">Zinssatz</string>
+  <string name="common_rate">Kurs</string>
   <string name="common_read_more">Weiterlesen</string>
   <string name="common_receive">Empfangen</string>
   <string name="common_received">Erhalten</string>
@@ -1545,7 +1545,7 @@
   <string name="joint_account_name_title">Wie heißt du?</string>
   <string name="joint_account_onboarding_approvals_description">Legen Sie fest, wie viele Mitglieder jede Transaktion genehmigen müssen.</string>
   <string name="joint_account_onboarding_approvals_title">Erforderliche Genehmigungen.</string>
-  <string name="joint_account_onboarding_members_description">Jeder nimmt mit seiner eigenen Wallert teil.</string>
+  <string name="joint_account_onboarding_members_description">Jeder nimmt mit seiner eigenen Wallet teil.</string>
   <string name="joint_account_onboarding_members_title">Bis zu %1$s Mitglieder.</string>
   <string name="joint_account_onboarding_shared_description">Nutze es gemeinsam mit deinen Freunden, deiner Familie oder deinem Partner.</string>
   <string name="joint_account_onboarding_shared_title">Gemeinsames Konto.</string>
@@ -3394,7 +3394,7 @@
   <string name="swapping_high_price_impact_title">Hoher Einfluss auf den Preis</string>
   <string name="swapping_insufficient_funds">Unzureichende Mittel</string>
   <string name="swapping_insufficient_funds_description">Nicht genügend Geldmittel, um diese Transaktion abzuschließen. Verringern Sie den zu erhaltenden Betrag oder fügen Sie weitere Mittel hinzu.</string>
-  <string name="swapping_liquidity_exceeded_text">Dieser Handel übersteigt die verfügbare Liquidität und würde zu einem deutlich schlechteren Kurs führen. Versuchen Sie, den Betrag zu reduzieren, einen anderen Anbieter oder ein anderes Token zu wählen.</string>
+  <string name="swapping_liquidity_exceeded_text">Dieser Handel übersteigt die verfügbare Liquidität und würde zu einem deutlich schlechteren Kurs führen. Versuchen Sie, den Betrag zu reduzieren oder einen anderen Anbieter bzw. ein anderes Token zu wählen.</string>
   <string name="swapping_liquidity_impact_text">Dieses Handelsvolumen kann den Kurs erheblich beeinflussen. Sie erhalten weniger als den aktuellen Marktkurs. Versuchen Sie, den Betrag zu reduzieren oder einen anderen Anbieter bzw. ein anderes Token zu wählen.</string>
   <string name="swapping_liquidity_impact_title">Auswirkungen auf die Liquidität</string>
   <string name="swapping_permission_header">Erlaubnis erteilen</string>
