@@ -203,6 +203,19 @@ internal class JointAccountAnalyticsEventTest {
             assertThat(event.otelMetric).isEqualTo(OtelMetric.Counter(allowedParams = emptySet()))
         }
 
+        @Test
+        fun `GIVEN Account Confirmed WHEN mirrored to monitoring THEN it is a counter without attributes`() {
+            // Act
+            val event = JointAccountAnalyticsEvent.AccountConfirmed(
+                membersCount = 3,
+                threshold = 2,
+                isAccountActivated = true,
+            )
+
+            // Assert
+            assertThat(event.otelMetric).isEqualTo(OtelMetric.Counter(allowedParams = emptySet()))
+        }
+
         private fun provideTestModels() = listOf(
             ConfirmedModel(isAccountActivated = true, expected = "Yes"),
             ConfirmedModel(isAccountActivated = false, expected = "No"),
