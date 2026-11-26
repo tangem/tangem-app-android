@@ -69,7 +69,7 @@ internal fun CyclingReceiveHelperExchangeIcon(
     LaunchedEffect(icons) {
         if (icons.size < 2) return@LaunchedEffect
         while (true) {
-            delay(timeMillis = 3_000)
+            delay(timeMillis = 2_000)
             index = (index + 1) % icons.size
         }
     }

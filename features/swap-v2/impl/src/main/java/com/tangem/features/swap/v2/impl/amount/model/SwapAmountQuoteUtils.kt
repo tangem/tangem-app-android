@@ -36,6 +36,7 @@ internal object SwapAmountQuoteUtils {
         secondaryFiatRateUSD: BigDecimal?,
         primaryCryptoCurrencyStatus: CryptoCurrencyStatus,
         secondaryCryptoCurrencyStatus: CryptoCurrencyStatus?,
+        isLiquidityWording: Boolean = false,
     ): PriceImpact? {
         if (quoteContent == null) return null
 
@@ -88,6 +89,7 @@ internal object SwapAmountQuoteUtils {
             value = stringReference("(${StringsSigns.MINUS}${value.format { percent() }})"),
             amountSignificance = amountSignificance,
             type = type,
+            isLiquidityWording = isLiquidityWording,
         )
     }
 

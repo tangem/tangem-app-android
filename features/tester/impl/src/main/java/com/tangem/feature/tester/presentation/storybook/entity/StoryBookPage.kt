@@ -46,8 +46,6 @@ internal sealed interface DsStoryBookPage : StoryBookPage
 
 internal data object StoryList : StoryBookPage
 
-internal data object ButtonsStory : StoryBookPage
-
 /** Story player showcase. Full-bleed: the player draws its own system bar insets. */
 internal data object StoriesV2Story : StoryBookPage
 
