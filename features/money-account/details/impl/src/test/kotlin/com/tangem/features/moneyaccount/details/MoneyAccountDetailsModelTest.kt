@@ -71,6 +71,7 @@ import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
 import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
 import com.tangem.features.swap.SwapFeatureEntry
@@ -95,7 +96,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -132,6 +135,7 @@ internal class MoneyAccountDetailsModelTest {
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore = mockk()
     private val isBalanceHiddenFlow = MutableStateFlow(false)
+    private var detailsRequester = DefaultMoneyAccountDetailsRequester()
 
     @BeforeEach
     fun resetMocks() {
@@ -140,6 +144,7 @@ internal class MoneyAccountDetailsModelTest {
         clearMocks(renewTangemPaySessionUseCase, uiMessageSender, getBalanceHidingSettingsUseCase)
         clearMocks(moneyAccountFeatureToggles, getExploreUrlUseCase, getUserWalletUseCase)
         clearMocks(kycAdditionalInfoPopupStore, feedbackFeatureToggles)
+        detailsRequester = DefaultMoneyAccountDetailsRequester()
         every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
         coEvery { kycAdditionalInfoPopupStore.tryMarkShown(any()) } returns true
         coEvery { kycAdditionalInfoPopupStore.reset(any()) } returns Unit
@@ -213,6 +218,85 @@ internal class MoneyAccountDetailsModelTest {
             )
             verify(exactly = 1) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
             detailsModel.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN active account WHEN add funds requested for it THEN options sheet opens without click event`() =
+            runTest {
+                // Arrange
+                val model = createModel(activeAccount(balance = balance()))
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+                advanceUntilIdle()
+
+                // Act
+                detailsRequester.request(userWalletId, MoneyAccountDetailsAction.AddFunds)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(openedSheets).containsExactly(
+                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                )
+                verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents.AddFundsClicked>()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN add funds requested WHEN back navigation still animates THEN options sheet waits for it`() =
+            runTest {
+                // Arrange
+                val model = createModel(activeAccount(balance = balance()))
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+                advanceUntilIdle()
+
+                // Act
+                detailsRequester.request(userWalletId, MoneyAccountDetailsAction.AddFunds)
+                advanceTimeBy(499)
+                runCurrent()
+                val openedBeforeDelay = openedSheets.toList()
+                advanceTimeBy(1)
+                runCurrent()
+
+                // Assert
+                assertThat(openedBeforeDelay).isEmpty()
+                assertThat(openedSheets).containsExactly(
+                    MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = DEPOSIT_ADDRESS),
+                )
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN active account WHEN add funds requested for another wallet THEN no sheet opens`() = runTest {
+            // Arrange
+            val model = createModel(activeAccount(balance = balance()))
+            val openedSheets = model.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Act
+            detailsRequester.request(UserWalletId("FEDCBA0987654321"), MoneyAccountDetailsAction.AddFunds)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets).isEmpty()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN handled add funds request WHEN screen recreated THEN options sheet does not reopen`() = runTest {
+            // Arrange
+            val firstModel = createModel(activeAccount(balance = balance()))
+            advanceUntilIdle()
+            detailsRequester.request(userWalletId, MoneyAccountDetailsAction.AddFunds)
+            advanceUntilIdle()
+            firstModel.onDestroy()
+
+            // Act
+            val secondModel = createModel(activeAccount(balance = balance()))
+            val openedSheets = secondModel.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets).isEmpty()
+            secondModel.onDestroy()
         }
 
         @Test
@@ -1624,6 +1708,7 @@ internal class MoneyAccountDetailsModelTest {
             uiMessageSender = uiMessageSender,
             getUserWalletUseCase = getUserWalletUseCase,
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
+            detailsRequester = detailsRequester,
         )
     }
 

@@ -20,9 +20,13 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.row.*
 import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_chevron_right_24
+import androidx.compose.material3.Icon
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.walletconnect.connections.entity.McpSessionInfoUM
@@ -87,6 +91,32 @@ private fun McpSessionInfoContent(state: McpSessionInfoUM, modifier: Modifier = 
                 PortfolioSelectRowV3(state = state.wallet)
             }
         }
+        state.onIntentsHistoryClick?.let { onIntentsHistoryClick ->
+            Spacer(modifier = Modifier.height(8.dp))
+            TangemSurface(
+                modifier = Modifier.fillMaxWidth(),
+                color = TangemTheme.colors3.bg.tertiary,
+                shape = CardShape,
+            ) {
+                TangemRow(
+                    verticalAlignment = TangemRowVerticalAlignment.Center,
+                    titleSlot = {
+                        TangemRowText(
+                            text = stringResourceSafe(R.string.mcp_intents_history_title),
+                            role = TangemRowTextRole.Title,
+                        )
+                    },
+                    endSlot = {
+                        Icon(
+                            imageVector = Icons.ic_chevron_right_24,
+                            contentDescription = null,
+                            tint = TangemTheme.colors.icon.informative,
+                        )
+                    },
+                    onClick = onIntentsHistoryClick.takeUnless { state.isRevoking },
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(LocalTangemBottomSheetContentBottomInset.current))
     }
 }
@@ -132,6 +162,7 @@ private val previewState = McpSessionInfoUM(
         onClick = {},
     ),
     isRevoking = false,
+    onIntentsHistoryClick = {},
     onRevokeClick = {},
     onDismiss = {},
 )

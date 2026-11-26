@@ -65,6 +65,7 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * row (its name), the effective-rate row, and the network-fee row pulled from the matched on-chain leg
      * (`ExpressTx.txInfo`); each is dropped when its data is unavailable. [providerButton] is the bottom "Go to
      * provider" / "Go to verification" CTA, `null` unless the deal is on a provider-actionable terminal with a link.
+     * [getHelpButton] opens the support chat about this swap; `null` for an onramp.
      */
     data class TwoAssets(
         override val header: HeaderUM,
@@ -74,6 +75,7 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val statusBanner: StatusBannerUM? = null,
         val rows: ImmutableList<InfoRowUM> = persistentListOf(),
         val providerButton: ProviderButtonUM? = null,
+        val getHelpButton: GetHelpButtonUM? = null,
     ) : TxHistoryDetailsUM
 
     /**
@@ -110,6 +112,11 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * @property onClick Opens the provider's page for this deal.
      */
     data class ProviderButtonUM(
+        val text: TextReference,
+        val onClick: () -> Unit,
+    )
+
+    data class GetHelpButtonUM(
         val text: TextReference,
         val onClick: () -> Unit,
     )

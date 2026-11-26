@@ -500,8 +500,24 @@ internal class WalletWarningsClickIntentsImplementor @Inject constructor(
                 walletLinkProgressHolder.finish(userWallet.walletId)
             }
 
+            result.onRight { isNewLink ->
+                if (isNewLink) {
+                    analyticsEventHandler.send(
+                        WalletLinkAnalyticsEvent.WalletLinked(source = WalletLinkAnalyticsEvent.Source.Banner),
+                    )
+                }
+            }
             result.onLeft { error ->
                 if (error is WalletLinkError.Cancelled) analyticsEventHandler.send(WalletLinkAnalyticsEvent.Canceled())
+                if (error is WalletLinkError.Failed) {
+                    analyticsEventHandler.send(
+                        WalletLinkAnalyticsEvent.WalletRegistrationFailed(
+                            userWallet = userWallet,
+                            error = error,
+                            source = WalletLinkAnalyticsEvent.Source.Banner,
+                        ),
+                    )
+                }
                 if (error !is WalletLinkError.Cancelled && error !is WalletLinkError.WrongCard) {
                     uiMessageSender.send(
                         DialogMessage(

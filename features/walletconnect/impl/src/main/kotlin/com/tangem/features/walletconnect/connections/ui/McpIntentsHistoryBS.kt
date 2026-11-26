@@ -196,12 +196,12 @@ private fun EmptyContent(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = EMPTY_TITLE,
+            text = stringResourceSafe(R.string.mcp_intents_history_empty_title),
             style = TangemTheme.typography3.subheading.medium,
             color = TangemTheme.colors3.text.primary,
         )
         Text(
-            text = EMPTY_DESCRIPTION,
+            text = stringResourceSafe(R.string.mcp_intents_history_empty_description),
             style = TangemTheme.typography3.subheading.medium,
             color = TangemTheme.colors3.text.secondary,
             textAlign = TextAlign.Center,
@@ -232,10 +232,6 @@ private fun ShimmerRow(modifier: Modifier = Modifier) {
 }
 
 private const val SHIMMER_ROWS = 3
-
-// TODO [REDACTED_TASK_KEY]: replace with mcp_intents_history_empty_title / mcp_intents_history_empty_description
-private const val EMPTY_TITLE = "No intents yet"
-private const val EMPTY_DESCRIPTION = "Agent intents will appear here"
 
 @Preview(showBackground = true, device = Devices.PIXEL_7_PRO)
 @Preview(showBackground = true, device = Devices.PIXEL_7_PRO, uiMode = Configuration.UI_MODE_NIGHT_YES)

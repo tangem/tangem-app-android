@@ -7,6 +7,7 @@ import com.tangem.common.core.CardSession
 import com.tangem.common.core.CardSessionRunnable
 import com.tangem.common.core.TangemSdkError
 import com.tangem.lib.auth.session.WalletNonce
+import com.tangem.tap.domain.walletregistration.BackendAuthAnalyticsEvent
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -40,7 +41,7 @@ internal class RegisterColdWalletRunnableTest {
     fun setup() {
         clearMocks(launcher, inner)
         every { session.environment.card } returns card
-        coEvery { launcher.registerColdInSession(any(), any(), any(), any()) } just Runs
+        coEvery { launcher.registerColdInSession(any(), any(), any(), any(), any()) } just Runs
         stubInnerPrepare()
     }
 
@@ -49,13 +50,13 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Success("ok"))
-        coEvery { launcher.prefetchColdNonce() } returns nonce
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE))
 
         // Assert
-        coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, false) }
+        coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, SOURCE, false) }
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
     }
 
@@ -64,15 +65,15 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange — the forced path must reach the launcher without a nonce to drop the stale marker.
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Success("ok"))
-        coEvery { launcher.prefetchColdNonce() } returns null
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns null
 
         // Act
         val forwarded = prepareThenRunAndCapture(
-            RegisterColdWalletRunnable(inner, launcher, shouldForceRegistration = true),
+            RegisterColdWalletRunnable(inner, launcher, SOURCE, shouldForceRegistration = true),
         )
 
         // Assert
-        coVerify(exactly = 1) { launcher.registerColdInSession(session, card, null, true) }
+        coVerify(exactly = 1) { launcher.registerColdInSession(session, card, null, SOURCE, true) }
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
     }
 
@@ -82,13 +83,15 @@ internal class RegisterColdWalletRunnableTest {
             // Arrange
             every { session.scope } returns unconfinedScope()
             stubInnerRun(CompletionResult.Success("ok"))
-            coEvery { launcher.prefetchColdNonce() } returns nonce
+            coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
 
             // Act
-            prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, shouldForceRegistration = true))
+            prepareThenRunAndCapture(
+                RegisterColdWalletRunnable(inner, launcher, SOURCE, shouldForceRegistration = true),
+            )
 
             // Assert
-            coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, true) }
+            coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, SOURCE, true) }
         }
 
     @Test
@@ -96,13 +99,13 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange — the marker is dropped only once the import itself has succeeded.
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Failure(TangemSdkError.UserCancelled()))
-        coEvery { launcher.prefetchColdNonce() } returns nonce
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
 
         // Act
-        prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, shouldForceRegistration = true))
+        prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE, shouldForceRegistration = true))
 
         // Assert
-        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -110,13 +113,13 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Failure(TangemSdkError.UserCancelled()))
-        coEvery { launcher.prefetchColdNonce() } returns nonce
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE))
 
         // Assert
-        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
         assertThat(forwarded).isInstanceOf(CompletionResult.Failure::class.java)
     }
 
@@ -126,13 +129,13 @@ internal class RegisterColdWalletRunnableTest {
         every { session.scope } returns unconfinedScope()
         every { session.environment.card } returns null
         stubInnerRun(CompletionResult.Success("ok"))
-        coEvery { launcher.prefetchColdNonce() } returns nonce
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE))
 
         // Assert
-        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
     }
 
@@ -141,11 +144,13 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange — registration must never break the wrapped operation.
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Success("ok"))
-        coEvery { launcher.prefetchColdNonce() } returns nonce
-        coEvery { launcher.registerColdInSession(any(), any(), any(), any()) } throws IllegalStateException("boom")
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
+        coEvery {
+            launcher.registerColdInSession(any(), any(), any(), any(), any())
+        } throws IllegalStateException("boom")
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE))
 
         // Assert
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
@@ -156,13 +161,13 @@ internal class RegisterColdWalletRunnableTest {
         // Arrange — a throwing prefetch must not escape prepare or block forwarding.
         every { session.scope } returns unconfinedScope()
         stubInnerRun(CompletionResult.Success("ok"))
-        coEvery { launcher.prefetchColdNonce() } throws IllegalStateException("boom")
+        coEvery { launcher.prefetchColdNonce(SOURCE) } throws IllegalStateException("boom")
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(inner, launcher, SOURCE))
 
         // Assert
-        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
     }
 
@@ -174,11 +179,11 @@ internal class RegisterColdWalletRunnableTest {
 
         // Act
         var prepared: CompletionResult<Unit>? = null
-        RegisterColdWalletRunnable(inner, launcher).prepare(session) { prepared = it }
+        RegisterColdWalletRunnable(inner, launcher, SOURCE).prepare(session) { prepared = it }
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { launcher.prefetchColdNonce() }
+        coVerify(exactly = 0) { launcher.prefetchColdNonce(SOURCE) }
         assertThat(prepared).isInstanceOf(CompletionResult.Failure::class.java)
     }
 
@@ -187,16 +192,18 @@ internal class RegisterColdWalletRunnableTest {
         runTest {
             // Arrange
             every { session.scope } returns unconfinedScope()
-            coEvery { launcher.prefetchColdNonce() } returns nonce
+            coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
             val events = mutableListOf<String>()
-            coEvery { launcher.registerColdInSession(any(), any(), any(), any()) } answers { events += "registered" }
+            coEvery {
+                launcher.registerColdInSession(any(), any(), any(), any(), any())
+            } answers { events += "registered" }
             val host = FakeRegistrationHost(onRest = { events += "rest of operation" })
 
             // Act
-            val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher))
+            val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher, SOURCE))
 
             // Assert
-            coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, false) }
+            coVerify(exactly = 1) { launcher.registerColdInSession(session, card, nonce, SOURCE, false) }
             assertThat(events).containsExactly("registered", "rest of operation").inOrder()
             assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
         }
@@ -205,13 +212,15 @@ internal class RegisterColdWalletRunnableTest {
     fun `GIVEN host operation and registration throws WHEN run THEN the operation still proceeds`() = runTest {
         // Arrange
         every { session.scope } returns unconfinedScope()
-        coEvery { launcher.prefetchColdNonce() } returns nonce
-        coEvery { launcher.registerColdInSession(any(), any(), any(), any()) } throws IllegalStateException("boom")
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
+        coEvery {
+            launcher.registerColdInSession(any(), any(), any(), any(), any())
+        } throws IllegalStateException("boom")
         var hasProceeded = false
         val host = FakeRegistrationHost(onRest = { hasProceeded = true })
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher, SOURCE))
 
         // Assert
         assertThat(hasProceeded).isTrue()
@@ -222,15 +231,15 @@ internal class RegisterColdWalletRunnableTest {
     fun `GIVEN host operation and no nonce WHEN run THEN proceeds without registering`() = runTest {
         // Arrange
         every { session.scope } returns unconfinedScope()
-        coEvery { launcher.prefetchColdNonce() } returns null
+        coEvery { launcher.prefetchColdNonce(SOURCE) } returns null
         var hasProceeded = false
         val host = FakeRegistrationHost(onRest = { hasProceeded = true })
 
         // Act
-        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher))
+        val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher, SOURCE))
 
         // Assert
-        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
         assertThat(hasProceeded).isTrue()
         assertThat((forwarded as CompletionResult.Success).data).isEqualTo("ok")
     }
@@ -240,14 +249,14 @@ internal class RegisterColdWalletRunnableTest {
         runTest {
             // Arrange
             every { session.scope } returns unconfinedScope()
-            coEvery { launcher.prefetchColdNonce() } returns nonce
+            coEvery { launcher.prefetchColdNonce(SOURCE) } returns nonce
             val host = FakeRegistrationHost(result = CompletionResult.Failure(TangemSdkError.UserCancelled()))
 
             // Act
-            val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher))
+            val forwarded = prepareThenRunAndCapture(RegisterColdWalletRunnable(host, launcher, SOURCE))
 
             // Assert
-            coVerify(exactly = 1) { launcher.registerColdInSession(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { launcher.registerColdInSession(any(), any(), any(), any(), any()) }
             assertThat(forwarded).isInstanceOf(CompletionResult.Failure::class.java)
         }
 
@@ -296,5 +305,9 @@ internal class RegisterColdWalletRunnableTest {
         runnable.run(session) { captured = it }
         advanceUntilIdle()
         return requireNotNull(captured) { "callback was not invoked" }
+    }
+
+    private companion object {
+        val SOURCE = BackendAuthAnalyticsEvent.Source.Scan
     }
 }

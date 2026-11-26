@@ -1381,6 +1381,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
             getBalanceHidingSettingsUseCase = mockk { every { isBalanceHidden() } returns flowOf(isBalanceHidden) },
             currentTimeProvider = currentTimeProvider,
+            moneyAccountFeatureToggles = moneyAccountFeatureToggles,
         ).destroyAfterTest().also { it.onScreenVisibilityChanged(isVisible = true) }
 
     private companion object {

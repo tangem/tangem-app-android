@@ -9,5 +9,5 @@ internal sealed interface CollectiblesMachineDetailsBottomSheetConfig {
     data object TurboInfo : CollectiblesMachineDetailsBottomSheetConfig
 
     @Serializable
-    data object RegionRestricted : CollectiblesMachineDetailsBottomSheetConfig
+    data class RegionRestricted(val countryCode: String?) : CollectiblesMachineDetailsBottomSheetConfig
 }

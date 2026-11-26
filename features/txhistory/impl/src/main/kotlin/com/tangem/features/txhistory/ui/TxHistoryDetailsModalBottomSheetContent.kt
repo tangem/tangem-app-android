@@ -343,6 +343,10 @@ private fun previewTwoAssets() = TxHistoryDetailsUM.TwoAssets(
         text = stringReference("Go to provider"),
         onClick = {},
     ),
+    getHelpButton = TxHistoryDetailsUM.GetHelpButtonUM(
+        text = stringReference("Get help"),
+        onClick = {},
+    ),
 )
 
 /** Refunded swap exercising the "Refunded in {symbol}" banner with the "Learn more" link and the "Go to token" CTA. */

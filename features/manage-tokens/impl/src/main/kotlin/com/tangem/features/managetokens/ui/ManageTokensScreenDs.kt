@@ -115,7 +115,7 @@ internal fun ManageTokensScreenDs(state: ManageTokensUM, modifier: Modifier = Mo
 }
 
 @Composable
-private fun Header(state: ManageTokensUM) {
+internal fun Header(state: ManageTokensUM) {
     Column {
         state.topBar?.let { topBar ->
             TangemTopNavigation(
@@ -185,7 +185,7 @@ private fun Content(state: ManageTokensUM, contentPadding: PaddingValues, modifi
     }
 }
 
-private fun LazyListScope.currencyItems(items: ImmutableList<CurrencyItemUM>, isEditable: Boolean) {
+internal fun LazyListScope.currencyItems(items: ImmutableList<CurrencyItemUM>, isEditable: Boolean) {
     itemsIndexed(items = items, key = { _, item -> item.id.value }) { index, item ->
         val cardModifier = Modifier
             .padding(horizontal = 16.dp)
@@ -357,7 +357,7 @@ private fun CustomCurrencyItem(item: CurrencyItemUM.Custom, modifier: Modifier =
 }
 
 @Composable
-private fun LoadingCurrencyItem(modifier: Modifier = Modifier) {
+internal fun LoadingCurrencyItem(modifier: Modifier = Modifier) {
     TangemRow(
         modifier = modifier,
         contentLead = TangemRowContentLead.Start,
@@ -370,7 +370,7 @@ private fun LoadingCurrencyItem(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SearchNothingFound(modifier: Modifier = Modifier) {
+internal fun SearchNothingFound(modifier: Modifier = Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Text(
             text = stringResourceSafe(R.string.markets_search_token_no_result_title),
@@ -381,12 +381,12 @@ private fun SearchNothingFound(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CurrencyIcon(icon: CurrencyIconState) {
+internal fun CurrencyIcon(icon: CurrencyIconState) {
     TangemTokenIcon(state = icon.toTokenIconState(), size = TangemTokenIcon.Size.X40)
 }
 
 @Composable
-private fun RowScope.NameWithSymbol(name: String, symbol: String) {
+internal fun RowScope.NameWithSymbol(name: String, symbol: String) {
     TangemRowText(
         modifier = Modifier
             .weight(weight = 1f, fill = false)
@@ -437,60 +437,64 @@ private fun previewState() = ManageTokensUM.ManageContent(
     popBack = {},
     isInitialBatchLoading = false,
     isNextBatchLoading = false,
-    items = persistentListOf(
-        previewCurrency(id = "bitcoin", name = "Bitcoin", symbol = "BTC", networks = NetworksUM.Collapsed),
-        previewCurrency(
-            id = "tether",
-            name = "Tether",
-            symbol = "USDT",
-            networks = NetworksUM.Expanded(
-                persistentListOf(
-                    previewNetwork(
-                        id = "solana",
-                        name = "Solana",
-                        label = previewBadge(R.string.manage_tokens_network_featured_tag, TangemBadge.Status.Warning),
-                    ),
-                    previewNetwork(
-                        id = "tron",
-                        name = "Tron",
-                        label = previewBadge(R.string.manage_tokens_network_popular_tag, TangemBadge.Status.Violet),
-                    ),
-                    previewNetwork(
-                        id = "ethereum",
-                        name = "Ethereum",
-                        isMainNetwork = true,
-                        label = previewBadge(R.string.manage_tokens_network_main_tag, TangemBadge.Status.Info),
-                    ),
-                    previewNetwork(
-                        id = "arbitrum",
-                        name = "Arbitrum",
-                        isMainNetwork = true,
-                        label = previewBadge(R.string.manage_tokens_network_main_l2_tag, TangemBadge.Status.Info),
-                    ),
-                    previewNetwork(id = "polygon", name = "Polygon", label = NetworkLabelUM.Text("ERC20")),
-                    previewNetwork(id = "ton", name = "Ton", isSelected = false),
-                ),
-            ),
-        ),
-        previewCurrency(id = "bnb", name = "BNB", symbol = "BNB", networks = NetworksUM.Collapsed),
-    ),
+    items = previewManageTokensItems(),
     topBar = ManageTokensTopBarUM.ManageContent(
         title = resourceReference(R.string.main_manage_tokens),
         onBackButtonClick = {},
         endButton = TopAppBarButtonUM.Icon(iconRes = R.drawable.ic_plus_24, onClicked = {}),
     ),
-    search = SearchBarUM(
-        placeholderText = resourceReference(R.string.common_search),
-        query = "",
-        onQueryChange = {},
-        isActive = false,
-        onActiveChange = {},
-    ),
+    search = previewSearchBar(),
     loadMore = { false },
     saveChanges = {},
     hasChanges = true,
     isSavingInProgress = false,
     shouldInteractWithColdWallet = true,
+)
+
+internal fun previewSearchBar() = SearchBarUM(
+    placeholderText = resourceReference(R.string.common_search),
+    query = "",
+    onQueryChange = {},
+    isActive = false,
+    onActiveChange = {},
+)
+
+internal fun previewManageTokensItems() = persistentListOf(
+    previewCurrency(id = "bitcoin", name = "Bitcoin", symbol = "BTC", networks = NetworksUM.Collapsed),
+    previewCurrency(
+        id = "tether",
+        name = "Tether",
+        symbol = "USDT",
+        networks = NetworksUM.Expanded(
+            persistentListOf(
+                previewNetwork(
+                    id = "solana",
+                    name = "Solana",
+                    label = previewBadge(R.string.manage_tokens_network_featured_tag, TangemBadge.Status.Warning),
+                ),
+                previewNetwork(
+                    id = "tron",
+                    name = "Tron",
+                    label = previewBadge(R.string.manage_tokens_network_popular_tag, TangemBadge.Status.Violet),
+                ),
+                previewNetwork(
+                    id = "ethereum",
+                    name = "Ethereum",
+                    isMainNetwork = true,
+                    label = previewBadge(R.string.manage_tokens_network_main_tag, TangemBadge.Status.Info),
+                ),
+                previewNetwork(
+                    id = "arbitrum",
+                    name = "Arbitrum",
+                    isMainNetwork = true,
+                    label = previewBadge(R.string.manage_tokens_network_main_l2_tag, TangemBadge.Status.Info),
+                ),
+                previewNetwork(id = "polygon", name = "Polygon", label = NetworkLabelUM.Text("ERC20")),
+                previewNetwork(id = "ton", name = "Ton", isSelected = false),
+            ),
+        ),
+    ),
+    previewCurrency(id = "bnb", name = "BNB", symbol = "BNB", networks = NetworksUM.Collapsed),
 )
 
 private fun previewCurrency(id: String, name: String, symbol: String, networks: NetworksUM) = CurrencyItemUM.Basic(

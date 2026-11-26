@@ -18,24 +18,24 @@ class EnsureWalletLinkedUseCase @Inject constructor(
 
     /** Returns `false` when the user closed the sheet or linking failed, so the action must not go on. */
     suspend operator fun invoke(userWallet: UserWallet): Boolean = when (requestIfNeeded(userWallet)) {
-        Outcome.Linked, Outcome.NotSupported, Outcome.StatusUnknown -> true
-        Outcome.Dismissed, Outcome.Unavailable -> false
+        Result.Linked, Result.NotSupported, Result.StatusUnknown -> true
+        Result.Dismissed, Result.Unavailable -> false
     }
 
-    suspend fun requestIfNeeded(userWallet: UserWallet): Outcome {
-        if (!walletDeviceLinkRepository.canBeLinked(userWallet)) return Outcome.NotSupported
+    suspend fun requestIfNeeded(userWallet: UserWallet): Result {
+        if (!walletDeviceLinkRepository.canBeLinked(userWallet)) return Result.NotSupported
 
-        val isLinked = walletDeviceLinkRepository.isLinked(userWallet).firstOrNull() ?: return Outcome.StatusUnknown
-        if (isLinked) return Outcome.Linked
+        val isLinked = walletDeviceLinkRepository.isLinked(userWallet).firstOrNull() ?: return Result.StatusUnknown
+        if (isLinked) return Result.Linked
 
         return when (walletLinkRequester.requestLink(userWallet)) {
-            WalletLinkRequester.Result.Linked -> Outcome.Linked
-            WalletLinkRequester.Result.Dismissed -> Outcome.Dismissed
-            WalletLinkRequester.Result.Unavailable -> Outcome.Unavailable
+            WalletLinkRequester.Result.Linked -> Result.Linked
+            WalletLinkRequester.Result.Dismissed -> Result.Dismissed
+            WalletLinkRequester.Result.Unavailable -> Result.Unavailable
         }
     }
 
-    enum class Outcome {
+    enum class Result {
         Linked,
 
         /** The wallet can never be linked: no marker to read, no sheet to show. [invoke] lets the action go. */
