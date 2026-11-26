@@ -83,9 +83,9 @@ deliberate exceptions:
   those texts come from the [CLOB error reference](https://docs.polymarket.com/resources/error-codes)
   (25.11.2026), not from live answers.
 
-BFF `/wallet*` `409` means approvals were sent before the deploy finished; `/withdraw*` `409` means the same
-nonce was already submitted; `/positions/redeem/call` `409` means nothing to redeem (claimed elsewhere, or an
-unsupported market version) — none is a generic conflict.
+BFF `/wallet*` `409` means approvals were sent before the deploy finished. `/withdraw*` and
+`/positions/redeem/call` `409` are told apart by the ProblemDetail `detail` prefix: "A different withdrawal with
+nonce" is `NonceTaken`, "Nothing to redeem" is `NothingToRedeem`; any other `409` there is a refusal.
 
 ## Stores
 
