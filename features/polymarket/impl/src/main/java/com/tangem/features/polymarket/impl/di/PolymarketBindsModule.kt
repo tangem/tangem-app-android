@@ -20,7 +20,9 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoClockFormat
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
@@ -70,6 +72,9 @@ internal interface PolymarketBindsModule {
     fun providePolymarketWalletBlockComponentFactory(
         impl: DefaultPolymarketWalletBlockComponent.Factory,
     ): PolymarketWalletBlockComponent.Factory
+
+    @Binds
+    fun bindPolymarketWalletRelinker(impl: PolymarketWalletLinkRetry): PolymarketWalletRelinker
 }
 
 @Module
