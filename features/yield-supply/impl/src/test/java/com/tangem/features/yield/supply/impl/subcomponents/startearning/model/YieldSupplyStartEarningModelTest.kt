@@ -129,6 +129,7 @@ internal class YieldSupplyStartEarningModelTest : YieldSupplyStartEarningModelTe
                 flowOf(cryptoCurrencyStatus.some())
             coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any(), true) } returns
                 cryptoCurrencyStatus.right()
+            every { isEvmGaslessFeeSupportedForNetwork(any()) } returns false
             val model = createModel(account = AccountKind.Money, statusResolver = currencyStatusResolver)
             advanceUntilIdle()
 

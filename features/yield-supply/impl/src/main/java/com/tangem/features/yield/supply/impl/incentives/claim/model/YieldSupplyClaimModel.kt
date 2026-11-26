@@ -134,6 +134,10 @@ internal class YieldSupplyClaimModel @Inject constructor(
         prepare()
     }
 
+    override fun onDismissRequest() {
+        params.onDismiss()
+    }
+
     /** The close icon bypasses the drag veto, so it checks the same flag. */
     fun onCloseClick() {
         if (!uiState.value.isClaimInProgress) params.onDismiss()

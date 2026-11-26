@@ -62,7 +62,6 @@ class ManagePolymarketSessionKeyInteractor(
     )
     private val renewal = PolymarketSessionKeyRenewal(
         submitter = submitter,
-        relay = relay,
         polymarketRepository = polymarketRepository,
         pendingAuthorizations = pendingAuthorizations,
         clock = clock,
@@ -139,7 +138,7 @@ class ManagePolymarketSessionKeyInteractor(
             emit(PolymarketSessionKeyProgress.Signing)
             val (signed, revoking) = depositWalletLock.withSessionKeyOperation(userWalletId) {
                 val signed = sign(userWalletId, nonEmptyListOf(revoke))
-                signed to with(submitter) { send { relay.revoke(userWalletId, revocationOf(signed)) } }
+                signed to with(submitter) { sendRevocation(userWalletId, revocationOf(signed)) }
             }
             with(submitter) { awaitRevoked(userWalletId, signed.ownerAddress(), revoking) }
         }

@@ -15,7 +15,7 @@ internal sealed interface CollectiblesConfirmOrderBottomSheetConfig {
     data object RefundOnTheWay : CollectiblesConfirmOrderBottomSheetConfig
 
     @Serializable
-    data object RegionRestricted : CollectiblesConfirmOrderBottomSheetConfig
+    data class RegionRestricted(val countryCode: String?) : CollectiblesConfirmOrderBottomSheetConfig
 
     /**
      * @property amount the payout and [price] one more spin, both formatted with their token

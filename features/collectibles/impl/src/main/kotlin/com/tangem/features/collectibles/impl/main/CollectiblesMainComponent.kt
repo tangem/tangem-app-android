@@ -98,8 +98,9 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
             appComponentContext = childByContext(componentContext),
             onDismiss = { dismissBottomSheet(config) },
         )
-        CollectiblesMainBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
+        is CollectiblesMainBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
             appComponentContext = childByContext(componentContext),
+            countryCode = config.countryCode,
             onDismiss = { dismissBottomSheet(config) },
         )
         is CollectiblesMainBottomSheetConfig.PackUnopened -> CollectiblesPackUnopenedSheetComponent(

@@ -58,5 +58,9 @@
     {
         "name": "AND_19144_SWAP_RATE_EXPERIENCE_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19145_SWAP_GET_HELP_ENABLED",
+        "version": "undefined"
     }
 ]

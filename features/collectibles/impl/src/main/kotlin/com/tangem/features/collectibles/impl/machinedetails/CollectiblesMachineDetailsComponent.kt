@@ -59,8 +59,9 @@ internal class CollectiblesMachineDetailsComponent @AssistedInject constructor(
             appComponentContext = childByContext(componentContext),
             params = CollectiblesTurboInfoComponent.Params(onDismiss = { dismissBottomSheet(config) }),
         )
-        CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
+        is CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted -> CollectiblesRegionRestrictionsSheetComponent(
             appComponentContext = childByContext(componentContext),
+            countryCode = config.countryCode,
             onDismiss = { dismissBottomSheet(config) },
         )
     }
