@@ -133,6 +133,35 @@ internal class PredictionsDeepLinkHandlerTest {
         assertThat(stack).containsExactly(AppRoute.Wallet, top).inOrder()
     }
 
+    @Test
+    fun `GIVEN root route above Polymarket WHEN handle THEN pops back to Polymarket`() = runTest {
+        // Arrange
+        stack = listOf(
+            AppRoute.Wallet,
+            AppRoute.Polymarket(),
+            AppRoute.Stories(storyId = "story", screenSource = "source"),
+        )
+
+        // Act
+        handle()
+
+        // Assert
+        assertThat(stack).containsExactly(AppRoute.Wallet, AppRoute.Polymarket()).inOrder()
+    }
+
+    @Test
+    fun `GIVEN wallet Polymarket below another route WHEN handle THEN pops back to that Polymarket`() = runTest {
+        // Arrange
+        val polymarket = AppRoute.Polymarket(userWalletId = UserWalletId("0102"))
+        stack = listOf(AppRoute.Wallet, polymarket, AppRoute.AppSettings)
+
+        // Act
+        handle()
+
+        // Assert
+        assertThat(stack).containsExactly(AppRoute.Wallet, polymarket).inOrder()
+    }
+
     private fun TestScope.handle() {
         handler.handle(
             DeepLinkRequest(
