@@ -68,6 +68,7 @@ internal class WcConnectionsComponent(
                     sessionId = config.sessionId,
                     walletId = config.walletId,
                     agentName = config.agentName,
+                    analyticsAgentName = config.analyticsAgentName,
                     connectedAtMillis = config.connectedAtMillis,
                     callback = model,
                 ),
