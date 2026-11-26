@@ -43,6 +43,7 @@ internal data class FastTradingKeysUM(
     val activateBanner: FastTradingActivateBannerUM?,
     val otherDevices: ImmutableList<FastTradingKeyRowUM>,
     val areActionsEnabled: Boolean,
+    val isRevokeEnabled: Boolean,
 )
 
 @Immutable
