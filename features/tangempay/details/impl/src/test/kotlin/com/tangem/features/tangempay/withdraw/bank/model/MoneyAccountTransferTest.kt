@@ -46,7 +46,7 @@ internal class MoneyAccountTransferTest {
 
     private val userWalletId = UserWalletId("011")
     private val userWallet: UserWallet = mockk()
-    private val token = paymentToken()
+    private val token = paymentToken(networkId = "polygon-pos")
     private val transaction: TransactionData.Uncompiled = mockk()
     private val feeTransaction: TransactionData.Uncompiled = mockk()
     private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
@@ -81,14 +81,14 @@ internal class MoneyAccountTransferTest {
 
         @BeforeEach
         fun stubBalanceTransfer() {
-            transferBuiltTo(destination = ACCOUNT_ADDRESS, amount = BALANCE)
+            transferBuiltTo(destination = POLYGON_ESTIMATION_ADDRESS, amount = BALANCE)
             coEvery { getFeeForTokenUseCase(userWallet, token, transaction, BALANCE) } returns
                 feeOf(BigDecimal("0.0123")).right()
         }
 
         @ParameterizedTest
         @MethodSource("provideEstimateModels")
-        fun `GIVEN account balance WHEN estimateFee THEN USDC fee of sending it to the account rounded up to the cent`(
+        fun `GIVEN account balance WHEN estimateFee THEN USDC fee of sending it to the estimation address rounded up`(
             model: EstimateModel,
         ) = runTest {
             // Arrange
@@ -105,7 +105,7 @@ internal class MoneyAccountTransferTest {
                 createTransferTransactionUseCase(
                     amount = match { it.value == BALANCE },
                     memo = null,
-                    destination = ACCOUNT_ADDRESS,
+                    destination = POLYGON_ESTIMATION_ADDRESS,
                     userWalletId = userWalletId,
                     network = token.network,
                 )
@@ -154,7 +154,7 @@ internal class MoneyAccountTransferTest {
                         createTransferTransactionUseCase(
                             amount = any(),
                             memo = null,
-                            destination = ACCOUNT_ADDRESS,
+                            destination = POLYGON_ESTIMATION_ADDRESS,
                             userWalletId = userWalletId,
                             network = token.network,
                         )
@@ -404,7 +404,7 @@ internal class MoneyAccountTransferTest {
     }
 
     private companion object {
-        const val ACCOUNT_ADDRESS = "0xaccount"
+        const val POLYGON_ESTIMATION_ADDRESS = "0x52bb4012854f808CF9BAbd855e44E506dAf6C077"
         const val DEPOSIT_ADDRESS = "0x0000000000000000000000000000000000000003"
         const val TX_HASH = "0xhash"
         val BALANCE = BigDecimal("2325.55")
