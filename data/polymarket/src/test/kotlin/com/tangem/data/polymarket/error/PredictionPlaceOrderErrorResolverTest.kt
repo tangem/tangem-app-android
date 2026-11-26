@@ -310,6 +310,21 @@ internal class PredictionPlaceOrderErrorResolverTest {
             ),
             expected = PredictionPlaceOrderError.Rejected(detail = "slow down"),
         ),
+        ResolveModel(
+            name = "a geoblock 403 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = null, errorBody = GEOBLOCKED),
+            expected = PredictionPlaceOrderError.Rejected(detail = GEOBLOCKED),
+        ),
+        ResolveModel(
+            name = "a 404 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.NOT_FOUND, message = null, errorBody = "not found"),
+            expected = PredictionPlaceOrderError.Rejected(detail = "not found"),
+        ),
+        ResolveModel(
+            name = "a 409 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.CONFLICT, message = null, errorBody = "conflict"),
+            expected = PredictionPlaceOrderError.Rejected(detail = "conflict"),
+        ),
     )
 
     private companion object {

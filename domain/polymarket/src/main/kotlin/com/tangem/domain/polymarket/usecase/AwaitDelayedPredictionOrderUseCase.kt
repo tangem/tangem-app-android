@@ -10,10 +10,12 @@ import com.tangem.domain.polymarket.model.PredictionOrderStatus
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class AwaitDelayedPredictionOrderUseCase(
     private val polymarketRepository: PolymarketRepository,
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
 
     /** @param route the route the order was placed on; its identity reads the order back */
@@ -31,9 +33,11 @@ class AwaitDelayedPredictionOrderUseCase(
             is PredictionOrderSigningRoute.Session -> route.identity
         }
 
-        repeat(times = MAX_READS) {
+        var budget = SETTLEMENT_BUDGET
+        while (budget.isPositive()) {
             delay(READ_INTERVAL)
 
+            val readStart = timeSource.markNow()
             val outcome = polymarketRepository
                 .getOrder(identity = identity, orderId = orderId)
                 .fold(
@@ -42,6 +46,7 @@ class AwaitDelayedPredictionOrderUseCase(
                 )
 
             if (outcome != null) return outcome
+            budget -= READ_INTERVAL + minOf(readStart.elapsedNow(), MAX_READ_COST)
         }
 
         return DelayedPredictionOrderOutcome.Unconfirmed
@@ -91,8 +96,9 @@ class AwaitDelayedPredictionOrderUseCase(
     }
 
     private companion object {
-        const val MAX_READS = 3
+        val SETTLEMENT_BUDGET = 30.seconds
         val READ_INTERVAL = 10.seconds
+        val MAX_READ_COST = 10.seconds
         val SERVER_ERROR_CODES = 500..599
     }
 }
