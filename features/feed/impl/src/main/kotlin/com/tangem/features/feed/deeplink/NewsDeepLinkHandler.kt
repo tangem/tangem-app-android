@@ -1,7 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NEWS_ID_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.feed.entry.FeedInnerRoute
@@ -25,3 +23,6 @@ internal class NewsDeepLinkHandler @Inject constructor() : DeepLinkHandler {
         const val DEEPLINK_KEY = "tangem://news"
     }
 }
+
+private const val CATEGORY_ID_KEY = "category_id"
+private const val NEWS_ID_KEY = "news_id"
