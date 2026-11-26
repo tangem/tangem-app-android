@@ -2,6 +2,8 @@ package com.tangem.features.polymarket.impl.deeplink
 
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
@@ -13,6 +15,7 @@ import javax.inject.Inject
 internal class PredictionsDeepLinkHandler @Inject constructor(
     private val predictionsAvailability: PredictionsAvailability,
     private val getPolymarketEligibleWallets: GetPolymarketEligibleWalletsUseCase,
+    private val polymarketOnboardedStore: PolymarketOnboardedStore,
     private val polymarketFeatureToggles: PolymarketFeatureToggles,
 ) : DeepLinkHandler {
 
@@ -21,24 +24,26 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
 
     override fun handle(request: DeepLinkRequest) {
         request.scope.launch {
-            if (!predictionsAvailability.isAvailable()) {
-                TangemLogger.i("Predictions deeplink: Predictions are not available, ignoring")
+            val wallets = getPolymarketEligibleWallets()
+            if (wallets.isEmpty()) {
+                TangemLogger.i("Predictions deeplink: no eligible wallets, ignoring")
                 return@launch
             }
-            if (getPolymarketEligibleWallets().isEmpty()) {
-                TangemLogger.i("Predictions deeplink: no eligible wallets, ignoring")
+            if (!isAccessible(wallets)) {
+                TangemLogger.i("Predictions deeplink: Predictions are not accessible, ignoring")
                 return@launch
             }
             request.router.navigate(
                 transformer = { stack ->
-                    if (stack.any { it is PolymarketFeatureEntry }) {
-                        stack.dropLastWhile { it !is PolymarketFeatureEntry }
-                    } else {
-                        stack + PolymarketFeatureEntry()
-                    }
+                    if (stack.any { it is PolymarketFeatureEntry }) stack else stack + PolymarketFeatureEntry()
                 },
             )
         }
+    }
+
+    private suspend fun isAccessible(wallets: List<UserWallet>): Boolean {
+        return wallets.any { polymarketOnboardedStore.isOnboardedSync(it.walletId) } ||
+            predictionsAvailability.isAvailable()
     }
 
     companion object {
