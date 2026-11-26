@@ -35,7 +35,13 @@ internal fun PolymarketFastTradingBanner(state: PolymarketFastTradingBannerUM, m
         )
         is PolymarketFastTradingBannerUM.Activate -> DismissibleBanner(
             title = resourceReference(R.string.prediction_session_key_banner_activate_title),
-            description = resourceReference(R.string.prediction_session_key_banner_activate_text),
+            description = resourceReference(
+                if (state.isHotWallet) {
+                    R.string.prediction_session_key_banner_activate_text_hot
+                } else {
+                    R.string.prediction_session_key_banner_activate_text
+                },
+            ),
             buttonText = resourceReference(R.string.common_activate),
             onActionClick = state.onActionClick,
             onCloseClick = state.onCloseClick,
@@ -55,7 +61,13 @@ internal fun PolymarketFastTradingBanner(state: PolymarketFastTradingBannerUM, m
                 count = state.daysLeft,
                 formatArgs = wrappedList(state.daysLeft),
             ),
-            description = resourceReference(R.string.prediction_session_key_banner_extend_text),
+            description = resourceReference(
+                if (state.isHotWallet) {
+                    R.string.prediction_session_key_banner_extend_text_hot
+                } else {
+                    R.string.prediction_session_key_banner_extend_text
+                },
+            ),
             buttonText = resourceReference(R.string.prediction_session_key_banner_extend_button),
             onActionClick = state.onActionClick,
             onCloseClick = state.onCloseClick,
@@ -99,10 +111,28 @@ private fun PolymarketFastTradingBannerPreview() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            PolymarketFastTradingBanner(PolymarketFastTradingBannerUM.Activate(onActionClick = {}, onCloseClick = {}))
+            PolymarketFastTradingBanner(
+                PolymarketFastTradingBannerUM.Activate(isHotWallet = false, onActionClick = {}, onCloseClick = {}),
+            )
+            PolymarketFastTradingBanner(
+                PolymarketFastTradingBannerUM.Activate(isHotWallet = true, onActionClick = {}, onCloseClick = {}),
+            )
             PolymarketFastTradingBanner(PolymarketFastTradingBannerUM.Reactivate(onActionClick = {}, onCloseClick = {}))
             PolymarketFastTradingBanner(
-                PolymarketFastTradingBannerUM.Extend(daysLeft = 12, onActionClick = {}, onCloseClick = {}),
+                PolymarketFastTradingBannerUM.Extend(
+                    daysLeft = 12,
+                    isHotWallet = false,
+                    onActionClick = {},
+                    onCloseClick = {},
+                ),
+            )
+            PolymarketFastTradingBanner(
+                PolymarketFastTradingBannerUM.Extend(
+                    daysLeft = 12,
+                    isHotWallet = true,
+                    onActionClick = {},
+                    onCloseClick = {},
+                ),
             )
             PolymarketFastTradingBanner(PolymarketFastTradingBannerUM.UnknownSigners(onActionClick = {}))
         }

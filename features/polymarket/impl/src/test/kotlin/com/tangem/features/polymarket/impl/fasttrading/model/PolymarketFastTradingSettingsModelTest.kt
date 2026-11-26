@@ -438,6 +438,30 @@ internal class PolymarketFastTradingSettingsModelTest {
             verify(exactly = 1) { startOperation(USER_WALLET_ID, REVOKE) }
         }
 
+    @Test
+    fun `GIVEN a hot wallet WHEN content is shown THEN it is marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns HOT_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isTrue()
+    }
+
+    @Test
+    fun `GIVEN a cold wallet WHEN content is shown THEN it is not marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns COLD_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isFalse()
+    }
+
     @ParameterizedTest
     @MethodSource("provideRevokePathModels")
     fun `GIVEN wallet type and signer WHEN revoke clicked THEN it starts directly or asks confirmation`(
