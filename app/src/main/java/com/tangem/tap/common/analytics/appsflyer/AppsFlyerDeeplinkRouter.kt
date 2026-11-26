@@ -79,7 +79,11 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             currentRoute.distinctUntilChanged(),
         ) { delivery, route -> delivery to route }
             .onEach { (delivery, route) ->
-                if (delivery != null && isReadyForPredictions(delivery, route)) {
+                if (delivery == PendingPredictionsDeeplink.Delivery.Click && route is AppRoute.Home &&
+                    userWalletsListRepository.userWalletsSync().isEmpty()
+                ) {
+                    pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
+                } else if (delivery != null && isReadyForPredictions(delivery, route)) {
                     pendingPredictionsDeeplink.clear()
                     dispatchPredictions(scope, router)
                 }
@@ -227,17 +231,6 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
     }
 }
 
-private fun isReadyForPredictions(delivery: PendingPredictionsDeeplink.Delivery, route: FeatureEntry?): Boolean =
-    when (delivery) {
-        PendingPredictionsDeeplink.Delivery.Deferred -> route is AppRoute.Wallet
-        PendingPredictionsDeeplink.Delivery.Click -> route != null && !isNavigationBlocked(route) && when (route) {
-            is AppRoute.Home, is AppRoute.Stories -> false
-            else -> true
-        }
-    }
-
-private const val PREDICTIONS_DEEPLINK = "tangem://predictions"
-
 internal fun isFreshInstallEntry(currentRoute: FeatureEntry?): Boolean = when (currentRoute) {
     // A Home reached by forgetting the last wallet is a return, not an install entry: a link left pending by an
     // earlier session must not hijack it.
@@ -272,3 +265,14 @@ private const val TANGEM_PAY_ONBOARD_DEEPLINK = TangemPayOnboardDeepLinkHandler.
 internal fun isSupportedDeferredDeeplink(uri: String): Boolean = uri == TANGEM_PAY_ONBOARD_DEEPLINK ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK?") ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK/")
+
+private fun isReadyForPredictions(delivery: PendingPredictionsDeeplink.Delivery, route: FeatureEntry?): Boolean =
+    when (delivery) {
+        PendingPredictionsDeeplink.Delivery.Deferred -> route is AppRoute.Wallet
+        PendingPredictionsDeeplink.Delivery.Click -> route != null && !isNavigationBlocked(route) && when (route) {
+            is AppRoute.Home, is AppRoute.Stories -> false
+            else -> true
+        }
+    }
+
+private const val PREDICTIONS_DEEPLINK = "tangem://predictions"

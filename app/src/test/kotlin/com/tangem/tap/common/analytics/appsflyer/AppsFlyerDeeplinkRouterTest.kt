@@ -644,6 +644,62 @@ internal class AppsFlyerDeeplinkRouterTest {
         }
 
     @Test
+    fun `GIVEN click predictions without wallets WHEN route goes Home to CreateWalletStart to Wallet THEN dispatched once`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.Home())
+            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            currentRoute.value = AppRoute.CreateWalletStart
+            advanceUntilIdle()
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            currentRoute.value = AppRoute.Wallet
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
+            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
+        }
+
+    @Test
+    fun `GIVEN click predictions with wallets WHEN route is Home THEN stays pending click`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.Home())
+            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            assertThat(pendingPredictionsDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Click)
+        }
+
+    @Test
+    fun `GIVEN click predictions WHEN route is Stories THEN stays pending click`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.Stories(storyId = "id", screenSource = "src"))
+            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            assertThat(pendingPredictionsDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Click)
+        }
+
+    @Test
     fun `GIVEN click predictions WHEN registry has no handler THEN cleared without crash`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
