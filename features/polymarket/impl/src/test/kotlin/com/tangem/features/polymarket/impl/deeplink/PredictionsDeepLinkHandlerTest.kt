@@ -8,6 +8,7 @@ import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
@@ -32,13 +33,18 @@ internal class PredictionsDeepLinkHandlerTest {
     private val router: Router = mockk(relaxed = true)
     private val predictionsAvailability: PredictionsAvailability = mockk()
     private val getEligibleWallets: GetPolymarketEligibleWalletsUseCase = mockk()
+    private val onboardedStore: PolymarketOnboardedStore = mockk()
     private val featureToggles: PolymarketFeatureToggles = mockk()
+
+    private val walletId = UserWalletId("0A0B")
+    private val wallet: UserWallet = mockk { every { walletId } returns this@PredictionsDeepLinkHandlerTest.walletId }
 
     private var stack: List<Route> = emptyList()
 
     private val handler = PredictionsDeepLinkHandler(
         predictionsAvailability = predictionsAvailability,
         getPolymarketEligibleWallets = getEligibleWallets,
+        polymarketOnboardedStore = onboardedStore,
         polymarketFeatureToggles = featureToggles,
     )
 
@@ -49,7 +55,8 @@ internal class PredictionsDeepLinkHandlerTest {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
         coEvery { predictionsAvailability.isAvailable() } returns true
-        coEvery { getEligibleWallets() } returns listOf(mockk<UserWallet>())
+        coEvery { getEligibleWallets() } returns listOf(wallet)
+        coEvery { onboardedStore.isOnboardedSync(any()) } returns false
     }
 
     @Test
@@ -77,28 +84,7 @@ internal class PredictionsDeepLinkHandlerTest {
     }
 
     @Test
-    fun `GIVEN available and one eligible wallet WHEN handle THEN appends Polymarket route`() = runTest {
-        // Act
-        handle()
-
-        // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
-    }
-
-    @Test
-    fun `GIVEN available and several eligible wallets WHEN handle THEN appends Polymarket route`() = runTest {
-        // Arrange
-        coEvery { getEligibleWallets() } returns List(3) { mockk<UserWallet>() }
-
-        // Act
-        handle()
-
-        // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
-    }
-
-    @Test
-    fun `GIVEN no eligible wallets WHEN handle THEN does not navigate`() = runTest {
+    fun `GIVEN no eligible wallets WHEN handle THEN does not navigate or read availability`() = runTest {
         // Arrange
         coEvery { getEligibleWallets() } returns emptyList()
 
@@ -107,11 +93,41 @@ internal class PredictionsDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 0) { router.navigate(any(), any()) }
+        coVerify(exactly = 0) { predictionsAvailability.isAvailable() }
     }
 
     @Test
-    fun `GIVEN not available WHEN handle THEN does not navigate or query wallets`() = runTest {
+    fun `GIVEN onboarded wallet and experiment off WHEN handle THEN appends Polymarket without reading experiment`() =
+        runTest {
+            // Arrange
+            coEvery { onboardedStore.isOnboardedSync(walletId) } returns true
+            coEvery { predictionsAvailability.isAvailable() } returns false
+
+            // Act
+            handle()
+
+            // Assert
+            assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
+            coVerify(exactly = 0) { predictionsAvailability.isAvailable() }
+        }
+
+    @Test
+    fun `GIVEN not onboarded and experiment on WHEN handle THEN appends Polymarket`() = runTest {
         // Arrange
+        coEvery { onboardedStore.isOnboardedSync(walletId) } returns false
+        coEvery { predictionsAvailability.isAvailable() } returns true
+
+        // Act
+        handle()
+
+        // Assert
+        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
+    }
+
+    @Test
+    fun `GIVEN not onboarded and experiment off WHEN handle THEN does not navigate`() = runTest {
+        // Arrange
+        coEvery { onboardedStore.isOnboardedSync(walletId) } returns false
         coEvery { predictionsAvailability.isAvailable() } returns false
 
         // Act
@@ -119,7 +135,18 @@ internal class PredictionsDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 0) { router.navigate(any(), any()) }
-        coVerify(exactly = 0) { getEligibleWallets() }
+    }
+
+    @Test
+    fun `GIVEN no Polymarket in stack WHEN handle THEN appends Polymarket`() = runTest {
+        // Arrange
+        stack = listOf(WalletFeatureEntry, OtherScreen)
+
+        // Act
+        handle()
+
+        // Assert
+        assertThat(stack).containsExactly(WalletFeatureEntry, OtherScreen, PolymarketFeatureEntry()).inOrder()
     }
 
     @Test
@@ -136,23 +163,7 @@ internal class PredictionsDeepLinkHandlerTest {
     }
 
     @Test
-    fun `GIVEN root route above Polymarket WHEN handle THEN pops back to Polymarket`() = runTest {
-        // Arrange
-        stack = listOf(
-            WalletFeatureEntry,
-            PolymarketFeatureEntry(),
-            OtherScreen,
-        )
-
-        // Act
-        handle()
-
-        // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
-    }
-
-    @Test
-    fun `GIVEN wallet Polymarket below another route WHEN handle THEN pops back to that Polymarket`() = runTest {
+    fun `GIVEN Polymarket below another route WHEN handle THEN stack is unchanged`() = runTest {
         // Arrange
         val polymarket = PolymarketFeatureEntry(userWalletId = UserWalletId("0102"))
         stack = listOf(WalletFeatureEntry, polymarket, OtherScreen)
@@ -161,7 +172,7 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry, polymarket).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, polymarket, OtherScreen).inOrder()
     }
 
     private fun TestScope.handle() {
