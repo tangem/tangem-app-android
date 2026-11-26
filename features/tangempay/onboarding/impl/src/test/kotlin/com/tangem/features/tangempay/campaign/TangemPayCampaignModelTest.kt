@@ -25,11 +25,11 @@ import com.tangem.domain.tangempay.usecase.GetCustomerOffersUseCase
 import com.tangem.domain.tangempay.usecase.ResolveTangemPayCampaignUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayCampaignComponent
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Called
 import io.mockk.clearMocks
@@ -179,7 +179,7 @@ internal class TangemPayCampaignModelTest {
 
                 // Assert
                 assertThat(model.uiState.value).isEqualTo(TangemPayCampaignUM.Loading)
-                verify(exactly = 1) { router.replaceAll(IntroductionEntry()) }
+                verify(exactly = 1) { router.replaceAll(IntroductionFeatureEntry()) }
                 model.onDestroy()
             }
 
@@ -310,7 +310,7 @@ internal class TangemPayCampaignModelTest {
 
                 // Assert
                 assertThat(children).isEmpty()
-                verify(exactly = 1) { router.replaceAll(WalletEntry) }
+                verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
                 model.onDestroy()
             }
 
@@ -377,7 +377,7 @@ internal class TangemPayCampaignModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.replaceAll(IntroductionEntry()) }
+            verify { router.replaceAll(IntroductionFeatureEntry()) }
             model.onDestroy()
         }
 
@@ -392,7 +392,7 @@ internal class TangemPayCampaignModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.replaceAll(WalletEntry) }
+            verify { router.replaceAll(WalletFeatureEntry) }
             model.onDestroy()
         }
 
@@ -408,7 +408,7 @@ internal class TangemPayCampaignModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.replaceAll(IntroductionEntry()) }
+            verify { router.replaceAll(IntroductionFeatureEntry()) }
             model.onDestroy()
         }
 
@@ -424,7 +424,7 @@ internal class TangemPayCampaignModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.replaceAll(WalletEntry) }
+            verify { router.replaceAll(WalletFeatureEntry) }
             model.onDestroy()
         }
     }
@@ -534,7 +534,7 @@ internal class TangemPayCampaignModelTest {
 
                 // Assert
                 coVerify(exactly = 0) { onboardingStarter.proceedWithWallets(any(), any(), any(), any()) }
-                verify(exactly = 1) { router.replaceAll(WalletEntry) }
+                verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
                 model.onDestroy()
             }
 

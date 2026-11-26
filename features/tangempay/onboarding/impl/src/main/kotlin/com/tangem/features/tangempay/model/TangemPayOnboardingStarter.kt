@@ -20,11 +20,11 @@ import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.kyc.KycEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.common.TangemPayCampaignMessages
-import com.tangem.features.tangempay.eligibility.TangemPayEligibilityEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
 import com.tangem.utils.logging.TangemLogger
@@ -128,7 +128,7 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             uiMessageSender.send(
                 Dialogs.hotWalletCreationNotSupportedDialog(isHotWalletCreationSupported.getLeastVersionName()),
             )
-            router.replaceCurrent(IntroductionEntry())
+            router.replaceCurrent(IntroductionFeatureEntry())
             return null
         }
 
@@ -161,8 +161,8 @@ internal class TangemPayOnboardingStarter @Inject constructor(
 
     fun openKyc(userWalletId: UserWalletId) {
         router.replaceAll(
-            WalletEntry,
-            KycEntry(userWalletId = userWalletId),
+            WalletFeatureEntry,
+            KycFeatureEntry(userWalletId = userWalletId),
         )
     }
 
@@ -171,11 +171,11 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             val isOrderCreated = createCampaignOrder(userWalletId, campaignKey, callbacks)
             if (!isOrderCreated) return
         }
-        val eligibility = TangemPayEligibilityEntry(userWalletId = userWalletId)
+        val eligibility = TangemPayEligibilityFeatureEntry(userWalletId = userWalletId)
         if (callbacks.shouldKeepBackStack) {
             router.replaceCurrent(eligibility)
         } else {
-            router.replaceAll(WalletEntry, eligibility)
+            router.replaceAll(WalletFeatureEntry, eligibility)
         }
     }
 

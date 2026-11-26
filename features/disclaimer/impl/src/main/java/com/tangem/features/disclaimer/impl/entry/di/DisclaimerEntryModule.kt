@@ -1,7 +1,7 @@
 package com.tangem.features.disclaimer.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.disclaimer.api.components.DisclaimerEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.disclaimer.impl.entry.DefaultDisclaimerComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface DisclaimerEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(DisclaimerEntry::class)
+    @ClassKey(DisclaimerFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultDisclaimerComponentFactory): FeatureComponentFactory<*>
 }

@@ -4,14 +4,14 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.marketing.api.promopage.PromoPageComponent
-import com.tangem.features.marketing.api.promopage.PromoPageEntry
+import com.tangem.features.marketing.api.promopage.PromoPageFeatureEntry
 import javax.inject.Inject
 
 internal class DefaultPromoPageComponentFactory @Inject constructor(
     private val promoPageComponentFactory: PromoPageComponent.Factory,
-) : FeatureComponentFactory<PromoPageEntry> {
+) : FeatureComponentFactory<PromoPageFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: PromoPageEntry): ComposableContentComponent {
+    override fun create(context: AppComponentContext, entry: PromoPageFeatureEntry): ComposableContentComponent {
         return promoPageComponentFactory.create(
             context = context,
             params = PromoPageComponent.Params(url = entry.url),

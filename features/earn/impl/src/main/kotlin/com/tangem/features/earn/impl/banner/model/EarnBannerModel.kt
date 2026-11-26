@@ -11,7 +11,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnBannerComponent
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.impl.HostEarnNavigator
@@ -59,7 +59,7 @@ internal class EarnBannerModel @Inject constructor(
         router = router,
         userWalletId = params.userWalletId,
         cryptoCurrency = params.cryptoCurrency,
-        source = EarnEntry.Source.EarnBanner,
+        source = EarnFeatureEntry.Source.EarnBanner,
     )
 
     val sheetNavigation = SlotNavigation<EarnYieldSheetConfig>()
@@ -106,11 +106,11 @@ internal class EarnBannerModel @Inject constructor(
             ),
         )
         router.push(
-            EarnEntry(
+            EarnFeatureEntry(
                 userWalletId = params.userWalletId,
                 cryptoCurrency = params.cryptoCurrency,
-                source = EarnEntry.Source.EarnBanner,
-                start = EarnEntry.Start.Picker(preselected = preselected),
+                source = EarnFeatureEntry.Source.EarnBanner,
+                start = EarnFeatureEntry.Start.Picker(preselected = preselected),
             ),
         )
     }

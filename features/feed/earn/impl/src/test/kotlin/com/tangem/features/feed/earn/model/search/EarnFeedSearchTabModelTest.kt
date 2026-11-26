@@ -42,7 +42,7 @@ import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSearchAnalyticsEvent
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -343,7 +343,7 @@ internal class EarnFeedSearchTabModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.push(ofType<TokenDetailsEntry>(), any()) }
+        verify(exactly = 1) { router.push(ofType<TokenDetailsFeatureEntry>(), any()) }
         verify(exactly = 1) { analyticsEventHandler.send(ofType<EarnSearchAnalyticsEvent.PortfolioItemClicked>()) }
     }
 

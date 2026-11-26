@@ -10,7 +10,7 @@ import com.tangem.features.feed.v2.FeedEntryController
 import com.tangem.features.feed.v2.FeedEntryRequest
 import com.tangem.features.feed.v2.FeedFilterSheet
 import com.tangem.features.feed.v2.FeedSection
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import javax.inject.Inject
 
 internal class DiscoverDeepLinkHandler @Inject constructor(
@@ -22,7 +22,7 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
         // start is a consequence of the navigation below
         feedEntryController.request(createEntryRequest(queryParams = request.queryParams))
 
-        request.router.popTo(WalletEntry)
+        request.router.popTo(WalletFeatureEntry)
     }
 
     private fun createEntryRequest(queryParams: Map<String, String>): FeedEntryRequest {

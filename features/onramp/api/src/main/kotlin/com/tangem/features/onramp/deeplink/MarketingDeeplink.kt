@@ -3,7 +3,7 @@ package com.tangem.features.onramp.deeplink
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.model.OnrampSource
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import java.net.URI
 
 /**
@@ -45,8 +45,8 @@ fun MarketingDeeplink.toContextualRoute(
     userWalletId: UserWalletId,
     currency: CryptoCurrency,
     onrampSource: OnrampSource = OnrampSource.MARKETING_BANNER,
-): OnrampEntry? = when (this) {
-    MarketingDeeplink.BUY -> OnrampEntry.Onramp(
+): OnrampFeatureEntry? = when (this) {
+    MarketingDeeplink.BUY -> OnrampFeatureEntry.Onramp(
         userWalletId = userWalletId,
         currency = currency,
         source = onrampSource,

@@ -33,12 +33,12 @@ import com.tangem.domain.cloudbackup.restore.CloudRestoreResult
 import com.tangem.domain.cloudbackup.usecase.ResolveCloudRestoreBackupsUseCase
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.features.introduction.IntroductionComponent
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.introduction.impl.R
 import com.tangem.features.introduction.impl.ui.state.CreateWalletUM
 import com.tangem.features.storiesv2.StoriesV2PendingAction
@@ -250,7 +250,7 @@ internal class IntroductionModelTest {
             createModel()
 
             // Act
-            createModel(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten)
+            createModel(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten)
 
             // Assert
             assertThat(sentEvents).containsExactly(
@@ -265,7 +265,7 @@ internal class IntroductionModelTest {
             coEvery { oneTimeEventStore.markSent(any()) } returns false
 
             // Act
-            createModel(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten)
+            createModel(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten)
 
             // Assert
             assertThat(sentEvents).containsExactly(
@@ -987,8 +987,8 @@ internal class IntroductionModelTest {
             assertThat(model.uiState.value.haveWalletBottomSheetConfig?.isShown).isFalse()
             verify(exactly = 1) {
                 router.push(
-                    HotWalletEntry.AddExistingWallet(
-                        mode = HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase,
+                    HotWalletFeatureEntry.AddExistingWallet(
+                        mode = HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase,
                         shouldSendOnboardingStarted = true,
                     ),
                 )
@@ -1011,8 +1011,8 @@ internal class IntroductionModelTest {
             assertThat(model.uiState.value.haveWalletBottomSheetConfig?.isShown).isFalse()
             verify(exactly = 1) {
                 router.push(
-                    HotWalletEntry.AddExistingWallet(
-                        mode = HotWalletEntry.AddExistingWallet.Mode.CloudRestore,
+                    HotWalletFeatureEntry.AddExistingWallet(
+                        mode = HotWalletFeatureEntry.AddExistingWallet.Mode.CloudRestore,
                         shouldSendOnboardingStarted = true,
                     ),
                 )
@@ -1724,8 +1724,8 @@ internal class IntroductionModelTest {
             verify(exactly = 1) { video.restart() }
             verify(exactly = 1) {
                 router.push(
-                    HotWalletEntry.AddExistingWallet(
-                        mode = HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase,
+                    HotWalletFeatureEntry.AddExistingWallet(
+                        mode = HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase,
                         shouldSendOnboardingStarted = true,
                     ),
                 )
@@ -2345,7 +2345,7 @@ internal class IntroductionModelTest {
 
     private fun createModel(
         launchMode: InitScreenLaunchMode = InitScreenLaunchMode.Standard,
-        entryReason: IntroductionEntry.EntryReason = IntroductionEntry.EntryReason.Launch,
+        entryReason: IntroductionFeatureEntry.EntryReason = IntroductionFeatureEntry.EntryReason.Launch,
         dispatchers: CoroutineDispatcherProvider = TestingCoroutineDispatcherProvider(),
     ) = IntroductionModel(
         dispatchers = dispatchers,

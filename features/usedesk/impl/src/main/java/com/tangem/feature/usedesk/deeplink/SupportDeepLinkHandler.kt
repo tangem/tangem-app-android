@@ -6,7 +6,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,12 +29,12 @@ internal class SupportDeepLinkHandler @Inject constructor(
                 return@launch
             }
 
-            val chat = UsedeskEntry(
+            val chat = UsedeskFeatureEntry(
                 walletMetaInfo = walletMetaInfo,
                 source = AnalyticsParam.ScreensSources.Deeplink,
             )
             // An opened chat is brought back rather than opened twice
-            router.popToMatching(UsedeskEntry::class, predicate = { true }) { isChatOpened ->
+            router.popToMatching(UsedeskFeatureEntry::class, predicate = { true }) { isChatOpened ->
                 if (!isChatOpened) router.push(chat)
             }
         }

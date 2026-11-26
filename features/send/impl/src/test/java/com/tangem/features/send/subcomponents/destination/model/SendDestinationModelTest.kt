@@ -35,7 +35,7 @@ import com.tangem.domain.transaction.usecase.ValidateWalletMemoUseCase
 import com.tangem.domain.txhistory.usecase.GetFixedTxHistoryItemsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.addressbook.*
-import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.entity.PredefinedValues
@@ -609,7 +609,7 @@ internal class SendDestinationModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    AddressBookEntry(
+                    AddressBookFeatureEntry(
                         AddressBookOpenMode.WithContactCreation(
                             address = model.expectedAddress,
                             networkId = networkRawId,

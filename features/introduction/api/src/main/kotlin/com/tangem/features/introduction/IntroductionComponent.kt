@@ -9,7 +9,7 @@ interface IntroductionComponent : ComposableContentComponent {
     /** @param launchMode [InitScreenLaunchMode.WithCardScan] means an NFC tag opened the app: the scan starts untapped. */
     data class Params(
         val launchMode: InitScreenLaunchMode,
-        val entryReason: IntroductionEntry.EntryReason = IntroductionEntry.EntryReason.Launch,
+        val entryReason: IntroductionFeatureEntry.EntryReason = IntroductionFeatureEntry.EntryReason.Launch,
     )
 
     interface Factory : ComponentFactory<Params, IntroductionComponent>

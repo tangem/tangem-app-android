@@ -11,7 +11,7 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.cloudbackup.usecase.ResolveCloudRestoreBackupsUseCase
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
 import com.tangem.features.introduction.impl.ui.state.HaveWalletUM
@@ -135,7 +135,7 @@ internal abstract class WalletOptionsSheetController(
         if (importStepOrNull()?.isCloudLoading != false) return
         dismiss()
         if (!host.ensureHotWalletCreationSupported()) return
-        openImport(HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase)
+        openImport(HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase)
     }
 
     /**
@@ -163,7 +163,7 @@ internal abstract class WalletOptionsSheetController(
                 ifRight = {
                     cloudResolveJob = null
                     dismiss()
-                    openImport(HotWalletEntry.AddExistingWallet.Mode.CloudRestore)
+                    openImport(HotWalletFeatureEntry.AddExistingWallet.Mode.CloudRestore)
                 },
             )
             cloudResolveJob = null
@@ -171,10 +171,10 @@ internal abstract class WalletOptionsSheetController(
     }
 
     /** Unlike the mobile wallet screen, the sheet does not report the onboarding start, so the import flow does. */
-    private fun openImport(mode: HotWalletEntry.AddExistingWallet.Mode) {
+    private fun openImport(mode: HotWalletFeatureEntry.AddExistingWallet.Mode) {
         host.onTerminalFlowEntered()
         router.push(
-            HotWalletEntry.AddExistingWallet(
+            HotWalletFeatureEntry.AddExistingWallet(
                 mode = mode,
                 shouldSendOnboardingStarted = true,
                 analyticsSource = importAnalyticsSource,

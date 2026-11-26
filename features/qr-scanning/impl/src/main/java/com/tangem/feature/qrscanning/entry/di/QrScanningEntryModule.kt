@@ -1,7 +1,7 @@
 package com.tangem.feature.qrscanning.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.feature.qrscanning.QrScanningEntry
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.feature.qrscanning.entry.DefaultQrScanningComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface QrScanningEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(QrScanningEntry::class)
+    @ClassKey(QrScanningFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultQrScanningComponentFactory): FeatureComponentFactory<*>
 }

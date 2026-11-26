@@ -12,9 +12,9 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
-import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
@@ -47,7 +47,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
 
-    private val onboarding = TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.Deeplink(deeplink = LINK))
+    private val onboarding = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.Deeplink(deeplink = LINK))
 
     @BeforeEach
     fun setUp() {
@@ -74,9 +74,9 @@ internal class MoneyAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 1) {
-            router.push(route = MoneyAccountDetailsEntry(userWalletId = USER_WALLET_ID), onComplete = any())
+            router.push(route = MoneyAccountDetailsFeatureEntry(userWalletId = USER_WALLET_ID), onComplete = any())
         }
     }
 
@@ -90,7 +90,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 

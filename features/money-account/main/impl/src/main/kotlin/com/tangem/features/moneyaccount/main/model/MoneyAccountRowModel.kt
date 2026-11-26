@@ -28,7 +28,7 @@ import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.features.moneyaccount.main.model.converter.MoneyAccountMainBlockConverter
@@ -126,7 +126,7 @@ internal class MoneyAccountRowModel @Inject constructor(
 
     override fun onMoneyAccountClicked(userWalletId: UserWalletId) {
         params.callback.onMoneyAccountOpened(userWalletId = userWalletId)
-        router.push(MoneyAccountDetailsEntry(userWalletId = userWalletId))
+        router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId))
     }
 
     fun onBottomSheetShown() {

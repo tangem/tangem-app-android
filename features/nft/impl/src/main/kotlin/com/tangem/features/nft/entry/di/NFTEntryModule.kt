@@ -1,7 +1,7 @@
 package com.tangem.features.nft.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.nft.component.NFTEntry
+import com.tangem.features.nft.component.NFTFeatureEntry
 import com.tangem.features.nft.entry.DefaultNFTComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface NFTEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(NFTEntry::class)
+    @ClassKey(NFTFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultNFTComponentFactory): FeatureComponentFactory<*>
 }

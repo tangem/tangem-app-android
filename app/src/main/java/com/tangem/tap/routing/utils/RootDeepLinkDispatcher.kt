@@ -10,12 +10,12 @@ import com.tangem.core.navigation.deeplink.DeepLinkScheme
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.disclaimer.api.components.DisclaimerEntry
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
-import com.tangem.features.welcome.WelcomeEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.utils.extensions.uriValidate
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -118,12 +118,12 @@ internal class RootDeepLinkDispatcher @Inject constructor(
 
     private fun isReadyToRoute(appRoute: FeatureEntry): Boolean = when (appRoute) {
         AppRoute.Initial,
-        is IntroductionEntry,
-        is WelcomeEntry,
-        is PushNotificationsEntry,
-        is DisclaimerEntry,
-        is StoriesEntry,
-        is OnboardingEntry,
+        is IntroductionFeatureEntry,
+        is WelcomeFeatureEntry,
+        is PushNotificationsFeatureEntry,
+        is DisclaimerFeatureEntry,
+        is StoriesFeatureEntry,
+        is OnboardingFeatureEntry,
         -> false
         else -> true
     }

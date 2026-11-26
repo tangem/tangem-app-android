@@ -1,7 +1,7 @@
 package com.tangem.features.account.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.account.entry.AccountInnerComponentFactory
 import com.tangem.features.account.entry.AccountInnerRoute
 import com.tangem.features.account.entry.DefaultAccountComponentFactory
@@ -18,7 +18,7 @@ internal interface AccountEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(AccountEntry::class)
+    @ClassKey(AccountFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultAccountComponentFactory): FeatureComponentFactory<*>
 
     @Binds

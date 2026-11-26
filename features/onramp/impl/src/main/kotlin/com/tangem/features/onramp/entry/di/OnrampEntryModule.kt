@@ -1,7 +1,7 @@
 package com.tangem.features.onramp.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.DefaultOnrampComponentFactory
 import com.tangem.features.onramp.entry.OnrampInnerComponentFactory
 import com.tangem.features.onramp.entry.OnrampInnerRoute
@@ -18,7 +18,7 @@ internal interface OnrampEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(OnrampEntry::class)
+    @ClassKey(OnrampFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultOnrampComponentFactory): FeatureComponentFactory<*>
 
     @Binds

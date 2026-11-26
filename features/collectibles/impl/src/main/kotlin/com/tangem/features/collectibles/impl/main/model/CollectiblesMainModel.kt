@@ -40,7 +40,7 @@ import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesRe
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
 import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.models.CollectiblePendingPack
 import com.tangem.domain.collectibles.usecase.DismissCollectiblePendingPackUseCase
@@ -313,12 +313,12 @@ internal class CollectiblesMainModel @Inject constructor(
 
         bottomSheetNavigation.dismiss()
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = SwapEntry.AccountFlow.CollectiblesTopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.CollectiblesTopUp,
             ),
         )
     }
@@ -344,12 +344,12 @@ internal class CollectiblesMainModel @Inject constructor(
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = SwapEntry.AccountFlow.CollectiblesWithdraw,
+                accountFlow = SwapFeatureEntry.AccountFlow.CollectiblesWithdraw,
             ),
         )
     }

@@ -25,7 +25,7 @@ import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.UserWalletIdBuilder
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.store.features.cardsettings.api.CardSettingsComponent
 import com.tangem.store.features.cardsettings.impl.CardSettingsRoute
@@ -223,9 +223,9 @@ internal class CardSettingsModel @Inject constructor(
 
         if (scanResponse.cardTypesResolver.isTangemTwins()) {
             router.push(
-                OnboardingEntry(
+                OnboardingFeatureEntry(
                     scanResponse = scanResponse,
-                    mode = OnboardingEntry.Mode.RecreateWalletTwin,
+                    mode = OnboardingFeatureEntry.Mode.RecreateWalletTwin,
                 ),
             )
         } else {

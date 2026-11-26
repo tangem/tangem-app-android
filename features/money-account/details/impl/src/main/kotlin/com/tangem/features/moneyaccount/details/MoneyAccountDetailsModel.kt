@@ -41,11 +41,11 @@ import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import com.tangem.features.kyc.KycEntry
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -233,12 +233,12 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         if (account.balance == null) return
         bottomSheetNavigation.dismiss()
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = account.cryptoCurrency,
                 screenSource = SWAP_SCREEN_SOURCE,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
-                accountFlow = SwapEntry.AccountFlow.MoneyTopUp,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
+                accountFlow = SwapFeatureEntry.AccountFlow.MoneyTopUp,
             ),
         )
     }
@@ -317,7 +317,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(KycEntry(userWalletId = params.userWalletId))
+        router.push(KycFeatureEntry(userWalletId = params.userWalletId))
     }
 
     private fun sendSupportEmail(source: PaySupportSource?) {

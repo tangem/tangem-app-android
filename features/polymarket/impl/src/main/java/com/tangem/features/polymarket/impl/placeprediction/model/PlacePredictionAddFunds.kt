@@ -18,7 +18,7 @@ import com.tangem.features.polymarket.impl.main.addfunds.PolymarketFundingSheetC
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.features.polymarket.impl.main.addfunds.dismissIfShown
 import com.tangem.features.polymarket.impl.placeprediction.entity.TradingPermissionUM
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -58,12 +58,12 @@ internal class PlacePredictionAddFunds(
         val collateral = activeStatus.value?.cryptoCurrencyStatus?.currency ?: return
         navigation.dismiss()
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = collateral,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Predictions.value,
-                accountFlow = SwapEntry.AccountFlow.PredictionTopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.PredictionTopUp,
             ),
         )
     }

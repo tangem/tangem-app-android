@@ -4,14 +4,14 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.swap.SwapComponent
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import javax.inject.Inject
 
 internal class DefaultSwapComponentFactory @Inject constructor(
     private val swapComponentFactory: SwapComponent.Factory,
-) : FeatureComponentFactory<SwapEntry> {
+) : FeatureComponentFactory<SwapFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: SwapEntry): ComposableContentComponent {
+    override fun create(context: AppComponentContext, entry: SwapFeatureEntry): ComposableContentComponent {
         return swapComponentFactory.create(
             context = context,
             params = SwapComponent.Params(
@@ -20,9 +20,9 @@ internal class DefaultSwapComponentFactory @Inject constructor(
                 userWalletId = entry.userWalletId,
                 screenSource = entry.screenSource,
                 fromCurrencyPosition = when (entry.fromCurrencyPosition) {
-                    SwapEntry.CurrencyPosition.FROM -> SwapComponent.Params.CurrencyPosition.FROM
-                    SwapEntry.CurrencyPosition.TO -> SwapComponent.Params.CurrencyPosition.TO
-                    SwapEntry.CurrencyPosition.ANY -> SwapComponent.Params.CurrencyPosition.ANY
+                    SwapFeatureEntry.CurrencyPosition.FROM -> SwapComponent.Params.CurrencyPosition.FROM
+                    SwapFeatureEntry.CurrencyPosition.TO -> SwapComponent.Params.CurrencyPosition.TO
+                    SwapFeatureEntry.CurrencyPosition.ANY -> SwapComponent.Params.CurrencyPosition.ANY
                 },
                 fromAmount = entry.fromAmount,
                 providerId = entry.providerId,

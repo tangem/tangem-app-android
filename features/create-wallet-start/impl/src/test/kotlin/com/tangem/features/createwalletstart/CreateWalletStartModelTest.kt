@@ -32,10 +32,10 @@ import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.collections.immutable.persistentListOf
@@ -151,7 +151,7 @@ internal class CreateWalletStartModelTest {
             }
             verify {
                 router.push(
-                    route = HotWalletEntry.CreateMobileWallet(
+                    route = HotWalletFeatureEntry.CreateMobileWallet(
                         source = AnalyticsParam.ScreensSources.CreateWalletIntro,
                     ),
                     onComplete = any(),
@@ -311,7 +311,7 @@ internal class CreateWalletStartModelTest {
                     ),
                 )
             }
-            verify { router.replaceAll(routes = arrayOf(WalletEntry), onComplete = any()) }
+            verify { router.replaceAll(routes = arrayOf(WalletFeatureEntry), onComplete = any()) }
         }
 
     @Test
@@ -354,7 +354,7 @@ internal class CreateWalletStartModelTest {
             model.uiState.value.onScanClick.invoke()
             advanceUntilIdle()
 
-            verify { router.replaceAll(routes = arrayOf(WalletEntry), onComplete = any()) }
+            verify { router.replaceAll(routes = arrayOf(WalletFeatureEntry), onComplete = any()) }
         }
 
     @Test
@@ -379,9 +379,9 @@ internal class CreateWalletStartModelTest {
             verify {
                 router.replaceAll(
                     routes = arrayOf(
-                        OnboardingEntry(
+                        OnboardingFeatureEntry(
                             scanResponse = testScanResponse,
-                            mode = OnboardingEntry.Mode.AddressSync(
+                            mode = OnboardingFeatureEntry.Mode.AddressSync(
                                 userWalletId = testUserWalletId,
                                 isWalletStarted = false,
                             ),

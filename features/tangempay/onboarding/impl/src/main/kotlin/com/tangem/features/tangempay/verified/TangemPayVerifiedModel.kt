@@ -19,9 +19,9 @@ import com.tangem.domain.moneyaccount.usecase.GetTangemPayProductsAvailabilityUs
 import com.tangem.domain.moneyaccount.usecase.StartTangemPayOnboardingUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.components.TangemPayVerifiedComponent
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -119,9 +119,9 @@ internal class TangemPayVerifiedModel @Inject constructor(
                 }
             }.onRight {
                 router.replaceAll(
-                    WalletEntry,
-                    TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+                    WalletFeatureEntry,
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
                     ),
                 )
             }

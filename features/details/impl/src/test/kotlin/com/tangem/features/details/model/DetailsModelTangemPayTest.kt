@@ -1,7 +1,7 @@
 package com.tangem.features.details.model
 
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.verify
@@ -100,7 +100,7 @@ internal class DetailsModelTangemPayTest : DetailsModelTestBase() {
         verify { analyticsEventHandler.send(any<TangemPayAnalyticsEvents.PermanentButtonClicked>()) }
         verify {
             router.push(
-                route = TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings),
+                route = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerInSettings),
                 onComplete = any(),
             )
         }

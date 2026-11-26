@@ -1,7 +1,7 @@
 package com.tangem.features.onramp.deeplink
 
 import arrow.core.Either
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
@@ -49,7 +49,7 @@ internal class SellDeepLinkHandlerRegressionTest {
 
         // Assert
         verify(exactly = 1) { getSelectedWalletSyncUseCase() }
-        verify(exactly = 1) { router.push(OnrampEntry.Sell(userWalletId), any()) }
+        verify(exactly = 1) { router.push(OnrampFeatureEntry.Sell(userWalletId), any()) }
         confirmVerified(router, getSelectedWalletSyncUseCase)
         verify(exactly = 0) { TangemLogger.e(any(), any(), any()) }
     }

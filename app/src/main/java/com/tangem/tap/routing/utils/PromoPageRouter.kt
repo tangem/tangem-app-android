@@ -9,8 +9,8 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.features.marketing.api.promopage.PromoPageDeepLinkHandler
-import com.tangem.features.marketing.api.promopage.PromoPageEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.marketing.api.promopage.PromoPageFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -40,14 +40,14 @@ internal class PromoPageRouter @Inject constructor(
             currentRoute,
             userWalletsListRepository.selectedUserWallet,
         ) { page, route, selectedWallet ->
-            if (page != null && route is WalletEntry && selectedWallet?.isLocked == false) openPage(router)
+            if (page != null && route is WalletFeatureEntry && selectedWallet?.isLocked == false) openPage(router)
         }.launchIn(scope)
     }
 
     private suspend fun openPage(router: Router) {
         val page = promoPageRepository.consumePage() ?: return
         if (PromoPageUrlValidator.isAllowed(page.toUri())) {
-            router.push(PromoPageEntry(page))
+            router.push(PromoPageFeatureEntry(page))
         } else {
             TangemLogger.i("Promo page $page is not allowed")
         }

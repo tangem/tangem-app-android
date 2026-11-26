@@ -5,9 +5,9 @@ import arrow.core.Either
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.features.kyc.KycEntry
-import com.tangem.features.swap.SwapEntry
-import com.tangem.features.swap.SwapEntry.AccountFlow
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -380,7 +380,7 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(KycEntry(userWalletId = userWalletId))
+        router.push(KycFeatureEntry(userWalletId = userWalletId))
     }
 
     override fun onCardIssueFailedSupportClick() {
@@ -415,11 +415,11 @@ internal class TangemPayDetailsModel @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.SwapClicked())
         bottomSheetNavigation.dismiss()
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 fromCryptoCurrency = data.currency,
                 userWalletId = data.walletId,
                 screenSource = AnalyticsParam.ScreensSources.TangemPay.value,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 accountFlow = AccountFlow.TopUp,
             ),
         )

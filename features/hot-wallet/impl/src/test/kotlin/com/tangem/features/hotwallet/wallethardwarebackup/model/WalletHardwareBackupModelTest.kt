@@ -14,7 +14,7 @@ import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -48,7 +48,7 @@ internal class WalletHardwareBackupModelTest {
         every { require<WalletHardwareBackupComponent.Params>() } returns
             WalletHardwareBackupComponent.Params(
                 userWalletId = WALLET_ID,
-                source = HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS,
+                source = HotWalletFeatureEntry.WalletHardwareBackup.Source.WALLET_SETTINGS,
             )
     }
     private val hotWalletId: HotWalletId = mockk {
@@ -70,18 +70,18 @@ internal class WalletHardwareBackupModelTest {
     }
 
     @ParameterizedTest
-    @EnumSource(HotWalletEntry.WalletHardwareBackup.Source::class)
+    @EnumSource(HotWalletFeatureEntry.WalletHardwareBackup.Source::class)
     fun `GIVEN an entry point WHEN the screen opens THEN the opening is reported with its source`(
-        source: HotWalletEntry.WalletHardwareBackup.Source,
+        source: HotWalletFeatureEntry.WalletHardwareBackup.Source,
     ) = runTest {
         // Arrange
         every { paramsContainer.require<WalletHardwareBackupComponent.Params>() } returns
             WalletHardwareBackupComponent.Params(userWalletId = WALLET_ID, source = source)
         val expectedSource = when (source) {
-            HotWalletEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
-            HotWalletEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
-            HotWalletEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
-            HotWalletEntry.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
+            HotWalletFeatureEntry.WalletHardwareBackup.Source.UPGRADE_BANNER -> AnalyticsParam.ScreensSources.UpgradeBanner
+            HotWalletFeatureEntry.WalletHardwareBackup.Source.PERMANENT_BANNER -> AnalyticsParam.ScreensSources.PermanentBanner
+            HotWalletFeatureEntry.WalletHardwareBackup.Source.WALLET_SETTINGS -> AnalyticsParam.ScreensSources.WalletSettings
+            HotWalletFeatureEntry.WalletHardwareBackup.Source.BACKUP -> AnalyticsParam.ScreensSources.Backup
         }
 
         // Act

@@ -1,7 +1,7 @@
 package com.tangem.store.features.cardsettings.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.store.features.cardsettings.api.CardSettingsEntry
+import com.tangem.store.features.cardsettings.api.CardSettingsFeatureEntry
 import com.tangem.store.features.cardsettings.impl.entry.DefaultCardSettingsComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface CardSettingsEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(CardSettingsEntry::class)
+    @ClassKey(CardSettingsFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultCardSettingsComponentFactory): FeatureComponentFactory<*>
 }

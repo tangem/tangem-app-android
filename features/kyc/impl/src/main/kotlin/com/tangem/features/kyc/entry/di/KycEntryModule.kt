@@ -1,7 +1,7 @@
 package com.tangem.features.kyc.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.kyc.KycEntry
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.kyc.entry.DefaultKycComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface KycEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(KycEntry::class)
+    @ClassKey(KycFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultKycComponentFactory): FeatureComponentFactory<*>
 }

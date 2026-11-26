@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.impl.entry.DefaultEarnComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface EarnEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(EarnEntry::class)
+    @ClassKey(EarnFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultEarnComponentFactory): FeatureComponentFactory<*>
 }

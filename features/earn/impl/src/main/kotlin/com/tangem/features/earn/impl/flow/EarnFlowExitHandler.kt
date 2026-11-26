@@ -6,7 +6,7 @@ import com.tangem.features.earn.api.EarnEntryComponent
 import com.tangem.features.earn.api.EarnEntrySource
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.session.EarnFlowExit
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 
 internal class EarnFlowExitHandler(
     private val innerRouter: Router,
@@ -33,7 +33,7 @@ internal class EarnFlowExitHandler(
             EarnEntrySource.ForYou,
             EarnEntrySource.Deeplink,
             -> hostRouter.replaceCurrent(
-                TokenDetailsEntry(userWalletId = entry.userWalletId, currency = entry.cryptoCurrency),
+                TokenDetailsFeatureEntry(userWalletId = entry.userWalletId, currency = entry.cryptoCurrency),
             )
         }
     }

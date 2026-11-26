@@ -9,8 +9,8 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
-import com.tangem.features.wallet.WalletEntry
-import com.tangem.store.features.appsettings.api.AppSettingsEntry
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -104,7 +104,7 @@ internal class RootDeepLinkDispatcherTest {
         every { mockedUri.scheme } returns "tangem"
         every { mockedUri.host } returns "main"
         every { mockedUri.queryParameterNames } returns emptySet()
-        currentRoute.value = WalletEntry
+        currentRoute.value = WalletFeatureEntry
         dispatcher.observe(backgroundScope, currentRoute, router)
         runCurrent()
 
@@ -154,7 +154,7 @@ internal class RootDeepLinkDispatcherTest {
         dispatchDeepLink()
 
         // Act
-        currentRoute.value = AppSettingsEntry
+        currentRoute.value = AppSettingsFeatureEntry
         runCurrent()
 
         // Assert
@@ -377,7 +377,7 @@ internal class RootDeepLinkDispatcherTest {
 
             // Act
             deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, DeeplinkSource.External)
-            currentRoute.value = WalletEntry
+            currentRoute.value = WalletFeatureEntry
             runCurrent()
 
             // Assert
@@ -407,7 +407,7 @@ internal class RootDeepLinkDispatcherTest {
     /** Parks [mockedUri] and then makes [route] the active one, as the root does once its stack is resolved. */
     private fun TestScope.dispatchDeepLink(
         source: DeeplinkSource = DeeplinkSource.External,
-        route: FeatureEntry = WalletEntry,
+        route: FeatureEntry = WalletFeatureEntry,
     ) {
         dispatcher.observe(backgroundScope, currentRoute, router)
         deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent, source)

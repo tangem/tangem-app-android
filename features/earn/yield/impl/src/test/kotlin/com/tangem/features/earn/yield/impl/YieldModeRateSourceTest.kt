@@ -16,7 +16,7 @@ import com.tangem.features.earn.yield.impl.fixtures.coin
 import com.tangem.features.earn.yield.impl.fixtures.currencyStatus
 import com.tangem.features.earn.yield.impl.fixtures.token
 import com.tangem.features.earn.yield.impl.fixtures.yieldStatus
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -88,8 +88,8 @@ internal class YieldModeRateSourceTest {
 
         // Assert
         assertThat(actual.keys).containsExactly(token.id, second.id)
-        assertThat(actual.getValue(token.id).route).isEqualTo(YieldSupplyEntry(userWalletId, token, "5.5"))
-        assertThat(actual.getValue(second.id).route).isEqualTo(YieldSupplyEntry(userWalletId, second, "5.5"))
+        assertThat(actual.getValue(token.id).route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, token, "5.5"))
+        assertThat(actual.getValue(second.id).route).isEqualTo(YieldSupplyFeatureEntry(userWalletId, second, "5.5"))
     }
 
     @Test

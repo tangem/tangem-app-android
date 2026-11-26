@@ -6,7 +6,7 @@ import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.features.earn.staking.impl.fixtures.coin
-import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
 import org.junit.jupiter.api.Test
 
 internal class PooledStakingActionTest {
@@ -21,6 +21,6 @@ internal class PooledStakingActionTest {
         val actual = stakingRoute(userWalletId, currency)
 
         // Assert
-        assertThat(actual).isEqualTo(StakingEntry(userWalletId, currency, StakingIntegrationID.P2PEthPool))
+        assertThat(actual).isEqualTo(StakingFeatureEntry(userWalletId, currency, StakingIntegrationID.P2PEthPool))
     }
 }

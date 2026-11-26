@@ -10,12 +10,12 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.collectibles.api.CollectiblesEntry
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -202,13 +202,13 @@ internal class CollectiblesDeepLinkHandlerTest {
     }
 
     private fun stubPopToWallet(isSuccess: Boolean) {
-        every { router.popTo(WalletEntry, any()) } answers { secondArg<(Boolean) -> Unit>().invoke(isSuccess) }
+        every { router.popTo(WalletFeatureEntry, any()) } answers { secondArg<(Boolean) -> Unit>().invoke(isSuccess) }
     }
 
     private fun wallet(walletId: UserWalletId): UserWallet = mockk { every { this@mockk.walletId } returns walletId }
 
     private fun collectibles(walletId: UserWalletId, startRoute: CollectiblesStartRoute) =
-        CollectiblesEntry(userWalletId = walletId, startRoute = startRoute)
+        CollectiblesFeatureEntry(userWalletId = walletId, startRoute = startRoute)
 
     private fun handle(scope: CoroutineScope, queryParams: Map<String, String> = emptyMap()) = handler.handle(
         DeepLinkRequest(

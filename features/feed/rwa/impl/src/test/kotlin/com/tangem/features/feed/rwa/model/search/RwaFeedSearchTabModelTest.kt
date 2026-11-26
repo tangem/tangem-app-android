@@ -41,7 +41,7 @@ import com.tangem.features.feed.rwa.model.UserCountryResolver
 import com.tangem.features.feed.rwa.components.RwaFeedSearchTabComponent
 import com.tangem.features.feed.rwa.ui.state.RwaSearchListUM
 import com.tangem.features.feed.rwa.ui.state.RwaSearchPortfolioUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchListState
@@ -432,7 +432,7 @@ internal class RwaFeedSearchTabModelTest {
         // Assert
         verify {
             router.push(
-                TokenDetailsEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
+                TokenDetailsFeatureEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
             )
         }
 

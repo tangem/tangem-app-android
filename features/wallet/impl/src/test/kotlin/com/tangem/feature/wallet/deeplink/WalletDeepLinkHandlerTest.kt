@@ -3,7 +3,7 @@ package com.tangem.feature.wallet.deeplink
 import android.net.Uri
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +30,6 @@ internal class WalletDeepLinkHandlerTest {
         handler.handle(request)
 
         // Assert
-        verify(exactly = 1) { router.popTo(WalletEntry, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
     }
 }

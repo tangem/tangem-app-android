@@ -6,7 +6,7 @@ import com.tangem.core.analytics.api.OneTimeEventStore
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.analytics.IntroductionProcess.ScreenOpened.EntryReason
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -43,7 +43,7 @@ internal class IntroductionEntryReasonTrackerTest {
             coEvery { oneTimeEventStore.markSent(any()) } returns false
 
             // Act
-            tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+            tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
             // Assert
             assertThat(sentEvents).containsExactly(IntroductionProcess.ScreenOpened(EntryReason.FirstLaunch))
@@ -54,7 +54,7 @@ internal class IntroductionEntryReasonTrackerTest {
     fun `GIVEN the screen was shown before WHEN the first opening is consumed THEN it is no wallets`() =
         runTest {
             // Act
-            tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+            tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
             // Assert
             assertThat(sentEvents).containsExactly(IntroductionProcess.ScreenOpened(EntryReason.NoWallets))
@@ -63,10 +63,10 @@ internal class IntroductionEntryReasonTrackerTest {
     @Test
     fun `GIVEN an opening was reported WHEN the screen is rebuilt in the same process THEN it stays silent`() = runTest {
         // Arrange
-        tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+        tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
         // Act
-        tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+        tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
         // Assert
         assertThat(sentEvents).containsExactly(IntroductionProcess.ScreenOpened(EntryReason.NoWallets))
@@ -75,10 +75,10 @@ internal class IntroductionEntryReasonTrackerTest {
     @Test
     fun `GIVEN an opening was reported WHEN the last wallet is forgotten THEN it is reported again`() = runTest {
         // Arrange
-        tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+        tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
         // Act
-        tracker.reportOpening(IntroductionEntry.EntryReason.LastWalletForgotten)
+        tracker.reportOpening(IntroductionFeatureEntry.EntryReason.LastWalletForgotten)
 
         // Assert
         assertThat(sentEvents).containsExactly(
@@ -93,7 +93,7 @@ internal class IntroductionEntryReasonTrackerTest {
         coEvery { oneTimeEventStore.markSent(any()) } throws IllegalStateException("corrupt store")
 
         // Act
-        tracker.reportOpening(IntroductionEntry.EntryReason.Launch)
+        tracker.reportOpening(IntroductionFeatureEntry.EntryReason.Launch)
 
         // Assert
         assertThat(sentEvents).containsExactly(IntroductionProcess.ScreenOpened(EntryReason.NoWallets))

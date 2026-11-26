@@ -6,12 +6,12 @@ import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase.Entry
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.collectibles.api.CollectiblesEntry
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorRequester
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
@@ -36,7 +36,7 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
         val preferredWalletId = request.queryParams[WALLET_ID_KEY]?.let(UserWalletId::fromHexOrNull)
         entryJobHolder.cancel()
 
-        request.router.popTo(WalletEntry) { isSuccess ->
+        request.router.popTo(WalletFeatureEntry) { isSuccess ->
             if (!isSuccess) return@popTo
 
             request.scope.launch {
@@ -68,7 +68,7 @@ internal class CollectiblesDeepLinkHandler @Inject constructor(
         return portfolioSelectorRequester.select(request).firstOrNull()?.userWalletId
     }
 
-    private fun Entry.Open.toRoute(): CollectiblesEntry = CollectiblesEntry(
+    private fun Entry.Open.toRoute(): CollectiblesFeatureEntry = CollectiblesFeatureEntry(
         userWalletId = userWalletId,
         startRoute = if (isOnboardingRequired) CollectiblesStartRoute.Onboarding else CollectiblesStartRoute.Main,
     )

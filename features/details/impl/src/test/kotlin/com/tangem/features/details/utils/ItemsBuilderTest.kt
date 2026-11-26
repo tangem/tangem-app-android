@@ -7,10 +7,10 @@ import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.Settings
-import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.impl.R
-import com.tangem.features.walletconnect.components.WalletConnectEntry
+import com.tangem.features.walletconnect.components.WalletConnectFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
@@ -94,7 +94,7 @@ internal class ItemsBuilderTest {
         walletConnect.onClick()
 
         // Assert
-        verify(exactly = 1) { router.push(route = WalletConnectEntry(USER_WALLET_ID), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = WalletConnectFeatureEntry(USER_WALLET_ID), onComplete = any()) }
     }
 
     @Test
@@ -125,7 +125,7 @@ internal class ItemsBuilderTest {
         addressBook.onClick()
 
         // Assert
-        verify(exactly = 1) { router.push(route = AddressBookEntry(), onComplete = any()) }
+        verify(exactly = 1) { router.push(route = AddressBookFeatureEntry(), onComplete = any()) }
     }
 
     @Test

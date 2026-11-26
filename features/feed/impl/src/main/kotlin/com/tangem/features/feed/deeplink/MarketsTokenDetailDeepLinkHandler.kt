@@ -12,7 +12,7 @@ import com.tangem.domain.markets.GetTokenMarketInfoUseCase
 import com.tangem.domain.markets.PreselectedTokenDetailsSection
 import com.tangem.domain.markets.TokenMarketParams
 import com.tangem.domain.models.currency.CryptoCurrency
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,7 +29,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
 
         if (tokenId.isNullOrEmpty()) {
             TangemLogger.e("Markets token details deeplink does not contain token_id")
-            router.push(FeedEntry.Markets())
+            router.push(FeedFeatureEntry.Markets())
             return
         }
 
@@ -49,7 +49,7 @@ internal class MarketsTokenDetailDeepLinkHandler @Inject constructor(
             }
 
             router.push(
-                FeedEntry.MarketsTokenDetails(
+                FeedFeatureEntry.MarketsTokenDetails(
                     token = TokenMarketParams(
                         id = rawTokenId,
                         name = tokenInfo.name,

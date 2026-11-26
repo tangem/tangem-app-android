@@ -1,6 +1,6 @@
 package com.tangem.features.addressbook
 
-/** How the address book is opened — part of the navigation contract, carried by [AddressBookEntry]. */
+/** How the address book is opened — part of the navigation contract, carried by [AddressBookFeatureEntry]. */
 sealed interface AddressBookOpenMode {
     data object Default : AddressBookOpenMode
 

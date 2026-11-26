@@ -4,14 +4,14 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.feature.referral.api.ReferralComponent
-import com.tangem.feature.referral.api.ReferralEntry
+import com.tangem.feature.referral.api.ReferralFeatureEntry
 import javax.inject.Inject
 
 internal class DefaultReferralComponentFactory @Inject constructor(
     private val referralComponentFactory: ReferralComponent.Factory,
-) : FeatureComponentFactory<ReferralEntry> {
+) : FeatureComponentFactory<ReferralFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: ReferralEntry): ComposableContentComponent {
+    override fun create(context: AppComponentContext, entry: ReferralFeatureEntry): ComposableContentComponent {
         return referralComponentFactory.create(
             context = context,
             params = ReferralComponent.Params(entry.userWalletId),

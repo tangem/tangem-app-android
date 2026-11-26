@@ -1,7 +1,7 @@
 package com.tangem.features.send.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.entry.DefaultSendComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface SendEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(SendEntry::class)
+    @ClassKey(SendFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultSendComponentFactory): FeatureComponentFactory<*>
 }

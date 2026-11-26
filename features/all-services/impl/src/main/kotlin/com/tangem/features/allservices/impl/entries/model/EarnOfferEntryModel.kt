@@ -12,7 +12,7 @@ import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.utils.StringsSigns.PERCENT
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -60,7 +60,7 @@ internal class EarnOfferEntryModel @Inject constructor(
         }
         analyticsSender.itemClicked(item)
         router.push(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = preselectedType,
                 isTypeLocked = true,
                 source = AnalyticsParam.ScreensSources.AllServices,

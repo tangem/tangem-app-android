@@ -25,11 +25,11 @@ import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.common.openTrustedLink
 import com.tangem.features.tangempay.common.tariffPlanState
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.tiers.formatNextBillingDateOrNull
 import com.tangem.features.tangempay.tiers.formatRecurringFeeOrNull
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -187,9 +187,12 @@ internal class TangemPayCurrentPlanModel @Inject constructor(
                     fetchTangemPayAccountStatusesUseCase(params.userWalletId)
                     val products = getTangemPayProductsAvailabilityUseCase(params.userWalletId).getOrNull()
                     if (products == null || TangemPayProduct.PAYMENT_ACCOUNT !in products) {
-                        router.replaceAll(WalletEntry)
+                        router.replaceAll(WalletFeatureEntry)
                     } else {
-                        router.replaceAll(WalletEntry, TangemPayOnboardingEntry.TangemPayVerified(params.userWalletId))
+                        router.replaceAll(
+                            WalletFeatureEntry,
+                            TangemPayOnboardingFeatureEntry.TangemPayVerified(params.userWalletId),
+                        )
                     }
                 }
             }.onLeft {

@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.entry.DefaultTangemPayOnboardingComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface TangemPayOnboardingEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(TangemPayOnboardingEntry::class)
+    @ClassKey(TangemPayOnboardingFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultTangemPayOnboardingComponentFactory): FeatureComponentFactory<*>
 }

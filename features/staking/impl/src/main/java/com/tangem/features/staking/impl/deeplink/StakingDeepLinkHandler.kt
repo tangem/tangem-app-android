@@ -12,7 +12,7 @@ import com.tangem.domain.staking.model.optionOrNull
 import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesProducer
 import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +73,7 @@ internal class StakingDeepLinkHandler @Inject constructor(
             }
 
             request.router.push(
-                StakingEntry(
+                StakingFeatureEntry(
                     userWalletId = selectedUserWalletId,
                     cryptoCurrency = cryptoCurrency,
                     integrationId = option.integrationId,

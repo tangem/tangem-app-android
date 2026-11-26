@@ -16,11 +16,11 @@ import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 
 @Composable
 internal fun TangemPayOnboardingSuccessScreen(
-    product: TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product,
+    product: TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product,
     onCloseClick: () -> Unit,
     animated: Boolean,
     modifier: Modifier = Modifier,
@@ -28,10 +28,10 @@ internal fun TangemPayOnboardingSuccessScreen(
     TangemStatusScreen(
         variant = TangemStatusScreen.Variant.Info,
         title = when (product) {
-            TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY -> {
                 resourceReference(R.string.tangempay_onboarding_success_title)
             }
-            TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
+            TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT -> {
                 resourceReference(R.string.money_account_onboarding_success_title)
             }
         },
@@ -69,7 +69,7 @@ internal fun TangemPayOnboardingSuccessScreen(
 private fun TangemPayOnboardingSuccessScreenPreview() {
     TangemThemePreviewRedesign {
         TangemPayOnboardingSuccessScreen(
-            product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+            product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
             onCloseClick = {},
             animated = false,
         )

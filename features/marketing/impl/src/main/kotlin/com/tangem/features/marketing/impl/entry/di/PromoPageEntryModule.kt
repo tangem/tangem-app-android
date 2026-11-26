@@ -1,7 +1,7 @@
 package com.tangem.features.marketing.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.marketing.api.promopage.PromoPageEntry
+import com.tangem.features.marketing.api.promopage.PromoPageFeatureEntry
 import com.tangem.features.marketing.impl.entry.DefaultPromoPageComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface PromoPageEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(PromoPageEntry::class)
+    @ClassKey(PromoPageFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultPromoPageComponentFactory): FeatureComponentFactory<*>
 }

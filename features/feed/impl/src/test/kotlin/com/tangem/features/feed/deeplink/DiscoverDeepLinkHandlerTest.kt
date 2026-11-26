@@ -13,7 +13,7 @@ import com.tangem.features.feed.v2.FeedEntryController
 import com.tangem.features.feed.v2.FeedEntryRequest
 import com.tangem.features.feed.v2.FeedFilterSheet
 import com.tangem.features.feed.v2.FeedSection
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Runs
 import io.mockk.clearMocks
@@ -117,7 +117,7 @@ internal class DiscoverDeepLinkHandlerTest {
         handle(queryParams = emptyMap())
 
         // Assert
-        verify(exactly = 1) { router.popTo(WalletEntry, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
     }
 
     @ParameterizedTest
@@ -136,7 +136,7 @@ internal class DiscoverDeepLinkHandlerTest {
         handle(queryParams = mapOf(SECTION_KEY to "foryou"))
 
         // Assert
-        verify(exactly = 1) { router.popTo(WalletEntry, any()) }
+        verify(exactly = 1) { router.popTo(WalletFeatureEntry, any()) }
     }
 
     private fun provideTestModels() = listOf(

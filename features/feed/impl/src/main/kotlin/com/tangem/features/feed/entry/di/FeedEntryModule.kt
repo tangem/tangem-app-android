@@ -4,7 +4,7 @@ import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.feed.entry.DefaultFeedComponentFactory
 import com.tangem.features.feed.entry.FeedInnerComponentFactory
 import com.tangem.features.feed.entry.FeedInnerRoute
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,7 +18,7 @@ internal interface FeedEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(FeedEntry::class)
+    @ClassKey(FeedFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultFeedComponentFactory): FeatureComponentFactory<*>
 
     @Binds

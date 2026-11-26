@@ -6,7 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.utils.parseBigDecimalOrNull
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.assertEither
 import org.junit.jupiter.api.AfterEach
@@ -58,14 +58,14 @@ internal class SendIntentSendRouteConverterTest {
         )
 
         // Assert
-        val expected = SendEntry.Send(
+        val expected = SendFeatureEntry.Send(
             userWalletId = walletId,
             currency = usdt,
             transactionId = null,
             amount = "12.5",
             tag = "memo-7",
             destinationAddress = "0xrecipient",
-            entryType = SendEntry.Send.EntryType.Manual,
+            entryType = SendFeatureEntry.Send.EntryType.Manual,
             intentId = "intent-1",
         )
         assertEither(actual = actual, expected = expected.right())
@@ -83,7 +83,7 @@ internal class SendIntentSendRouteConverterTest {
         )
 
         // Assert
-        val expected = SendEntry.Send(
+        val expected = SendFeatureEntry.Send(
             userWalletId = walletId,
             currency = eth,
             amount = "42",
@@ -110,7 +110,7 @@ internal class SendIntentSendRouteConverterTest {
 
         // Assert
         val expected = model.expected?.let { amount ->
-            SendEntry.Send(
+            SendFeatureEntry.Send(
                 userWalletId = walletId,
                 currency = model.currency,
                 amount = amount,

@@ -37,14 +37,14 @@ import com.tangem.domain.onboarding.repository.OnboardingRepository
 import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.WalletLinkComponent
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.promobanners.api.swapcashback.CampaignsComponent
 import com.tangem.features.walletconnect.components.WcRoutingComponent
-import com.tangem.features.welcome.WelcomeEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
@@ -197,20 +197,20 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
         return when {
             userWallets.isEmpty() -> navigateForEmptyWallets()
-            userWallets.any { it.isLocked } -> WelcomeEntry(launchMode = launchMode)
-            else -> WalletEntry
+            userWallets.any { it.isLocked } -> WelcomeFeatureEntry(launchMode = launchMode)
+            else -> WalletFeatureEntry
         }
     }
 
     private suspend fun onInitialRouteResolved(route: FeatureEntry) {
         isInitialized.value = true
-        if (route is WalletEntry) trackSignInEvent()
+        if (route is WalletFeatureEntry) trackSignInEvent()
         checkForUnfinishedBackup()
     }
 
     // AppsFlyer deep links (referral, tpay_mobileonboard) are routed reactively by AppsFlyerDeeplinkRouter
     // once we settle on a screen a deep link may leave — not resolved here.
-    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionEntry(launchMode = launchMode)
+    private fun navigateForEmptyWallets(): FeatureEntry = IntroductionFeatureEntry(launchMode = launchMode)
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -301,9 +301,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private fun resumeUnfinishedBackup(scanResponse: ScanResponse) {
         router.replaceAll(
-            OnboardingEntry(
+            OnboardingFeatureEntry(
                 scanResponse = scanResponse,
-                mode = OnboardingEntry.Mode.ContinueFinalize,
+                mode = OnboardingFeatureEntry.Mode.ContinueFinalize,
             ),
         )
     }

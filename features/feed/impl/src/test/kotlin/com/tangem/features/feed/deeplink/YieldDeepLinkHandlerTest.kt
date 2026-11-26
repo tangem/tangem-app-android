@@ -18,8 +18,8 @@ import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.yield.supply.models.YieldSupplyAvailability
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
-import com.tangem.features.feed.entry.components.FeedEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.coEvery
 import io.mockk.every
@@ -62,7 +62,7 @@ class YieldDeepLinkHandlerTest {
         )
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),
@@ -77,7 +77,7 @@ class YieldDeepLinkHandlerTest {
         )
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = null,
             ),
@@ -95,7 +95,7 @@ class YieldDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),
@@ -120,7 +120,7 @@ class YieldDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),
@@ -128,7 +128,7 @@ class YieldDeepLinkHandlerTest {
     }
 
     @Test
-    fun `eligible token with yield available pushes YieldSupplyEntry`() = runTest {
+    fun `eligible token with yield available pushes YieldSupplyFeatureEntry`() = runTest {
         val walletId = UserWalletId("011")
         val wallet = mockk<UserWallet> { every { this@mockk.walletId } returns walletId }
         val currency = mockEligibleCurrency()
@@ -148,14 +148,14 @@ class YieldDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertThat(stack).containsExactly(
-            YieldSupplyEntry(userWalletId = walletId, cryptoCurrency = currency, apy = "2.66"),
+            YieldSupplyFeatureEntry(userWalletId = walletId, cryptoCurrency = currency, apy = "2.66"),
         )
     }
 
     @Test
     fun `same bare yield deeplink while earn already in stack does not push again`() = runTest {
         val initialStack = listOf(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = null,
             ),
@@ -173,13 +173,13 @@ class YieldDeepLinkHandlerTest {
 
     @Test
     fun `bare yield deeplink while earn is deeper in stack does not push again`() = runTest {
-        val earnRoute = FeedEntry.Earn(
+        val earnRoute = FeedFeatureEntry.Earn(
             preselectedEarnType = PreselectedEarnType.Yield,
             preselectedNetworkId = null,
         )
         val initialStack = listOf(
             earnRoute,
-            FeedEntry.Earn(preselectedEarnType = null, preselectedNetworkId = "some-other"),
+            FeedFeatureEntry.Earn(preselectedEarnType = null, preselectedNetworkId = "some-other"),
         )
         stack = initialStack
 
@@ -206,7 +206,7 @@ class YieldDeepLinkHandlerTest {
         coEvery { yieldSupplyGetAvailabilityUseCase(currency) } returns
             Either.Right(YieldSupplyAvailability.Available(apy = "2.66"))
         val initialStack = listOf(
-            YieldSupplyEntry(userWalletId = walletId, cryptoCurrency = currency, apy = "2.66"),
+            YieldSupplyFeatureEntry(userWalletId = walletId, cryptoCurrency = currency, apy = "2.66"),
         )
         stack = initialStack
 
@@ -240,7 +240,7 @@ class YieldDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),
@@ -268,7 +268,7 @@ class YieldDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertThat(stack).containsExactly(
-            FeedEntry.Earn(
+            FeedFeatureEntry.Earn(
                 preselectedEarnType = PreselectedEarnType.Yield,
                 preselectedNetworkId = networkId,
             ),

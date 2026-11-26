@@ -32,7 +32,7 @@ import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.TangemPayHideOnboardingStateTransformer
 import com.tangem.feature.wallet.presentation.wallet.state.transformers.TangemPayRefreshShowProgressTransformer
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -132,7 +132,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                 text = resourceReference(R.string.tangempay_kyc_in_progress_notification_button)
                 onClick = {
                     router.openTangemPayOnboarding(
-                        TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
                     )
                     closeBs()
                 }
@@ -209,7 +209,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
 
     override fun onKycRejectedOpenProfileClicked(userWalletId: UserWalletId) {
         router.openTangemPayOnboarding(
-            mode = TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
+            mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(userWalletId),
         )
     }
 
@@ -250,7 +250,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
 
     override fun onOnboardingBannerClick(userWalletId: UserWalletId) {
         analyticsEventHandler.send(TangemPayAnalyticsEvents.PermanentBannerClicked())
-        router.openTangemPayOnboarding(mode = TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain)
+        router.openTangemPayOnboarding(mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain)
     }
 
     override fun onOnboardingBannerCloseClick(userWalletId: UserWalletId) {

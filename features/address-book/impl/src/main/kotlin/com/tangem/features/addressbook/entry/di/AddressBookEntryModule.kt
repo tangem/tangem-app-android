@@ -1,7 +1,7 @@
 package com.tangem.features.addressbook.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.addressbook.entry.DefaultAddressBookComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface AddressBookEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(AddressBookEntry::class)
+    @ClassKey(AddressBookFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultAddressBookComponentFactory): FeatureComponentFactory<*>
 }

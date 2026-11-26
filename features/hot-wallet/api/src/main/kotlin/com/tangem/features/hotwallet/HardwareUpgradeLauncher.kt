@@ -8,7 +8,7 @@ import com.tangem.domain.models.wallet.UserWalletId
  */
 interface HardwareUpgradeLauncher {
 
-    suspend fun launch(userWalletId: UserWalletId, source: HotWalletEntry.WalletHardwareBackup.Source)
+    suspend fun launch(userWalletId: UserWalletId, source: HotWalletFeatureEntry.WalletHardwareBackup.Source)
 
     /** Warms the upgrade story up if the experiment on the device shows it; call it when an entry point appears. */
     fun prefetch()

@@ -33,7 +33,7 @@ import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.hot.sdk.model.SeedPhrasePrivateInfo
@@ -563,7 +563,7 @@ internal class CreateCloudBackupModelTest {
         // Assert
         verify(exactly = 1) {
             router.replaceCurrent(
-                HotWalletEntry.UpdateAccessCode(
+                HotWalletFeatureEntry.UpdateAccessCode(
                     userWalletId = walletId,
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     canSkip = true,

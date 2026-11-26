@@ -35,8 +35,8 @@ import com.tangem.features.foryou.impl.tokensummary.model.converter.AddToPortfol
 import com.tangem.features.foryou.impl.tokensummary.model.converter.BottomButtonUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.transformer.SetTokenSentimentTransformer
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.SwapTokenChooserComponent
-import com.tangem.features.swap.SwapEntry
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.transformer.update
 import kotlinx.coroutines.flow.*
@@ -231,7 +231,7 @@ internal class TokenSummaryModel @Inject constructor(
     private fun onTokenAdded(result: AddToPortfolioManager.Result) {
         bottomSheetNavigation.dismiss()
         router.push(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
             ),
@@ -270,7 +270,7 @@ internal class TokenSummaryModel @Inject constructor(
 
     private fun navigateToSwap(userWalletId: UserWalletId, currency: CryptoCurrency) {
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = currency,
                 screenSource = AnalyticsParam.ScreensSources.ForYou.value,

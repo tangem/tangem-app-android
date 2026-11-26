@@ -1,6 +1,6 @@
 package com.tangem.feature.wallet.presentation.wallet.analytics.utils
 
-import com.tangem.features.hotwallet.HotWalletEntry.WalletBackup
+import com.tangem.features.hotwallet.HotWalletFeatureEntry.WalletBackup
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender

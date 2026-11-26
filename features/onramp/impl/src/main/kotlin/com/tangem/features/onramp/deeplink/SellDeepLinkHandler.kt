@@ -1,6 +1,6 @@
 package com.tangem.features.onramp.deeplink
 
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -17,7 +17,7 @@ internal class SellDeepLinkHandler @Inject constructor(
                 TangemLogger.e("Error on getting user wallet: $it")
             },
             ifRight = { userWallet ->
-                request.router.push(OnrampEntry.Sell(userWallet.walletId))
+                request.router.push(OnrampFeatureEntry.Sell(userWallet.walletId))
             },
         )
     }

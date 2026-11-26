@@ -11,7 +11,7 @@ import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.models.states.SwapNotificationUM
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -52,7 +52,7 @@ internal class SwapModelFeeCurrencyInStackTest : SwapModelTestBase() {
         isFeeCurrencyInStack: Boolean,
     ) = runTest {
         // Arrange
-        val feeCurrencyRoute = TokenDetailsEntry(userWalletId = userWalletId, currency = feeCoin)
+        val feeCurrencyRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = feeCoin)
         coEvery { router.contains(any()) } returns false
         coEvery { router.contains(feeCurrencyRoute) } returns isFeeCurrencyInStack
         val model = createModel()

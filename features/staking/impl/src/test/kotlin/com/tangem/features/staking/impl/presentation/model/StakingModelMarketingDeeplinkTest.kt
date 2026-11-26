@@ -2,7 +2,7 @@ package com.tangem.features.staking.impl.presentation.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.onramp.model.OnrampSource
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -50,7 +50,7 @@ internal class StakingModelMarketingDeeplinkTest : StakingModelTestBase() {
         verify {
             router.push(
                 match {
-                    it is OnrampEntry.Onramp &&
+                    it is OnrampFeatureEntry.Onramp &&
                         it.userWalletId == testUserWalletId &&
                         it.currency == testCryptoCurrency &&
                         it.source == OnrampSource.MARKETING_BANNER

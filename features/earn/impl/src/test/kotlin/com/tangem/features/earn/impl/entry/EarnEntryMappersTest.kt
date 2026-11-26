@@ -2,7 +2,7 @@ package com.tangem.features.earn.impl.entry
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.earn.EarnProductId
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.EarnEntrySource
 import com.tangem.features.earn.api.EarnEntryStart
 import com.tangem.test.core.ProvideTestModels
@@ -27,12 +27,12 @@ internal class EarnEntryMappersTest {
         }
 
         private fun provideTestModels() = listOf(
-            SourceModel(EarnEntry.Source.TokenPage, EarnEntrySource.TokenPage),
-            SourceModel(EarnEntry.Source.Markets, EarnEntrySource.Markets),
-            SourceModel(EarnEntry.Source.Deeplink, EarnEntrySource.Deeplink),
-            SourceModel(EarnEntry.Source.EarnBanner, EarnEntrySource.EarnBanner),
-            SourceModel(EarnEntry.Source.YieldSheet, EarnEntrySource.YieldSheet),
-            SourceModel(EarnEntry.Source.ForYou, EarnEntrySource.ForYou),
+            SourceModel(EarnFeatureEntry.Source.TokenPage, EarnEntrySource.TokenPage),
+            SourceModel(EarnFeatureEntry.Source.Markets, EarnEntrySource.Markets),
+            SourceModel(EarnFeatureEntry.Source.Deeplink, EarnEntrySource.Deeplink),
+            SourceModel(EarnFeatureEntry.Source.EarnBanner, EarnEntrySource.EarnBanner),
+            SourceModel(EarnFeatureEntry.Source.YieldSheet, EarnEntrySource.YieldSheet),
+            SourceModel(EarnFeatureEntry.Source.ForYou, EarnEntrySource.ForYou),
         )
     }
 
@@ -51,24 +51,24 @@ internal class EarnEntryMappersTest {
         }
 
         private fun provideTestModels() = listOf(
-            StartModel(EarnEntry.Start.Auto, EarnEntryStart.Auto),
-            StartModel(EarnEntry.Start.Picker(preselected = null), EarnEntryStart.Picker(preselected = null)),
+            StartModel(EarnFeatureEntry.Start.Auto, EarnEntryStart.Auto),
+            StartModel(EarnFeatureEntry.Start.Picker(preselected = null), EarnEntryStart.Picker(preselected = null)),
             StartModel(
-                start = EarnEntry.Start.Picker(preselected = LENDING),
+                start = EarnFeatureEntry.Start.Picker(preselected = LENDING),
                 expected = EarnEntryStart.Picker(preselected = LENDING),
             ),
             StartModel(
-                start = EarnEntry.Start.Info(productId = LENDING),
+                start = EarnFeatureEntry.Start.Info(productId = LENDING),
                 expected = EarnEntryStart.Info(productId = LENDING),
             ),
         )
     }
 
-    internal data class SourceModel(val source: EarnEntry.Source, val expected: EarnEntrySource) {
+    internal data class SourceModel(val source: EarnFeatureEntry.Source, val expected: EarnEntrySource) {
         override fun toString(): String = source.toString()
     }
 
-    internal data class StartModel(val start: EarnEntry.Start, val expected: EarnEntryStart) {
+    internal data class StartModel(val start: EarnFeatureEntry.Start, val expected: EarnEntryStart) {
         override fun toString(): String = start.toString()
     }
 

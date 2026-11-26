@@ -7,7 +7,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedMarketsOrder
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
@@ -48,25 +48,25 @@ internal class MarketsDeepLinkHandlerTest {
         verify(exactly = 1) { router.push(model.expectedRoute, any()) }
     }
 
-    internal data class HandleModel(val queryParams: Map<String, String>, val expectedRoute: FeedEntry.Markets)
+    internal data class HandleModel(val queryParams: Map<String, String>, val expectedRoute: FeedFeatureEntry.Markets)
 
     private fun provideTestModels() = listOf(
-        HandleModel(queryParams = emptyMap(), expectedRoute = FeedEntry.Markets()),
+        HandleModel(queryParams = emptyMap(), expectedRoute = FeedFeatureEntry.Markets()),
         HandleModel(
             queryParams = mapOf(ORDER_KEY to "gainers", INTERVAL_KEY to "1w"),
-            expectedRoute = FeedEntry.Markets(
+            expectedRoute = FeedFeatureEntry.Markets(
                 preselectedOrder = PreselectedMarketsOrder.Gainers,
                 preselectedInterval = PreselectedMarketsInterval.W1,
             ),
         ),
         HandleModel(
             queryParams = mapOf(ORDER_KEY to "trending"),
-            expectedRoute = FeedEntry.Markets(preselectedOrder = PreselectedMarketsOrder.Trending),
+            expectedRoute = FeedFeatureEntry.Markets(preselectedOrder = PreselectedMarketsOrder.Trending),
         ),
         // Unknown values are dropped instead of failing the deep link
         HandleModel(
             queryParams = mapOf(ORDER_KEY to "unknown", INTERVAL_KEY to "1y"),
-            expectedRoute = FeedEntry.Markets(),
+            expectedRoute = FeedFeatureEntry.Markets(),
         ),
     )
 }

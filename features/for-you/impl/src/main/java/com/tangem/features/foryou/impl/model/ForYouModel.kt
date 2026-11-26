@@ -42,7 +42,7 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.foryou.ForYouComponent
@@ -62,10 +62,10 @@ import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTran
 import com.tangem.features.foryou.impl.model.transformer.ApplyExpandedAssetsTransformer.Section.PortfolioReview
 import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTransformer
 import com.tangem.features.foryou.model.ForYouPeriod
-import com.tangem.features.staking.api.StakingEntry
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.wallet.WalletFeatureToggles
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -553,7 +553,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    TokenDetailsEntry(
+                    TokenDetailsFeatureEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -564,7 +564,7 @@ internal class ForYouModel @Inject constructor(
             .onEach { bottomSheetNavigation.dismiss() }
             .onEach { result ->
                 router.push(
-                    TokenDetailsEntry(
+                    TokenDetailsFeatureEntry(
                         userWalletId = result.wallet.walletId,
                         currency = result.addedCurrency.currency,
                     ),
@@ -591,25 +591,25 @@ internal class ForYouModel @Inject constructor(
         router.push(
             when (type) {
                 is ForYouEarnOpportunitiesType.Staking -> {
-                    StakingEntry(
+                    StakingFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         integrationId = type.integrationID,
                     )
                 }
                 is ForYouEarnOpportunitiesType.YieldSupply -> {
-                    YieldSupplyEntry(
+                    YieldSupplyFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
                         apy = type.apy,
                     )
                 }
                 is ForYouEarnOpportunitiesType.Earn -> {
-                    type.activeRoute ?: EarnEntry(
+                    type.activeRoute ?: EarnFeatureEntry(
                         userWalletId = userWalletId,
                         cryptoCurrency = currency,
-                        source = EarnEntry.Source.ForYou,
-                        start = EarnEntry.Start.Auto,
+                        source = EarnFeatureEntry.Source.ForYou,
+                        start = EarnFeatureEntry.Start.Auto,
                     )
                 }
             },

@@ -5,26 +5,26 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.feature.qrscanning.QrScanningComponent
-import com.tangem.feature.qrscanning.QrScanningEntry
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import javax.inject.Inject
 
 internal class DefaultQrScanningComponentFactory @Inject constructor(
     private val qrScanningComponentFactory: QrScanningComponent.Factory,
-) : FeatureComponentFactory<QrScanningEntry> {
+) : FeatureComponentFactory<QrScanningFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: QrScanningEntry): ComposableContentComponent {
+    override fun create(context: AppComponentContext, entry: QrScanningFeatureEntry): ComposableContentComponent {
         val source = when (entry.source) {
-            is QrScanningEntry.Source.Send -> SourceType.SEND
-            is QrScanningEntry.Source.WalletConnect -> SourceType.WALLET_CONNECT
-            is QrScanningEntry.Source.MainScreen -> SourceType.MAIN_SCREEN
-            is QrScanningEntry.Source.AddressBook -> SourceType.ADDRESS_BOOK
+            is QrScanningFeatureEntry.Source.Send -> SourceType.SEND
+            is QrScanningFeatureEntry.Source.WalletConnect -> SourceType.WALLET_CONNECT
+            is QrScanningFeatureEntry.Source.MainScreen -> SourceType.MAIN_SCREEN
+            is QrScanningFeatureEntry.Source.AddressBook -> SourceType.ADDRESS_BOOK
         }
 
         return qrScanningComponentFactory.create(
             context = context,
             params = QrScanningComponent.Params(
                 source = source,
-                networkName = (entry.source as? QrScanningEntry.Source.Send)?.networkName,
+                networkName = (entry.source as? QrScanningFeatureEntry.Source.Send)?.networkName,
             ),
         )
     }

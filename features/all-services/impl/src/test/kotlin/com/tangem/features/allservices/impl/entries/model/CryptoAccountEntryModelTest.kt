@@ -2,7 +2,7 @@ package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.google.common.truth.Truth.assertThat
@@ -76,7 +76,7 @@ internal class CryptoAccountEntryModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.CryptoAccount))
         }
-        verify(exactly = 1) { router.push(AccountEntry.CryptoAccountIntro(source = ScreensSources.AllServices)) }
+        verify(exactly = 1) { router.push(AccountFeatureEntry.CryptoAccountIntro(source = ScreensSources.AllServices)) }
         model.onDestroy()
     }
 

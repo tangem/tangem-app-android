@@ -13,7 +13,7 @@ import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.extension.isAccountsSupported
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.AddAccountBlockComponent.BottomSheetConfig
@@ -197,7 +197,7 @@ internal class AddAccountBlockModelTest {
 
             // Assert
             assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AccountEntry.CreateAccount(userWalletId = walletAId))
+                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletAId))
             // the path dismisses before navigating, which is a no-op on an empty slot — but no sheet opens
             assertThat(openedSheets.filterNotNull()).isEmpty()
             model.onDestroy()
@@ -343,7 +343,7 @@ internal class AddAccountBlockModelTest {
 
             // Assert
             assertThat(model.routeAwaitingSheetClose.value)
-                .isEqualTo(AccountEntry.CreateAccount(userWalletId = walletBId))
+                .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
             model.onDestroy()
         }
 
@@ -366,7 +366,7 @@ internal class AddAccountBlockModelTest {
 
         // Assert
         assertThat(model.routeAwaitingSheetClose.value)
-            .isEqualTo(AccountEntry.CreateAccount(userWalletId = walletBId))
+            .isEqualTo(AccountFeatureEntry.CreateAccount(userWalletId = walletBId))
         model.onDestroy()
     }
 
@@ -387,7 +387,7 @@ internal class AddAccountBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AccountEntry.CreateAccount(userWalletId = walletAId),
+                route = AccountFeatureEntry.CreateAccount(userWalletId = walletAId),
                 onComplete = any(),
             )
         }

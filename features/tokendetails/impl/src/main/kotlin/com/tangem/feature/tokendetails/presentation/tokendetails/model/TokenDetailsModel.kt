@@ -7,7 +7,7 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.blockchain.common.address.AddressType
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.deeplink.MarketingDeeplink
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.common.ui.bottomsheet.receive.AddressModel
@@ -114,8 +114,8 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.state.transform
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
 import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.features.rating.RatingComponent
-import com.tangem.features.send.api.SendEntry
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tokendetails.ExpressTransactionsEvent
 import com.tangem.features.tokendetails.ExpressTransactionsEventListener
 import com.tangem.features.tokendetails.TokenDetailsComponent
@@ -709,7 +709,7 @@ internal class TokenDetailsModel @Inject constructor(
         warnAboutBackupErrorOrProceed {
             modelScope.launch {
                 router.push(
-                    OnrampEntry.Onramp(
+                    OnrampFeatureEntry.Onramp(
                         userWalletId = userWallet.walletId,
                         currency = status.currency,
                         source = OnrampSource.TOKEN_DETAILS,
@@ -730,7 +730,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                OnrampEntry.Onramp(
+                OnrampFeatureEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,
@@ -751,7 +751,7 @@ internal class TokenDetailsModel @Inject constructor(
         )
         warnAboutBackupErrorOrProceed {
             router.push(
-                OnrampEntry.Onramp(
+                OnrampFeatureEntry.Onramp(
                     source = OnrampSource.TOKEN_DETAILS,
                     userWalletId = userWalletId,
                     currency = cryptoCurrency,
@@ -845,7 +845,7 @@ internal class TokenDetailsModel @Inject constructor(
     }
 
     private fun sendCurrency() {
-        val route = SendEntry.SendEntryPoint(
+        val route = SendFeatureEntry.SendEntryPoint(
             currency = cryptoCurrency,
             userWalletId = userWallet.walletId,
         )
@@ -990,7 +990,7 @@ internal class TokenDetailsModel @Inject constructor(
         }
 
         router.push(
-            SendEntry.SendEntryPoint(
+            SendFeatureEntry.SendEntryPoint(
                 userWalletId = userWalletId,
                 currency = cryptoCurrency,
                 shouldStartWithSwap = true,
@@ -1027,14 +1027,14 @@ internal class TokenDetailsModel @Inject constructor(
         }
     }
 
-    private fun swapRoute(): SwapEntry = SwapEntry(
+    private fun swapRoute(): SwapFeatureEntry = SwapFeatureEntry(
         fromCryptoCurrency = cryptoCurrency,
         userWalletId = userWalletId,
         screenSource = AnalyticsParam.ScreensSources.Token.value,
         fromCurrencyPosition = if (account is Account.Joint) {
-            SwapEntry.CurrencyPosition.TO
+            SwapFeatureEntry.CurrencyPosition.TO
         } else {
-            SwapEntry.CurrencyPosition.ANY
+            SwapFeatureEntry.CurrencyPosition.ANY
         },
     )
 

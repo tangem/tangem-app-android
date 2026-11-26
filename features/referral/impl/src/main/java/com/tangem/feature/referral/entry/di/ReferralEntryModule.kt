@@ -1,7 +1,7 @@
 package com.tangem.feature.referral.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.feature.referral.api.ReferralEntry
+import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.feature.referral.entry.DefaultReferralComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface ReferralEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(ReferralEntry::class)
+    @ClassKey(ReferralFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultReferralComponentFactory): FeatureComponentFactory<*>
 }

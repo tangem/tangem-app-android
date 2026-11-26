@@ -7,7 +7,7 @@ import com.tangem.features.hotwallet.AddExistingWalletComponent
 import com.tangem.features.hotwallet.CreateHardwareWalletComponent
 import com.tangem.features.hotwallet.CreateMobileWalletComponent
 import com.tangem.features.hotwallet.ForgetWalletComponent
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.UpdateAccessCodeComponent
 import com.tangem.features.hotwallet.ViewPhraseComponent
 import com.tangem.features.hotwallet.WalletActivationComponent
@@ -26,35 +26,35 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
     private val walletBackupComponentFactory: WalletBackupComponent.Factory,
     private val walletActivationComponentFactory: WalletActivationComponent.Factory,
     private val walletHardwareBackupComponentFactory: WalletHardwareBackupComponent.Factory,
-) : FeatureComponentFactory<HotWalletEntry> {
+) : FeatureComponentFactory<HotWalletFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: HotWalletEntry): ComposableContentComponent =
+    override fun create(context: AppComponentContext, entry: HotWalletFeatureEntry): ComposableContentComponent =
         when (entry) {
-            is HotWalletEntry.WalletBackup -> walletBackupComponentFactory.create(
+            is HotWalletFeatureEntry.WalletBackup -> walletBackupComponentFactory.create(
                 context = context,
                 params = WalletBackupComponent.Params(
                     userWalletId = entry.userWalletId,
                     isColdWalletOptionShown = entry.isColdWalletOptionShown,
                 ),
             )
-            is HotWalletEntry.WalletHardwareBackup -> walletHardwareBackupComponentFactory.create(
+            is HotWalletFeatureEntry.WalletHardwareBackup -> walletHardwareBackupComponentFactory.create(
                 context = context,
                 params = WalletHardwareBackupComponent.Params(
                     userWalletId = entry.userWalletId,
                     source = entry.source,
                 ),
             )
-            is HotWalletEntry.CreateHardwareWallet -> createHardwareWalletComponentFactory.create(
+            is HotWalletFeatureEntry.CreateHardwareWallet -> createHardwareWalletComponentFactory.create(
                 context = context,
                 params = CreateHardwareWalletComponent.Params(source = entry.source),
             )
-            is HotWalletEntry.CreateMobileWallet -> createMobileWalletComponentFactory.create(
+            is HotWalletFeatureEntry.CreateMobileWallet -> createMobileWalletComponentFactory.create(
                 context = context,
                 params = CreateMobileWalletComponent.Params(
                     source = entry.source,
                 ),
             )
-            is HotWalletEntry.AddExistingWallet -> addExistingWalletComponentFactory.create(
+            is HotWalletFeatureEntry.AddExistingWallet -> addExistingWalletComponentFactory.create(
                 context = context,
                 params = AddExistingWalletComponent.Params(
                     mode = entry.mode,
@@ -62,7 +62,7 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
                     analyticsSource = entry.analyticsSource,
                 ),
             )
-            is HotWalletEntry.UpdateAccessCode -> updateAccessCodeComponentFactory.create(
+            is HotWalletFeatureEntry.UpdateAccessCode -> updateAccessCodeComponentFactory.create(
                 context = context,
                 params = UpdateAccessCodeComponent.Params(
                     userWalletId = entry.userWalletId,
@@ -72,13 +72,13 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
                     canSkip = entry.canSkip,
                 ),
             )
-            is HotWalletEntry.ViewPhrase -> viewPhraseComponentFactory.create(
+            is HotWalletFeatureEntry.ViewPhrase -> viewPhraseComponentFactory.create(
                 context = context,
                 params = ViewPhraseComponent.Params(
                     userWalletId = entry.userWalletId,
                 ),
             )
-            is HotWalletEntry.ForgetWallet -> forgetWalletComponentFactory.create(
+            is HotWalletFeatureEntry.ForgetWallet -> forgetWalletComponentFactory.create(
                 context = context,
                 params = ForgetWalletComponent.Params(
                     userWalletId = entry.userWalletId,
@@ -86,7 +86,7 @@ internal class DefaultHotWalletComponentFactory @Inject constructor(
                     shouldDeleteSocialRecovery = entry.shouldDeleteSocialRecovery,
                 ),
             )
-            is HotWalletEntry.WalletActivation -> walletActivationComponentFactory.create(
+            is HotWalletFeatureEntry.WalletActivation -> walletActivationComponentFactory.create(
                 context = context,
                 params = WalletActivationComponent.Params(
                     userWalletId = entry.userWalletId,

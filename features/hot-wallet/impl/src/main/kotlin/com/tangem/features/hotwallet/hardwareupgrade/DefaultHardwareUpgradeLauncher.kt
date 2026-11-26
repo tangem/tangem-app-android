@@ -4,7 +4,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushIfAbsent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.hotwallet.HardwareUpgradeLauncher
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.storiesv2.GetHardwareUpgradeStoriesVariantUseCase
 import com.tangem.features.storiesv2.HardwareUpgradeStoriesVariant
@@ -18,10 +18,10 @@ internal class DefaultHardwareUpgradeLauncher @Inject constructor(
     private val storiesV2Prefetcher: StoriesV2Prefetcher,
 ) : HardwareUpgradeLauncher {
 
-    override suspend fun launch(userWalletId: UserWalletId, source: HotWalletEntry.WalletHardwareBackup.Source) {
+    override suspend fun launch(userWalletId: UserWalletId, source: HotWalletFeatureEntry.WalletHardwareBackup.Source) {
         val route = when (getHardwareUpgradeStoriesVariantUseCase()) {
             HardwareUpgradeStoriesVariant.TREATMENT -> HotWalletInnerRoute.HardwareUpgradeStories(userWalletId, source)
-            HardwareUpgradeStoriesVariant.CONTROL -> HotWalletEntry.WalletHardwareBackup(userWalletId, source)
+            HardwareUpgradeStoriesVariant.CONTROL -> HotWalletFeatureEntry.WalletHardwareBackup(userWalletId, source)
         }
         router.pushIfAbsent(route)
     }

@@ -11,17 +11,17 @@ import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.createwalletstart.CreateWalletStartEntry
-import com.tangem.features.disclaimer.api.components.DisclaimerEntry
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.kyc.KycEntry
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.createwalletstart.CreateWalletStartFeatureEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
-import com.tangem.features.wallet.WalletEntry
-import com.tangem.features.welcome.WelcomeEntry
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -136,8 +136,8 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         TangemLogger.i("[TangemPay][HWO] Routing AppsFlyer deep link to Tangem Pay onboarding")
         // Authorized: push onto the wallet screen so Back returns to it.
         router.push(
-            TangemPayOnboardingEntry.TangemPayOnboarding(
-                TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink,
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink,
             ),
         )
         // One-shot: consume the deep link once routed so the user isn't forced back here on relaunch.
@@ -154,7 +154,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         if (!isFreshInstallEntry(currentRoute)) return
 
         // An NFC launch already owns the screen; DeepLinkFactory defers to the card SDK for the same reason.
-        if (currentRoute is IntroductionEntry && currentRoute.launchMode == InitScreenLaunchMode.WithCardScan) {
+        if (currentRoute is IntroductionFeatureEntry && currentRoute.launchMode == InitScreenLaunchMode.WithCardScan) {
             TangemLogger.i("[TangemPay][HWO] Card scan is in progress, keeping the deep link")
             return
         }
@@ -164,18 +164,18 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         // to Home, and a link still pending by then would route again from there, forever.
         clearAppsFlyerDeeplinkUseCase()
         // Root, not push: that same fallback uses `replaceCurrent`, which would otherwise stack a second Home.
-        router.replaceAll(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding)
+        router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding)
     }
 
     private suspend fun routeTangemPayCampaign(campaignKey: String, currentRoute: FeatureEntry, router: Router) {
         if (userWalletsListRepository.userWalletsSync().isNotEmpty()) {
             if (isNavigationBlocked(currentRoute)) return
             TangemLogger.i("[TangemPay][Campaign] Routing campaign deep link over the current screen")
-            router.push(TangemPayOnboardingEntry.TangemPayCampaign(campaignKey))
+            router.push(TangemPayOnboardingFeatureEntry.TangemPayCampaign(campaignKey))
         } else {
             if (!isFreshInstallEntry(currentRoute)) return
             TangemLogger.i("[TangemPay][Campaign] Routing campaign deep link as the root")
-            router.replaceAll(TangemPayOnboardingEntry.TangemPayCampaign(campaignKey))
+            router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayCampaign(campaignKey))
         }
     }
 
@@ -186,14 +186,14 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         if (userWalletsListRepository.userWalletsSync().isNotEmpty()) return
 
         TangemLogger.i("[Referral] Routing AppsFlyer referral deep link to hot wallet creation")
-        router.replaceAll(CreateWalletStartEntry)
+        router.replaceAll(CreateWalletStartFeatureEntry)
     }
 }
 
 internal fun isFreshInstallEntry(currentRoute: FeatureEntry?): Boolean = when (currentRoute) {
     // A Home reached by forgetting the last wallet is a return, not an install entry: a link left pending by an
     // earlier session must not hijack it.
-    is IntroductionEntry -> currentRoute.entryReason == IntroductionEntry.EntryReason.Launch
+    is IntroductionFeatureEntry -> currentRoute.entryReason == IntroductionFeatureEntry.EntryReason.Launch
     else -> false
 }
 
@@ -202,21 +202,22 @@ internal fun isFreshInstallEntry(currentRoute: FeatureEntry?): Boolean = when (c
 internal fun isNavigationBlocked(currentRoute: FeatureEntry?): Boolean = when (currentRoute) {
     null,
     is AppRoute.Initial,
-    is WelcomeEntry,
-    is PushNotificationsEntry,
-    is DisclaimerEntry,
-    is OnboardingEntry,
-    is TangemPayOnboardingEntry.TangemPayCampaign,
-    is TangemPayOnboardingEntry.TangemPayOnboarding,
-    is TangemPayOnboardingEntry.TangemPayHotWalletOnboarding,
-    is KycEntry,
+    is WelcomeFeatureEntry,
+    is PushNotificationsFeatureEntry,
+    is DisclaimerFeatureEntry,
+    is OnboardingFeatureEntry,
+    is TangemPayOnboardingFeatureEntry.TangemPayCampaign,
+    is TangemPayOnboardingFeatureEntry.TangemPayOnboarding,
+    is TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding,
+    is KycFeatureEntry,
     -> true
     else -> false
 }
 
 // Route only from idle entry screens so an in-progress flow (scan, KYC, onboarding…) isn't interrupted.
-internal fun isIdleEntryPoint(currentRoute: FeatureEntry?): Boolean =
-    currentRoute is IntroductionEntry || currentRoute is StoriesEntry || currentRoute is WalletEntry
+internal fun isIdleEntryPoint(currentRoute: FeatureEntry?): Boolean = currentRoute is IntroductionFeatureEntry ||
+    currentRoute is StoriesFeatureEntry ||
+    currentRoute is WalletFeatureEntry
 
 private const val TANGEM_PAY_ONBOARD_DEEPLINK = TangemPayOnboardDeepLinkHandler.TANGEM_DEEPLINK_KEY
 

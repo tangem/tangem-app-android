@@ -2,8 +2,8 @@ package com.tangem.features.yield.supply.impl.active.model
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.tokendetails.TokenDetailsEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
@@ -30,7 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestBase() {
 
-    private val predicateSlot = slot<(TokenDetailsEntry) -> Boolean>()
+    private val predicateSlot = slot<(TokenDetailsFeatureEntry) -> Boolean>()
 
     @BeforeEach
     fun setUp() {
@@ -52,7 +52,7 @@ internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestB
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popToMatching(TokenDetailsEntry::class, any(), any()) }
+        verify(exactly = 1) { router.popToMatching(TokenDetailsFeatureEntry::class, any(), any()) }
         verify(exactly = 0) { router.replaceCurrent(route = any(), onComplete = any()) }
         assertThat(model.claimResultFlow.value).isNull()
 
@@ -63,7 +63,7 @@ internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestB
     fun `GIVEN no screen of this token WHEN go to token is tapped THEN Yield Mode is replaced with it`() = runTest {
         // Arrange
         stubPopToTokenScreen(isFound = false)
-        val expectedRoute = TokenDetailsEntry(userWalletId = userWalletId, currency = token)
+        val expectedRoute = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = token)
         val model = createModel(dispatchers = createTestingCoroutineDispatcherProvider())
         advanceUntilIdle()
 
@@ -81,7 +81,7 @@ internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestB
     fun `GIVEN this token screen with other flags WHEN go to token is tapped THEN it is matched`() = runTest {
         // Arrange
         stubPopToTokenScreen(isFound = true)
-        val tokenRoute = TokenDetailsEntry(
+        val tokenRoute = TokenDetailsFeatureEntry(
             userWalletId = userWalletId,
             currency = token,
             navigationAction = mockk<NavigationAction>(),
@@ -136,7 +136,7 @@ internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestB
 
             // Assert
             verify(exactly = 1) { router.pop(any()) }
-            verify(exactly = 0) { router.popToMatching(TokenDetailsEntry::class, any(), any()) }
+            verify(exactly = 0) { router.popToMatching(TokenDetailsFeatureEntry::class, any(), any()) }
             verify(exactly = 0) { router.replaceCurrent(route = any(), onComplete = any()) }
 
             model.onDestroy()
@@ -144,22 +144,22 @@ internal class YieldSupplyActiveModelGoToTokenTest : YieldSupplyActiveModelTestB
 
     private fun stubPopToTokenScreen(isFound: Boolean) {
         every {
-            router.popToMatching(TokenDetailsEntry::class, capture(predicateSlot), any())
+            router.popToMatching(TokenDetailsFeatureEntry::class, capture(predicateSlot), any())
         } answers { thirdArg<(Boolean) -> Unit>()(isFound) }
     }
 
-    internal data class NoTokenScreenModel(val reason: String, val route: TokenDetailsEntry) {
+    internal data class NoTokenScreenModel(val reason: String, val route: TokenDetailsFeatureEntry) {
         override fun toString(): String = reason
     }
 
     private fun provideTestModels() = listOf(
         NoTokenScreenModel(
             reason = "another token screen is beneath",
-            route = TokenDetailsEntry(userWalletId = userWalletId, currency = otherToken),
+            route = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = otherToken),
         ),
         NoTokenScreenModel(
             reason = "the same token of another wallet is beneath",
-            route = TokenDetailsEntry(userWalletId = UserWalletId(stringValue = "FEDCBA9876543210"), currency = token),
+            route = TokenDetailsFeatureEntry(userWalletId = UserWalletId(stringValue = "FEDCBA9876543210"), currency = token),
         ),
     )
 

@@ -16,8 +16,8 @@ import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.pushnotificationpreferences.MarkPushNotificationFirstActivationDoneUseCase
 import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
@@ -102,7 +102,7 @@ internal class PushNotificationsModelTest {
         val model = createModel(
             testScope = this,
             isBottomSheet = true,
-            source = PushNotificationsEntry.Source.Main,
+            source = PushNotificationsFeatureEntry.Source.Main,
         )
         advanceUntilIdle()
 
@@ -379,7 +379,7 @@ internal class PushNotificationsModelTest {
     @ParameterizedTest
     @MethodSource("providePermissionStatusSources")
     fun `GIVEN a source WHEN permission is answered THEN Permission Status carries the point it came from`(
-        source: PushNotificationsEntry.Source,
+        source: PushNotificationsFeatureEntry.Source,
         expected: AnalyticsParam.ScreensSources,
         isAllowed: Boolean,
     ) = runTest {
@@ -406,13 +406,13 @@ internal class PushNotificationsModelTest {
     private fun createMainSheetModel(testScope: TestScope): PushNotificationsModel = createModel(
         testScope = testScope,
         isBottomSheet = true,
-        source = PushNotificationsEntry.Source.Main,
+        source = PushNotificationsFeatureEntry.Source.Main,
     )
 
     private fun createModel(
         testScope: TestScope,
         isBottomSheet: Boolean = false,
-        source: PushNotificationsEntry.Source = PushNotificationsEntry.Source.Onboarding,
+        source: PushNotificationsFeatureEntry.Source = PushNotificationsFeatureEntry.Source.Onboarding,
         nextRoute: FeatureEntry? = null,
         paramsContainer: ParamsContainer = MutableParamsContainer(
             value = PushNotificationsParams(
@@ -438,16 +438,16 @@ internal class PushNotificationsModelTest {
     }
 
     companion object {
-        val NEXT_ROUTE: FeatureEntry = IntroductionEntry()
+        val NEXT_ROUTE: FeatureEntry = IntroductionFeatureEntry()
 
         @JvmStatic
         fun providePermissionStatusSources(): List<Arguments> = listOf(
-            PushNotificationsEntry.Source.Stories to AnalyticsParam.ScreensSources.Stories,
-            PushNotificationsEntry.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
-            PushNotificationsEntry.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
-            PushNotificationsEntry.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
-            PushNotificationsEntry.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
-            PushNotificationsEntry.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
+            PushNotificationsFeatureEntry.Source.Stories to AnalyticsParam.ScreensSources.Stories,
+            PushNotificationsFeatureEntry.Source.Main to AnalyticsParam.ScreensSources.MainRequestSheet,
+            PushNotificationsFeatureEntry.Source.Onboarding to AnalyticsParam.ScreensSources.Onboarding,
+            PushNotificationsFeatureEntry.Source.ColdCreation to AnalyticsParam.ScreensSources.ColdCreation,
+            PushNotificationsFeatureEntry.Source.HotCreation to AnalyticsParam.ScreensSources.HotCreation,
+            PushNotificationsFeatureEntry.Source.FirstSignIn to AnalyticsParam.ScreensSources.FirstSignIn,
         ).flatMap { (source, expected) ->
             listOf(Arguments.of(source, expected, true), Arguments.of(source, expected, false))
         }

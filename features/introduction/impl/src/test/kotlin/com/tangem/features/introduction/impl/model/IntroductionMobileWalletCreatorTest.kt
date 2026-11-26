@@ -17,7 +17,7 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
 import io.mockk.Called
@@ -82,7 +82,7 @@ internal class IntroductionMobileWalletCreatorTest {
             OnboardingAnalyticsEvent.Onboarding.Finished(source = SOURCE),
             walletCreated(referralId = null),
         ).inOrder()
-        verify(exactly = 1) { router.replaceAll(WalletEntry) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         verify { messageSender wasNot Called }
         verify { onFailed wasNot Called }
     }
@@ -92,7 +92,7 @@ internal class IntroductionMobileWalletCreatorTest {
         // Arrange
         coEvery { createHotWalletUseCase(any(), any()) } returns mockk<UserWallet.Hot>().right()
         val order = mutableListOf<String>()
-        every { router.replaceAll(WalletEntry) } answers { order += "open" }
+        every { router.replaceAll(WalletFeatureEntry) } answers { order += "open" }
 
         // Act
         creator.createAndOpen(source = SOURCE, beforeOpen = { order += "settle" }, onFailed = onFailed)
@@ -173,7 +173,7 @@ internal class IntroductionMobileWalletCreatorTest {
 
         // Assert
         assertThat(sentEvents.last()).isEqualTo(walletCreated(referralId = null))
-        verify(exactly = 1) { router.replaceAll(WalletEntry) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         verify { onFailed wasNot Called }
     }
 

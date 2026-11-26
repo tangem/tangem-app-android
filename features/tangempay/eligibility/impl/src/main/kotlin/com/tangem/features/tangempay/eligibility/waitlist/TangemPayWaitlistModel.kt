@@ -17,7 +17,7 @@ import com.tangem.domain.tangempay.usecase.JoinTangemPayWaitlistUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.eligibility.TangemPayWaitlistComponent
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.withCacheBypass
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,7 +118,7 @@ internal class TangemPayWaitlistModel @Inject constructor(
         uiMessageSender.send(
             SnackbarMessage(message = resourceReference(R.string.tangempay_waitlist_joined_message)),
         )
-        router.replaceAll(WalletEntry)
+        router.replaceAll(WalletFeatureEntry)
     }
 
     private fun onJoinFailed(error: TangemPayApiError) {

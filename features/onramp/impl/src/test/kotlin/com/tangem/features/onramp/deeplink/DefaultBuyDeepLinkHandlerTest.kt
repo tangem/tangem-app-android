@@ -2,7 +2,7 @@ package com.tangem.features.onramp.deeplink
 
 import android.net.Uri
 import arrow.core.Either
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
@@ -52,7 +52,7 @@ internal class DefaultBuyDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { getSelectedWalletSyncUseCase() }
-        verify(exactly = 1) { router.push(OnrampEntry.Buy(userWalletId), any()) }
+        verify(exactly = 1) { router.push(OnrampFeatureEntry.Buy(userWalletId), any()) }
         confirmVerified(router, getSelectedWalletSyncUseCase)
         verify(exactly = 0) { TangemLogger.e(any(), any(), any()) }
     }

@@ -34,9 +34,9 @@ import com.tangem.domain.transaction.usecase.ValidateWalletAddressUseCase
 import com.tangem.domain.transaction.usecase.ValidateWalletMemoUseCase
 import com.tangem.domain.txhistory.usecase.GetFixedTxHistoryItemsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
-import com.tangem.feature.qrscanning.QrScanningEntry
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.addressbook.*
-import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.addressbook.AddressBookOpenMode
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.SendScreenSource
@@ -173,7 +173,7 @@ internal class SendDestinationModel @Inject constructor(
 
     fun onSeeAllContactsClick() {
         router.push(
-            AddressBookEntry(AddressBookOpenMode.ContactSelection(networkId = cryptoCurrency.network.rawId)),
+            AddressBookFeatureEntry(AddressBookOpenMode.ContactSelection(networkId = cryptoCurrency.network.rawId)),
         )
     }
 
@@ -181,7 +181,7 @@ internal class SendDestinationModel @Inject constructor(
     fun onAddContactClick() {
         val content = uiState.value as? DestinationUM.Content ?: return
         router.push(
-            AddressBookEntry(
+            AddressBookFeatureEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = content.addressTextField.actualAddress,
                     networkId = cryptoCurrency.network.rawId,
@@ -268,7 +268,7 @@ internal class SendDestinationModel @Inject constructor(
     override fun onQrCodeScanClick() {
         analyticsEventHandler.send(SendDestinationAnalyticEvents.QrCodeButtonClicked(analyticsCategoryName))
         router.push(
-            QrScanningEntry(source = QrScanningEntry.Source.Send(cryptoCurrency.network.name)),
+            QrScanningFeatureEntry(source = QrScanningFeatureEntry.Source.Send(cryptoCurrency.network.name)),
         )
     }
 

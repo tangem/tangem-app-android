@@ -17,7 +17,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.features.biometry.AskBiometryComponent
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.onboarding.v2.TitleProvider
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.entry.OnboardingEntryComponent
@@ -29,7 +29,7 @@ import com.tangem.features.onboarding.v2.title.OnboardingTitle
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -208,9 +208,9 @@ internal class OnboardingEntryModel @Inject constructor(
     private fun exitComponentScreen() {
         modelScope.launch {
             if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-                router.replaceAll(IntroductionEntry())
+                router.replaceAll(IntroductionFeatureEntry())
             } else {
-                router.replaceAll(WalletEntry)
+                router.replaceAll(WalletFeatureEntry)
             }
         }
     }

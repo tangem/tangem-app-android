@@ -23,7 +23,7 @@ import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_cloud_24_filled
 import com.tangem.core.ui.utils.DateTimeFormatters
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import org.joda.time.DateTime
 import com.tangem.domain.cloudbackup.analytics.analyticsMessage
@@ -365,7 +365,7 @@ internal class WalletBackupModel @Inject constructor(
                 )
         } else {
             router.push(
-                HotWalletEntry.WalletActivation(
+                HotWalletFeatureEntry.WalletActivation(
                     userWalletId = params.userWalletId,
                     isBackupExists = false,
                 ),
@@ -630,7 +630,7 @@ internal class WalletBackupModel @Inject constructor(
                         TangemLogger.e("Error while export seed phrase: $it")
                     },
                     ifRight = { seedPhrasePrivateInfo ->
-                        router.push(HotWalletEntry.ViewPhrase(params.userWalletId))
+                        router.push(HotWalletFeatureEntry.ViewPhrase(params.userWalletId))
                     },
                 )
         }
@@ -639,9 +639,9 @@ internal class WalletBackupModel @Inject constructor(
     private fun onHardwareWalletClick() {
         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonHardwareUpdate())
         router.push(
-            HotWalletEntry.WalletHardwareBackup(
+            HotWalletFeatureEntry.WalletHardwareBackup(
                 userWalletId = params.userWalletId,
-                source = HotWalletEntry.WalletHardwareBackup.Source.BACKUP,
+                source = HotWalletFeatureEntry.WalletHardwareBackup.Source.BACKUP,
             ),
         )
     }

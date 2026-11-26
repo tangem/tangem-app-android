@@ -6,7 +6,7 @@ import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedMarketsOrder
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import javax.inject.Inject
 
 internal class MarketsDeepLinkHandler @Inject constructor() : DeepLinkHandler {
@@ -14,7 +14,7 @@ internal class MarketsDeepLinkHandler @Inject constructor() : DeepLinkHandler {
     override fun handle(request: DeepLinkRequest) {
         val queryParams = request.queryParams
         request.router.push(
-            FeedEntry.Markets(
+            FeedFeatureEntry.Markets(
                 preselectedOrder = PreselectedMarketsOrder.parse(queryParams[ORDER_KEY]),
                 preselectedInterval = PreselectedMarketsInterval.parse(queryParams[INTERVAL_KEY]),
             ),

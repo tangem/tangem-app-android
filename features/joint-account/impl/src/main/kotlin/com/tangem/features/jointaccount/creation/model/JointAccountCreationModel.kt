@@ -23,7 +23,7 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.LimitSource
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
@@ -117,7 +117,7 @@ internal class JointAccountCreationModel @Inject constructor(
     /** The wallet stays under the members screen, so closing it lands on the wallet instead of leaving the app */
     private fun openMembers(userWalletId: UserWalletId, cryptoAccountId: String) {
         router.replaceAll(
-            WalletEntry,
+            WalletFeatureEntry,
             JointAccountFeatureEntry.JointAccountMembers(
                 userWalletId = userWalletId,
                 cryptoAccountId = cryptoAccountId,

@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.eligibility.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.tangempay.eligibility.TangemPayEligibilityEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import com.tangem.features.tangempay.eligibility.entry.DefaultTangemPayEligibilityComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface TangemPayEligibilityEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(TangemPayEligibilityEntry::class)
+    @ClassKey(TangemPayEligibilityFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultTangemPayEligibilityComponentFactory): FeatureComponentFactory<*>
 }

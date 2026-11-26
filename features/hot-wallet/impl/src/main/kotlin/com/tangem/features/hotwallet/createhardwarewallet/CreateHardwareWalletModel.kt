@@ -29,7 +29,7 @@ import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.hotwallet.CreateHardwareWalletComponent
 import com.tangem.features.hotwallet.createhardwarewallet.entity.CreateHardwareWalletUM
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
@@ -164,7 +164,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
             },
             ifRight = {
                 setLoading(false)
-                router.replaceAll(WalletEntry)
+                router.replaceAll(WalletFeatureEntry)
             },
         )
     }
@@ -198,7 +198,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
                 source = params.source,
             ),
         ).onRight {
-            router.replaceAll(WalletEntry)
+            router.replaceAll(WalletFeatureEntry)
         }
     }
 }

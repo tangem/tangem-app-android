@@ -18,7 +18,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.moneyaccount.main.ui.state.MoneyAccountActivationUM
 import com.tangem.features.tangempay.TangemPayConstants
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -68,8 +68,8 @@ internal class MoneyAccountActivationModel @Inject constructor(
                 .onRight {
                     params.callback.onActivationDismiss()
                     router.push(
-                        TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
-                            product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                        TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                            product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
                         ),
                     )
                 }

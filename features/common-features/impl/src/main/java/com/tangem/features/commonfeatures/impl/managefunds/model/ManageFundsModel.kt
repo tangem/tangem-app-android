@@ -44,7 +44,7 @@ import com.tangem.features.commonfeatures.api.tokenactions.BottomAction
 import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.tokenactions.TokenActionsComponent
 import com.tangem.features.commonfeatures.impl.userportfolio.state.UserPortfolioStateController
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -155,7 +155,7 @@ internal class ManageFundsModel @Inject constructor(
         val request = tokenActionsTrigger.value
         if (bottomAction == BottomAction.GoToToken && request != null) {
             router.push(
-                TokenDetailsEntry(
+                TokenDetailsFeatureEntry(
                     userWalletId = request.userWallet.walletId,
                     currency = request.status.currency,
                 ),

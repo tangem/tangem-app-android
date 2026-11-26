@@ -1,7 +1,7 @@
 package com.tangem.features.hotwallet.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.entry.DefaultHotWalletComponentFactory
 import com.tangem.features.hotwallet.entry.HotWalletInnerComponentFactory
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -18,7 +18,7 @@ internal interface HotWalletEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(HotWalletEntry::class)
+    @ClassKey(HotWalletFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultHotWalletComponentFactory): FeatureComponentFactory<*>
 
     @Binds

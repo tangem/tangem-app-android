@@ -13,7 +13,7 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.ui.utils.parseBigDecimal
-import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.swap.v2.impl.amount.store.SwapBestRateAnimationStore
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -322,11 +322,11 @@ internal class SwapAmountModel @Inject constructor(
             val isEditMode = amountParams.route.isEditMode
             val selectedCurrency = (uiState.value as? SwapAmountUM.Content)?.secondaryCryptoCurrencyStatus?.currency
             router.push(
-                ManageTokensEntry.ChooseManagedTokens(
+                ManageTokensFeatureEntry.ChooseManagedTokens(
                     userWalletId = userWallet.walletId,
                     initialCurrency = primaryCryptoCurrency,
                     selectedCurrency = selectedCurrency.takeIf { isEditMode },
-                    source = ManageTokensEntry.ChooseManagedTokens.Source.SendViaSwap,
+                    source = ManageTokensFeatureEntry.ChooseManagedTokens.Source.SendViaSwap,
                     shouldShowSendViaSwapNotification = isShowSendViaSwapNotification,
                     analyticsCategoryName = params.analyticsCategoryName,
                 ),

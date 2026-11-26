@@ -2,7 +2,7 @@ package com.tangem.features.send.mcp
 
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.impl.R
 import android.os.SystemClock
 import arrow.core.Either
@@ -44,7 +44,7 @@ import com.tangem.features.send.mcp.model.SendIntentUM
 import com.tangem.features.send.send.SendModelTestBase
 import com.tangem.features.send.send.confirm.model.SendConfirmModel
 import com.tangem.features.send.send.ui.state.SendUM
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -147,9 +147,9 @@ internal class SendIntentNavigationTest : SendModelTestBase() {
                 SendIntentSendRouteConverter.Input(intent, testUserWalletId, currency),
             ).getOrNull(),
         )
-        val existingRoute = SendEntry.Send(testUserWalletId, currency, intentId = "in-flight")
-        val initialRoutes = if (isDuplicateBelow) listOf(WalletEntry, newRoute, existingRoute) else {
-            listOf(WalletEntry, existingRoute)
+        val existingRoute = SendFeatureEntry.Send(testUserWalletId, currency, intentId = "in-flight")
+        val initialRoutes = if (isDuplicateBelow) listOf(WalletFeatureEntry, newRoute, existingRoute) else {
+            listOf(WalletFeatureEntry, existingRoute)
         }
         val navigation = StackNavigation<FeatureEntry>()
         lateinit var sendingModel: SendConfirmModel

@@ -1,7 +1,7 @@
 package com.tangem.feature.usedesk.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.feature.usedesk.entry.DefaultUsedeskComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface UsedeskEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(UsedeskEntry::class)
+    @ClassKey(UsedeskFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultUsedeskComponentFactory): FeatureComponentFactory<*>
 }

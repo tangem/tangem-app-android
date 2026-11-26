@@ -15,7 +15,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.referral.ReferralRepository
-import com.tangem.feature.referral.api.ReferralEntry
+import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
@@ -180,7 +180,7 @@ internal class ReferralBlockModel @Inject constructor(
     private fun openReferral(walletId: UserWalletId) {
         isReferralScreenOpen = true
         router.pushZooming(
-            route = ReferralEntry(userWalletId = walletId),
+            route = ReferralFeatureEntry(userWalletId = walletId),
             sourceKey = ReferralBlockComponent.SHARED_TRANSITION_KEY,
         )
     }

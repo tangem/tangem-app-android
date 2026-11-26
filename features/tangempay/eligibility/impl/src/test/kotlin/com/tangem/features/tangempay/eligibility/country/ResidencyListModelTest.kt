@@ -24,9 +24,9 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayCustomerResidencyUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.error.TangemPayApiError
-import com.tangem.features.kyc.KycEntry
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.eligibility.EligibilityInnerRoute
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Runs
@@ -239,12 +239,12 @@ internal class ResidencyListModelTest {
             ContinueModel(
                 availableProducts = availableProducts,
                 kycStatus = KycStatus.APPROVED,
-                expectedRoutes = listOf(WalletEntry),
+                expectedRoutes = listOf(WalletFeatureEntry),
             ),
             ContinueModel(
                 availableProducts = availableProducts,
                 kycStatus = KycStatus.PENDING,
-                expectedRoutes = listOf(WalletEntry, KycEntry(userWalletId = USER_WALLET_ID)),
+                expectedRoutes = listOf(WalletFeatureEntry, KycFeatureEntry(userWalletId = USER_WALLET_ID)),
             ),
         )
     }

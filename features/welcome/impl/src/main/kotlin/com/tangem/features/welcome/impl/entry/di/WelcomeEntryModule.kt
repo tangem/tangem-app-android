@@ -1,7 +1,7 @@
 package com.tangem.features.welcome.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.welcome.WelcomeEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.features.welcome.impl.entry.DefaultWelcomeComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface WelcomeEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(WelcomeEntry::class)
+    @ClassKey(WelcomeFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultWelcomeComponentFactory): FeatureComponentFactory<*>
 }

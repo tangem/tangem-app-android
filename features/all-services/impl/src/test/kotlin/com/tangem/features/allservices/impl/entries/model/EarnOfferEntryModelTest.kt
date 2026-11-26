@@ -6,7 +6,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.verify
 import org.junit.jupiter.api.TestInstance
@@ -100,7 +100,7 @@ internal class EarnOfferEntryModelTest {
         verify(exactly = 1) { analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(model.item)) }
         verify(exactly = 1) {
             router.push(
-                FeedEntry.Earn(
+                FeedFeatureEntry.Earn(
                     preselectedEarnType = model.preselectedType,
                     isTypeLocked = true,
                     source = ScreensSources.AllServices,

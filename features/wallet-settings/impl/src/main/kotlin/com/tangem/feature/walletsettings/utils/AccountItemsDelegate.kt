@@ -32,7 +32,7 @@ import com.tangem.feature.walletsettings.component.WalletSettingsComponent
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM
 import com.tangem.feature.walletsettings.entity.WalletSettingsAccountsUM.Footer.AddAccountUM
 import com.tangem.feature.walletsettings.impl.R
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import kotlinx.coroutines.flow.Flow
@@ -94,7 +94,7 @@ internal class AccountItemsDelegate @Inject constructor(
             val accountItemUM = AccountPortfolioItemUMConverter(
                 onClick = {
                     analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonOpenExistingAccount())
-                    pushRoute(AccountEntry.AccountDetails(this.account))
+                    pushRoute(AccountFeatureEntry.AccountDetails(this.account))
                 },
                 appCurrency = appCurrency,
                 accountBalance = this.tokenList.totalFiatBalance,
@@ -111,7 +111,7 @@ internal class AccountItemsDelegate @Inject constructor(
                         jointAccountCompromisedAlert.show(userWalletId = userWalletId)
                     } else {
                         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonOpenExistingAccount())
-                        pushRoute(AccountEntry.AccountDetails(this.account))
+                        pushRoute(AccountFeatureEntry.AccountDetails(this.account))
                     }
                 },
                 appCurrency = appCurrency,
@@ -183,7 +183,7 @@ internal class AccountItemsDelegate @Inject constructor(
                     iconRes = R.drawable.ic_archive_24,
                     onClick = {
                         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonArchivedAccounts())
-                        pushRoute(AccountEntry.ArchivedAccountList(userWalletId))
+                        pushRoute(AccountFeatureEntry.ArchivedAccountList(userWalletId))
                     },
                 )
             } else {

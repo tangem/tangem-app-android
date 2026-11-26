@@ -17,8 +17,8 @@ import com.tangem.domain.models.wallet.requireColdWallet
 import com.tangem.domain.wallets.usecase.DeleteWalletUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.store.features.cardsettings.impl.common.CardSettingsAnalyticsEvent
 import com.tangem.store.features.cardsettings.impl.common.utils.getResetToFactoryDescription
 import com.tangem.store.features.cardsettings.impl.domain.CardSettingsInteractor
@@ -285,9 +285,11 @@ internal class ResetCardModel @Inject constructor(
         val newSelectedWallet = getSelectedWalletSyncUseCase.invoke().getOrNull()
 
         if (newSelectedWallet != null) {
-            router.popTo(WalletEntry::class)
+            router.popTo(WalletFeatureEntry::class)
         } else {
-            router.replaceAll(IntroductionEntry(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten))
+            router.replaceAll(
+                IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
+            )
         }
     }
 

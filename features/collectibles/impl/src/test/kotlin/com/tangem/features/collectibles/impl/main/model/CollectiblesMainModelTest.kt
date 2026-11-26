@@ -9,8 +9,8 @@ import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.feature.usedesk.api.UsedeskEntry
-import com.tangem.features.swap.SwapEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.StringsSigns.THREE_STARS
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -82,7 +82,7 @@ internal class CollectiblesMainModelTest {
     private val dismissPendingPackUseCase: DismissCollectiblePendingPackUseCase = mockk(relaxed = true)
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory = mockk()
     private val storiesPreloader: CollectiblesStoriesPreloader = mockk(relaxUnitFun = true)
-    private val supportChatRoute: UsedeskEntry = mockk()
+    private val supportChatRoute: UsedeskFeatureEntry = mockk()
 
     private val coldWallet = MockUserWalletFactory.create()
 
@@ -367,7 +367,7 @@ internal class CollectiblesMainModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    match<SwapEntry> { it.fromCryptoCurrency == MockCollectibles.usdc },
+                    match<SwapFeatureEntry> { it.fromCryptoCurrency == MockCollectibles.usdc },
                     onComplete = any(),
                 )
             }
@@ -515,7 +515,7 @@ internal class CollectiblesMainModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.push(any<SwapEntry>(), onComplete = any()) }
+            verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), onComplete = any()) }
             model.onDestroy()
         }
     }

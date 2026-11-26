@@ -38,7 +38,7 @@ import com.tangem.features.feed.ui.search.state.MarketSearchResultUM
 import com.tangem.features.feed.ui.search.state.SearchContentUM
 import com.tangem.features.feed.ui.search.state.SearchUM
 import com.tangem.features.feed.ui.search.state.TextHintItemUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -240,7 +240,7 @@ internal class SearchModel @Inject constructor(
     private fun onSingleUserAssetClick(entry: UserAssetEntry) {
         searchAnalyticsHelper.sendPortfolioItemClicked(entry.currencyStatus.currency.symbol)
         router.push(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

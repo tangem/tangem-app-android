@@ -7,7 +7,7 @@ import com.tangem.core.ui.utils.parseBigDecimal
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.models.SendIntent
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.utils.converter.Converter
 import java.math.RoundingMode
 import javax.inject.Inject
@@ -22,7 +22,7 @@ import javax.inject.Inject
  * The memo is passed for any network: Send shows no memo field and builds no memo extras where the network has none.
  */
 internal class SendIntentSendRouteConverter @Inject constructor() :
-    Converter<SendIntentSendRouteConverter.Input, Either<Throwable, SendEntry.Send>> {
+    Converter<SendIntentSendRouteConverter.Input, Either<Throwable, SendFeatureEntry.Send>> {
 
     data class Input(
         val intent: SendIntent,
@@ -30,7 +30,7 @@ internal class SendIntentSendRouteConverter @Inject constructor() :
         val currency: CryptoCurrency,
     )
 
-    override fun convert(value: Input): Either<Throwable, SendEntry.Send> = either {
+    override fun convert(value: Input): Either<Throwable, SendFeatureEntry.Send> = either {
         val amount = value.intent.amount
         val amountScale = Either.catch { amount.stripTrailingZeros().scale() }.bind()
         ensure(amount.signum() > 0 && amountScale <= value.currency.decimals) {
@@ -41,7 +41,7 @@ internal class SendIntentSendRouteConverter @Inject constructor() :
             IllegalArgumentException("Intent ${value.intent.id} amount cannot be formatted")
         }
 
-        SendEntry.Send(
+        SendFeatureEntry.Send(
             userWalletId = value.userWalletId,
             currency = value.currency,
             amount = formattedAmount,
