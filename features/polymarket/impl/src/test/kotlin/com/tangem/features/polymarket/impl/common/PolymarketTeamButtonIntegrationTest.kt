@@ -94,8 +94,10 @@ internal class PolymarketTeamButtonIntegrationTest {
             home = PolymarketSportsState.Team(home, 1), away = PolymarketSportsState.Team(away, 0), isStale = false,
         )
 
+        val match = event.copy(eventType = "soccer")
+
         // Act
-        val card = converter.convert(event, game)
+        val card = converter.convert(match, game)
         val buttons = card.rows.single().outcomes
         buttons.forEach { it.onClick() }
 
@@ -112,7 +114,7 @@ internal class PolymarketTeamButtonIntegrationTest {
             assertThat(card.sports?.away?.name).isEqualTo(stringReference("Detroit Lions"))
         } else {
             assertThat(card.sports).isNull()
-            val restOnly = converter.convert(event)
+            val restOnly = converter.convert(match)
             assertThat(card.rows.map { it.title }).isEqualTo(restOnly.rows.map { it.title })
             assertThat(buttons.map { it.accent }).isEqualTo(restOnly.rows.single().outcomes.map { it.accent })
         }
