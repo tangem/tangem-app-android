@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class MoneyAccountTransferTest {
@@ -219,6 +220,20 @@ internal class MoneyAccountTransferTest {
             }
 
         @ParameterizedTest
+        @ValueSource(strings = ["0xaccount", "0xACCOUNT"])
+        fun `GIVEN destination is the account's own address WHEN send THEN not sent and nothing quoted or signed`(
+            destination: String,
+        ) = runTest {
+            // Act
+            val actual = transfer.send(userWalletId, token, AMOUNT, destination, SHOWN_NETWORK_FEE)
+
+            // Assert
+            assertThat(actual).isEqualTo(MoneyAccountTransferError.NotSent.left())
+            coVerify(exactly = 0) { getFeeForTokenUseCase(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { createAndSendGaslessTransactionUseCase(any(), any(), any()) }
+        }
+
+        @ParameterizedTest
         @MethodSource("provideBalanceModels")
         fun `GIVEN balance WHEN send THEN sent only when it covers the amount and the network fee`(
             model: BalanceModel,
@@ -315,6 +330,7 @@ internal class MoneyAccountTransferTest {
                 arrange = {
                     val value: CryptoCurrencyStatus.Value = mockk {
                         every { amount } returns null
+                        every { networkAddress } returns null
                         every { yieldSupplyStatus } returns null
                         every { contributions } returns emptyList()
                     }
