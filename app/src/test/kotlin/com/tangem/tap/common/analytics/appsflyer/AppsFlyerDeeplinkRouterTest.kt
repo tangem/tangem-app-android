@@ -666,6 +666,27 @@ internal class AppsFlyerDeeplinkRouterTest {
         }
 
     @Test
+    fun `GIVEN click predictions without wallets WHEN route is CreateWalletStart THEN waits for Wallet and dispatches once`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
+            val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.CreateWalletStart)
+            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            currentRoute.value = AppRoute.Wallet
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
+            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
+        }
+
+    @Test
     fun `GIVEN click predictions with wallets WHEN route is Home THEN stays pending click`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange

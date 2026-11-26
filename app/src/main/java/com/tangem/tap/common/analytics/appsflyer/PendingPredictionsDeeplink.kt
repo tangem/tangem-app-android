@@ -15,6 +15,8 @@ class PendingPredictionsDeeplink @Inject constructor() {
         pending.value = delivery
     }
 
+    fun consume(delivery: Delivery): Boolean = pending.compareAndSet(delivery, null)
+
     fun clear() {
         pending.value = null
     }

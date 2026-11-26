@@ -79,12 +79,13 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             currentRoute.distinctUntilChanged(),
         ) { delivery, route -> delivery to route }
             .onEach { (delivery, route) ->
-                if (delivery == PendingPredictionsDeeplink.Delivery.Click && route is AppRoute.Home &&
+                if (delivery == PendingPredictionsDeeplink.Delivery.Click &&
                     userWalletsListRepository.userWalletsSync().isEmpty()
                 ) {
                     pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
-                } else if (delivery != null && isReadyForPredictions(delivery, route)) {
-                    pendingPredictionsDeeplink.clear()
+                } else if (delivery != null && isReadyForPredictions(delivery, route) &&
+                    pendingPredictionsDeeplink.consume(delivery)
+                ) {
                     dispatchPredictions(scope, router)
                 }
             }
