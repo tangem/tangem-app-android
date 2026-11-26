@@ -285,6 +285,22 @@ internal class PredictionWithdrawalTrackerTest {
     }
 
     @Test
+    fun `GIVEN the state read answers with a conflict WHEN polled THEN polling stops`() = runTest {
+        // Arrange
+        stored = record(transactionId = TX_ID)
+        coEvery { getState(any(), any()) } returns PredictionWithdrawError.Conflict(detail = null).left()
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { getState(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN the network drops WHEN polled THEN polling continues up to the attempt cap`() = runTest {
         // Arrange
         stored = record(transactionId = TX_ID)

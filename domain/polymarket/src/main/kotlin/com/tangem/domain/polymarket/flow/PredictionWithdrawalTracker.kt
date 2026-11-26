@@ -110,6 +110,7 @@ class PredictionWithdrawalTracker(
     private fun PredictionWithdrawError.stopsTracking(transactionId: String): Boolean {
         val shouldStop = when (this) {
             is PredictionWithdrawError.NonceTaken,
+            is PredictionWithdrawError.Conflict,
             is PredictionWithdrawError.RelayerRejected,
             is PredictionWithdrawError.InvalidRequest,
             PredictionWithdrawError.NotFound,
