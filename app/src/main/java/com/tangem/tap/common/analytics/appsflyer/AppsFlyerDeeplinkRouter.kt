@@ -6,6 +6,7 @@ import com.tangem.core.navigation.FeatureEntry
 import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink
 import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -45,6 +46,8 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val clearAppsFlyerDeeplinkUseCase: ClearAppsFlyerDeeplinkUseCase,
     private val tangemPayOnboardDeepLinkHandler: TangemPayOnboardDeepLinkHandler,
+    private val pendingPredictionsDeeplink: PendingPredictionsDeeplink,
+    private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry,
 ) {
 
     fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
@@ -70,6 +73,39 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
                 }
             }
             .launchIn(scope)
+
+        combine(
+            pendingPredictionsDeeplink.pending,
+            currentRoute.distinctUntilChanged(),
+        ) { delivery, route -> delivery to route }
+            .onEach { (delivery, route) ->
+                if (delivery != null && isReadyForPredictions(delivery, route)) {
+                    pendingPredictionsDeeplink.clear()
+                    dispatchPredictions(scope, router)
+                }
+            }
+            .launchIn(scope)
+    }
+
+    private fun dispatchPredictions(scope: CoroutineScope, router: Router) {
+        val uri = PREDICTIONS_DEEPLINK.toUri()
+        val handler = deepLinkHandlerRegistry.find(uri)
+
+        if (handler == null) {
+            TangemLogger.i("[Predictions] No enabled handler, dropping AppsFlyer predictions deep link")
+            return
+        }
+
+        TangemLogger.i("[Predictions] Dispatching AppsFlyer predictions deep link")
+        handler.handle(
+            request = DeepLinkRequest(
+                uri = uri,
+                queryParams = emptyMap(),
+                scope = scope,
+                isFromOnNewIntent = false,
+                router = router,
+            ),
+        )
     }
 
     private suspend fun onDeeplinkPending(
@@ -83,6 +119,7 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             is AppsFlyerDeeplinkTarget.Known -> when (target.deeplink) {
                 AppsFlyerDeeplink.TangemPayMobileOnboarding -> routeTangemPayOnboarding(currentRoute, router)
                 AppsFlyerDeeplink.Referral -> routeReferral(currentRoute, router)
+                AppsFlyerDeeplink.Predictions -> clearAppsFlyerDeeplinkUseCase()
             }
             is AppsFlyerDeeplinkTarget.TangemPayCampaign -> routeTangemPayCampaign(target.key, currentRoute, router)
             is AppsFlyerDeeplinkTarget.Direct -> routeDeferred(
@@ -189,6 +226,17 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
         router.replaceAll(CreateWalletStartFeatureEntry)
     }
 }
+
+private fun isReadyForPredictions(delivery: PendingPredictionsDeeplink.Delivery, route: FeatureEntry?): Boolean =
+    when (delivery) {
+        PendingPredictionsDeeplink.Delivery.Deferred -> route is AppRoute.Wallet
+        PendingPredictionsDeeplink.Delivery.Click -> route != null && !isNavigationBlocked(route) && when (route) {
+            is AppRoute.Home, is AppRoute.Stories -> false
+            else -> true
+        }
+    }
+
+private const val PREDICTIONS_DEEPLINK = "tangem://predictions"
 
 internal fun isFreshInstallEntry(currentRoute: FeatureEntry?): Boolean = when (currentRoute) {
     // A Home reached by forgetting the last wallet is a return, not an install entry: a link left pending by an
