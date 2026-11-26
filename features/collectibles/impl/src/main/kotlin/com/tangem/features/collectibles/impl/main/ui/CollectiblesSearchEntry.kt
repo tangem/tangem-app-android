@@ -110,7 +110,7 @@ internal fun rememberSearchLead(
 private const val FIRST_DISCOVERY_ITEM_INDEX = 1
 
 /**
- * Scroll to the first machine's row when tab is changed or search is opened/closed
+ * Scrolls to the first discovery item when the catalogue reloads: a tab switch, a new search query, closing search.
  */
 @Composable
 internal fun FirstRowOnReloadEffect(listState: LazyListState, isReloading: Boolean, isEnteringSearch: Boolean) {

@@ -215,7 +215,6 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
             // Only typing waits: closing search changes the category and clears the query in one update, which must
             // reach the catalogue as a single reload, and the initial pair must come through at once to be dropped.
             .debounce { (_, query) -> if (query.isEmpty()) 0L else QUERY_DEBOUNCE_MILLIS }
-            .distinctUntilChanged()
             // The initial "" is not a query — the first load is driven by the categories.
             .drop(count = 1)
             .onEach { reloadMachines() }
