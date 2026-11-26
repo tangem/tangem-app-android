@@ -73,11 +73,17 @@ internal class McpSessionInfoModel @Inject constructor(
             onClick = {},
         ),
         isRevoking = isRevoking,
-        onIntentsHistoryClick = { if (uiState.value?.isRevoking == false) params.callback.onOpenIntentsHistory(this) }
+        onIntentsHistoryClick = { openIntentsHistory(session = this) }
             .takeIf { mcpFeatureToggles.isIntentsHistoryEnabled },
         onRevokeClick = { revokeSession(session = this) },
         onDismiss = params.onDismiss,
     )
+
+    private fun openIntentsHistory(session: McpSession) {
+        if (uiState.value?.isRevoking != false) return
+        analytics.send(McpSessionsAnalyticsEvent.ButtonIntentsHistory(session))
+        params.callback.onOpenIntentsHistory(session)
+    }
 
     private fun revokeSession(session: McpSession) {
         if (uiState.value?.isRevoking != false) return

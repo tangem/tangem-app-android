@@ -23,7 +23,7 @@ internal class McpIntentsHistoryGroupFactory(private val today: () -> LocalDate 
     fun create(
         items: List<McpIntentHistoryItem>,
         agentConnectedAtMillis: Long?,
-        onIntentClick: (McpRequest.Intent) -> Unit,
+        onIntentClick: (McpIntentHistoryItem) -> Unit,
     ): List<McpIntentsHistoryUM.DayGroup> {
         val rows = items.map { item ->
             item.createdAtMillis to McpIntentsHistoryUM.Row(
@@ -31,7 +31,7 @@ internal class McpIntentsHistoryGroupFactory(private val today: () -> LocalDate 
                 kind = item.source.toKind(),
                 time = formatTime(item.createdAtMillis),
                 status = item.status.toUM(),
-                onClick = { onIntentClick(McpRequest.Intent(id = item.intentId, source = item.source)) },
+                onClick = { onIntentClick(item) },
             )
         } + listOfNotNull(
             agentConnectedAtMillis?.let { millis ->

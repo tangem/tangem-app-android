@@ -28,6 +28,7 @@ import com.tangem.data.polymarket.signer.Base64UrlCodec
 import com.tangem.data.polymarket.signer.PolymarketHmacSigner
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
 import com.tangem.test.core.assertEitherLeft
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -88,6 +89,7 @@ import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CancellationException
@@ -128,6 +130,7 @@ internal class DefaultPolymarketRepositoryTest {
     private val eventErrorResolver = PolymarketEventErrorResolver()
     private val placeOrderErrorResolver = PredictionPlaceOrderErrorResolver()
     private val dispatchers = TestingCoroutineDispatcherProvider()
+    private val networkConnectionManager: NetworkConnectionManager = mockk { every { isOnlineSync } returns true }
     private val jvmCodec = object : Base64UrlCodec {
         override fun decode(value: String): ByteArray = JavaBase64.getUrlDecoder().decode(value)
         override fun encode(bytes: ByteArray): String = JavaBase64.getUrlEncoder().encodeToString(bytes)
@@ -148,6 +151,7 @@ internal class DefaultPolymarketRepositoryTest {
         problemDetailParser = problemDetailParser,
         l2HeaderBuilder = l2HeaderBuilder,
         serverClock = serverClock,
+        networkConnectionManager = networkConnectionManager,
         dispatchers = dispatchers,
     )
 
@@ -468,6 +472,7 @@ internal class DefaultPolymarketRepositoryTest {
                 problemDetailParser = problemDetailParser,
                 l2HeaderBuilder = l2HeaderBuilder,
                 serverClock = serverClock,
+                networkConnectionManager = networkConnectionManager,
                 // The silent retry waits on a virtual-time dispatcher, so the test skips the 2s delay.
                 dispatchers = TestingCoroutineDispatcherProvider(io = StandardTestDispatcher(testScheduler)),
             )
@@ -1087,6 +1092,23 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
+    fun `GIVEN no connection WHEN placeOrder THEN the order is not sent`() = runTest {
+        // Arrange
+        every { networkConnectionManager.isOnlineSync } returns false
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+        every { networkConnectionManager.isOnlineSync } returns true
+
+        // Assert
+        assertThat(result.leftOrNull()).isEqualTo(PredictionPlaceOrderError.NoConnection)
+        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a timeout WHEN placeOrder THEN the outcome is ambiguous rather than failed`() = runTest {
         // Arrange
         coEvery { clobApi.placeOrder(any(), any()) } returns timeoutError()
@@ -1136,6 +1158,24 @@ internal class DefaultPolymarketRepositoryTest {
         // Assert
         assertThat(result.leftOrNull())
             .isEqualTo(PredictionPlaceOrderError.Rejected(detail = "not enough balance"))
+    }
+
+    @Test
+    fun `GIVEN an order awaiting its match inside a 2xx WHEN placeOrder THEN its outcome is unknown`() = runTest {
+        // Arrange
+        coEvery { clobApi.placeOrder(any(), any()) } returns ApiResponse.Success(
+            placeOrderResponse(isSuccess = false, errorMessage = "order match delayed due to market conditions"),
+        )
+
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder(),
+        )
+
+        // Assert
+        assertThat(result.leftOrNull())
+            .isEqualTo(PredictionPlaceOrderError.Ambiguous(detail = "order match delayed due to market conditions"))
     }
 
     @Test

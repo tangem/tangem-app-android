@@ -1359,14 +1359,14 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
                 click = { checkNotNull(it.uiState.value.delivery?.onContactSupportClick).invoke() },
                 expectedSource = PaySupportSource.CARD_SCREEN_FOOTER,
                 expectedSourceId = "card_screen_footer",
-                expectedDestination = "desk",
+                expectedDestination = "l1",
             ),
             SupportClickModel(
                 name = "pay menu",
                 click = { it.payMenuItem(R.string.tangempay_pay_support).onClick() },
                 expectedSource = PaySupportSource.CARD_SCREEN_MENU,
                 expectedSourceId = "card_screen_menu",
-                expectedDestination = "desk",
+                expectedDestination = "l1",
             ),
             SupportClickModel(
                 name = "banking details error",

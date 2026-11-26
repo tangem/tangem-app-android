@@ -21,6 +21,7 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PredictionFeeSheetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PreparedPrediction
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.closesPosition
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.model.BuyAmountPresets
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionButtonStyle
@@ -31,6 +32,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippagePicker
 import com.tangem.features.polymarket.impl.placeprediction.model.transformers.SetSubmitTransformer
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.features.polymarket.impl.quickorder.entity.PolymarketQuickOrderUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -211,18 +213,31 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         when (result) {
             is PlaceResultUM.Filled,
             is PlaceResultUM.PartiallyFilled,
-            -> params.onDismiss()
+            -> {
+                report(result = result, isFillKnown = true)
+                params.onDismiss()
+            }
             is PlaceResultUM.NotFilled -> {
                 orderState.update(SetSubmitTransformer(submit = SubmitUM.Idle))
                 settleButtonIfIdle()
             }
-            is PlaceResultUM.Submitted,
-            is PlaceResultUM.StillProcessing,
-            -> {
+            is PlaceResultUM.StillProcessing -> {
+                report(result = result, isFillKnown = false)
                 isStillProcessing.value = true
                 onPause()
             }
         }
+    }
+
+    private fun report(result: PlaceResultUM, isFillKnown: Boolean) {
+        params.onPlaced(
+            PolymarketQuickOrderPlacement(
+                assetId = order.assetId,
+                side = order.side,
+                isFillKnown = isFillKnown,
+                isPositionClosed = orderState.value.closesPosition(result = result),
+            ),
+        )
     }
 
     private fun settleButtonIfIdle() {

@@ -23,6 +23,7 @@ import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
@@ -51,6 +52,7 @@ class CreateJointOperationUseCase(
     private val batchCodec: JointBatchPayloadCodec,
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     suspend fun prepare(
@@ -83,6 +85,11 @@ class CreateJointOperationUseCase(
         createPayload: (safeAddress: String) -> Either<JointOperationCreateError, Payload>,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> = either {
         val userWalletId = account.accountId.userWalletId
+
+        // The backend stores a token of any network, but the relayer deploys and executes only in the supported ones
+        ensure(network.id.rawId in supportedNetworksRepository.getSupportedNetworks()) {
+            JointOperationCreateError.Failed(cause = IllegalStateException("Joint accounts do not support the network"))
+        }
 
         // The slot gate reads the backend, not the cache: another member may have taken the slot
         fetcher(params = SingleJointAccountListFetcher.Params(userWalletId = userWalletId))

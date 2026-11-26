@@ -180,7 +180,6 @@ dependencies {
     implementation(projects.domain.hotWallet)
     implementation(projects.domain.news)
     implementation(projects.domain.earn)
-    implementation(projects.domain.earnVault)
     implementation(projects.domain.assetsdiscovery)
     implementation(projects.domain.search)
     implementation(projects.domain.socialLogin)

@@ -8,7 +8,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 /**
  * Full price plot with price/time axes. Window selection, formatted copy and data sources belong to the caller.
- * [formatPrice] receives the minimum fraction digits needed to distinguish adjacent axis labels.
+ * [formatPrice] receives the fraction digits of the grid step, which is a round number.
  * [targetLabel] contains the complete localized target caption, including its price.
  * [Figma](https://www.figma.com/design/dNvLAk1K7ZQ35oWN2aoAAY/Polymarket?node-id=11650-294787)
  */
@@ -58,11 +58,22 @@ fun PolymarketCryptoChartMini(
 
 object PolymarketCryptoChart {
 
-    /** Sorted, unique UTC timestamps. Prices are drawing values, never order/settlement amounts. */
+    /**
+     * Sorted, unique UTC timestamps. Prices are drawing values, never order/settlement amounts.
+     *
+     * @property minimumPriceSpan the least price difference the scale spreads over its height, so that a calm
+     * price does not fill the plot with noise; 0 leaves the scale to the prices alone
+     */
     @Immutable
-    data class Snapshot(val points: ImmutableList<Point>, val range: TimeRange, val targetPrice: Double?) {
+    data class Snapshot(
+        val points: ImmutableList<Point>,
+        val range: TimeRange,
+        val targetPrice: Double?,
+        val minimumPriceSpan: Double = 0.0,
+    ) {
         init {
             require(targetPrice == null || targetPrice.isFinite() && targetPrice >= 0)
+            require(minimumPriceSpan.isFinite() && minimumPriceSpan >= 0)
             require(points.zipWithNext().all { (left, right) -> left.timestampMillis < right.timestampMillis })
         }
     }

@@ -23,6 +23,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
@@ -35,11 +36,13 @@ import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoEventUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoOutcomeUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM.Action
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.every
@@ -302,6 +305,44 @@ internal class PolymarketCryptoEventModelTest {
                     windowEndMillis = cryptoWindowStart(2),
                 ),
             )
+        }
+
+    @Test
+    fun `GIVEN a purchase placed from the sheet WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
+        runModelTest {
+            // Arrange
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
+            coEvery { positionsRepository.getPosition(ADDRESSES, positionId) } returns
+                createPolymarketPosition(assetId = "up-1").copy(id = positionId).right()
+            val model = createModel(this)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.onQuickOrderPlaced(
+                PolymarketQuickOrderPlacement(
+                    assetId = "up-1",
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = true,
+                    isPositionClosed = false,
+                ),
+            )
+            runCurrent()
+            model.onOutcomeClick(assetId = "up-1")
+            val row = model.outcomes().first().quickBet?.last()
+            model.onQuickBetClick("up-1", Action.CashOut)
+
+            // Assert
+            assertThat(row).isEqualTo(
+                PolymarketCryptoQuickBetUM(
+                    action = Action.CashOut,
+                    title = resourceReference(R.string.prediction_cash_out),
+                    caption = resourceReference(R.string.prediction_crypto_confirming_order),
+                    isEnabled = false,
+                ),
+            )
+            assertThat(model.quickOrder()).isNull()
         }
 
     @Test

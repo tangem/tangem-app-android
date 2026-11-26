@@ -75,6 +75,7 @@ internal sealed interface PolymarketCryptoBodyUM {
      * @property points the coin's prices, oldest first; the same list instance as long as nothing changed
      * @property targetLabel the complete caption of the price-to-beat line, price included
      * @property freezeAtMillis the moment the chart stops at, for a window that has ended
+     * @property minimumPriceSpan the least price difference the chart's scale spreads over its height
      */
     data class Chart(
         val chartId: String,
@@ -82,6 +83,7 @@ internal sealed interface PolymarketCryptoBodyUM {
         val targetPrice: Double?,
         val targetLabel: TextReference,
         val freezeAtMillis: Long?,
+        val minimumPriceSpan: Double,
     ) : PolymarketCryptoBodyUM
 
     /** The window ended with no chart on screen, so its result takes the chart's place. */
@@ -124,12 +126,16 @@ internal data class PolymarketCryptoOutcomeUM(
     val quickBet: ImmutableList<PolymarketCryptoQuickBetUM>? = null,
 )
 
-/** @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told */
+/**
+ * @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told
+ * @property isEnabled false for a row that cannot be chosen yet, e.g. while an order is being confirmed
+ */
 @Immutable
 internal data class PolymarketCryptoQuickBetUM(
     val action: Action,
     val title: TextReference,
     val caption: TextReference? = null,
+    val isEnabled: Boolean = true,
 ) {
 
     sealed interface Action {

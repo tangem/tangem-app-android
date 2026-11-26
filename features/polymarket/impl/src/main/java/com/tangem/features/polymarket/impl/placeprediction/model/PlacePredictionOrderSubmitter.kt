@@ -275,8 +275,8 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private fun onPlaceError(error: PredictionPlaceOrderError): PlaceResultUM? {
         when (error) {
             is PredictionPlaceOrderError.Ambiguous -> {
-                refreshBalanceAndPositions()
-                showPlaceFailure(reason = "Order outcome unknown: $error")
+                logger.e("The order was sent and its outcome is unknown: $error")
+                return showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
             }
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
@@ -369,7 +369,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     private fun PlaceResultUM.movesBalance(): Boolean = when (this) {
         is PlaceResultUM.Filled,
         is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> true
         is PlaceResultUM.NotFilled -> false

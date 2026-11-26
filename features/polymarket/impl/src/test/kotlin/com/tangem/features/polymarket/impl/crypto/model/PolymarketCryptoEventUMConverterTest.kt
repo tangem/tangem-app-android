@@ -234,8 +234,22 @@ internal class PolymarketCryptoEventUMConverterTest {
                     targetPrice = 100.0,
                     targetLabel = resourceReference(R.string.prediction_crypto_target, wrappedList("$100.000")),
                     freezeAtMillis = cryptoWindowStart(2),
+                    minimumPriceSpan = 100.0 * 0.0003,
                 ),
             )
+        }
+
+        @Test
+        fun `GIVEN no price to beat WHEN convert THEN the chart's least span follows the latest price`() {
+            // Arrange
+            val nowMillis = duringCryptoWindow(1)
+            val points = listOf(point(nowMillis - 2_000, "101"), point(nowMillis - 1_000, "102.5"))
+
+            // Act
+            val actual = converter.convert(state(nowMillis = nowMillis, points = points), isDescriptionExpanded = false)
+
+            // Assert
+            assertThat((actual.body as PolymarketCryptoBodyUM.Chart).minimumPriceSpan).isEqualTo(102.5 * 0.0003)
         }
 
         @Test
@@ -251,6 +265,7 @@ internal class PolymarketCryptoEventUMConverterTest {
                     targetPrice = null,
                     targetLabel = TextReference.EMPTY,
                     freezeAtMillis = cryptoWindowStart(2),
+                    minimumPriceSpan = 0.0,
                 ),
             )
         }

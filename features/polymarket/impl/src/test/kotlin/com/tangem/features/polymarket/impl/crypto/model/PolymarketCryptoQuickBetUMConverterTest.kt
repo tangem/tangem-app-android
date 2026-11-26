@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Buy
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CashOut
+import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Confirming
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.CustomAmount
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoQuickBetOption.Profit
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
@@ -90,6 +91,15 @@ internal class PolymarketCryptoQuickBetUMConverterTest {
             expected = PolymarketCryptoQuickBetUM(
                 action = Action.CashOut,
                 title = resourceReference(R.string.prediction_crypto_cash_out_amount, wrappedList("—")),
+            ),
+        ),
+        Model(
+            option = Confirming,
+            expected = PolymarketCryptoQuickBetUM(
+                action = Action.CashOut,
+                title = resourceReference(R.string.prediction_cash_out),
+                caption = resourceReference(R.string.prediction_crypto_confirming_order),
+                isEnabled = false,
             ),
         ),
     )

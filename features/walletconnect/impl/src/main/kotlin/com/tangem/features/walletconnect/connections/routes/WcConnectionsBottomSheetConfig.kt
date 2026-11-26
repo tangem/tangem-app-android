@@ -16,6 +16,7 @@ internal sealed class WcConnectionsBottomSheetConfig {
         val sessionId: String,
         val walletId: UserWalletId,
         val agentName: String,
+        val analyticsAgentName: String,
         val connectedAtMillis: Long,
     ) : WcConnectionsBottomSheetConfig()
 }

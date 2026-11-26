@@ -66,7 +66,9 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
 - The most a sell can take is the whole position at on-chain precision (6 decimals), not floored to the 2-decimal
   grid: the BFF quotes a full close at the position's own precision, so 100 % reaches the last fraction.
 - A transport or inconclusive error does not prove rejection: never resubmit automatically, the order may already
-  be live.
+  be live. Such an order, like one accepted whose fill cannot be read, ends as "still processing" in every
+  presentation, never as a failure; a refusal is only an answer saying the exchange did not take the order (a
+  `4xx`, a trading pause) or a device known to be offline before the send.
 - `/positions/outcome` answers `null` for several seconds after a fill, even for an outcome already held.
 - The quick order (`quickorder/`) is a third presentation of the order: a sheet with a model of its own over the
   same quote engine, submitter and button style. It ends in a toast and the screen underneath, never in the

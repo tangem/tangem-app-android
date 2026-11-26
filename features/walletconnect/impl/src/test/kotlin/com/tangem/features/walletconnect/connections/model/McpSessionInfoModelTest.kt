@@ -120,6 +120,20 @@ internal class McpSessionInfoModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN session loaded WHEN intents history clicked THEN intents history button is sent`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value!!.onIntentsHistoryClick!!()
+
+        // Assert
+        verify(exactly = 1) { analytics.send(McpSessionsAnalyticsEvent.ButtonIntentsHistory(session())) }
+        model.onDestroy()
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN history toggle WHEN session loaded THEN entry point is available only when enabled`(
@@ -157,6 +171,7 @@ internal class McpSessionInfoModelTest {
 
         // Assert
         verify(exactly = 0) { callback.onOpenIntentsHistory(any()) }
+        verify(exactly = 0) { analytics.send(any<McpSessionsAnalyticsEvent.ButtonIntentsHistory>()) }
         gate.complete(Unit)
         advanceUntilIdle()
         model.onDestroy()
