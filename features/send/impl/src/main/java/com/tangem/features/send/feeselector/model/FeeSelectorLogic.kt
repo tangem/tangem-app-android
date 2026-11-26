@@ -83,7 +83,7 @@ internal class FeeSelectorLogic @AssistedInject constructor(
      * The user's pick between the sponsored fee and the coin, null before any. A quote reload resets the state to
      * [FeeSelectorUM.Loading], which carries no pick, so it is kept here.
      */
-    private var isSponsoredFeePicked: Boolean? = null
+    private var isSponsoredFeePicked: Boolean? = params.isSmartGasInitiallyPicked
     private val loadFeeJobHolder = JobHolder()
     val uiState = MutableStateFlow(params.state)
 
