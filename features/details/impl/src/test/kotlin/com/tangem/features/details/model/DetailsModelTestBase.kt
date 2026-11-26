@@ -63,6 +63,7 @@ internal abstract class DetailsModelTestBase {
         every { appInfoProvider.appVersion } returns "1.2.3"
         every { appInfoProvider.appVersionCode } returns 456
         coEvery { tangemPayEligibilityManager.getCompatibleWalletsIds(any()) } returns emptyList()
+        coEvery { sendFeedbackEmailUseCase(any(), any()) } returns Unit.right()
 
         every {
             itemsBuilder.buildAll(

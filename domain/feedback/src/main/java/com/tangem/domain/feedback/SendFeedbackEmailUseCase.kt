@@ -1,9 +1,12 @@
 package com.tangem.domain.feedback
 
 import android.content.res.Resources
+import arrow.core.Either
+import arrow.core.right
 import com.tangem.core.res.getStringSafe
 import com.tangem.domain.feedback.models.FeedbackEmail
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.repository.FeedbackRepository
 import com.tangem.domain.feedback.utils.*
@@ -16,19 +19,25 @@ private const val BINDER_MAX_SIZE_BYTES = 500_000 // Safe limit under Android's 
  *
  * @property feedbackRepository feedback repository
  * @property resources          resources for getting strings
+ * @property featureToggles     feedback feature toggles
  *
 [REDACTED_AUTHOR]
  */
 class SendFeedbackEmailUseCase(
     private val feedbackRepository: FeedbackRepository,
     private val resources: Resources,
+    private val featureToggles: FeedbackFeatureToggles,
 ) {
 
     private val emailSubjectResolver = EmailSubjectResolver(resources)
     private val emailMessageTitleResolver = EmailMessageTitleResolver(resources)
     private val emailMessageBodyResolver = EmailMessageBodyResolver(feedbackRepository)
 
-    suspend operator fun invoke(type: FeedbackEmailType, paySupportContext: PaySupportContext? = null) {
+    /** Returns [NoMailAppError] only for an email with [paySupportContext] that no installed app can send */
+    suspend operator fun invoke(
+        type: FeedbackEmailType,
+        paySupportContext: PaySupportContext? = null,
+    ): Either<NoMailAppError, Unit> {
         val body = emailMessageBodyResolver.resolve(type)
         val email = FeedbackEmail(
             address = paySupportContext?.address ?: getAddress(type),
@@ -37,7 +46,10 @@ class SendFeedbackEmailUseCase(
             file = getFile(type = type, body = body, paySupportContext = paySupportContext),
         )
 
-        feedbackRepository.sendEmail(email)
+        val result = feedbackRepository.sendEmail(feedbackEmail = email)
+        val shouldReportNoMailApp = paySupportContext != null && featureToggles.isPaySupportAddressChipEnabled
+
+        return if (shouldReportNoMailApp) result else Unit.right()
     }
 
     private fun String.withPaySupportContext(paySupportContext: PaySupportContext?): String {

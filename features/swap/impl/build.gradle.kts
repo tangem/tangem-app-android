@@ -21,6 +21,7 @@ dependencies {
     implementation(projects.features.onramp.api)
     implementation(projects.features.polymarket.api)
     implementation(projects.features.send.impl)
+    implementation(projects.features.tangempay.details.api)
     implementation(projects.features.txhistory.api)
     implementation(projects.features.stories.api)
     implementation(projects.features.tokendetails.api)

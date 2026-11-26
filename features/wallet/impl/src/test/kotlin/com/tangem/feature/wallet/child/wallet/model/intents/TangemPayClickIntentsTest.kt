@@ -1,5 +1,7 @@
 package com.tangem.feature.wallet.child.wallet.model.intents
 
+import arrow.core.left
+import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -11,6 +13,7 @@ import com.tangem.core.ui.message.BottomSheetMessage
 import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
@@ -21,9 +24,11 @@ import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.Acc
 import com.tangem.feature.wallet.presentation.router.InnerWalletRouter
 import com.tangem.feature.wallet.presentation.wallet.analytics.utils.WalletTangemPayAnalyticsEventSender
 import com.tangem.feature.wallet.presentation.wallet.state.WalletStateController
+import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -39,6 +44,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TangemPayClickIntentsTest {
@@ -121,6 +127,27 @@ internal class TangemPayClickIntentsTest {
             }
         }
 
+        @Test
+        fun `GIVEN no mail app WHEN go to support clicked THEN pay support sheet opened`() = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            stubNoMailApp()
+            val openedDialogs = trackDialogs()
+
+            // Act
+            createImplementor(scope = this).onKycRejectedGoToSupportClicked(customerId = CUSTOMER_ID)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedDialogs.last()).isEqualTo(
+                WalletDialogConfig.PaySupportAddress(
+                    address = SUPPORT_ADDRESS,
+                    sourceId = "kyc_rejected_popup",
+                    logsPath = "log.zip",
+                ),
+            )
+        }
+
         private fun provideTestModels() = listOf(
             SupportModel(
                 isRoutingEnabled = true,
@@ -189,6 +216,28 @@ internal class TangemPayClickIntentsTest {
             }
 
         @Test
+        fun `GIVEN no mail app WHEN region contact support clicked THEN pay support sheet opened`() = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            stubNoMailApp()
+            val openedDialogs = trackDialogs()
+            val onContactSupportClick = showRegionUnavailableBottomSheet(scope = this)
+
+            // Act
+            onContactSupportClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedDialogs.last()).isEqualTo(
+                WalletDialogConfig.PaySupportAddress(
+                    address = SUPPORT_ADDRESS,
+                    sourceId = "region_unavailable_popup",
+                    logsPath = "log.zip",
+                ),
+            )
+        }
+
+        @Test
         fun `GIVEN routing off WHEN region contact support clicked THEN plain email sent and no event`() =
             runTest {
                 // Arrange
@@ -252,7 +301,21 @@ internal class TangemPayClickIntentsTest {
         val expectedContext: PaySupportContext?,
     )
 
+    private fun stubNoMailApp() {
+        coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
+            NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
+    }
+
+    private fun trackDialogs(): List<WalletDialogConfig?> {
+        val dialogNavigation = SlotNavigation<WalletDialogConfig>()
+        every { router.dialogNavigation } returns dialogNavigation
+        val tracked = mutableListOf<WalletDialogConfig?>()
+        dialogNavigation.subscribe { event -> tracked.add(event.transformer(tracked.lastOrNull())) }
+        return tracked
+    }
+
     private companion object {
         const val CUSTOMER_ID = "customer"
+        const val SUPPORT_ADDRESS = "support@tangempay.com"
     }
 }

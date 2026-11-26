@@ -70,6 +70,9 @@ internal sealed interface WalletDialogConfig {
     data class AddAndManage(val userWalletId: UserWalletId) : WalletDialogConfig
 
     @Serializable
+    data class PaySupportAddress(val address: String, val sourceId: String, val logsPath: String?) : WalletDialogConfig
+
+    @Serializable
     data class TangemPayTransactionDetails(
         val isBalanceHidden: Boolean,
         val transaction: TangemPayTxHistoryItem,

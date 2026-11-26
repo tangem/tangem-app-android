@@ -1,5 +1,6 @@
 package com.tangem.tap.domain.scanCard
 
+import arrow.core.right
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -86,7 +87,7 @@ internal class DefaultScanCardProcessorTest {
             tangemSdkManager,
         )
         every { router.push(any(), any()) } just runs
-        coEvery { sendFeedbackEmailUseCase(any()) } just runs
+        coEvery { sendFeedbackEmailUseCase(any()) } returns Unit.right()
         coEvery { onboardingHelper.isOnboardingCase(any()) } returns false
         coEvery { wasTwinsOnboardingShownUseCase.invokeSync() } returns true
         every { scanResponse.twinsIsTwinned() } returns false
