@@ -141,6 +141,20 @@ internal class AllOffersStateFactoryTest {
         }
 
         @Test
+        fun `GIVEN purchasable and amount error offers WHEN getLoadedPaymentsState THEN provider image is mapped`() {
+            // Arrange
+            val groups = listOf(
+                createGroup(createOffer(isRestricted = false), createAmountErrorOffer()),
+            )
+
+            // Act
+            val offers = offersOf(groups)
+
+            // Assert
+            assertThat(offers.map { it.providerImageUrl }).containsExactly(PROVIDER_IMAGE_URL, PROVIDER_IMAGE_URL)
+        }
+
+        @Test
         fun `GIVEN restricted offer WHEN getLoadedPaymentsState THEN it still shows its real rate`() {
             // Arrange — the reason restriction is a flag on a successful quote rather than an error
             val restricted = offersOf(listOf(createGroup(createOffer(isRestricted = true)))).single()
@@ -196,6 +210,7 @@ internal class AllOffersStateFactoryTest {
             every { provider } returns mockk(relaxed = true) {
                 every { id } returns "provider-id"
                 every { info.name } returns "Provider"
+                every { info.imageLarge } returns PROVIDER_IMAGE_URL
             }
             every { paymentMethod } returns METHOD
             // formatRequiredAmount reads the fiat side to render "from <amount>"
@@ -232,6 +247,7 @@ internal class AllOffersStateFactoryTest {
             every { provider } returns mockk(relaxed = true) {
                 every { id } returns "provider-id"
                 every { info.name } returns "Provider"
+                every { info.imageLarge } returns PROVIDER_IMAGE_URL
             }
             every { paymentMethod } returns METHOD
             every { toAmount } returns AMOUNT
@@ -249,6 +265,7 @@ internal class AllOffersStateFactoryTest {
 
     private companion object {
         const val CURRENCY_CODE = "USD"
+        const val PROVIDER_IMAGE_URL = "https://example.com/provider.png"
 
         val METHOD = OnrampPaymentMethod(
             id = "card",
