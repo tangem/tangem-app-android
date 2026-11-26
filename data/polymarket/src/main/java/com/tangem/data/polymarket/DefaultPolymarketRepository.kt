@@ -28,6 +28,7 @@ import com.tangem.data.polymarket.pagination.PolymarketEventsUpdateFetcher
 import com.tangem.data.polymarket.pagination.PolymarketSearchPage
 import com.tangem.data.polymarket.pagination.PolymarketSearchUpdateFetcher
 import com.tangem.data.polymarket.signer.PolymarketL2HeaderBuilder
+import com.tangem.core.local.connection.NetworkConnectionManager
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -109,6 +110,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
     private val problemDetailParser: ProblemDetailParser,
     private val l2HeaderBuilder: PolymarketL2HeaderBuilder,
     private val serverClock: DefaultPolymarketServerClock,
+    private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketRepository {
 
@@ -298,6 +300,8 @@ internal class DefaultPolymarketRepository @Inject constructor(
             .mapLeft { PredictionPlaceOrderError.NotSent(detail = it.message) }
             .getOrElse { return@withContext it.left() }
 
+        if (!networkConnectionManager.isOnlineSync) return@withContext PredictionPlaceOrderError.NoConnection.left()
+
         safeApiCall(
             call = {
                 val response = clobApi.placeOrder(
@@ -311,7 +315,7 @@ internal class DefaultPolymarketRepository @Inject constructor(
                         if (result.isSuccess) {
                             result.right()
                         } else {
-                            PredictionPlaceOrderError.Rejected(detail = result.errorMessage).left()
+                            placeOrderErrorResolver.resolveUnplaced(message = result.errorMessage).left()
                         }
                     }
             },

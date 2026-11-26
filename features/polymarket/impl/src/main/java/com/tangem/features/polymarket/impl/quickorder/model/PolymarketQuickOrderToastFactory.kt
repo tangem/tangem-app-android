@@ -37,8 +37,6 @@ internal object PolymarketQuickOrderToastFactory {
             label = result.title(side = side),
             appearance = TangemToast.Appearance.Error,
         )
-        is PlaceResultUM.Submitted,
-        is PlaceResultUM.StillProcessing,
-        -> null
+        is PlaceResultUM.StillProcessing -> null
     }
 }
