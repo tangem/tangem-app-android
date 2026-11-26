@@ -166,10 +166,11 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error)
                 PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
                 PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
-                is PredictionSubmitOrderError.Unanswered -> {
-                    logger.e("Order ${error.orderHash} was sent and its outcome is unknown: ${error.detail}")
-                    showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
-                }
+                is PredictionSubmitOrderError.Unanswered -> onUnanswered(
+                    error = error,
+                    addresses = addresses,
+                    quote = frozen.quote,
+                )
             }
         }
 
@@ -184,6 +185,21 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             addresses = addresses,
             quote = frozen.quote,
             route = submitted.route,
+        )
+    }
+
+    private suspend fun onUnanswered(
+        error: PredictionSubmitOrderError.Unanswered,
+        addresses: PolymarketAddresses,
+        quote: PredictionOrderQuote,
+    ): PlaceResultUM? {
+        logger.e("Order ${error.orderHash} was sent without an answer (${error.detail}), looking it up")
+        return awaitFill(
+            addresses = addresses,
+            orderId = error.orderHash,
+            quote = quote,
+            placedAt = System.currentTimeMillis(),
+            route = error.route,
         )
     }
 
@@ -302,7 +318,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
             showPlaceFailure(reason = outcome.reason, closesOrder = true)
             null
         }
-        is PlaceOutcome.Delayed -> awaitDelayedFill(
+        is PlaceOutcome.Delayed -> awaitFill(
             addresses = addresses,
             orderId = outcome.orderId,
             quote = quote,
@@ -311,13 +327,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         )
     }
 
-    /**
-     * The exchange accepted the order into a matching delay, so the answer to "did it fill" is read back from
-     * the book. A match is returned as a result like an immediate one, and so is an order the book has not
-     * settled in time: it may still fill, so the form must not offer to place it again. A rejection is a failure
-     * dialog, since the same order can be placed again.
-     */
-    private suspend fun awaitDelayedFill(
+    private suspend fun awaitFill(
         addresses: PolymarketAddresses,
         orderId: String,
         quote: PredictionOrderQuote,
@@ -342,14 +352,14 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 route = route,
             )
             is DelayedPredictionOrderOutcome.NotFilled -> {
-                logger.e("Delayed order $orderId was canceled without a fill")
+                logger.e("Order $orderId was canceled without a fill")
                 return showResult(result = PlaceResultUM.NotFilled(placedAt = placedAt))
             }
             is DelayedPredictionOrderOutcome.Failed -> {
-                showPlaceFailure(reason = "Delayed order $orderId did not fill: ${outcome.detail}")
+                showPlaceFailure(reason = "Order $orderId did not fill: ${outcome.detail}")
             }
             is DelayedPredictionOrderOutcome.Unconfirmed -> {
-                logger.e("Delayed order $orderId: the book did not say whether it matched within the reads allowed")
+                logger.e("Order $orderId: the book did not say whether it matched within the reads allowed")
                 return showResult(result = PlaceResultUM.StillProcessing(placedAt = placedAt))
             }
         }
