@@ -17,6 +17,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.collectibles.api.CollectiblesEntryComponent
 import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
+import com.tangem.features.collectibles.impl.activitylog.CollectiblesActivityLogComponent
 import com.tangem.features.collectibles.impl.inventory.CollectiblesInventoryComponent
 import com.tangem.features.collectibles.impl.machinedetails.CollectiblesMachineDetailsComponent
 import com.tangem.features.collectibles.impl.main.CollectiblesMainComponent
@@ -120,6 +121,10 @@ internal class DefaultCollectiblesEntryComponent @AssistedInject constructor(
             CollectiblesRoute.Inventory -> inventoryComponentFactory.create(
                 context = childContext,
                 params = CollectiblesInventoryComponent.Params(userWalletId = params.userWalletId),
+            )
+            CollectiblesRoute.ActivityLog -> CollectiblesActivityLogComponent(
+                context = childContext,
+                params = CollectiblesActivityLogComponent.Params(userWalletId = params.userWalletId),
             )
             is CollectiblesRoute.NftDetails -> nftDetailsComponentFactory.create(
                 context = childContext,
