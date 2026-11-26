@@ -34,7 +34,7 @@ import kotlinx.collections.immutable.toImmutableList
  * @param periods Available periods, with localized labels. Fewer than two hides the period control.
  * @param selectedPeriodId Caller-owned selection; changing it also clears the time marker.
  * @param onPeriodChange Requests another period without changing the supplied histories.
- * @param formatTime Localized date/time readout appropriate to the selected period.
+ * @param formatTime Localized readout of the inspected time; the axis labels follow the span of the data instead.
  * @param legendLineCount Number of legend rows in the loading skeleton; loaded content wraps to its actual height.
  */
 @Composable
