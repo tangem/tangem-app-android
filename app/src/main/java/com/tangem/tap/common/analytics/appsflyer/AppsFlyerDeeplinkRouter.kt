@@ -75,21 +75,19 @@ class AppsFlyerDeeplinkRouter @Inject constructor(
             .launchIn(scope)
 
         combine(
-            pendingPredictionsDeeplink.pending,
+            pendingPredictionsDeeplink.isPending,
             currentRoute.distinctUntilChanged(),
-        ) { delivery, route -> delivery to route }
-            .onEach { (delivery, route) ->
-                if (delivery == PendingPredictionsDeeplink.Delivery.Click &&
-                    userWalletsListRepository.userWalletsSync().isEmpty()
-                ) {
-                    pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
-                } else if (delivery != null && isReadyForPredictions(delivery, route) &&
-                    pendingPredictionsDeeplink.consume(delivery)
-                ) {
+        ) { isPending, route -> isPending to route }
+            .onEach { (isPending, route) ->
+                if (isPending && isMainScreenReady(route, router) && pendingPredictionsDeeplink.consume()) {
                     dispatchPredictions(scope, router)
                 }
             }
             .launchIn(scope)
+    }
+
+    private suspend fun isMainScreenReady(route: FeatureEntry?, router: Router): Boolean {
+        return route != null && !isNavigationBlocked(route) && router.contains(WalletFeatureEntry)
     }
 
     private fun dispatchPredictions(scope: CoroutineScope, router: Router) {
@@ -266,14 +264,5 @@ private const val TANGEM_PAY_ONBOARD_DEEPLINK = TangemPayOnboardDeepLinkHandler.
 internal fun isSupportedDeferredDeeplink(uri: String): Boolean = uri == TANGEM_PAY_ONBOARD_DEEPLINK ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK?") ||
     uri.startsWith("$TANGEM_PAY_ONBOARD_DEEPLINK/")
-
-private fun isReadyForPredictions(delivery: PendingPredictionsDeeplink.Delivery, route: FeatureEntry?): Boolean =
-    when (delivery) {
-        PendingPredictionsDeeplink.Delivery.Deferred -> route is WalletFeatureEntry
-        PendingPredictionsDeeplink.Delivery.Click -> route != null && !isNavigationBlocked(route) && when (route) {
-            is IntroductionFeatureEntry, is StoriesFeatureEntry -> false
-            else -> true
-        }
-    }
 
 private const val PREDICTIONS_DEEPLINK = "tangem://predictions"
