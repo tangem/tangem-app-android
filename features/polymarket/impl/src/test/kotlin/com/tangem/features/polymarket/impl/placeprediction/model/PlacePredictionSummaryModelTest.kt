@@ -17,6 +17,7 @@ import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionOrderState
@@ -717,7 +718,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
         }
 
         @Test
-        fun `GIVEN a priced quote WHEN place clicked THEN the quote that was shown is the one signed`() = runTest {
+        fun `GIVEN a priced quote WHEN place clicked THEN the quote that was shown is signed against its request`() = runTest {
             // Arrange
             val amountModel = createAmountModel(testScope = this)
             advanceUntilIdle()
@@ -736,6 +737,15 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
             assertThat(request.captured.quote).isEqualTo(createQuote())
             assertThat(request.captured.assetId).isEqualTo(ASSET_ID)
             assertThat(request.captured.isNegRisk).isFalse()
+            assertThat(request.captured.quoteRequest).isEqualTo(
+                PredictionOrderQuoteRequest(
+                    marketId = MARKET_ID,
+                    assetId = ASSET_ID,
+                    side = PredictionOrderSide.BUY,
+                    amount = BigDecimal("10"),
+                    slippagePercent = BigDecimal("3"),
+                ),
+            )
 
             model.onDestroy()
         }

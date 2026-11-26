@@ -582,8 +582,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         uiState.update(
             SetQuoteResultTransformer(
                 result = result,
+                request = request,
                 receivedAtMillis = currentTimeProvider.nowMillis(),
-                assetId = tradedAssetId,
             ),
         )
         if (canAskToLinkWallet && result.leftOrNull() == PredictionOrderQuoteError.WalletNotAuthorized) relinkWallet()
