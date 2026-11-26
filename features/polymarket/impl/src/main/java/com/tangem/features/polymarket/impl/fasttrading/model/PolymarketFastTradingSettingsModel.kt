@@ -62,6 +62,7 @@ internal class PolymarketFastTradingSettingsModel(
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
     private val isFaqShown = MutableStateFlow(false)
+    private val isHotWallet: Boolean by lazy { getUserWallet(params.userWalletId).getOrNull()?.isHotWallet == true }
 
     val uiState: StateFlow<PolymarketFastTradingSettingsUM>
         field = MutableStateFlow<PolymarketFastTradingSettingsUM>(
@@ -90,6 +91,7 @@ internal class PolymarketFastTradingSettingsModel(
                     PolymarketFastTradingSettingsUM.Content(
                         onBackClick = ::onBackClick,
                         keys = keys,
+                        isHotWallet = isHotWallet,
                         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = isRefreshing) { refresh() },
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,

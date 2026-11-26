@@ -34,6 +34,7 @@ internal class PolymarketFastTradingBannerController(
     ).apply { tryEmit(Unit) }
 
     private val subscriptionJob = JobHolder()
+    private val isHotWallet: Boolean by lazy { source.isHotWallet(userWalletId) }
 
     val banner: StateFlow<PolymarketFastTradingBannerUM?>
         field = MutableStateFlow<PolymarketFastTradingBannerUM?>(null)
@@ -70,6 +71,7 @@ internal class PolymarketFastTradingBannerController(
             PolymarketFastTradingBannerUM.UnknownSigners(onActionClick = onReview)
         }
         PolymarketFastTradingBanner.Activate -> PolymarketFastTradingBannerUM.Activate(
+            isHotWallet = isHotWallet,
             onActionClick = { openActivation(Action.Activate) },
             onCloseClick = { dismiss(this) },
         )
@@ -79,6 +81,7 @@ internal class PolymarketFastTradingBannerController(
         )
         is PolymarketFastTradingBanner.Extend -> PolymarketFastTradingBannerUM.Extend(
             daysLeft = daysLeft,
+            isHotWallet = isHotWallet,
             onActionClick = { openActivation(Action.Extend) },
             onCloseClick = { dismiss(this) },
         )

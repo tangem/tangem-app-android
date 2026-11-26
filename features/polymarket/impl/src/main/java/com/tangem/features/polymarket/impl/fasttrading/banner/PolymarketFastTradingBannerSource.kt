@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.fasttrading.banner
 
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
@@ -15,6 +16,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliatio
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.tickingAtBoundaries
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,7 @@ internal class PolymarketFastTradingBannerSource(
     private val refreshFastTrading: RefreshPolymarketFastTradingUseCase,
     private val bannerStore: PolymarketFastTradingBannerStore,
     private val featureToggles: PolymarketFeatureToggles,
+    private val getUserWallet: GetUserWalletUseCase,
     private val clock: Clock,
 ) {
 
@@ -46,11 +49,13 @@ internal class PolymarketFastTradingBannerSource(
         refreshFastTrading: RefreshPolymarketFastTradingUseCase,
         bannerStore: PolymarketFastTradingBannerStore,
         featureToggles: PolymarketFeatureToggles,
+        getUserWallet: GetUserWalletUseCase,
     ) : this(
         observeFastTrading = observeFastTrading,
         refreshFastTrading = refreshFastTrading,
         bannerStore = bannerStore,
         featureToggles = featureToggles,
+        getUserWallet = getUserWallet,
         clock = Clock.systemUTC(),
     )
 
@@ -78,6 +83,8 @@ internal class PolymarketFastTradingBannerSource(
             }
             .distinctUntilChanged()
     }
+
+    fun isHotWallet(userWalletId: UserWalletId): Boolean = getUserWallet(userWalletId).getOrNull()?.isHotWallet == true
 
     suspend fun refresh(userWalletId: UserWalletId) {
         if (featureToggles.isPolymarketFastOrdersEnabled) refreshFastTrading(userWalletId)

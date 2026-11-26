@@ -111,13 +111,7 @@ private fun KeysList(state: PolymarketFastTradingSettingsUM.Content, contentPadd
         contentPadding = contentPadding,
     ) {
         unknownSignersSection(keys, onActionClick)
-        thisDeviceSection(
-            keys = keys,
-            onActionClick = onActionClick,
-            onActivateClick = state.onActivateClick,
-            onFaqClick = state.onFaqClick,
-            onRetryClick = state.onRetryClick,
-        )
+        thisDeviceSection(state)
         if (keys.otherDevices.isNotEmpty()) {
             sectionHeader(key = "other_devices_header", title = R.string.prediction_session_key_other_devices)
             items(keys.otherDevices, key = { "other_device:${it.id}" }, contentType = { "key" }) { row ->
@@ -132,13 +126,8 @@ private fun KeysList(state: PolymarketFastTradingSettingsUM.Content, contentPadd
     }
 }
 
-private fun LazyListScope.thisDeviceSection(
-    keys: FastTradingKeysUM,
-    onActionClick: (FastTradingKeyActionUM) -> Unit,
-    onActivateClick: () -> Unit,
-    onFaqClick: () -> Unit,
-    onRetryClick: () -> Unit,
-) {
+private fun LazyListScope.thisDeviceSection(state: PolymarketFastTradingSettingsUM.Content) {
+    val keys = state.keys
     item(key = "this_device_header", contentType = "header") {
         TangemRow(
             titleSlot = {
@@ -147,23 +136,29 @@ private fun LazyListScope.thisDeviceSection(
                     role = TangemRowTextRole.Subtitle,
                 )
             },
-            endSlot = { FaqLink(onClick = onFaqClick) },
+            endSlot = { FaqLink(onClick = state.onFaqClick) },
         )
     }
     keys.thisDeviceNotice?.let { notice ->
         item(key = "this_device_notice", contentType = "banner") {
-            ThisDeviceNotice(notice = notice, onRetryClick = onRetryClick)
+            ThisDeviceNotice(notice = notice, onRetryClick = state.onRetryClick)
         }
     }
     keys.activateBanner?.let { banner ->
         item(key = "activate_banner", contentType = "banner") {
             TangemMessageBanner(
                 title = resourceReference(R.string.prediction_session_key_banner_activate_title),
-                description = resourceReference(R.string.prediction_session_key_banner_activate_text),
+                description = resourceReference(
+                    if (state.isHotWallet) {
+                        R.string.prediction_session_key_banner_activate_text_hot
+                    } else {
+                        R.string.prediction_session_key_banner_activate_text
+                    },
+                ),
                 variant = TangemMessageBanner.Variant.Default,
                 primaryButton = TangemMessageBanner.Button(
                     text = resourceReference(R.string.common_activate),
-                    onClick = onActivateClick,
+                    onClick = state.onActivateClick,
                     isEnabled = banner.isEnabled || banner.isLoading,
                     isLoading = banner.isLoading,
                 ),
@@ -176,7 +171,7 @@ private fun LazyListScope.thisDeviceSection(
             state = row,
             areActionsEnabled = keys.areActionsEnabled,
             isRevokeEnabled = keys.isRevokeEnabled,
-            onActionClick = onActionClick,
+            onActionClick = state.onActionClick,
         )
     }
 }
@@ -314,6 +309,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                 areActionsEnabled = true,
                 isRevokeEnabled = true,
             ),
+            isHotWallet = false,
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
@@ -337,6 +333,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                 areActionsEnabled = true,
                 isRevokeEnabled = true,
             ),
+            isHotWallet = false,
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
@@ -374,6 +371,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
             areActionsEnabled = true,
             isRevokeEnabled = true,
         ),
+        isHotWallet = false,
         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
         onActionClick = {},
         onActivateClick = {},

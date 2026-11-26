@@ -90,6 +90,7 @@ internal class PolymarketCategoryModelTest {
     private val fastTradingBanner = MutableStateFlow<PolymarketFastTradingBanner?>(value = null)
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
         every { observe(any(), any(), any()) } returns fastTradingBanner
+        every { isHotWallet(any()) } returns false
         coEvery { refresh(any()) } just Runs
         coEvery { dismiss(any(), any()) } just Runs
     }
