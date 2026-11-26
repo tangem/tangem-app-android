@@ -13,6 +13,5 @@ object PolymarketClobOrderFormat {
 
     const val STATUS_INVALID: String = "ORDER_STATUS_INVALID"
 
-    /** `original_size` and `size_matched` come in share base units with this many decimals. */
-    const val SHARE_DECIMALS: Int = 6
+    const val STATUS_PREFIX: String = "ORDER_STATUS_"
 }

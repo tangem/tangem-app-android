@@ -333,6 +333,23 @@ internal class PlaceResultUMConverterTest {
 
     private fun provideReadBackModels() = listOf(
         ReadBackModel(
+            name = "a matched order as the exchange sent it is a full fill",
+            order = readBack(
+                sizeMatched = BigDecimal("6.993007"),
+                originalSize = BigDecimal("6.75675"),
+                price = BigDecimal("0.148"),
+            ),
+            expected = PlaceOutcome.Reportable(
+                result = PlaceResultUM.Filled(
+                    placedAt = PLACED_AT,
+                    collateralAmount = BigDecimal("1.03"),
+                    shares = BigDecimal("6.993007"),
+                    fee = QUOTED_FEE,
+                    total = BigDecimal("2.44"),
+                ),
+            ),
+        ),
+        ReadBackModel(
             name = "the whole size matched is a full fill spent at the order's price",
             order = readBack(sizeMatched = ORDERED_SHARES),
             expected = PlaceOutcome.Reportable(
