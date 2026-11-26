@@ -31,7 +31,11 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
             }
             request.router.navigate(
                 transformer = { stack ->
-                    if (stack.lastOrNull() is AppRoute.Polymarket) stack else stack + AppRoute.Polymarket()
+                    if (stack.any { it is AppRoute.Polymarket }) {
+                        stack.dropLastWhile { it !is AppRoute.Polymarket }
+                    } else {
+                        stack + AppRoute.Polymarket()
+                    }
                 },
             )
         }
