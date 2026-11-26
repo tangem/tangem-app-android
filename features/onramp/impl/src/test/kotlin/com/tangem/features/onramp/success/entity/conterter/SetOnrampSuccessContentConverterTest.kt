@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.R
+import com.tangem.common.ui.expressStatus.state.ExpressLinkUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -135,6 +136,29 @@ internal class SetOnrampSuccessContentConverterTest {
 
         // Act
         content.onTransactionIdClick()
+
+        // Assert
+        assertThat(copied).containsExactly("tx")
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["   "])
+    fun `GIVEN missing or blank external tx id WHEN convert THEN status link copies express tx id`(
+        externalTxId: String?,
+    ) {
+        // Arrange
+        val copied = mutableListOf<String>()
+        val copyingConverter = SetOnrampSuccessContentConverter(
+            cryptoCurrency = cryptoCurrency,
+            transaction = transaction,
+            goToProviderClick = {},
+            onCopyClick = { copied += it },
+        )
+        val content = copyingConverter.convert(onrampStatus(externalTxId = externalTxId)).asContent()
+
+        // Act
+        (content.statusBlock.link as ExpressLinkUM.Content).onClick()
 
         // Assert
         assertThat(copied).containsExactly("tx")
