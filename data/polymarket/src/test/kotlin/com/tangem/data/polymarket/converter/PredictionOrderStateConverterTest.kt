@@ -72,11 +72,11 @@ internal class PredictionOrderStateConverterTest {
         StatusModel(raw = "ORDER_STATUS_LIVE", expected = PredictionOrderStatus.Other(raw = "ORDER_STATUS_LIVE")),
         StatusModel(
             raw = "ORDER_STATUS_CANCELED",
-            expected = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_CANCELED"),
+            expected = PredictionOrderStatus.Canceled(raw = "ORDER_STATUS_CANCELED"),
         ),
         StatusModel(
             raw = "ORDER_STATUS_CANCELED_MARKET_RESOLVED",
-            expected = PredictionOrderStatus.Rejected(raw = "ORDER_STATUS_CANCELED_MARKET_RESOLVED"),
+            expected = PredictionOrderStatus.Canceled(raw = "ORDER_STATUS_CANCELED_MARKET_RESOLVED"),
         ),
         StatusModel(
             raw = " ORDER_STATUS_INVALID ",

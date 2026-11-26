@@ -421,7 +421,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         runSheetTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
-                PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             val model = openSheet()
 
             // Act
@@ -549,7 +549,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         runSheetTest {
             // Arrange
             coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
-                PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
             val model = openSheet()
 
             // Act

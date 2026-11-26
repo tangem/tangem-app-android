@@ -520,6 +520,7 @@ internal abstract class PlacePredictionModelTestBase {
         )
 
         const val ORDER_ID = "0x6b2e"
+        const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
 
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val REQUISITES_ADDRESS = "0xbridge"

@@ -1120,7 +1120,25 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.Ambiguous::class.java)
+        assertThat(result).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(
+                detail = ApiResponseError.TimeoutException().message,
+                orderHash = SDK_ORDER_HASH,
+            ).left(),
+        )
+    }
+
+    @Test
+    fun `GIVEN an order that cannot be hashed WHEN placeOrder THEN nothing is sent`() = runTest {
+        // Act
+        val result = repository.placeOrder(
+            identity = OWNER_IDENTITY,
+            signedOrder = signedOrder().let { it.copy(order = it.order.copy(maker = "0xMaker")) },
+        )
+
+        // Assert
+        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.NotSent::class.java)
+        coVerify(exactly = 0) { clobApi.placeOrder(any(), any()) }
     }
 
     @Test
@@ -1174,8 +1192,12 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         // Assert
-        assertThat(result.leftOrNull())
-            .isEqualTo(PredictionPlaceOrderError.Ambiguous(detail = "order match delayed due to market conditions"))
+        assertThat(result.leftOrNull()).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(
+                detail = "order match delayed due to market conditions",
+                orderHash = SDK_ORDER_HASH,
+            ),
+        )
     }
 
     @Test
@@ -1191,7 +1213,9 @@ internal class DefaultPolymarketRepositoryTest {
         )
 
         // Assert
-        assertThat(result.leftOrNull()).isInstanceOf(PredictionPlaceOrderError.Ambiguous::class.java)
+        assertThat(result).isEqualTo(
+            PredictionPlaceOrderError.Ambiguous(detail = "upstream timeout", orderHash = SDK_ORDER_HASH).left(),
+        )
     }
 
     @Test
@@ -1365,6 +1389,18 @@ internal class DefaultPolymarketRepositoryTest {
     fun `GIVEN the book does not know the id WHEN getOrder THEN reports not found`() = runTest {
         // Arrange
         coEvery { clobApi.getOrder(any(), ORDER_ID) } returns httpError(code = Code.NOT_FOUND, body = "order not found")
+
+        // Act
+        val result = repository.getOrder(identity = OWNER_IDENTITY, orderId = ORDER_ID)
+
+        // Assert
+        assertThat(result).isEqualTo(PredictionOrderStateError.NotFound.left())
+    }
+
+    @Test
+    fun `GIVEN a 200 without an order WHEN getOrder THEN reports not found`() = runTest {
+        // Arrange
+        coEvery { clobApi.getOrder(any(), ORDER_ID) } returns httpError(code = Code.OK, body = null)
 
         // Act
         val result = repository.getOrder(identity = OWNER_IDENTITY, orderId = ORDER_ID)
@@ -1954,16 +1990,16 @@ internal class DefaultPolymarketRepositoryTest {
             PredictionSignedOrder(
             order = PredictionOrder(
                 salt = salt,
-                maker = "0xMaker",
-                signer = "0xSigner",
-                tokenId = BigInteger("7"),
+                maker = "0x5a057dc6394196fba51d84457da3fb8fa241fc20",
+                signer = "0x5a057dc6394196fba51d84457da3fb8fa241fc20",
+                tokenId = BigInteger("1116017998421700000000000000000000000000000000000000000000000000047"),
                 makerAmount = BigInteger("72000000"),
                 takerAmount = BigInteger("97959180"),
                 side = PredictionOrderSide.BUY,
                 signatureType = 3,
                 timestampMillis = 1_787_300_000_000L,
-                metadata = "0xmeta",
-                builder = "0xbuilder",
+                metadata = "0x0000000000000000000000000000000000000000000000000000000000000000",
+                builder = "0x00000000000000000000000000000000000000000000000000000000000000aa",
             ),
             signature = signature,
             domain = domain,
@@ -1984,6 +2020,8 @@ internal class DefaultPolymarketRepositoryTest {
             transactionHashes = listOf("0xtx"),
             errorMessage = errorMessage,
         )
+
+        const val SDK_ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
 
         val SYNC_CREDENTIALS = PolymarketApiCredentials(
             apiKey = "k",

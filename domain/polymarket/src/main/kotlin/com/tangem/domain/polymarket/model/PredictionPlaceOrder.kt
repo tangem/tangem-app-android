@@ -39,7 +39,7 @@ sealed interface PredictionPlaceOrderError : PolymarketError {
     data object NoConnection : PredictionPlaceOrderError
 
     /** The order went out and nothing tells whether the exchange took it: it may be live. */
-    data class Ambiguous(val detail: String?) : PredictionPlaceOrderError
+    data class Ambiguous(val detail: String?, val orderHash: String) : PredictionPlaceOrderError
 
     /** The order's crypto Up/Down window ended while the order was on its way out: it was not sent. */
     data object MarketClosed : PredictionPlaceOrderError
