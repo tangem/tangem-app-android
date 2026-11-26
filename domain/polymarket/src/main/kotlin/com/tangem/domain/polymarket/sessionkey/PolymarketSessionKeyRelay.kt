@@ -160,12 +160,14 @@ internal fun PolymarketSessionSigner.carriesTermsOf(record: PolymarketSessionKey
     val listedUntil = validUntil ?: return false
     val recordedUntil = record.validUntil ?: return false
     return address.equals(record.address, ignoreCase = true) &&
-        scopes.mapTo(mutableSetOf()) { it.uppercase() } == TRADING_SCOPES &&
+        scopes.areTradingScopes() &&
         listedUntil.epochSecond == recordedUntil.epochSecond
 }
 
 private fun PolymarketSessionSigner.maySignFor(sessionKeyAddress: String, now: Instant): Boolean =
     address.equals(sessionKeyAddress, ignoreCase = true) && validUntil?.isAfter(now) != false
+
+internal fun List<String>.areTradingScopes(): Boolean = mapTo(mutableSetOf()) { it.uppercase() } == TRADING_SCOPES
 
 private val TRADING_SCOPES = setOf("CLOB")
 private val LISTING_EXPIRY_MARGIN: Duration = 10.minutes
