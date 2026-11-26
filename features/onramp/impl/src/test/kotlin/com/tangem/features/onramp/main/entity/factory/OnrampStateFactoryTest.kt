@@ -3,7 +3,6 @@ package com.tangem.features.onramp.main.entity.factory
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
@@ -38,7 +37,7 @@ internal class OnrampStateFactoryTest {
     )
 
     @Test
-    fun `GIVEN initial loading with error WHEN getBuyNotSupportedState THEN shows None message and clears error`() {
+    fun `GIVEN initial loading with error WHEN getBuyNotSupportedState THEN shows flat message and clears error`() {
         // Arrange
         currentState = factory.getInitialState(currency = "BTC", onClose = {}, openSettings = {})
             .copy(errorNotification = mockk())
@@ -49,14 +48,14 @@ internal class OnrampStateFactoryTest {
         // Assert
         val message = result.buyNotSupportedMessage
         assertThat(message).isNotNull()
-        assertThat(message!!.messageEffect).isEqualTo(TangemMessageEffect.None)
+        assertThat(message!!.shouldShowGlowRing).isFalse()
         assertThat(message.title).isEqualTo(
             resourceReference(
                 id = R.string.onramp_token_is_not_supported_banner_title,
                 formatArgs = wrappedList(cryptoCurrency.name),
             ),
         )
-        assertThat(message.subtitle).isEqualTo(
+        assertThat(message.description).isEqualTo(
             resourceReference(R.string.onramp_token_is_not_supported_banner_subtitle),
         )
         assertThat(result.errorNotification).isNull()

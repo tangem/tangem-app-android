@@ -62,5 +62,13 @@
     {
         "name": "AND_19145_SWAP_GET_HELP_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19147_SWAP_FROM_AMOUNT_BEFORE_TO_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_19148_SWAP_LIQUIDITY_IMPACT_ENABLED",
+        "version": "undefined"
     }
 ]

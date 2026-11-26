@@ -144,7 +144,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
         return swapFeeSelectorBlockComponentFactory.create(
             context = context,
             params = SwapFeeSelectorBlockComponent.Params(
-                repository = model.feeSelectorRepository,
+                repository = model.createFeeSelectorRepository(),
                 userWalletId = params.userWalletId,
                 sendingCryptoCurrencyStatus = config.sendingCurrencyStatus,
                 feeCryptoCurrencyStatus = config.feeCurrencyStatus,
@@ -153,6 +153,7 @@ internal class DefaultSwapComponent @AssistedInject constructor(
                     analyticsSendSource = CommonSendAnalyticEvents.CommonSendSource.Swap,
                 ),
                 isTransferMode = config.isTransferMode,
+                isSmartGasInitiallyPicked = model.feeSelectorRepository.isSmartGasPicked,
             ),
         )
     }
