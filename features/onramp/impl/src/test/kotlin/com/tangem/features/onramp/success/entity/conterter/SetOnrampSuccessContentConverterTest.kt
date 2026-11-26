@@ -92,7 +92,7 @@ internal class SetOnrampSuccessContentConverterTest {
     }
 
     @Test
-    fun `GIVEN external tx id WHEN convert THEN it is passed through`() {
+    fun `GIVEN external tx id WHEN convert THEN transaction id is the external one`() {
         // Arrange
         val status = onrampStatus(externalTxId = "ext-123")
 
@@ -100,11 +100,11 @@ internal class SetOnrampSuccessContentConverterTest {
         val actual = converter.convert(status).asContent()
 
         // Assert
-        assertThat(actual.externalTxId).isEqualTo("ext-123")
+        assertThat(actual.transactionId).isEqualTo("ext-123")
     }
 
     @Test
-    fun `GIVEN no external tx id WHEN convert THEN it is null`() {
+    fun `GIVEN no external tx id WHEN convert THEN transaction id falls back to express tx id`() {
         // Arrange
         val status = onrampStatus(externalTxId = null)
 
@@ -112,7 +112,26 @@ internal class SetOnrampSuccessContentConverterTest {
         val actual = converter.convert(status).asContent()
 
         // Assert
-        assertThat(actual.externalTxId).isNull()
+        assertThat(actual.transactionId).isEqualTo("tx")
+    }
+
+    @Test
+    fun `GIVEN no external tx id WHEN transaction id clicked THEN express tx id copied`() {
+        // Arrange
+        val copied = mutableListOf<String>()
+        val copyingConverter = SetOnrampSuccessContentConverter(
+            cryptoCurrency = cryptoCurrency,
+            transaction = transaction,
+            goToProviderClick = {},
+            onCopyClick = { copied += it },
+        )
+        val content = copyingConverter.convert(onrampStatus(externalTxId = null)).asContent()
+
+        // Act
+        content.onTransactionIdClick()
+
+        // Assert
+        assertThat(copied).containsExactly("tx")
     }
 
     private fun OnrampSuccessComponentUM.asContent() = this as OnrampSuccessComponentUM.Content
