@@ -32,7 +32,12 @@ internal class McpWalletLinkGate @Inject constructor(
         }
     }
 
-    /** Links [wallet] again after the backend refused an approval because it is not linked to this device. */
+    /**
+     * Links [wallet] again after the backend refused an approval because it is not linked to this device.
+     *
+     * The network layer also drops the stale link mark on such a refusal, but asynchronously, so it is forgotten here
+     * first: otherwise the stale mark could still be read as linked and the retry refused again.
+     */
     suspend fun relink(wallet: UserWallet): McpLinkResult {
         return walletDeviceLinkRepository.forgetLink(wallet).fold(
             ifLeft = { McpLinkResult.TryLater },
