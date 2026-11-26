@@ -115,9 +115,7 @@ private fun ResultIcon(result: PlaceResultUM) {
 
     when (result) {
         is PlaceResultUM.Filled -> TangemStatusIcon(kind = TangemStatusIcon.Kind.Checkmark, modifier = modifier)
-        is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
-        -> TangemStatusIcon(
+        is PlaceResultUM.PartiallyFilled -> TangemStatusIcon(
             kind = TangemStatusIcon.Kind.Checkmark,
             modifier = modifier,
             tint = TangemTheme.colors3.icon.status.warning,
@@ -133,9 +131,7 @@ private fun ResultBanner(result: PlaceResultUM) {
         is PlaceResultUM.Filled,
         is PlaceResultUM.StillProcessing,
         -> Unit
-        is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
-        -> TangemMessageBanner(
+        is PlaceResultUM.PartiallyFilled -> TangemMessageBanner(
             title = resourceReference(R.string.prediction_place_result_partial_banner_title),
             description = resourceReference(R.string.prediction_place_result_partial_banner_description),
             variant = TangemMessageBanner.Variant.Warning,
@@ -166,7 +162,6 @@ private fun ResultRows(result: PlaceResultUM, market: MarketHeaderUM, side: Pred
         is PlaceResultUM.Filled -> result.shares
         is PlaceResultUM.PartiallyFilled -> result.shares
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> return
     }
@@ -200,7 +195,6 @@ private fun SaleCostRow(result: PlaceResultUM) {
         )
         is PlaceResultUM.PartiallyFilled -> listOf(R.string.prediction_fee_sheet_total to result.total)
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> return
     }
@@ -228,9 +222,7 @@ private fun DetailRow(title: TextReference, value: String) {
 
 private fun PlaceResultUM.variant(): TangemStatusScreen.Variant = when (this) {
     is PlaceResultUM.Filled -> TangemStatusScreen.Variant.Success
-    is PlaceResultUM.PartiallyFilled,
-    is PlaceResultUM.Submitted,
-    -> TangemStatusScreen.Variant.Warning
+    is PlaceResultUM.PartiallyFilled -> TangemStatusScreen.Variant.Warning
     is PlaceResultUM.NotFilled -> TangemStatusScreen.Variant.Error
     is PlaceResultUM.StillProcessing -> TangemStatusScreen.Variant.Neutral
 }
@@ -240,7 +232,6 @@ private fun PlaceResultUM.description(): TextReference = when (this) {
     is PlaceResultUM.Filled,
     is PlaceResultUM.PartiallyFilled,
     is PlaceResultUM.NotFilled,
-    is PlaceResultUM.Submitted,
     -> stringReference(placedAt.formatPlacedAt())
 }
 
@@ -266,7 +257,6 @@ private fun PlacePredictionStatusContentPreview(
                 is PlaceResultUM.Filled -> ViewPositionUM.Available
                 is PlaceResultUM.PartiallyFilled -> ViewPositionUM.Awaiting
                 is PlaceResultUM.NotFilled,
-                is PlaceResultUM.Submitted,
                 is PlaceResultUM.StillProcessing,
                 -> ViewPositionUM.Hidden
             },

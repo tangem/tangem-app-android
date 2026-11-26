@@ -22,6 +22,7 @@ private const val STATUS_COMPLETED = "COMPLETED"
 internal fun McpIntentHistoryResponse.toDomain(): McpIntentHistoryPage = McpIntentHistoryPage(
     items = items.mapNotNull(McpIntentHistoryItemResponse::toDomainOrNull),
     nextPage = (meta.page + 1).takeIf { meta.hasNext },
+    total = meta.total,
 )
 
 private fun McpIntentHistoryItemResponse.toDomainOrNull(): McpIntentHistoryItem? {

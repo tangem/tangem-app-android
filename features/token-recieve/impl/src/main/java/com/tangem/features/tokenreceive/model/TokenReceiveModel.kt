@@ -76,8 +76,6 @@ internal class TokenReceiveModel @Inject constructor(
 
     val receiveHelperNavigation = SlotNavigation<String>()
 
-    private var isSupportChatOpened = false
-
     val warnings = tokenReceiveStateFactory.getWarnings().toImmutableList()
 
     internal val state: StateFlow<TokenReceiveUM>
@@ -128,16 +126,8 @@ internal class TokenReceiveModel @Inject constructor(
     override fun onNeedHelpClick() {
         modelScope.launch {
             val metaInfo = getWalletMetaInfoUseCase(params.config.userWalletId).getOrNull() ?: return@launch
-            router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive)) {
-                isSupportChatOpened = it
-            }
+            router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive))
         }
-    }
-
-    fun onBottomSheetLeftComposition() {
-        if (!isSupportChatOpened) return
-        isSupportChatOpened = false
-        receiveHelperNavigation.dismiss()
     }
 
     override fun onWarningAcknowledged() {

@@ -20,6 +20,7 @@ import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.CollectibleTurboMode
 import com.tangem.domain.collectibles.models.CollectibleTxState
 import com.tangem.domain.collectibles.models.CollectibleTxStatus
+import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.models.GenerateBuybackTxParams
 import com.tangem.domain.collectibles.models.GeneratePurchaseTxParams
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
@@ -65,7 +66,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
 internal class DefaultCollectiblesRepositoryTest {
@@ -810,65 +810,86 @@ internal class DefaultCollectiblesRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class IsRegionBlocked {
+    inner class GetRegionStatus {
 
         @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `GIVEN the backend verdict WHEN isRegionBlocked THEN it is returned for the wallet`(isBlocked: Boolean) =
+        @ProvideTestModels
+        fun `GIVEN the backend verdict WHEN getRegionStatus THEN it is returned for the wallet`(model: VerdictModel) =
             runTest {
                 // Arrange
                 coEvery { collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue) } returns
-                    ApiResponse.Success(GeoblockResponse(isBlocked = isBlocked))
+                    ApiResponse.Success(model.response)
 
                 // Act
-                val actual = repository.isRegionBlocked(userWalletId)
+                val actual = repository.getRegionStatus(userWalletId)
 
                 // Assert
-                assertThat(actual).isEqualTo(isBlocked)
+                assertThat(actual).isEqualTo(model.expected)
                 coVerify(exactly = 1) { collectiblesApi.getGeoblock(userWalletId = userWalletId.stringValue) }
             }
 
+        private fun provideTestModels() = listOf(
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = false, countryCode = "DE"),
+                expected = CollectiblesRegionStatus.Allowed,
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = "US"),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = "US"),
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = null),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = null),
+            ),
+            VerdictModel(
+                response = GeoblockResponse(isBlocked = true, countryCode = " "),
+                expected = CollectiblesRegionStatus.Restricted(countryCode = null),
+            ),
+        )
+
         @Test
-        fun `GIVEN api fails WHEN isRegionBlocked THEN the api error is thrown`() = runTest {
+        fun `GIVEN api fails WHEN getRegionStatus THEN the api error is thrown`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returns networkError<GeoblockResponse>()
 
             // Act
-            val actual = runCatching { repository.isRegionBlocked(userWalletId) }.exceptionOrNull()
+            val actual = runCatching { repository.getRegionStatus(userWalletId) }.exceptionOrNull()
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
         }
 
         @Test
-        fun `GIVEN a known verdict WHEN isRegionBlocked THEN it is served without a request`() = runTest {
+        fun `GIVEN a known verdict WHEN getRegionStatus THEN it is served without a request`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returns ApiResponse.Success(GeoblockResponse(isBlocked = true))
-            repository.isRegionBlocked(userWalletId)
+            repository.getRegionStatus(userWalletId)
 
             // Act
-            val actual = repository.isRegionBlocked(userWalletId)
+            val actual = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(actual).isTrue()
+            assertThat(actual).isEqualTo(RESTRICTED)
             coVerify(exactly = 1) { collectiblesApi.getGeoblock(any()) }
         }
 
         @Test
-        fun `GIVEN a known verdict WHEN isRegionBlocked with skipCache THEN the backend is asked again`() = runTest {
+        fun `GIVEN a known verdict WHEN getRegionStatus with skipCache THEN the backend is asked again`() = runTest {
             // Arrange
             coEvery { collectiblesApi.getGeoblock(any()) } returnsMany listOf(
                 ApiResponse.Success(GeoblockResponse(isBlocked = true)),
                 ApiResponse.Success(GeoblockResponse(isBlocked = false)),
             )
-            repository.isRegionBlocked(userWalletId)
+            repository.getRegionStatus(userWalletId)
 
             // Act
-            val refreshed = repository.isRegionBlocked(userWalletId, skipCache = true)
-            val cached = repository.isRegionBlocked(userWalletId)
+            val refreshed = repository.getRegionStatus(userWalletId, skipCache = true)
+            val cached = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(listOf(refreshed, cached)).containsExactly(false, false).inOrder()
+            assertThat(listOf(refreshed, cached))
+                .containsExactly(CollectiblesRegionStatus.Allowed, CollectiblesRegionStatus.Allowed)
+                .inOrder()
             coVerify(exactly = 2) { collectiblesApi.getGeoblock(any()) }
         }
 
@@ -879,36 +900,40 @@ internal class DefaultCollectiblesRepositoryTest {
                 ApiResponse.Success(GeoblockResponse(isBlocked = true)),
                 networkError(),
             )
-            repository.isRegionBlocked(userWalletId)
-            runCatching { repository.isRegionBlocked(userWalletId, skipCache = true) }
+            repository.getRegionStatus(userWalletId)
+            runCatching { repository.getRegionStatus(userWalletId, skipCache = true) }
 
             // Act
-            val actual = repository.isRegionBlocked(userWalletId)
+            val actual = repository.getRegionStatus(userWalletId)
 
             // Assert
-            assertThat(actual).isTrue()
+            assertThat(actual).isEqualTo(RESTRICTED)
             coVerify(exactly = 2) { collectiblesApi.getGeoblock(any()) }
         }
 
         @Test
-        fun `GIVEN a check in flight WHEN isRegionBlocked THEN it waits for that check instead of asking again`() =
+        fun `GIVEN a check in flight WHEN getRegionStatus THEN it waits for that check instead of asking again`() =
             runTest {
                 // Arrange
                 val answer = CompletableDeferred<ApiResponse<GeoblockResponse>>()
                 coEvery { collectiblesApi.getGeoblock(any()) } coAnswers { answer.await() }
-                val first = async { repository.isRegionBlocked(userWalletId) }
+                val first = async { repository.getRegionStatus(userWalletId) }
                 runCurrent()
 
                 // Act
-                val second = async { repository.isRegionBlocked(userWalletId) }
+                val second = async { repository.getRegionStatus(userWalletId) }
                 runCurrent()
                 answer.complete(ApiResponse.Success(GeoblockResponse(isBlocked = true)))
 
                 // Assert
-                assertThat(listOf(first.await(), second.await())).containsExactly(true, true)
+                assertThat(listOf(first.await(), second.await())).containsExactly(RESTRICTED, RESTRICTED)
                 coVerify(exactly = 1) { collectiblesApi.getGeoblock(any()) }
             }
+
+        private val RESTRICTED = CollectiblesRegionStatus.Restricted(countryCode = null)
     }
+
+    data class VerdictModel(val response: GeoblockResponse, val expected: CollectiblesRegionStatus)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

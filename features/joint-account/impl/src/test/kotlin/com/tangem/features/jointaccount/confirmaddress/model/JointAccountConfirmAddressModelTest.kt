@@ -13,6 +13,8 @@ import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.domain.account.models.AccountList
+import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.account.supplier.SingleAccountSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
@@ -23,7 +25,10 @@ import com.tangem.domain.jointaccount.model.JointAccountFlowError
 import com.tangem.domain.jointaccount.polling.JointAccountPollingCoordinator
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.jointaccount.usecase.ConfirmJointAccountUseCase
+import com.tangem.domain.jointaccount.verifier.JointAccountCompositionVerifier
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.Account
+import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
@@ -34,6 +39,8 @@ import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.But
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ConfirmAddressScreenOpened
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -59,6 +66,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import com.tangem.core.ui.R as CoreUiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +75,7 @@ internal class JointAccountConfirmAddressModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val onActivated: () -> Unit = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val shareManager: ShareManager = mockk(relaxed = true)
     private val supplier: SingleJointAccountListSupplier = mockk()
@@ -79,6 +88,8 @@ internal class JointAccountConfirmAddressModelTest {
     private val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     private val pollingCoordinator: JointAccountPollingCoordinator = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val compositionVerifier: JointAccountCompositionVerifier = mockk()
+    private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
 
     private val jointAccount = MockAccounts.createJointAccount(userWalletId = USER_WALLET_ID)
 
@@ -98,8 +109,17 @@ internal class JointAccountConfirmAddressModelTest {
             userWalletsListRepository,
             getWalletMetaInfoUseCase,
             pollingCoordinator,
+            compromiseCallback,
+            compositionVerifier,
+            singleAccountListSupplier,
         )
         every { pollingCoordinator.poll(walletId = any()) } returns emptyFlow()
+        val localAccount = mockk<Account.Joint> {
+            every { accountId } returns AccountId.forJointAccount(USER_WALLET_ID, ACCOUNT_ID).getOrNull()!!
+        }
+        every { singleAccountListSupplier(USER_WALLET_ID) } returns
+            flowOf(mockk<AccountList> { every { accounts } returns listOf(localAccount) })
+        coEvery { compositionVerifier.isVerified(account = any(), jointAccount = any()) } returns true
         val coldWallet = mockk<UserWallet.Cold> {
             every { walletId } returns USER_WALLET_ID
         }
@@ -132,6 +152,49 @@ internal class JointAccountConfirmAddressModelTest {
         assertThat(model.uiState.value.address).isNull()
         assertThat(model.uiState.value.shareMessage).isNull()
     }
+
+    @Test
+    fun `GIVEN the composition does not verify WHEN model created THEN no address is shown and it is reported`() =
+        runTest {
+            // Arrange
+            coEvery { compositionVerifier.isVerified(account = any(), jointAccount = any()) } returns false
+
+            // Act
+            val model = createModel()
+
+            // Assert
+            assertThat(model.uiState.value.address).isNull()
+            assertThat(model.uiState.value.shareMessage).isNull()
+            verify(exactly = 1) { compromiseCallback.onCompromised() }
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideCompromisedUpdates")
+    fun `GIVEN shown address WHEN an update does not verify THEN the address stays and it is reported once`(
+        update: JointAccount,
+    ) = runTest {
+        // Arrange
+        val shown = confirmingAccount()
+        val accounts = MutableStateFlow(listOf(shown))
+        every { supplier.invoke(userWalletId = USER_WALLET_ID) } returns accounts
+        coEvery { compositionVerifier.isVerified(account = any(), jointAccount = update) } returns false
+        val model = createModel()
+
+        // Act
+        accounts.value = listOf(update)
+        advanceUntilIdle()
+        accounts.value = listOf(shown)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.address).isEqualTo(SAFE_ADDRESS)
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
+    }
+
+    private fun provideCompromisedUpdates() = listOf(
+        confirmingAccount().copy(safeAddress = "0x5afe000000000000000000000000000000000002"),
+        confirmingAccount().copy(members = confirmingAccount().members.dropLast(n = 1)),
+    )
 
     @Test
     fun `GIVEN cold wallet WHEN model created THEN the confirm button carries the card icon`() = runTest {
@@ -619,7 +682,12 @@ internal class JointAccountConfirmAddressModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = ACCOUNT_ID,
                     onActivated = onActivated,
+                    compromiseCallback = compromiseCallback,
                 ),
+            ),
+            compromiseWatcher = JointAccountCompromiseWatcher(
+                singleAccountListSupplier = singleAccountListSupplier,
+                compositionVerifier = compositionVerifier,
             ),
             dispatchers = createTestingCoroutineDispatcherProvider(),
             router = router,

@@ -16,8 +16,9 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
   with D2 off too. The soccer screen itself stays under phase two.
 - `TWI_1882_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` (`isPolymarketCryptoUpDownEnabled`) alone switches the crypto
   Up/Down event screen with its price stream and quotes: it needs neither phase two nor fast orders, as on
-  iOS. The order that screen opens still follows the fast-orders toggle. An event is Up/Down by its
-  `cryptoWindow`, never by `eventType`, which is `crypto` for every crypto event.
+  iOS. Up and Down there open the quick order, a sheet over the screen, whatever the fast-orders toggle says;
+  that toggle still decides whether a session key may sign it. An event is Up/Down by its `cryptoWindow`,
+  never by `eventType`, which is `crypto` for every crypto event.
 - The feed's Predictions block is gated by Amplitude `twi_1576_polymarket = on`. Accounts, balances and the
   wallet-screen row are not gated.
 - Add funds and Withdraw are not screens of this module: they are `AppRoute.Swap` with
@@ -65,8 +66,16 @@ Rules of "Predictions" that the code does not make evident. Read the domain inva
 - The most a sell can take is the whole position at on-chain precision (6 decimals), not floored to the 2-decimal
   grid: the BFF quotes a full close at the position's own precision, so 100 % reaches the last fraction.
 - A transport or inconclusive error does not prove rejection: never resubmit automatically, the order may already
-  be live.
+  be live. Such an order, like one accepted whose fill cannot be read, ends as "still processing" in every
+  presentation, never as a failure; a refusal is only an answer saying the exchange did not take the order (a
+  `4xx`, a trading pause) or a device known to be offline before the send.
 - `/positions/outcome` answers `null` for several seconds after a fill, even for an outcome already held.
+- The quick order (`quickorder/`) is a third presentation of the order: a sheet with a model of its own over the
+  same quote engine, submitter and button style. It ends in a toast and the screen underneath, never in the
+  result screen; only an order whose fill is not known yet is reported inside the sheet.
+- A `TangemModal` sizes itself by intrinsic height, so `BoxWithConstraints` (the amount field) and lazy lists
+  crash it unless they sit under a fixed height, and a text without `maxLines` in the content slot of its top
+  navigation inflates the card: that slot is probed at zero width.
 
 ## Positions
 

@@ -107,7 +107,6 @@ internal class PlaceResultPreviewProvider : PreviewParameterProvider<PlaceResult
                 total = BigDecimal("1999.30"),
             ),
             PlaceResultUM.NotFilled(placedAt = PLACED_AT),
-            PlaceResultUM.Submitted(placedAt = PLACED_AT),
             PlaceResultUM.StillProcessing(placedAt = PLACED_AT),
         )
 }
