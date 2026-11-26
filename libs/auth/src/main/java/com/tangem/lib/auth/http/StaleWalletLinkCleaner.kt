@@ -31,7 +31,7 @@ internal class StaleWalletLinkCleaner(
         val walletId = hexWalletId.toRegistrarWalletId() ?: return
 
         TangemLogger.i("A service refused a wallet that is not linked to this device, dropping its link marker")
-        appScope.launch { walletRegistrar.get().forgetRegistration(walletId) }
+        appScope.launch { walletRegistrar.get().forgetRefusedRegistration(walletId) }
     }
 
     /** The registrar keys wallets by the Base64 form of the id, the services report it in hex. */
