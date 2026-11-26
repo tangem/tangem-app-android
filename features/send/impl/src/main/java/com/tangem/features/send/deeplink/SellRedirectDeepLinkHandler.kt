@@ -13,7 +13,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.offramp.repository.OfframpRepository
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +73,7 @@ internal class SellRedirectDeepLinkHandler @Inject constructor(
                             return@launch
                         }
                         request.router.push(
-                            SendEntry.Send(
+                            SendFeatureEntry.Send(
                                 currency = cryptoCurrency,
                                 userWalletId = userWallet.walletId,
                                 transactionId = transactionId,

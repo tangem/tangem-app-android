@@ -32,10 +32,10 @@ import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.collections.immutable.persistentListOf
@@ -132,7 +132,7 @@ internal class CreateWalletStartModel @Inject constructor(
             return
         }
 
-        router.push(HotWalletEntry.CreateMobileWallet(AnalyticsParam.ScreensSources.CreateWalletIntro))
+        router.push(HotWalletFeatureEntry.CreateMobileWallet(AnalyticsParam.ScreensSources.CreateWalletIntro))
     }
 
     private fun onBuyClick() {
@@ -209,7 +209,7 @@ internal class CreateWalletStartModel @Inject constructor(
                                 source = AnalyticsParam.ScreensSources.Intro,
                             ),
                         ).onRight {
-                            router.replaceAll(WalletEntry)
+                            router.replaceAll(WalletFeatureEntry)
                         }
                     }
                 }
@@ -217,15 +217,15 @@ internal class CreateWalletStartModel @Inject constructor(
             ifRight = {
                 setLoading(false)
                 val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
-                    OnboardingEntry(
+                    OnboardingFeatureEntry(
                         scanResponse = scanResponse,
-                        mode = OnboardingEntry.Mode.AddressSync(
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(
                             userWalletId = userWallet.walletId,
                             isWalletStarted = false,
                         ),
                     )
                 } else {
-                    WalletEntry
+                    WalletFeatureEntry
                 }
                 router.replaceAll(route)
             },

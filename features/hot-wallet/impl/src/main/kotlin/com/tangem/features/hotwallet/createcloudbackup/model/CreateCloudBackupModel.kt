@@ -35,7 +35,7 @@ import com.tangem.domain.wallets.usecase.GetHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
 import com.tangem.features.hotwallet.CreateCloudBackupComponent
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createcloudbackup.entity.CreateCloudBackupUM
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -318,7 +318,7 @@ internal class CreateCloudBackupModel @Inject constructor(
         val hotWallet = getUserWalletUseCase(params.userWalletId).getOrElse { null } as? UserWallet.Hot
         if (hotWallet != null && hotWallet.hotWalletId.authType == HotWalletId.AuthType.NoPassword) {
             router.replaceCurrent(
-                HotWalletEntry.UpdateAccessCode(
+                HotWalletFeatureEntry.UpdateAccessCode(
                     userWalletId = params.userWalletId,
                     source = AnalyticsParam.ScreensSources.WalletSettings.value,
                     // the wallet is already backed up to the cloud, so the access code must be skippable

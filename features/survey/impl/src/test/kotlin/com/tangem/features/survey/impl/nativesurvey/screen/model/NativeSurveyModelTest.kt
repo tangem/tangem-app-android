@@ -35,7 +35,7 @@ import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepos
 import com.tangem.features.survey.impl.nativesurvey.repository.SurveySubmitError
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM
 import com.tangem.features.survey.impl.nativesurvey.screen.ui.state.NativeSurveyUM.BodyUM
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -463,8 +463,8 @@ internal class NativeSurveyModelTest {
             model.form().onCloseClick()
 
             // Assert
-            assertThat(transformer.captured(listOf(WalletEntry, survey, AppRoute.Initial)))
-                .containsExactly(WalletEntry, AppRoute.Initial)
+            assertThat(transformer.captured(listOf(WalletFeatureEntry, survey, AppRoute.Initial)))
+                .containsExactly(WalletFeatureEntry, AppRoute.Initial)
                 .inOrder()
         }
 

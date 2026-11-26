@@ -5,7 +5,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.SwapAmountType
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
 import javax.inject.Inject
@@ -20,7 +20,7 @@ import javax.inject.Inject
  */
 internal class ExchangeIntentSwapRouteConverter @Inject constructor(
     private val amountConverter: ExchangeIntentAmountConverter,
-) : Converter<ExchangeIntentSwapRouteConverter.Input, SwapEntry> {
+) : Converter<ExchangeIntentSwapRouteConverter.Input, SwapFeatureEntry> {
 
     data class Input(
         val intent: ExchangeIntent,
@@ -29,12 +29,12 @@ internal class ExchangeIntentSwapRouteConverter @Inject constructor(
         val to: CryptoCurrency,
     )
 
-    override fun convert(value: Input): SwapEntry = SwapEntry(
+    override fun convert(value: Input): SwapFeatureEntry = SwapFeatureEntry(
         userWalletId = value.userWalletId,
         fromCryptoCurrency = value.from,
         toCryptoCurrency = value.to,
         screenSource = AnalyticsParam.ScreensSources.Main.value,
-        fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
+        fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
         fromAmount = value.intent.prefilledFromAmount(),
         providerId = value.intent.providerId,
         intentId = value.intent.id,

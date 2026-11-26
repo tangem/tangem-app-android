@@ -21,7 +21,7 @@ import com.tangem.domain.tokens.SaveViewedTokenReceiveWarningUseCase
 import com.tangem.domain.tokens.model.analytics.TokenReceiveCopyActionSource
 import com.tangem.domain.tokens.model.analytics.TokenReceiveNewAnalyticsEvent
 import com.tangem.domain.transaction.usecase.GetReverseResolvedEnsAddressUseCase
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.tokenreceive.TokenReceiveFeatureToggles
 import com.tangem.features.tokenreceive.component.TokenReceiveModelCallback
@@ -128,7 +128,9 @@ internal class TokenReceiveModel @Inject constructor(
     override fun onNeedHelpClick() {
         modelScope.launch {
             val metaInfo = getWalletMetaInfoUseCase(params.config.userWalletId).getOrNull() ?: return@launch
-            router.push(UsedeskEntry(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive)) {
+            router.push(
+                UsedeskFeatureEntry(walletMetaInfo = metaInfo, source = AnalyticsParam.ScreensSources.Receive),
+            ) {
                 isSupportChatOpened = it
             }
         }

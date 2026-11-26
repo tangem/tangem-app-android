@@ -1,6 +1,6 @@
 package com.tangem.features.onramp.deeplink
 
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.common.routing.deeplink.OnrampDeeplinkTarget
 import com.tangem.common.routing.deeplink.resolveOnrampDeeplinkTarget
@@ -22,7 +22,7 @@ internal class DefaultOnrampDeepLinkHandler @Inject constructor(
                 // finish current onramp flow and show onramp success screen
                 request.router.navigate(
                     transformer = { stack ->
-                        stack.filterNot { it is OnrampEntry.Onramp || it is OnrampInnerRoute.Success } +
+                        stack.filterNot { it is OnrampFeatureEntry.Onramp || it is OnrampInnerRoute.Success } +
                             OnrampInnerRoute.Success(target.txId)
                     },
                 )

@@ -16,7 +16,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.features.hotwallet.CreateWalletBackupComponent
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.createwalletbackup.routing.CreateWalletBackupRoute
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
 import com.tangem.features.hotwallet.manualbackup.check.ManualBackupCheckComponent
@@ -153,7 +153,7 @@ internal class CreateWalletBackupModel @Inject constructor(
 
         override fun onUpgradeClick(userWalletId: UserWalletId) {
             // Back to the Hardware wallet screen that started the backup, as when no backup was needed
-            router.popTo<HotWalletEntry.WalletHardwareBackup>()
+            router.popTo<HotWalletFeatureEntry.WalletHardwareBackup>()
             router.push(
                 HotWalletInnerRoute.UpgradeWallet(
                     userWalletId = userWalletId,

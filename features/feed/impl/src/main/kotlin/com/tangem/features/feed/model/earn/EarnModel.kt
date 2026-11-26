@@ -41,7 +41,7 @@ import com.tangem.features.feed.ui.earn.state.EarnBestOpportunitiesUM
 import com.tangem.features.feed.ui.earn.state.EarnFilterNetworkUM
 import com.tangem.features.feed.ui.earn.state.EarnFilterTypeUM
 import com.tangem.features.feed.ui.earn.state.EarnUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.*
@@ -109,7 +109,7 @@ internal class EarnModel @Inject constructor(
 
     private fun openCurrencyDetails(result: AddToPortfolioManager.Result) {
         router.push(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
             ),

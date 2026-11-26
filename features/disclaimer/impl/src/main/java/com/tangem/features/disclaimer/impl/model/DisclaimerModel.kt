@@ -11,8 +11,8 @@ import com.tangem.domain.notifications.repository.NotificationsRepository
 import com.tangem.domain.settings.NeverRequestPermissionUseCase
 import com.tangem.features.disclaimer.api.components.DisclaimerComponent
 import com.tangem.features.disclaimer.impl.entity.DisclaimerUM
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +48,7 @@ internal class DisclaimerModel @Inject constructor(
         } else {
             cardRepository.acceptTangemTOS()
             // Forwarded through the push step too, so an NFC cold start keeps its InitScreenLaunchMode on Welcome.
-            val nextRoute = params.nextRoute ?: IntroductionEntry()
+            val nextRoute = params.nextRoute ?: IntroductionFeatureEntry()
             val shouldAskPushPermission = notificationsRepository.shouldShowSubscribeOnNotificationsAfterUpdate()
             if (shouldAskPushPermission) {
                 notificationsRepository.setShouldShowNotifications(
@@ -56,8 +56,8 @@ internal class DisclaimerModel @Inject constructor(
                     value = false,
                 )
                 router.replaceAll(
-                    PushNotificationsEntry(
-                        source = PushNotificationsEntry.Source.Stories,
+                    PushNotificationsFeatureEntry(
+                        source = PushNotificationsFeatureEntry.Source.Stories,
                         nextRoute = nextRoute,
                     ),
                 )

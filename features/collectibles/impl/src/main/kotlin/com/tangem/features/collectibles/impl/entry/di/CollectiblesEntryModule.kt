@@ -1,7 +1,7 @@
 package com.tangem.features.collectibles.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.collectibles.api.CollectiblesEntry
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.impl.entry.DefaultCollectiblesComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface CollectiblesEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(CollectiblesEntry::class)
+    @ClassKey(CollectiblesFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultCollectiblesComponentFactory): FeatureComponentFactory<*>
 }

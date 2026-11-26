@@ -28,9 +28,9 @@ import com.tangem.domain.tokens.wallet.WalletBalanceFetcher
 import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -96,7 +96,7 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
                     """.trimIndent(),
                 )
                 // Token is not in the response (not indexed yet / backend error): go to main, do not add.
-                router.popTo(WalletEntry)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
@@ -107,13 +107,13 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
                 accountId = accountId,
             )
             if (isCompromised) {
-                router.popTo(WalletEntry)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
             if (userWallet.isMultiCurrency) {
                 router.pushOrReplaceCurrent(
-                    route = TokenDetailsEntry(
+                    route = TokenDetailsFeatureEntry(
                         userWalletId = userWallet.walletId,
                         currency = cryptoCurrency,
                         navigationAction = navigationActionFor(type = type, transactionId = transactionId),
@@ -160,7 +160,7 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
         val userWalletId = walletId?.let(UserWalletId::fromHexOrNull)
         if (walletId != null && userWalletId == null) {
             TangemLogger.e("Malformed $WALLET_ID_KEY in token details deeplink")
-            router.popTo(WalletEntry)
+            router.popTo(WalletFeatureEntry)
             return null
         }
         return resolveAndSelectUserWalletUseCase(userWalletId)

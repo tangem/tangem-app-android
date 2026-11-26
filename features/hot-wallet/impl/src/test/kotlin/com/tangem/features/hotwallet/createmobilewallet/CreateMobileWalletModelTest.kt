@@ -22,7 +22,7 @@ import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
 import com.tangem.features.hotwallet.CreateMobileWalletComponent
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotWalletId
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -131,7 +131,7 @@ internal class CreateMobileWalletModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(ofType<OnboardingAnalyticsEvent.CreateWallet.WalletCreatedSuccessfully>())
         }
-        verify(exactly = 1) { router.replaceAll(WalletEntry) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         model.onDestroy()
     }
 

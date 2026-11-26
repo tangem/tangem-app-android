@@ -1,7 +1,7 @@
 package com.tangem.features.yield.supply.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.features.yield.supply.impl.entry.DefaultYieldSupplyComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface YieldSupplyEntryFactoryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(YieldSupplyEntry::class)
+    @ClassKey(YieldSupplyFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultYieldSupplyComponentFactory): FeatureComponentFactory<*>
 }

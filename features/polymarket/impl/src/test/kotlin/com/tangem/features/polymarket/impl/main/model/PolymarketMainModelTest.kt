@@ -3,7 +3,7 @@ package com.tangem.features.polymarket.impl.main.model
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBanner
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
@@ -13,7 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSportsState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import kotlinx.coroutines.test.advanceTimeBy
 import arrow.core.left
 import arrow.core.right
@@ -742,7 +742,7 @@ internal class PolymarketMainModelTest {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         val metaInfo = WalletMetaInfo(userWalletId = USER_WALLET_ID)
         coEvery { getWalletMetaInfoUseCase(USER_WALLET_ID) } returns metaInfo.right()
-        val route = slot<UsedeskEntry>()
+        val route = slot<UsedeskFeatureEntry>()
         every { router.push(capture(route), any()) } returns Unit
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -770,7 +770,7 @@ internal class PolymarketMainModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 0) { router.push(any<UsedeskEntry>(), any()) }
+        verify(exactly = 0) { router.push(any<UsedeskFeatureEntry>(), any()) }
         model.onDestroy()
     }
 
@@ -1322,17 +1322,17 @@ internal class PolymarketMainModelTest {
         // Arrange
         val model = createModel(testScope = this)
         advanceUntilIdle()
-        val route = slot<SwapEntry>()
+        val route = slot<SwapFeatureEntry>()
         every { router.push(capture(route), any()) } returns Unit
 
         // Act
         model.onSwapClick()
 
         // Assert
-        assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.TO)
-        assertThat(route.captured.accountFlow).isEqualTo(SwapEntry.AccountFlow.PredictionTopUp)
+        assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.TO)
+        assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionTopUp)
         assertThat(route.captured.screenSource).isEqualTo(AnalyticsParam.ScreensSources.Predictions.value)
-        verify { router.push(any<SwapEntry>(), any()) }
+        verify { router.push(any<SwapFeatureEntry>(), any()) }
         model.onDestroy()
     }
 
@@ -1342,7 +1342,7 @@ internal class PolymarketMainModelTest {
             // Arrange
             val model = createModel(testScope = this)
             advanceUntilIdle()
-            val route = slot<SwapEntry>()
+            val route = slot<SwapFeatureEntry>()
             every { router.push(capture(route), any()) } returns Unit
 
             // Act
@@ -1351,9 +1351,9 @@ internal class PolymarketMainModelTest {
             // Assert
             assertThat(route.captured.userWalletId).isEqualTo(USER_WALLET_ID)
             assertThat(route.captured.fromCryptoCurrency).isEqualTo(COLLATERAL)
-            assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.FROM)
+            assertThat(route.captured.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.FROM)
             assertThat(route.captured.screenSource).isEqualTo(AnalyticsParam.ScreensSources.Predictions.value)
-            assertThat(route.captured.accountFlow).isEqualTo(SwapEntry.AccountFlow.PredictionWithdraw)
+            assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionWithdraw)
             model.onDestroy()
         }
 

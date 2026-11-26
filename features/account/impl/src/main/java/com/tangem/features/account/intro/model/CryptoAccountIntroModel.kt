@@ -20,7 +20,7 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_right_left_20
 import com.tangem.core.ui.res.generated.icons.ic_shield_checkmark_20
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.account.CryptoAccountIntroComponent
 import com.tangem.features.account.analytics.CryptoAccountAnalyticsEvent
 import com.tangem.features.account.intro.ui.state.CryptoAccountIntroUM
@@ -126,6 +126,6 @@ internal class CryptoAccountIntroModel @Inject constructor(
     }
 
     private fun openCreation(walletId: UserWalletId) {
-        router.replaceCurrent(AccountEntry.CreateAccount(userWalletId = walletId))
+        router.replaceCurrent(AccountFeatureEntry.CreateAccount(userWalletId = walletId))
     }
 }

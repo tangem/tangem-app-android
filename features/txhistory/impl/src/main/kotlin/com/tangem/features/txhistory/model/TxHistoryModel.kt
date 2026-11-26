@@ -26,7 +26,7 @@ import com.tangem.domain.txhistory.model.explorerHash
 import com.tangem.domain.txhistory.usecase.GetCachedTokenInfoUseCase
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.domain.wallets.usecase.GetWalletLinkStatusUseCase
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.tokendetails.deeplink.ExpressDeepLinkListener
 import com.tangem.features.txhistory.component.TxHistoryComponent
 import com.tangem.features.txhistory.component.TxHistoryDetailsSlotConfig
@@ -112,7 +112,7 @@ internal class TxHistoryModel @Inject constructor(
 
     /** Opens the given currency's Token Details on top of this screen (e.g. the refunded token from the tx details sheet). */
     fun openTokenDetails(currency: CryptoCurrency) {
-        val route = TokenDetailsEntry(
+        val route = TokenDetailsFeatureEntry(
             userWalletId = params.userWalletId,
             currency = currency,
         )

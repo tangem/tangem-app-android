@@ -1,7 +1,7 @@
 package com.tangem.features.createwalletstart.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.createwalletstart.CreateWalletStartEntry
+import com.tangem.features.createwalletstart.CreateWalletStartFeatureEntry
 import com.tangem.features.createwalletstart.entry.DefaultCreateWalletStartComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface CreateWalletStartEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(CreateWalletStartEntry::class)
+    @ClassKey(CreateWalletStartFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultCreateWalletStartComponentFactory): FeatureComponentFactory<*>
 }

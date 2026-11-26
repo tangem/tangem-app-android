@@ -7,7 +7,7 @@ import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.models.currency.isJoint
-import com.tangem.features.addressbook.AddressBookEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
 import com.tangem.features.addressbook.AddressBookOpenMode
 import kotlinx.coroutines.flow.map
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -121,7 +121,7 @@ internal class JointOperationDelegate @Inject constructor(
 
     fun openContactCreation(address: String, network: Network) {
         router.push(
-            AddressBookEntry(
+            AddressBookFeatureEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = address,
                     networkId = network.rawId,

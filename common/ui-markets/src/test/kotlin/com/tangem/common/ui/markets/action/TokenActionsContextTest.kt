@@ -2,7 +2,7 @@ package com.tangem.common.ui.markets.action
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.markets.action.TokenActionsBSContentUM.Action
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import org.junit.jupiter.api.Test
 
 internal class TokenActionsContextTest {
@@ -19,13 +19,13 @@ internal class TokenActionsContextTest {
     @Test
     fun `GIVEN AddFunds context WHEN swapPosition THEN TO`() {
         assertThat(TokenActionsContext.AddFunds.swapPosition)
-            .isEqualTo(SwapEntry.CurrencyPosition.TO)
+            .isEqualTo(SwapFeatureEntry.CurrencyPosition.TO)
     }
 
     @Test
     fun `GIVEN Transfer context WHEN swapPosition THEN FROM`() {
         assertThat(TokenActionsContext.Transfer.swapPosition)
-            .isEqualTo(SwapEntry.CurrencyPosition.FROM)
+            .isEqualTo(SwapFeatureEntry.CurrencyPosition.FROM)
     }
 
     @Test

@@ -26,7 +26,7 @@ import com.tangem.features.jointaccount.join.model.JoinResultAction
 import com.tangem.features.jointaccount.join.model.JointAccountJoinChildParams
 import com.tangem.features.jointaccount.join.model.JointAccountJoinModel
 import com.tangem.features.jointaccount.join.navigation.JointAccountJoinRoute
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -123,7 +123,7 @@ internal class DefaultJointAccountJoinComponent @AssistedInject constructor(
     }
 
     private fun openMain(action: JoinResultAction.OpenMain) {
-        router.replaceAll(WalletEntry) {
+        router.replaceAll(WalletFeatureEntry) {
             walletDeepLinkActionTrigger.selectWallet(action.userWalletId)
         }
     }

@@ -1,7 +1,7 @@
 package com.tangem.features.moneyaccount.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.entry.DefaultMoneyAccountDetailsComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface MoneyAccountDetailsEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(MoneyAccountDetailsEntry::class)
+    @ClassKey(MoneyAccountDetailsFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultMoneyAccountDetailsComponentFactory): FeatureComponentFactory<*>
 }

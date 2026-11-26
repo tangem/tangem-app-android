@@ -9,7 +9,7 @@ import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletCo
 import com.tangem.features.onboarding.v2.note.api.OnboardingNoteComponent
 import com.tangem.features.onboarding.v2.twin.api.OnboardingTwinComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import javax.inject.Inject
 
@@ -86,7 +86,7 @@ internal class OnboardingChildFactory @Inject constructor(
             context = childContext,
             params = PushNotificationsParams(
                 modelCallbacks = route.modelCallbacks,
-                source = PushNotificationsEntry.Source.ColdCreation,
+                source = PushNotificationsFeatureEntry.Source.ColdCreation,
                 isBackHandledByHost = true,
             ),
         )

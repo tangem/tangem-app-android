@@ -24,11 +24,11 @@ import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
-import com.tangem.features.onramp.OnrampEntry
-import com.tangem.features.send.api.SendEntry
-import com.tangem.features.staking.api.StakingEntry
-import com.tangem.features.swap.SwapEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.utils.Provider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -133,7 +133,7 @@ class TokenActionsHandler @AssistedInject constructor(
         val reason = QuickActionsConverter.unavailabilityReason(action, cryptoCurrencyData.actions)
         val isJointAddFundsSwap = action == TokenActionsBSContentUM.Action.Exchange &&
             reason == ScenarioUnavailabilityReason.JointAccount &&
-            context.swapPosition == SwapEntry.CurrencyPosition.TO
+            context.swapPosition == SwapFeatureEntry.CurrencyPosition.TO
         if (reason == ScenarioUnavailabilityReason.None || isJointAddFundsSwap) return false
 
         if (reason == ScenarioUnavailabilityReason.JointAccount && context == TokenActionsContext.Transfer) {
@@ -212,7 +212,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onBuyClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            OnrampEntry.Onramp(
+            OnrampFeatureEntry.Onramp(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 source = OnrampSource.MARKETS,
@@ -235,7 +235,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onExchangeClick(cryptoCurrencyData: CryptoCurrencyData, context: TokenActionsContext) {
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 fromCryptoCurrency = cryptoCurrencyData.status.currency,
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 screenSource = AnalyticsParam.ScreensSources.Markets.value,
@@ -245,7 +245,7 @@ class TokenActionsHandler @AssistedInject constructor(
     }
 
     private fun onSendClick(cryptoCurrencyData: CryptoCurrencyData) {
-        val route = SendEntry.SendEntryPoint(
+        val route = SendFeatureEntry.SendEntryPoint(
             userWalletId = cryptoCurrencyData.userWallet.walletId,
             currency = cryptoCurrencyData.status.currency,
         )
@@ -254,7 +254,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onSwapAndSendClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            SendEntry.SendEntryPoint(
+            SendFeatureEntry.SendEntryPoint(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 shouldStartWithSwap = true,
@@ -268,7 +268,7 @@ class TokenActionsHandler @AssistedInject constructor(
             ?.option ?: return
 
         router.push(
-            StakingEntry(
+            StakingFeatureEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 integrationId = option.integrationId,
@@ -281,7 +281,7 @@ class TokenActionsHandler @AssistedInject constructor(
             .firstOrNull()?.apy ?: return
 
         router.push(
-            YieldSupplyEntry(
+            YieldSupplyFeatureEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 apy = yieldSupplyApy,

@@ -37,7 +37,7 @@ import com.tangem.features.feed.earn.model.portfolio.EarnAddToPortfolioLauncher
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -344,7 +344,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
             EarnSearchAnalyticsEvent.PortfolioItemClicked(entry.currencyStatus.currency.symbol),
         )
         router.push(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

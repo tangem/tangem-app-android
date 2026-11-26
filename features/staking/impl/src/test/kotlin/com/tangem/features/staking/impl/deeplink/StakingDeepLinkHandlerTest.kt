@@ -19,7 +19,7 @@ import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesProducer
 import com.tangem.domain.tokens.MultiWalletCryptoCurrenciesSupplier
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.features.staking.api.StakingEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.staking.MockStaking
@@ -58,7 +58,7 @@ internal class StakingDeepLinkHandlerTest {
         NETWORK_ID_KEY to currency.network.rawId.uppercase(),
         TOKEN_ID_KEY to requireNotNull(currency.id.rawCurrencyId).value.uppercase(),
     )
-    private val expectedRoute = StakingEntry(
+    private val expectedRoute = StakingFeatureEntry(
         userWalletId = wallet.walletId,
         cryptoCurrency = currency,
         integrationId = StakingIntegrationID.StakeKit.Coin.Solana,
@@ -114,7 +114,7 @@ internal class StakingDeepLinkHandlerTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                StakingEntry(
+                StakingFeatureEntry(
                     userWalletId = wallet.walletId,
                     cryptoCurrency = ethereum,
                     integrationId = StakingIntegrationID.P2PEthPool,

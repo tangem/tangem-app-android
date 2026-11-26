@@ -3,7 +3,7 @@ package com.tangem.features.onramp.deeplink
 import android.net.Uri
 import arrow.core.left
 import arrow.core.right
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -41,7 +41,7 @@ internal class SellDeepLinkHandlerTest {
         handler.handle(createRequest())
 
         // Assert
-        verify(exactly = 1) { router.push(OnrampEntry.Sell(userWallet.walletId), any()) }
+        verify(exactly = 1) { router.push(OnrampFeatureEntry.Sell(userWallet.walletId), any()) }
     }
 
     @Test

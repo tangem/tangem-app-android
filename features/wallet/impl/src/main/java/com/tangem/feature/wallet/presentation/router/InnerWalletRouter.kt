@@ -20,9 +20,9 @@ import com.tangem.feature.wallet.child.organizetokens.OrganizeTokensComponent
 import com.tangem.feature.wallet.navigation.WalletRoute
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokenActionButtonUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletDialogConfig
-import com.tangem.features.managetokens.component.ManageTokensEntry
-import com.tangem.features.send.api.SendEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -55,7 +55,7 @@ internal interface InnerWalletRouter {
     /** Open manage tokens screen */
     fun openManageTokensScreen(
         accountId: AccountId,
-        source: ManageTokensEntry.ManageTokens.Source = ManageTokensEntry.ManageTokens.Source.ACCOUNT,
+        source: ManageTokensFeatureEntry.ManageTokens.Source = ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT,
     )
 
     /** Open the members screen of the wallet's joint account [cryptoAccountId] */
@@ -85,7 +85,7 @@ internal interface InnerWalletRouter {
 
     fun openTokenReceiveBottomSheet(tokenReceiveConfig: TokenReceiveConfig)
 
-    fun openTangemPayOnboarding(mode: TangemPayOnboardingEntry.TangemPayOnboarding.Mode)
+    fun openTangemPayOnboarding(mode: TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode)
 
     fun openTangemPayEligibility(userWalletId: UserWalletId)
 
@@ -126,7 +126,7 @@ internal interface InnerWalletRouter {
         address: String,
         amount: String?,
         tag: String?,
-        entryType: SendEntry.Send.EntryType = SendEntry.Send.EntryType.Manual,
+        entryType: SendFeatureEntry.Send.EntryType = SendFeatureEntry.Send.EntryType.Manual,
     )
 
     /** Open network selection bottom sheet for multiple QR matches */

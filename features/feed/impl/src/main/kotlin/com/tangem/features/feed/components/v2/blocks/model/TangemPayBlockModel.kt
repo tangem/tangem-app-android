@@ -8,8 +8,8 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry.TangemPayOnboarding
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry.TangemPayOnboarding
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -31,25 +31,26 @@ internal class TangemPayBlockModel @Inject constructor(
     paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
 ) : Model() {
 
-    val onboardingMode: StateFlow<TangemPayOnboardingEntry.TangemPayOnboarding.Mode?> = multiAccountListSupplier()
-        .map { lists ->
-            lists.filter { list -> list.accounts.any { it is Account.Payment } }.map { it.userWalletId }
-        }
-        .distinctUntilChanged()
-        .flatMapLatest { walletIds ->
-            if (walletIds.isEmpty()) {
-                flowOf(null)
-            } else {
-                combine(
-                    flows = walletIds.map { walletId ->
-                        paymentAccountStatusSupplier(walletId)
-                            .map { status -> walletId to status.value.toPromoEligibility() }
-                            .onStart { emit(walletId to PromoEligibility.NOT_AVAILABLE) }
-                    },
-                ) { eligibilities -> eligibilities.toOnboardingMode() }
+    val onboardingMode: StateFlow<TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode?> =
+        multiAccountListSupplier()
+            .map { lists ->
+                lists.filter { list -> list.accounts.any { it is Account.Payment } }.map { it.userWalletId }
             }
-        }
-        .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
+            .distinctUntilChanged()
+            .flatMapLatest { walletIds ->
+                if (walletIds.isEmpty()) {
+                    flowOf(null)
+                } else {
+                    combine(
+                        flows = walletIds.map { walletId ->
+                            paymentAccountStatusSupplier(walletId)
+                                .map { status -> walletId to status.value.toPromoEligibility() }
+                                .onStart { emit(walletId to PromoEligibility.NOT_AVAILABLE) }
+                        },
+                    ) { eligibilities -> eligibilities.toOnboardingMode() }
+                }
+            }
+            .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     val isVisible: StateFlow<Boolean> = onboardingMode
         .map { mode -> mode != null }
@@ -78,11 +79,11 @@ private fun Array<Pair<UserWalletId, PromoEligibility>>.toOnboardingMode(): Tang
     val walletInKyc = firstOrNull { (_, eligibility) -> eligibility == PromoEligibility.IN_KYC }?.first
 
     return when {
-        walletInKyc != null -> TangemPayOnboardingEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
+        walletInKyc != null -> TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.ContinueOnboarding(
             userWalletId = walletInKyc,
         )
         any { (_, eligibility) -> eligibility == PromoEligibility.CAN_OFFER } ->
-            TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerOnMain
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerOnMain
         else -> null
     }
 }

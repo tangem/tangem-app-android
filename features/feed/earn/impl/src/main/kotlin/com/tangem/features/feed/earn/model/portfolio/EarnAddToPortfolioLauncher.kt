@@ -18,13 +18,13 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager.AnalyticsParams.Companion.CategoryEarn
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
-import com.tangem.features.staking.api.StakingEntry
-import com.tangem.features.tokendetails.TokenDetailsEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -140,13 +140,13 @@ internal class EarnAddToPortfolioLauncher(
             EarnType.YIELD -> yieldRoute(userWalletId, currency)
             EarnType.VAULT -> vaultRoute(userWalletId, currency)
         }
-        return earnRoute ?: TokenDetailsEntry(userWalletId = userWalletId, currency = currency)
+        return earnRoute ?: TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = currency)
     }
 
-    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): StakingEntry? {
+    private suspend fun stakingRoute(userWalletId: UserWalletId, currency: CryptoCurrency): StakingFeatureEntry? {
         val option = getStakingAvailabilityUseCase.invokeSync(userWalletId, currency).getOrNull()?.optionOrNull
             ?: return null
-        return StakingEntry(
+        return StakingFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             integrationId = option.integrationId,
@@ -156,17 +156,17 @@ internal class EarnAddToPortfolioLauncher(
 
     private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         if (!earnFeatureToggles.isEarnEnabled) return null
-        return EarnEntry(
+        return EarnFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
-            source = EarnEntry.Source.Markets,
+            source = EarnFeatureEntry.Source.Markets,
         )
     }
 
     private suspend fun yieldRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
         val available = yieldSupplyGetAvailabilityUseCase(currency).getOrNull() as? YieldSupplyAvailability.Available
             ?: return null
-        return YieldSupplyEntry(
+        return YieldSupplyFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,
             apy = available.apy,

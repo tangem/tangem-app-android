@@ -27,7 +27,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.yield.supply.yieldSupply
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.feature.stories.api.StoriesEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.domain.marketing.models.MarketingScreen
@@ -36,7 +36,7 @@ import com.tangem.domain.yield.supply.models.YieldBoostStatus
 import com.tangem.domain.yield.supply.promo.usecase.GetYieldBoostStatusUseCase
 import com.tangem.domain.yield.supply.usecase.*
 import com.tangem.features.marketing.api.MarketingBannerRequest
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyActiveComponent
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.impl.R
@@ -303,7 +303,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
         }
         // Matched by wallet and currency: the route in the stack may carry a navigation action or a market block flag
         router.popToOrReplaceCurrent(
-            route = TokenDetailsEntry(userWalletId = userWalletId, currency = cryptoCurrency),
+            route = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = cryptoCurrency),
         ) { route -> route.userWalletId == userWalletId && route.currency.id == cryptoCurrency.id }
     }
 
@@ -433,7 +433,7 @@ internal class YieldSupplyActiveModel @Inject constructor(
 
     private fun onBoostClick() {
         router.push(
-            StoriesEntry(
+            StoriesFeatureEntry(
                 storyId = StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id,
                 nextScreen = null,
                 screenSource = "YieldActive",

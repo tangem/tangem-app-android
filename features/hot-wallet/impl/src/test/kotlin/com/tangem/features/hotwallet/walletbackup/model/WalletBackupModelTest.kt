@@ -29,7 +29,7 @@ import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
-import com.tangem.features.hotwallet.HotWalletEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletBackupComponent
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -339,7 +339,7 @@ internal class WalletBackupModelTest {
 
         verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonRecoveryPhrase> { true }) }
         coVerify { unlockHotWalletContextualUseCase.invoke(hotWalletId) }
-        verify { router.push(route = HotWalletEntry.ViewPhrase(userWalletId = walletId), onComplete = any()) }
+        verify { router.push(route = HotWalletFeatureEntry.ViewPhrase(userWalletId = walletId), onComplete = any()) }
     }
 
     @Test
@@ -358,7 +358,7 @@ internal class WalletBackupModelTest {
             verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonRecoveryPhrase> { true }) }
             coVerify { unlockHotWalletContextualUseCase.invoke(hotWalletId) }
             verify(exactly = 0) {
-                router.push(route = HotWalletEntry.ViewPhrase(userWalletId = walletId), onComplete = any())
+                router.push(route = HotWalletFeatureEntry.ViewPhrase(userWalletId = walletId), onComplete = any())
             }
         }
 
@@ -391,7 +391,7 @@ internal class WalletBackupModelTest {
         coVerify(exactly = 0) { unlockHotWalletContextualUseCase.invoke(any()) }
         verify {
             router.push(
-                route = HotWalletEntry.WalletActivation(userWalletId = walletId, isBackupExists = false),
+                route = HotWalletFeatureEntry.WalletActivation(userWalletId = walletId, isBackupExists = false),
                 onComplete = any(),
             )
         }
@@ -407,9 +407,9 @@ internal class WalletBackupModelTest {
         verify { analyticsEventHandler.send(match<WalletSettingsAnalyticEvents.ButtonHardwareUpdate> { true }) }
         verify {
             router.push(
-                route = HotWalletEntry.WalletHardwareBackup(
+                route = HotWalletFeatureEntry.WalletHardwareBackup(
                     userWalletId = walletId,
-                    source = HotWalletEntry.WalletHardwareBackup.Source.BACKUP,
+                    source = HotWalletFeatureEntry.WalletHardwareBackup.Source.BACKUP,
                 ),
                 onComplete = any(),
             )

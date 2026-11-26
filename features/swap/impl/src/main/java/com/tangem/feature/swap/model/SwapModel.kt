@@ -16,8 +16,8 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.blockchainsdk.utils.fromNetworkId
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.swap.SwapEntry.AccountFlow
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.features.onramp.deeplink.resolveMarketingDeeplink
 import com.tangem.features.onramp.deeplink.toContextualRoute
 import com.tangem.common.ui.backup.BackupErrorWarningSender
@@ -164,7 +164,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelector
 import com.tangem.features.send.api.subcomponents.feeSelector.params.SponsoredFeeAvailability
 import com.tangem.features.send.impl.R
 import com.tangem.features.swap.SwapComponent
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.Provider
@@ -548,7 +548,7 @@ internal class SwapModel @Inject constructor(
             val storyId = StoryContentIds.STORY_FIRST_TIME_SWAP.id
             if (shouldShowStoriesInteractor.invokeSync(storyId)) {
                 router.push(
-                    StoriesEntry(
+                    StoriesFeatureEntry(
                         storyId = storyId,
                         nextScreen = null,
                         screenSource = params.screenSource,
@@ -1483,7 +1483,7 @@ internal class SwapModel @Inject constructor(
     ): Boolean {
         val feeCurrency = feeCryptoCurrencyStatus?.currency ?: return false
         val userWalletId = quoteModel.fromTokenInfo.swapCurrencyStatus.userWalletId
-        return router.contains(TokenDetailsEntry(userWalletId = userWalletId, currency = feeCurrency))
+        return router.contains(TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = feeCurrency))
     }
 
     private suspend fun isHighNetworkFee(swapFee: SwapFee?): Boolean {
@@ -2939,7 +2939,7 @@ internal class SwapModel @Inject constructor(
             },
             openTokenDetailsScreen = { cryptoCurrency ->
                 val fromSwapCurrencyStatus = dataState.fromSwapCurrencyStatus ?: return@UiActions
-                val route = TokenDetailsEntry(
+                val route = TokenDetailsFeatureEntry(
                     userWalletId = fromSwapCurrencyStatus.userWalletId,
                     currency = cryptoCurrency,
                 )
@@ -3326,7 +3326,7 @@ internal class SwapModel @Inject constructor(
             requirement = requirement,
             onAssociateClick = {
                 router.push(
-                    TokenDetailsEntry(
+                    TokenDetailsFeatureEntry(
                         userWalletId = toSwapCurrencyStatus.userWalletId,
                         currency = toSwapCurrencyStatus.currency,
                     ),

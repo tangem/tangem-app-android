@@ -49,7 +49,7 @@ import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculati
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateListener
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateTrigger
 import com.tangem.features.send.subcomponents.notifications.analytics.NotificationsAnalyticEvents
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.lib.crypto.BlockchainUtils.isTron
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -201,7 +201,7 @@ internal class NotificationsModel @Inject constructor(
 
     private fun showTokenDetails(currency: CryptoCurrency) {
         router.popToOrReplaceCurrent(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = userWalletId,
                 currency = currency,
             ),

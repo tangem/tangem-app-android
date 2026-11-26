@@ -21,7 +21,7 @@ import com.tangem.domain.markets.GetCurrencyQuotesUseCase
 import com.tangem.domain.markets.GetTokenPriceChartUseCase
 import com.tangem.domain.markets.PriceChangeInterval
 import com.tangem.domain.markets.TokenMarketParams
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.markets.token.block.TokenMarketBlockComponent
 import com.tangem.features.markets.token.block.impl.ui.state.TokenMarketBlockUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -158,11 +158,11 @@ internal class TokenMarketBlockModel @Inject constructor(
         )
 
         router.push(
-            FeedEntry.MarketsTokenDetails(
+            FeedFeatureEntry.MarketsTokenDetails(
                 token = tokenParam,
                 appCurrency = currentAppCurrency.value,
                 shouldShowPortfolio = false,
-                analyticsParams = FeedEntry.MarketsTokenDetails.AnalyticsParams(
+                analyticsParams = FeedFeatureEntry.MarketsTokenDetails.AnalyticsParams(
                     blockchain = params.cryptoCurrency.network.name,
                     source = "Token",
                 ),

@@ -28,9 +28,9 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.SelectWalletUseCase
-import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
-import com.tangem.features.tangempay.components.TangemPayDetailsEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -123,7 +123,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 1) { walletDeepLinkActionTrigger.selectWallet(USER_WALLET_ID) }
         assertThat(pushedRoutes).isEqualTo(listOfNotNull(model.expectedRoute))
     }
@@ -181,7 +181,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(TangemPayKycAdditionalInfoPushOpenedEvent()) }
-        verify(exactly = 1) { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -196,7 +196,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(TangemPayKycAdditionalInfoPushOpenedEvent()) }
-        verify(exactly = 1) { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -307,9 +307,9 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
             value = MoneyAccountStatusValue.Empty,
         )
 
-        val MONEY_ROUTE = MoneyAccountDetailsEntry(userWalletId = USER_WALLET_ID, isOpenedFromKycPush = true)
+        val MONEY_ROUTE = MoneyAccountDetailsFeatureEntry(userWalletId = USER_WALLET_ID, isOpenedFromKycPush = true)
 
-        fun paymentRoute(status: AccountStatus.Payment) = TangemPayDetailsEntry(
+        fun paymentRoute(status: AccountStatus.Payment) = TangemPayDetailsFeatureEntry(
             status = status,
             initialRoute = TangemPayDetailsInitialRoute.ACCOUNT_DETAILS,
             isOpenedFromKycPush = true,

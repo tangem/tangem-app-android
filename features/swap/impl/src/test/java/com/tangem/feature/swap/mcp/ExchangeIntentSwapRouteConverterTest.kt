@@ -5,7 +5,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.swap.models.ExchangeIntent
 import com.tangem.domain.swap.models.SwapAmountType
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -29,12 +29,12 @@ internal class ExchangeIntentSwapRouteConverterTest {
         val actual = convert(intent)
 
         // Assert
-        val expected = SwapEntry(
+        val expected = SwapFeatureEntry(
             userWalletId = walletId,
             fromCryptoCurrency = from,
             toCryptoCurrency = to,
             screenSource = AnalyticsParam.ScreensSources.Main.value,
-            fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
+            fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
             fromAmount = null,
             providerId = "changelly",
             intentId = "intent-1",
@@ -77,7 +77,7 @@ internal class ExchangeIntentSwapRouteConverterTest {
         assertThat(actual.fromAmount?.toPlainString()).isEqualTo(model.expected)
     }
 
-    private fun convert(intent: ExchangeIntent): SwapEntry = converter.convert(
+    private fun convert(intent: ExchangeIntent): SwapFeatureEntry = converter.convert(
         ExchangeIntentSwapRouteConverter.Input(intent = intent, userWalletId = walletId, from = from, to = to),
     )
 

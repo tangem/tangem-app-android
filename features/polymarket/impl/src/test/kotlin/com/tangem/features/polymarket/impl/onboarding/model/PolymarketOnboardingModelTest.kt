@@ -34,7 +34,7 @@ import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContent
 import com.tangem.domain.stories.models.StoryContentIds
 import com.tangem.core.ui.R as CoreUiR
-import com.tangem.feature.stories.api.StoriesEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
@@ -480,7 +480,7 @@ internal class PolymarketOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) {
-            router.push(StoriesEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
         }
         model.onDestroy()
     }
@@ -546,7 +546,7 @@ internal class PolymarketOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) {
-            router.push(StoriesEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
         }
         verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
         model.onDestroy()
@@ -713,7 +713,7 @@ internal class PolymarketOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) {
-            router.push(StoriesEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
+            router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
         }
         verify(exactly = 1) { router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId)) }
         model.onDestroy()

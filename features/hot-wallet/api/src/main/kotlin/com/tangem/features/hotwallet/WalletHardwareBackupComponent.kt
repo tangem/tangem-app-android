@@ -8,7 +8,7 @@ interface WalletHardwareBackupComponent : ComposableContentComponent {
 
     data class Params(
         val userWalletId: UserWalletId,
-        val source: HotWalletEntry.WalletHardwareBackup.Source,
+        val source: HotWalletFeatureEntry.WalletHardwareBackup.Source,
     )
 
     interface Factory : ComponentFactory<Params, WalletHardwareBackupComponent>
