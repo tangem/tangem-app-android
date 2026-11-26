@@ -148,26 +148,26 @@ internal fun ProbabilityChartDates(
                 textAlign = TextAlign.Center,
             )
             scale != null -> {
-                val labels = listOf(scale.start, scale.start + (scale.end - scale.start) / 2, scale.end).map(formatTime)
+                val formats = remember { ProbabilityChartDateFormats.current() }
+                val labels = remember(scale.start, scale.end, formats) {
+                    probabilityChartDateLabels(start = scale.start, end = scale.end, formats = formats)
+                }
                 val measurer = rememberTextMeasurer()
                 val style = TangemTheme.typography3.caption.medium
                 val requiredWidth = labels.sumOf { measurer.measure(it, style).size.width }
-                val availableWidth = with(LocalDensity.current) { (maxWidth - 16.dp).toPx() }
-                val visible = if (requiredWidth <= availableWidth) labels else listOf(labels.first(), labels.last())
-                Row(Modifier.fillMaxWidth()) {
+                val availableWidth = with(LocalDensity.current) { (maxWidth - 8.dp * (labels.size - 1)).toPx() }
+                val isFitting = requiredWidth <= availableWidth
+                val visible = if (isFitting) labels else listOf(labels.first(), labels.last())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     visible.forEachIndexed { index, label ->
                         Text(
                             text = label,
-                            modifier = Modifier.weight(1f),
+                            modifier = if (isFitting) Modifier else Modifier.weight(1f),
                             color = TangemTheme.colors3.text.secondary,
                             style = style,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            textAlign = when (index) {
-                                0 -> TextAlign.Start
-                                visible.lastIndex -> TextAlign.End
-                                else -> TextAlign.Center
-                            },
+                            textAlign = if (index == 0) TextAlign.Start else TextAlign.End,
                         )
                     }
                 }
