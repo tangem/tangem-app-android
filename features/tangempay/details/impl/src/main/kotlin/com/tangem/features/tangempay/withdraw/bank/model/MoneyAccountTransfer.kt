@@ -5,6 +5,8 @@ import arrow.core.getOrElse
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
+import com.tangem.blockchain.common.address.EstimationFeeAddressFactory
+import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
@@ -32,13 +34,17 @@ internal class MoneyAccountTransfer @Inject constructor(
     private val createAndSendGaslessTransactionUseCase: CreateAndSendGaslessTransactionUseCase,
 ) {
 
+    private val estimationFeeAddressFactory = EstimationFeeAddressFactory()
+
     suspend fun estimateFee(userWalletId: UserWalletId, token: CryptoCurrency.Token): Either<GetFeeError, BigDecimal> =
         either {
             val source = source(userWalletId, token).bind()
             val value = source.status.value
             val balance = ensureNotNull(value.amount) { GetFeeError.UnknownError }
-            val accountAddress = ensureNotNull(value.networkAddress?.defaultAddress?.value) { GetFeeError.UnknownError }
-            quote(source = source, amount = balance, destination = accountAddress).bind().feeAmount.roundedUpToCents()
+            val estimationAddress = estimationFeeAddressFactory.makeAddress(token.network.toBlockchain())
+            quote(source = source, amount = balance, destination = estimationAddress).bind()
+                .feeAmount
+                .roundedUpToCents()
         }
 
     suspend fun send(
