@@ -19,6 +19,7 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
+import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
@@ -30,6 +31,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.QUOTE_POLL_INTERVAL_MILLIS
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderComponent
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -57,6 +59,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     private val defaultLocale = Locale.getDefault()
     private var dismissals = 0
     private var liveMarketClicks = 0
+    private val placements = mutableListOf<PolymarketQuickOrderPlacement>()
     private var hasLiveMarket = true
     private var clockJumpMillis = 0L
 
@@ -65,6 +68,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         Locale.setDefault(Locale.US)
         dismissals = 0
         liveMarketClicks = 0
+        placements.clear()
         hasLiveMarket = true
         clockJumpMillis = 0L
         every { featureToggles.isPolymarketCryptoUpDownEnabled } returns true
@@ -367,6 +371,107 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     }
 
     @Test
+    fun `GIVEN a purchase that fills WHEN it is placed THEN the screen underneath learns of a purchase that filled`() =
+        runSheetTest {
+            // Arrange
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(placements).containsExactly(
+                PolymarketQuickOrderPlacement(
+                    assetId = ASSET_ID,
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = true,
+                    isPositionClosed = false,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN a sale of the whole position that fills WHEN it is placed THEN the screen underneath learns it is closed`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                createSellQuote(shares = HELD).right()
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                createPlaceResult(makingAmount = HELD, takingAmount = BigDecimal("11.01")).right()
+            val model = openSheet(order = SELL_ORDER)
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(placements).containsExactly(
+                PolymarketQuickOrderPlacement(
+                    assetId = ASSET_ID,
+                    side = PredictionOrderSide.SELL,
+                    isFillKnown = true,
+                    isPositionClosed = true,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN no answer from the exchange WHEN it is placed THEN the screen underneath learns of an order of unknown fill`() =
+        runSheetTest {
+            // Arrange
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(placements).containsExactly(
+                PolymarketQuickOrderPlacement(
+                    assetId = ASSET_ID,
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = false,
+                    isPositionClosed = false,
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN the signature is declined WHEN place is tapped THEN the screen underneath learns of nothing`() =
+        runSheetTest {
+            // Arrange
+            coEvery { signOrderInteractor(request = any()) } returns
+                PredictionOrderFailure.Signing(error = PolymarketSigningError.UserCancelled).left()
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(placements).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN the screen underneath learns of nothing`() =
+        runSheetTest {
+            // Arrange
+            coEvery { placeOrderUseCase(any(), any(), any(), any(), any()) } returns
+                PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match with FAK order").left()
+            val model = openSheet()
+
+            // Act
+            model.tapPlace()
+            runCurrent()
+
+            // Assert
+            assertThat(placements).isEmpty()
+        }
+
+    @Test
     fun `GIVEN an order the exchange finds no match for WHEN it is placed THEN a toast says so AND the sheet can place again`() =
         runSheetTest {
             // Arrange
@@ -652,6 +757,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     onDismiss = { dismissals++ },
                     hasLiveMarket = { hasLiveMarket },
                     onLiveMarketClick = { liveMarketClicks++ },
+                    onPlaced = { placements += it },
                 ),
             ),
             dispatchers = dispatchers,

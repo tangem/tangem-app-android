@@ -124,12 +124,16 @@ internal data class PolymarketCryptoOutcomeUM(
     val quickBet: ImmutableList<PolymarketCryptoQuickBetUM>? = null,
 )
 
-/** @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told */
+/**
+ * @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told
+ * @property isEnabled false for a row that cannot be chosen yet, e.g. while an order is being confirmed
+ */
 @Immutable
 internal data class PolymarketCryptoQuickBetUM(
     val action: Action,
     val title: TextReference,
     val caption: TextReference? = null,
+    val isEnabled: Boolean = true,
 ) {
 
     sealed interface Action {
