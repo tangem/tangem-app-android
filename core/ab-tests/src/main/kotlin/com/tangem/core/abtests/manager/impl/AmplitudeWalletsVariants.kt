@@ -57,10 +57,13 @@ internal class AmplitudeWalletsVariants(
 
         scope.launch {
             val users = launchUsers.await()
-            val deviceId = deviceIdSource.await()
-            users.forEach { user ->
-                val variants = fetch(user, deviceId)
-                state.update { it.copy(variants = it.variants + listOf(variants)) }
+            // No wallets, nothing to fetch: completing at once spares the startup the wait for the device id
+            if (users.isNotEmpty()) {
+                val deviceId = deviceIdSource.await()
+                users.forEach { user ->
+                    val variants = fetch(user, deviceId)
+                    state.update { it.copy(variants = it.variants + listOf(variants)) }
+                }
             }
             state.update { it.copy(isComplete = true) }
         }

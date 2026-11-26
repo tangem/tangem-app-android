@@ -15,6 +15,7 @@ import io.mockk.Runs
 import io.mockk.clearMocks
 import io.mockk.clearStaticMockk
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -257,6 +258,22 @@ internal class AmplitudeWalletsVariantsTest {
         // Assert
         verify(exactly = 1) { client.fetch(experimentUser(FIRST_USER, deviceId = null)) }
     }
+
+    @Test
+    fun `GIVEN no launch wallets WHEN getValue THEN the default is returned without waiting for the device id`() =
+        runTest {
+            // Arrange
+            val variants = createVariants()
+            variants.init()
+
+            // Act
+            variants.setLaunchUsers(emptyList())
+            val actual = variants.getValue(FLAG_KEY, CONTROL_VALUE)
+
+            // Assert
+            assertThat(actual).isEqualTo(CONTROL_VALUE)
+            coVerify(exactly = 0) { deviceIdSource.await() }
+        }
 
     @Test
     fun `GIVEN launch wallets already set WHEN set again THEN only the first set is fetched`() {
