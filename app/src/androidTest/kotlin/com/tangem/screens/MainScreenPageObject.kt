@@ -738,6 +738,15 @@ class MainScreenPageObject(private val semanticsProvider: SemanticsNodeInteracti
         }
     }
 
+    fun findAccountSectionByNameAndDescription(accountName: String, description: String): KNode {
+        return lazyList.child {
+            hasTestTag(MainScreenTestTags.ACCOUNT_LIST_ITEM)
+            hasAnyDescendant(withText(accountName))
+            hasAnyDescendant(withText(description))
+            useUnmergedTree = true
+        }
+    }
+
     /**
      * Scrolls the account row into view and collapses the top bar so the account's tokens (or the
      * empty placeholder) land within screen bounds after expansion. Click via [findAccountSectionByName].
