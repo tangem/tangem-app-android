@@ -29,6 +29,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
 ) : AppsFlyerConversionDataHandler, AppsFlyerDeepLinkHandler {
 
     private val isDeferredDeepLinkHandled = AtomicBoolean(false)
+    private val isDeferredPredictionsDelivered = AtomicBoolean(false)
 
     // A deferred click arrives both as UDL and as conversion data, in either order
     private val boundMarketingUids = ConcurrentHashMap.newKeySet<String>()
@@ -113,7 +114,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         return when (val target = AppsFlyerDeeplinkTarget.from(validValue)) {
             is AppsFlyerDeeplinkTarget.Known -> {
                 if (target.deeplink == AppsFlyerDeeplink.Predictions) {
-                    setPendingPredictions()
+                    setPendingPredictions(isDeferredDelivery)
                 } else {
                     storeNavigationDeeplink(target.deeplink.deepLinkValue)
                 }
@@ -167,7 +168,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         coroutineScope.launch { marketingUidBindingRepository.bind(validUid) }
     }
 
-    private fun setPendingPredictions() {
+    private fun setPendingPredictions(isDeferredDelivery: Boolean) {
+        if (isDeferredDelivery && !isDeferredPredictionsDelivered.compareAndSet(false, true)) {
+            TangemLogger.i("Skipping AppsFlyer predictions deep link: the deferred click is already delivered")
+            return
+        }
         pendingPredictionsDeeplink.set()
         TangemLogger.i("AppsFlyer predictions deep link pending")
     }
