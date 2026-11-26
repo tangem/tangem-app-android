@@ -254,6 +254,12 @@ internal object TransactionDomainModule {
 
     @Provides
     @Singleton
+    fun provideGetEvmPendingNonceUseCase(transactionRepository: TransactionRepository): GetEvmPendingNonceUseCase {
+        return GetEvmPendingNonceUseCase(transactionRepository)
+    }
+
+    @Provides
+    @Singleton
     fun provideSignUseCase(
         walletManagersFacade: WalletManagersFacade,
         cardSdkConfigRepository: CardSdkConfigRepository,

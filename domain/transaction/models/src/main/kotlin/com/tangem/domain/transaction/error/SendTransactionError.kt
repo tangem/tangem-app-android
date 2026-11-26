@@ -38,6 +38,20 @@ sealed class SendTransactionError {
         }
     }
 
+    fun getDescription(): String = when (this) {
+        is BlockchainSdkError -> message ?: "BlockchainSdkError"
+        is NetworkError -> message ?: "NetworkError"
+        is DataError -> message ?: "DataError"
+        is UnknownError -> ex?.message ?: "UnknownError"
+        is TangemSdkError -> "TangemSdkError code: $code"
+        DemoCardError -> "DemoCardError"
+        UserCancelledError -> "UserCancelledError"
+        is CreateAccountUnderfunded -> "CreateAccountUnderfunded"
+        GaslessFeeIncreased,
+        is SolanaGasless,
+        -> getAnalyticsDescription()
+    }
+
     companion object {
         const val USER_CANCELLED_ERROR_CODE = 50002
     }
