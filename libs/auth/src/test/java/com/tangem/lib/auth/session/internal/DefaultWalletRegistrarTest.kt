@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import arrow.core.None
+import arrow.core.Option
 import arrow.core.Some
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
@@ -28,6 +29,7 @@ import com.tangem.lib.auth.session.WalletSignatureBundle
 import com.tangem.lib.auth.session.WalletSigner
 import com.tangem.lib.auth.session.SessionTokens
 import com.tangem.lib.auth.session.SessionTokensStore
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.info.AppInfoProvider
@@ -54,6 +56,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.io.IOException
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -410,6 +413,51 @@ class DefaultWalletRegistrarTest {
         assertThat(result.isRight()).isTrue()
         assertThat(registeredIds()).containsExactly(OTHER_WALLET_ID)
         coVerify(exactly = 0) { authApi.unregisterWallet(any()) }
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN refused wallet WHEN forgetRefusedRegistration THEN drops the marker unless the session carries it`(
+        model: RefusedRegistrationModel,
+    ) = runTest {
+        // Arrange
+        preferencesDataStore.edit {
+            it[AuthPreferenceKeys.REGISTERED_WALLET_IDS_KEY] = setOf(WALLET_ID, OTHER_WALLET_ID)
+        }
+        coEvery { store.get() } returns model.storedTokens
+
+        // Act
+        val result = registrar.forgetRefusedRegistration(WALLET_ID)
+
+        // Assert
+        assertThat(result.isRight()).isTrue()
+        assertThat(registeredIds()).containsExactlyElementsIn(model.expectedRegisteredIds)
+    }
+
+    private fun provideTestModels() = listOf(
+        RefusedRegistrationModel(
+            name = "session without the wallet",
+            storedTokens = Some(sessionTokens().copy(walletIds = listOf(OTHER_WALLET_ID))),
+            expectedRegisteredIds = setOf(OTHER_WALLET_ID),
+        ),
+        RefusedRegistrationModel(
+            name = "no session",
+            storedTokens = None,
+            expectedRegisteredIds = setOf(OTHER_WALLET_ID),
+        ),
+        RefusedRegistrationModel(
+            name = "session linked after the refused request",
+            storedTokens = Some(sessionTokens().copy(walletIds = listOf(WALLET_ID, OTHER_WALLET_ID))),
+            expectedRegisteredIds = setOf(WALLET_ID, OTHER_WALLET_ID),
+        ),
+    )
+
+    data class RefusedRegistrationModel(
+        val name: String,
+        val storedTokens: Option<SessionTokens>,
+        val expectedRegisteredIds: Set<String>,
+    ) {
+        override fun toString(): String = name
     }
 
     @Test
