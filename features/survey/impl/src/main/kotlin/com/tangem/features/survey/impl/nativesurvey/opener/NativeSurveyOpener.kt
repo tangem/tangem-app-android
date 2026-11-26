@@ -1,6 +1,5 @@
 package com.tangem.features.survey.impl.nativesurvey.opener
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
@@ -11,6 +10,7 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.features.survey.SurveyFeatureEntry
 import com.tangem.features.survey.SurveyFeatureToggles
 import com.tangem.features.survey.impl.nativesurvey.model.NativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.model.SurveyEntry
@@ -92,7 +92,7 @@ internal class NativeSurveyOpener @Inject constructor(
      * means the survey is no longer wanted.
      */
     private fun List<Route>.canShowSurveyAfter(screenBeforeLoading: Route?): Boolean =
-        lastOrNull() == screenBeforeLoading && none { route -> route is AppRoute.NativeSurvey }
+        lastOrNull() == screenBeforeLoading && none { route -> route is SurveyFeatureEntry.NativeSurvey }
 
     private fun selectedUnlockedWallet(): UserWallet? =
         getSelectedWalletSyncUseCase().getOrNull()?.takeUnless(UserWallet::isLocked)
@@ -113,7 +113,7 @@ internal class NativeSurveyOpener @Inject constructor(
     }
 
     private fun Request.toRoute(userWallet: UserWallet, isAlreadyAnswered: Boolean, isFromCache: Boolean) =
-        AppRoute.NativeSurvey(
+        SurveyFeatureEntry.NativeSurvey(
             surveyId = surveyId,
             source = source,
             stage = stage,
@@ -125,14 +125,14 @@ internal class NativeSurveyOpener @Inject constructor(
         )
 
     private sealed interface Outcome {
-        data class Show(val route: AppRoute.NativeSurvey) : Outcome
+        data class Show(val route: SurveyFeatureEntry.NativeSurvey) : Outcome
         data object Failed : Outcome
         data object Disabled : Outcome
     }
 
     data class Request(
         val surveyId: Long,
-        val source: AppRoute.NativeSurvey.Source,
+        val source: SurveyFeatureEntry.NativeSurvey.Source,
         val stage: String,
         val repeatAfterDays: Int?,
         val retryAfterCloseDays: Int? = null,

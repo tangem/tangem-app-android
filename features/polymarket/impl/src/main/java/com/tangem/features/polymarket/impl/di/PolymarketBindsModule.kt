@@ -20,7 +20,9 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
+import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoClockFormat
 import com.tangem.features.polymarket.impl.crypto.model.PolymarketCryptoEventModel
@@ -48,6 +50,7 @@ import com.tangem.features.polymarket.impl.placeprediction.model.PlacePrediction
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSummaryModel
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionSlippageModel
 import com.tangem.features.polymarket.impl.onboarding.model.PolymarketOnboardingModel
+import com.tangem.features.polymarket.impl.quickorder.model.PolymarketQuickOrderModel
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -69,6 +72,9 @@ internal interface PolymarketBindsModule {
     fun providePolymarketWalletBlockComponentFactory(
         impl: DefaultPolymarketWalletBlockComponent.Factory,
     ): PolymarketWalletBlockComponent.Factory
+
+    @Binds
+    fun bindPolymarketWalletRelinker(impl: PolymarketWalletLinkRetry): PolymarketWalletRelinker
 }
 
 @Module
@@ -188,6 +194,11 @@ internal interface PolymarketModelModule {
     @IntoMap
     @ClassKey(PlacePredictionSlippageModel::class)
     fun bindPlacePredictionSlippageModel(impl: PlacePredictionSlippageModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(PolymarketQuickOrderModel::class)
+    fun bindPolymarketQuickOrderModel(impl: PolymarketQuickOrderModel): Model
 
     @Binds
     @IntoMap

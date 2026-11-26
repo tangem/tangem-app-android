@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class EarnProductsRegistryTest {
@@ -111,6 +112,34 @@ internal class EarnProductsRegistryTest {
             assertThat(actual).hasMessageThat().contains("Duplicate earn product ids")
         }
 
+        @ParameterizedTest
+        @MethodSource("provideSeparatorModels")
+        fun `GIVEN id holding the separator WHEN registry created THEN IllegalArgumentException is thrown`(
+            model: DuplicateIdsModel,
+        ) {
+            // Act
+            val actual = runCatching {
+                EarnProductsRegistry(products = model.products, rateSources = model.rateSources)
+            }.exceptionOrNull()
+
+            // Assert
+            assertThat(actual).isInstanceOf(IllegalArgumentException::class.java)
+            assertThat(actual).hasMessageThat().contains("Earn product ids hold a variant")
+        }
+
+        private fun provideSeparatorModels() = listOf(
+            DuplicateIdsModel(
+                name = "a product",
+                products = setOf(RankedProduct(id = EarnProductId("multi:first"), rank = 0)),
+                rateSources = emptySet(),
+            ),
+            DuplicateIdsModel(
+                name = "a rate source",
+                products = emptySet(),
+                rateSources = setOf(TestRateSource(id = EarnProductId("yield:first"), rank = 7)),
+            ),
+        )
+
         private fun provideTestModels() = listOf(
             DuplicateIdsModel(
                 name = "two products of one preset",
@@ -134,8 +163,10 @@ internal class EarnProductsRegistryTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Find {
 
+        private val multiOffer = RankedProduct(id = EarnProductId("multi"), rank = 3, hasVariants = true)
+
         private val registry = EarnProductsRegistry(
-            products = setOf(vault, staking, lending),
+            products = setOf(vault, staking, lending, multiOffer),
             rateSources = setOf(yieldSource),
         )
 
@@ -146,6 +177,33 @@ internal class EarnProductsRegistryTest {
 
             // Assert
             assertThat(actual).isEqualTo(staking)
+        }
+
+        @Test
+        fun `GIVEN offer id of a product with variants WHEN find THEN that product is returned`() {
+            // Act
+            val actual = registry.find(EarnProductId.offer(productKey = multiOffer.id.value, variant = "first"))
+
+            // Assert
+            assertThat(actual).isEqualTo(multiOffer)
+        }
+
+        @Test
+        fun `GIVEN offer id of a product without variants WHEN find THEN null is returned`() {
+            // Act
+            val actual = registry.find(EarnProductId.offer(productKey = lending.id.value, variant = "foo"))
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @Test
+        fun `GIVEN plain id lending WHEN find THEN returns lending`() {
+            // Act
+            val actual = registry.find(EarnProductId("lending"))
+
+            // Assert
+            assertThat(actual).isEqualTo(lending)
         }
 
         @Test
@@ -180,6 +238,15 @@ internal class EarnProductsRegistryTest {
         fun `GIVEN unknown id WHEN rankOf THEN Int MAX_VALUE is returned`() {
             // Act
             val actual = registry.rankOf(EarnProductId("unknown"))
+
+            // Assert
+            assertThat(actual).isEqualTo(Int.MAX_VALUE)
+        }
+
+        @Test
+        fun `GIVEN offer id of unknown key WHEN rankOf THEN Int MAX_VALUE is returned`() {
+            // Act
+            val actual = registry.rankOf(EarnProductId.offer(productKey = "unknown", variant = "x"))
 
             // Assert
             assertThat(actual).isEqualTo(Int.MAX_VALUE)
@@ -262,6 +329,7 @@ internal class EarnProductsRegistryTest {
 private class RankedProduct(
     override val id: EarnProductId,
     override val rank: Int,
+    override val hasVariants: Boolean = false,
     delegate: EarnProduct = createFakeEarnProduct(FakeEarnProductPreset.Lending),
 ) : EarnProduct by delegate
 

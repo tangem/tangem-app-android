@@ -170,6 +170,7 @@ internal object JointAccountDomainModule {
         batchCodec: JointBatchPayloadCodec,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
+        supportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): CreateJointOperationUseCase {
         return CreateJointOperationUseCase(
             repository = repository,
@@ -183,6 +184,7 @@ internal object JointAccountDomainModule {
             batchCodec = batchCodec,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
+            supportedNetworksRepository = supportedNetworksRepository,
         )
     }
 
@@ -279,6 +281,7 @@ internal object JointAccountDomainModule {
         refundReceiverProvider: JointRefundReceiverProvider,
         gasTokenResolver: JointGasTokenResolver,
         compositionVerifier: JointAccountCompositionVerifier,
+        supportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): SignJointOperationUseCase {
         return SignJointOperationUseCase(
             repository = repository,
@@ -293,6 +296,7 @@ internal object JointAccountDomainModule {
             refundReceiverProvider = refundReceiverProvider,
             gasTokenResolver = gasTokenResolver,
             compositionVerifier = compositionVerifier,
+            supportedNetworksRepository = supportedNetworksRepository,
         )
     }
 

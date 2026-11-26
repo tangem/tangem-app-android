@@ -1,9 +1,9 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
+import com.tangem.features.feed.entry.FeedInnerRoute
 import javax.inject.Inject
 
 /**
@@ -17,7 +17,7 @@ internal class NewsWebDeepLinkHandler @Inject constructor(
     override fun handle(request: DeepLinkRequest) {
         val articleId = extractArticleIdFromUri(request.uri)
         if (articleId != null) {
-            request.router.push(AppRoute.NewsDetails(newsId = articleId))
+            request.router.push(FeedInnerRoute.NewsDetails(newsId = articleId))
         } else {
             newsDeepLinkHandler.handle(request)
         }

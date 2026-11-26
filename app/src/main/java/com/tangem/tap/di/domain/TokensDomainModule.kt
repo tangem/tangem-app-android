@@ -4,6 +4,7 @@ import com.tangem.domain.account.status.usecase.IsCryptoCurrencyCouldHideUseCase
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.tokens.CardCryptoCurrencyFactory
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.exchange.RampStateManager
 import com.tangem.domain.express.ExpressServiceFetcher
 import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
@@ -58,6 +59,7 @@ internal object TokensDomainModule {
         stakingRepository: StakingRepository,
         storiesRepository: StoriesRepository,
         dispatchers: CoroutineDispatcherProvider,
+        jointSupportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): GetCryptoCurrencyActionsUseCase {
         return GetCryptoCurrencyActionsUseCase(
             rampManager = rampStateManager,
@@ -65,6 +67,7 @@ internal object TokensDomainModule {
             stakingRepository = stakingRepository,
             storiesRepository = storiesRepository,
             dispatchers = dispatchers,
+            jointSupportedNetworksRepository = jointSupportedNetworksRepository,
         )
     }
 

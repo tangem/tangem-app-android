@@ -10,7 +10,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
-import com.tangem.common.routing.AppRoute.Swap.AccountFlow
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.account.status.supplier.SingleAccountStatusSupplier
@@ -24,7 +24,9 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
+import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
@@ -69,7 +71,9 @@ import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.domain.transfer.SwapTransferInteractor
 import com.tangem.feature.swap.ui.transfer.SwapTransferStateBuilder
+import com.tangem.features.swap.SwapFeatureToggles
 import com.tangem.features.commonfeatures.api.choosetoken.ChooseTokenBridge
+import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadTrigger
 import com.tangem.features.swap.SwapComponent
 import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
@@ -102,6 +106,7 @@ internal abstract class SwapModelTestBase {
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val saveBlockchainErrorUseCase: SaveBlockchainErrorUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
+    protected val feedbackFeatureToggles: FeedbackFeatureToggles = mockk(relaxed = true)
     protected val getMinimumTransactionAmountSyncUseCase: GetMinimumTransactionAmountSyncUseCase =
         mockk(relaxed = true)
     protected val getExplorerTransactionUrlUseCase: GetExplorerTransactionUrlUseCase = mockk(relaxed = true)
@@ -132,6 +137,8 @@ internal abstract class SwapModelTestBase {
     protected val predictionWithdrawalTracker: PredictionWithdrawalTracker = mockk(relaxUnitFun = true)
     protected val predictionFundingWindow: PredictionFundingWindow = mockk(relaxUnitFun = true)
     protected val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase = mockk(relaxed = true)
+    protected val swapFeatureToggles: SwapFeatureToggles = mockk(relaxed = true)
+    protected val polymarketWalletRelinker: PolymarketWalletRelinker = mockk(relaxed = true)
     protected val allowPermissionsHandler: AllowPermissionsHandler = mockk(relaxed = true)
     protected val getSwapUiModeUseCase: GetSwapUiModeUseCase = mockk(relaxed = true)
     protected val setSwapUiModeUseCase: SetSwapUiModeUseCase = mockk(relaxed = true)
@@ -266,6 +273,7 @@ internal abstract class SwapModelTestBase {
         getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
         saveBlockchainErrorUseCase = saveBlockchainErrorUseCase,
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
+        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
         getMinimumTransactionAmountSyncUseCase = getMinimumTransactionAmountSyncUseCase,
         getExplorerTransactionUrlUseCase = getExplorerTransactionUrlUseCase,
         shouldShowStoriesInteractor = shouldShowStoriesInteractor,
@@ -295,6 +303,7 @@ internal abstract class SwapModelTestBase {
         predictionFundingWindow = predictionFundingWindow,
         derivePolymarketAddressesUseCase = derivePolymarketAddressesUseCase,
         allowPermissionsHandler = allowPermissionsHandler,
+        swapFeatureToggles = swapFeatureToggles,
         getSwapUiModeUseCase = getSwapUiModeUseCase,
         setSwapUiModeUseCase = setSwapUiModeUseCase,
         calculateAmountUseCase = calculateAmountUseCase,
@@ -306,6 +315,7 @@ internal abstract class SwapModelTestBase {
             getCurrencyUSDQuoteUseCase = getCurrencyUSDQuoteUseCase,
         ),
         getPredictionDepositCurrencyStatusesUseCase = getPredictionDepositCurrencyStatusesUseCase,
+        polymarketWalletRelinker = polymarketWalletRelinker,
         backupErrorWarningSender = backupErrorWarningSender,
         collectiblesAccountStatusFetcher = collectiblesAccountStatusFetcher,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,

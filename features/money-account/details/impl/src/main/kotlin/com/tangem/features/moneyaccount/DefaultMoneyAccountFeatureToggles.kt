@@ -15,4 +15,9 @@ internal class DefaultMoneyAccountFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.TWI_1525_MONEY_ACCOUNT_YIELD_MODE_ENABLED,
         )
+
+    override val isBankWithdrawFeeBreakdownEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED,
+        )
 }

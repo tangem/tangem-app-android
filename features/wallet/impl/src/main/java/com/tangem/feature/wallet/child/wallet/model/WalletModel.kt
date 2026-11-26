@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
@@ -82,6 +81,8 @@ import com.tangem.feature.wallet.presentation.wallet.utils.ScreenLifecycleProvid
 import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
+import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
@@ -164,6 +165,7 @@ internal class WalletModel @Inject constructor(
 
     val askBiometryModelCallbacks = AskBiometryModelCallbacks()
     val tangemPayKycRejectedCallbacks = TangemPayKycRejectedCallbacks()
+    val moneyAccountActivationCallback = MoneyAccountActivationCallback()
     val askForPushNotificationsModelCallbacks = AskForPushNotificationsCallbacks()
     val uiState: StateFlow<WalletScreenState> = stateHolder.uiState
 
@@ -359,7 +361,7 @@ internal class WalletModel @Inject constructor(
                     analyticsEventsHandler.send(
                         WalletScreenAnalyticsEvent.MainScreen.ScreenOpened(
                             hasMobileWallet = hasMobileWallet,
-                            accountsCount = accountList?.accountsCountWithoutJoint(),
+                            accountsCount = accountList?.personalAccountsCount(),
                             jointAccountsCounts = jointAccountsCounts,
                             isBackedUp = isWalletBackedUpUseCase(selectedWallet),
                             completedBackups = getCompletedBackupsUseCase(selectedWallet),
@@ -950,7 +952,7 @@ internal class WalletModel @Inject constructor(
                     address = target.address,
                     amount = target.amount?.parseBigDecimal(target.currency.decimals),
                     tag = target.memo,
-                    entryType = AppRoute.Send.EntryType.QR,
+                    entryType = SendFeatureEntry.Send.EntryType.QR,
                 )
             }
             is QrSendTarget.Multiple -> {
@@ -1027,6 +1029,12 @@ internal class WalletModel @Inject constructor(
         }
     }
 
+    inner class MoneyAccountActivationCallback : MoneyAccountActivationComponent.ModelCallback {
+        override fun onActivationDismiss() {
+            innerWalletRouter.dialogNavigation.dismiss()
+        }
+    }
+
     inner class TangemPayKycRejectedCallbacks : KycRejectedCallbacks {
         override fun onClickYourProfile(userWalletId: UserWalletId) {
             clickIntents.onKycRejectedOpenProfileClicked(userWalletId)
@@ -1069,8 +1077,8 @@ private fun AccountList.listedJointAccountIds(): Set<String> = accounts
     .filterIsInstance<Account.Joint>()
     .mapTo(mutableSetOf()) { it.accountId.value.lowercase() }
 
-// Joint accounts are reported by their own counters
-internal fun AccountList.accountsCountWithoutJoint(): Int = accounts.count { it !is Account.Joint }
+/** Joint accounts are reported by their own counters; Payment, Money and the other service accounts by none */
+internal fun AccountList.personalAccountsCount(): Int = accounts.count { it is Account.Personal }
 
 /** Archived joint accounts are not in [accountList], so only the statuses of the accounts it holds are counted */
 internal fun jointAccountsCounts(

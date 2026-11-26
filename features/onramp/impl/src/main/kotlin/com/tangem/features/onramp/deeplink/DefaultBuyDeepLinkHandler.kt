@@ -1,6 +1,6 @@
 package com.tangem.features.onramp.deeplink
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
@@ -17,7 +17,7 @@ internal class DefaultBuyDeepLinkHandler @Inject constructor(
                 TangemLogger.e("Error on getting user wallet: $it")
             },
             ifRight = { userWallet ->
-                request.router.push(AppRoute.BuyCrypto(userWallet.walletId))
+                request.router.push(OnrampFeatureEntry.Buy(userWallet.walletId))
             },
         )
     }

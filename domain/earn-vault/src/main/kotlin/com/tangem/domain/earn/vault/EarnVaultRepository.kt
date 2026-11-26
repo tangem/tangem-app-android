@@ -3,11 +3,15 @@ package com.tangem.domain.earn.vault
 import arrow.core.Either
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
+import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
 
 /** Only EVM markets: the backend's other chain families are not supported by the app */
 interface EarnVaultRepository {
@@ -34,4 +38,20 @@ interface EarnVaultRepository {
         marketId: EarnVaultMarketId,
         period: EarnVaultApyPeriod,
     ): Either<EarnVaultError, EarnVaultApyHistory>
+
+    /** [amount] is in the market token's units and must be positive and representable in its decimals */
+    suspend fun prepareDeposit(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal,
+    ): Either<EarnVaultError, EarnVaultDepositPreparation>
+
+    /** A null [amount] withdraws the entire position */
+    suspend fun prepareWithdraw(
+        userWalletId: UserWalletId,
+        marketId: EarnVaultMarketId,
+        address: String,
+        amount: BigDecimal?,
+    ): Either<EarnVaultError, EarnVaultWithdrawPreparation>
 }

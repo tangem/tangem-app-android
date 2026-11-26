@@ -25,6 +25,7 @@ import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingBo
 import com.tangem.features.collectibles.impl.onboarding.CollectiblesOnboardingComponent
 import com.tangem.features.collectibles.impl.onboarding.model.converter.CollectiblesOnboardingUMConverter
 import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
@@ -45,6 +46,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val createOrReactivateCollectiblesAccountUseCase: CreateOrReactivateCollectiblesAccountUseCase,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
+    private val storiesPreloader: CollectiblesStoriesPreloader,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -66,22 +68,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     val bottomSheetNavigation = SlotNavigation<CollectiblesOnboardingBottomSheetConfig>()
 
     init {
-        preloadStory()
-    }
-
-    @Suppress("EmptyFunctionBlock")
-    private fun preloadStory() {
-        // TODO([REDACTED_TASK_KEY]): nothing to warm while the slides are local — see the TODO in
-        //  CollectiblesStoriesUMConverter. With a backend story, fetch it here with `refresh = true` and preload
-        //  its images, the way YieldBoostStoryPreloader does.
-    }
-
-    @Suppress("FunctionOnlyReturningConstant")
-    private fun isStoryReady(): Boolean {
-        // TODO([REDACTED_TASK_KEY]): local slides are always there. With a backend story this asks
-        //  ShouldShowStoriesInteractor / GetStoryContentUseCase and starts returning false — the case
-        //  onCreateAccountClick already handles.
-        return true
+        storiesPreloader.preload()
     }
 
     private fun onCloseClick() {
@@ -118,8 +105,8 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     private suspend fun isRegionAllowed(): Boolean {
         val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
 
-        return handleRegionStatus(status, messageSender) {
-            bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.RegionRestricted)
+        return handleRegionStatus(status) { countryCode ->
+            bottomSheetNavigation.activate(CollectiblesOnboardingBottomSheetConfig.RegionRestricted(countryCode))
             // Keeps the loader while the sheet rises, or the button's label flashes back first
             delay(300.milliseconds)
         }
@@ -140,7 +127,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
         val main = CollectiblesRoute.Main(userWalletId = params.userWalletId)
 
-        if (isStoryReady()) {
+        if (storiesPreloader.isReady()) {
             router.replaceAll(main, CollectiblesRoute.Stories)
         } else {
             router.replaceAll(main)

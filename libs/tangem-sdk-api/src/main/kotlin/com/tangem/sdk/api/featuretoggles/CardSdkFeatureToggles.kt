@@ -5,4 +5,7 @@ package com.tangem.sdk.api.featuretoggles
  *
 [REDACTED_AUTHOR]
  */
-interface CardSdkFeatureToggles
+interface CardSdkFeatureToggles {
+
+    val isNewUserCodeFlowsEnabled: Boolean
+}

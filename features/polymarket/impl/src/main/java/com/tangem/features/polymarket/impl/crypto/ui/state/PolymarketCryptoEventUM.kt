@@ -9,6 +9,7 @@ import com.tangem.features.polymarket.impl.common.PolymarketResolutionSourceUM
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.collections.immutable.ImmutableList
+import java.math.BigDecimal
 
 /** State of the crypto Up/Down event screen. */
 @Immutable
@@ -74,6 +75,7 @@ internal sealed interface PolymarketCryptoBodyUM {
      * @property points the coin's prices, oldest first; the same list instance as long as nothing changed
      * @property targetLabel the complete caption of the price-to-beat line, price included
      * @property freezeAtMillis the moment the chart stops at, for a window that has ended
+     * @property minimumPriceSpan the least price difference the chart's scale spreads over its height
      */
     data class Chart(
         val chartId: String,
@@ -81,6 +83,7 @@ internal sealed interface PolymarketCryptoBodyUM {
         val targetPrice: Double?,
         val targetLabel: TextReference,
         val freezeAtMillis: Long?,
+        val minimumPriceSpan: Double,
     ) : PolymarketCryptoBodyUM
 
     /** The window ended with no chart on screen, so its result takes the chart's place. */
@@ -108,7 +111,11 @@ internal data class PolymarketCryptoFooterUM(
     enum class LiveLink { Hidden, Shown, Loading }
 }
 
-/** @property price share price of the outcome, e.g. "53¢", or a dash when unknown */
+/**
+ * @property price share price of the outcome, e.g. "53¢", or a dash when unknown
+ * @property isEnabled the outcome has something to offer and its menu is not open
+ * @property quickBet what the menu of the outcome offers; present while the menu is open
+ */
 @Immutable
 internal data class PolymarketCryptoOutcomeUM(
     val assetId: String,
@@ -116,7 +123,29 @@ internal data class PolymarketCryptoOutcomeUM(
     val price: TextReference,
     val accent: PolymarketOutcomeAccent,
     val isEnabled: Boolean,
+    val quickBet: ImmutableList<PolymarketCryptoQuickBetUM>? = null,
 )
+
+/**
+ * @property caption what the choice brings, e.g. "Win $20.00"; absent when it cannot be told
+ * @property isEnabled false for a row that cannot be chosen yet, e.g. while an order is being confirmed
+ */
+@Immutable
+internal data class PolymarketCryptoQuickBetUM(
+    val action: Action,
+    val title: TextReference,
+    val caption: TextReference? = null,
+    val isEnabled: Boolean = true,
+) {
+
+    sealed interface Action {
+
+        /** @property amount the stake; without one it is left to be entered */
+        data class Buy(val amount: BigDecimal?) : Action
+
+        data object CashOut : Action
+    }
+}
 
 /**
  * What the price chart needs besides its data: the clock it runs on and the way it writes prices and times.

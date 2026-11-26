@@ -224,7 +224,14 @@ private fun LimitRow(
         divider = divider,
         contentLead = TangemRowContentLead.Equal,
         verticalAlignment = TangemRowVerticalAlignment.Center,
-        titleSlot = { TangemRowText(modifier = titleModifier, text = title, role = TangemRowTextRole.Title) },
+        titleSlot = {
+            TangemRowText(
+                modifier = titleModifier,
+                text = title,
+                role = TangemRowTextRole.Title,
+                maxLines = Int.MAX_VALUE,
+            )
+        },
         valueSlot = { TangemPayRowValueText(text = value.resolveReference(), modifier = valueModifier) },
     )
 }

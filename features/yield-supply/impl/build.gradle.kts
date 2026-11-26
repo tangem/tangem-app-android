@@ -14,9 +14,14 @@ dependencies {
 
     /** Feature */
     implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.moneyAccount.details.api)
     implementation(projects.features.send.api)
     implementation(projects.features.marketing.api)
+    implementation(projects.features.onramp.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.feed.api)
+    implementation(projects.features.stories.api)
+    implementation(projects.features.tokendetails.api)
 
     /** Core */
     implementation(projects.core.abTests)

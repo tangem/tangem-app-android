@@ -24,6 +24,7 @@ internal class CollectiblesStackAnimation(initialRoute: CollectiblesRoute) {
             this is CollectiblesRoute.ConfirmOrder ||
             this is CollectiblesRoute.PackOpenFailed ||
             this is CollectiblesRoute.Inventory ||
+            this is CollectiblesRoute.ActivityLog ||
             this is CollectiblesRoute.NftDetails
 
     val animation: StackAnimation<CollectiblesRoute, ComposableContentComponent> = stackAnimation { child ->

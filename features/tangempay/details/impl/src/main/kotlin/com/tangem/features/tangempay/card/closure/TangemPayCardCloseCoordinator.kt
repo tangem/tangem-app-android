@@ -13,7 +13,10 @@ import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
@@ -36,10 +39,14 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
     private val analytics: AnalyticsEventHandler,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
     private val appCoroutineScope: AppCoroutineScope,
+    private val paySupportRouting: PaySupportRouting,
 ) {
 
     val closedCards: SharedFlow<TangemPayClosedCard>
         field = MutableSharedFlow(extraBufferCapacity = CLOSED_CARDS_BUFFER)
+
+    val noMailAppCards: SharedFlow<TangemPayNoMailAppCard>
+        field = MutableSharedFlow(extraBufferCapacity = NO_MAIL_APP_CARDS_BUFFER)
 
     suspend fun close(card: TangemPayClosingCard): Either<TangemPayApiError, Unit> = closeTangemPayCardUseCase(
         userWalletId = card.userWalletId,
@@ -54,17 +61,32 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
         analytics.send(TangemPayAnalyticsEvents.CloseCardErrorDismissed())
     }
 
-    fun contactSupport(userWalletId: UserWalletId, customerId: String?) {
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
-        if (customerId == null) return
+    fun contactSupport(card: TangemPayClosingCard) {
+        val paySupportContext = paySupportRouting.context(
+            source = PaySupportSource.CLOSE_CARD_ERROR,
+            customerId = card.customerId,
+            card = card.card,
+        )
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
+        val customerId = card.customerId ?: return
         appCoroutineScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.FeatureIsBeta(
-                    walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
+                    walletMetaInfo = WalletMetaInfo(userWalletId = card.userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = paySupportContext,
+            ).onLeft { error -> emitNoMailAppCard(card = card, error = error) }
         }
+    }
+
+    private fun emitNoMailAppCard(card: TangemPayClosingCard, error: NoMailAppError) {
+        noMailAppCards.tryEmit(
+            TangemPayNoMailAppCard(userWalletId = card.userWalletId, cardId = card.card.id, error = error),
+        )
     }
 
     private fun onOrderEnded(card: TangemPayClosingCard, isCompleted: Boolean) {
@@ -79,7 +101,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
             uiMessageSender.send(
                 ModalMessage(
                     closeCardErrorModalUM(
-                        onContactSupportClick = { contactSupport(card.userWalletId, card.customerId) },
+                        onContactSupportClick = { contactSupport(card) },
                         onOkClick = ::onCloseErrorDismissed,
                     ),
                 ),
@@ -95,6 +117,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
 
     private companion object {
         const val CLOSED_CARDS_BUFFER = 4
+        const val NO_MAIL_APP_CARDS_BUFFER = 1
     }
 }
 
@@ -108,4 +131,10 @@ internal data class TangemPayClosingCard(
 internal data class TangemPayClosedCard(
     val userWalletId: UserWalletId,
     val cardId: String,
+)
+
+internal data class TangemPayNoMailAppCard(
+    val userWalletId: UserWalletId,
+    val cardId: String,
+    val error: NoMailAppError,
 )

@@ -1,6 +1,8 @@
 package com.tangem.features.tangempay.txhistory.details
 
 import androidx.compose.runtime.Stable
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
@@ -12,10 +14,14 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.tangempay.repository.CashbackRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.repository.TangemPayTxHistoryRepository
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.Job
@@ -35,10 +41,13 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
     private val tangemPayTxHistoryRepository: TangemPayTxHistoryRepository,
     private val cashbackRepository: CashbackRepository,
     private val analytics: AnalyticsEventHandler,
+    private val paySupportRouting: PaySupportRouting,
     paramsContainer: ParamsContainer,
 ) : Model() {
 
     private val params = paramsContainer.require<TangemPayTransactionBottomSheetComponent.Params>()
+
+    val paySupportSlotNavigation = SlotNavigation<PaySupportAddressComponent.Params>()
 
     private val transaction = MutableStateFlow(params.transaction)
     private val transactionLoadState = MutableStateFlow(TransactionLoadState.Loading)
@@ -154,18 +163,38 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
     }
 
     private fun dispute(customerId: String) {
+        val paySupportContext = paySupportRouting.context(
+            source = PaySupportSource.TRANSACTION_DETAILS,
+            customerId = customerId,
+        )
         analytics.send(TangemPayAnalyticsEvents.SupportOnTransactionPopupClicked())
-        analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+        analytics.send(
+            paySupportContext?.toRequestSupportEvent()
+                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+        )
         modelScope.launch {
             val walletMetaInfo = getWalletMetaInfoUseCase.invoke(params.userWalletId).getOrNull() ?: return@launch
 
             sendFeedbackEmailUseCase.invoke(
-                FeedbackEmailType.TangemPay.Dispute(
+                type = FeedbackEmailType.TangemPay.Dispute(
                     item = params.transaction,
                     walletMetaInfo = walletMetaInfo,
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = paySupportContext,
+            ).onLeft { error ->
+                paySupportContext?.let { openPaySupportAddress(error = error, sourceId = it.source.id) }
+            }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        paySupportSlotNavigation.activate(
+            PaySupportAddressComponent.Params(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 }

@@ -17,6 +17,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.components.TangemPayWithdrawHubComponent
@@ -35,6 +36,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
     private val txHistoryComponentFactory: TxHistoryComponent.Factory,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val bankingDetailsErrorComponentFactory: TangemPayBankingDetailsErrorComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val bankTransferOnrampDetailsComponentFactory: TangemPayBankTransferOnrampDetailsComponent.Factory,
     private val withdrawHubComponentFactory: TangemPayWithdrawHubComponent.Factory,
     private val bankDetailsAnalytics: MoneyAccountBankDetailsAnalytics,
@@ -76,6 +78,7 @@ internal class DefaultMoneyAccountDetailsComponent @AssistedInject constructor(
             txHistoryComponentFactory = txHistoryComponentFactory,
             tokenReceiveComponentFactory = tokenReceiveComponentFactory,
             bankingDetailsErrorComponentFactory = bankingDetailsErrorComponentFactory,
+            paySupportAddressComponentFactory = paySupportAddressComponentFactory,
             yieldSupplyComponentFactory = yieldSupplyComponentFactory,
         )
         is MoneyAccountDetailsRoute.BankDetails -> bankTransferOnrampDetailsComponentFactory.create(

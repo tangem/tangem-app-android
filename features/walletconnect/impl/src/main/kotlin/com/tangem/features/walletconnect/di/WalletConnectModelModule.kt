@@ -51,6 +51,11 @@ internal interface WalletConnectModelModule {
 
     @Binds
     @IntoMap
+    @ClassKey(McpIntentsHistoryModel::class)
+    fun bindMcpIntentsHistoryModel(model: McpIntentsHistoryModel): Model
+
+    @Binds
+    @IntoMap
     @ClassKey(WcSignTransactionModel::class)
     fun bindWcSignTransactionModel(model: WcSignTransactionModel): Model
 

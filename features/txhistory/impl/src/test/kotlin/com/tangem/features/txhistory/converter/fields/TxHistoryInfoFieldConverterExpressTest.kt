@@ -510,10 +510,12 @@ internal class TxHistoryInfoFieldConverterExpressTest {
             status = status,
             createdAtMillis = 100,
             provider = null,
+            providerId = "provider-id",
             payinHash = null,
             payoutHash = null,
             fromAddress = fromAddress,
             payoutAddress = payoutAddress,
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(networkId = "eth", contractAddress = "0"),
                 amount = fromAmount,

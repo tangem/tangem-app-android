@@ -14,6 +14,8 @@ dependencies {
     /** Api */
     api(projects.features.createWalletStart.api)
     api(projects.features.onboardingV2.api)
+    implementation(projects.features.hotWallet.api)
+    implementation(projects.features.wallet.api)
 
     /** Project - Domain */
     api(projects.domain.card)

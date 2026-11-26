@@ -162,6 +162,12 @@ private fun EarnApyChartContentNoDataPreview() {
     PreviewHost(state = previewState(barsCount = 0))
 }
 
+@Preview(name = "Negative points", widthDp = 360)
+@Composable
+private fun EarnApyChartContentNegativePreview() {
+    PreviewHost(state = previewState(hasNegativePoints = true))
+}
+
 @Preview(name = "No calculator button", widthDp = 360)
 @Composable
 private fun EarnApyChartContentNoCalculatorPreview() {
@@ -186,8 +192,10 @@ private fun previewState(
     selectedBar: Int? = null,
     isLoading: Boolean = false,
     hasCalculator: Boolean = true,
+    hasNegativePoints: Boolean = false,
 ): EarnApyChartUM {
-    val values = if (isLoading) emptyList() else List(barsCount) { 1.5 + 7.0 * abs(sin(it * 0.5)) }
+    val offset = if (hasNegativePoints) -4.0 else 0.0
+    val values = if (isLoading) emptyList() else List(barsCount) { 1.5 + 7.0 * abs(sin(it * 0.5)) + offset }
 
     return EarnApyChartUM(
         periods = listOf("1M", "3M", "6M")
@@ -204,7 +212,10 @@ private fun previewState(
         currentRate = stringReference("4.49%"),
         bars = values.map { EarnApyBarUM(value = it, tooltip = stringReference("%.2f%% · Mar 12, 2026".format(it))) }
             .toImmutableList(),
-        scale = EarnApyChartAxis.scaleOf(tallestColumn = values.maxOrNull() ?: 0.0),
+        scale = EarnApyChartAxis.scaleOf(
+            lowestColumn = values.minOrNull() ?: 0.0,
+            tallestColumn = values.maxOrNull() ?: 0.0,
+        ),
         average = EarnApyAverageUM(
             value = 5.12,
             text = stringReference("Avg 5.12%"),

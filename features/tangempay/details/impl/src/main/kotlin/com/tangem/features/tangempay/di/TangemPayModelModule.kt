@@ -28,6 +28,7 @@ import com.tangem.features.tangempay.orderCard.impl.model.TangemPayOrderCardMode
 import com.tangem.features.tangempay.orderCard.impl.model.TangemPayOrderCardSuccessModel
 import com.tangem.features.tangempay.orderCard.impl.model.TangemPayOrderCardTypeModel
 import com.tangem.features.tangempay.orderCard.impl.model.TangemPayReissuePlasticCardModel
+import com.tangem.features.tangempay.support.model.PaySupportAddressModel
 import com.tangem.features.tangempay.tiers.current.TangemPayCurrentPlanModel
 import com.tangem.features.tangempay.tiers.select.TangemPaySelectPlanModel
 import com.tangem.features.tangempay.txhistory.TangemPayTxHistoryModel
@@ -84,6 +85,11 @@ internal interface TangemPayModelModule {
     @IntoMap
     @ClassKey(TangemPayAddFundsModel::class)
     fun bindTangemPayAddFundsModel(model: TangemPayAddFundsModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(PaySupportAddressModel::class)
+    fun bindPaySupportAddressModel(model: PaySupportAddressModel): Model
 
     @Binds
     @IntoMap

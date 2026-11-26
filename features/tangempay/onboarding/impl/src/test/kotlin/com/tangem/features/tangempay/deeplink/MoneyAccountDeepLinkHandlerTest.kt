@@ -2,8 +2,8 @@ package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
 import arrow.core.right
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.account.AccountStatus
@@ -12,6 +12,9 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
@@ -44,14 +47,14 @@ internal class MoneyAccountDeepLinkHandlerTest {
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher = mockk()
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier = mockk()
 
-    private val onboarding = AppRoute.TangemPayOnboarding(AppRoute.TangemPayOnboarding.Mode.Deeplink(deeplink = LINK))
+    private val onboarding = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.Deeplink(deeplink = LINK))
 
     @BeforeEach
     fun setUp() {
         clearMocks(router, userWalletsListRepository, moneyAccountStatusFetcher, moneyAccountStatusSupplier)
         mockkObject(TangemLogger)
         every { TangemLogger.i(any()) } just Runs
-        every { router.popTo(any<AppRoute>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
+        every { router.popTo(any<FeatureEntry>(), any()) } answers { secondArg<(Boolean) -> Unit>().invoke(true) }
         coEvery { userWalletsListRepository.selectedUserWalletSync() } returns wallet(isLocked = false)
         coEvery { moneyAccountStatusFetcher(any<UserWalletId>()) } returns Unit.right()
     }
@@ -71,9 +74,9 @@ internal class MoneyAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 1) {
-            router.push(route = AppRoute.MoneyAccountDetails(userWalletId = USER_WALLET_ID), onComplete = any())
+            router.push(route = MoneyAccountDetailsFeatureEntry(userWalletId = USER_WALLET_ID), onComplete = any())
         }
     }
 
@@ -87,7 +90,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.popTo(route = AppRoute.Wallet, onComplete = any()) }
+        verify(exactly = 1) { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -146,7 +149,7 @@ internal class MoneyAccountDeepLinkHandlerTest {
 
             // Assert
             verify(exactly = 0) { router.push(any(), any()) }
-            verify(exactly = 0) { router.popTo(any<AppRoute>(), any()) }
+            verify(exactly = 0) { router.popTo(any<FeatureEntry>(), any()) }
             coVerify(exactly = 0) { moneyAccountStatusFetcher(any<UserWalletId>()) }
         }
 

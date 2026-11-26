@@ -19,4 +19,7 @@ dependencies {
 
     /** Domain */
     api(projects.domain.models)
+
+    /** Kotlin */
+    api(deps.arrow.core)
 }

@@ -3,7 +3,7 @@ package com.tangem.features.yield.supply.impl.active.model
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.tangem.common.TangemBlogUrlBuilder
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router

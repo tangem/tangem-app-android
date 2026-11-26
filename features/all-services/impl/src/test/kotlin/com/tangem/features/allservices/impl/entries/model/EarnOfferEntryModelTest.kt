@@ -1,5 +1,16 @@
 package com.tangem.features.allservices.impl.entries.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.domain.models.earn.PreselectedEarnType
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.verify
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -18,13 +29,16 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class EarnOfferEntryModelTest {
 
     private val getBestEarnOfferUseCase: GetBestEarnOfferUseCase = mockk()
+    private val router: Router = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(getBestEarnOfferUseCase)
+        clearMocks(getBestEarnOfferUseCase, router, analyticsEventHandler)
     }
 
     @Test
@@ -70,9 +84,48 @@ internal class EarnOfferEntryModelTest {
         model.onDestroy()
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN an earn type WHEN clicked THEN item click sent and Earn opens locked to it from All Services`(
+        model: ClickModel,
+    ) = runTest {
+        // Arrange
+        coEvery { getBestEarnOfferUseCase(model.type) } returns Either.Right(null)
+        val entryModel = createModel(type = model.type, testScope = this)
+
+        // Act
+        entryModel.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(model.item)) }
+        verify(exactly = 1) {
+            router.push(
+                FeedFeatureEntry.Earn(
+                    preselectedEarnType = model.preselectedType,
+                    isTypeLocked = true,
+                    source = ScreensSources.AllServices,
+                ),
+            )
+        }
+        entryModel.onDestroy()
+    }
+
+    private fun provideTestModels() = listOf(
+        ClickModel(EarnType.STAKING, PreselectedEarnType.Staking, AllServicesAnalyticsEvent.Item.Staking),
+        ClickModel(EarnType.YIELD, PreselectedEarnType.Yield, AllServicesAnalyticsEvent.Item.YieldMode),
+    )
+
+    internal data class ClickModel(
+        val type: EarnType,
+        val preselectedType: PreselectedEarnType,
+        val item: AllServicesAnalyticsEvent.Item,
+    )
+
     private fun createModel(type: EarnType, testScope: TestScope) = EarnOfferEntryModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         paramsContainer = MutableParamsContainer(value = type),
+        router = router,
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
         getBestEarnOfferUseCase = getBestEarnOfferUseCase,
     )
 

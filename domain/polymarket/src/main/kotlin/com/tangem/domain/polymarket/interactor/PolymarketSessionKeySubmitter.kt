@@ -1,6 +1,7 @@
 package com.tangem.domain.polymarket.interactor
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.ensure
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketClobIdentity
@@ -44,13 +45,46 @@ internal class PolymarketSessionKeySubmitter(
                 PolymarketSessionKeyLifecycleError.StaleSignature(cause = null)
             }
             val result = relay.authorize(userWalletId, authorization)
+            val busyResendDelay = busyResendDelay(result, authorization.deadline)
             val rejection = result.leftOrNull() as? PolymarketSessionKeyError.RelayerRejected
-            if (rejection == null || retriesLeft == 0) return authorization to send { result }
-            retriesLeft--
-            TangemLogger.i("Polymarket session key authorization rejected by the relayer, sending it again: $rejection")
-            delay(RELAYER_REJECTION_RETRY_DELAY)
+            when {
+                busyResendDelay != null -> {
+                    TangemLogger.i("Polymarket wallet busy, sending the same authorization in $busyResendDelay")
+                    delay(busyResendDelay)
+                }
+                rejection != null && retriesLeft > 0 -> {
+                    retriesLeft--
+                    TangemLogger.i(
+                        "Polymarket session key authorization rejected by the relayer, sending it again: $rejection",
+                    )
+                    delay(RELAYER_REJECTION_RETRY_DELAY)
+                }
+                else -> return authorization to send { result }
+            }
         }
     }
+
+    suspend fun SessionKeyOperationScope.sendRevocation(
+        userWalletId: UserWalletId,
+        revocation: PolymarketSessionKeyRevocation,
+    ): PolymarketSessionKey = send {
+        val result = relay.revoke(userWalletId, revocation)
+        val busyResendDelay = busyResendDelay(result, revocation.deadline) ?: return@send result
+        if (isAnotherChangeSettling(userWalletId, revocation)) {
+            TangemLogger.i("Polymarket wallet busy with another session key change, the revocation is not sent again")
+            return@send result
+        }
+        TangemLogger.i("Polymarket wallet busy, sending the same revocation in $busyResendDelay")
+        delay(busyResendDelay)
+        relay.revoke(userWalletId, revocation)
+    }
+
+    private suspend fun isAnotherChangeSettling(
+        userWalletId: UserWalletId,
+        revocation: PolymarketSessionKeyRevocation,
+    ): Boolean = relay.isAnotherChangeSettling(userWalletId, besides = listOf(revocation.sessionKeyAddress))
+        .onLeft { TangemLogger.e("Polymarket session keys not read before resending a busy revocation: $it") }
+        .getOrElse { false }
 
     suspend fun SessionKeyOperationScope.send(
         request: suspend () -> Either<PolymarketSessionKeyError, PolymarketSessionKey>,
@@ -115,6 +149,17 @@ internal class PolymarketSessionKeySubmitter(
     )
 
     fun nowWithMarginMillis(): Long = clock.millis() + PolymarketRelayerDeadline.SEND_MARGIN_MILLIS
+
+    private fun busyResendDelay(result: Either<PolymarketSessionKeyError, *>, deadline: String): Duration? {
+        val busy = result.leftOrNull() as? PolymarketSessionKeyError.WalletBusy ?: return null
+        val retryAfter = busy.retryAfter ?: DEFAULT_BUSY_RETRY_AFTER
+        val timeLeft = PolymarketRelayerDeadline.timeLeft(deadline = deadline, nowMillis = nowWithMarginMillis())
+        if (retryAfter >= timeLeft) {
+            TangemLogger.i("Polymarket wallet busy past the signature deadline, not sending the request again")
+            return null
+        }
+        return retryAfter
+    }
 
     suspend fun SessionKeyOperationScope.ensureUnlisted(
         userWalletId: UserWalletId,
@@ -200,6 +245,7 @@ internal class PolymarketSessionKeySubmitter(
 
     private companion object {
         val RELAYER_REJECTION_RETRY_DELAY = 3.seconds
+        val DEFAULT_BUSY_RETRY_AFTER = 5.seconds
     }
 }
 

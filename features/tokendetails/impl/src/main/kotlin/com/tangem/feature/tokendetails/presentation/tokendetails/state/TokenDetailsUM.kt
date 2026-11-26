@@ -3,11 +3,11 @@ package com.tangem.feature.tokendetails.presentation.tokendetails.state
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.tangem.common.ui.account.AccountIconUM
+import com.tangem.common.ui.notifications.MessageBannerUM
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.marketprice.MarketPriceBlockState
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.core.ui.ds.image.DeviceIconUM
-import com.tangem.core.ui.ds.message.TangemMessageUM
 import com.tangem.core.ui.extensions.TextReference
 import kotlinx.collections.immutable.ImmutableList
 
@@ -15,7 +15,7 @@ import kotlinx.collections.immutable.ImmutableList
 internal data class TokenDetailsUM(
     val topAppBarUM: TokenDetailsTopAppBarUM,
     val balanceBlockUM: TokenDetailsBalanceBlockUM,
-    val notifications: ImmutableList<TangemMessageUM>,
+    val notifications: ImmutableList<MessageBannerUM>,
     val earnBlockState: EarnBlockUM?,
     val marketPriceBlockState: MarketPriceBlockState,
     val pullToRefreshConfig: PullToRefreshConfig,

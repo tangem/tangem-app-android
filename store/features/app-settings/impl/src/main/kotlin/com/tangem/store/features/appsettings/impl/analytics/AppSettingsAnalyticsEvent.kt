@@ -17,6 +17,11 @@ internal sealed class AppSettingsAnalyticsEvent(
         event = "Button - Enable Biometric Authentication",
     )
 
+    class MainCurrencyChanged(currencyType: String) : AppSettingsAnalyticsEvent(
+        event = "Main Currency Changed",
+        params = mapOf("Currency Type" to currencyType),
+    )
+
     class ThemeSwitched(theme: Theme) : AppSettingsAnalyticsEvent(
         event = "App Theme Switched",
         params = mapOf("State" to theme.value),

@@ -125,6 +125,7 @@ sealed class AnalyticsParam {
         CritUpdate("Crit Update"),
         JointAccount("Joint Account"),
         Receive("Receive"),
+        AllServices("All Services"),
     }
 
     sealed class TxSentFrom(val value: String) {
@@ -352,6 +353,7 @@ sealed class AnalyticsParam {
         const val PERIOD = "Period"
         const val INFO = "Info"
         const val SOURCE = "Source"
+        const val DESTINATION = "Destination"
         const val BALANCE = "Balance"
         const val TOKENS_COUNT = "Tokens Count"
         const val APY = "APY"
