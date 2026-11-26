@@ -1,5 +1,6 @@
 package com.tangem.store.features.adoffer.impl.di
 
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
@@ -10,6 +11,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 @Module
@@ -19,6 +21,10 @@ internal interface AdOfferModule {
     @Binds
     @Singleton
     fun bindAdOfferKeyReceiver(impl: DefaultAdOfferKeyReceiver): AdOfferKeyReceiver
+
+    @Binds
+    @IntoSet
+    fun bindAppsFlyerDeepLinkValueHandler(impl: DefaultAdOfferKeyReceiver): AppsFlyerDeepLinkValueHandler
 
     companion object {
 

@@ -15,6 +15,7 @@ dependencies {
     api(projects.store.features.adOffer.api)
 
     /* Project - Core */
+    implementation(projects.core.analytics)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.utils)
