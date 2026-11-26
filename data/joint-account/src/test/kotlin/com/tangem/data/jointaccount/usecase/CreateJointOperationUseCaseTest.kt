@@ -202,7 +202,7 @@ internal class CreateJointOperationUseCaseTest {
     fun `GIVEN slot busy WHEN create THEN SlotBusy and nothing is built or signed`() = runTest {
         // Arrange
         coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
-            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation(initiator = BOB)))))
 
         // Act
         val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
@@ -212,6 +212,83 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the slot holds the same operation of this member WHEN create THEN AlreadyCreated and nothing is signed`() =
+        runTest {
+            // Arrange
+            coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+                flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+
+            // Act
+            val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN this member's other transfer in the slot WHEN create THEN SlotBusy`() = runTest {
+        // Arrange
+        val otherTransfer = jointOperation().let { it.copy(safeTx = it.safeTx.copy(value = AMOUNT + BigInteger.ONE)) }
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to otherTransfer))))
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.SlotBusy.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot holds the operation WHEN create THEN Created`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returnsMany listOf(
+            flowOf(listOf(jointAccount())),
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation())))),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(SubmitResult.Created.right())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot is empty WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the list cannot be refreshed WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { fetcher.invoke(params = any()) } returnsMany listOf(
+            Unit.right(),
+            IllegalStateException("offline").left(),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
     }
 
     @Test
@@ -645,12 +722,12 @@ internal class CreateJointOperationUseCaseTest {
         inFlightOperations = inFlightOperations,
     )
 
-    private fun jointOperation(): JointOperation = JointOperation(
+    private fun jointOperation(initiator: String = ALICE): JointOperation = JointOperation(
         operationId = "3f1a2b4c-5d6e-7f80-91a2-b3c4d5e6f708",
         chainId = CHAIN_ID,
         safeTx = safeTx(),
         status = JointOperation.Status.AWAITING_SIGNATURES,
-        initiator = ALICE,
+        initiator = initiator,
         signatures = emptyList(),
     )
 
