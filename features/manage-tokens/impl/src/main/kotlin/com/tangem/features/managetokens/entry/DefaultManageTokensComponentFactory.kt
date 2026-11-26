@@ -5,7 +5,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.managetokens.component.ChooseManagedTokensComponent
 import com.tangem.features.managetokens.component.ManageTokensComponent
-import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.managetokens.component.ManageTokensMode
 import com.tangem.features.managetokens.component.ManageTokensSource
 import javax.inject.Inject
@@ -13,12 +13,12 @@ import javax.inject.Inject
 internal class DefaultManageTokensComponentFactory @Inject constructor(
     private val chooseManagedTokensComponentFactory: ChooseManagedTokensComponent.Factory,
     private val manageTokensComponentFactory: ManageTokensComponent.Factory,
-) : FeatureComponentFactory<ManageTokensEntry> {
+) : FeatureComponentFactory<ManageTokensFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: ManageTokensEntry): ComposableContentComponent =
+    override fun create(context: AppComponentContext, entry: ManageTokensFeatureEntry): ComposableContentComponent =
         when (entry) {
-            is ManageTokensEntry.ManageTokens -> createManageTokens(context, entry)
-            is ManageTokensEntry.ChooseManagedTokens -> chooseManagedTokensComponentFactory.create(
+            is ManageTokensFeatureEntry.ManageTokens -> createManageTokens(context, entry)
+            is ManageTokensFeatureEntry.ChooseManagedTokens -> chooseManagedTokensComponentFactory.create(
                 context = context,
                 params = ChooseManagedTokensComponent.Params(
                     userWalletId = entry.userWalletId,
@@ -33,12 +33,12 @@ internal class DefaultManageTokensComponentFactory @Inject constructor(
 
     private fun createManageTokens(
         context: AppComponentContext,
-        entry: ManageTokensEntry.ManageTokens,
+        entry: ManageTokensFeatureEntry.ManageTokens,
     ): ComposableContentComponent {
         val source = when (entry.source) {
-            ManageTokensEntry.ManageTokens.Source.SETTINGS -> ManageTokensSource.SETTINGS
-            ManageTokensEntry.ManageTokens.Source.ACCOUNT -> ManageTokensSource.ACCOUNT
-            ManageTokensEntry.ManageTokens.Source.WALLET -> ManageTokensSource.WALLET
+            ManageTokensFeatureEntry.ManageTokens.Source.SETTINGS -> ManageTokensSource.SETTINGS
+            ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT -> ManageTokensSource.ACCOUNT
+            ManageTokensFeatureEntry.ManageTokens.Source.WALLET -> ManageTokensSource.WALLET
         }
         val mode = entry.accountId?.let { ManageTokensMode.Account(it) } ?: ManageTokensMode.None
 

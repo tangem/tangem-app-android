@@ -14,7 +14,7 @@ import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
-import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsEntry
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -126,7 +126,7 @@ internal class MoneyAccountRowModelTest {
         // Assert
         verifyOrder {
             callback.onMoneyAccountOpened(userWalletId = userWalletId)
-            router.push(MoneyAccountDetailsEntry(userWalletId = userWalletId), any())
+            router.push(MoneyAccountDetailsFeatureEntry(userWalletId = userWalletId), any())
         }
         model.onDestroy()
     }

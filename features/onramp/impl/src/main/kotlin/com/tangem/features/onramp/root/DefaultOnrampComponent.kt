@@ -12,7 +12,7 @@ import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
-import com.tangem.features.onramp.OnrampEntry
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
@@ -115,5 +115,5 @@ internal class DefaultOnrampComponent @AssistedInject constructor(
  * open another onramp flow over this one, and none of them should be reachable after the purchase.
  */
 internal fun List<Route>.withOnrampSuccess(txId: String): List<Route> {
-    return filterNot { it is OnrampEntry.Onramp } + OnrampInnerRoute.Success(txId)
+    return filterNot { it is OnrampFeatureEntry.Onramp } + OnrampInnerRoute.Success(txId)
 }

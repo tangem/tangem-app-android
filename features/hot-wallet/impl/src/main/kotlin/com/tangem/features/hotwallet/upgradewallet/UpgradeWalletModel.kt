@@ -30,7 +30,7 @@ import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.UpgradeWalletComponent
 import com.tangem.features.hotwallet.upgradewallet.entity.UpgradeWalletUM
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.onboarding.v2.util.ResetCardsComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.extensions.DELAY_SDK_DIALOG_CLOSE
@@ -176,9 +176,9 @@ internal class UpgradeWalletModel @Inject constructor(
     private fun navigateToUpgradeFlow(scanResponse: ScanResponse) {
         setLoading(false)
         router.push(
-            OnboardingEntry(
+            OnboardingFeatureEntry(
                 scanResponse = scanResponse,
-                mode = OnboardingEntry.Mode.UpgradeHotWallet(
+                mode = OnboardingFeatureEntry.Mode.UpgradeHotWallet(
                     userWalletId = params.userWalletId,
                 ),
             ),

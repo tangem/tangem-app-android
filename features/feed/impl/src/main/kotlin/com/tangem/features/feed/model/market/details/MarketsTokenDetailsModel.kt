@@ -76,7 +76,7 @@ import com.tangem.features.feed.model.market.details.state.QuotesStateUpdater
 import com.tangem.features.feed.model.market.details.state.TokenNetworksState
 import com.tangem.features.feed.ui.market.detailed.state.ExchangesBottomSheetContent
 import com.tangem.features.feed.ui.market.detailed.state.MarketsTokenDetailsUM
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -493,7 +493,7 @@ internal class MarketsTokenDetailsModel @Inject constructor(
 
     private fun openTokenDetails(result: AddToPortfolioManager.Result) {
         router.push(
-            TokenDetailsEntry(
+            TokenDetailsFeatureEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
                 shouldShowMarketBlock = false,

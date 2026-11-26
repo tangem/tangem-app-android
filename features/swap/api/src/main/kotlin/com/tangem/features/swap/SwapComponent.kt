@@ -1,6 +1,6 @@
 package com.tangem.features.swap
 
-import com.tangem.features.swap.SwapEntry.AccountFlow
+import com.tangem.features.swap.SwapFeatureEntry.AccountFlow
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.currency.CryptoCurrency

@@ -11,7 +11,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.domain.yield.supply.YieldSupplyRepository
-import com.tangem.features.feed.entry.components.FeedEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics.CloseMethod
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoBottomSheetComponent
@@ -96,7 +96,7 @@ internal class YieldModePromoBottomSheetModel @Inject constructor(
 
         analytics.send(YieldSupplyAnalytics.ButtonTryYieldMode(params.offer))
         params.onDismiss()
-        router.push(FeedEntry.Earn(preselectedEarnType = PreselectedEarnType.Yield))
+        router.push(FeedFeatureEntry.Earn(preselectedEarnType = PreselectedEarnType.Yield))
     }
 
     private companion object {

@@ -8,7 +8,7 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.Provider
 import io.mockk.every
 import io.mockk.mockk
@@ -64,8 +64,8 @@ internal class TokenActionsHandlerSwapTest {
         )
 
         // Assert
-        val pushed = slot.captured as SwapEntry
-        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.TO)
+        val pushed = slot.captured as SwapFeatureEntry
+        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.TO)
     }
 
     @Test
@@ -82,8 +82,8 @@ internal class TokenActionsHandlerSwapTest {
         )
 
         // Assert
-        val pushed = slot.captured as SwapEntry
-        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.FROM)
+        val pushed = slot.captured as SwapFeatureEntry
+        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.FROM)
     }
 
     @Test
@@ -99,7 +99,7 @@ internal class TokenActionsHandlerSwapTest {
         )
 
         // Assert
-        val pushed = slot.captured as SwapEntry
-        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapEntry.CurrencyPosition.ANY)
+        val pushed = slot.captured as SwapFeatureEntry
+        assertThat(pushed.fromCurrencyPosition).isEqualTo(SwapFeatureEntry.CurrencyPosition.ANY)
     }
 }

@@ -40,7 +40,7 @@ import com.tangem.features.managetokens.impl.R
 import com.tangem.features.managetokens.utils.list.ManageTokensListManager
 import com.tangem.features.managetokens.utils.list.ManageTokensUseCasesFacade
 import com.tangem.features.managetokens.utils.list.getLoadingItems
-import com.tangem.features.swap.SwapEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.PaginationStatus
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -144,12 +144,12 @@ internal class ChooseManagedTokensModel @Inject constructor(
     private fun navigateToSwap(toCryptoCurrency: CryptoCurrency) {
         bottomSheetNavigation.dismiss()
         router.push(
-            SwapEntry(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = params.initialCurrency,
                 toCryptoCurrency = toCryptoCurrency,
                 screenSource = AnalyticsParam.ScreensSources.Send.value,
-                fromCurrencyPosition = SwapEntry.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
             ),
         )
     }

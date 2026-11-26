@@ -22,9 +22,9 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.tangempay.account.TangemPayAccountDetailsInnerRoute
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.common.openTrustedLink
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.components.TangemPaySelectPlanComponent
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -211,9 +211,9 @@ internal class TangemPaySelectPlanModel @Inject constructor(
                 }
             }.onRight {
                 router.replaceAll(
-                    WalletEntry,
-                    TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
+                    WalletFeatureEntry,
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.TANGEM_PAY,
                     ),
                 )
             }

@@ -1,7 +1,7 @@
 package com.tangem.features.yield.supply.impl.active.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.domain.marketing.models.MarketingScreen
 import com.tangem.features.marketing.api.MarketingBannerRequest
 import com.tangem.test.core.ProvideTestModels

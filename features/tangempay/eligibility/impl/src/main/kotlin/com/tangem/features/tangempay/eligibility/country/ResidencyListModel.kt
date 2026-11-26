@@ -24,10 +24,10 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayProductsAvailabilityForCo
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayCustomerResidencyUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.kyc.KycEntry
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.eligibility.EligibilityInnerRoute
 import com.tangem.features.tangempay.eligibility.country.ResidencyListComponent.Step
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -196,9 +196,9 @@ internal class ResidencyListModel @Inject constructor(
             },
             ifRight = { customerInfo ->
                 if (customerInfo.kycStatus == KycStatus.APPROVED) {
-                    router.replaceAll(WalletEntry)
+                    router.replaceAll(WalletFeatureEntry)
                 } else {
-                    router.replaceAll(WalletEntry, KycEntry(userWalletId = params.userWalletId))
+                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(userWalletId = params.userWalletId))
                 }
             },
         )

@@ -21,7 +21,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.earn.EarnProductId
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.impl.analytics.EarnBannerAnalyticsEvent
 import com.tangem.features.earn.impl.fake.FakeEarnPosition
 import com.tangem.features.earn.impl.fake.FakeEarnProductPreset
@@ -150,11 +150,11 @@ internal class EarnYieldSheetModelTest {
             // Assert
             verifyOrder {
                 router.push(
-                    EarnEntry(
+                    EarnFeatureEntry(
                         userWalletId = USER_WALLET_ID,
                         cryptoCurrency = currency,
-                        source = EarnEntry.Source.YieldSheet,
-                        start = EarnEntry.Start.Picker(preselected = lending.id),
+                        source = EarnFeatureEntry.Source.YieldSheet,
+                        start = EarnFeatureEntry.Start.Picker(preselected = lending.id),
                     ),
                     any(),
                 )
@@ -175,11 +175,11 @@ internal class EarnYieldSheetModelTest {
         // Assert
         verifyOrder {
             router.push(
-                EarnEntry(
+                EarnFeatureEntry(
                     userWalletId = USER_WALLET_ID,
                     cryptoCurrency = currency,
-                    source = EarnEntry.Source.YieldSheet,
-                    start = EarnEntry.Start.Info(productId = lending.id),
+                    source = EarnFeatureEntry.Source.YieldSheet,
+                    start = EarnFeatureEntry.Start.Info(productId = lending.id),
                 ),
                 any(),
             )
@@ -243,11 +243,11 @@ internal class EarnYieldSheetModelTest {
         assertThat(countingLending.actionHandlerCalls).isEqualTo(1)
         verify(exactly = 2) {
             router.push(
-                EarnEntry(
+                EarnFeatureEntry(
                     userWalletId = USER_WALLET_ID,
                     cryptoCurrency = currency,
-                    source = EarnEntry.Source.YieldSheet,
-                    start = EarnEntry.Start.Picker(preselected = lending.id),
+                    source = EarnFeatureEntry.Source.YieldSheet,
+                    start = EarnFeatureEntry.Start.Picker(preselected = lending.id),
                 ),
                 any(),
             )

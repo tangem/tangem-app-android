@@ -4,7 +4,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.OneTimeEventStore
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.analytics.IntroductionProcess.ScreenOpened.EntryReason
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.utils.coroutines.runSuspendCatching
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -23,19 +23,19 @@ internal class IntroductionEntryReasonTracker @Inject constructor(
 
     private val hasReportedInThisProcess = AtomicBoolean(false)
 
-    suspend fun reportOpening(routeReason: IntroductionEntry.EntryReason) {
+    suspend fun reportOpening(routeReason: IntroductionFeatureEntry.EntryReason) {
         val entryReason = consume(routeReason) ?: return
         analyticsEventHandler.send(IntroductionProcess.ScreenOpened(entryReason))
     }
 
-    private suspend fun consume(routeReason: IntroductionEntry.EntryReason): EntryReason? {
+    private suspend fun consume(routeReason: IntroductionFeatureEntry.EntryReason): EntryReason? {
         val isFirstInThisProcess = hasReportedInThisProcess.compareAndSet(false, true)
         return when (routeReason) {
-            IntroductionEntry.EntryReason.LastWalletForgotten -> {
+            IntroductionFeatureEntry.EntryReason.LastWalletForgotten -> {
                 markShown()
                 EntryReason.LastWalletForgotten
             }
-            IntroductionEntry.EntryReason.Launch -> when {
+            IntroductionFeatureEntry.EntryReason.Launch -> when {
                 !isFirstInThisProcess -> null
                 markShown() -> EntryReason.NoWallets
                 else -> EntryReason.FirstLaunch

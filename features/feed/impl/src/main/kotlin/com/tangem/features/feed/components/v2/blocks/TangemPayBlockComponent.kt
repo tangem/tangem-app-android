@@ -20,7 +20,7 @@ import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedBlockShape
 import com.tangem.features.feed.ui.v2.FeedBlockIconBadge
 import com.tangem.features.feed.ui.v2.FeedPromoCard
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import kotlinx.coroutines.flow.StateFlow
 
 /** Tangem Pay pitch, offered while the user has no spending account — see [TangemPayBlockModel]. */
@@ -53,7 +53,7 @@ internal class TangemPayBlockComponent(
         val mode = model.onboardingMode.value ?: return
         blocksAnalytics.onProductCardClicked(productCard)
         router.pushZooming(
-            route = TangemPayOnboardingEntry.TangemPayOnboarding(mode = mode),
+            route = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(mode = mode),
             sourceKey = SHARED_TRANSITION_KEY,
         )
     }

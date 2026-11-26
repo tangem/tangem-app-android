@@ -17,7 +17,7 @@ import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.onboarding.WasTwinsOnboardingShownUseCase
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.sdk.api.TangemSdkManager
 import com.tangem.tap.features.onboarding.OnboardingHelper
 import com.tangem.test.core.TestAppCoroutineScope
@@ -176,7 +176,7 @@ internal class DefaultScanCardProcessorTest {
             coVerify(exactly = 0) { callback.onSuccess(any()) }
             verify(exactly = 1) {
                 router.push(
-                    OnboardingEntry(scanResponse = scanResponse, mode = OnboardingEntry.Mode.Onboarding),
+                    OnboardingFeatureEntry(scanResponse = scanResponse, mode = OnboardingFeatureEntry.Mode.Onboarding),
                     any(),
                 )
             }
@@ -218,7 +218,7 @@ internal class DefaultScanCardProcessorTest {
             }
             verify(exactly = 1) {
                 router.push(
-                    OnboardingEntry(scanResponse = scanResponse, mode = OnboardingEntry.Mode.WelcomeOnlyTwin),
+                    OnboardingFeatureEntry(scanResponse = scanResponse, mode = OnboardingFeatureEntry.Mode.WelcomeOnlyTwin),
                     any(),
                 )
             }

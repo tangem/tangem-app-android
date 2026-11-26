@@ -21,7 +21,7 @@ import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.pushnotifications.api.analytics.PushNotificationAnalyticEvents
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
@@ -51,7 +51,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
         val router = request.router
         if (!jointAccountFeatureToggles.isJointAccountEnabled) {
             TangemLogger.e("Joint account feature is disabled, ignoring deeplink")
-            router.popTo(WalletEntry)
+            router.popTo(WalletFeatureEntry)
             return
         }
 
@@ -65,7 +65,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
             val userWalletId = walletId?.let(UserWalletId::fromHexOrNull)
             if (walletId != null && userWalletId == null) {
                 TangemLogger.e("Malformed $WALLET_ID_KEY in joint account deeplink")
-                router.popTo(WalletEntry)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
             val userWallet = resolveAndSelectUserWalletUseCase(userWalletId) ?: return@launch
@@ -73,7 +73,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
             val account = findJointAccount(userWallet, accountId, request.isFromOnNewIntent)
             if (account == null) {
                 TangemLogger.e("Could not find joint account for $ACCOUNT_ID_KEY: $accountId")
-                router.popTo(WalletEntry)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
@@ -82,7 +82,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
                 accountId = account.accountId.value,
             )
             if (isCompromised) {
-                router.popTo(WalletEntry)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
@@ -99,7 +99,7 @@ internal class DefaultJointAccountDeepLinkHandler @Inject constructor(
                 }
                 JointAccountDeepLinkHandler.ENTRY_OVERVIEW -> {
                     analyticsEventHandler.send(PushNotificationAnalyticEvents.NotificationOpened(type.name))
-                    router.popTo(WalletEntry) { isSuccess ->
+                    router.popTo(WalletFeatureEntry) { isSuccess ->
                         if (isSuccess) {
                             expandedAccountsHolder.expandAccount(account.accountId)
                             walletDeepLinkActionTrigger.selectWallet(userWallet.walletId)

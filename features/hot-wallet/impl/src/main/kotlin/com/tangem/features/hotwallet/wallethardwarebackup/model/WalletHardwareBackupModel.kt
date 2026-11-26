@@ -32,8 +32,8 @@ import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
-import com.tangem.features.hotwallet.HotWalletEntry
-import com.tangem.features.hotwallet.HotWalletEntry.WalletHardwareBackup
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
+import com.tangem.features.hotwallet.HotWalletFeatureEntry.WalletHardwareBackup
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.WalletHardwareBackupComponent
 import com.tangem.features.hotwallet.entry.HotWalletInnerRoute
@@ -155,7 +155,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
 
     private fun onCreateNewWalletClick() {
         analyticsEventHandler.send(WalletSettingsAnalyticEvents.ButtonCreateNewWallet())
-        router.push(HotWalletEntry.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.CreateWallet))
+        router.push(HotWalletFeatureEntry.CreateHardwareWallet(source = AnalyticsParam.ScreensSources.CreateWallet))
     }
 
     private fun onUpgradeCurrentWalletClick() {

@@ -3,9 +3,9 @@ package com.tangem.features.yield.supply.impl.main.model
 import arrow.core.*
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -684,7 +684,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as YieldSupplyEntry
+        val route = routeSlot.captured as YieldSupplyFeatureEntry
         assertThat(route.userWalletId).isEqualTo(userWalletId)
         assertThat(route.cryptoCurrency).isEqualTo(token)
         assertThat(route.apy).isEqualTo("5")
@@ -703,7 +703,7 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        assertThat((routeSlot.captured as YieldSupplyEntry).apy).isEmpty()
+        assertThat((routeSlot.captured as YieldSupplyFeatureEntry).apy).isEmpty()
     }
 
     @Test
@@ -732,10 +732,10 @@ internal class YieldSupplyModelTest {
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as StoriesEntry
+        val route = routeSlot.captured as StoriesFeatureEntry
         assertThat(route.storyId).isEqualTo(StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id)
         assertThat(route.screenSource).isEqualTo("TokenDetails")
-        assertThat(route.nextScreen).isInstanceOf(YieldSupplyEntry::class.java)
+        assertThat(route.nextScreen).isInstanceOf(YieldSupplyFeatureEntry::class.java)
     }
 
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {

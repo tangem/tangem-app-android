@@ -1,7 +1,7 @@
 package com.tangem.features.yield.supply.impl.subcomponents.stopearning
 
 import androidx.compose.foundation.background
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorComponent
 import com.tangem.features.yield.supply.impl.common.YieldSupplyFeeCurrencySelector
 import androidx.compose.foundation.layout.Box

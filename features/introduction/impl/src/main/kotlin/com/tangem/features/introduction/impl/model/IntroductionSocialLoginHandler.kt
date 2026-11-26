@@ -29,7 +29,7 @@ import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.GetAvailableSocialLoginProvidersUseCase
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.hotwallet.SocialLoginOutcome
 import com.tangem.features.hotwallet.SocialLoginStage
 import com.tangem.features.hotwallet.SocialLoginUseCase
@@ -37,7 +37,7 @@ import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvent
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -247,7 +247,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
             ),
         )
         host.onWalletOpening()
-        router.replaceAll(WalletEntry)
+        router.replaceAll(WalletFeatureEntry)
     }
 
     private suspend fun sendWalletCreated(creationType: AnalyticsParam.WalletCreationType) {
@@ -364,7 +364,7 @@ internal class IntroductionSocialLoginHandler @Inject constructor(
 
     private fun openSupportChat(attemptId: String) {
         router.push(
-            UsedeskEntry(
+            UsedeskFeatureEntry(
                 walletMetaInfo = WalletMetaInfo(userWalletId = null),
                 source = AnalyticsParam.ScreensSources.SocialLogin,
                 clientEmail = attemptId,

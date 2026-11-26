@@ -12,7 +12,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.referral.ReferralRepository
 import com.tangem.domain.referral.ReferralStatus
-import com.tangem.feature.referral.api.ReferralEntry
+import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.ReferralBlockComponent
@@ -222,7 +222,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = ReferralEntry(userWalletId = walletAId),
+                route = ReferralFeatureEntry(userWalletId = walletAId),
                 onComplete = any(),
             )
         }
@@ -291,7 +291,7 @@ internal class ReferralBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = ReferralEntry(userWalletId = walletBId),
+                route = ReferralFeatureEntry(userWalletId = walletBId),
                 onComplete = any(),
             )
         }

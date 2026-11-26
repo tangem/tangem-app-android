@@ -18,8 +18,8 @@ import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.details.impl.R
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -130,7 +130,7 @@ internal class UserWalletSaverTest {
 
             createSaver().scanAndSaveUserWallet(this)
 
-            verify { router.popTo(routeClass = WalletEntry::class, onComplete = any()) }
+            verify { router.popTo(routeClass = WalletFeatureEntry::class, onComplete = any()) }
             verify(exactly = 0) { router.push(route = any(), onComplete = any()) }
             verify(exactly = 0) { messageSender.send(any()) }
         }
@@ -147,9 +147,9 @@ internal class UserWalletSaverTest {
 
             verify {
                 router.push(
-                    route = OnboardingEntry(
+                    route = OnboardingFeatureEntry(
                         scanResponse = scanResponse,
-                        mode = OnboardingEntry.Mode.AddressSync(
+                        mode = OnboardingFeatureEntry.Mode.AddressSync(
                             userWalletId = userWalletId,
                             isWalletStarted = true,
                         ),

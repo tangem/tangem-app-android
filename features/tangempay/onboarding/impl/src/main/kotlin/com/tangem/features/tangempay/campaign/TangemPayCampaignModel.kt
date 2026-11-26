@@ -20,14 +20,14 @@ import com.tangem.domain.tangempay.model.TangemPayCampaignResolution
 import com.tangem.domain.tangempay.usecase.GetCustomerOffersUseCase
 import com.tangem.domain.tangempay.usecase.ResolveTangemPayCampaignUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.introduction.IntroductionEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.tangempay.common.TangemPayCampaignMessages
 import com.tangem.features.tangempay.components.TangemPayCampaignComponent
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter
 import com.tangem.features.tangempay.model.hasCompatibleColdWallet
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,9 +84,9 @@ internal class TangemPayCampaignModel @Inject constructor(
     fun onClose() {
         modelScope.launch {
             if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-                router.replaceAll(IntroductionEntry())
+                router.replaceAll(IntroductionFeatureEntry())
             } else {
-                router.replaceAll(WalletEntry)
+                router.replaceAll(WalletFeatureEntry)
             }
         }
     }

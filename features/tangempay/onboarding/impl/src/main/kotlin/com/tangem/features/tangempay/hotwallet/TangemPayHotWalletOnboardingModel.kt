@@ -9,7 +9,7 @@ import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.features.tangempay.TangemPayConstants
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.model.TangemPayOnboardingStarter
 import com.tangem.features.tangempay.model.createPayBundleVideo
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -72,8 +72,8 @@ internal class TangemPayHotWalletOnboardingModel @Inject constructor(
             val userWallet = onboardingStarter.createHotWallet(onLoadingChange = ::setLoading) ?: return@launch
 
             router.replaceAll(
-                TangemPayOnboardingEntry.TangemPayOnboarding(
-                    mode = TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FirstSetup(userWallet.walletId),
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                    mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FirstSetup(userWallet.walletId),
                 ),
             )
         }

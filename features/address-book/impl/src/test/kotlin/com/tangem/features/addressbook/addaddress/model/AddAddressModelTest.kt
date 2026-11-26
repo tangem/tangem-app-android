@@ -15,7 +15,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ExtractQrRecipientAddressUseCase
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
-import com.tangem.feature.qrscanning.QrScanningEntry
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.addressbook.addaddress.DefaultAddAddressComponent
 import com.tangem.features.addressbook.addaddress.state.AddAddressStateController
 import com.tangem.features.addressbook.addaddress.ui.state.AddAddressUM.ChosenNetworkStateUM
@@ -528,7 +528,7 @@ internal class AddAddressModelTest {
             model.state.value.onQrClick()
 
             // Assert
-            verify { router.push(QrScanningEntry(source = QrScanningEntry.Source.AddressBook)) }
+            verify { router.push(QrScanningFeatureEntry(source = QrScanningFeatureEntry.Source.AddressBook)) }
         }
 
         @Test

@@ -35,7 +35,7 @@ import com.tangem.features.feed.crypto.CryptoFeedSearchTabComponent
 import com.tangem.features.feed.crypto.ui.state.MarketSearchUM
 import com.tangem.features.feed.crypto.ui.state.PortfolioSearchUM
 import com.tangem.features.feed.nav.FeedRoute
-import com.tangem.features.tokendetails.TokenDetailsEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchListState
@@ -257,7 +257,7 @@ internal class CryptoFeedSearchTabModelTest {
         // Assert
         verify {
             router.push(
-                TokenDetailsEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
+                TokenDetailsFeatureEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
             )
         }
 

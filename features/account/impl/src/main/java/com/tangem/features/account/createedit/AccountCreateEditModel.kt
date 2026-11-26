@@ -43,7 +43,7 @@ import com.tangem.features.account.createedit.entity.AccountCreateEditUMBuilder.
 import com.tangem.features.account.createedit.error.AccountFeatureError
 import com.tangem.features.account.createedit.wallet.AccountCreateWalletSelector
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker
-import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.*
@@ -158,8 +158,8 @@ internal class AccountCreateEditModel @Inject constructor(
             .onRight { account ->
                 analyticsEventHandler.send(WalletSettingsAccountAnalyticEvents.AccountCreated())
                 showMessage(R.string.account_create_success_message)
-                val route = ManageTokensEntry.ManageTokens(
-                    source = ManageTokensEntry.ManageTokens.Source.ACCOUNT,
+                val route = ManageTokensFeatureEntry.ManageTokens(
+                    source = ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT,
                     accountId = account.accountId,
                 )
                 router.replaceCurrent(route)

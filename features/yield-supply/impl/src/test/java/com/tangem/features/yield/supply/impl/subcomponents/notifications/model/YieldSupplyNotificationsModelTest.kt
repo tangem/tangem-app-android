@@ -2,8 +2,8 @@ package com.tangem.features.yield.supply.impl.subcomponents.notifications.model
 
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.tokendetails.TokenDetailsEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.extensions.networkIconResId
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -146,7 +146,7 @@ internal class YieldSupplyNotificationsModelTest : YieldSupplyActionModelTestBas
 
         // Assert
         verify(exactly = 1) {
-            router.push(TokenDetailsEntry(userWalletId = userWalletId, currency = usdc), any())
+            router.push(TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = usdc), any())
         }
         model.onDestroy()
     }

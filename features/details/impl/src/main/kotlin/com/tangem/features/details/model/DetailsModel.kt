@@ -19,12 +19,12 @@ import com.tangem.domain.walletconnect.CheckIsWalletConnectAvailableUseCase
 import com.tangem.domain.wallets.analytics.Settings
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.entity.*
 import com.tangem.features.details.utils.ItemsBuilder
 import com.tangem.features.details.utils.SocialsBuilder
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.info.AppInfoProvider
 import com.tangem.utils.logging.TangemLogger
@@ -151,7 +151,7 @@ internal class DetailsModel @Inject constructor(
         modelScope.launch {
             val userWallet = getSelectedWalletSyncUseCase().getOrNull() ?: error("Selected wallet is null")
             val metaInfo = getWalletMetaInfoUseCase.invoke(userWallet.walletId).getOrNull() ?: return@launch
-            router.push(UsedeskEntry(metaInfo))
+            router.push(UsedeskFeatureEntry(metaInfo))
         }
     }
 
@@ -192,8 +192,8 @@ internal class DetailsModel @Inject constructor(
     private fun onTangemPayItemClicked() {
         analyticsEventHandler.send(TangemPayAnalyticsEvents.PermanentButtonClicked())
         router.push(
-            TangemPayOnboardingEntry.TangemPayOnboarding(
-                TangemPayOnboardingEntry.TangemPayOnboarding.Mode.FromBannerInSettings,
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromBannerInSettings,
             ),
         )
     }

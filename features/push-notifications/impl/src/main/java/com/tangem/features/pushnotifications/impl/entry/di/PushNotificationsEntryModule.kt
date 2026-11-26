@@ -1,7 +1,7 @@
 package com.tangem.features.pushnotifications.impl.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.impl.entry.DefaultPushNotificationsComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface PushNotificationsEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(PushNotificationsEntry::class)
+    @ClassKey(PushNotificationsFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultPushNotificationsComponentFactory): FeatureComponentFactory<*>
 }

@@ -2,7 +2,7 @@ package com.tangem.features.onboarding.v2.multiwallet.impl.model
 
 import arrow.core.right
 import com.tangem.common.card.Card
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.common.card.FirmwareVersion as SdkFirmwareVersion
 import com.tangem.common.ui.userwallet.converter.ArtworkUMConverter
@@ -392,7 +392,7 @@ internal class OnboardingMultiWalletModelTest {
         advanceUntilIdle()
 
         coVerify { onboardingRepository.clearUnfinishedFinalizeOnboarding() }
-        verify { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { router.pop(onComplete = any()) }
         verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
     }
@@ -416,7 +416,7 @@ internal class OnboardingMultiWalletModelTest {
             advanceUntilIdle()
 
             coVerify { onboardingRepository.clearUnfinishedFinalizeOnboarding() }
-            verify { router.replaceAll(routes = arrayOf(WalletEntry), onComplete = any()) }
+            verify { router.replaceAll(routes = arrayOf(WalletFeatureEntry), onComplete = any()) }
             verify(exactly = 0) { router.pop(onComplete = any()) }
             verify(exactly = 0) { router.popTo(route = any(), onComplete = any()) }
         }

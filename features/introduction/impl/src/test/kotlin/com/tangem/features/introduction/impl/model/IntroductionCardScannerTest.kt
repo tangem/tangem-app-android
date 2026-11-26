@@ -23,8 +23,8 @@ import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -115,7 +115,7 @@ internal class IntroductionCardScannerTest {
         // Assert
         assertThat(sentEvents.filterIsInstance<Basic.SignedIn>()).hasSize(1)
         assertThat(isLeavingReported).isTrue()
-        verify(exactly = 1) { router.replaceAll(WalletEntry) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test
@@ -135,9 +135,9 @@ internal class IntroductionCardScannerTest {
             // Assert
             verify(exactly = 1) {
                 router.replaceAll(
-                    PushNotificationsEntry(
-                        source = PushNotificationsEntry.Source.FirstSignIn,
-                        nextRoute = WalletEntry,
+                    PushNotificationsFeatureEntry(
+                        source = PushNotificationsFeatureEntry.Source.FirstSignIn,
+                        nextRoute = WalletFeatureEntry,
                     ),
                 )
             }
@@ -160,7 +160,7 @@ internal class IntroductionCardScannerTest {
             )
 
             // Assert
-            verify(exactly = 1) { router.replaceAll(WalletEntry) }
+            verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         }
 
     @Test
@@ -187,7 +187,7 @@ internal class IntroductionCardScannerTest {
         }
         assertThat(sentEvents).isEmpty()
         assertThat(isLeavingReported).isTrue()
-        verify(exactly = 1) { router.replaceAll(WalletEntry) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test

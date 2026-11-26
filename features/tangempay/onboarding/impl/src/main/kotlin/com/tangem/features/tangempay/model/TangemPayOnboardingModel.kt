@@ -24,7 +24,7 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.eligibility.TangemPayWalletSelectorComponent
 import com.tangem.features.tangempay.model.transformers.TangemPayOnboardingButtonLoadingTransformer
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
@@ -173,7 +173,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
 
     private suspend fun onDeeplinkValidated() {
         if (userWalletsListRepository.userWalletsSync().isEmpty()) {
-            router.replaceAll(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding)
+            router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding)
             return
         }
         showOnboardingIfOfferAvailable()

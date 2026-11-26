@@ -36,7 +36,7 @@ import com.tangem.domain.walletconnect.model.WcSession
 import com.tangem.domain.walletconnect.usecase.WcSessionsUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
-import com.tangem.feature.qrscanning.QrScanningEntry
+import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
 import com.tangem.features.walletconnect.connections.entity.WcConnections
@@ -181,7 +181,7 @@ internal class WcConnectionsModel @Inject constructor(
     }
 
     private fun openQrScanScreen() {
-        router.push(QrScanningEntry(source = QrScanningEntry.Source.WalletConnect))
+        router.push(QrScanningFeatureEntry(source = QrScanningFeatureEntry.Source.WalletConnect))
     }
 
     private fun showDisconnectAllDialog() {

@@ -11,21 +11,21 @@ import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.addressbook.AddressBookEntry
-import com.tangem.features.createwalletstart.CreateWalletStartEntry
-import com.tangem.features.details.component.DetailsEntry
-import com.tangem.features.disclaimer.api.components.DisclaimerEntry
-import com.tangem.features.feed.entry.components.FeedEntry
-import com.tangem.features.introduction.IntroductionEntry
-import com.tangem.features.kyc.KycEntry
-import com.tangem.features.onboarding.v2.entry.OnboardingEntry
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.addressbook.AddressBookFeatureEntry
+import com.tangem.features.createwalletstart.CreateWalletStartFeatureEntry
+import com.tangem.features.details.component.DetailsFeatureEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.features.tangempay.deeplink.TangemPayOnboardDeepLinkHandler
-import com.tangem.features.wallet.WalletEntry
-import com.tangem.features.welcome.WelcomeEntry
-import com.tangem.store.features.appsettings.api.AppSettingsEntry
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
+import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -103,27 +103,27 @@ internal class AppsFlyerDeeplinkRouterTest {
 
     private fun provideTestModels(): List<BlockedRouteModel> = listOf(
         // Any regular screen — a deep link may route from here.
-        BlockedRouteModel(IntroductionEntry(), expected = false),
-        BlockedRouteModel(StoriesEntry(storyId = "id", screenSource = "src"), expected = false),
-        BlockedRouteModel(WalletEntry, expected = false),
-        BlockedRouteModel(DetailsEntry(userWalletId = WALLET_ID), expected = false),
-        BlockedRouteModel(AppSettingsEntry, expected = false),
-        BlockedRouteModel(AddressBookEntry(), expected = false),
-        BlockedRouteModel(FeedEntry.Markets(), expected = false),
+        BlockedRouteModel(IntroductionFeatureEntry(), expected = false),
+        BlockedRouteModel(StoriesFeatureEntry(storyId = "id", screenSource = "src"), expected = false),
+        BlockedRouteModel(WalletFeatureEntry, expected = false),
+        BlockedRouteModel(DetailsFeatureEntry(userWalletId = WALLET_ID), expected = false),
+        BlockedRouteModel(AppSettingsFeatureEntry, expected = false),
+        BlockedRouteModel(AddressBookFeatureEntry(), expected = false),
+        BlockedRouteModel(FeedFeatureEntry.Markets(), expected = false),
         // Startup gates and the Tangem Pay flows the links open — must not be interrupted.
         BlockedRouteModel(currentRoute = null, expected = true),
         BlockedRouteModel(AppRoute.Initial, expected = true),
-        BlockedRouteModel(WelcomeEntry(), expected = true),
-        BlockedRouteModel(DisclaimerEntry(isTosAccepted = true), expected = true),
-        BlockedRouteModel(PushNotificationsEntry(source = PushNotificationsEntry.Source.Main), expected = true),
-        BlockedRouteModel(OnboardingEntry(scanResponse = mockk()), expected = true),
-        BlockedRouteModel(KycEntry(userWalletId = WALLET_ID), expected = true),
-        BlockedRouteModel(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding, expected = true),
+        BlockedRouteModel(WelcomeFeatureEntry(), expected = true),
+        BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = true),
+        BlockedRouteModel(PushNotificationsFeatureEntry(source = PushNotificationsFeatureEntry.Source.Main), expected = true),
+        BlockedRouteModel(OnboardingFeatureEntry(scanResponse = mockk()), expected = true),
+        BlockedRouteModel(KycFeatureEntry(userWalletId = WALLET_ID), expected = true),
+        BlockedRouteModel(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, expected = true),
         BlockedRouteModel(
-            TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
             expected = true,
         ),
-        BlockedRouteModel(TangemPayOnboardingEntry.TangemPayCampaign(CAMPAIGN_VALUE), expected = true),
+        BlockedRouteModel(TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE), expected = true),
     )
 
     data class BlockedRouteModel(val currentRoute: FeatureEntry?, val expected: Boolean)
@@ -135,16 +135,16 @@ internal class AppsFlyerDeeplinkRouterTest {
     }
 
     private fun provideFreshInstallEntryModels(): List<BlockedRouteModel> = listOf(
-        BlockedRouteModel(IntroductionEntry(), expected = true),
-        BlockedRouteModel(StoriesEntry(storyId = "id", screenSource = "src"), expected = false),
+        BlockedRouteModel(IntroductionFeatureEntry(), expected = true),
+        BlockedRouteModel(StoriesFeatureEntry(storyId = "id", screenSource = "src"), expected = false),
         BlockedRouteModel(
-            IntroductionEntry(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten),
+            IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
             expected = false,
         ),
-        BlockedRouteModel(WalletEntry, expected = false),
-        BlockedRouteModel(AppSettingsEntry, expected = false),
+        BlockedRouteModel(WalletFeatureEntry, expected = false),
+        BlockedRouteModel(AppSettingsFeatureEntry, expected = false),
         BlockedRouteModel(
-            CreateWalletStartEntry,
+            CreateWalletStartFeatureEntry,
             expected = false,
         ),
         BlockedRouteModel(currentRoute = null, expected = false),
@@ -157,18 +157,18 @@ internal class AppsFlyerDeeplinkRouterTest {
     }
 
     private fun provideIdleEntryPointModels(): List<BlockedRouteModel> = listOf(
-        BlockedRouteModel(IntroductionEntry(), expected = true),
-        BlockedRouteModel(StoriesEntry(storyId = "id", screenSource = "src"), expected = true),
-        BlockedRouteModel(WalletEntry, expected = true),
+        BlockedRouteModel(IntroductionFeatureEntry(), expected = true),
+        BlockedRouteModel(StoriesFeatureEntry(storyId = "id", screenSource = "src"), expected = true),
+        BlockedRouteModel(WalletFeatureEntry, expected = true),
         BlockedRouteModel(AppRoute.Initial, expected = false),
-        BlockedRouteModel(DisclaimerEntry(isTosAccepted = true), expected = false),
+        BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = false),
         BlockedRouteModel(
-            CreateWalletStartEntry,
+            CreateWalletStartFeatureEntry,
             expected = false,
         ),
-        BlockedRouteModel(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding, expected = false),
+        BlockedRouteModel(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, expected = false),
         BlockedRouteModel(
-            TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
+            TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
             expected = false,
         ),
         BlockedRouteModel(currentRoute = null, expected = false),
@@ -183,7 +183,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>())
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -192,7 +192,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Assert
             verify {
                 rootRouter.push(
-                    route = TangemPayOnboardingEntry.TangemPayOnboarding(TangemPayOnboardingEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
+                    route = TangemPayOnboardingFeatureEntry.TangemPayOnboarding(TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.MobileOnboardingDeeplink),
                     onComplete = any(),
                 )
             }
@@ -204,14 +204,14 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionEntry())
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
             advanceUntilIdle()
 
             // Assert — root, not push: the onboarding falls back to Home with `replaceCurrent`.
-            verify(exactly = 1) { rootRouter.replaceAll(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
             verify(exactly = 0) { rootRouter.push(route = any(), onComplete = any()) }
             coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
         }
@@ -222,7 +222,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
             val currentRoute = MutableStateFlow<FeatureEntry?>(
-                IntroductionEntry(entryReason = IntroductionEntry.EntryReason.LastWalletForgotten),
+                IntroductionFeatureEntry(entryReason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten),
             )
 
             // Act
@@ -240,7 +240,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
             val currentRoute = MutableStateFlow<FeatureEntry?>(
-                IntroductionEntry(launchMode = InitScreenLaunchMode.WithCardScan),
+                IntroductionFeatureEntry(launchMode = InitScreenLaunchMode.WithCardScan),
             )
 
             // Act
@@ -258,7 +258,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
             val currentRoute = MutableStateFlow<FeatureEntry?>(
-                CreateWalletStartEntry,
+                CreateWalletStartFeatureEntry,
             )
 
             // Act
@@ -275,16 +275,16 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionEntry())
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
             router.observe(backgroundScope, currentRoute, rootRouter)
             advanceUntilIdle()
 
             // Act — the store is mocked, so the link still reads as pending on the re-emission.
-            currentRoute.value = TangemPayOnboardingEntry.TangemPayHotWalletOnboarding
+            currentRoute.value = TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { rootRouter.replaceAll(TangemPayOnboardingEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
             coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
         }
 
@@ -294,14 +294,14 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf("referral")
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionEntry())
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
             advanceUntilIdle()
 
             // Assert — referral install → hot wallet creation; the deep link stays until a wallet is created.
-            verify { rootRouter.replaceAll(CreateWalletStartEntry, onComplete = any()) }
+            verify { rootRouter.replaceAll(CreateWalletStartFeatureEntry, onComplete = any()) }
             coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
         }
 
@@ -311,14 +311,14 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
             coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>())
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
             advanceUntilIdle()
 
             // Assert
-            verify { rootRouter.push(route = TangemPayOnboardingEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any()) }
+            verify { rootRouter.push(route = TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any()) }
             coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
         }
 
@@ -328,14 +328,14 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionEntry())
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
             advanceUntilIdle()
 
             // Assert
-            verify { rootRouter.replaceAll(TangemPayOnboardingEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any()) }
+            verify { rootRouter.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any()) }
             coVerify(exactly = 0) { clearAppsFlyerDeeplinkUseCase() }
         }
 
@@ -344,7 +344,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(TangemPayOnboardingEntry.TangemPayCampaign(CAMPAIGN_VALUE))
+            val currentRoute = MutableStateFlow<FeatureEntry?>(TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE))
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -360,7 +360,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(AppSettingsEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(AppSettingsFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -368,7 +368,7 @@ internal class AppsFlyerDeeplinkRouterTest {
 
             // Assert
             verify(exactly = 1) {
-                rootRouter.push(route = TangemPayOnboardingEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any())
+                rootRouter.push(route = TangemPayOnboardingFeatureEntry.TangemPayCampaign(CAMPAIGN_VALUE), onComplete = any())
             }
         }
 
@@ -379,7 +379,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(CAMPAIGN_VALUE)
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
             val currentRoute = MutableStateFlow<FeatureEntry?>(
-                CreateWalletStartEntry,
+                CreateWalletStartFeatureEntry,
             )
 
             // Act
@@ -398,7 +398,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf("referral")
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
             val currentRoute = MutableStateFlow<FeatureEntry?>(
-                CreateWalletStartEntry,
+                CreateWalletStartFeatureEntry,
             )
 
             // Act
@@ -413,7 +413,7 @@ internal class AppsFlyerDeeplinkRouterTest {
     fun `GIVEN no stored deeplink WHEN observe THEN does not evaluate`() = runTest(UnconfinedTestDispatcher()) {
         // Arrange
         every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-        val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+        val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
         // Act
         router.observe(backgroundScope, currentRoute, rootRouter)
@@ -433,7 +433,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -452,7 +452,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
             coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionEntry())
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -469,7 +469,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(UNSUPPORTED_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -500,12 +500,12 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
-            currentRoute.value = IntroductionEntry()
-            currentRoute.value = WalletEntry
+            currentRoute.value = IntroductionFeatureEntry()
+            currentRoute.value = WalletFeatureEntry
             advanceUntilIdle()
 
             // Assert
@@ -517,7 +517,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -533,7 +533,7 @@ internal class AppsFlyerDeeplinkRouterTest {
             // Arrange
             val stored = MutableStateFlow<String?>(DIRECT_URI)
             every { appsFlyerRepository.observeNavigationDeeplink() } returns stored
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletEntry)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)

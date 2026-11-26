@@ -1,7 +1,7 @@
 package com.tangem.feature.walletsettings.entry.di
 
 import com.tangem.core.ui.decompose.FeatureComponentFactory
-import com.tangem.feature.walletsettings.component.WalletSettingsEntry
+import com.tangem.feature.walletsettings.component.WalletSettingsFeatureEntry
 import com.tangem.feature.walletsettings.entry.DefaultWalletSettingsComponentFactory
 import dagger.Binds
 import dagger.Module
@@ -16,6 +16,6 @@ internal interface WalletSettingsEntryModule {
 
     @Binds
     @IntoMap
-    @ClassKey(WalletSettingsEntry::class)
+    @ClassKey(WalletSettingsFeatureEntry::class)
     fun bindEntryFactory(factory: DefaultWalletSettingsComponentFactory): FeatureComponentFactory<*>
 }

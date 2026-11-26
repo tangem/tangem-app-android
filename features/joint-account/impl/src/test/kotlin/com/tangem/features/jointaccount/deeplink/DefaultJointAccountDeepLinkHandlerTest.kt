@@ -21,7 +21,7 @@ import com.tangem.domain.wallets.usecase.ResolveAndSelectUserWalletUseCase
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.test.mock.MockAccounts
 import io.mockk.Runs
@@ -124,7 +124,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(WalletEntry, any()) }
+        verify { router.popTo(WalletFeatureEntry, any()) }
         verify(exactly = 0) { router.push(any(), any()) }
     }
 
@@ -150,7 +150,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         )
         advanceUntilIdle()
 
-        verify { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify { expandedAccountsHolder.expandAccount(jointAccount.accountId) }
         verify { walletDeepLinkActionTrigger.selectWallet(userWalletId) }
     }
@@ -195,7 +195,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         )
         advanceUntilIdle()
 
-        verify { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         verify(exactly = 0) { expandedAccountsHolder.expandAccount(any()) }
         verify(exactly = 0) { walletDeepLinkActionTrigger.selectWallet(any()) }
     }
@@ -247,7 +247,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = WalletEntry, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
             coVerify(exactly = 0) { jointAccountListFetcher.invoke(params = any()) }
         }
@@ -350,7 +350,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
     }
 
     @Test
@@ -372,7 +372,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
             advanceUntilIdle()
 
             // Assert
-            verify { router.popTo(route = WalletEntry, onComplete = any()) }
+            verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
             coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
         }
 
@@ -393,7 +393,7 @@ class DefaultJointAccountDeepLinkHandlerTest {
         advanceUntilIdle()
 
         // Assert
-        verify { router.popTo(route = WalletEntry, onComplete = any()) }
+        verify { router.popTo(route = WalletFeatureEntry, onComplete = any()) }
         coVerify(exactly = 0) { resolveAndSelectUserWalletUseCase(any()) }
     }
 

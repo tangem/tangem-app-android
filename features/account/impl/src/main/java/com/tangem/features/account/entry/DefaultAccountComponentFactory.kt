@@ -5,7 +5,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.features.account.AccountCreateEditComponent
 import com.tangem.features.account.AccountDetailsComponent
-import com.tangem.features.account.AccountEntry
+import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.account.ArchivedAccountListComponent
 import com.tangem.features.account.CryptoAccountIntroComponent
 import javax.inject.Inject
@@ -15,30 +15,31 @@ internal class DefaultAccountComponentFactory @Inject constructor(
     private val accountDetailsComponentFactory: AccountDetailsComponent.Factory,
     private val archivedAccountListComponentFactory: ArchivedAccountListComponent.Factory,
     private val cryptoAccountIntroComponentFactory: CryptoAccountIntroComponent.Factory,
-) : FeatureComponentFactory<AccountEntry> {
+) : FeatureComponentFactory<AccountFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: AccountEntry): ComposableContentComponent = when (entry) {
-        is AccountEntry.CreateAccount -> accountCreateEditComponentFactory.create(
-            context = context,
-            params = AccountCreateEditComponent.Params.Create(
-                userWalletId = entry.userWalletId,
-            ),
-        )
-        is AccountEntry.CryptoAccountIntro -> cryptoAccountIntroComponentFactory.create(
-            context = context,
-            params = CryptoAccountIntroComponent.Params(source = entry.source),
-        )
-        is AccountEntry.AccountDetails -> accountDetailsComponentFactory.create(
-            context = context,
-            params = AccountDetailsComponent.Params(
-                account = entry.account,
-            ),
-        )
-        is AccountEntry.ArchivedAccountList -> archivedAccountListComponentFactory.create(
-            context = context,
-            params = ArchivedAccountListComponent.Params(
-                userWalletId = entry.userWalletId,
-            ),
-        )
-    }
+    override fun create(context: AppComponentContext, entry: AccountFeatureEntry): ComposableContentComponent =
+        when (entry) {
+            is AccountFeatureEntry.CreateAccount -> accountCreateEditComponentFactory.create(
+                context = context,
+                params = AccountCreateEditComponent.Params.Create(
+                    userWalletId = entry.userWalletId,
+                ),
+            )
+            is AccountFeatureEntry.CryptoAccountIntro -> cryptoAccountIntroComponentFactory.create(
+                context = context,
+                params = CryptoAccountIntroComponent.Params(source = entry.source),
+            )
+            is AccountFeatureEntry.AccountDetails -> accountDetailsComponentFactory.create(
+                context = context,
+                params = AccountDetailsComponent.Params(
+                    account = entry.account,
+                ),
+            )
+            is AccountFeatureEntry.ArchivedAccountList -> archivedAccountListComponentFactory.create(
+                context = context,
+                params = ArchivedAccountListComponent.Params(
+                    userWalletId = entry.userWalletId,
+                ),
+            )
+        }
 }

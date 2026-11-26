@@ -9,7 +9,7 @@ import com.tangem.features.hotwallet.manualbackup.completed.ManualBackupComplete
 import com.tangem.features.hotwallet.accesscode.AccessCodeComponent
 import com.tangem.features.hotwallet.setupfinished.MobileWalletSetupFinishedComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsComponent
-import com.tangem.features.pushnotifications.api.PushNotificationsEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import javax.inject.Inject
 
@@ -65,7 +65,7 @@ internal class AddExistingWalletChildFactory @Inject constructor(
                 context = childContext,
                 params = PushNotificationsParams(
                     modelCallbacks = model.pushNotificationsCallbacks,
-                    source = PushNotificationsEntry.Source.FirstSignIn,
+                    source = PushNotificationsFeatureEntry.Source.FirstSignIn,
                     isBackHandledByHost = true,
                 ),
             )

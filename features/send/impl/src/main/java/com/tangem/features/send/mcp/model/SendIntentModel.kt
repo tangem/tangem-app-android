@@ -17,7 +17,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.error.SendIntentError
 import com.tangem.domain.transaction.models.SendIntent
 import com.tangem.domain.transaction.usecase.GetSendIntentUseCase
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.api.mcp.SendIntentComponent
 import com.tangem.features.send.mcp.SendIntentSendRouteConverter
 import com.tangem.features.send.mcp.SendIntentSource
@@ -59,7 +59,7 @@ internal class SendIntentModel @Inject constructor(
     private val params = paramsContainer.require<SendIntentComponent.Params>()
 
     private var loadJob: Job? = null
-    private var loadedRoute: SendEntry.Send? = null
+    private var loadedRoute: SendFeatureEntry.Send? = null
     private var isFinished = false
 
     val sheet: StateFlow<SendIntentUM?>

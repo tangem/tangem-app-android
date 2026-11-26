@@ -19,7 +19,7 @@ import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.SURVEY_
 import com.tangem.features.survey.impl.nativesurvey.NativeSurveyTestData.npsSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.LoadedNativeSurvey
 import com.tangem.features.survey.impl.nativesurvey.repository.NativeSurveyRepository
-import com.tangem.features.wallet.WalletEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -66,7 +66,7 @@ internal class NativeSurveyOpenerTest {
             userWallet,
             anotherUserWallet,
         )
-        stack = listOf(WalletEntry)
+        stack = listOf(WalletFeatureEntry)
         messages.clear()
         deferredNavigations.clear()
         every { userWallet.walletId } returns USER_WALLET_ID
@@ -93,7 +93,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
         coVerify(exactly = 0) { repository.load(any()) }
     }
@@ -107,7 +107,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
         coVerify(exactly = 0) { repository.load(any()) }
     }
@@ -121,7 +121,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry, route(isAlreadyAnswered = true, isFromCache = true))
+        assertThat(stack).containsExactly(WalletFeatureEntry, route(isAlreadyAnswered = true, isFromCache = true))
             .inOrder()
         coVerify(exactly = 0) { repository.load(any()) }
     }
@@ -137,7 +137,7 @@ internal class NativeSurveyOpenerTest {
             createOpener().open(REQUEST, router)
 
             // Assert
-            assertThat(stack).containsExactly(WalletEntry, route(isFromCache = isFromCache)).inOrder()
+            assertThat(stack).containsExactly(WalletFeatureEntry, route(isFromCache = isFromCache)).inOrder()
             assertThat(messages).isEmpty()
         }
 
@@ -151,7 +151,7 @@ internal class NativeSurveyOpenerTest {
 
         // Assert
         val expected = route().copy(source = SurveyFeatureEntry.NativeSurvey.Source.SHEET, retryAfterCloseDays = 30)
-        assertThat(stack).containsExactly(WalletEntry, expected).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, expected).inOrder()
     }
 
     @Test
@@ -163,7 +163,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages.single()).isInstanceOf(DialogMessage::class.java)
     }
 
@@ -176,7 +176,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
     }
 
@@ -219,7 +219,7 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry)
+        assertThat(stack).containsExactly(WalletFeatureEntry)
         assertThat(messages).isEmpty()
     }
 
@@ -244,19 +244,19 @@ internal class NativeSurveyOpenerTest {
         }
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @Test
     fun `GIVEN a survey already open WHEN opened again THEN it is not shown twice`() = runTest {
         // Arrange
-        stack = listOf(WalletEntry, route())
+        stack = listOf(WalletFeatureEntry, route())
 
         // Act
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @Test
@@ -273,7 +273,7 @@ internal class NativeSurveyOpenerTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(stack).containsExactly(WalletEntry, route()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, route()).inOrder()
     }
 
     @ParameterizedTest

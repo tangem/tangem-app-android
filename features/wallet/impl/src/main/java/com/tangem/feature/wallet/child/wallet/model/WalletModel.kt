@@ -82,7 +82,7 @@ import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
-import com.tangem.features.send.api.SendEntry
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.survey.NativeSurveyInviteTrigger
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
@@ -952,7 +952,7 @@ internal class WalletModel @Inject constructor(
                     address = target.address,
                     amount = target.amount?.parseBigDecimal(target.currency.decimals),
                     tag = target.memo,
-                    entryType = SendEntry.Send.EntryType.QR,
+                    entryType = SendFeatureEntry.Send.EntryType.QR,
                 )
             }
             is QrSendTarget.Multiple -> {

@@ -1,9 +1,9 @@
 package com.tangem.features.yield.supply.impl.main.model
 
 import arrow.core.getOrElse
-import com.tangem.feature.stories.api.StoriesEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry
-import com.tangem.features.yield.supply.api.YieldSupplyEntry.AccountKind
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesFetcher
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
@@ -220,7 +220,7 @@ internal class YieldSupplyModel @Inject constructor(
 
     override fun onLearnMoreClick() {
         router.push(
-            StoriesEntry(
+            StoriesFeatureEntry(
                 storyId = StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id,
                 nextScreen = buildYieldEntryRoute(),
                 screenSource = "TokenDetails",
@@ -234,14 +234,14 @@ internal class YieldSupplyModel @Inject constructor(
         router.push(route)
     }
 
-    private fun buildYieldEntryRoute(): YieldSupplyEntry? {
+    private fun buildYieldEntryRoute(): YieldSupplyFeatureEntry? {
         val cryptoCurrencyStatus = latestCryptoCurrencyStatus ?: return null
         val apy = when (val yieldSupplyUM = uiStateLegacy.value) {
             is YieldSupplyUM.Available -> yieldSupplyUM.apy
             is YieldSupplyUM.Content -> yieldSupplyUM.apy
             else -> ""
         }
-        return YieldSupplyEntry(
+        return YieldSupplyFeatureEntry(
             userWalletId = params.userWalletId,
             cryptoCurrency = cryptoCurrencyStatus.currency,
             apy = apy,

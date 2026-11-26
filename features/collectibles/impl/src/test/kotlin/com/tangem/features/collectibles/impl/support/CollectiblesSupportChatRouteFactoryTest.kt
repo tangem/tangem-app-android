@@ -7,7 +7,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -36,7 +36,7 @@ internal class CollectiblesSupportChatRouteFactoryTest {
 
         // Assert
         assertThat(actual).isEqualTo(
-            UsedeskEntry(
+            UsedeskFeatureEntry(
                 walletMetaInfo = META_INFO,
                 source = AnalyticsParam.ScreensSources.Collectibles,
                 subject = TX_ID,

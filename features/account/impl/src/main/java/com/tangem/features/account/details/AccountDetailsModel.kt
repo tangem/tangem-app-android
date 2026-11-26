@@ -36,7 +36,7 @@ import com.tangem.features.account.details.entity.AccountDetailsUM.ArchiveMode
 import com.tangem.features.account.details.entity.AccountDetailsSheetConfig
 import com.tangem.features.account.entry.AccountInnerRoute
 import com.tangem.features.jointaccount.JointAccountFeatureEntry
-import com.tangem.features.managetokens.component.ManageTokensEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -120,8 +120,8 @@ internal class AccountDetailsModel @Inject constructor(
     }
 
     private fun onManageTokensClick(account: Account.CryptoPortfolio) {
-        val route = ManageTokensEntry.ManageTokens(
-            source = ManageTokensEntry.ManageTokens.Source.ACCOUNT,
+        val route = ManageTokensFeatureEntry.ManageTokens(
+            source = ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT,
             accountId = account.accountId,
         )
         analyticsEventHandler.send(

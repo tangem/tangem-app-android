@@ -4,14 +4,14 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.decompose.FeatureComponentFactory
 import com.tangem.feature.usedesk.api.UsedeskComponent
-import com.tangem.feature.usedesk.api.UsedeskEntry
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import javax.inject.Inject
 
 internal class DefaultUsedeskComponentFactory @Inject constructor(
     private val usedeskComponentFactory: UsedeskComponent.Factory,
-) : FeatureComponentFactory<UsedeskEntry> {
+) : FeatureComponentFactory<UsedeskFeatureEntry> {
 
-    override fun create(context: AppComponentContext, entry: UsedeskEntry): ComposableContentComponent {
+    override fun create(context: AppComponentContext, entry: UsedeskFeatureEntry): ComposableContentComponent {
         return usedeskComponentFactory.create(
             context = context,
             params = UsedeskComponent.Params(

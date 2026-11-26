@@ -16,7 +16,7 @@ import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
-import com.tangem.features.tangempay.components.TangemPayOnboardingEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -135,8 +135,8 @@ internal class MoneyAccountActivationModelTest {
             verify(exactly = 1) { callback.onActivationDismiss() }
             verify(exactly = 1) {
                 router.push(
-                    TangemPayOnboardingEntry.TangemPayOnboardingSuccess(
-                        product = TangemPayOnboardingEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                    TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                        product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
                     ),
                 )
             }

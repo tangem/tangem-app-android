@@ -7,7 +7,8 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 interface AddExistingWalletComponent : ComposableContentComponent {
 
     data class Params(
-        val mode: HotWalletEntry.AddExistingWallet.Mode = HotWalletEntry.AddExistingWallet.Mode.RecoveryPhrase,
+        val mode: HotWalletFeatureEntry.AddExistingWallet.Mode =
+            HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase,
         /** `false` when the screen that led here has already reported the onboarding start. */
         val shouldSendOnboardingStarted: Boolean = false,
         /** Reported with the onboarding finish and the created wallet */

@@ -6,7 +6,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnEntry
+import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
@@ -48,7 +48,7 @@ internal class HostEarnNavigatorTest {
         val route = EarnFlowRoute(productId = LENDING, action = Deposit())
 
         // Act
-        navigator(EarnEntry.Source.YieldSheet).navigate(route)
+        navigator(EarnFeatureEntry.Source.YieldSheet).navigate(route)
 
         // Assert
         verify(exactly = 0) { router.push(any(), any()) }
@@ -56,39 +56,39 @@ internal class HostEarnNavigatorTest {
 
     private fun provideTestModels() = listOf(
         NavigateModel(
-            source = EarnEntry.Source.YieldSheet,
+            source = EarnFeatureEntry.Source.YieldSheet,
             route = EarnInfoRoute(productId = LENDING),
-            expected = entry(EarnEntry.Source.YieldSheet, EarnEntry.Start.Info(productId = LENDING)),
+            expected = entry(EarnFeatureEntry.Source.YieldSheet, EarnFeatureEntry.Start.Info(productId = LENDING)),
         ),
         NavigateModel(
-            source = EarnEntry.Source.EarnBanner,
+            source = EarnFeatureEntry.Source.EarnBanner,
             route = EarnInfoRoute(productId = LENDING),
-            expected = entry(EarnEntry.Source.EarnBanner, EarnEntry.Start.Info(productId = LENDING)),
+            expected = entry(EarnFeatureEntry.Source.EarnBanner, EarnFeatureEntry.Start.Info(productId = LENDING)),
         ),
         NavigateModel(
-            source = EarnEntry.Source.YieldSheet,
+            source = EarnFeatureEntry.Source.YieldSheet,
             route = EarnPickerRoute(preselected = null, shouldRedirectToActive = true),
-            expected = entry(EarnEntry.Source.YieldSheet, EarnEntry.Start.Picker(preselected = null)),
+            expected = entry(EarnFeatureEntry.Source.YieldSheet, EarnFeatureEntry.Start.Picker(preselected = null)),
         ),
         NavigateModel(
-            source = EarnEntry.Source.YieldSheet,
+            source = EarnFeatureEntry.Source.YieldSheet,
             route = EarnPickerRoute(preselected = LENDING, shouldRedirectToActive = false),
             expected = entry(
-                source = EarnEntry.Source.YieldSheet,
-                start = EarnEntry.Start.Picker(preselected = LENDING),
+                source = EarnFeatureEntry.Source.YieldSheet,
+                start = EarnFeatureEntry.Start.Picker(preselected = LENDING),
             ),
         ),
-        NavigateModel(source = EarnEntry.Source.EarnBanner, route = OtherRoute, expected = OtherRoute),
+        NavigateModel(source = EarnFeatureEntry.Source.EarnBanner, route = OtherRoute, expected = OtherRoute),
     )
 
-    private fun navigator(source: EarnEntry.Source) = HostEarnNavigator(
+    private fun navigator(source: EarnFeatureEntry.Source) = HostEarnNavigator(
         router = router,
         userWalletId = userWalletId,
         cryptoCurrency = currency,
         source = source,
     )
 
-    private fun entry(source: EarnEntry.Source, start: EarnEntry.Start) = EarnEntry(
+    private fun entry(source: EarnFeatureEntry.Source, start: EarnFeatureEntry.Start) = EarnFeatureEntry(
         userWalletId = userWalletId,
         cryptoCurrency = currency,
         source = source,
@@ -96,7 +96,7 @@ internal class HostEarnNavigatorTest {
     )
 
     internal data class NavigateModel(
-        val source: EarnEntry.Source,
+        val source: EarnFeatureEntry.Source,
         val route: Route,
         val expected: Route,
     ) {
