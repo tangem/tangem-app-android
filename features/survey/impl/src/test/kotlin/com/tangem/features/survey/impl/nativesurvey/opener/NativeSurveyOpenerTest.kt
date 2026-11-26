@@ -1,9 +1,9 @@
 package com.tangem.features.survey.impl.nativesurvey.opener
 
+import com.tangem.core.navigation.FeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
@@ -128,18 +128,17 @@ internal class NativeSurveyOpenerTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN a loaded survey WHEN opened THEN it is shown with where it came from`(isFromCache: Boolean) =
-        runTest {
-            // Arrange
-            coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = isFromCache)
+    fun `GIVEN a loaded survey WHEN opened THEN it is shown with where it came from`(isFromCache: Boolean) = runTest {
+        // Arrange
+        coEvery { repository.load(any()) } returns LoadedNativeSurvey(npsSurvey(), isFromCache = isFromCache)
 
-            // Act
-            createOpener().open(REQUEST, router)
+        // Act
+        createOpener().open(REQUEST, router)
 
-            // Assert
-            assertThat(stack).containsExactly(WalletFeatureEntry, route(isFromCache = isFromCache)).inOrder()
-            assertThat(messages).isEmpty()
-        }
+        // Assert
+        assertThat(stack).containsExactly(WalletFeatureEntry, route(isFromCache = isFromCache)).inOrder()
+        assertThat(messages).isEmpty()
+    }
 
     @Test
     fun `GIVEN a request from the sheet WHEN opened THEN the survey keeps the term of a refusal`() = runTest {
@@ -187,7 +186,7 @@ internal class NativeSurveyOpenerTest {
     ) = runTest {
         // Arrange
         coEvery { repository.load(any()) } coAnswers {
-            stack = listOf(AppRoute.Initial)
+            stack = listOf(OtherScreen)
             LoadedNativeSurvey(npsSurvey(), isFromCache = false).takeIf { isLoaded }
         }
 
@@ -195,33 +194,32 @@ internal class NativeSurveyOpenerTest {
         createOpener().open(REQUEST, router)
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Initial)
+        assertThat(stack).containsExactly(OtherScreen)
         assertThat(messages).isEmpty()
     }
 
     @ParameterizedTest
     @EnumSource(WalletChange::class)
-    fun `GIVEN the wallet changed while loading WHEN loaded THEN the survey is not shown`(
-        change: WalletChange,
-    ) = runTest {
-        // Arrange
-        coEvery { repository.load(any()) } coAnswers {
-            when (change) {
-                WalletChange.ANOTHER_SELECTED -> {
-                    every { getSelectedWalletSyncUseCase() } returns anotherUserWallet.right()
+    fun `GIVEN the wallet changed while loading WHEN loaded THEN the survey is not shown`(change: WalletChange) =
+        runTest {
+            // Arrange
+            coEvery { repository.load(any()) } coAnswers {
+                when (change) {
+                    WalletChange.ANOTHER_SELECTED -> {
+                        every { getSelectedWalletSyncUseCase() } returns anotherUserWallet.right()
+                    }
+                    WalletChange.LOCKED -> every { userWallet.isLocked } returns true
                 }
-                WalletChange.LOCKED -> every { userWallet.isLocked } returns true
+                LoadedNativeSurvey(npsSurvey(), isFromCache = false)
             }
-            LoadedNativeSurvey(npsSurvey(), isFromCache = false)
+
+            // Act
+            createOpener().open(REQUEST, router)
+
+            // Assert
+            assertThat(stack).containsExactly(WalletFeatureEntry)
+            assertThat(messages).isEmpty()
         }
-
-        // Act
-        createOpener().open(REQUEST, router)
-
-        // Assert
-        assertThat(stack).containsExactly(WalletFeatureEntry)
-        assertThat(messages).isEmpty()
-    }
 
     @Test
     fun `GIVEN a navigation in progress WHEN opened THEN the survey is shown after it`() = runTest {
@@ -300,15 +298,16 @@ internal class NativeSurveyOpenerTest {
         uiMessageSender = uiMessageSender,
     )
 
-    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) = SurveyFeatureEntry.NativeSurvey(
-        surveyId = SURVEY_ID,
-        source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
-        stage = STAGE,
-        repeatAfterDays = REPEAT_AFTER_DAYS,
-        userWalletId = USER_WALLET_ID,
-        isAlreadyAnswered = isAlreadyAnswered,
-        isFromCache = isFromCache,
-    )
+    private fun route(isAlreadyAnswered: Boolean = false, isFromCache: Boolean = false) =
+        SurveyFeatureEntry.NativeSurvey(
+            surveyId = SURVEY_ID,
+            source = SurveyFeatureEntry.NativeSurvey.Source.LINK,
+            stage = STAGE,
+            repeatAfterDays = REPEAT_AFTER_DAYS,
+            userWalletId = USER_WALLET_ID,
+            isAlreadyAnswered = isAlreadyAnswered,
+            isFromCache = isFromCache,
+        )
 
     private fun provideTestModels() = listOf(
         AvailabilityModel(hasToken = true, isTypeEnabled = true, expected = true),
@@ -333,3 +332,5 @@ internal class NativeSurveyOpenerTest {
         )
     }
 }
+
+private data object OtherScreen : FeatureEntry

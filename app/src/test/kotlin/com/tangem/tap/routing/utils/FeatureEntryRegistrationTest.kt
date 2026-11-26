@@ -1,9 +1,9 @@
 package com.tangem.tap.routing.utils
 
 import com.google.common.truth.Truth.assertWithMessage
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.decompose.FeatureComponentFactory
+import com.tangem.tap.routing.InitialRoute
 import dagger.Module
 import dagger.multibindings.ClassKey
 import io.github.classgraph.ClassGraph
@@ -71,7 +71,7 @@ internal class FeatureEntryRegistrationTest {
 
         return scan.getClassesImplementing(FeatureEntry::class.java)
             .filterNot { it.isInterface || it.isAbstract }
-            .filterNot { it.extendsSuperclass(AppRoute::class.java) }
+            .filterNot { it.name == InitialRoute::class.java.name }
             .filterNot { it.classpathElementURI == ownTestOutput }
             .map(ClassInfo::loadClass)
     }
