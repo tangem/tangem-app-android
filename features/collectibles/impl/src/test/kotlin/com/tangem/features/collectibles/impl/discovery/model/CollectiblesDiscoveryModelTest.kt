@@ -628,6 +628,32 @@ internal class CollectiblesDiscoveryModelTest {
     }
 
     @Test
+    fun `GIVEN packs on screen WHEN the catalogue reloads THEN the reloading state is held for 500 ms`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        batchListState.value = createBatchListState(batches = listOf(listOf(createMachine(id = "old"))))
+        advanceUntilIdle()
+        batchListState.value = createBatchListState(
+            batches = listOf(listOf(createMachine(id = "old"))),
+            status = PaginationStatus.InitialLoading,
+        )
+        runCurrent()
+
+        // Act
+        batchListState.value = createBatchListState(batches = listOf(listOf(createMachine(id = "new"))))
+        // The hold is measured on the real clock, so stop short of it by a margin the test itself cannot eat up.
+        advanceTimeBy(RELOADING_HOLD_MILLIS - HOLD_MARGIN_MILLIS)
+        val heldContent = fixture.model.uiState.value.content
+        advanceTimeBy(HOLD_MARGIN_MILLIS)
+        runCurrent()
+
+        // Assert
+        assertThat((heldContent as CollectiblesDiscoveryUM.ContentUM.Content).isReloading).isTrue()
+        val content = fixture.model.uiState.value.content as CollectiblesDiscoveryUM.ContentUM.Content
+        assertThat(content.isReloading).isFalse()
+    }
+
+    @Test
     fun `GIVEN a loaded pack WHEN it is clicked THEN the host gets its external id`() = runTest {
         // Arrange
         val fixture = startModel()
@@ -736,5 +762,7 @@ internal class CollectiblesDiscoveryModelTest {
     private companion object {
 
         const val QUERY_DEBOUNCE_MILLIS = 500L
+        const val RELOADING_HOLD_MILLIS = 500L
+        const val HOLD_MARGIN_MILLIS = 100L
     }
 }
