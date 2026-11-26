@@ -1,5 +1,7 @@
 package com.tangem.data.mcp.repository
 
+import com.tangem.core.remote.json.NetworkJsonFactory
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import org.junit.jupiter.params.provider.ValueSource
 import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import android.util.Base64
@@ -67,6 +69,7 @@ internal class DefaultMcpRepositoryTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         mcpClientConverter = McpClientConverter(),
         agentStore = mockk(),
+        walletNotAuthorizedErrorParser = WalletNotAuthorizedErrorParser(NetworkJsonFactory.create()),
     )
 
     @BeforeEach
