@@ -1,4 +1,4 @@
-package com.tangem.common.routing.deeplink
+package com.tangem.core.navigation.deeplink
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -19,7 +19,7 @@ internal class DeepLinkBuilderTest {
         val result = deepLinkBuilder.build()
 
         // THEN
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://")
     }
 
     @Test
@@ -47,7 +47,7 @@ internal class DeepLinkBuilderTest {
             .build()
 
         // THEN
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://$action")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://$action")
     }
 
     @Test
@@ -65,7 +65,7 @@ internal class DeepLinkBuilderTest {
             .build()
 
         // THEN
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://$action/$param1/$param2")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://$action/$param1/$param2")
     }
 
     @Test
@@ -85,36 +85,36 @@ internal class DeepLinkBuilderTest {
             .build()
 
         // THEN
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://$action?$key1=$value1&$key2=$value2")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://$action?$key1=$value1&$key2=$value2")
     }
 
     @Test
     fun `news host with categoryId produces expected uri`() {
         val result = deepLinkBuilder
             .setAction("news")
-            .addQueryParam(DeeplinkConst.CATEGORY_ID_KEY, "5")
+            .addQueryParam("category_id", "5")
             .build()
 
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://news?${DeeplinkConst.CATEGORY_ID_KEY}=5")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://news?category_id=5")
     }
 
     @Test
     fun `news host with newsId produces expected uri`() {
         val result = deepLinkBuilder
             .setAction("news")
-            .addQueryParam(DeeplinkConst.NEWS_ID_KEY, "20533")
+            .addQueryParam("news_id", "20533")
             .build()
 
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://news?${DeeplinkConst.NEWS_ID_KEY}=20533")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://news?news_id=20533")
     }
 
     @Test
     fun `earn host with token and product produces expected uri`() {
         val result = deepLinkBuilder
             .setAction("earn")
-            .addQueryParam(DeeplinkConst.TOKEN_ID_KEY, "ethereum")
-            .addQueryParam(DeeplinkConst.NETWORK_ID_KEY, "ethereum")
-            .addQueryParam(DeeplinkConst.EARN_PRODUCT_KEY, "lending")
+            .addQueryParam("token_id", "ethereum")
+            .addQueryParam("network_id", "ethereum")
+            .addQueryParam("product", "lending")
             .build()
 
         assertThat(result).isEqualTo("tangem://earn?token_id=ethereum&network_id=ethereum&product=lending")
@@ -124,11 +124,11 @@ internal class DeepLinkBuilderTest {
     fun `yield host with token and network produces expected uri`() {
         val result = deepLinkBuilder
             .setAction("yield")
-            .addQueryParam(DeeplinkConst.TOKEN_ID_KEY, "usd-coin")
-            .addQueryParam(DeeplinkConst.NETWORK_ID_KEY, "base")
+            .addQueryParam("token_id", "usd-coin")
+            .addQueryParam("network_id", "base")
             .build()
 
-        assertThat(result).isEqualTo("${DeeplinkConst.TANGEM_SCHEME}://yield?token_id=usd-coin&network_id=base")
+        assertThat(result).isEqualTo("${DeepLinkScheme.Tangem.scheme}://yield?token_id=usd-coin&network_id=base")
     }
 
     @Test
@@ -145,7 +145,7 @@ internal class DeepLinkBuilderTest {
 
         // THEN
         assertThat(result).isEqualTo(
-            "${DeeplinkConst.TANGEM_SCHEME}://pay-app-main" +
+            "${DeepLinkScheme.Tangem.scheme}://pay-app-main" +
                 "?enriched_merchant_icon=https%3A%2F%2Fcdn.tangem.com%2Flogo.png%3Fw%3D64" +
                 "%26enriched_merchant_name%3DHIJACKED" +
                 "&enriched_merchant_name=Tangem+Coffee",
@@ -162,7 +162,7 @@ internal class DeepLinkBuilderTest {
 
         // THEN
         assertThat(result).isEqualTo(
-            "${DeeplinkConst.TANGEM_SCHEME}://pay-app-main" +
+            "${DeepLinkScheme.Tangem.scheme}://pay-app-main" +
                 "?enriched_merchant_icon=https%3A%2F%2Fcdn.tangem.com%2Fa%2Bb.png",
         )
     }
