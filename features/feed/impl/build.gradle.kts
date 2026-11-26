@@ -28,6 +28,7 @@ dependencies {
     api(projects.features.marketing.api)
     implementation(projects.features.collectibles.api)
     implementation(projects.features.earn.api)
+    implementation(projects.features.earn.product.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.account.api)
@@ -127,6 +128,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.wallets.models)
 }
