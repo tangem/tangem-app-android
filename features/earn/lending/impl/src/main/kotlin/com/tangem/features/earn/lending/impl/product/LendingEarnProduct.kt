@@ -16,6 +16,7 @@ import com.tangem.features.earn.lending.impl.supplier.LendingSupplier
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
+import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.navigation.EarnRoute
@@ -73,7 +74,7 @@ internal class LendingEarnProduct @Inject constructor(
             // The fallback has no data: failing lets the Earn summaries keep the last answer as cache
             check(snapshot != LendingSnapshot.Failed) { "Lending snapshot failed" }
             EarnSummaries(
-                byCurrency = summaryConverter.convert(snapshot),
+                byCurrency = summaryConverter.convert(snapshot).mapValues { (_, summary) -> listOf(summary) },
                 loadingCurrencies = summaryConverter.loadingCurrencies(snapshot),
             )
         }
@@ -110,8 +111,8 @@ internal class LendingEarnProduct @Inject constructor(
 
     private fun routeOf(action: EarnAction): EarnRoute? = when (action) {
         is EarnFlowAction -> EarnFlowRoute(productId = id, action = action)
-        LendingNavigationAction.OpenPosition -> EarnInfoRoute(productId = id)
-        LendingNavigationAction.OpenPicker -> EarnPickerRoute(preselected = id)
+        EarnNavigationAction.OpenPosition -> EarnInfoRoute(productId = id)
+        EarnNavigationAction.OpenPicker -> EarnPickerRoute(preselected = id)
         else -> null
     }
 
