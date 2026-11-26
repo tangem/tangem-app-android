@@ -42,11 +42,12 @@ import com.tangem.core.ui.res.LocalHapticManager
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_chevron_expand_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_24
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
-import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperExchangeIcon
+import com.tangem.features.tokenreceive.helper.ui.CyclingReceiveHelperExchangeIcon
 import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
@@ -147,7 +148,7 @@ private fun HowToReceiveRow(state: HowToReceiveUM) {
     ) {
         TangemRow(
             verticalAlignment = TangemRowVerticalAlignment.Center,
-            startSlot = { ReceiveHelperExchangeIcon(icon = state.icon) },
+            startSlot = { CyclingReceiveHelperExchangeIcon(icons = state.icons) },
             titleSlot = {
                 TangemRowText(
                     text = resourceReference(R.string.receive_helper_how_to_receive_row),
@@ -164,7 +165,7 @@ private fun HowToReceiveRow(state: HowToReceiveUM) {
                 ) {
                     TangemIcon(
                         TangemIconUM.Icon(
-                            imageVector = Icons.ic_info_20,
+                            imageVector = Icons.ic_chevron_expand_20,
                             tintReference = { TangemTheme.colors3.icon.primary },
                         ),
                     )

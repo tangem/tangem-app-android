@@ -14,6 +14,7 @@ dependencies {
     /** Feature */
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
+    implementation(projects.features.yieldSupply.api)
 
     /** Core */
     implementation(projects.core.decompose)

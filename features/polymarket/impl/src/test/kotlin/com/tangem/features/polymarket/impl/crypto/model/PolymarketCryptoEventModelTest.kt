@@ -15,18 +15,34 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketPositionsRepository
+import com.tangem.domain.polymarket.flow.DefaultPredictionPositionsUpdater
+import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
+import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
+import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
+import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
 import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.crypto.PolymarketCryptoEventComponent
 import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoEventUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoOutcomeUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM
+import com.tangem.features.polymarket.impl.crypto.ui.state.PolymarketCryptoQuickBetUM.Action
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.every
@@ -43,6 +59,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketCryptoEventModelTest {
@@ -51,12 +68,21 @@ internal class PolymarketCryptoEventModelTest {
     private val observePrices: ObservePolymarketCryptoPricesUseCase = mockk {
         every { this@mockk(any(), any()) } returns MutableStateFlow(PolymarketCryptoPriceSeries())
     }
+    private val quoteFlow = MutableStateFlow(emptyMap<String, PolymarketLiveQuote>())
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
-        every { this@mockk(any()) } returns MutableStateFlow(emptyMap<String, PolymarketLiveQuote>())
+        every { this@mockk(any()) } returns quoteFlow
+    }
+    private val positionsRepository: PolymarketPositionsRepository = mockk {
+        coEvery { getPosition(any(), any()) } returns null.right()
+    }
+    private val deriveAddresses: DerivePolymarketAddressesUseCase = mockk {
+        coEvery { stored(WALLET) } returns ADDRESSES
     }
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val urlOpener: UrlOpener = mockk(relaxed = true)
+    private val models = mutableListOf<PolymarketCryptoEventModel>()
+    private val quickOrders = mutableMapOf<PolymarketCryptoEventModel, FakeSlotHost<PolymarketQuickOrderConfig>>()
 
     private val clockFormat = object : PolymarketCryptoClockFormat {
         override fun clock(atMillis: Long, nowMillis: Long) = "at $atMillis"
@@ -152,12 +178,12 @@ internal class PolymarketCryptoEventModelTest {
 
     @ParameterizedTest
     @CsvSource("1,up-2", "2,up-1")
-    fun `GIVEN buttons drawn earlier WHEN one is tapped after its window ended or left THEN no order opens`(
+    fun `GIVEN buttons drawn earlier WHEN one is tapped after its window ended or left THEN no menu opens`(
         loadedInWindow: Int,
         tappedAssetId: String,
-    ) = runTest {
+    ) = runModelTest {
         // Arrange
-        coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
         val model = createModel(this, startMillis = duringCryptoWindow(loadedInWindow))
         runCurrent()
 
@@ -165,46 +191,295 @@ internal class PolymarketCryptoEventModelTest {
         model.onOutcomeClick(assetId = tappedAssetId)
 
         // Assert
-        verify(exactly = 0) { router.push(any(), any()) }
-        model.onDestroy()
+        assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+        assertThat(model.quickOrder()).isNull()
     }
 
     @Test
-    fun `GIVEN another window chosen WHEN an outcome is tapped THEN the order opens for the window on screen`() =
-        runTest {
+    fun `GIVEN an outcome that can be bought WHEN it is tapped THEN its menu offers the stakes and its button is off`() =
+        runModelTest {
             // Arrange
-            coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
-            coEvery { getEvent(WALLET, "w2") } returns createCryptoEvent(index = 2).right()
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
             val model = createModel(this)
-            model.onResume()
-            runCurrent()
-            val tabs = (model.uiState.value as PolymarketCryptoEventUM.Content).tabs
-            (tabs[1] as TangemTabItemUM.Content).onClick()
             runCurrent()
 
             // Act
-            model.onOutcomeClick(assetId = "down-2")
+            model.onOutcomeClick(assetId = "down-1")
 
             // Assert
-            verify(exactly = 1) {
-                router.push(
-                    PolymarketRoute.PlacePrediction(
-                        userWalletId = WALLET,
-                        eventId = "w2",
-                        marketId = "market-2",
-                        assetId = "down-2",
-                    ),
-                    any(),
-                )
-            }
-            model.onDestroy()
+            val (up, down) = model.outcomes()
+            assertThat(up.quickBet).isNull()
+            assertThat(up.isEnabled to down.isEnabled).isEqualTo(true to false)
+            assertThat(down.quickBet?.map { it.action }).containsExactly(
+                Action.Buy(amount = BigDecimal(10)),
+                Action.Buy(amount = BigDecimal(25)),
+                Action.Buy(amount = BigDecimal(50)),
+                Action.Buy(amount = null),
+            ).inOrder()
+            assertThat(model.quickOrder()).isNull()
         }
 
     @Test
-    fun `GIVEN a blocked region WHEN an outcome is tapped THEN the restriction is explained AND no order opens`() =
-        runTest {
+    fun `GIVEN an open menu WHEN it is dismissed THEN it is gone and nothing opens`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+
+        // Act
+        model.onQuickBetDismiss()
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+
+        // Assert
+        assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+        assertThat(model.quickOrder()).isNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = ["25", "null"], nullValues = ["null"])
+    fun `GIVEN another window chosen WHEN a stake is picked THEN the sheet opens with it for the window on screen`(
+        amount: BigDecimal?,
+    ) = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        coEvery { getEvent(WALLET, "w2") } returns tradableEvent(index = 2).right()
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        val tabs = (model.uiState.value as PolymarketCryptoEventUM.Content).tabs
+        (tabs[1] as TangemTabItemUM.Content).onClick()
+        runCurrent()
+        model.onOutcomeClick(assetId = "down-2")
+
+        // Act
+        model.onQuickBetClick("down-2", Action.Buy(amount = amount))
+
+        // Assert
+        assertThat(model.quickOrder()).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Buy(
+                    userWalletId = WALLET,
+                    eventId = "w2",
+                    marketId = "market-2",
+                    assetId = "down-2",
+                    amount = amount,
+                    closesAtMillis = cryptoWindowStart(3),
+                ),
+                eventTitle = "Bitcoin Up or Down 2",
+                windowEndMillis = cryptoWindowStart(3),
+            ),
+        )
+        assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+        verify(exactly = 0) { router.push(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN a held outcome WHEN cashing out is picked THEN the sheet opens the sale with the end of the window`() =
+        runModelTest {
             // Arrange
-            coEvery { getEvent(WALLET, "w1") } returns createCryptoEvent(index = 1).right()
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
+            coEvery { positionsRepository.getPosition(ADDRESSES, positionId) } returns
+                createPolymarketPosition(assetId = "up-1").copy(id = positionId).right()
+            val model = createModel(this)
+            model.onResume()
+            runCurrent()
+            model.onOutcomeClick(assetId = "up-1")
+            val offered = model.outcomes().first().quickBet?.map { it.action }
+
+            // Act
+            model.onQuickBetClick("up-1", Action.CashOut)
+
+            // Assert
+            assertThat(offered?.last()).isEqualTo(Action.CashOut)
+            assertThat(model.quickOrder()).isEqualTo(
+                PolymarketQuickOrderConfig(
+                    order = PlacePredictionComponent.Params.Sell(
+                        userWalletId = WALLET,
+                        positionId = positionId,
+                        marketId = "market-1",
+                        closesAtMillis = cryptoWindowStart(2),
+                    ),
+                    eventTitle = "Bitcoin Up or Down 1",
+                    windowEndMillis = cryptoWindowStart(2),
+                ),
+            )
+        }
+
+    @Test
+    fun `GIVEN a purchase placed from the sheet WHEN the menu opens THEN cashing out is off AND a pick of it opens nothing`() =
+        runModelTest {
+            // Arrange
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val positionId = PolymarketPositionId(conditionId = "condition-1", assetId = "up-1")
+            coEvery { positionsRepository.getPosition(ADDRESSES, positionId) } returns
+                createPolymarketPosition(assetId = "up-1").copy(id = positionId).right()
+            val model = createModel(this)
+            model.onResume()
+            runCurrent()
+
+            // Act
+            model.onQuickOrderPlaced(
+                PolymarketQuickOrderPlacement(
+                    assetId = "up-1",
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = true,
+                    isPositionClosed = false,
+                ),
+            )
+            runCurrent()
+            model.onOutcomeClick(assetId = "up-1")
+            val row = model.outcomes().first().quickBet?.last()
+            model.onQuickBetClick("up-1", Action.CashOut)
+
+            // Assert
+            assertThat(row).isEqualTo(
+                PolymarketCryptoQuickBetUM(
+                    action = Action.CashOut,
+                    title = resourceReference(R.string.prediction_cash_out),
+                    caption = resourceReference(R.string.prediction_crypto_confirming_order),
+                    isEnabled = false,
+                ),
+            )
+            assertThat(model.quickOrder()).isNull()
+        }
+
+    @Test
+    fun `GIVEN nothing is held WHEN cashing out is picked THEN no sheet opens`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+
+        // Act
+        model.onQuickBetClick("up-1", Action.CashOut)
+
+        // Assert
+        assertThat(model.quickOrder()).isNull()
+    }
+
+    @Test
+    fun `GIVEN an open menu WHEN its window ends THEN the menu closes and a pick opens nothing`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+
+        // Act
+        advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+        runCurrent()
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+
+        // Assert
+        assertThat(model.outcomes()).isEmpty()
+        assertThat(model.quickOrder()).isNull()
+    }
+
+    @Test
+    fun `GIVEN an open menu WHEN its window ends before the screen ticks THEN a pick opens nothing`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+        val offered = model.outcomes().first().quickBet
+
+        // Act
+        advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+
+        // Assert
+        assertThat(offered).isNotNull()
+        assertThat(model.quickOrder()).isNull()
+    }
+
+    @Test
+    fun `GIVEN buttons on screen WHEN one is tapped after its window ended and before a tick THEN no menu opens`() =
+        runModelTest {
+            // Arrange
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val model = createModel(this)
+            runCurrent()
+            val wasEnabled = model.outcomes().first().isEnabled
+
+            // Act
+            advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+            model.onOutcomeClick(assetId = "up-1")
+
+            // Assert
+            assertThat(wasEnabled).isTrue()
+            assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+        }
+
+    @Test
+    fun `GIVEN the menu of one outcome WHEN a pick comes for another outcome THEN nothing opens`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        runCurrent()
+        model.onOutcomeClick(assetId = "down-1")
+
+        // Act
+        model.onQuickBetClick("up-1", Action.Buy(amount = BigDecimal(10)))
+
+        // Assert
+        assertThat(model.quickOrder()).isNull()
+        assertThat(model.outcomes().last().quickBet).isNotNull()
+    }
+
+    @Test
+    fun `GIVEN a menu closed because its outcome had nothing to offer WHEN it offers again THEN the menu stays closed`() =
+        runModelTest {
+            // Arrange
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+            val model = createModel(this)
+            model.onResume()
+            runCurrent()
+            model.onOutcomeClick(assetId = "up-1")
+            quoteFlow.value = mapOf("up-1" to liveQuote(bestAsk = null))
+            advanceTimeBy(QUOTE_INTERVAL_MILLIS)
+            runCurrent()
+            val whileNothingOffered = model.outcomes().first()
+
+            // Act
+            quoteFlow.value = mapOf("up-1" to liveQuote(bestAsk = BigDecimal("0.4")))
+            advanceTimeBy(QUOTE_INTERVAL_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(whileNothingOffered.isEnabled).isFalse()
+            assertThat(model.outcomes().first().isEnabled).isTrue()
+            assertThat(model.outcomes().first().quickBet).isNull()
+        }
+
+    @Test
+    fun `GIVEN an open menu WHEN the screen leaves the front THEN the menu is closed on return`() = runModelTest {
+        // Arrange
+        coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
+        val model = createModel(this)
+        model.onResume()
+        runCurrent()
+        model.onOutcomeClick(assetId = "up-1")
+
+        // Act
+        model.onPause()
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+    }
+
+    @Test
+    fun `GIVEN a blocked region WHEN an outcome is tapped THEN the restriction is explained AND no menu opens`() =
+        runModelTest {
+            // Arrange
+            coEvery { getEvent(WALLET, "w1") } returns tradableEvent(index = 1).right()
             val model = createModel(this, createPredictionRegionAccess(isBlocked = true))
             runCurrent()
 
@@ -213,8 +488,8 @@ internal class PolymarketCryptoEventModelTest {
 
             // Assert
             verify(exactly = 1) { messageSender.send(any<ModalMessage>()) }
-            verify(exactly = 0) { router.push(any(), any()) }
-            model.onDestroy()
+            assertThat(model.outcomes().mapNotNull(PolymarketCryptoOutcomeUM::quickBet)).isEmpty()
+            assertThat(model.quickOrder()).isNull()
         }
 
     @Test
@@ -269,18 +544,57 @@ internal class PolymarketCryptoEventModelTest {
         getEvent = getEvent,
         observePrices = observePrices,
         observeQuotes = observeQuotes,
+        positionsRepository = positionsRepository,
+        deriveAddresses = deriveAddresses,
+        positionsUpdateListener = DefaultPredictionPositionsUpdater(),
         clock = { startMillis + testScope.testScheduler.currentTime },
         clockFormat = clockFormat,
         router = router,
         messageSender = messageSender,
         regionAccess = regionAccess,
         urlOpener = urlOpener,
+    ).also { model ->
+        models.add(model)
+        quickOrders[model] = FakeSlotHost(model.quickOrderNavigation)
+    }
+
+    private fun PolymarketCryptoEventModel.quickOrder(): PolymarketQuickOrderConfig? =
+        quickOrders.getValue(this).configuration
+
+    private fun runModelTest(block: suspend TestScope.() -> Unit) = runTest {
+        try {
+            block()
+        } finally {
+            models.forEach(PolymarketCryptoEventModel::onDestroy)
+            models.clear()
+        }
+    }
+
+    private fun liveQuote(bestAsk: BigDecimal?) = PolymarketLiveQuote(
+        assetId = "up-1",
+        bestAsk = bestAsk,
+        status = PolymarketLiveQuote.Status.LIVE,
+    )
+
+    private fun PolymarketCryptoEventModel.outcomes(): List<PolymarketCryptoOutcomeUM> =
+        (uiState.value as PolymarketCryptoEventUM.Content).footer.outcomes
+
+    /** Window `w<index>` whose outcomes have a price and can be held. */
+    private fun tradableEvent(index: Int): PolymarketEvent = createCryptoEvent(
+        index = index,
+        conditionId = "condition-$index",
+        outcomes = listOf(
+            createPolymarketOutcome(assetId = "up-$index", title = "Up", probability = BigDecimal("0.5")),
+            createPolymarketOutcome(assetId = "down-$index", title = "Down", probability = BigDecimal("0.5")),
+        ),
     )
 
     private companion object {
         val WALLET = UserWalletId("011")
+        val ADDRESSES: PolymarketAddresses = mockk(relaxed = true)
         const val RETRY_DELAY_MILLIS = 2_000L
         const val POLL_INTERVAL_MILLIS = 10_000L
         const val ANSWER_DELAY_MILLIS = 1_000L
+        const val QUOTE_INTERVAL_MILLIS = 300L
     }
 }

@@ -17,6 +17,10 @@ dependencies {
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.onramp.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
 
     /** Common */
     implementation(projects.common)
@@ -86,4 +90,5 @@ dependencies {
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(deps.androidx.datastore.core)
 }

@@ -1,10 +1,16 @@
 package com.tangem.domain.jointaccount.model
 
-/** Why creating a joint operation stopped. Every variant blocks the creation — none is skippable. */
+/** Why creating a joint operation stopped. Every variant but [AlreadyCreated] blocks the creation. */
 sealed interface JointOperationCreateError {
 
     /** The (account, network) slot already holds a non-terminal operation — one at a time */
     data object SlotBusy : JointOperationCreateError
+
+    /**
+
+     * only its answer was lost. There is nothing left to create
+     */
+    data object AlreadyCreated : JointOperationCreateError
 
     /** The account is not `active`, or its Safe address is not known yet */
     data object AccountNotReady : JointOperationCreateError

@@ -9,6 +9,15 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.assets.il_exchange_binance
+import com.tangem.core.ui.res.generated.assets.il_exchange_bybit
+import com.tangem.core.ui.res.generated.assets.il_exchange_coinbase
+import com.tangem.core.ui.res.generated.assets.il_exchange_coinspot
+import com.tangem.core.ui.res.generated.assets.il_exchange_crypto
+import com.tangem.core.ui.res.generated.assets.il_exchange_kraken
+import com.tangem.core.ui.res.generated.assets.il_exchange_mexc
+import com.tangem.core.ui.res.generated.assets.il_exchange_okx
+import com.tangem.core.ui.res.generated.assets.il_exchange_robinhood
+import com.tangem.core.ui.res.generated.assets.il_exchange_uphold
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
@@ -50,8 +59,21 @@ internal class ReceiveScreenStateFactoryTest {
 
             // Assert
             assertThat(actual.howToReceive).isEqualTo(
-                HowToReceiveUM(icon = ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_binance), onClick = onHowToReceiveClick)
-                    .takeIf { model.isShown },
+                HowToReceiveUM(
+                    icons = persistentListOf(
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_coinbase),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_robinhood),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_kraken),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_binance),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_crypto),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_uphold),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_okx),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_mexc),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_coinspot),
+                        ReceiveHelperExchangeIconUM.Logo(Icons.il_exchange_bybit),
+                    ),
+                    onClick = onHowToReceiveClick,
+                ).takeIf { model.isShown },
             )
         }
 

@@ -7,6 +7,7 @@ import com.tangem.data.polymarket.entity.toDTO
 import com.tangem.data.polymarket.entity.toDomain
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PredictionWithdrawalStore
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
 import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
@@ -71,6 +72,18 @@ internal class DefaultPredictionWithdrawalStore(
         coroutineScope {
             launch { runtimeStore.update(default = emptyMap()) { it - userWalletId.stringValue } }
             launch { persistenceDataStore.updateData { it - userWalletId.stringValue } }
+        }
+    }
+
+    override suspend fun clearBatch(userWalletId: UserWalletId, batch: PredictionWithdrawalBatch) {
+        preloaded.await()
+
+        val key = userWalletId.stringValue
+        persistenceDataStore.updateData { stored ->
+            if (stored[key]?.toDomain()?.batch == batch) stored - key else stored
+        }
+        runtimeStore.update(default = emptyMap()) { stored ->
+            if (stored[key]?.batch == batch) stored - key else stored
         }
     }
 

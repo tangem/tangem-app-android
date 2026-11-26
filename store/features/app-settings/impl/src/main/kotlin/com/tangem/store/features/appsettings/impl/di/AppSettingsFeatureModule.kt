@@ -1,8 +1,8 @@
 package com.tangem.store.features.appsettings.impl.di
 
 import com.tangem.core.decompose.model.Model
-import com.tangem.store.features.appsettings.impl.DefaultAppSettingsComponent
 import com.tangem.store.features.appsettings.api.AppSettingsComponent
+import com.tangem.store.features.appsettings.impl.DefaultAppSettingsComponent
 import com.tangem.store.features.appsettings.impl.model.AppSettingsModel
 import dagger.Binds
 import dagger.Module

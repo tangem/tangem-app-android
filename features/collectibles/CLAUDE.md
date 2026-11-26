@@ -30,7 +30,7 @@ features/collectibles/
                       CardSlab, CardChoreography, RewardCardTiming, state/RewardCardAccent
     di/             — Component, Model and FeatureToggles Hilt modules
     onboarding/     — First screen; marketing copy, FAQ, "Create Gacha account"
-    stories/        — Slide-based explainer, reachable again from the main menu
+    stories/        — Slide-based explainer with a video per slide (see "Stories"), reachable again from the main menu
     main/           — Account chrome: balance, actions, pending pack banners, collection widget, context menu, the LazyColumn
     addfunds/       — "Add funds" sheet opened from main (swap from a Tangem wallet / receive from another)
     discovery/      — The packs catalogue: tabs, search, paginated pack rows
@@ -203,6 +203,22 @@ The backend pages with a body-level keyset `cursor`, which is why `data/collecti
 `CollectibleGachaMachinesBatchFetcher` instead of the stock `CursorBatchFetcher` (the latter derives the
 cursor from the last item) and signals exhaustion with `BatchFetchResult.Error(EndOfPaginationException())`.
 
+## Stories
+
+The "How it works" story is the feature's own: texts from `collectibles_stories_*`, Next on slides 1–4, Browse packs
+on the last one, which holds its last frame. The S3 clips (`stories/video/CollectiblesStoriesVideos`) play through
+`CollectiblesStoryVideoPlayer` (deprecated stopgap, modelled on stories-v2's `StoryVideoPlayer`): one ExoPlayer and
+one `SurfaceView` for the whole story, the clips as one playlist, so a slide change is a seek onto a buffered item and
+the previous frame stays until the next one replaces it — no black frame. Each clip pauses on its last frame
+(`pauseAtEndOfMediaItems`); the progress bar pages the slides and waits while the clip buffers; a hold or the
+background pauses both. A failed clip leaves the slide without video.
+
+The clips live in their own `DiskRemoteClipCache` (`collectibles-stories/`, `@CollectiblesStoriesClip`).
+`CollectiblesStoriesPreloader` downloads them on the app scope from the `init` of onboarding and main; onboarding
+opens the story over Main only if every clip is already on disk (`isReady`), otherwise the story waits for the menu.
+Stories v2 (`:features:stories-v2`) is the intended home once its contract has per-slide actions, next/close targets
+and a hold end behaviour.
+
 ## Pending packs
 
 `GetCollectiblePendingPacksUseCase` reads `GET /collectible/active-txs` (the user's purchases short of a final
@@ -341,21 +357,26 @@ time.
 ## Region (geoblock)
 
 `GET /api/v1/geoblock` decides by the request's IP. `GetCollectiblesRegionStatusUseCase(userWalletId, skipCache)`
-returns a `CollectiblesRegionStatus` (`domain/collectibles/models`): `ALLOWED`, `RESTRICTED`, or `UNKNOWN` when the
-check failed. The last verdict is one for every wallet, kept in memory by `CollectiblesRegionStore` and served by
-`DefaultCollectiblesRepository.isRegionBlocked` under a mutex; a failed request keeps the known verdict.
+returns a `CollectiblesRegionStatus` (`domain/collectibles/models`): `Allowed`, `Restricted(countryCode)`, the code
+being the backend's `countryCode` (blank → `null`), or `Unknown` when the check got no answer. Packs treat `Unknown`
+as allowed (product decision, [REDACTED_TASK_KEY]). The last verdict is one for every wallet, kept in memory by
+`CollectiblesRegionStore` and served by `DefaultCollectiblesRepository.getRegionStatus` under a mutex; a failed
+request keeps the known verdict.
 
 - **Onboarding's "Create account".** `CollectiblesOnboardingModel` asks with `skipCache = true` on every tap, under
   the button's own loader, and creates the account only in an allowed region. An existing account is entered from
   anywhere.
-- **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `RESTRICTED`;
-  `UNKNOWN` leaves the banner as it was.
+- **Main** asks with `skipCache = true` on open and on pull-to-refresh and shows the warning banner on `Restricted`;
+  `Unknown` hides it.
 - **Add funds, "Open for …" (machine details) and Sell back (reward card)** ask with the cache.
 
-Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `RESTRICTED` calls `onRestricted`, `UNKNOWN`
-sends a "Something went wrong" snackbar, and only `ALLOWED` lets the action run. `onRestricted` opens a
-`RegionRestricted` config in the screen's own sheet slot (onboarding, main, machine details, confirm order), which
-draws `CollectiblesRegionRestrictionsSheet`. The sheet is not a `ModalMessage`: those are drawn by the root
+Every gate passes the status to `handleRegionStatus` (`impl/common/ui/CollectiblesRegionRestrictionsSheet.kt`): `Restricted` calls `onRestricted`; `Allowed`
+and `Unknown` let the action run. `onRestricted` opens a
+`RegionRestricted(countryCode)` config in the screen's own sheet slot (onboarding, main, machine details, confirm
+order, card details), which draws `CollectiblesRegionRestrictionsSheet`. The banner and the sheet share
+`regionRestrictionDescription`: the country's display name from `CountryNames.resolveDisplayName`
+(`collectibles_region_restrictions_description_region`), or `collectibles_region_restrictions_subtitle` when there is
+no code or the platform cannot name it. The sheet is not a `ModalMessage`: those are drawn by the root
 `EventMessageEffect` outside the modal host, as an opaque dialog window without glass. Withdrawal, opening an already
 bought pack and the catalogue are never gated.
 

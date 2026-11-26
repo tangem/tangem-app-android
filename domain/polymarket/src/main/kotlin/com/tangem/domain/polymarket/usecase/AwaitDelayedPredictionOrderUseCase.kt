@@ -25,7 +25,7 @@ class AwaitDelayedPredictionOrderUseCase(
         val identity = when (route) {
             PredictionOrderSigningRoute.Owner -> {
                 val credentials = getApiCredentials(userWalletId = addresses.userWalletId)
-                    ?: return DelayedPredictionOrderOutcome.Failed(detail = "No stored CLOB credentials")
+                    ?: return unreadable(orderId = orderId, reason = "no stored CLOB credentials")
                 PolymarketClobIdentity.Owner(address = addresses.ownerAddress, credentials = credentials)
             }
             is PredictionOrderSigningRoute.Session -> route.identity
@@ -48,30 +48,36 @@ class AwaitDelayedPredictionOrderUseCase(
     }
 
     private fun PredictionOrderStateError.toOutcome(orderId: String): DelayedPredictionOrderOutcome? {
-        return if (leavesStatusUnknown()) {
+        return if (mayPassByTheNextRead()) {
             TangemLogger.v("Delayed order $orderId: read failed with $this, reading again")
             null
         } else {
-            DelayedPredictionOrderOutcome.Failed(detail = "Read failed with $this")
+            unreadable(orderId = orderId, reason = "read failed with $this")
         }
     }
 
-    private fun PredictionOrderStateError.leavesStatusUnknown(): Boolean = when (this) {
+    private fun PredictionOrderStateError.mayPassByTheNextRead(): Boolean = when (this) {
         PredictionOrderStateError.Network,
         PredictionOrderStateError.Timeout,
-        -> true
-        is PredictionOrderStateError.Unknown -> httpCode in SERVER_ERROR_CODES
         PredictionOrderStateError.NotFound,
-        is PredictionOrderStateError.Unauthorized,
-        -> false
+        -> true
+        is PredictionOrderStateError.Unknown -> httpCode == null || httpCode in SERVER_ERROR_CODES
+        is PredictionOrderStateError.Unauthorized -> false
+    }
+
+    private fun unreadable(orderId: String, reason: String): DelayedPredictionOrderOutcome {
+        TangemLogger.e("Delayed order $orderId cannot be read back, its outcome stays unknown: $reason")
+        return DelayedPredictionOrderOutcome.Unconfirmed
     }
 
     private fun PredictionOrderState.toOutcome(orderId: String): DelayedPredictionOrderOutcome? {
         return when (val status = status) {
             PredictionOrderStatus.Matched -> DelayedPredictionOrderOutcome.Matched(order = this)
-            is PredictionOrderStatus.Rejected -> DelayedPredictionOrderOutcome.Failed(
-                detail = "Order $orderId is ${status.raw}",
-            )
+            is PredictionOrderStatus.Rejected -> when (sizeMatched?.signum()) {
+                null -> unreadable(orderId = orderId, reason = "it is ${status.raw} and its fill is missing")
+                1 -> DelayedPredictionOrderOutcome.Matched(order = this)
+                else -> DelayedPredictionOrderOutcome.Failed(detail = "Order $orderId is ${status.raw}")
+            }
             is PredictionOrderStatus.Other -> {
                 TangemLogger.v("Delayed order $orderId is ${status.raw}, reading again")
                 null
@@ -88,11 +94,12 @@ class AwaitDelayedPredictionOrderUseCase(
 
 sealed interface DelayedPredictionOrderOutcome {
 
+    /** The order has a fill, whole or partial, even if the book has since cancelled the rest of it. */
     data class Matched(val order: PredictionOrderState) : DelayedPredictionOrderOutcome
 
-    /** The book answered, and the answer is not a match. */
+    /** The book answered, and the answer is an order closed without a fill. */
     data class Failed(val detail: String?) : DelayedPredictionOrderOutcome
 
-    /** The reads ran out without the book saying whether the order matched; it may still have. */
+    /** The book did not say whether the order matched, or could not be asked; it may still have. */
     data object Unconfirmed : DelayedPredictionOrderOutcome
 }

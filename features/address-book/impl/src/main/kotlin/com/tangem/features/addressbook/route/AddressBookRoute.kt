@@ -1,6 +1,6 @@
 package com.tangem.features.addressbook.route
 
-import com.tangem.common.routing.entity.AddressBookOpenMode
+import com.tangem.features.addressbook.AddressBookOpenMode
 import kotlinx.serialization.Serializable
 
 @Serializable

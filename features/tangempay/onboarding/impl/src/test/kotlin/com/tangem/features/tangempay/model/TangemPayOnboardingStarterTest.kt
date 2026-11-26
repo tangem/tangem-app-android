@@ -5,7 +5,6 @@ package com.tangem.features.tangempay.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -27,6 +26,10 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -311,8 +314,8 @@ internal class TangemPayOnboardingStarterTest {
                 }
                 verify(exactly = 1) {
                     router.replaceAll(
-                        AppRoute.Wallet,
-                        AppRoute.TangemPayEligibility(
+                        WalletFeatureEntry,
+                        TangemPayEligibilityFeatureEntry(
                             userWalletId = USER_WALLET_ID,
                         ),
                         onComplete = any(),
@@ -414,15 +417,15 @@ internal class TangemPayOnboardingStarterTest {
                 coVerify(exactly = 0) { repository.createOrder(any(), any(), any()) }
                 verify(exactly = 1) {
                     router.replaceAll(
-                        AppRoute.Wallet,
-                        AppRoute.TangemPayEligibility(
+                        WalletFeatureEntry,
+                        TangemPayEligibilityFeatureEntry(
                             userWalletId = USER_WALLET_ID,
                         ),
                         onComplete = any(),
                     )
                 }
                 verify(exactly = 0) {
-                    router.replaceAll(AppRoute.Wallet, AppRoute.Kyc(USER_WALLET_ID), onComplete = any())
+                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(USER_WALLET_ID), onComplete = any())
                 }
             }
 
@@ -524,7 +527,7 @@ internal class TangemPayOnboardingStarterTest {
 
             // Assert
             assertThat(actual).isNull()
-            verify(exactly = 1) { router.replaceCurrent(AppRoute.Home()) }
+            verify(exactly = 1) { router.replaceCurrent(IntroductionFeatureEntry()) }
             coVerify(exactly = 0) { createHotWalletUseCase(any(), any()) }
         }
 
@@ -605,7 +608,7 @@ internal class TangemPayOnboardingStarterTest {
             // Assert
             verify(exactly = 1) {
                 router.replaceCurrent(
-                    AppRoute.TangemPayEligibility(
+                    TangemPayEligibilityFeatureEntry(
                         userWalletId = USER_WALLET_ID,
                     ),
                     onComplete = any(),
@@ -634,8 +637,8 @@ internal class TangemPayOnboardingStarterTest {
                 }
                 verify(exactly = 1) {
                     router.replaceAll(
-                        AppRoute.Wallet,
-                        AppRoute.TangemPayEligibility(
+                        WalletFeatureEntry,
+                        TangemPayEligibilityFeatureEntry(
                             userWalletId = USER_WALLET_ID,
                         ),
                         onComplete = any(),
@@ -650,7 +653,7 @@ internal class TangemPayOnboardingStarterTest {
 
             // Assert
             verify(exactly = 1) {
-                router.replaceAll(AppRoute.Wallet, AppRoute.Kyc(USER_WALLET_ID), onComplete = any())
+                router.replaceAll(WalletFeatureEntry, KycFeatureEntry(USER_WALLET_ID), onComplete = any())
             }
         }
     }

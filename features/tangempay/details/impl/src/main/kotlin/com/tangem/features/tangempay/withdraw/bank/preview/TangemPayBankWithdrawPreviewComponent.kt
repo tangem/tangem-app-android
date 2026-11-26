@@ -54,7 +54,12 @@ internal class TangemPayBankWithdrawPreviewComponent(
         val onCompleted: () -> Unit,
         val onTransferOutcomeUnknown: () -> Unit,
         val onCloseFlow: () -> Unit,
+        val callback: ModelCallback,
     ) {
         val userWalletId: UserWalletId get() = sourceAccount.userWalletId
+    }
+
+    interface ModelCallback {
+        fun onSendAttempted(draft: BankWithdrawDraft)
     }
 }

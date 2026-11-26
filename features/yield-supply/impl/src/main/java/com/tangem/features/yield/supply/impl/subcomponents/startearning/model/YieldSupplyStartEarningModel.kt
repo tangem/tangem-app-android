@@ -286,8 +286,12 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     private suspend fun resolveSmartGasFee(
         calls: List<TransactionData.Uncompiled>,
     ): Either<GetFeeError, YieldSupplySmartGasFee?> {
-        val pickedStatus = pickedFeeCurrencyStatus ?: return resolveAutoSmartGasFee(calls).right()
+        val pickedStatus = getFeeCurrencyStatus() ?: return resolveAutoSmartGasFee(calls).right()
         return resolvePickedSmartGasFee(pickedStatus, calls)
+    }
+
+    private fun getFeeCurrencyStatus(): CryptoCurrencyStatus? {
+        return pickedFeeCurrencyStatus ?: cryptoCurrencyStatus.takeIf { isHeldOutsidePortfolio() && isSmartGasNetwork }
     }
 
     /** A picked currency is kept even when it can't pay: the fee shows the error instead of moving elsewhere. */
@@ -602,6 +606,10 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
         modelScope.launch { onLoadFee(load) }
     }
 
+    override fun onDismissRequest() {
+        params.callback.onBackClick()
+    }
+
     private fun getCurrenciesStatusUpdates() {
         currencyStatusResolver.observe(
             userWalletId = params.userWalletId,
@@ -659,7 +667,7 @@ internal class YieldSupplyStartEarningModel @Inject constructor(
     }
 
     private suspend fun showPickedFeeCurrencyError(calls: List<TransactionData.Uncompiled>, error: GetFeeError) {
-        val pickedStatus = pickedFeeCurrencyStatus ?: nativeFeeCurrencyStatus
+        val pickedStatus = getFeeCurrencyStatus() ?: nativeFeeCurrencyStatus
         TangemLogger.e("Yield Mode enter fee in the picked ${pickedStatus.currency.symbol} failed: $error")
         feeCurrencyChoice = YieldSupplyFeeCurrencyChoice(
             calls = calls,

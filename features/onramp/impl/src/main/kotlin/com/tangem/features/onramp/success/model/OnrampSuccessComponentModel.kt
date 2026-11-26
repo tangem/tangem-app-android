@@ -9,9 +9,11 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.clipboard.ClipboardManager
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.message.DialogMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.account.status.utils.CryptoCurrencyOperations.getCryptoCurrency
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -82,6 +84,12 @@ internal class OnrampSuccessComponentModel @Inject constructor(
 
     override fun onCopyClick(copiedText: String) {
         clipboardManager.setText(text = copiedText, isSensitive = false)
+        messageSender.send(
+            TangemToastMessage(
+                label = resourceReference(R.string.express_transaction_id_copied),
+                appearance = TangemToast.Appearance.Success,
+            ),
+        )
     }
 
     private fun loadData() {

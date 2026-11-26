@@ -41,6 +41,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import java.util.Base64 as JavaBase64
@@ -248,6 +249,66 @@ internal class DefaultPolymarketSessionKeyRepositoryTest {
         mac.init(SecretKeySpec(JavaBase64.getUrlDecoder().decode(CREDENTIALS.secret), "HmacSHA256"))
         return JavaBase64.getUrlEncoder().encodeToString(mac.doFinal(message.toByteArray(Charsets.UTF_8)))
     }
+
+    @Test
+    fun `GIVEN wallet busy with retry after WHEN authorizeSessionKey THEN returns WalletBusy with delay`() = runTest {
+        // Arrange
+        coEvery { api.authorizeSessionKey(any(), any()) } returns walletBusy(retryAfter = "5")
+
+        // Act
+        val actual = repository.authorizeSessionKey(USER_WALLET_ID, AUTHORIZATION)
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletBusy(5.seconds).left())
+    }
+
+    @Test
+    fun `GIVEN wallet busy without retry after WHEN authorizeSessionKey THEN returns WalletBusy without delay`() =
+        runTest {
+            // Arrange
+            coEvery { api.authorizeSessionKey(any(), any()) } returns walletBusy(retryAfter = null)
+
+            // Act
+            val actual = repository.authorizeSessionKey(USER_WALLET_ID, AUTHORIZATION)
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletBusy(null).left())
+        }
+
+    @Test
+    fun `GIVEN wallet busy with retry after WHEN revokeSessionKey THEN returns WalletBusy with delay`() = runTest {
+        // Arrange
+        coEvery { api.revokeSessionKey(any(), any()) } returns walletBusy(retryAfter = "5")
+
+        // Act
+        val actual = repository.revokeSessionKey(USER_WALLET_ID, REVOCATION)
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletBusy(5.seconds).left())
+    }
+
+    @Test
+    fun `GIVEN wallet busy without retry after WHEN revokeSessionKey THEN returns WalletBusy without delay`() =
+        runTest {
+            // Arrange
+            coEvery { api.revokeSessionKey(any(), any()) } returns walletBusy(retryAfter = null)
+
+            // Act
+            val actual = repository.revokeSessionKey(USER_WALLET_ID, REVOCATION)
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketSessionKeyError.WalletBusy(null).left())
+        }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> walletBusy(retryAfter: String?): ApiResponse<T> = ApiResponse.Error(
+        cause = ApiResponseError.HttpException(
+            code = Code.CONFLICT,
+            message = "error",
+            errorBody = problem("WALLET_BUSY"),
+        ),
+        headers = retryAfter?.let { mapOf("retry-after" to listOf(it)) } ?: emptyMap(),
+    ) as ApiResponse<T>
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> failure(error: ApiResponseError): ApiResponse<T> = ApiResponse.Error(error) as ApiResponse<T>

@@ -1,7 +1,6 @@
 package com.tangem.features.yield.supply.impl.promobottomsheet.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -11,6 +10,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.domain.yield.supply.YieldSupplyRepository
+import com.tangem.features.feed.entry.components.FeedFeatureEntry
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics
 import com.tangem.features.yield.supply.api.analytics.YieldSupplyAnalytics.CloseMethod
 import com.tangem.features.yield.supply.api.promobottomsheet.YieldModePromoBottomSheetComponent
@@ -144,7 +144,7 @@ internal class YieldModePromoBottomSheetModelTest {
         // Assert
         assertThat(sentEvents).containsExactly(YieldSupplyAnalytics.ButtonTryYieldMode(offer))
         assertThat(dismissCount).isEqualTo(1)
-        verify(exactly = 1) { router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Yield), any()) }
+        verify(exactly = 1) { router.push(FeedFeatureEntry.Earn(preselectedEarnType = PreselectedEarnType.Yield), any()) }
         model.onDestroy()
     }
 

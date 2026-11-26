@@ -32,6 +32,10 @@
         "version": "undefined"
     },
     {
+        "name": "AND_19455_MCP_WALLET_LINKING_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED",
         "version": "6.10"
     },
@@ -65,6 +69,10 @@
     },
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "TWI_1814_NEW_USER_CODE_FLOWS_ENABLED",
         "version": "undefined"
     },
     {

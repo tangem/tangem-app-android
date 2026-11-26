@@ -125,6 +125,7 @@ internal class TangemPayBankWithdrawComponent(
             params = TangemPayBankWithdrawSuccessComponent.Params(
                 draft = model.draft,
                 sourceAccount = params.sourceAccount,
+                isMxnEnabled = model.isMxnEnabled,
                 onDoneClick = params.onCloseFlow,
             ),
         )
@@ -146,6 +147,7 @@ internal class TangemPayBankWithdrawComponent(
                 onCompleted = ::onOrderSigned,
                 onTransferOutcomeUnknown = params.onWithdrawSent,
                 onCloseFlow = params.onCloseFlow,
+                callback = model,
             ),
         )
 

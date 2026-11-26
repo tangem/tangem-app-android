@@ -26,6 +26,8 @@ dependencies {
     /** Features api */
     api(projects.features.tangempay.eligibility.api)
     implementation(projects.features.commonFeatures.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.wallet.api)
 
     /** Domain */
     implementation(projects.domain.models)

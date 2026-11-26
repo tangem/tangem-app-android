@@ -1,5 +1,9 @@
 package com.tangem.data.mcp.repository
 
+import com.tangem.core.remote.json.NetworkJsonFactory
+import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
+import org.junit.jupiter.params.provider.ValueSource
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import android.util.Base64
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
@@ -65,6 +69,7 @@ internal class DefaultMcpRepositoryTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         mcpClientConverter = McpClientConverter(),
         agentStore = mockk(),
+        walletNotAuthorizedErrorParser = WalletNotAuthorizedErrorParser(NetworkJsonFactory.create()),
     )
 
     @BeforeEach
@@ -124,6 +129,28 @@ internal class DefaultMcpRepositoryTest {
 
             // Assert
             coVerify(exactly = 1) { mcpApi.getSessions() }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["{\"status\":403,\"code\":\"WALLET_NOT_AUTHORIZED\"}", "{\"status\":403}"])
+        fun `GIVEN approve refused with 403 WHEN approve THEN only the wallet-not-authorized code means not linked`(
+            body: String,
+        ) = runTest {
+            // Arrange
+            coEvery { mcpApi.approveDeviceVerification(any(), any(), any()) } returns apiError(
+                ApiResponseError.HttpException(
+                    code = ApiResponseError.HttpException.Code.FORBIDDEN,
+                    message = null,
+                    errorBody = body,
+                ),
+            )
+
+            // Act
+            val actual = repository.approveDeviceVerification(verification = VERIFICATION, walletId = WALLET_ID)
+
+            // Assert
+            val isNotLinked = actual.leftOrNull() is McpWalletNotLinkedException
+            assertThat(isNotLinked).isEqualTo(body.contains("WALLET_NOT_AUTHORIZED"))
         }
 
         @Test
@@ -512,6 +539,7 @@ internal class DefaultMcpRepositoryTest {
                     ),
                 ),
                 nextPage = null,
+                total = 21,
             )
             assertThat(actual).isEqualTo(Either.Right(expected))
             coVerify(exactly = 1) { mcpApi.getIntentHistory(walletId.stringValue, SESSION_ID, page = 2, limit = 20) }

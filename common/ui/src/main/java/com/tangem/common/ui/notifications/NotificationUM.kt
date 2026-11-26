@@ -128,6 +128,27 @@ sealed class NotificationUM(val config: NotificationConfig) {
             },
         )
 
+        data class YieldSupplyUnableToCoverFee(
+            val networkIconId: Int,
+            val currencyName: String,
+            val networkName: String,
+            val onClick: () -> Unit,
+        ) : Error(
+            title = resourceReference(
+                id = R.string.yield_module_unable_to_cover_fee_title,
+                formatArgs = wrappedList(currencyName),
+            ),
+            subtitle = resourceReference(
+                id = R.string.yield_module_unable_to_cover_fee_description,
+                formatArgs = wrappedList(currencyName, "($networkName)"),
+            ),
+            iconResId = networkIconId,
+            buttonState = NotificationConfig.ButtonsState.SecondaryButtonConfig(
+                text = resourceReference(R.string.common_buy_currency, wrappedList(currencyName)),
+                onClick = onClick,
+            ),
+        )
+
         data class ExceedsBalance(
             val networkIconId: Int,
             val currencyName: String,
@@ -208,7 +229,7 @@ sealed class NotificationUM(val config: NotificationConfig) {
     }
 
     open class Warning(
-        title: TextReference,
+        title: TextReference?,
         subtitle: TextReference,
         iconResId: Int = R.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,

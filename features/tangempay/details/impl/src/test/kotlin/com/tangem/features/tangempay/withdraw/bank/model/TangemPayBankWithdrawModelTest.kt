@@ -3,6 +3,7 @@ package com.tangem.features.tangempay.withdraw.bank.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
@@ -34,6 +35,7 @@ import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFi
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormFields
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormResult
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
+import com.tangem.features.tangempay.withdraw.bank.savedRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.speiDestination
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toOrderRequest
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
@@ -841,8 +843,73 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         model.onDestroy()
     }
 
+    @ParameterizedTest
+    @MethodSource("provideSendAttemptModels")
+    fun `GIVEN money account WHEN send attempts reported THEN transfer confirmed once per order and send per attempt`(
+        testModel: SendAttemptModel,
+    ) {
+        // Arrange
+        every { moneyAccountFeatureToggles.isMxnEnabled } returns true
+        val sentEvents = mutableListOf<AnalyticsEvent>()
+        every { analytics.send(capture(sentEvents)) } returns Unit
+        val model = createModel(entry = BankWithdrawEntry.NewPersonal, sourceAccount = MONEY_ACCOUNT)
+
+        // Act
+        testModel.attempts.forEach(model::onSendAttempted)
+
+        // Assert
+        assertThat(sentEvents).containsExactlyElementsIn(testModel.expectedEvents).inOrder()
+        model.onDestroy()
+    }
+
+    private fun provideSendAttemptModels(): List<SendAttemptModel> {
+        val draft = savedRecipientDraft()
+        val repricedDraft = draft.copy(amount = BigDecimal("600"))
+        return listOf(
+            SendAttemptModel(
+                name = "same order sent again",
+                attempts = listOf(draft, draft),
+                expectedEvents = listOf(TRANSFER_CONFIRMED_ACH, SEND_CONFIRMED_ACH, SEND_CONFIRMED_ACH),
+            ),
+            SendAttemptModel(
+                name = "network fee changed, same order",
+                attempts = listOf(draft, draft.copy(networkFee = BigDecimal("0.07"))),
+                expectedEvents = listOf(TRANSFER_CONFIRMED_ACH, SEND_CONFIRMED_ACH, SEND_CONFIRMED_ACH),
+            ),
+            SendAttemptModel(
+                name = "amount changed, new order",
+                attempts = listOf(draft, repricedDraft),
+                expectedEvents = listOf(
+                    TRANSFER_CONFIRMED_ACH,
+                    SEND_CONFIRMED_ACH,
+                    TRANSFER_CONFIRMED_ACH,
+                    SEND_CONFIRMED_ACH,
+                ),
+            ),
+            SendAttemptModel(
+                name = "amount changed and changed back",
+                attempts = listOf(draft, repricedDraft, draft),
+                expectedEvents = listOf(
+                    TRANSFER_CONFIRMED_ACH,
+                    SEND_CONFIRMED_ACH,
+                    TRANSFER_CONFIRMED_ACH,
+                    SEND_CONFIRMED_ACH,
+                    SEND_CONFIRMED_ACH,
+                ),
+            ),
+        )
+    }
+
+    data class SendAttemptModel(
+        val name: String,
+        val attempts: List<BankWithdrawDraft>,
+        val expectedEvents: List<AnalyticsEvent>,
+    ) {
+        override fun toString(): String = name
+    }
+
     @Test
-    fun `GIVEN payment account WHEN quote and recipient results reported THEN no money account event sent`() {
+    fun `GIVEN payment account WHEN quote, recipient and send results reported THEN no money account event sent`() {
         // Arrange
         every { moneyAccountFeatureToggles.isMxnEnabled } returns true
         val model = createModel(entry = BankWithdrawEntry.NewPersonal)
@@ -852,6 +919,7 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         model.onQuoteShown(bankOfframpQuote())
         model.newRecipientListener.onSaved(bankAccount().details)
         model.newRecipientListener.onRejected(recipient = bankAccount().details, errorCode = null)
+        model.onSendAttempted(savedRecipientDraft())
 
         // Assert
         verify(exactly = 0) { analytics.send(ofType<MoneyAccountAnalyticsEvents>()) }
@@ -888,10 +956,16 @@ internal class TangemPayBankWithdrawModelTest : TangemPayModelTestBase() {
         getTangemPayRegionsUseCase = getTangemPayRegionsUseCase,
         speiAvailability = speiAvailability,
         withdrawAnalyticsFactory = withdrawAnalyticsFactory(moneyAccountFeatureToggles),
+        moneyAccountFeatureToggles = moneyAccountFeatureToggles,
     )
 
     private companion object {
         val MONEY_ACCOUNT = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
         const val INVALID_RECIPIENT_ERROR_CODE = 104_130_100
+        val TRANSFER_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.OfframpRecipientTransferConfirmed(rail = BankRail.ACH)
+        val SEND_CONFIRMED_ACH = MoneyAccountAnalyticsEvents.SendConfirmed(
+            amountBand = MoneyAccountAnalyticsEvents.AmountBand.FROM_100_TO_1K,
+            method = MoneyAccountAnalyticsEvents.SendMethod.BANK_TRANSFER_ACH,
+        )
     }
 }

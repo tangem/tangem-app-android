@@ -3,7 +3,6 @@ package com.tangem.features.tangempay.campaign
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
@@ -28,10 +27,12 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.OUTCOME_UNKNOWN_ERRORS
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.components.TangemPayCampaignIssueCardComponent
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.features.tangempay.customerTariffPlan
 import com.tangem.features.tangempay.payOrder
 import com.tangem.features.tangempay.tariffPlan
 import com.tangem.features.tangempay.tariffPlanState
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.Called
 import io.mockk.CapturingSlot
@@ -117,7 +118,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
             assertThat(model.uiState.value.isIssuing).isTrue()
             coVerifyOrder {
                 paymentAccountStatusFetcher.invoke(WALLET_ID)
-                router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayDetails(status = paymentStatus()))
+                router.replaceAll(WalletFeatureEntry, TangemPayDetailsFeatureEntry(status = paymentStatus()))
             }
         }
 
@@ -134,7 +135,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 1) {
-                router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayDetails(status = paymentStatus()))
+                router.replaceAll(WalletFeatureEntry, TangemPayDetailsFeatureEntry(status = paymentStatus()))
             }
         }
 
@@ -213,11 +214,11 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            val currentPlanRoute = AppRoute.TangemPayDetails(
+            val currentPlanRoute = TangemPayDetailsFeatureEntry(
                 status = status,
                 initialRoute = TangemPayDetailsInitialRoute.CURRENT_PLAN,
             )
-            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet, currentPlanRoute) }
+            verify(exactly = 1) { router.replaceAll(WalletFeatureEntry, currentPlanRoute) }
         }
 
         @Test
@@ -244,7 +245,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
 
                 // Assert
                 verify(exactly = 1) {
-                    router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayDetails(status = paymentStatus()))
+                    router.replaceAll(WalletFeatureEntry, TangemPayDetailsFeatureEntry(status = paymentStatus()))
                 }
             }
 
@@ -329,7 +330,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
             // Assert
             coVerifyOrder {
                 paymentAccountStatusFetcher.invoke(WALLET_ID)
-                router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayDetails(status = paymentStatus()))
+                router.replaceAll(WalletFeatureEntry, TangemPayDetailsFeatureEntry(status = paymentStatus()))
             }
             coVerify(exactly = 0) { issueAdditionalCardUseCase(any(), any(), any()) }
         }
@@ -345,7 +346,7 @@ internal class TangemPayCampaignIssueCardModelTest : TangemPayModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+            verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         }
     }
 

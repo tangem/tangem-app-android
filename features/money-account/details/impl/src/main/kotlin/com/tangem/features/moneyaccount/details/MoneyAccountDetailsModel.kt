@@ -6,7 +6,6 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.slot.navigate
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -19,7 +18,10 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.ReceiveAddressModel
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.MoneyAccountStatusValue
@@ -40,9 +42,12 @@ import com.tangem.domain.tangempay.repository.KycAdditionalInfoPopupStore
 import com.tangem.domain.wallets.usecase.GetExploreUrlUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.moneyaccount.MoneyAccountFeatureToggles
+import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsListener
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsAction
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
 import com.tangem.features.moneyaccount.details.impl.R
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayConstants
 import com.tangem.features.tangempay.common.kyc.KycAdditionalInfoNotice
 import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
@@ -50,6 +55,7 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -64,6 +70,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
+    private val paySupportRouting: PaySupportRouting,
     private val urlOpener: UrlOpener,
     private val getExploreUrlUseCase: GetExploreUrlUseCase,
     private val analytics: AnalyticsEventHandler,
@@ -75,6 +82,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     private val uiMessageSender: UiMessageSender,
     getUserWalletUseCase: GetUserWalletUseCase,
     kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore,
+    detailsRequester: DefaultMoneyAccountDetailsRequester,
 ) : Model(), MoneyAccountAddFundsOptionsListener {
 
     private val params = paramsContainer.require<MoneyAccountDetailsComponent.Params>()
@@ -107,7 +115,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         uiMessageSender = uiMessageSender,
         isOpenedFromPush = params.isOpenedFromKycPush,
         onProvideInformation = ::openKyc,
-        onContactSupport = ::sendSupportEmail,
+        onContactSupport = { sendSupportEmail(source = null) },
     )
 
     init {
@@ -123,6 +131,15 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
         getBalanceHidingSettingsUseCase.isBalanceHidden()
             .onEach { isHidden -> uiState.update { it.copy(isBalanceHidden = isHidden) } }
+            .launchIn(modelScope)
+
+        detailsRequester.observe(params.userWalletId)
+            .onEach { action ->
+                delay(REQUESTED_ACTION_AFTER_BACK_NAVIGATION_DELAY_MS)
+                when (action) {
+                    MoneyAccountDetailsAction.AddFunds -> openAddFundsOptions()
+                }
+            }
             .launchIn(modelScope)
 
         refreshStatus()
@@ -207,8 +224,13 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun onAddFundsClick() {
-        val account = currentState ?: return
+        if (currentState == null) return
         analytics.send(MoneyAccountAnalyticsEvents.AddFundsClicked())
+        openAddFundsOptions()
+    }
+
+    private fun openAddFundsOptions() {
+        val account = currentState ?: return
         bottomSheetNavigation.activate(
             MoneyAccountDetailsNavigation.AddFundsOptions(depositAddress = account.balance?.depositAddress),
         )
@@ -229,12 +251,12 @@ internal class MoneyAccountDetailsModel @Inject constructor(
         if (account.balance == null) return
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = account.cryptoCurrency,
                 screenSource = SWAP_SCREEN_SOURCE,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
-                accountFlow = AppRoute.Swap.AccountFlow.MoneyTopUp,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
+                accountFlow = SwapFeatureEntry.AccountFlow.MoneyTopUp,
             ),
         )
     }
@@ -289,7 +311,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     fun onBankDetailsSupportClick() {
         analytics.send(MoneyAccountAnalyticsEvents.DetailsErrorSupportTapped())
         bottomSheetNavigation.dismiss()
-        sendSupportEmail()
+        sendSupportEmail(source = PaySupportSource.VIRTUAL_ACCOUNT_ERROR)
     }
 
     private fun onMenuClick() {
@@ -305,7 +327,7 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private fun onSupportClick() {
         analytics.send(MoneyAccountAnalyticsEvents.SupportClicked())
-        sendSupportEmail()
+        sendSupportEmail(source = PaySupportSource.MONEY_ACCOUNT_MENU)
     }
 
     private fun onProvideKycInformationClick() {
@@ -313,19 +335,32 @@ internal class MoneyAccountDetailsModel @Inject constructor(
     }
 
     private fun openKyc() {
-        router.push(AppRoute.Kyc(userWalletId = params.userWalletId))
+        router.push(KycFeatureEntry(userWalletId = params.userWalletId))
     }
 
-    private fun sendSupportEmail() {
+    private fun sendSupportEmail(source: PaySupportSource?) {
         val customerId = currentState?.customerId ?: return
+        val context = source?.let { paySupportRouting.context(source = it, customerId = customerId) }
+        context?.let { analytics.send(it.toRequestSupportEvent()) }
         modelScope.launch {
             sendFeedbackEmailUseCase(
                 type = FeedbackEmailType.TangemPay.MoneyAccountRequest(
                     walletMetaInfo = WalletMetaInfo(userWalletId = params.userWalletId),
                     customerId = customerId,
                 ),
-            )
+                paySupportContext = context,
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        bottomSheetNavigation.activate(
+            MoneyAccountDetailsNavigation.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     private fun MoneyAccountStatusValue.Account.toScreenOpenedEvent() = MoneyAccountAnalyticsEvents.AccountScreenOpened(
@@ -339,5 +374,6 @@ internal class MoneyAccountDetailsModel @Inject constructor(
 
     private companion object {
         const val SWAP_SCREEN_SOURCE = "MoneyAccount"
+        const val REQUESTED_ACTION_AFTER_BACK_NAVIGATION_DELAY_MS = 500L
     }
 }

@@ -2,7 +2,6 @@ package com.tangem.features.account.details
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.toUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -35,6 +34,9 @@ import com.tangem.features.account.analytics.AccountSettingsAnalyticEvents
 import com.tangem.features.account.details.entity.AccountDetailsUM
 import com.tangem.features.account.details.entity.AccountDetailsUM.ArchiveMode
 import com.tangem.features.account.details.entity.AccountDetailsSheetConfig
+import com.tangem.features.account.entry.AccountInnerRoute
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -114,12 +116,12 @@ internal class AccountDetailsModel @Inject constructor(
 
     private fun onEditAccountClick(account: Account.Personal) {
         analyticsEventHandler.send(AccountSettingsAnalyticEvents.ButtonEdit())
-        router.push(AppRoute.EditAccount(account))
+        router.push(AccountInnerRoute.EditAccount(account))
     }
 
     private fun onManageTokensClick(account: Account.CryptoPortfolio) {
-        val route = AppRoute.ManageTokens(
-            source = AppRoute.ManageTokens.Source.ACCOUNT,
+        val route = ManageTokensFeatureEntry.ManageTokens(
+            source = ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT,
             accountId = account.accountId,
         )
         analyticsEventHandler.send(
@@ -328,7 +330,7 @@ internal class AccountDetailsModel @Inject constructor(
 
     private fun onMembersClick() {
         router.push(
-            AppRoute.JointAccountMembers(
+            JointAccountFeatureEntry.JointAccountMembers(
                 userWalletId = accountId.userWalletId,
                 cryptoAccountId = accountId.value,
             ),

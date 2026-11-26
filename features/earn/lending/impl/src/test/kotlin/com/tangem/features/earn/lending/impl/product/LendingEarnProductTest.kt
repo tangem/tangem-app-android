@@ -32,6 +32,7 @@ import com.tangem.features.earn.lending.impl.supplier.LendingSupplier
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.navigation.EarnInfoRoute
+import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.navigation.EarnPickerRoute
 import com.tangem.features.earn.product.api.product.EarnActionItem
@@ -148,7 +149,7 @@ internal class LendingEarnProductTest {
                         ),
                     ),
                     footnote = resourceReference(R.string.earn_how_it_works_audited_by, wrappedList("Pessimistic")),
-                    learnMore = TangemBlogUrlBuilder.Post.HowYieldModeWorks,
+                    learnMore = TangemBlogUrlBuilder.Post.LendingOnAave,
                 ),
             )
         }
@@ -162,7 +163,7 @@ internal class LendingEarnProductTest {
             val actual = product.howItWorks.learnMore
 
             // Assert
-            assertThat(actual).isEqualTo(TangemBlogUrlBuilder.Post.HowYieldModeWorks)
+            assertThat(actual).isEqualTo(TangemBlogUrlBuilder.Post.LendingOnAave)
             verify(exactly = 0) { lendingSupplier(any<UserWalletId>()) }
         }
 
@@ -250,7 +251,7 @@ internal class LendingEarnProductTest {
             // Assert
             assertThat(actual).containsExactly(
                 eth.id,
-                summaryOf(position = model.expectedPosition, onClickAction = model.expectedAction),
+                listOf(summaryOf(position = model.expectedPosition, onClickAction = model.expectedAction)),
             )
         }
 
@@ -265,7 +266,7 @@ internal class LendingEarnProductTest {
             // Assert
             assertThat(actual).containsExactly(
                 eth.id,
-                summaryOf(position = null, onClickAction = LendingNavigationAction.OpenPicker),
+                listOf(summaryOf(position = null, onClickAction = EarnNavigationAction.OpenPicker)),
             )
         }
 
@@ -297,12 +298,12 @@ internal class LendingEarnProductTest {
             SummaryModel(
                 position = null,
                 expectedPosition = null,
-                expectedAction = LendingNavigationAction.OpenPicker,
+                expectedAction = EarnNavigationAction.OpenPicker,
             ),
             SummaryModel(
                 position = BigDecimal("1.5"),
                 expectedPosition = EarnPositionSummary(BigDecimal("1.5")),
-                expectedAction = LendingNavigationAction.OpenPosition,
+                expectedAction = EarnNavigationAction.OpenPosition,
             ),
         )
     }
@@ -666,7 +667,7 @@ internal class LendingEarnProductTest {
         @Test
         fun `GIVEN open position WHEN clicked THEN info route`() {
             // Act
-            product.actionHandler(params, navigator).onActionClick(LendingNavigationAction.OpenPosition)
+            product.actionHandler(params, navigator).onActionClick(EarnNavigationAction.OpenPosition)
 
             // Assert
             verify(exactly = 1) { navigator.navigate(EarnInfoRoute(LendingEarnProduct.ID)) }
@@ -690,7 +691,7 @@ internal class LendingEarnProductTest {
         @Test
         fun `GIVEN open picker WHEN clicked THEN picker route with preselection`() {
             // Act
-            product.actionHandler(params, navigator).onActionClick(LendingNavigationAction.OpenPicker)
+            product.actionHandler(params, navigator).onActionClick(EarnNavigationAction.OpenPicker)
 
             // Assert
             verify(exactly = 1) { navigator.navigate(EarnPickerRoute(preselected = LendingEarnProduct.ID)) }

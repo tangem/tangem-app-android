@@ -75,6 +75,38 @@ internal class DefaultPredictionWithdrawalStoreTest {
     }
 
     @Test
+    fun `GIVEN the stored batch WHEN clearBatch THEN it is dropped from both stores`() = runTest {
+        // Arrange
+        val persisted = MockStateDataStore<WalletIdWithWithdrawalRecordDTO>(default = emptyMap())
+        val store = createStore(testScope = this, persistenceDataStore = persisted)
+        store.save(WALLET_A, RECORD.copy(transactionId = "0x4f2c"))
+        store.save(WALLET_B, RECORD)
+
+        // Act
+        store.clearBatch(WALLET_A, RECORD.batch)
+
+        // Assert
+        assertThat(store.get(WALLET_A)).isNull()
+        assertThat(persisted.data.first()).containsExactly(WALLET_B.stringValue, RECORD_DTO)
+    }
+
+    @Test
+    fun `GIVEN another batch replaced it WHEN clearBatch THEN the stored record stays`() = runTest {
+        // Arrange
+        val persisted = MockStateDataStore<WalletIdWithWithdrawalRecordDTO>(default = emptyMap())
+        val store = createStore(testScope = this, persistenceDataStore = persisted)
+        val replacement = RECORD.copy(batch = RECORD.batch.copy(nonce = "10"))
+        store.save(WALLET_A, replacement)
+
+        // Act
+        store.clearBatch(WALLET_A, RECORD.batch)
+
+        // Assert
+        assertThat(store.get(WALLET_A)).isEqualTo(replacement)
+        assertThat(persisted.data.first()).containsExactly(WALLET_A.stringValue, RECORD_DTO.copy(nonce = "10"))
+    }
+
+    @Test
     fun `GIVEN a record saved before the cache loads WHEN it lands THEN the preload does not undo it`() = runTest {
         // Arrange
         val persisted = MockStateDataStore(default = mapOf(WALLET_B.stringValue to RECORD_DTO))

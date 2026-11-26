@@ -22,6 +22,9 @@ dependencies {
     /** Project - Features */
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.tokenRecieve.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.usedesk.api)
+    implementation(projects.features.wallet.api)
 
     /** Project - Core */
     implementation(projects.core.analytics.models)
@@ -40,6 +43,7 @@ dependencies {
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
+    implementation(projects.domain.tokens)
     implementation(projects.domain.collectibles.models)
     implementation(projects.domain.appCurrency)
     implementation(projects.domain.appCurrency.models)
@@ -62,6 +66,7 @@ dependencies {
     implementation(deps.androidx.media3.common)
     implementation(deps.androidx.media3.database)
     implementation(deps.androidx.media3.datasource)
+    implementation(deps.androidx.media3.exoplayer)
     // `@UnstableApi` in media3 is an androidx opt-in marker, so opting in needs androidx's own OptIn annotation.
     implementation(deps.androidx.annotation.experimental)
 

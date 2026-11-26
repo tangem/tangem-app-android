@@ -29,7 +29,8 @@ internal data object OnrampSuccessComponentUMPreviewData {
         activeStatus = OnrampStatus.Status.Verifying,
         statusVariant = TangemStatusScreen.Variant.Warning,
         statusTitle = stringReference("Verifying"),
-        externalTxId = "vz5tdtqbu0cmvdqx",
+        transactionId = "vz5tdtqbu0cmvdqx",
+        onTransactionIdClick = {},
         statusBlock = ExpressStatusUM(
             title = resourceReference(R.string.express_exchange_status_title),
             link = ExpressLinkUM.Empty,

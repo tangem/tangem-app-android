@@ -60,12 +60,17 @@ private fun BigDecimalPercentFormat.default(): BigDecimalFormat = BigDecimalForm
         minimumFractionDigits = minFractionDigits
         roundingMode = RoundingMode.HALF_UP
     }
-    val valueToFormat = if (isWithoutSign) value.abs() else value
+    // Rendering shifts the point twice, so N percent decimals are N + 2 decimals of the underlying share
+    val shareScale = 2 + maxFractionDigits
+    val signedValue = if (isWithoutSign) value.abs() else value
+    // NumberFormat keeps the minus of a negative share that rounds to zero and prints "-0.00%"
+    val isNegativeZero = signedValue.signum() < 0 &&
+        signedValue.setScale(shareScale, RoundingMode.HALF_UP).signum() == 0
+    val valueToFormat = if (isNegativeZero) BigDecimal.ZERO else signedValue
 
-    // The smallest share this precision can still render as a non-zero percent: rendering shifts the point
-    // twice, so N percent decimals are N + 2 decimals of the underlying share. A share below the bound is
+    // The smallest share this precision can still render as a non-zero percent. A share below the bound is
     // shown as "less than" it rather than rounded away to zero.
-    val threshold = BigDecimal.ONE.movePointLeft(2 + maxFractionDigits)
+    val threshold = BigDecimal.ONE.movePointLeft(shareScale)
     val isBelowThreshold = canBeLower && valueToFormat.signum() > 0 && valueToFormat < threshold
 
     val shownValue = if (isBelowThreshold) threshold else valueToFormat

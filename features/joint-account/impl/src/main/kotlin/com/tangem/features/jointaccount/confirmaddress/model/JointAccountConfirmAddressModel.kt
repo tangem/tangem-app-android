@@ -1,7 +1,6 @@
 package com.tangem.features.jointaccount.confirmaddress.model
 
 import androidx.compose.runtime.Stable
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
@@ -28,9 +27,11 @@ import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
 import com.tangem.features.jointaccount.confirmaddress.ui.state.JointAccountConfirmAddressUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -63,6 +64,7 @@ import com.tangem.core.ui.R as CoreUiR
 internal class JointAccountConfirmAddressModel @Inject constructor(
     paramsContainer: ParamsContainer,
     userWalletsListRepository: UserWalletsListRepository,
+    compromiseWatcher: JointAccountCompromiseWatcher,
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val uiMessageSender: UiMessageSender,
@@ -98,8 +100,15 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
 
     private val isResumed = MutableStateFlow(false)
 
-    private val jointAccount: StateFlow<JointAccount?> = jointAccountListSupplier(userWalletId = params.userWalletId)
-        .map { accounts -> accounts.firstOrNull { it.cryptoAccountId == params.cryptoAccountId } }
+    /** The address is what the members share and confirm, so only an account that verifies reaches the screen */
+    private val jointAccount: StateFlow<JointAccount?> = compromiseWatcher
+        .verified(
+            userWalletId = params.userWalletId,
+            accounts = jointAccountListSupplier(userWalletId = params.userWalletId)
+                .map { accounts -> accounts.firstOrNull { it.cryptoAccountId == params.cryptoAccountId } }
+                .distinctUntilChanged(),
+            onCompromised = params.compromiseCallback::onCompromised,
+        )
         .stateIn(scope = modelScope, started = SharingStarted.Eagerly, initialValue = null)
 
     init {
@@ -174,7 +183,7 @@ internal class JointAccountConfirmAddressModel @Inject constructor(
         val metaInfo = getWalletMetaInfoUseCase(params.userWalletId).getOrNull() ?: return
         if (uiState.value.isConfirming) return
 
-        router.push(AppRoute.Usedesk(walletMetaInfo = metaInfo))
+        router.push(UsedeskFeatureEntry(walletMetaInfo = metaInfo))
     }
 
     private fun onConfirmClick() {

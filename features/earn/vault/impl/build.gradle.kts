@@ -15,6 +15,9 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
 
+    /** Libs */
+    implementation(projects.libs.blockchainSdk)
+
     /** Core */
     implementation(projects.core.res)
     implementation(projects.core.ui)
@@ -30,6 +33,9 @@ dependencies {
     implementation(projects.domain.quotes)
     implementation(projects.domain.wallets)
 
+    /** SDK */
+    implementation(tangemDeps.blockchain)
+
     /** Kotlin */
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
@@ -42,5 +48,4 @@ dependencies {
     /** Tests */
     testImplementation(projects.test.core)
     testImplementation(projects.common.test)
-    testImplementation(tangemDeps.blockchain)
 }

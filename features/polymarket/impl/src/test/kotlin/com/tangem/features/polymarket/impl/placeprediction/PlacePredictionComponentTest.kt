@@ -106,8 +106,8 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
         coVerify(exactly = 1) { getQuoteUseCase(any(), any()) }
 
         // Act
-        slippage.onSlippageValueChange("5")
-        slippage.onSlippageConfirmClick()
+        slippage.picker.onSlippageValueChange("5")
+        slippage.picker.onSlippageConfirmClick()
         runCurrent()
 
         // Assert

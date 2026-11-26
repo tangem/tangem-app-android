@@ -4,11 +4,16 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.badge.TangemBadgeUM
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.managetokens.model.ManagedCryptoCurrency
 import com.tangem.domain.managetokens.model.ManagedCryptoCurrency.SourceNetwork
 import com.tangem.domain.models.network.Network
 import com.tangem.features.managetokens.entity.NetworkLabelUM
+import com.tangem.features.managetokens.entity.item.CurrencyItemUM.Basic.NetworksUM
 import com.tangem.features.managetokens.impl.R
+import com.tangem.features.managetokens.utils.list.CurrencyUpdates
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -44,6 +49,100 @@ internal class CurrencyNetworksMapperTest {
 
     data class LabelModel(val sourceNetwork: SourceNetwork, val expected: NetworkLabelUM?)
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ToUiNetworksModel {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN expanded token WHEN mapped THEN networks are ordered by rank only when ranking is enabled`(
+            model: OrderModel,
+        ) {
+            // Arrange
+            val token = createToken(availableNetworks = model.availableNetworks)
+
+            // Act
+            val actual = token.mapNetworks(isNetworksRankingEnabled = model.isNetworksRankingEnabled)
+
+            // Assert
+            val networks = (actual as NetworksUM.Expanded).networks
+            assertThat(networks.map { it.network.rawId }).containsExactlyElementsIn(model.expectedOrder).inOrder()
+        }
+
+        @Test
+        fun `GIVEN collapsed token WHEN mapped with ranking enabled THEN networks stay collapsed`() {
+            // Arrange
+            val token = createToken(availableNetworks = rankedMix)
+
+            // Act
+            val actual = token.mapNetworks(isNetworksRankingEnabled = true, isExpanded = false)
+
+            // Assert
+            assertThat(actual).isEqualTo(NetworksUM.Collapsed)
+        }
+
+        private fun provideTestModels() = listOf(
+            OrderModel(
+                availableNetworks = rankedMix,
+                isNetworksRankingEnabled = true,
+                expectedOrder = listOf(SOLANA, BSC, ETHEREUM, ARBITRUM, TRON, POLYGON),
+            ),
+            OrderModel(
+                availableNetworks = rankedMix,
+                isNetworksRankingEnabled = false,
+                expectedOrder = listOf(TRON, ARBITRUM, BSC, ETHEREUM, SOLANA, POLYGON),
+            ),
+            OrderModel(
+                availableNetworks = listOf(
+                    createDefault(rawId = TRON),
+                    createMain(rawId = ARBITRUM, isL2Network = true),
+                    createMain(rawId = ETHEREUM),
+                    createDefault(rawId = POLYGON),
+                ),
+                isNetworksRankingEnabled = true,
+                expectedOrder = listOf(ETHEREUM, ARBITRUM, TRON, POLYGON),
+            ),
+        )
+
+        private fun ManagedCryptoCurrency.Token.mapNetworks(
+            isNetworksRankingEnabled: Boolean,
+            isExpanded: Boolean = true,
+        ) = toUiNetworksModel(
+            isExpanded = isExpanded,
+            isItemsEditable = true,
+            isNetworksRankingEnabled = isNetworksRankingEnabled,
+            updates = CurrencyUpdates(),
+            onSelectedStateChange = { _, _ -> },
+            onLongTap = {},
+        )
+    }
+
+    data class OrderModel(
+        val availableNetworks: List<SourceNetwork>,
+        val isNetworksRankingEnabled: Boolean,
+        val expectedOrder: List<String>,
+    )
+
+    /** Backend (liquidity) order */
+    private val rankedMix
+        get() = listOf(
+            createDefault(rawId = TRON),
+            createMain(rawId = ARBITRUM, isL2Network = true),
+            createDefault(rawId = BSC, isPopular = true),
+            createMain(rawId = ETHEREUM),
+            createDefault(rawId = SOLANA, isFeatured = true),
+            createDefault(rawId = POLYGON),
+        )
+
+    private fun createToken(availableNetworks: List<SourceNetwork>) = ManagedCryptoCurrency.Token(
+        id = ManagedCryptoCurrency.ID("tether"),
+        name = "Tether",
+        symbol = "USDT",
+        iconUrl = "",
+        availableNetworks = availableNetworks,
+        addedIn = emptySet(),
+    )
+
     private val featuredBadge = createBadge(R.string.manage_tokens_network_featured_tag, TangemBadge.Status.Warning)
     private val popularBadge = createBadge(R.string.manage_tokens_network_popular_tag, TangemBadge.Status.Violet)
     private val mainBadge = createBadge(R.string.manage_tokens_network_main_tag, TangemBadge.Status.Info)
@@ -65,8 +164,8 @@ internal class CurrencyNetworksMapperTest {
         isPopular = isPopular,
     )
 
-    private fun createMain(isL2Network: Boolean = false) = SourceNetwork.Main(
-        network = createNetwork(),
+    private fun createMain(rawId: String = ETHEREUM, isL2Network: Boolean = false) = SourceNetwork.Main(
+        network = createNetwork(rawId = rawId),
         decimals = 18,
         isL2Network = isL2Network,
     )
@@ -85,5 +184,14 @@ internal class CurrencyNetworksMapperTest {
             transactionExtrasType = Network.TransactionExtrasType.NONE,
             nameResolvingType = Network.NameResolvingType.NONE,
         )
+    }
+
+    private companion object {
+        const val ETHEREUM = "ethereum"
+        const val ARBITRUM = "arbitrum-one"
+        const val BSC = "binance-smart-chain"
+        const val TRON = "tron"
+        const val SOLANA = "solana"
+        const val POLYGON = "polygon-pos"
     }
 }

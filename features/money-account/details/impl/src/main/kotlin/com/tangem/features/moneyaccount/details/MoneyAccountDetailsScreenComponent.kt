@@ -11,7 +11,7 @@ import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.essenty.lifecycle.subscribe
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -20,6 +20,7 @@ import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.moneyaccount.details.addfunds.options.MoneyAccountAddFundsOptionsComponent
 import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.txhistory.component.TxHistoryComponent
@@ -29,12 +30,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 
+@Suppress("LongParameterList")
 internal class MoneyAccountDetailsScreenComponent(
     appComponentContext: AppComponentContext,
     private val params: MoneyAccountDetailsComponent.Params,
     txHistoryComponentFactory: TxHistoryComponent.Factory,
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val bankingDetailsErrorComponentFactory: TangemPayBankingDetailsErrorComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     yieldSupplyComponentFactory: YieldSupplyComponent.Factory,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
@@ -146,6 +149,15 @@ internal class MoneyAccountDetailsScreenComponent(
                     onDismiss = model.bottomSheetNavigation::dismiss,
                     onContactSupport = model::onBankDetailsSupportClick,
                 ),
+            )
+            is MoneyAccountDetailsNavigation.PaySupportAddress -> paySupportAddressComponentFactory.create(
+                context = context,
+                params = PaySupportAddressComponent.Params(
+                    address = navigation.address,
+                    sourceId = navigation.sourceId,
+                    logsPath = navigation.logsPath,
+                ),
+                onDismiss = model.bottomSheetNavigation::dismiss,
             )
         }
     }

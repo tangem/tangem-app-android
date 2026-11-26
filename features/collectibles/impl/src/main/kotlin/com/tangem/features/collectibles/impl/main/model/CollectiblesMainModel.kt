@@ -3,7 +3,6 @@ package com.tangem.features.collectibles.impl.main.model
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -24,12 +23,14 @@ import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.usecase.CreateOrReactivateCollectiblesAccountUseCase
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
+import com.tangem.domain.tokens.GetViewedTokenReceiveWarningUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.domain.collectibles.models.CollectiblesRegionStatus
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
+import com.tangem.features.collectibles.impl.common.ui.regionRestrictionDescription
 import com.tangem.features.collectibles.impl.main.CollectiblesMainBottomSheetConfig
 import com.tangem.features.collectibles.impl.main.CollectiblesMainComponent
 import com.tangem.features.collectibles.impl.addfunds.CollectiblesReceiveConfigFactory
@@ -39,7 +40,9 @@ import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMe
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesMenuConverter
 import com.tangem.features.collectibles.impl.main.model.converter.CollectiblesRelinkConverter
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
+import com.tangem.features.collectibles.impl.stories.video.CollectiblesStoriesPreloader
 import com.tangem.features.collectibles.impl.support.CollectiblesSupportChatRouteFactory
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.domain.collectibles.models.CollectiblePendingPack
 import com.tangem.domain.collectibles.usecase.DismissCollectiblePendingPackUseCase
@@ -80,6 +83,8 @@ internal class CollectiblesMainModel @Inject constructor(
     private val dismissCollectiblePendingPackUseCase: DismissCollectiblePendingPackUseCase,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val supportChatRouteFactory: CollectiblesSupportChatRouteFactory,
+    private val storiesPreloader: CollectiblesStoriesPreloader,
+    private val getViewedTokenReceiveWarningUseCase: GetViewedTokenReceiveWarningUseCase,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
 
@@ -119,6 +124,7 @@ internal class CollectiblesMainModel @Inject constructor(
         observeBalance()
         observeCollectiblesStatus()
         refreshRegion()
+        storiesPreloader.preload()
     }
 
     fun onScreenResumed() {
@@ -213,12 +219,10 @@ internal class CollectiblesMainModel @Inject constructor(
 
     private fun refreshRegion() {
         modelScope.launch {
-            val isRestricted = when (getRegionStatusUseCase(params.userWalletId, skipCache = true)) {
-                CollectiblesRegionStatus.ALLOWED -> false
-                CollectiblesRegionStatus.RESTRICTED -> true
-                CollectiblesRegionStatus.UNKNOWN -> return@launch
-            }
-            uiState.update { state -> state.copy(isRegionRestricted = isRestricted) }
+            val status = getRegionStatusUseCase(params.userWalletId, skipCache = true)
+            val description = (status as? CollectiblesRegionStatus.Restricted)
+                ?.let { restricted -> regionRestrictionDescription(restricted.countryCode) }
+            uiState.update { state -> state.copy(regionRestrictionDescription = description) }
         }
     }
 
@@ -238,7 +242,7 @@ internal class CollectiblesMainModel @Inject constructor(
                 title = TextReference.Res(R.string.collectibles_account_collection_row_title),
                 onClick = ::onCollectionClick,
             ),
-            isRegionRestricted = false,
+            regionRestrictionDescription = null,
             relink = CollectiblesMainUM.RelinkUM.Hidden,
             pendingPacks = persistentListOf(),
             menu = menuConverter.convert(Unit),
@@ -271,7 +275,6 @@ internal class CollectiblesMainModel @Inject constructor(
     private fun onMenuItemClick(item: CollectiblesMenuItem) {
         when (item) {
             CollectiblesMenuItem.ACTIVITY_LOG -> onActivityLogClick()
-            CollectiblesMenuItem.DELIVERIES -> onDeliveriesClick()
             CollectiblesMenuItem.HOW_IT_WORKS -> onHowItWorksClick()
             CollectiblesMenuItem.GET_ASSISTANCE -> onGetAssistanceClick()
         }
@@ -291,8 +294,8 @@ internal class CollectiblesMainModel @Inject constructor(
 
         modelScope.launch {
             val status = getRegionStatusUseCase(params.userWalletId)
-            val isAllowed = handleRegionStatus(status, messageSender) {
-                bottomSheetNavigation.activate(CollectiblesMainBottomSheetConfig.RegionRestricted)
+            val isAllowed = handleRegionStatus(status) { countryCode ->
+                bottomSheetNavigation.activate(CollectiblesMainBottomSheetConfig.RegionRestricted(countryCode))
             }
             if (!isAllowed) return@launch
 
@@ -309,12 +312,12 @@ internal class CollectiblesMainModel @Inject constructor(
 
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = AppRoute.Swap.AccountFlow.CollectiblesTopUp,
+                accountFlow = SwapFeatureEntry.AccountFlow.CollectiblesTopUp,
             ),
         )
     }
@@ -326,26 +329,29 @@ internal class CollectiblesMainModel @Inject constructor(
     fun onFromAnotherWalletClick() {
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
-        bottomSheetNavigation.activate(
-            CollectiblesMainBottomSheetConfig.Receive(
-                config = CollectiblesReceiveConfigFactory.create(
-                    vault = vault,
-                    userWalletId = params.userWalletId,
+        modelScope.launch {
+            bottomSheetNavigation.activate(
+                CollectiblesMainBottomSheetConfig.Receive(
+                    config = CollectiblesReceiveConfigFactory.create(
+                        vault = vault,
+                        userWalletId = params.userWalletId,
+                        viewedWarnings = getViewedTokenReceiveWarningUseCase(),
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 
     private fun onWithdrawalClick() {
         val vault = vaultStatus ?: return sendUnknownErrorMessage()
 
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = params.userWalletId,
                 fromCryptoCurrency = vault.usdcToken,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.FROM,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.FROM,
                 screenSource = AnalyticsParam.ScreensSources.Collectibles.value,
-                accountFlow = AppRoute.Swap.AccountFlow.CollectiblesWithdraw,
+                accountFlow = SwapFeatureEntry.AccountFlow.CollectiblesWithdraw,
             ),
         )
     }
@@ -354,14 +360,9 @@ internal class CollectiblesMainModel @Inject constructor(
         router.push(CollectiblesRoute.Inventory)
     }
 
-    @Suppress("EmptyFunctionBlock")
     private fun onActivityLogClick() {
-        // TODO([REDACTED_TASK_KEY]): the activity log screen is not built yet.
-    }
-
-    @Suppress("EmptyFunctionBlock")
-    private fun onDeliveriesClick() {
-        // TODO([REDACTED_TASK_KEY]): the deliveries screen is not built yet.
+        onMenuDismiss()
+        router.push(CollectiblesRoute.ActivityLog)
     }
 
     private fun onGetAssistanceClick() {

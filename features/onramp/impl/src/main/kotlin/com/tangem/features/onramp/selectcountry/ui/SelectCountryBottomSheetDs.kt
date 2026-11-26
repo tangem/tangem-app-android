@@ -264,7 +264,7 @@ private fun CountryRow(item: CountryItemState.WithContent) {
                 Text(
                     text = stringResourceSafe(R.string.onramp_country_unavailable),
                     maxLines = 1,
-                    style = TangemTheme.typography3.caption.medium,
+                    style = TangemTheme.typography3.body.medium,
                     color = TangemTheme.colors3.text.secondary,
                 )
             },

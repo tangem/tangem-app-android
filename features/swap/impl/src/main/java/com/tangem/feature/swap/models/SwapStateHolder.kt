@@ -36,6 +36,7 @@ internal data class SwapStateHolder(
     val slippageUM: SwapSlippageUM = SwapSlippageUM.Hidden,
 
     val transferFooter: TextReference? = null,
+    val isReceiveCardFullyClickable: Boolean = false,
 
     val onRefresh: () -> Unit,
     val onBackClicked: () -> Unit,

@@ -1,6 +1,5 @@
 package com.tangem.features.onboarding.v2.multiwallet.impl.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.userwallet.converter.ArtworkUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -21,6 +20,7 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChild
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState.FinalizeStage
 import com.tangem.features.onboarding.v2.multiwallet.impl.ui.state.OnboardingMultiWalletUM
 import com.tangem.features.onboarding.v2.title.OnboardingTitle
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.operations.attestation.ArtworkSize
 import com.tangem.operations.backup.BackupService
 import com.tangem.sdk.api.BackupServiceProvider
@@ -81,9 +81,9 @@ internal class OnboardingMultiWalletModel @Inject constructor(
                         onboardingRepository.clearUnfinishedFinalizeOnboarding()
                         if (params.mode is OnboardingMultiWalletComponent.Mode.AddressSync) {
                             if (params.mode.isWalletStarted) {
-                                router.popTo(AppRoute.Wallet)
+                                router.popTo(WalletFeatureEntry)
                             } else {
-                                router.replaceAll(AppRoute.Wallet)
+                                router.replaceAll(WalletFeatureEntry)
                             }
                         } else {
                             router.pop()

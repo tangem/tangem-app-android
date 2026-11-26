@@ -1,12 +1,12 @@
 package com.tangem.features.jointaccount.analytics
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.AppsFlyerIncludedEvent
 import com.tangem.core.analytics.models.OtelIncludedEvent
 import com.tangem.core.analytics.models.OtelMetric
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -17,12 +17,14 @@ sealed class JointAccountAnalyticsEvent(
     params: Map<String, String> = emptyMap(),
 ) : AnalyticsEvent(category = CATEGORY, event = event, params = params) {
 
-    class ButtonCreateJointAccount(source: AppRoute.JointAccountCreation.Source) : JointAccountAnalyticsEvent(
+    class ButtonCreateJointAccount(
+        source: JointAccountFeatureEntry.JointAccountCreation.Source,
+    ) : JointAccountAnalyticsEvent(
         event = "Button - Create Joint Account",
         params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
 
-    class IntroScreenOpened(source: AppRoute.JointAccountCreation.Source) : JointAccountAnalyticsEvent(
+    class IntroScreenOpened(source: JointAccountFeatureEntry.JointAccountCreation.Source) : JointAccountAnalyticsEvent(
         event = "Intro Screen Opened",
         params = mapOf(AnalyticsParam.SOURCE to source.value),
     )
@@ -79,15 +81,22 @@ sealed class JointAccountAnalyticsEvent(
         ),
     )
 
-    /** [isAccountActivated] tells whether this confirmation was the last one the account was waiting for */
-    class AccountConfirmed(membersCount: Int, threshold: Int, isAccountActivated: Boolean) : JointAccountAnalyticsEvent(
-        event = "Account Confirmed",
-        params = mapOf(
-            MEMBERS_COUNT to membersCount.toString(),
-            THRESHOLD to threshold.toString(),
-            ACCOUNT_ACTIVATED to if (isAccountActivated) "Yes" else "No",
+    /**
+     * [isAccountActivated] tells whether this confirmation was the last one the account was waiting for.
+     * Mirrored to monitoring as the base for the share of members reporting a mismatched address
+     */
+    class AccountConfirmed(membersCount: Int, threshold: Int, isAccountActivated: Boolean) :
+        JointAccountAnalyticsEvent(
+            event = "Account Confirmed",
+            params = mapOf(
+                MEMBERS_COUNT to membersCount.toString(),
+                THRESHOLD to threshold.toString(),
+                ACCOUNT_ACTIVATED to if (isAccountActivated) "Yes" else "No",
+            ),
         ),
-    )
+        OtelIncludedEvent {
+        override val otelMetric = OtelMetric.Counter()
+    }
 
     /** Mirrored to monitoring: every click is a member reporting an address that differs from the one they were told */
     class ButtonAddressDoesntMatch(membersCount: Int, threshold: Int) :
@@ -216,11 +225,11 @@ sealed class JointAccountAnalyticsEvent(
 }
 
 /** Names the place the flow was started from, with the values of `[Settings / Wallet Settings] Button - Add Account` */
-private val AppRoute.JointAccountCreation.Source.value: String
+private val JointAccountFeatureEntry.JointAccountCreation.Source.value: String
     get() = when (this) {
-        AppRoute.JointAccountCreation.Source.AddAccount -> AnalyticsParam.ScreensSources.Settings.value
-        AppRoute.JointAccountCreation.Source.MainScreen -> AnalyticsParam.ScreensSources.Markets.value
-        AppRoute.JointAccountCreation.Source.AllServices -> "All Services"
+        JointAccountFeatureEntry.JointAccountCreation.Source.AddAccount -> AnalyticsParam.ScreensSources.Settings.value
+        JointAccountFeatureEntry.JointAccountCreation.Source.MainScreen -> AnalyticsParam.ScreensSources.Markets.value
+        JointAccountFeatureEntry.JointAccountCreation.Source.AllServices -> "All Services"
     }
 
 private fun ApiResponseError.HttpException.errorCode(): String = bodyCode() ?: code.numericCode.toString()

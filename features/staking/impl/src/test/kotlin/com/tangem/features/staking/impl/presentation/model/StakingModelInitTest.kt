@@ -5,6 +5,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.ui.amountScreen.models.AmountState
+import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.account.status.model.AccountCryptoCurrencyStatus
 import com.tangem.domain.balancehiding.BalanceHidingSettings
 import com.tangem.domain.models.currency.CryptoCurrency
@@ -18,6 +20,7 @@ import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
 import com.tangem.domain.staking.model.stakekit.action.StakingAction
 import com.tangem.features.approval.api.GiveApprovalComponent
+import com.tangem.features.staking.api.StakingComponent
 import com.tangem.features.staking.impl.fixtures.coin
 import com.tangem.features.staking.impl.fixtures.currencyStatus
 import com.tangem.features.staking.impl.presentation.state.InnerConfirmationStakingState
@@ -135,6 +138,43 @@ internal class StakingModelInitTest : StakingModelTestBase() {
         verify(exactly = 1) {
             analyticsEventHandler.send(
                 event = StakingAnalyticsEvent.StakingInfoScreenOpened(validatorsCount = 0),
+            )
+        }
+
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN params with source WHEN model created THEN info screen event carries source`() = runTest {
+        // Arrange
+        val (testCryptoCurrencyStatus, testAccountCurrencyStatus) = createMockedAccountCurrencyStatus()
+        every {
+            getAccountCurrencyStatusUseCase(testUserWalletId, testCryptoCurrency)
+        } returns flowOf(testAccountCurrencyStatus)
+        coEvery {
+            getFeePaidCryptoCurrencyStatusSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
+        } returns Either.Right(mockk(relaxed = true))
+        coEvery {
+            getMinimumTransactionAmountSyncUseCase(testUserWalletId, testCryptoCurrencyStatus)
+        } returns Either.Left(mockk())
+        val params = StakingComponent.Params(
+            userWalletId = testUserWalletId,
+            cryptoCurrency = testCryptoCurrency,
+            integrationId = testIntegrationId,
+            source = AnalyticsParam.ScreensSources.AllServices,
+        )
+
+        // Act
+        val model = createModel(testScope = this, paramsContainer = MutableParamsContainer(params))
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                event = StakingAnalyticsEvent.StakingInfoScreenOpened(
+                    validatorsCount = 0,
+                    source = AnalyticsParam.ScreensSources.AllServices,
+                ),
             )
         }
 

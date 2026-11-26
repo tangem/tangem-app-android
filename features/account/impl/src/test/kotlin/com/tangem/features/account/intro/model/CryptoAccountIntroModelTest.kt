@@ -1,9 +1,14 @@
 package com.tangem.features.account.intro.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.accountLimitReachedDialog
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
+import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.features.account.AccountFeatureEntry
+import com.tangem.features.account.CryptoAccountIntroComponent
+import com.tangem.features.account.analytics.CryptoAccountAnalyticsEvent
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
@@ -28,14 +33,29 @@ internal class CryptoAccountIntroModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val walletPicker: AccountWalletPicker = mockk(relaxed = true)
     private val walletPickerFactory: AccountWalletPicker.Factory = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val picks = MutableSharedFlow<Pick>()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, messageSender, walletPicker, walletPickerFactory)
+        clearMocks(router, messageSender, walletPicker, walletPickerFactory, analyticsEventHandler)
         every { walletPickerFactory.create(any()) } returns walletPicker
         every { walletPicker.picks } returns picks
+    }
+
+    @Test
+    fun `GIVEN All Services opened the intro WHEN model created THEN onboarding screen opened is sent once`() = runTest {
+        // Act
+        createModel()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                CryptoAccountAnalyticsEvent.OnboardingScreenOpened(source = ScreensSources.AllServices),
+            )
+        }
     }
 
     @Test
@@ -50,7 +70,7 @@ internal class CryptoAccountIntroModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(AppRoute.CreateAccount(userWalletId = WALLET_A)) }
+        verify(exactly = 1) { router.replaceCurrent(AccountFeatureEntry.CreateAccount(userWalletId = WALLET_A)) }
     }
 
     @Test
@@ -80,7 +100,7 @@ internal class CryptoAccountIntroModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(AppRoute.CreateAccount(userWalletId = WALLET_B)) }
+        verify(exactly = 1) { router.replaceCurrent(AccountFeatureEntry.CreateAccount(userWalletId = WALLET_B)) }
         model.onDestroy()
     }
 
@@ -161,8 +181,12 @@ internal class CryptoAccountIntroModelTest {
 
     private fun TestScope.createModel() = CryptoAccountIntroModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
+        paramsContainer = MutableParamsContainer(
+            value = CryptoAccountIntroComponent.Params(source = ScreensSources.AllServices),
+        ),
         router = router,
         messageSender = messageSender,
+        analyticsEventHandler = analyticsEventHandler,
         accountWalletPickerFactory = walletPickerFactory,
     )
 

@@ -11,7 +11,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_24
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
-import com.tangem.core.ui.res.generated.icons.ic_globe_20
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
@@ -35,7 +34,7 @@ internal object CollectiblesMainPreviewData {
             title = stringReference("View cards"),
             onClick = {},
         ),
-        isRegionRestricted = false,
+        regionRestrictionDescription = null,
         relink = CollectiblesMainUM.RelinkUM.Hidden,
         pendingPacks = persistentListOf(),
         menu = menu(isShown = false),
@@ -57,7 +56,6 @@ internal object CollectiblesMainPreviewData {
     private fun menu(isShown: Boolean) = CollectiblesMainUM.MenuUM(
         items = persistentListOf(
             menuItem(id = "activity_log", icon = Icons.ic_clock_20, title = "Activity log"),
-            menuItem(id = "deliveries", icon = Icons.ic_globe_20, title = "Deliveries"),
             menuItem(id = "how_it_works", icon = Icons.ic_info_20, title = "How it works", hasDividerAbove = true),
             menuItem(id = "get_assistance", icon = Icons.ic_mail_20, title = "Get assistance"),
         ),

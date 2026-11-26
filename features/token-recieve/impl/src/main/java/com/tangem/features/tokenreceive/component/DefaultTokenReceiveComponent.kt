@@ -1,7 +1,6 @@
 package com.tangem.features.tokenreceive.component
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -65,9 +64,6 @@ internal class DefaultTokenReceiveComponent @AssistedInject constructor(
 
     @Composable
     override fun BottomSheet() {
-        // The helper sheet is dismissed only once the pushed support chat has fully covered Receive: dismissing it
-        // in the push callback makes it vanish in view mid-transition. Any other disposal is a no-op in the model.
-        DisposableEffect(Unit) { onDispose(model::onBottomSheetLeftComposition) }
         val content by contentStack.subscribeAsState()
         val receiveHelper by receiveHelperSlot.subscribeAsState()
         if (isModalPresentation) {

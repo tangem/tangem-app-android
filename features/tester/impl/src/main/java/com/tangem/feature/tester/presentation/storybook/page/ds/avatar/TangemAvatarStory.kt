@@ -155,9 +155,10 @@ private fun TangemAvatarStory.toUiState(): TangemAvatar.UiState = when (variant)
     )
     TangemAvatarStory.Variant.Address -> TangemAvatar.UiState.Address(address = address.value, shape = shape())
     TangemAvatarStory.Variant.Icon -> TangemAvatar.UiState.Icon(
-        imageVector = Icons.ic_grid_plus_20,
+        imageVector = if (isIllustration) Icons.il_account_airplane else Icons.ic_grid_plus_20,
         appearance = appearance,
         shape = shape(),
+        isIllustration = isIllustration,
     )
     TangemAvatarStory.Variant.Transaction -> TangemAvatar.UiState.Transaction(
         imageVector = transactionType.icon,
@@ -266,8 +267,12 @@ private fun Toggles(state: TangemAvatarStory) {
                     checked = state.isRemoteAsset,
                     onToggle = state.onRemoteAssetToggle,
                 )
+                TangemAvatarStory.Variant.Icon -> ToggleRow(
+                    label = "illustration",
+                    checked = state.isIllustration,
+                    onToggle = state.onIllustrationToggle,
+                )
                 TangemAvatarStory.Variant.Address,
-                TangemAvatarStory.Variant.Icon,
                 TangemAvatarStory.Variant.Transaction,
                 TangemAvatarStory.Variant.Shimmer,
                 -> Unit

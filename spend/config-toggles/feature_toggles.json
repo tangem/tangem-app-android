@@ -36,11 +36,27 @@
         "version": "undefined"
     },
     {
+        "name": "AND_19118_REDUCE_MAIN_DEPENDENCIES_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "AND_19694_PAY_CLOSE_ONLY_CARD_ENABLED",
         "version": "undefined"
     },
     {
         "name": "AND_19696_PAY_PLASTIC_ON_ITS_WAY_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_19695_PAY_SUPPORT_ROUTING_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_19703_PAY_SUPPORT_ADDRESS_CHIP_ENABLED",
         "version": "undefined"
     }
 ]

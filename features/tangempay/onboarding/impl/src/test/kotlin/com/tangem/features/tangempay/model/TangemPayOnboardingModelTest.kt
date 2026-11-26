@@ -11,7 +11,6 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.VideoFrameSize
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.error.UniversalError
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -23,10 +22,14 @@ import com.tangem.domain.tangempay.model.CustomerInfo
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.domain.tangempay.usecase.ProduceTangemPayInitialDataUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.model.TangemPayEntryPoint
 import com.tangem.features.tangempay.components.TangemPayOnboardingComponent
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.tangempay.eligibility.TangemPayEligibilityFeatureEntry
 import com.tangem.features.tangempay.onboarding.impl.R
 import com.tangem.features.tangempay.ui.TangemPayOnboardingNavigation
 import com.tangem.features.tangempay.ui.TangemPayOnboardingScreenState
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -119,7 +122,7 @@ internal class TangemPayOnboardingModelTest {
         // Assert
         assertThat(model.uiState.value).isInstanceOf(TangemPayOnboardingScreenState.Content::class.java)
         coVerify(exactly = 0) { eligibilityManager.getTangemPayAvailability(any()) }
-        verify(exactly = 0) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+        verify(exactly = 0) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
         model.onDestroy()
     }
 
@@ -173,7 +176,7 @@ internal class TangemPayOnboardingModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+        verify(exactly = 1) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
         assertThat(model.uiState.value).isInstanceOf(TangemPayOnboardingScreenState.Loading::class.java)
         verify(exactly = 0) { router.push(any(), any()) }
         model.onDestroy()
@@ -193,7 +196,7 @@ internal class TangemPayOnboardingModelTest {
 
             // Assert
             verify(exactly = 1) { router.pop() }
-            verify(exactly = 0) { router.replaceAll(AppRoute.TangemPayHotWalletOnboarding, onComplete = any()) }
+            verify(exactly = 0) { router.replaceAll(TangemPayOnboardingFeatureEntry.TangemPayHotWalletOnboarding, onComplete = any()) }
             coVerify(exactly = 0) { repository.validateDeeplink(any()) }
             model.onDestroy()
         }
@@ -317,8 +320,8 @@ internal class TangemPayOnboardingModelTest {
             coVerify(exactly = 1) { produceInitialDataUseCase(userWalletId) }
             verify(exactly = 1) {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayEligibility(
+                    WalletFeatureEntry,
+                    TangemPayEligibilityFeatureEntry(
                         userWalletId = userWalletId,
                     ),
                     onComplete = any(),
@@ -373,13 +376,70 @@ internal class TangemPayOnboardingModelTest {
             // Assert
             verify(exactly = 1) {
                 router.replaceAll(
-                    AppRoute.Wallet,
-                    AppRoute.TangemPayEligibility(
+                    WalletFeatureEntry,
+                    TangemPayEligibilityFeatureEntry(
                         userWalletId = userWalletId,
                     ),
                     onComplete = any(),
                 )
             }
+            model.onDestroy()
+        }
+
+    @ParameterizedTest
+    @MethodSource("provideAllServicesWallets")
+    fun `GIVEN All Services entry WHEN get card clicked THEN wallet selector opened whatever the eligible count`(
+        walletsIds: List<UserWalletId>,
+    ) = runTest {
+        // Arrange
+        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns walletsIds
+        coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns walletsIds
+        val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+        val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+        model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+        advanceUntilIdle()
+        val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+        // Act
+        content.buttonConfig.onClick.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(openedSheets).containsExactly(TangemPayOnboardingNavigation.WalletSelector(walletsIds))
+        verify(exactly = 0) { uiMessageSender.send(any()) }
+        coVerify(exactly = 0) { repository.getCustomerInfo(any()) }
+        model.onDestroy()
+    }
+
+    private fun provideAllServicesWallets() = listOf(emptyList(), listOf(UserWalletId("011")))
+
+    @Test
+    fun `GIVEN a wallet already has Tangem Pay WHEN get card clicked from All Services THEN it is marked added`() =
+        runTest {
+            // Arrange
+            val offerWalletId = UserWalletId("011")
+            val customerWalletId = UserWalletId("022")
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = true) } returns
+                listOf(offerWalletId)
+            coEvery { eligibilityManager.getCompatibleWalletsIds(shouldExcludePaeraCustomers = false) } returns
+                listOf(offerWalletId, customerWalletId)
+            val model = createModel(TangemPayOnboardingComponent.Params.FromAllServices)
+            val openedSheets = mutableListOf<TangemPayOnboardingNavigation?>()
+            model.bottomSheetNavigation.subscribe { event -> openedSheets += event.transformer(null) }
+            advanceUntilIdle()
+            val content = model.uiState.value as TangemPayOnboardingScreenState.Content
+
+            // Act
+            content.buttonConfig.onClick.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets).containsExactly(
+                TangemPayOnboardingNavigation.WalletSelector(
+                    walletsIds = listOf(offerWalletId),
+                    addedWalletsIds = setOf(customerWalletId),
+                ),
+            )
             model.onDestroy()
         }
 
@@ -411,7 +471,12 @@ internal class TangemPayOnboardingModelTest {
 
         // Assert
         verify(exactly = 1) {
-            analytics.send(TangemPayAnalyticsEvents.ActivationScreenOpened(entryChannel = model.expectedChannel))
+            analytics.send(
+                TangemPayAnalyticsEvents.ActivationScreenOpened(
+                    entryChannel = model.expectedChannel,
+                    entryPoint = model.expectedEntryPoint,
+                ),
+            )
         }
         onboardingModel.onDestroy()
     }
@@ -453,8 +518,8 @@ internal class TangemPayOnboardingModelTest {
         coVerify(exactly = 0) { repository.createOrder(any(), any(), any()) }
         verify(exactly = 1) {
             router.replaceAll(
-                AppRoute.Wallet,
-                AppRoute.TangemPayEligibility(
+                WalletFeatureEntry,
+                TangemPayEligibilityFeatureEntry(
                     userWalletId = userWalletId,
                 ),
                 onComplete = any(),
@@ -522,32 +587,44 @@ internal class TangemPayOnboardingModelTest {
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.FromBannerOnMain,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.BANNER,
+            expectedEntryPoint = TangemPayEntryPoint.BANNER,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.FromBannerInSettings,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DETAILS,
+            expectedEntryPoint = TangemPayEntryPoint.DETAILS,
+        ),
+        EntryChannelModel(
+            params = TangemPayOnboardingComponent.Params.FromAllServices,
+            expectedChannel = TangemPayAnalyticsEvents.EntryChannel.ALL_SERVICES,
+            expectedEntryPoint = TangemPayEntryPoint.ALL_SERVICES,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.Deeplink(deeplink),
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK,
+            expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.MobileOnboardingDeeplink,
             expectedChannel = TangemPayAnalyticsEvents.EntryChannel.DEEPLINK,
+            expectedEntryPoint = TangemPayEntryPoint.DEEPLINK,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.ContinueOnboarding(OFFER_WALLET_ID),
             expectedChannel = null,
+            expectedEntryPoint = null,
         ),
         EntryChannelModel(
             params = TangemPayOnboardingComponent.Params.HotWalletOnboarding(OFFER_WALLET_ID),
             expectedChannel = null,
+            expectedEntryPoint = null,
         ),
     )
 
     data class EntryChannelModel(
         val params: TangemPayOnboardingComponent.Params,
         val expectedChannel: TangemPayAnalyticsEvents.EntryChannel?,
+        val expectedEntryPoint: TangemPayEntryPoint?,
     )
 
     private fun TestScope.createModel(params: TangemPayOnboardingComponent.Params): TangemPayOnboardingModel {

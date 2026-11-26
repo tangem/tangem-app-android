@@ -30,6 +30,7 @@ internal class SwapAmountSetQuotesTransformer(
     private val primaryMinimumAmountBoundary: EnterAmountBoundary? = null,
     private val primaryFiatRateUSD: BigDecimal?,
     private val secondaryFiatRateUSD: BigDecimal?,
+    private val isLiquidityWording: Boolean = false,
 ) : Transformer<SwapAmountUM> {
 
     override fun transform(prevState: SwapAmountUM): SwapAmountUM {
@@ -65,6 +66,7 @@ internal class SwapAmountSetQuotesTransformer(
             isBalanceHidden = isBalanceHidden,
             primaryMaximumAmountBoundary = primaryMaximumAmountBoundary,
             primaryMinimumAmountBoundary = primaryMinimumAmountBoundary,
+            isLiquidityWording = isLiquidityWording,
         ).transform(prevState = prevState)
         if (updatedState !is SwapAmountUM.Content) return prevState
 

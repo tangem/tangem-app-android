@@ -5,6 +5,9 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketPositionsRepository
+import com.tangem.domain.polymarket.flow.DefaultPredictionPositionsUpdater
+import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceFeed
 import com.tangem.domain.polymarket.model.PolymarketCryptoPricePoint
 import com.tangem.domain.polymarket.model.PolymarketCryptoPriceSeries
@@ -12,12 +15,18 @@ import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketOutcome
+import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCryptoPricesUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketLiveQuotesUseCase
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
+import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
@@ -45,6 +54,13 @@ internal class PolymarketCryptoEventControllerTest {
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase = mockk {
         every { this@mockk(any()) } returns quoteFlow
     }
+    private val positionsRepository: PolymarketPositionsRepository = mockk {
+        coEvery { getPosition(any(), any()) } returns null.right()
+    }
+    private val deriveAddresses: DerivePolymarketAddressesUseCase = mockk {
+        coEvery { stored(WALLET) } returns ADDRESSES
+    }
+    private val positionsUpdater = DefaultPredictionPositionsUpdater()
     private val readIds = mutableListOf<String>()
     private var reports = 0
 
@@ -367,6 +383,144 @@ internal class PolymarketCryptoEventControllerTest {
                 assertThat(reportsAfterTwoFailures).isEqualTo(1)
                 assertThat(reports).isEqualTo(2)
                 assertThat(controller.content().windows.shown).isEqualTo(event(index = 0))
+            }
+    }
+
+    @Nested
+    inner class Positions {
+
+        @Test
+        fun `GIVEN an outcome is held WHEN the screen comes in front THEN the position is in the state`() = runTest {
+            // Arrange
+            answerHeld(index = 0)
+            val controller = loaded()
+            val heldBefore = controller.content().positions
+
+            // Act
+            controller.onResume()
+            runCurrent()
+
+            // Assert
+            assertThat(heldBefore).isEmpty()
+            assertThat(controller.content().positions.keys).containsExactly("up-0")
+        }
+
+        @Test
+        fun `GIVEN a purchase placed from the screen WHEN its position shows it THEN the outcome is confirming until then`() =
+            runTest {
+                // Arrange
+                answerHeld(index = 0)
+                var isIndexed = false
+                coEvery { positionsRepository.getPosition(ADDRESSES, match { it.assetId == "up-0" }) } answers {
+                    createPolymarketPosition(assetId = "up-0").takeIf { isIndexed }.right()
+                }
+                val controller = loaded()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                positionsUpdater.triggerUpdate(WALLET)
+                controller.onOrderPlaced(
+                    PolymarketQuickOrderPlacement(
+                        assetId = "up-0",
+                        side = PredictionOrderSide.BUY,
+                        isFillKnown = true,
+                        isPositionClosed = false,
+                    ),
+                )
+                runCurrent()
+                val confirmingBefore = controller.content().confirming
+                isIndexed = true
+                advanceTimeBy(POSITION_RETRY_MILLIS)
+                runCurrent()
+
+                // Assert
+                assertThat(confirmingBefore).containsExactly("up-0")
+                assertThat(controller.content().confirming).isEmpty()
+                assertThat(controller.content().positions.keys).containsExactly("up-0")
+            }
+
+        @Test
+        fun `GIVEN an outcome confirming WHEN the window ends THEN nothing is confirming in the state`() = runTest {
+            // Arrange
+            answerHeld(index = 0)
+            coEvery { positionsRepository.getPosition(ADDRESSES, match { it.assetId == "up-0" }) } returns null.right()
+            val controller = loaded()
+            controller.onResume()
+            runCurrent()
+            positionsUpdater.triggerUpdate(WALLET)
+            controller.onOrderPlaced(
+                PolymarketQuickOrderPlacement(
+                    assetId = "up-0",
+                    side = PredictionOrderSide.BUY,
+                    isFillKnown = true,
+                    isPositionClosed = false,
+                ),
+            )
+            runCurrent()
+            val confirmingBefore = controller.content().confirming
+
+            // Act
+            advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(confirmingBefore).containsExactly("up-0")
+            assertThat(controller.content().confirming).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN a position on screen WHEN the window ends THEN it is gone from the state`() = runTest {
+            // Arrange
+            answerHeld(index = 0)
+            val controller = loaded()
+            controller.onResume()
+            runCurrent()
+
+            // Act
+            advanceTimeBy(CRYPTO_WINDOW_MILLIS)
+            runCurrent()
+
+            // Assert
+            assertThat(controller.content().positions).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN a position on screen WHEN another window is chosen THEN that window's positions are read`() =
+            runTest {
+                // Arrange
+                answerHeld(index = 0)
+                answerHeld(index = 1)
+                val controller = loaded()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                controller.selectWindow(cryptoWindowId(1))
+                runCurrent()
+
+                // Assert
+                assertThat(controller.content().positions.keys).containsExactly("up-1")
+            }
+
+        @Test
+        fun `GIVEN a position on screen WHEN the screen leaves the front THEN it stays and nothing more is read`() =
+            runTest {
+                // Arrange
+                answerHeld(index = 0)
+                val controller = loaded()
+                controller.onResume()
+                runCurrent()
+
+                // Act
+                controller.onPause()
+                positionsUpdater.triggerUpdate(WALLET)
+                advanceTimeBy(60_000)
+                runCurrent()
+
+                // Assert
+                assertThat(controller.content().positions.keys).containsExactly("up-0")
+                coVerify(exactly = 2) { positionsRepository.getPosition(any(), any()) }
             }
     }
 
@@ -1021,9 +1175,25 @@ internal class PolymarketCryptoEventControllerTest {
         getEvent = getEvent,
         observePrices = observePrices,
         observeQuotes = observeQuotes,
+        positions = PolymarketCryptoPositions(
+            scope = backgroundScope,
+            userWalletId = WALLET,
+            repository = positionsRepository,
+            deriveAddresses = deriveAddresses,
+            updateListener = positionsUpdater,
+            dispatchers = createTestingCoroutineDispatcherProvider(),
+        ),
         clock = { startMillis + testScheduler.currentTime },
         onStaleData = { reports++ },
     )
+
+    /** Makes window `w<index>` one whose "up" outcome the user holds. */
+    private fun answerHeld(index: Int) {
+        val event = event(index = index)
+        answers(index) { event.copy(markets = event.markets.map { it.copy(conditionId = "condition-$index") }).right() }
+        coEvery { positionsRepository.getPosition(ADDRESSES, match { it.assetId == "up-$index" }) } returns
+            createPolymarketPosition(assetId = "up-$index").right()
+    }
 
     private fun TestScope.loaded(index: Int = 0): PolymarketCryptoEventController {
         return controller(index).apply {
@@ -1109,6 +1279,8 @@ internal class PolymarketCryptoEventControllerTest {
 
     private companion object {
         val WALLET = UserWalletId("011")
+        val ADDRESSES: PolymarketAddresses = mockk(relaxed = true)
+        const val POSITION_RETRY_MILLIS = 2_000L
         val FEED = PolymarketCryptoPriceFeed(
             channel = "price.crypto",
             symbol = "btcusd",

@@ -26,15 +26,7 @@ internal sealed class ManageTokensUM {
         description = "Replace search: SearchBarUM with TangemSearch.State and drop this getter",
     )
     val searchState: TangemSearch.State
-        get() = TangemSearch.State(
-            placeholderText = search.placeholderText,
-            query = search.query,
-            onQueryChange = search.onQueryChange,
-            isActive = search.isActive,
-            onActiveChange = search.onActiveChange,
-            onClearClick = search.onClearClick,
-            onCloseClick = search.onCancelClick,
-        )
+        get() = search.toTangemSearchState()
 
     data class ReadContent(
         override val popBack: () -> Unit,
@@ -96,3 +88,17 @@ internal sealed class ManageTokensUM {
         }
     }
 }
+
+@RemoveWithToggle(
+    toggleName = "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+    description = "Replace SearchBarUM with TangemSearch.State in the UMs and drop this mapping",
+)
+internal fun SearchBarUM.toTangemSearchState(): TangemSearch.State = TangemSearch.State(
+    placeholderText = placeholderText,
+    query = query,
+    onQueryChange = onQueryChange,
+    isActive = isActive,
+    onActiveChange = onActiveChange,
+    onClearClick = onClearClick,
+    onCloseClick = onCancelClick,
+)

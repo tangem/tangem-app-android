@@ -24,11 +24,13 @@ import com.tangem.features.tangempay.card.closure.TangemPayClosingCard
 import com.tangem.features.tangempay.card.pin.TangemPayViewPinComponent
 import com.tangem.features.tangempay.card.reissue.TangemPayReissueCardComponent
 import com.tangem.features.tangempay.common.userWalletId
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.orderCard.impl.TangemPayReissuePlasticCardComponent
 import com.tangem.features.tangempay.multichain.choosenetwork.PaymentChooseNetworkComponent
 import com.tangem.features.tangempay.multichain.othernetworks.PaymentOtherNetworksComponent
 import com.tangem.features.tangempay.multichain.receive.PaymentReceiveComponent
+import com.tangem.features.tangempay.support.DefaultPaySupportAddressComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 
 internal class TangemPayCardPageScreenComponent(
@@ -150,8 +152,17 @@ internal class TangemPayCardPageScreenComponent(
                 params = TangemPayBankingDetailsErrorComponent.Params(
                     retry = { model.retryBankCredentials(navigation.productInstanceId) },
                     onDismiss = model.bottomSheetNavigation::dismiss,
-                    onContactSupport = model::onContactSupportClicked,
+                    onContactSupport = model::onBankingDetailsSupportClicked,
                 ),
+            )
+            is TangemPayCardNavigation.PaySupportAddress -> DefaultPaySupportAddressComponent(
+                appComponentContext = context,
+                params = PaySupportAddressComponent.Params(
+                    address = navigation.address,
+                    sourceId = navigation.sourceId,
+                    logsPath = navigation.logsPath,
+                ),
+                onDismiss = model.bottomSheetNavigation::dismiss,
             )
             is TangemPayCardNavigation.Receive -> tokenReceiveComponentFactory.create(
                 context = context,
