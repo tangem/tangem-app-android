@@ -13,7 +13,7 @@ sealed interface PredictionWithdrawError : PolymarketError {
 
     data object WalletNotAuthorized : PredictionWithdrawError
 
-    /** `409` — the (deposit wallet, nonce) pair is taken by a different withdrawal. Never re-sign at it. */
+    /** `409` — the (deposit wallet, nonce) pair is taken by a different withdrawal. */
     data class NonceTaken(val detail: String?) : PredictionWithdrawError
 
     data class Conflict(val detail: String?) : PredictionWithdrawError
