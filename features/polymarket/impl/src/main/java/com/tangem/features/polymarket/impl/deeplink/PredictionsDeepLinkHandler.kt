@@ -1,9 +1,9 @@
 package com.tangem.features.polymarket.impl.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.utils.logging.TangemLogger
@@ -31,10 +31,10 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
             }
             request.router.navigate(
                 transformer = { stack ->
-                    if (stack.any { it is AppRoute.Polymarket }) {
-                        stack.dropLastWhile { it !is AppRoute.Polymarket }
+                    if (stack.any { it is PolymarketFeatureEntry }) {
+                        stack.dropLastWhile { it !is PolymarketFeatureEntry }
                     } else {
-                        stack + AppRoute.Polymarket()
+                        stack + PolymarketFeatureEntry()
                     }
                 },
             )

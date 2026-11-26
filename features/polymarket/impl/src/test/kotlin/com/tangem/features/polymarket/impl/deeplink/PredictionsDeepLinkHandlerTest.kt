@@ -2,15 +2,17 @@ package com.tangem.features.polymarket.impl.deeplink
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
+import com.tangem.features.polymarket.api.PolymarketFeatureEntry
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.api.PredictionsAvailability
+import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -42,7 +44,7 @@ internal class PredictionsDeepLinkHandlerTest {
 
     @BeforeEach
     fun setUp() {
-        stack = listOf(AppRoute.Wallet)
+        stack = listOf(WalletFeatureEntry)
         every { router.navigate(any(), any()) } answers {
             stack = firstArg<(List<Route>) -> List<Route>>().invoke(stack)
         }
@@ -80,7 +82,7 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, AppRoute.Polymarket()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
     }
 
     @Test
@@ -92,7 +94,7 @@ internal class PredictionsDeepLinkHandlerTest {
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, AppRoute.Polymarket()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
     }
 
     @Test
@@ -123,43 +125,43 @@ internal class PredictionsDeepLinkHandlerTest {
     @Test
     fun `GIVEN Polymarket on top WHEN handle THEN stack is unchanged`() = runTest {
         // Arrange
-        val top = AppRoute.Polymarket(userWalletId = UserWalletId("0102"))
-        stack = listOf(AppRoute.Wallet, top)
+        val top = PolymarketFeatureEntry(userWalletId = UserWalletId("0102"))
+        stack = listOf(WalletFeatureEntry, top)
 
         // Act
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, top).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, top).inOrder()
     }
 
     @Test
     fun `GIVEN root route above Polymarket WHEN handle THEN pops back to Polymarket`() = runTest {
         // Arrange
         stack = listOf(
-            AppRoute.Wallet,
-            AppRoute.Polymarket(),
-            AppRoute.Stories(storyId = "story", screenSource = "source"),
+            WalletFeatureEntry,
+            PolymarketFeatureEntry(),
+            OtherScreen,
         )
 
         // Act
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, AppRoute.Polymarket()).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, PolymarketFeatureEntry()).inOrder()
     }
 
     @Test
     fun `GIVEN wallet Polymarket below another route WHEN handle THEN pops back to that Polymarket`() = runTest {
         // Arrange
-        val polymarket = AppRoute.Polymarket(userWalletId = UserWalletId("0102"))
-        stack = listOf(AppRoute.Wallet, polymarket, AppRoute.AppSettings)
+        val polymarket = PolymarketFeatureEntry(userWalletId = UserWalletId("0102"))
+        stack = listOf(WalletFeatureEntry, polymarket, OtherScreen)
 
         // Act
         handle()
 
         // Assert
-        assertThat(stack).containsExactly(AppRoute.Wallet, polymarket).inOrder()
+        assertThat(stack).containsExactly(WalletFeatureEntry, polymarket).inOrder()
     }
 
     private fun TestScope.handle() {
@@ -173,4 +175,6 @@ internal class PredictionsDeepLinkHandlerTest {
             ),
         )
     }
+
+    private data object OtherScreen : FeatureEntry
 }
