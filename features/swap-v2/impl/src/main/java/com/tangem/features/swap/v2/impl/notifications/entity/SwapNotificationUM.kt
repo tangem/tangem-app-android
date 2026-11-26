@@ -7,6 +7,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.express.models.ExpressError
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.features.swap.v2.impl.common.SwapUtils.getExpressErrorMessage
 import com.tangem.features.swap.v2.impl.common.SwapUtils.getExpressErrorTitle
 
@@ -65,7 +66,7 @@ internal object SwapNotificationUM {
     }
 
     sealed class Warning(
-        title: TextReference,
+        title: TextReference?,
         subtitle: TextReference,
         iconResId: Int = R.drawable.img_attention_20,
         buttonsState: NotificationConfig.ButtonsState? = null,
@@ -94,15 +95,37 @@ internal object SwapNotificationUM {
             subtitle = resourceReference(R.string.warning_express_unsupported_pair_description),
         )
 
-        data object HighPriceImpact : Warning(
-            title = resourceReference(R.string.swapping_high_price_impact_title),
-            subtitle = resourceReference(R.string.swapping_high_price_impact_text),
+        data class HighPriceImpact(val variant: PriceImpactWarning.Moderate) : Warning(
+            title = when (variant) {
+                PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT ->
+                    resourceReference(R.string.swapping_high_price_impact_title)
+                PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_HIGH_AMOUNT,
+                PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_LOW_AMOUNT,
+                -> resourceReference(R.string.swapping_liquidity_impact_title)
+            },
+            subtitle = when (variant) {
+                PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT,
+                PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_HIGH_AMOUNT,
+                -> resourceReference(R.string.swapping_high_price_impact_text)
+                PriceImpactWarning.Moderate.LIQUIDITY_IMPACT_LOW_AMOUNT ->
+                    resourceReference(R.string.swapping_liquidity_impact_text)
+            },
         )
 
-        data object TradeTooHigh : Warning(
-            title = resourceReference(R.string.swapping_trade_too_large_title),
-            subtitle = resourceReference(R.string.swapping_trade_too_large_text),
-            iconResId = R.drawable.ic_alert_circle_24,
+        data class TradeTooHigh(val variant: PriceImpactWarning.Severe) : Warning(
+            title = when (variant) {
+                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> resourceReference(R.string.swapping_trade_too_large_title)
+                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> null
+            },
+            subtitle = when (variant) {
+                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> resourceReference(R.string.swapping_trade_too_large_text)
+                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED ->
+                    resourceReference(R.string.swapping_liquidity_exceeded_text)
+            },
+            iconResId = when (variant) {
+                PriceImpactWarning.Severe.TRADE_TOO_LARGE -> R.drawable.ic_alert_circle_24
+                PriceImpactWarning.Severe.LIQUIDITY_EXCEEDED -> R.drawable.img_attention_20
+            },
         )
     }
 }

@@ -22,6 +22,7 @@ import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
@@ -37,6 +38,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.math.BigDecimal
@@ -61,7 +63,15 @@ internal class CreateJointOperationUseCaseTest {
     private val networkReader: JointNetworkReader = mockk()
     private val blockaidGate: JointOperationBlockaidGate = mockk()
     private val ownerAddressResolver: JointOwnerAddressResolver = mockk()
-    private val network: Network = mockk()
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk {
+        every { getSupportedNetworks() } returns listOf(Network.RawID(value = SUPPORTED_NETWORK))
+    }
+    private val network: Network = mockk {
+        every { id } returns Network.ID(value = SUPPORTED_NETWORK, derivationPath = Network.DerivationPath.None)
+    }
+    private val unsupportedNetwork: Network = mockk {
+        every { id } returns Network.ID(value = "xdai", derivationPath = Network.DerivationPath.None)
+    }
 
     private val useCase = CreateJointOperationUseCase(
         repository = repository,
@@ -75,6 +85,7 @@ internal class CreateJointOperationUseCaseTest {
         batchCodec = DefaultJointBatchPayloadCodec(),
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
+        supportedNetworksRepository = supportedNetworksRepository,
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
@@ -191,7 +202,7 @@ internal class CreateJointOperationUseCaseTest {
     fun `GIVEN slot busy WHEN create THEN SlotBusy and nothing is built or signed`() = runTest {
         // Arrange
         coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
-            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation(initiator = BOB)))))
 
         // Act
         val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
@@ -201,6 +212,99 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the slot holds the same operation of this member WHEN create THEN AlreadyCreated and nothing is signed`() =
+        runTest {
+            // Arrange
+            coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+                flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+
+            // Act
+            val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN this member's other transfer in the slot WHEN create THEN SlotBusy`() = runTest {
+        // Arrange
+        val otherTransfer = jointOperation().let { it.copy(safeTx = it.safeTx.copy(value = AMOUNT + BigInteger.ONE)) }
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to otherTransfer))))
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.SlotBusy.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot holds the operation WHEN create THEN Created`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returnsMany listOf(
+            flowOf(listOf(jointAccount())),
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation())))),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(SubmitResult.Created.right())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot is empty WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the list cannot be refreshed WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { fetcher.invoke(params = any()) } returnsMany listOf(
+            Unit.right(),
+            IllegalStateException("offline").left(),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
+    }
+
+    @Test
+    fun `GIVEN a network outside the supported list WHEN create THEN Failed before the backend is read`() = runTest {
+        // Act
+        val actual = create(
+            account = account,
+            network = unsupportedNetwork,
+            intent = intent,
+            gasToken = SafeGasToken.Coin,
+        )
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(JointOperationCreateError.Failed::class.java)
+        coVerify(exactly = 0) { fetcher.invoke(params = any()) }
+        coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -618,12 +722,12 @@ internal class CreateJointOperationUseCaseTest {
         inFlightOperations = inFlightOperations,
     )
 
-    private fun jointOperation(): JointOperation = JointOperation(
+    private fun jointOperation(initiator: String = ALICE): JointOperation = JointOperation(
         operationId = "3f1a2b4c-5d6e-7f80-91a2-b3c4d5e6f708",
         chainId = CHAIN_ID,
         safeTx = safeTx(),
         status = JointOperation.Status.AWAITING_SIGNATURES,
-        initiator = ALICE,
+        initiator = initiator,
         signatures = emptyList(),
     )
 
@@ -641,6 +745,7 @@ internal class CreateJointOperationUseCaseTest {
     )
 
     private companion object {
+        const val SUPPORTED_NETWORK = "ethereum"
         const val ALICE = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
         const val BOB = "0x2b5ad5c4795c026514f8317c7a215e218dccd6cf"
         const val RECIPIENT = "0x1111111111111111111111111111111111111111"

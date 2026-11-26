@@ -21,10 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -57,6 +60,7 @@ internal fun TransactionCard(
     swapCardState: SwapCardState,
     onSelectTokenClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFullyClickable: Boolean = false,
 ) {
     val cardTag = when (swapCardState.type) {
         is TransactionCardType.Inputtable ->
@@ -66,12 +70,14 @@ internal fun TransactionCard(
     }
 
     val onChangeTokenClick = onSelectTokenClick.takeUnless { swapCardState.isSelectionLocked }
+    val onCardClick = onChangeTokenClick.takeIf { isFullyClickable }
 
     when (swapCardState) {
         is SwapCardState.Empty -> {
             TransactionCardEmpty(
                 cardState = swapCardState,
                 onChangeTokenClick = onChangeTokenClick,
+                onCardClick = onCardClick,
                 modifier = modifier.testTag(cardTag),
             )
         }
@@ -79,6 +85,7 @@ internal fun TransactionCard(
             TransactionCardData(
                 cardState = swapCardState,
                 onChangeTokenClick = onChangeTokenClick,
+                onCardClick = onCardClick,
                 modifier = modifier.testTag(cardTag),
             )
         }
@@ -93,13 +100,16 @@ private fun TransactionCardData(
     cardState: SwapCardState.SwapCardData,
     modifier: Modifier = Modifier,
     onChangeTokenClick: (() -> Unit)? = null,
+    onCardClick: (() -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .background(
-                shape = RoundedCornerShape(16.dp),
+                shape = shape,
                 color = TangemTheme.colors3.bg.secondary,
             )
+            .cardClickable(shape = shape, onClick = onCardClick)
             .fillMaxWidth(),
     ) {
         Column(
@@ -147,13 +157,16 @@ private fun TransactionCardEmpty(
     cardState: SwapCardState.Empty,
     modifier: Modifier = Modifier,
     onChangeTokenClick: (() -> Unit)? = null,
+    onCardClick: (() -> Unit)? = null,
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .background(
-                shape = RoundedCornerShape(12.dp),
+                shape = shape,
                 color = TangemTheme.colors3.bg.secondary,
             )
+            .cardClickable(shape = shape, onClick = onCardClick)
             .padding(
                 top = 12.dp,
                 start = 12.dp,
@@ -202,6 +215,13 @@ private fun TransactionCardEmpty(
         }
     }
 }
+
+/**
+ * Makes the whole card open token selection. Nested clickables (the selector, the slippage link) handle their
+ * own taps first, so the card only gets taps that land outside them.
+ */
+internal fun Modifier.cardClickable(shape: Shape, onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) this else clip(shape).clickable(onClick = onClick)
 
 @Composable
 private fun TransactionCardLoading(modifier: Modifier = Modifier) {
@@ -347,7 +367,7 @@ private fun Content(cardData: SwapCardState.SwapCardData) {
             val sumTextModifier = Modifier.defaultMinSize(minHeight = 32.dp)
             when (type) {
                 is TransactionCardType.ReadOnly -> {
-                    val value = cardData.amountField?.value
+                    val value = cardData.readOnlyAmount()
                     if (value != null) {
                         Text(
                             text = value,
@@ -400,6 +420,17 @@ private fun Content(cardData: SwapCardState.SwapCardData) {
             }
         }
     }
+}
+
+internal fun SwapCardState.SwapCardData.readOnlyAmount(): String? {
+    val field = amountField ?: return null
+    if (!field.isFiatValue || field.value.isEmpty()) return field.value
+    val currency = amountCurrencyOverride ?: appCurrency
+    return AmountVisualTransformation(
+        decimals = field.fiatAmount.decimals,
+        currencyCode = currency.code,
+        symbol = currency.symbol,
+    ).filter(AnnotatedString(field.value)).text.text
 }
 
 @Composable

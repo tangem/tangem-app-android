@@ -16,7 +16,7 @@ sealed interface JointAccountConfirmationError : JointAccountFlowError {
     data object NotReadyForConfirmation : JointAccountConfirmationError
 
     /**
-     * The backend's Safe address matches the CREATE2 address of the composition under no supported singleton —
+     * The backend's Safe address is not the CREATE2 address of the composition under the Safe singleton —
      * the account must not be confirmed, the user is directed to support
      */
     data object AddressMismatch : JointAccountConfirmationError
