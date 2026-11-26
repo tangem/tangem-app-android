@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.swap.models.PriceImpactWarning
 import com.tangem.feature.swap.analytics.SwapEvents
 import com.tangem.feature.swap.domain.models.ui.SwapState
 import com.tangem.feature.swap.models.states.SwapNotificationUM
@@ -51,7 +52,9 @@ internal class SwapModelGeoRestrictionAnalyticsTest : SwapModelTestBase() {
     @Test
     fun `GIVEN no restriction notification WHEN state handled THEN no event sent`() {
         // Arrange
-        val model = modelShowing(SwapNotificationUM.Warning.HighPriceImpact)
+        val model = modelShowing(
+            SwapNotificationUM.Warning.HighPriceImpact(PriceImpactWarning.Moderate.HIGH_PRICE_IMPACT),
+        )
 
         // Act
         model.updateGeoRestrictionNotificationState(loadedState(fromCurrency, toCurrency))

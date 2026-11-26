@@ -67,6 +67,7 @@ internal class StateBuilder(
     private val isEvmGaslessFeeSupportedForNetwork: IsEvmGaslessFeeSupportedForNetwork,
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
     private val isSourceAmountBeforeReceiveTokenEnabled: Boolean = false,
+    private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
 ) {
     private val iconStateConverter = CryptoCurrencyToIconStateConverter()
 
@@ -77,6 +78,7 @@ internal class StateBuilder(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         appCurrencyProvider = appCurrencyProvider,
         predictionTopUpLimitsProvider = predictionTopUpLimitsProvider,
+        isLiquidityWordingProvider = isLiquidityWordingProvider,
     )
 
     fun createInitialLoadingState(swapUIMode: SwapUIMode = SwapUIMode.Detailed): SwapStateHolder {
@@ -642,10 +644,10 @@ internal class StateBuilder(
                             value = "(${StringsSigns.MINUS}${priceImpact.value.format { percent() }})",
                             spanStyleReference = {
                                 SpanStyle(
-                                    color = when (priceImpact.type) {
-                                        PriceImpact.Type.HIGH -> TangemTheme.colors3.text.accent.red
-                                        PriceImpact.Type.MEDIUM -> TangemTheme.colors3.text.accent.yellow
-                                        else -> TangemTheme.colors3.text.secondary
+                                    color = if (priceImpact.isHighLoss(isLiquidityWordingProvider())) {
+                                        TangemTheme.colors3.text.accent.red
+                                    } else {
+                                        TangemTheme.colors3.text.accent.yellow
                                     },
                                 )
                             },

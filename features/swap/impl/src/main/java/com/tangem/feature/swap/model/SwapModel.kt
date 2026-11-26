@@ -362,6 +362,7 @@ internal class SwapModel @Inject constructor(
         isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
         predictionTopUpLimitsProvider = Provider { predictionTopUpLimits },
         isSourceAmountBeforeReceiveTokenEnabled = isSourceAmountBeforeReceiveTokenEnabled,
+        isLiquidityWordingProvider = Provider { swapFeatureToggles.isSwapLiquidityImpactEnabled },
     )
 
     private val amountDebouncer = Debouncer()
