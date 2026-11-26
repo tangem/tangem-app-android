@@ -41,7 +41,7 @@ internal suspend fun PreparedPrediction.toStatusRoute(
     isPositionClosed = current.closesPosition(result = result),
 )
 
-private fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
+internal fun PlacePredictionUM.closesPosition(result: PlaceResultUM): Boolean {
     val held = ((order as? OrderSideUM.Sell)?.position as? SellPositionUM.Held)?.available ?: return false
     val sold = when (result) {
         is PlaceResultUM.Filled -> result.shares
