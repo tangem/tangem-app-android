@@ -1,6 +1,8 @@
 package com.tangem.features.tangempay.di
 
+import com.tangem.features.tangempay.component.DefaultTangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.DefaultTangemPayMainBlockComponent
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import dagger.Binds
 import dagger.Module
@@ -14,4 +16,9 @@ internal interface TangemPayMainModule {
     fun bindTangemPayMainBlockComponent(
         factory: DefaultTangemPayMainBlockComponent.Factory,
     ): TangemPayMainBlockComponent.Factory
+
+    @Binds
+    fun bindTangemPayAccountsBlockComponent(
+        factory: DefaultTangemPayAccountsBlockComponent.Factory,
+    ): TangemPayAccountsBlockComponent.Factory
 }
