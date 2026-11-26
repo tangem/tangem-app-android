@@ -8,41 +8,43 @@ internal class PendingPredictionsDeeplinkTest {
     private val pendingDeeplink = PendingPredictionsDeeplink()
 
     @Test
-    fun `GIVEN pending delivery WHEN consumed with the same delivery THEN returns true and clears`() {
+    fun `GIVEN nothing set WHEN created THEN not pending`() {
+        // Assert
+        assertThat(pendingDeeplink.isPending.value).isFalse()
+    }
+
+    @Test
+    fun `GIVEN pending WHEN consumed THEN returns true and clears`() {
         // Arrange
-        pendingDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+        pendingDeeplink.set()
 
         // Act
-        val actual = pendingDeeplink.consume(PendingPredictionsDeeplink.Delivery.Click)
+        val actual = pendingDeeplink.consume()
 
         // Assert
         assertThat(actual).isTrue()
-        assertThat(pendingDeeplink.pending.value).isNull()
+        assertThat(pendingDeeplink.isPending.value).isFalse()
     }
 
     @Test
-    fun `GIVEN pending delivery WHEN consumed twice THEN second consume returns false`() {
+    fun `GIVEN pending WHEN consumed twice THEN second consume returns false`() {
         // Arrange
-        pendingDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
-        pendingDeeplink.consume(PendingPredictionsDeeplink.Delivery.Deferred)
+        pendingDeeplink.set()
+        pendingDeeplink.consume()
 
         // Act
-        val actual = pendingDeeplink.consume(PendingPredictionsDeeplink.Delivery.Deferred)
+        val actual = pendingDeeplink.consume()
 
         // Assert
         assertThat(actual).isFalse()
     }
 
     @Test
-    fun `GIVEN pending click WHEN consumed as deferred THEN returns false and keeps pending`() {
-        // Arrange
-        pendingDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
+    fun `GIVEN not pending WHEN consumed THEN returns false`() {
         // Act
-        val actual = pendingDeeplink.consume(PendingPredictionsDeeplink.Delivery.Deferred)
+        val actual = pendingDeeplink.consume()
 
         // Assert
         assertThat(actual).isFalse()
-        assertThat(pendingDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Click)
     }
 }

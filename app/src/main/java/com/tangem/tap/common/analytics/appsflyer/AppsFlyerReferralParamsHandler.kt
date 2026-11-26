@@ -113,7 +113,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         return when (val target = AppsFlyerDeeplinkTarget.from(validValue)) {
             is AppsFlyerDeeplinkTarget.Known -> {
                 if (target.deeplink == AppsFlyerDeeplink.Predictions) {
-                    setPendingPredictions(isDeferredDelivery)
+                    setPendingPredictions()
                 } else {
                     storeNavigationDeeplink(target.deeplink.deepLinkValue)
                 }
@@ -167,14 +167,9 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         coroutineScope.launch { marketingUidBindingRepository.bind(validUid) }
     }
 
-    private fun setPendingPredictions(isDeferredDelivery: Boolean) {
-        val delivery = if (isDeferredDelivery) {
-            PendingPredictionsDeeplink.Delivery.Deferred
-        } else {
-            PendingPredictionsDeeplink.Delivery.Click
-        }
-        pendingPredictionsDeeplink.set(delivery)
-        TangemLogger.i("AppsFlyer predictions deep link pending: $delivery")
+    private fun setPendingPredictions() {
+        pendingPredictionsDeeplink.set()
+        TangemLogger.i("AppsFlyer predictions deep link pending")
     }
 
     private fun storeNavigationDeeplink(deepLinkValue: String) {

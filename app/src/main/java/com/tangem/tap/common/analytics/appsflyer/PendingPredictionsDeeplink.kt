@@ -8,18 +8,12 @@ import javax.inject.Singleton
 @Singleton
 class PendingPredictionsDeeplink @Inject constructor() {
 
-    val pending: StateFlow<Delivery?>
-        field = MutableStateFlow<Delivery?>(null)
+    val isPending: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
-    fun set(delivery: Delivery) {
-        pending.value = delivery
+    fun set() {
+        isPending.value = true
     }
 
-    fun consume(delivery: Delivery): Boolean = pending.compareAndSet(delivery, null)
-
-    fun clear() {
-        pending.value = null
-    }
-
-    enum class Delivery { Click, Deferred }
+    fun consume(): Boolean = isPending.compareAndSet(true, false)
 }

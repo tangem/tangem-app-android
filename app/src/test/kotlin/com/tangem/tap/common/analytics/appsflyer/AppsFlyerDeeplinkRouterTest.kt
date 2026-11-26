@@ -63,6 +63,7 @@ internal class AppsFlyerDeeplinkRouterTest {
     private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry = mockk()
     private val predictionsHandler: DeepLinkHandler = mockk(relaxed = true)
     private val pendingPredictionsDeeplink = PendingPredictionsDeeplink()
+    private var isWalletInStack = false
     private val urisByString = listOf(DIRECT_URI, UNSUPPORTED_URI, PREDICTIONS_URI).associateWith { mockk<Uri>() }
     private val directUri: Uri = urisByString.getValue(DIRECT_URI)
     private val predictionsUri: Uri = urisByString.getValue(PREDICTIONS_URI)
@@ -98,7 +99,9 @@ internal class AppsFlyerDeeplinkRouterTest {
             deepLinkHandlerRegistry,
             predictionsHandler,
         )
-        pendingPredictionsDeeplink.clear()
+        pendingPredictionsDeeplink.consume()
+        isWalletInStack = false
+        coEvery { rootRouter.contains(WalletFeatureEntry) } answers { isWalletInStack }
         every { deepLinkHandlerRegistry.find(predictionsUri) } returns predictionsHandler
         // Happy baseline: deep link pending, authorized.
         every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf("tpay_mobileonboard")
@@ -563,35 +566,19 @@ internal class AppsFlyerDeeplinkRouterTest {
     // region predictions
 
     @Test
-    fun `GIVEN deferred predictions WHEN route is Home THEN not dispatched and kept pending`() =
+    fun `GIVEN pending predictions WHEN fresh install goes Introduction to CreateWalletStart to Wallet THEN dispatched once`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
             val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Deferred)
-        }
-
-    @Test
-    fun `GIVEN deferred predictions WHEN route goes Home to CreateWalletStart to Wallet THEN dispatched once`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
+            pendingPredictionsDeeplink.set()
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
             currentRoute.value = CreateWalletStartFeatureEntry
             advanceUntilIdle()
             verify(exactly = 0) { predictionsHandler.handle(any()) }
+            isWalletInStack = true
             currentRoute.value = WalletFeatureEntry
             advanceUntilIdle()
 
@@ -604,16 +591,17 @@ internal class AppsFlyerDeeplinkRouterTest {
                     },
                 )
             }
-            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
         }
 
     @Test
-    fun `GIVEN click predictions WHEN route is TokenDetails like THEN dispatched`() =
+    fun `GIVEN pending predictions WHEN installed app is on another screen with Wallet in stack THEN dispatched immediately`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            isWalletInStack = true
             val currentRoute = MutableStateFlow<FeatureEntry?>(DetailsFeatureEntry(userWalletId = WALLET_ID))
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+            pendingPredictionsDeeplink.set()
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -621,130 +609,46 @@ internal class AppsFlyerDeeplinkRouterTest {
 
             // Assert
             verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
         }
 
-    @Test
-    fun `GIVEN click predictions WHEN route is Welcome THEN waits until routable`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WelcomeFeatureEntry())
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
+    @ParameterizedTest
+    @MethodSource("blockedPredictionsRoutes")
+    fun `GIVEN pending predictions WHEN Wallet in stack but top is blocked THEN waits until routable`(
+        blockedRoute: FeatureEntry,
+    ) = runTest(UnconfinedTestDispatcher()) {
+        // Arrange
+        every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+        isWalletInStack = true
+        val currentRoute = MutableStateFlow<FeatureEntry?>(blockedRoute)
+        pendingPredictionsDeeplink.set()
 
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            currentRoute.value = WalletFeatureEntry
-            advanceUntilIdle()
+        // Act
+        router.observe(backgroundScope, currentRoute, rootRouter)
+        advanceUntilIdle()
+        verify(exactly = 0) { predictionsHandler.handle(any()) }
+        assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+        currentRoute.value = WalletFeatureEntry
+        advanceUntilIdle()
 
-            // Assert
-            verify(exactly = 1) { predictionsHandler.handle(any()) }
-        }
+        // Assert
+        verify(exactly = 1) { predictionsHandler.handle(any()) }
+    }
 
-    @Test
-    fun `GIVEN click predictions without wallets WHEN route goes Home to CreateWalletStart to Wallet THEN dispatched once`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            currentRoute.value = CreateWalletStartFeatureEntry
-            advanceUntilIdle()
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            currentRoute.value = WalletFeatureEntry
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
-        }
-
-    @Test
-    fun `GIVEN click predictions without wallets WHEN route is CreateWalletStart THEN waits for Wallet and dispatches once`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            coEvery { userWalletsListRepository.userWalletsSync() } returns emptyList()
-            val currentRoute = MutableStateFlow<FeatureEntry?>(CreateWalletStartFeatureEntry)
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            currentRoute.value = WalletFeatureEntry
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
-        }
-
-    @Test
-    fun `GIVEN click predictions with wallets WHEN route is Home THEN stays pending click`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Click)
-        }
-
-    @Test
-    fun `GIVEN click predictions WHEN route is Stories THEN stays pending click`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(StoriesFeatureEntry(storyId = "id", screenSource = "src"))
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isEqualTo(PendingPredictionsDeeplink.Delivery.Click)
-        }
-
-    @Test
-    fun `GIVEN click predictions WHEN registry has no handler THEN cleared without crash`() =
-        runTest(UnconfinedTestDispatcher()) {
-            // Arrange
-            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
-            every { deepLinkHandlerRegistry.find(predictionsUri) } returns null
-            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Click)
-
-            // Act
-            router.observe(backgroundScope, currentRoute, rootRouter)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 0) { predictionsHandler.handle(any()) }
-            assertThat(pendingPredictionsDeeplink.pending.value).isNull()
-        }
+    private fun blockedPredictionsRoutes(): List<FeatureEntry> = listOf(
+        WelcomeFeatureEntry(),
+        OnboardingFeatureEntry(scanResponse = mockk()),
+        KycFeatureEntry(userWalletId = WALLET_ID),
+    )
 
     @Test
     fun `GIVEN predictions dispatched WHEN route re-emits THEN not dispatched twice`() =
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            isWalletInStack = true
             val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
-            pendingPredictionsDeeplink.set(PendingPredictionsDeeplink.Delivery.Deferred)
+            pendingPredictionsDeeplink.set()
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -754,6 +658,25 @@ internal class AppsFlyerDeeplinkRouterTest {
 
             // Assert
             verify(exactly = 1) { predictionsHandler.handle(any()) }
+        }
+
+    @Test
+    fun `GIVEN pending predictions WHEN registry has no handler THEN consumed without crash`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            every { deepLinkHandlerRegistry.find(predictionsUri) } returns null
+            isWalletInStack = true
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
+            pendingPredictionsDeeplink.set()
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
         }
 
     @Test
