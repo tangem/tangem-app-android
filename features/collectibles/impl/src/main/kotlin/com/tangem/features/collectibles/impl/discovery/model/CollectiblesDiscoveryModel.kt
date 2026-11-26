@@ -207,18 +207,14 @@ internal class CollectiblesDiscoveryModel @Inject constructor(
 
     @OptIn(FlowPreview::class)
     private fun observeMachinesQuery() {
-        val categoryFlow = combine(
-            uiState.map { it.search.isActive },
-            selectedCategoryId,
-            { isSearchActive, selectedCategory -> if (isSearchActive) ALL_PACKS_CATEGORY else selectedCategory },
-        )
-
-        val queryFlow = uiState.map { it.search.query.trim() }.debounce(QUERY_DEBOUNCE_MILLIS)
-
-        combine(
-            categoryFlow,
-            queryFlow,
-        ) { category, query -> category to query }
+        combine(uiState, selectedCategoryId) { state, selectedCategory ->
+            val category = if (state.search.isActive) ALL_PACKS_CATEGORY else selectedCategory
+            category to state.search.query.trim()
+        }
+            .distinctUntilChanged()
+            // Only typing waits: closing search changes the category and clears the query in one update, which must
+            // reach the catalogue as a single reload, and the initial pair must come through at once to be dropped.
+            .debounce { (_, query) -> if (query.isEmpty()) 0L else QUERY_DEBOUNCE_MILLIS }
             .distinctUntilChanged()
             // The initial "" is not a query — the first load is driven by the categories.
             .drop(count = 1)
