@@ -1,6 +1,7 @@
 package com.tangem.features.collectibles.impl.nftdetails.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -155,7 +157,9 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
             .aspectRatio(CASE_ASPECT_RATIO),
         contentAlignment = Alignment.Center,
     ) {
-        val cardAspect = state.cardAspect ?: return@BoxWithConstraints
+        var loadedAspect by remember(state.frontImageUrl) { mutableStateOf<Float?>(null) }
+        val targetAspect = loadedAspect ?: state.cardAspect ?: return@BoxWithConstraints
+        val cardAspect by animateFloatAsState(targetValue = targetAspect, label = "cardAspect")
         val caseSize = rewardCaseSize(maxWidth = maxWidth, maxHeight = maxHeight, cardAspect = cardAspect)
         val cameraDistance = rewardCaseCameraDistance(widthPx = constraints.maxWidth)
 
@@ -166,6 +170,7 @@ private fun NftCase(state: CollectiblesNftDetailsUM.Content) {
                 timing = RewardCardTiming.Default,
                 progress = RewardCardProgress.Settled,
                 cameraDistance = cameraDistance,
+                onFrontAspectLoaded = { loadedAspect = it },
             )
         }
     }

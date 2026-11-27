@@ -33,6 +33,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
@@ -200,27 +201,43 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN the back misses the timeout WHEN model created THEN the case takes the loaded front aspect`() =
+        fun `GIVEN the thumbnail loads in time WHEN model created THEN the case takes its aspect and both faces preload`() =
             runTest {
                 // Arrange
-                val front = mockk<Drawable> {
-                    every { intrinsicWidth } returns 1024
-                    every { intrinsicHeight } returns 1729
+                val thumbnail = mockk<Drawable> {
+                    every { intrinsicWidth } returns 512
+                    every { intrinsicHeight } returns 864
                 }
-                val frontLoad = mockk<Disposable> {
+                val thumbnailLoad = mockk<Disposable> {
                     every { job } returns CompletableDeferred<ImageResult>(mockk<SuccessResult> {
-                        every { drawable } returns front
+                        every { drawable } returns thumbnail
                     })
                 }
-                val backLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
-                every { imagePreloader.preload(createImages().front) } returns frontLoad
-                every { imagePreloader.preload(createImages().back) } returns backLoad
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
 
                 // Act
                 val model = startModel()
 
                 // Assert
-                assertThat(model.content().cardAspect).isEqualTo(1729f / 1024f)
+                assertThat(model.content().cardAspect).isEqualTo(864f / 512f)
+                verify(exactly = 1) {
+                    imagePreloader.preload(createImages().front)
+                    imagePreloader.preload(createImages().back)
+                }
+            }
+
+        @Test
+        fun `GIVEN the thumbnail misses the timeout WHEN model created THEN the case takes the default aspect`() =
+            runTest {
+                // Arrange
+                val thumbnailLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
+
+                // Act
+                val model = startModel()
+
+                // Assert
+                assertThat(model.content().cardAspect).isEqualTo(DEFAULT_CARD_ASPECT)
             }
 
         @Test
