@@ -9,6 +9,7 @@ import com.tangem.blockchain.common.pagination.Page
 import com.tangem.blockchain.transactionhistory.models.TransactionHistoryRequest
 import com.tangem.data.collectibles.converter.CollectibleVaultTransferConverter
 import com.tangem.data.collectibles.pagination.CollectibleVaultTransfersBatchFetcher
+import com.tangem.data.collectibles.store.CollectiblesActivityLogStore
 import com.tangem.data.collectibles.vault.CollectiblesOwnerNetworkProvider
 import com.tangem.data.collectibles.vault.toEither
 import com.tangem.data.collectibles.vault.transaction.vaultWalletManager
@@ -38,6 +39,7 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val ownerNetworkProvider: CollectiblesOwnerNetworkProvider,
     private val walletManagersFacade: WalletManagersFacade,
+    private val store: CollectiblesActivityLogStore,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : CollectiblesActivityLogRepository {
 
@@ -62,7 +64,8 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
         from: Instant?,
     ): Either<CollectiblesError, List<CollectibleActivityEvent>> = emptyList<CollectibleActivityEvent>().right()
 
-    override suspend fun getCachedEvents(userWalletId: UserWalletId): List<CollectibleActivityEvent>? = null
+    override suspend fun getCachedEvents(userWalletId: UserWalletId): List<CollectibleActivityEvent>? =
+        store.get(userWalletId)
 
     override suspend fun storeEvents(
         userWalletId: UserWalletId,
@@ -70,13 +73,19 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
         cachedCount: Int,
     ) {
         shownEvents[userWalletId] = events
+        store.store(userWalletId = userWalletId, events = events.take(cachedCount))
     }
 
     override suspend fun getEvent(userWalletId: UserWalletId, eventId: String): CollectibleActivityEvent? =
         shownEvents[userWalletId]?.firstOrNull { event -> event.id == eventId }
+            ?: store.get(userWalletId)?.firstOrNull { event -> event.id == eventId }
 
     override fun clearShownEvents(userWalletId: UserWalletId) {
         shownEvents.remove(userWalletId)
+    }
+
+    override suspend fun clear(userWalletIds: List<UserWalletId>) {
+        store.clear(userWalletIds)
     }
 
     private suspend fun fetchTransfersPage(
