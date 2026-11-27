@@ -28,6 +28,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import kotlin.time.Duration.Companion.seconds
 
 internal class PredictionWithdrawalTrackerTest {
@@ -115,6 +117,27 @@ internal class PredictionWithdrawalTrackerTest {
         // Assert
         coVerify(exactly = 0) { getState(any(), any()) }
         coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(ResendConflict::class)
+    fun `GIVEN the resend answers with a conflict WHEN tracked THEN it is not resent again and nothing is polled`(
+        conflict: ResendConflict,
+    ) = runTest {
+        // Arrange
+        stored = record(transactionId = null)
+        coEvery { submitInteractor.resend(any(), any()) } returns
+            PredictionWithdrawalFailure.Rejected(conflict.error).left()
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) }
+        coVerify(exactly = 0) { getState(any(), any()) }
     }
 
     @Test
@@ -282,6 +305,22 @@ internal class PredictionWithdrawalTrackerTest {
         // Assert
         coVerify(exactly = 1) { getState(any(), any()) }
         coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the state read answers with a conflict WHEN polled THEN polling stops`() = runTest {
+        // Arrange
+        stored = record(transactionId = TX_ID)
+        coEvery { getState(any(), any()) } returns PredictionWithdrawError.Conflict(detail = null).left()
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { getState(any(), any()) }
     }
 
     @Test
@@ -464,4 +503,9 @@ internal class PredictionWithdrawalTrackerTest {
             signature = "0xsig",
         )
     }
+}
+
+internal enum class ResendConflict(val error: PredictionWithdrawError) {
+    ANOTHER_WITHDRAWAL(PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9")),
+    OTHER(PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")),
 }

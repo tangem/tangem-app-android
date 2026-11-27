@@ -231,8 +231,20 @@ class SubmitPredictionWithdrawalInteractor(
             .onFailure { TangemLogger.e("Failed to clear the withdrawal the relayer did not record", it) }
     }
 
-    private fun PredictionWithdrawError.recordedNothing(): Boolean =
-        this is PredictionWithdrawError.RelayerRejected || this is PredictionWithdrawError.InvalidRequest
+    private fun PredictionWithdrawError.recordedNothing(): Boolean = when (this) {
+        is PredictionWithdrawError.RelayerRejected,
+        is PredictionWithdrawError.InvalidRequest,
+        is PredictionWithdrawError.NonceTaken,
+        is PredictionWithdrawError.Conflict,
+        -> true
+        PredictionWithdrawError.Unauthorized,
+        PredictionWithdrawError.WalletNotAuthorized,
+        PredictionWithdrawError.RelayerUnavailable,
+        PredictionWithdrawError.NotFound,
+        PredictionWithdrawError.Network,
+        is PredictionWithdrawError.Unexpected,
+        -> false
+    }
 
     data class Params(
         val userWalletId: UserWalletId,

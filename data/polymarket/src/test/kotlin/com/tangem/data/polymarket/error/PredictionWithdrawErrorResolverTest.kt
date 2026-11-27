@@ -53,7 +53,15 @@ internal class PredictionWithdrawErrorResolverTest {
             expected = PredictionWithdrawError.Unexpected(httpCode = Code.FORBIDDEN.numericCode, detail = "forbidden"),
         ),
         TestModel(http(code = Code.NOT_FOUND), PredictionWithdrawError.NotFound),
-        TestModel(http(code = Code.CONFLICT, detail = "nonce taken"), PredictionWithdrawError.NonceTaken("nonce taken")),
+        TestModel(
+            error = http(code = Code.CONFLICT, detail = "A different withdrawal with nonce 7 is already recorded"),
+            expected = PredictionWithdrawError.NonceTaken("A different withdrawal with nonce 7 is already recorded"),
+        ),
+        TestModel(
+            error = http(code = Code.CONFLICT, detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS"),
+            expected = PredictionWithdrawError.Conflict("The deposit wallet is DEPLOYMENT_IN_PROGRESS"),
+        ),
+        TestModel(http(code = Code.CONFLICT), PredictionWithdrawError.Conflict(detail = null)),
         TestModel(
             error = http(code = Code.UNPROCESSABLE_ENTITY, detail = "invalid signature"),
             expected = PredictionWithdrawError.RelayerRejected("invalid signature"),

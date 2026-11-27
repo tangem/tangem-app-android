@@ -2251,6 +2251,9 @@ internal class SwapModel @Inject constructor(
     private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
         leftOrNull() == PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized)
 
+    private fun PredictionWithdrawalFailure.isAnotherWithdrawalInFlight(): Boolean =
+        (this as? PredictionWithdrawalFailure.Rejected)?.error is PredictionWithdrawError.NonceTaken
+
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
         uiState = swapTransferStateBuilder.createPredictionWithdrawalSentState(uiState = uiState, dataState = dataState)
@@ -2280,6 +2283,12 @@ internal class SwapModel @Inject constructor(
     }
 
     private fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
+        if (failure.isAnotherWithdrawalInFlight()) {
+            TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
+            startLoadingQuotesFromLastState()
+            showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            return
+        }
         when (failure) {
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
