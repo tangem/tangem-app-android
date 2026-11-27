@@ -26,12 +26,33 @@ internal class PolymarketRedeemErrorResolverTest {
     }
 
     @Test
-    fun `GIVEN a 409 WHEN the call lookup is resolved THEN there is nothing to redeem`() {
+    fun `GIVEN a 409 saying nothing to redeem WHEN the call lookup is resolved THEN there is nothing to redeem`() {
         // Act
-        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = "nothing to redeem"))
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = "Nothing to redeem on market 0xabc"))
 
         // Assert
-        assertThat(actual).isEqualTo(PolymarketRedeemError.NothingToRedeem(detail = "nothing to redeem"))
+        assertThat(actual).isEqualTo(PolymarketRedeemError.NothingToRedeem(detail = "Nothing to redeem on market 0xabc"))
+    }
+
+    @Test
+    fun `GIVEN another 409 WHEN the call lookup is resolved THEN it is unexpected`() {
+        // Arrange
+        val detail = "Market 0xabc is on a Polymarket protocol version that cannot be redeemed"
+
+        // Act
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT, detail = detail))
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketRedeemError.Unexpected(httpCode = Code.CONFLICT.numericCode, detail = detail))
+    }
+
+    @Test
+    fun `GIVEN a 409 without a detail WHEN the call lookup is resolved THEN it is unexpected`() {
+        // Act
+        val actual = resolver.resolveCallLookup(http(code = Code.CONFLICT))
+
+        // Assert
+        assertThat(actual).isEqualTo(PolymarketRedeemError.Unexpected(httpCode = Code.CONFLICT.numericCode, detail = null))
     }
 
     @Test
