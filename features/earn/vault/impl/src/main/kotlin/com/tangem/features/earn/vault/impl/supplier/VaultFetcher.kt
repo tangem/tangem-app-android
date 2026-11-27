@@ -33,7 +33,7 @@ internal class DefaultVaultFetcher @Inject constructor(
 ) : VaultFetcher {
 
     override suspend fun invoke(params: VaultFetcher.Params): Either<Throwable, Unit> {
-        if (!earnFeatureToggles.isEarnEnabled || !earnFeatureToggles.isGauntletVaultEnabled) return Unit.right()
+        if (!earnFeatureToggles.isGauntletVaultEnabled) return Unit.right()
 
         val network = params.currency.network
         val networkParams = SingleNetworkStatusFetcher.Params(params.userWalletId, network)

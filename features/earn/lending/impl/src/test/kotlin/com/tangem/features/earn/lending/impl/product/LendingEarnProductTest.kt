@@ -18,7 +18,6 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.lending.impl.provider.FakeLendingProvider
@@ -92,7 +91,6 @@ internal class LendingEarnProductTest {
     )
 
     private val lendingSupplier: LendingSupplier = mockk()
-    private val toggles: EarnFeatureToggles = mockk()
     private val navigator: EarnNavigator = mockk(relaxed = true)
     private val provider = FakeLendingProvider(assets = mapOf(eth.id to asset))
 
@@ -104,9 +102,8 @@ internal class LendingEarnProductTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(lendingSupplier, toggles, navigator)
+        clearMocks(lendingSupplier, navigator)
         provider.refreshCalls.clear()
-        every { toggles.isEarnEnabled } returns true
     }
 
     @Nested
@@ -625,12 +622,10 @@ internal class LendingEarnProductTest {
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Gating {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN product not offered WHEN read THEN empty values and nothing is loaded`(model: GatingModel) = runTest {
+        @Test
+        fun `GIVEN product not offered WHEN read THEN empty values and nothing is loaded`() = runTest {
             // Arrange
-            every { toggles.isEarnEnabled } returns model.isEarnEnabled
-            val provider = FakeLendingProvider(assets = mapOf(eth.id to asset), isAvailable = model.isAvailable)
+            val provider = FakeLendingProvider(assets = mapOf(eth.id to asset), isAvailable = false)
             val product = createProduct(provider)
 
             // Act
@@ -647,12 +642,6 @@ internal class LendingEarnProductTest {
             assertThat(provider.refreshCalls).isEmpty()
             verify(exactly = 0) { lendingSupplier(any<UserWalletId>()) }
         }
-
-        private fun provideTestModels() = listOf(
-            GatingModel(isEarnEnabled = false, isAvailable = true),
-            GatingModel(isEarnEnabled = true, isAvailable = false),
-            GatingModel(isEarnEnabled = false, isAvailable = false),
-        )
     }
 
     @Nested
@@ -705,7 +694,6 @@ internal class LendingEarnProductTest {
     private fun createProduct(lendingProvider: FakeLendingProvider) = LendingEarnProduct(
         lendingSupplier = lendingSupplier,
         lendingProvider = lendingProvider,
-        toggles = toggles,
         rateBadgeConverter = rateBadgeConverter,
     )
 
@@ -766,8 +754,6 @@ internal class LendingEarnProductTest {
         val expectedPosition: EarnPositionSummary?,
         val expectedAction: EarnAction,
     )
-
-    data class GatingModel(val isEarnEnabled: Boolean, val isAvailable: Boolean)
 
     data class DepositBlockModel(val isOpen: Boolean, val gate: LendingDepositGate, val expectedReason: TextReference)
 
