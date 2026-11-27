@@ -177,6 +177,7 @@ internal class PolymarketMainComponentTest {
         },
         polymarketFeatureToggles = mockk {
             every { isPolymarketPhaseTwoEnabled } returns false
+            every { isPolymarketSportsEnabled } returns false
             every { isPolymarketFastOrdersEnabled } returns false
             every { isPolymarketCryptoUpDownEnabled } returns false
         },

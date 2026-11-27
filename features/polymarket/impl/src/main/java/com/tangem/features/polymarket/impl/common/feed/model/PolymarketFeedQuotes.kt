@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.sample
 /** @property isCryptoUpDownEnabled a crypto window is followed by the clock: the backend never marks one live */
 internal class PolymarketFeedQuotes(
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    private val isPhaseTwoEnabled: Boolean,
+    private val isSportsEnabled: Boolean,
     private val isCryptoUpDownEnabled: Boolean = false,
 ) {
 
@@ -31,7 +31,7 @@ internal class PolymarketFeedQuotes(
         isResumed: StateFlow<Boolean>,
         now: Flow<Long> = flowOf(0L),
     ): Flow<Map<String, PolymarketLiveQuote>> {
-        if (!isPhaseTwoEnabled && !isCryptoUpDownEnabled) return flowOf(emptyMap())
+        if (!isSportsEnabled && !isCryptoUpDownEnabled) return flowOf(emptyMap())
         return channelFlow {
             var displayed = emptyMap<String, PolymarketLiveQuote>()
             combine(
@@ -84,7 +84,7 @@ internal class PolymarketFeedQuotes(
         return if (window != null) {
             window.phaseAt(nowMillis) == PolymarketCryptoWindowPhase.LIVE
         } else {
-            isPhaseTwoEnabled && isLiveForQuotes(game)
+            isSportsEnabled && isLiveForQuotes(game)
         }
     }
 

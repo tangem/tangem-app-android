@@ -35,11 +35,13 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_usd_20
 import com.tangem.core.ui.test.MainScreenTestTags
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TangemPayGroupUM
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletUM
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
@@ -113,6 +115,17 @@ internal fun LazyListScope.tangemPay(
 ) {
     with(tangemPayComponent) {
         tangemPayMainContent(modifier = modifier, state = tangemPayUM, isBalanceHidden = isBalanceHidden)
+    }
+}
+
+internal fun LazyListScope.tangemPayAccountsBlock(
+    component: TangemPayAccountsBlockComponent,
+    userWalletId: UserWalletId,
+    isBalanceHidden: Boolean,
+    modifier: Modifier,
+) {
+    with(component) {
+        tangemPayAccountsBlock(userWalletId = userWalletId, isBalanceHidden = isBalanceHidden, modifier = modifier)
     }
 }
 

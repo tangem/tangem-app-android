@@ -17,7 +17,6 @@ android {
     }
 }
 dependencies {
-    implementation(projects.core.abTests)
     implementation(projects.core.remote)
     /* Project - API */
     implementation(projects.features.allServices.api)
@@ -29,6 +28,7 @@ dependencies {
     implementation(projects.features.collectibles.api)
     implementation(projects.features.earn.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.polymarket.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.account.api)
     implementation(projects.features.referral.api)
