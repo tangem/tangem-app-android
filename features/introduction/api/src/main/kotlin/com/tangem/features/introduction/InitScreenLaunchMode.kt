@@ -1,13 +1,8 @@
-package com.tangem.common.routing.entity
+package com.tangem.features.introduction
 
-import kotlinx.serialization.Serializable
-
-@Serializable
 sealed class InitScreenLaunchMode {
 
-    @Serializable
     data object Standard : InitScreenLaunchMode()
 
-    @Serializable
     data object WithCardScan : InitScreenLaunchMode()
 }

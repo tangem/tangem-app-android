@@ -3,7 +3,7 @@ package com.tangem.tap.common.analytics.appsflyer
 import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
