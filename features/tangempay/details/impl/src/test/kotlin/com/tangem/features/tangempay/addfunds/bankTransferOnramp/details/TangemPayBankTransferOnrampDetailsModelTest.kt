@@ -408,7 +408,7 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
 
     @ParameterizedTest
     @MethodSource("provideMinimumDepositModels")
-    fun `GIVEN route credentials WHEN shown THEN minimum deposit in the rail currency and no daily limit`(
+    fun `GIVEN route credentials WHEN shown THEN minimum deposit as returned in its currency and no daily limit`(
         model: MinimumDepositModel,
     ) = runTest {
         // Act
@@ -813,24 +813,18 @@ internal class TangemPayBankTransferOnrampDetailsModelTest : TangemPayModelTestB
         MinimumDepositModel(credentials = SPEI_CREDENTIALS, expected = stringReference("MX$38")),
         MinimumDepositModel(
             credentials = SPEI_CREDENTIALS.copy(
+                amountLimits = AmountLimits(min = BigDecimal("2"), max = null, currency = "USD"),
+                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("18.49"), base = "USD", quote = "MXN"),
+            ),
+            expected = stringReference("$2"),
+        ),
+        MinimumDepositModel(
+            credentials = SPEI_CREDENTIALS.copy(
                 amountLimits = AmountLimits(min = BigDecimal("2.50"), max = null, currency = "USD"),
-                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("17.25"), base = "USD", quote = "MXN"),
+                exchangeRate = null,
             ),
-            expected = stringReference("MX$44"),
+            expected = stringReference("$2.50"),
         ),
-        MinimumDepositModel(
-            credentials = SPEI_CREDENTIALS.copy(
-                exchangeRate = BankCredentials.ExchangeRate(rate = BigDecimal("18"), base = "USD", quote = "MXN"),
-            ),
-            expected = stringReference("MX$36"),
-        ),
-        MinimumDepositModel(
-            credentials = SPEI_CREDENTIALS.copy(
-                amountLimits = AmountLimits(min = BigDecimal("36"), max = null, currency = "MXN"),
-            ),
-            expected = stringReference("MX$36"),
-        ),
-        MinimumDepositModel(credentials = SPEI_CREDENTIALS.copy(exchangeRate = null), expected = stringReference("$2")),
         MinimumDepositModel(credentials = SPEI_CREDENTIALS.copy(amountLimits = null), expected = null),
     )
 
