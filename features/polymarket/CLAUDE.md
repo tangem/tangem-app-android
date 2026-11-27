@@ -32,7 +32,7 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 ## Across the feature
 
-- Add funds and Withdraw live in `features/swap/impl`: `AppRoute.Swap` with `AccountFlow.PredictionTopUp` /
+- Add funds and Withdraw live in `features/swap/impl`: `SwapFeatureEntry` with `AccountFlow.PredictionTopUp` /
   `PredictionWithdraw`.
 - Routes carry `userWalletId`: the entry step may settle a different wallet than the one the feature was opened
   with. Children read the wallet from their route, never from the feature params.
