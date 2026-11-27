@@ -138,9 +138,9 @@ internal fun RootContent(
 
                     MessageHosts(modalHazeState = modalHazeState)
                 }
+                EventMessageEffect()
             }
         }
-        EventMessageEffect()
     }
 }
 
