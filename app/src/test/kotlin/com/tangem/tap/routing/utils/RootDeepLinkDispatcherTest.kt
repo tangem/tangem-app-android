@@ -1,7 +1,7 @@
 package com.tangem.tap.routing.utils
 
+import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -124,7 +124,7 @@ internal class RootDeepLinkDispatcherTest {
         every { mockedUri.queryParameterNames } returns emptySet()
 
         // Act
-        dispatchDeepLink(route = AppRoute.Initial)
+        dispatchDeepLink(route = InitialRoute)
 
         // Assert
         verify(inverse = true) { registeredWalletHandler.handle(any()) }
