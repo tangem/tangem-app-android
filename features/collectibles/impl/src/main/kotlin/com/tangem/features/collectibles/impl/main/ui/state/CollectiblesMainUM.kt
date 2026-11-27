@@ -17,7 +17,6 @@ internal data class CollectiblesMainUM(
     val pendingPacks: ImmutableList<PendingPackUM>,
     val menu: MenuUM,
     val isBalanceRefreshing: Boolean,
-    val onBackClick: () -> Unit,
 ) {
 
     data class BalanceUM(

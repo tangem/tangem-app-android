@@ -247,7 +247,6 @@ internal class CollectiblesMainModel @Inject constructor(
             pendingPacks = persistentListOf(),
             menu = menuConverter.convert(Unit),
             isBalanceRefreshing = false,
-            onBackClick = ::onBackClick,
         )
     }
 
@@ -285,7 +284,7 @@ internal class CollectiblesMainModel @Inject constructor(
         router.push(CollectiblesRoute.Stories)
     }
 
-    private fun onBackClick() {
+    fun onBackClick() {
         router.pop()
     }
 
