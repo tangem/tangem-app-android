@@ -162,7 +162,7 @@ private fun ConfirmButton(state: AddTokenUM.Button, modifier: Modifier = Modifie
 @Preview(widthDp = 360, showBackground = true)
 @Preview(widthDp = 360, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun Preview_AddTokenContentDs(@PreviewParameter(PreviewProvider::class) state: AddTokenUM) {
+private fun Preview_AddTokenContentDs(@PreviewParameter(AddTokenPreviewProvider::class) state: AddTokenUM) {
     TangemThemePreviewRedesign {
         Box(
             modifier = Modifier

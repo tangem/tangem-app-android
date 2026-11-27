@@ -9,9 +9,6 @@ internal class DefaultTxHistoryFeatureToggles @Inject constructor(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : TxHistoryFeatureToggles {
 
-    override val isLendingHistoryEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1676_EARN_ENABLED)
-
     override val isSwapRateExperienceEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19144_SWAP_RATE_EXPERIENCE_ENABLED)
 

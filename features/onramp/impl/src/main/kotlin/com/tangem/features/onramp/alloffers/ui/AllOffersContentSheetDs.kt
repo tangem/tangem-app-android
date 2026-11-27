@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -61,7 +60,6 @@ import com.tangem.features.onramp.alloffers.entity.AllOffersPaymentMethodUM
 import com.tangem.features.onramp.alloffers.entity.AllOffersStateUM
 import com.tangem.features.onramp.alloffers.entity.OnrampPaymentMethodConfig
 import com.tangem.features.onramp.alloffers.entity.OnrampRegionRestrictionNotification
-import com.tangem.features.onramp.featuretoggles.LocalOnrampDesignSystemEnabled
 import com.tangem.features.onramp.impl.R
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
@@ -99,25 +97,21 @@ internal fun AllOffersContentSheetDs(
         config = config,
         onBack = onBack,
         title = {
-            CompositionLocalProvider(LocalOnrampDesignSystemEnabled provides true) {
-                if (state is AllOffersStateUM.Content && state.currentMethod != null) {
-                    ProviderTitleDs(
-                        onCloseClick = onCloseClick,
-                        onBackClick = onBack,
-                    )
-                } else {
-                    PaymentMethodTitleDs(onCloseClick = onCloseClick)
-                }
+            if (state is AllOffersStateUM.Content && state.currentMethod != null) {
+                ProviderTitleDs(
+                    onCloseClick = onCloseClick,
+                    onBackClick = onBack,
+                )
+            } else {
+                PaymentMethodTitleDs(onCloseClick = onCloseClick)
             }
         },
         content = {
-            CompositionLocalProvider(LocalOnrampDesignSystemEnabled provides true) {
-                AllOffersSheetContentDs(
-                    state = state,
-                    marketingBannerComponent = marketingBannerComponent,
-                    linkedMarketingBannerComponent = linkedMarketingBannerComponent,
-                )
-            }
+            AllOffersSheetContentDs(
+                state = state,
+                marketingBannerComponent = marketingBannerComponent,
+                linkedMarketingBannerComponent = linkedMarketingBannerComponent,
+            )
         },
     )
 }

@@ -181,7 +181,7 @@ private fun AddButton(state: AddTokenUM.Button, modifier: Modifier = Modifier) {
 @Preview(widthDp = 360, showBackground = true)
 @Preview(widthDp = 360, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun Preview(@PreviewParameter(PreviewProvider::class) state: AddTokenUM) {
+private fun Preview(@PreviewParameter(AddTokenPreviewProvider::class) state: AddTokenUM) {
     TangemThemePreviewRedesign {
         Box(
             modifier = Modifier
