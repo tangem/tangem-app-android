@@ -302,6 +302,8 @@ include(":spend:push-provisioning:no-op")
 // endregion Spend modules
 
 // region Store modules
+include(":store:features:ad-offer:api")
+include(":store:features:ad-offer:impl")
 include(":store:features:app-settings:api")
 include(":store:features:app-settings:impl")
 include(":store:features:card-settings:api")

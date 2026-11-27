@@ -62,5 +62,9 @@
     {
         "name": "TWI_1814_NEW_USER_CODE_FLOWS_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
+        "version": "undefined"
     }
 ]

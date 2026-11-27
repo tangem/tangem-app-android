@@ -3,6 +3,7 @@ package com.tangem.tap.common.analytics.appsflyer
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
 import com.tangem.domain.marketing.MarketingUidBindingRepository
@@ -22,6 +23,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
     private val marketingUidBindingRepository: MarketingUidBindingRepository,
     private val coroutineScope: AppCoroutineScope,
+    private val deepLinkValueHandlers: Set<@JvmSuppressWildcards AppsFlyerDeepLinkValueHandler>,
 ) : AppsFlyerConversionDataHandler, AppsFlyerDeepLinkHandler {
 
     private val isDeferredDeepLinkHandled = AtomicBoolean(false)
@@ -39,7 +41,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         bindMarketingUid(uid = uid)
 
         if (isDeferredDeepLinkHandled.get()) {
-            TangemLogger.i("Skipping AppsFlyer conversion data: the deferred deep link is already handled by UDL")
+            storeReferralParams(
+                refcode = conversionData[DEEP_LINK_SUB_1] as? String,
+                campaign = conversionData[DEEP_LINK_SUB_2] as? String,
+            )
+            TangemLogger.i("Skipping AppsFlyer conversion data deep link: it is already handled by UDL")
             return
         }
 
@@ -90,6 +96,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         return when {
             storeTarget(deepLinkValue, isDeferredDelivery) -> true
             storeTarget(afDp, isDeferredDelivery) -> true
+            deepLinkValue != null && deepLinkValueHandlers.any { it.handle(deepLinkValue) } -> true
             else -> {
                 @Suppress("NullableToStringCall")
                 TangemLogger.i("Ignoring deep link with value: ${deepLinkValue ?: afDp ?: "null"}")

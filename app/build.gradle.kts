@@ -216,6 +216,8 @@ dependencies {
         externalImplementation(projects.spend.pushProvisioning.noOp)
         releaseImplementation(projects.spend.pushProvisioning.noOp)
     }
+    implementation(projects.store.features.adOffer.api)
+    implementation(projects.store.features.adOffer.impl)
     implementation(projects.store.features.appSettings.api)
     implementation(projects.store.features.appSettings.impl)
     implementation(projects.store.features.cardSettings.api)
