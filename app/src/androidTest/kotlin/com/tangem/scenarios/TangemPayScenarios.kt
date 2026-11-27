@@ -22,6 +22,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_SHORT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_VERY_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_WALLET_CREATION
+import com.tangem.common.extensions.assertSnackbarWithText
 import com.tangem.common.extensions.assertTextContainsSafe
 import com.tangem.common.extensions.assertVisibility
 import com.tangem.common.extensions.clickWithAssertion
@@ -735,10 +736,46 @@ fun BaseTestCase.openTangemPayDailyLimitSetup() {
     }
 }
 
-/** From the card page (card active), taps the Freeze row and confirms via the confirmation sheet. */
+fun BaseTestCase.openTangemPayCardActionsMenu() {
+    step("Click on 'Actions' button") {
+        awaitSuccess { onTangemPayCardPageScreen { actionsButton.assertIsEnabled() } }
+        onTangemPayCardPageScreen { actionsButton.performClick() }
+    }
+    step("Assert 'Actions' menu is displayed") {
+        awaitSuccess { onTangemPayCardPageScreen { actionsMenu.assertIsDisplayed() } }
+    }
+}
+
+fun BaseTestCase.closeTangemPayCardActionsMenu() {
+    step("Click on device 'Back' button") {
+        device.uiDevice.pressBack()
+    }
+    step("Assert 'Actions' menu is not displayed") {
+        awaitSuccess { onTangemPayCardPageScreen { actionsMenu.assertDoesNotExist() } }
+    }
+}
+
+fun BaseTestCase.assertTangemPayCardActiveInActionsMenu() {
+    openTangemPayCardActionsMenu()
+    step("Assert 'Freeze' item is displayed in 'Actions' menu") {
+        awaitSuccess { onTangemPayCardPageScreen { freezeMenuItem.assertIsDisplayed() } }
+    }
+    closeTangemPayCardActionsMenu()
+}
+
+fun BaseTestCase.assertTangemPayCardFrozenInActionsMenu() {
+    openTangemPayCardActionsMenu()
+    step("Assert 'Unfreeze' item is displayed in 'Actions' menu") {
+        awaitSuccess { onTangemPayCardPageScreen { unfreezeMenuItem.assertIsDisplayed() } }
+    }
+    closeTangemPayCardActionsMenu()
+}
+
 fun BaseTestCase.freezeCardFromCardPage() {
-    step("Click on 'Freeze' card row") {
-        onTangemPayCardPageScreen { freezeCardRowActive.clickWithAssertion() }
+    openTangemPayCardActionsMenu()
+    step("Click on 'Freeze' menu item") {
+        awaitSuccess { onTangemPayCardPageScreen { freezeMenuItem.assertIsDisplayed() } }
+        onTangemPayCardPageScreen { freezeMenuItem.performClick() }
     }
     step("Assert freeze confirmation sheet is displayed") {
         awaitSuccess { onTangemPayFreezeConfirmation { freezeTitle.assertIsDisplayed() } }
@@ -748,10 +785,11 @@ fun BaseTestCase.freezeCardFromCardPage() {
     }
 }
 
-/** From the card page (card frozen), taps the Unfreeze row and confirms via the confirmation sheet. */
 fun BaseTestCase.unfreezeCardFromCardPage() {
-    step("Click on 'Unfreeze' card row") {
-        onTangemPayCardPageScreen { unfreezeCardRow.clickWithAssertion() }
+    openTangemPayCardActionsMenu()
+    step("Click on 'Unfreeze' menu item") {
+        awaitSuccess { onTangemPayCardPageScreen { unfreezeMenuItem.assertIsDisplayed() } }
+        onTangemPayCardPageScreen { unfreezeMenuItem.performClick() }
     }
     step("Assert unfreeze confirmation sheet is displayed") {
         awaitSuccess { onTangemPayFreezeConfirmation { unfreezeTitle.assertIsDisplayed() } }
@@ -785,12 +823,9 @@ fun BaseTestCase.assertTangemPayCardActionsLockedWhileFrozen() {
     }
 }
 
-/** From the card page, opens the 'Replace card' reissue bottom sheet via the 'More' menu. */
 fun BaseTestCase.openReissueSheet() {
-    step("Click on 'More' button") {
-        onTangemPayCardPageScreen { moreButton.clickWithAssertion() }
-    }
-    step("Click on 'Replace card' menu item") {
+    openTangemPayCardActionsMenu()
+    step("Click on 'Replace' menu item") {
         awaitSuccess { onTangemPayCardPageScreen { replaceCardMenuItem.assertIsDisplayed() } }
         onTangemPayCardPageScreen { replaceCardMenuItem.performClick() }
     }
@@ -1327,50 +1362,70 @@ fun BaseTestCase.openTangemPayCardPageAt(index: Int, expectedLastDigits: String)
     }
 }
 
-/** From the card page, opens the more-actions menu and waits for its 'Close card' item. */
-fun BaseTestCase.openTangemPayCardMenu() {
-    step("Click on 'More' button") {
-        onTangemPayCardPageScreen { moreButton.clickWithAssertion() }
-    }
-    step("Assert 'Close card' menu item is displayed") {
+fun BaseTestCase.openTangemPayCardActionsMenuWithClose() {
+    openTangemPayCardActionsMenu()
+    step("Assert 'Close' item is displayed in 'Actions' menu") {
         awaitSuccess { onTangemPayCardPageScreen { closeCardMenuItem.assertIsDisplayed() } }
+    }
+    step("Assert 'Close' item is enabled") {
+        onTangemPayCardPageScreen { closeCardMenuItem.assertIsEnabled() }
     }
 }
 
-/** From the card page, asserts 'Close card' is active and opens the 'Close your card?' bottom sheet. */
 fun BaseTestCase.openTangemPayCloseCardSheet() {
-    openTangemPayCardMenu()
-    // The menu item has no disabled semantics — an active one is told apart by carrying a click action.
-    step("Assert 'Close card' menu item is clickable") {
-        onTangemPayCardPageScreen { closeCardMenuItem.assertHasClickAction() }
-    }
-    step("Click on 'Close card' menu item") {
+    step("Click on 'Close' menu item") {
         onTangemPayCardPageScreen { closeCardMenuItem.performClick() }
     }
-    step("Assert 'Close your card?' bottom sheet is displayed") {
+    step("Assert close card bottom sheet is displayed") {
         awaitSuccess { onTangemPayCloseCardSheet { title.assertIsDisplayed() } }
     }
 }
 
-/** On the open 'Close your card?' sheet, asserts every element the manual case lists. */
-fun BaseTestCase.assertTangemPayCloseCardSheetContent() {
-    val expectedTitle = getResourceString(CoreResR.string.tangem_pay_close_card_popup_title)
-    val expectedDescription = getResourceString(CoreResR.string.tangem_pay_close_card_popup_description)
-
-    step("Assert the warning icon is displayed") {
-        onTangemPayCloseCardSheet { icon.assertIsDisplayed() }
-    }
+fun BaseTestCase.assertTangemPayCloseOnlyCardSheet() {
+    val expectedTitle = getResourceString(CoreResR.string.tangempay_close_card_sheet_title_only_card)
+    val expectedDescription = getResourceString(CoreResR.string.tangempay_close_card_sheet_description_with_freeze_hint)
     step("Assert the title is '$expectedTitle'") {
         onTangemPayCloseCardSheet { title.assertTextEquals(expectedTitle) }
     }
     step("Assert the description is '$expectedDescription'") {
         onTangemPayCloseCardSheet { description.assertTextEquals(expectedDescription) }
     }
-    step("Assert 'Cancel', 'Close card' and the dismiss buttons are displayed") {
-        onTangemPayCloseCardSheet {
-            cancelButton.assertIsDisplayed()
-            closeCardButton.assertIsDisplayed()
-            dismissButton.assertIsDisplayed()
+    step("Assert 'Freeze instead' primary button is displayed") {
+        onTangemPayCloseCardSheet { freezeInsteadButton.assertIsDisplayed() }
+    }
+    step("Assert 'Close card' secondary button is displayed") {
+        onTangemPayCloseCardSheet { closeCardButton.assertIsDisplayed() }
+    }
+}
+
+fun BaseTestCase.assertTangemPayCloseCardSheet(lastDigits: String, isFrozen: Boolean) {
+    val expectedTitle = getResourceString(CoreResR.string.tangempay_close_card_sheet_title, "••$lastDigits")
+    val expectedDescription = getResourceString(
+        if (isFrozen) {
+            CoreResR.string.tangempay_close_card_sheet_description
+        } else {
+            CoreResR.string.tangempay_close_card_sheet_description_with_freeze_hint
+        },
+    )
+    step("Assert the title is '$expectedTitle'") {
+        onTangemPayCloseCardSheet { title.assertTextEquals(expectedTitle) }
+    }
+    step("Assert the description is '$expectedDescription'") {
+        onTangemPayCloseCardSheet { description.assertTextEquals(expectedDescription) }
+    }
+    step("Assert 'Close card' button is displayed") {
+        onTangemPayCloseCardSheet { closeCardButton.assertIsDisplayed() }
+    }
+    if (isFrozen) {
+        step("Assert 'Keep card' button is displayed") {
+            onTangemPayCloseCardSheet { keepCardButton.assertIsDisplayed() }
+        }
+        step("Assert 'Freeze instead' button is not displayed") {
+            onTangemPayCloseCardSheet { freezeInsteadButton.assertDoesNotExist() }
+        }
+    } else {
+        step("Assert 'Freeze instead' button is displayed") {
+            onTangemPayCloseCardSheet { freezeInsteadButton.assertIsDisplayed() }
         }
     }
 }
@@ -1387,21 +1442,12 @@ fun BaseTestCase.confirmTangemPayCardClose() {
     }
 }
 
-/**
- * Waits for the closed card to disappear, then returns to the payment account and asserts the closed card
- * is gone from the card row while [remainingLastDigits] is still there.
- */
 fun BaseTestCase.assertTangemPayCardClosed(closedLastDigits: String, remainingLastDigits: String) {
-    step("Assert the card page fell back to the card ending with '$remainingLastDigits'") {
-        awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_VERY_LONG) {
-            onTangemPayCardPageScreen {
-                cardNumberShortWith(closedLastDigits).assertVisibility(shouldBeDisplayed = false)
-                cardNumberShortWith(remainingLastDigits).assertIsDisplayed()
-            }
-        }
+    val closedToast = getResourceString(CoreResR.string.tangempay_card_closed_toast, closedLastDigits)
+    step("Assert '$closedToast' toast is displayed") {
+        assertSnackbarWithText(closedToast, timeoutMs = WAIT_UNTIL_TIMEOUT_VERY_LONG)
     }
-    step("Return to the payment account screen") {
-        device.uiDevice.pressBack()
+    step("Assert the payment account screen is displayed") {
         awaitSuccess { onTangemPayMainScreen { balance.assertIsDisplayed() } }
     }
     step("Assert the card ending with '$closedLastDigits' is not displayed on the payment account") {
