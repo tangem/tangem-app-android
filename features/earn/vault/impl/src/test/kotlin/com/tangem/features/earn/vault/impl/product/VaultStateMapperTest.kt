@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultRisk
+import com.tangem.domain.models.StatusSource
 import com.tangem.features.earn.api.overview.EarnProductRate
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.product.DefaultEarnProjection
@@ -38,6 +39,8 @@ import com.tangem.test.mock.earn.MockEarnVault
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -413,6 +416,46 @@ internal class VaultStateMapperTest {
                     secondary = listOf(EarnActionItem(Withdraw())),
                     freshness = freshness,
                     position = expectedPosition(position, earned = BigDecimal("0.2"), freshness = freshness),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN stale empty position WHEN map THEN no position and freshness is stale`() {
+            // Arrange
+            val market = baseMarket()
+            val positionAsOf = MARKET_AS_OF - 1.hours
+            val position = basePosition(balance = BigDecimal.ZERO, asOf = positionAsOf, isStale = true)
+            val state = loadedState(market, position)
+
+            // Act
+            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                expectedReady(freshness = EarnFreshness(asOf = positionAsOf, isStale = true)),
+            )
+        }
+
+        @ParameterizedTest
+        @EnumSource(StatusSource::class)
+        fun `GIVEN snapshot source WHEN map THEN only a failed refresh is stale`(source: StatusSource) {
+            // Arrange
+            val state = VaultTestFactory.createMarketState(
+                market = baseMarket(),
+                position = VaultPositionState.Unknown(last = basePosition()),
+                source = source,
+            )
+
+            // Act
+            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                expectedReady(
+                    primary = addFunds(),
+                    freshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = source == StatusSource.ONLY_CACHE),
+                    position = EarnPositionState.Unknown,
                 ),
             )
         }

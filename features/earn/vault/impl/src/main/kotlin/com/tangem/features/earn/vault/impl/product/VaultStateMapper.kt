@@ -4,6 +4,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
+import com.tangem.domain.models.StatusSource
 import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
@@ -32,8 +33,9 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         if (state.position == VaultPositionState.Loading) return EarnProductState.Loading
 
         val market = state.market
-        val position = (state.position as? VaultPositionState.Loaded)?.position?.takeIf { it.isHeld }
-        val freshness = freshnessOf(state, position)
+        val loaded = (state.position as? VaultPositionState.Loaded)?.position
+        val position = loaded?.takeIf { it.isHeld }
+        val freshness = freshnessOf(state, loaded)
         return EarnProductState.Ready(
             rate = market.displayedRate(),
             description = stringReference(market.description),
@@ -79,12 +81,12 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         )
     }
 
+    /** Only a failed refresh makes the snapshot stale: the first frame from the cache is still being refreshed */
     private fun freshnessOf(state: VaultMarketState, position: EarnVaultPosition?): EarnFreshness {
         val market = state.market
-        if (position == null) return EarnFreshness(asOf = market.asOf, isStale = market.isStale)
         return EarnFreshness(
-            asOf = minOf(market.asOf, position.asOf),
-            isStale = market.isStale || position.isStale,
+            asOf = position?.let { minOf(market.asOf, it.asOf) } ?: market.asOf,
+            isStale = market.isStale || position?.isStale == true || state.source == StatusSource.ONLY_CACHE,
         )
     }
 
