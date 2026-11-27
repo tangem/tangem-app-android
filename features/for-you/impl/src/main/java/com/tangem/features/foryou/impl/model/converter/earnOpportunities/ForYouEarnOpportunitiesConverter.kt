@@ -128,15 +128,15 @@ internal class ForYouEarnOpportunitiesConverter(
     ): EarnApyInfo? {
         val overview = overviews?.get(cryptoCurrencyStatus.currency.id)?.takeIf { it.banner != null } ?: return null
         val headline = overview.headline ?: return null
-        val rate = headline.rate.fraction
+        val rate = headline.rate ?: return null
 
         return EarnApyInfo(
             isActive = headline.isActive,
-            apy = rate,
-            potentialRewards = cryptoCurrencyStatus.value.fiatAmount?.multiply(rate),
+            apy = rate.fraction,
+            potentialRewards = cryptoCurrencyStatus.value.fiatAmount?.multiply(rate.fraction),
             type = ForYouEarnOpportunitiesType.Earn(
                 activeRoute = headline.route.takeIf { headline.isActive },
-                rewardType = headline.rate.type.toEarnRewardType(),
+                rewardType = rate.type.toEarnRewardType(),
             ),
         )
     }

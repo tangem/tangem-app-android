@@ -5,6 +5,7 @@ import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
@@ -707,6 +708,43 @@ internal class DefaultEarnOverviewSupplierTest {
             // Assert
             assertThat(actual).containsExactly(expected)
         }
+
+        @Test
+        fun `GIVEN active offer without a rate and open lending WHEN invoke THEN banner takes the lending rate`() =
+            runTest {
+                // Arrange
+                val lendingRate = createRate(fraction = "0.03")
+                val lending = createSummary(productId = lendingId, rate = lendingRate)
+                val vault = createSummary(
+                    productId = vaultId,
+                    rate = null,
+                    position = EarnPositionSummary(cryptoAmount = BigDecimal("2")),
+                )
+                val expected = overviewsOf(
+                    EarnOverview(
+                        headline = EarnHeadline(
+                            rate = null,
+                            isActive = true,
+                            badge = stringReference("rate"),
+                            badgeAccent = EarnBadgeAccent.Success,
+                            route = null,
+                        ),
+                        banner = EarnBannerOverview(
+                            rate = lendingRate,
+                            bestProductId = lendingId,
+                            activeCount = 1,
+                            totalPosition = BigDecimal("2"),
+                            productCount = 2,
+                        ),
+                    ),
+                )
+
+                // Act
+                val actual = collectOverviews(productSummaries(vault, lending))
+
+                // Assert
+                assertThat(actual).containsExactly(expected)
+            }
 
         private fun provideTestModels() = listOf(
             ProductOrderModel(
