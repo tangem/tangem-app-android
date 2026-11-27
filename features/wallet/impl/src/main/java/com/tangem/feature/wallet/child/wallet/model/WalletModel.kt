@@ -45,6 +45,7 @@ import com.tangem.domain.moneyaccount.usecase.FetchTangemPayAccountStatusesUseCa
 import com.tangem.domain.pushnotificationpreferences.PreloadWalletPushNotificationPreferencesUseCase
 import com.tangem.domain.qrscanning.models.ClassifiedQrContent
 import com.tangem.domain.qrscanning.models.QrResultSource
+import com.tangem.domain.tangempay.TangemPayKycAdditionalInfoAnalyticsEvents.AccountType
 import com.tangem.domain.qrscanning.models.QrSendTarget
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
@@ -84,6 +85,7 @@ import com.tangem.features.pushnotifications.api.PushNotificationsModelCallbacks
 import com.tangem.features.moneyaccount.main.component.MoneyAccountActivationComponent
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.survey.NativeSurveyInviteTrigger
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionListener
 import com.tangem.utils.Provider
 import com.tangem.utils.coroutines.*
@@ -165,6 +167,7 @@ internal class WalletModel @Inject constructor(
 
     val askBiometryModelCallbacks = AskBiometryModelCallbacks()
     val tangemPayKycRejectedCallbacks = TangemPayKycRejectedCallbacks()
+    val tangemPayAccountsBlockCallback = TangemPayAccountsBlockCallback()
     val moneyAccountActivationCallback = MoneyAccountActivationCallback()
     val askForPushNotificationsModelCallbacks = AskForPushNotificationsCallbacks()
     val uiState: StateFlow<WalletScreenState> = stateHolder.uiState
@@ -1026,6 +1029,30 @@ internal class WalletModel @Inject constructor(
         override fun onDenied() {
             analyticsEventsHandler.send(MainScreenAnalyticsEvent.EnableBiometrics(AnalyticsParam.OnOffState.Off))
             innerWalletRouter.dialogNavigation.dismiss()
+        }
+    }
+
+    inner class TangemPayAccountsBlockCallback : TangemPayAccountsBlockComponent.ModelCallback {
+        override fun onGroupExpanded() {
+            walletEventSender.send(WalletEvent.CollapseBalance)
+        }
+
+        override fun onPaymentAccountOpened(userWalletId: UserWalletId) {
+            walletTangemPayAnalyticsEventSender.onAccountOpened(
+                userWalletId = userWalletId,
+                accountType = AccountType.PAYMENT,
+            )
+        }
+
+        override fun onMoneyAccountOpened(userWalletId: UserWalletId) {
+            walletTangemPayAnalyticsEventSender.onAccountOpened(
+                userWalletId = userWalletId,
+                accountType = AccountType.MONEY,
+            )
+        }
+
+        override fun onBottomSheetShown() {
+            onDialogShown()
         }
     }
 

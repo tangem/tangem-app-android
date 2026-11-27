@@ -75,6 +75,7 @@ import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
@@ -95,6 +96,7 @@ internal fun WalletScreen(
     state: WalletScreenState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
     @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
@@ -148,6 +150,7 @@ internal fun WalletScreen(
         tangemPayComponent = tangemPayComponent,
         promoBannersBlockComponent = promoBannersBlockComponent,
         moneyAccountComponent = moneyAccountComponent,
+        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
         isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
@@ -180,6 +183,7 @@ private fun WalletContent(
     walletsPagerState: PagerState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
@@ -383,6 +387,7 @@ private fun WalletContent(
                                         },
                                         walletId = currentWalletId,
                                         moneyAccountComponent = moneyAccountComponent,
+                                        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
                                         polymarketComponent = polymarketComponent,
                                         onOrganizeButtonBoundsChange = remember(
                                             currentWalletIndex,
@@ -690,6 +695,7 @@ private fun WalletScreen2_Preview(@PreviewParameter(WalletScreen2PreviewProvider
                 @Composable
                 override fun GroupedRow(state: MoneyAccountMainUM, isBalanceHidden: Boolean, modifier: Modifier) = Unit
             },
+            tangemPayAccountsBlockComponent = null,
             polymarketComponent = object : PolymarketWalletBlockComponent {
                 override fun LazyListScope.polymarketWalletBlockContent(
                     state: PolymarketWalletBlockUM,
