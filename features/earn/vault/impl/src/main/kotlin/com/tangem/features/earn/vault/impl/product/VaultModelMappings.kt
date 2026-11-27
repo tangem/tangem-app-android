@@ -11,6 +11,10 @@ import kotlin.time.DurationUnit
 internal val EarnVaultPosition.isHeld: Boolean
     get() = balance > BigDecimal.ZERO || pendingWithdraw > BigDecimal.ZERO
 
+/** Funds still being withdrawn stay part of the position until they arrive in the wallet */
+internal val EarnVaultPosition.totalBalance: BigDecimal
+    get() = balance + pendingWithdraw
+
 internal fun EarnVaultRisk.toEarnRisk(): EarnRisk? = when (this) {
     EarnVaultRisk.LOW -> EarnRisk.Low
     EarnVaultRisk.MEDIUM -> EarnRisk.Medium
