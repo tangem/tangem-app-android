@@ -107,7 +107,7 @@ internal class EarnInfoModel @Inject constructor(
 
     private val params: EarnInfoComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
+    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, params.productId)
 
     private val product: EarnProduct? = registry.find(params.productId)
 
