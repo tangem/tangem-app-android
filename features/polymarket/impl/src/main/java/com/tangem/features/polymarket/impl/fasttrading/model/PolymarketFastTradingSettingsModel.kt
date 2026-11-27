@@ -61,6 +61,7 @@ internal class PolymarketFastTradingSettingsModel(
     )
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
+    private val isFaqShown = MutableStateFlow(false)
 
     val uiState: StateFlow<PolymarketFastTradingSettingsUM>
         field = MutableStateFlow<PolymarketFastTradingSettingsUM>(
@@ -69,13 +70,14 @@ internal class PolymarketFastTradingSettingsModel(
 
     init {
         combine(
-            observeFastTrading(params.userWalletId).tickingAtBoundaries(clock) { state, now ->
+            flow = observeFastTrading(params.userWalletId).tickingAtBoundaries(clock) { state, now ->
                 val sessionKeys = state.overview.getOrNull()?.wallet?.sessionKeys
                 sessionKeys?.nextPendingSettlingEnd(now)
             },
-            isRefreshing,
-            revokeConfirmation,
-        ) { (state, tickedAt), isRefreshing, pendingRevocation ->
+            flow2 = isRefreshing,
+            flow3 = revokeConfirmation,
+            flow4 = isFaqShown,
+        ) { (state, tickedAt), isRefreshing, pendingRevocation, isFaqShown ->
             state.overview.fold(
                 ifLeft = {
                     pendingRevocation?.let(::dismiss)
@@ -92,6 +94,9 @@ internal class PolymarketFastTradingSettingsModel(
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,
                         revokeConfirmation = stillOffered?.confirmation,
+                        isFaqShown = isFaqShown,
+                        onFaqClick = { this.isFaqShown.value = true },
+                        onFaqDismiss = { this.isFaqShown.value = false },
                     )
                 },
             )

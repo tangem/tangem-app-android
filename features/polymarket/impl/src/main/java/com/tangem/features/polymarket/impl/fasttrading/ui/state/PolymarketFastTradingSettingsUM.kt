@@ -24,6 +24,9 @@ internal sealed interface PolymarketFastTradingSettingsUM {
         val onActionClick: (FastTradingKeyActionUM) -> Unit,
         val onActivateClick: () -> Unit,
         val revokeConfirmation: FastTradingRevokeConfirmationUM?,
+        val isFaqShown: Boolean,
+        val onFaqClick: () -> Unit,
+        val onFaqDismiss: () -> Unit,
     ) : PolymarketFastTradingSettingsUM
 }
 
