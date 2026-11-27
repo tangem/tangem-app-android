@@ -14,7 +14,6 @@ import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
 import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.VALID_ADDRESS
-import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarket
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarketDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
@@ -53,6 +52,7 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
