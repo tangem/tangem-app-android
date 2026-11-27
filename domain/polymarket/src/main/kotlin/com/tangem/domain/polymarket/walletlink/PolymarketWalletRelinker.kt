@@ -1,4 +1,4 @@
-package com.tangem.features.polymarket.api.walletlink
+package com.tangem.domain.polymarket.walletlink
 
 import com.tangem.domain.models.wallet.UserWalletId
 
