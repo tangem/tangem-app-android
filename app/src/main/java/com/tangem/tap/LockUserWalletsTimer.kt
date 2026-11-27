@@ -7,6 +7,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.settings.repositories.SettingsRepository
@@ -43,6 +44,7 @@ internal class LockUserWalletsTimer @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val clearAllHotWalletContextualUnlockUseCase: ClearAllHotWalletContextualUnlockUseCase,
     private val passwordRequester: HotWalletPasswordRequester,
+    private val analyticsSessionHandler: AnalyticsSessionHandler,
     appScope: AppCoroutineScope,
     dispatchers: CoroutineDispatcherProvider,
 ) : DefaultLifecycleObserver {
@@ -166,6 +168,7 @@ internal class LockUserWalletsTimer @Inject constructor(
     }
 
     private suspend fun resetToLockScreen() {
+        analyticsSessionHandler.onLockScreenShown()
         passwordRequester.dismiss()
         clearAllHotWalletContextualUnlockUseCase.invoke()
         isLockScreenRequested.value = true
