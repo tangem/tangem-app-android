@@ -96,7 +96,7 @@ internal class JointAccountEntryModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.JointAccount))
         }
-        verify(exactly = 1) { router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source)) }
+        verify(exactly = 1) { router.replaceCurrent(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source)) }
         model.onDestroy()
     }
 

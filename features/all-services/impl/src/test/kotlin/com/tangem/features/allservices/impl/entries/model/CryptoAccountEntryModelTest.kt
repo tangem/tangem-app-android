@@ -76,7 +76,7 @@ internal class CryptoAccountEntryModelTest {
         verify(exactly = 1) {
             analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.CryptoAccount))
         }
-        verify(exactly = 1) { router.push(AccountFeatureEntry.CryptoAccountIntro(source = ScreensSources.AllServices)) }
+        verify(exactly = 1) { router.replaceCurrent(AccountFeatureEntry.CryptoAccountIntro(source = ScreensSources.AllServices)) }
         model.onDestroy()
     }
 

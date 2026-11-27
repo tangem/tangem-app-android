@@ -43,7 +43,7 @@ internal class PaymentCardEntryModelTest {
                 )
             }
             verify(exactly = 1) {
-                router.push(TangemPayOnboardingFeatureEntry.TangemPayOnboarding(mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromAllServices))
+                router.replaceCurrent(TangemPayOnboardingFeatureEntry.TangemPayOnboarding(mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromAllServices))
             }
             model.onDestroy()
         }
