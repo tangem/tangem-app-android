@@ -1,6 +1,7 @@
 package com.tangem.tap.common.analytics.appsflyer
 
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
@@ -8,7 +9,9 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -21,16 +24,19 @@ class AppsFlyerReferralParamsHandlerTest {
 
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxUnitFun = true)
     private val marketingUidBindingRepository: MarketingUidBindingRepository = mockk(relaxUnitFun = true)
+    private val deepLinkValueHandler: AppsFlyerDeepLinkValueHandler = mockk()
 
     private lateinit var handler: AppsFlyerReferralParamsHandler
 
     @BeforeEach
     fun setUp() {
-        clearMocks(appsFlyerRepository, marketingUidBindingRepository)
+        clearMocks(appsFlyerRepository, marketingUidBindingRepository, deepLinkValueHandler)
+        every { deepLinkValueHandler.handle(any()) } returns false
         handler = AppsFlyerReferralParamsHandler(
             appsFlyerRepository = appsFlyerRepository,
             marketingUidBindingRepository = marketingUidBindingRepository,
             coroutineScope = TestAppCoroutineScope(),
+            deepLinkValueHandlers = setOf(deepLinkValueHandler),
         )
     }
 
@@ -391,6 +397,7 @@ class AppsFlyerReferralParamsHandlerTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ConversionDataReplay {
 
         @Test
@@ -433,6 +440,46 @@ class AppsFlyerReferralParamsHandlerTest {
             coVerify(exactly = 1) { appsFlyerRepository.storeNavigationDeeplink(CAMPAIGN_VALUE) }
         }
 
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN handled deferred UDL without refcode WHEN conversion data brings one THEN it is stored`(
+            model: HandledDeferredLinkModel,
+        ) = runTest {
+            // Arrange
+            every { deepLinkValueHandler.handle(any()) } returns model.isTakenByHandler
+            handler.handle(model.deepLink)
+
+            // Act
+            handler.handle(conversionData = conversionData(refcode = SUCCESS_REFCODE, campaign = SUCCESS_CAMPAIGN))
+
+            // Assert
+            coVerify(exactly = 1) {
+                appsFlyerRepository.storeIfAbsent(
+                    value = AppsFlyerConversionData(refcode = SUCCESS_REFCODE, campaign = SUCCESS_CAMPAIGN),
+                )
+            }
+        }
+
+        private fun provideTestModels(): List<HandledDeferredLinkModel> = listOf(
+            HandledDeferredLinkModel(
+                name = "Tangem Pay onboarding",
+                deepLink = createDeepLink(deepLinkValue = "tpay_mobileonboard", isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "Tangem Pay campaign",
+                deepLink = createDeepLink(deepLinkValue = CAMPAIGN_VALUE, isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "Tangem Pay af_dp",
+                deepLink = createDeepLink(deepLinkValue = null, afDp = DIRECT_URI, isDeferred = true),
+            ),
+            HandledDeferredLinkModel(
+                name = "value taken by a feature handler",
+                deepLink = createDeepLink(deepLinkValue = UNMATCHED_VALUE, isDeferred = true),
+                isTakenByHandler = true,
+            ),
+        )
+
         @Test
         fun `GIVEN direct deeplink handled by UDL WHEN handle THEN first launch data still handled`() = runTest {
             // Arrange
@@ -459,6 +506,89 @@ class AppsFlyerReferralParamsHandlerTest {
             // Assert
             coVerify(exactly = 2) { appsFlyerRepository.storeNavigationDeeplink(CAMPAIGN_VALUE) }
         }
+    }
+
+    data class HandledDeferredLinkModel(
+        val name: String,
+        val deepLink: AppsFlyerDeepLink,
+        val isTakenByHandler: Boolean = false,
+    ) {
+        override fun toString(): String = name
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class DeepLinkValueHandoff {
+
+        @Test
+        fun `GIVEN unmatched value in deferred UDL WHEN conversion data follows THEN handed over once`() = runTest {
+            // Arrange
+            every { deepLinkValueHandler.handle(UNMATCHED_VALUE) } returns true
+            handler.handle(createDeepLink(deepLinkValue = UNMATCHED_VALUE, isDeferred = true))
+
+            // Act
+            handler.handle(conversionData = conversionData(deepLinkValue = UNMATCHED_VALUE))
+
+            // Assert
+            verify(exactly = 1) { deepLinkValueHandler.handle(UNMATCHED_VALUE) }
+        }
+
+        @Test
+        fun `GIVEN handler rejects value WHEN deferred UDL and conversion data arrive THEN both are handed over`() =
+            runTest {
+                // Arrange
+                handler.handle(createDeepLink(deepLinkValue = UNMATCHED_VALUE, isDeferred = true))
+
+                // Act
+                handler.handle(conversionData = conversionData(deepLinkValue = UNMATCHED_VALUE))
+
+                // Assert
+                verify(exactly = 2) { deepLinkValueHandler.handle(UNMATCHED_VALUE) }
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN link with no unmatched deep_link_value WHEN handle THEN handler is not asked`(
+            model: HandlerNotAskedModel,
+        ) = runTest {
+            // Act
+            handler.handle(deepLink = model.deepLink)
+
+            // Assert
+            verify(exactly = 0) { deepLinkValueHandler.handle(any()) }
+        }
+
+        private fun provideTestModels(): List<HandlerNotAskedModel> = listOf(
+            HandlerNotAskedModel(
+                name = "Tangem Pay campaign",
+                deepLink = createDeepLink(deepLinkValue = CAMPAIGN_VALUE),
+            ),
+            HandlerNotAskedModel(
+                name = "known target",
+                deepLink = createDeepLink(deepLinkValue = "tpay_mobileonboard"),
+            ),
+            HandlerNotAskedModel(
+                name = "unmatched value with deferred Tangem Pay af_dp",
+                deepLink = createDeepLink(deepLinkValue = UNMATCHED_VALUE, afDp = DIRECT_URI, isDeferred = true),
+            ),
+            HandlerNotAskedModel(
+                name = "unmatched value only in af_dp",
+                deepLink = createDeepLink(deepLinkValue = null, afDp = UNMATCHED_VALUE),
+            ),
+        )
+
+        @Test
+        fun `GIVEN direct link with spaced unmatched value WHEN handle THEN raw value is handed over`() = runTest {
+            // Act
+            handler.handle(createDeepLink(deepLinkValue = " $UNMATCHED_VALUE "))
+
+            // Assert
+            verify(exactly = 1) { deepLinkValueHandler.handle(" $UNMATCHED_VALUE ") }
+        }
+    }
+
+    data class HandlerNotAskedModel(val name: String, val deepLink: AppsFlyerDeepLink) {
+        override fun toString(): String = name
     }
 
     @Nested
@@ -789,5 +919,6 @@ class AppsFlyerReferralParamsHandlerTest {
         const val DIRECT_URI = "tangem://onboard-visa"
         const val UID = "6a43ab1e856b0d6f"
         const val OTHER_UID = "0f1e2d3c4b5a6978"
+        const val UNMATCHED_VALUE = "offer_tron_swap"
     }
 }
