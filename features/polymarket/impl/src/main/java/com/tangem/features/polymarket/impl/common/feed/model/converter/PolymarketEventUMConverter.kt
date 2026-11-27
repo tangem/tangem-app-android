@@ -65,7 +65,7 @@ internal class PolymarketEventUMConverter(
             title = stringReference(value.title),
             iconUrl = value.iconUrl,
             volume = stringReference(value.volume.formatPolymarketVolume()),
-            sports = game?.takeIf { sportsRow != null }?.let { sportsConverter.convert(it) },
+            sports = game?.takeIf { sportsRow != null }?.let { sportsConverter.convert(value, it) },
             rows = sportsRow?.let(::listOf)?.toImmutableList() ?: value.markets
                 .map { convertRow(event = value, market = it, quotes = liveQuotes) }
                 .toImmutableList(),
