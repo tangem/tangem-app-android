@@ -53,6 +53,7 @@ dependencies {
     implementation(deps.compose.ui.tooling)
 
     /* Other libraries */
+    implementation(deps.arrow.core)
     implementation(deps.decompose.ext.compose)
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.immutable.collections)
