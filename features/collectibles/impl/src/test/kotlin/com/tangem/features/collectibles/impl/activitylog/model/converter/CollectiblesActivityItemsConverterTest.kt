@@ -15,10 +15,7 @@ import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_cards_star_20
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ActivityItemUM
-import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.test.core.ProvideTestModels
-import io.mockk.every
-import io.mockk.mockk
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -28,24 +25,20 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CollectiblesActivityItemsConverterTest {
 
-    private val clock: CollectiblesClock = mockk()
     private val clickedEvents = mutableListOf<CollectibleActivityEvent>()
 
     private val converter = CollectiblesActivityItemsConverter(
         onEventClick = { event -> clickedEvents += event },
-        clock = clock,
-        dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE,
+        formatDay = { instant -> instant.atZone(ZoneId.systemDefault()).toLocalDate().toString() },
     )
 
     @BeforeEach
     fun setUp() {
         clickedEvents.clear()
-        every { clock.now() } returns NOW
     }
 
     @Test
@@ -81,7 +74,7 @@ internal class CollectiblesActivityItemsConverterTest {
     }
 
     @Test
-    fun `GIVEN events of today and an earlier day WHEN convert THEN today is titled Today and the earlier day by its date`() {
+    fun `GIVEN events of two days WHEN convert THEN each day is titled by the day formatter`() {
         // Arrange
         val events = listOf(
             createFundsAdded(id = "today", occurredAt = NOW),
@@ -93,7 +86,7 @@ internal class CollectiblesActivityItemsConverterTest {
 
         // Assert
         assertThat(actual).containsExactly(
-            ActivityItemUM.DayHeader(key = "day:2026-11-26", title = resourceReference(R.string.common_today)),
+            ActivityItemUM.DayHeader(key = "day:2026-11-26", title = stringReference("2026-11-26")),
             ActivityItemUM.DayHeader(key = "day:2026-11-24", title = stringReference("2026-11-24")),
         ).inOrder()
     }
@@ -148,7 +141,7 @@ internal class CollectiblesActivityItemsConverterTest {
                 icon = Icons.ic_arrow_down_20,
                 title = resourceReference(R.string.common_add_funds),
                 subtitle = addressSubtitle(R.string.transaction_history_from_inline_address),
-                amount = stringReference("+$500"),
+                amount = stringReference("+$500.00"),
             ),
         ),
         RowModel(
@@ -164,7 +157,7 @@ internal class CollectiblesActivityItemsConverterTest {
                 icon = Icons.ic_arrow_up_20,
                 title = resourceReference(R.string.common_withdrawal),
                 subtitle = addressSubtitle(R.string.transaction_history_to_inline_address),
-                amount = stringReference("−$250"),
+                amount = stringReference("−$250.00"),
             ),
         ),
         RowModel(
@@ -180,7 +173,7 @@ internal class CollectiblesActivityItemsConverterTest {
                 icon = Icons.ic_arrow_up_20,
                 title = resourceReference(R.string.collectibles_activity_log_purchase_pack),
                 subtitle = TangemTransactionRow.Subtitle.Text(label = stringReference(MACHINE)),
-                amount = stringReference("−$52"),
+                amount = stringReference("−$52.00"),
             ),
         ),
         RowModel(
@@ -198,7 +191,7 @@ internal class CollectiblesActivityItemsConverterTest {
                 subtitle = TangemTransactionRow.Subtitle.Text(
                     label = resourceReference(R.string.collectibles_activity_log_refund_subtitle),
                 ),
-                amount = stringReference("+$50"),
+                amount = stringReference("+$50.00"),
             ),
         ),
         RowModel(
