@@ -93,14 +93,14 @@ internal fun PlacePredictionSlippageContent(
     ) { contentPadding ->
         Column(modifier = Modifier.padding(contentPadding)) {
             Spacer(modifier = Modifier.height(TitleToValueGap))
-            ValueSection(state = state, onValueChange = intents::onSlippageValueChange)
+            SlippageValueSection(state = state, onValueChange = intents::onSlippageValueChange)
             Spacer(modifier = Modifier.height(ValueToChipsGap))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
             ) {
                 items(items = SLIPPAGE_PRESETS, key = { it.percent.toPlainString() }) { preset ->
-                    PresetChip(preset = preset, onClick = { intents.onSlippagePresetClick(preset.percent) })
+                    SlippagePresetChip(preset = preset, onClick = { intents.onSlippagePresetClick(preset.percent) })
                 }
             }
             Spacer(modifier = Modifier.height(ChipsToDescriptionGap))
@@ -115,7 +115,11 @@ internal fun PlacePredictionSlippageContent(
 }
 
 @Composable
-private fun ValueSection(state: SlippagePickerUM, onValueChange: (String) -> Unit) {
+internal fun SlippageValueSection(
+    state: SlippagePickerUM,
+    onValueChange: (String) -> Unit,
+    fieldModifier: Modifier = Modifier,
+) {
     val valueColor = if (state.value.isBlank()) {
         TangemTheme.colors3.text.tertiary
     } else {
@@ -130,6 +134,7 @@ private fun ValueSection(state: SlippagePickerUM, onValueChange: (String) -> Uni
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
         AmountTextField(
+            modifier = fieldModifier,
             value = state.value,
             decimals = SLIPPAGE_DECIMALS,
             onValueChange = onValueChange,
@@ -140,7 +145,7 @@ private fun ValueSection(state: SlippagePickerUM, onValueChange: (String) -> Uni
                 backgroundColor = Color.Transparent,
             ),
             isAutoResize = true,
-            visualTransformation = PercentVisualTransformation,
+            visualTransformation = SlippagePercentVisualTransformation,
         )
         state.error?.let { error ->
             Text(
@@ -154,7 +159,7 @@ private fun ValueSection(state: SlippagePickerUM, onValueChange: (String) -> Uni
 }
 
 @Composable
-private fun PresetChip(preset: SlippagePresetUM, onClick: () -> Unit) {
+internal fun SlippagePresetChip(preset: SlippagePresetUM, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = 40.dp)
@@ -173,7 +178,7 @@ private fun PresetChip(preset: SlippagePresetUM, onClick: () -> Unit) {
     }
 }
 
-private object PercentVisualTransformation : VisualTransformation {
+internal object SlippagePercentVisualTransformation : VisualTransformation {
 
     private const val PERCENT_SIGN = "%"
     private const val EMPTY_HINT = "0"

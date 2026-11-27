@@ -1,45 +1,44 @@
 package com.tangem.data.collectibles.pagination
 
-import com.tangem.domain.collectibles.models.CollectibleGachaMachineNft
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsPage
+import com.tangem.domain.collectibles.models.CollectibleNft
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.exception.EndOfPaginationException
 import com.tangem.pagination.fetcher.BatchFetcher
 import com.tangem.utils.coroutines.runSuspendCatching
 
 /**
- * Pages a machine's prize pool by 1-based page number.
+ * Pages a machine's prize pool with the cursor the backend returns in the response body, like
+ * [CollectibleGachaMachinesBatchFetcher] does for the machines list.
  *
- * Unlike the machines catalogue next door, this endpoint has no cursor — it reports `hasMore` and echoes the
- * page it served.
- *
- * @param fetchPage loads a single page: which machine, the page to read and the page size.
+ * @param fetchPage loads a single page: which machine, the cursor of the previous page (`null` for the first one)
+ *  and the page size.
  */
 internal class CollectibleGachaMachineNftsBatchFetcher(
     private val batchSize: Int,
     private val fetchPage: suspend (
         config: CollectibleGachaMachineNftsListConfig,
-        page: Int,
+        cursor: String?,
         limit: Int,
     ) -> CollectibleGachaMachineNftsPage,
-) : BatchFetcher<CollectibleGachaMachineNftsListConfig, List<CollectibleGachaMachineNft>> {
+) : BatchFetcher<CollectibleGachaMachineNftsListConfig, List<CollectibleNft>> {
 
     private var lastConfig: CollectibleGachaMachineNftsListConfig? = null
-    private var nextPage: Int = FIRST_PAGE
+    private var nextCursor: String? = null
 
     override suspend fun fetchFirst(
         requestParams: CollectibleGachaMachineNftsListConfig,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> {
+    ): BatchFetchResult<List<CollectibleNft>> {
         lastConfig = requestParams
-        nextPage = FIRST_PAGE
-        return runFetch(config = requestParams, page = FIRST_PAGE)
+        nextCursor = null
+        return runFetch(config = requestParams, cursor = null)
     }
 
     override suspend fun fetchNext(
         overrideRequestParams: CollectibleGachaMachineNftsListConfig?,
-        lastResult: BatchFetchResult<List<CollectibleGachaMachineNft>>,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> {
+        lastResult: BatchFetchResult<List<CollectibleNft>>,
+    ): BatchFetchResult<List<CollectibleNft>> {
         val config = overrideRequestParams
             ?: lastConfig
             ?: error("fetchFirst() must be called before fetchNext()")
@@ -48,31 +47,28 @@ internal class CollectibleGachaMachineNftsBatchFetcher(
             return BatchFetchResult.Error(EndOfPaginationException())
         }
 
+        if (lastResult is BatchFetchResult.Success && nextCursor == null) {
+            return BatchFetchResult.Error(EndOfPaginationException())
+        }
+
         lastConfig = config
-        return runFetch(config = config, page = nextPage)
+        return runFetch(config = config, cursor = nextCursor)
     }
 
     private suspend fun runFetch(
         config: CollectibleGachaMachineNftsListConfig,
-        page: Int,
-    ): BatchFetchResult<List<CollectibleGachaMachineNft>> = runSuspendCatching { fetchPage(config, page, batchSize) }
+        cursor: String?,
+    ): BatchFetchResult<List<CollectibleNft>> = runSuspendCatching { fetchPage(config, cursor, batchSize) }
         .fold(
             onSuccess = { fetched ->
-                // Advanced from the requested page, not the echoed one: a backend that repeats a page number
-                // would otherwise pin the pagination and refetch the same page forever.
-                nextPage = page + 1
+                nextCursor = fetched.nextCursor
 
                 BatchFetchResult.Success(
                     data = fetched.nfts,
                     isEmpty = fetched.nfts.isEmpty(),
-                    isLast = !fetched.hasMore,
+                    isLast = !fetched.hasMore || fetched.nextCursor == null,
                 )
             },
-            // A failed page keeps [nextPage] where it is, so a retry re-requests the page that failed.
             onFailure = { throwable -> BatchFetchResult.Error(throwable) },
         )
-
-    private companion object {
-        const val FIRST_PAGE = 1
-    }
 }

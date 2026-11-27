@@ -18,22 +18,36 @@ import kotlinx.collections.immutable.persistentListOf
  * A filter left at its default renders as [TangemFilterItemUM.Inactive] — a label and a chevron, with
  * no clear cross, since there is nothing to clear. A picked value renders as
  * [TangemFilterItemUM.Active], whose cross drops that filter back to its default.
+ *
+ * Without [typeCallbacks] the type is fixed by the caller, so only the network chip is built.
  */
 internal class EarnFilterChipsFactory(
     private val onNetworkClick: () -> Unit,
-    private val onTypeClick: () -> Unit,
     private val onNetworkClear: () -> Unit,
-    private val onTypeClear: () -> Unit,
+    private val typeCallbacks: TypeCallbacks?,
 ) {
 
-    /** Both chips shimmer until the applied filter and the network list have arrived. */
-    fun create(filter: EarnFilter?, networks: EarnNetworks?): ImmutableList<TangemFilterItemUM> {
-        if (filter == null || networks == null) return LOADING
+    constructor(
+        onNetworkClick: () -> Unit,
+        onTypeClick: () -> Unit,
+        onNetworkClear: () -> Unit,
+        onTypeClear: () -> Unit,
+    ) : this(
+        onNetworkClick = onNetworkClick,
+        onNetworkClear = onNetworkClear,
+        typeCallbacks = TypeCallbacks(onClick = onTypeClick, onClear = onTypeClear),
+    )
 
-        return persistentListOf(
-            networkChip(filter.earnFilterNetwork),
-            typeChip(filter.earnFilterType),
-        )
+    /** The chips shimmer until the applied filter and the network list have arrived. */
+    fun create(filter: EarnFilter?, networks: EarnNetworks?): ImmutableList<TangemFilterItemUM> {
+        if (filter == null || networks == null) return if (typeCallbacks == null) LOADING_NETWORK_ONLY else LOADING
+
+        val networkChip = networkChip(filter.earnFilterNetwork)
+        return if (typeCallbacks == null) {
+            persistentListOf(networkChip)
+        } else {
+            persistentListOf(networkChip, typeChip(filter.earnFilterType, typeCallbacks))
+        }
     }
 
     private fun networkChip(filter: EarnFilterNetwork): TangemFilterItemUM = when (filter) {
@@ -53,11 +67,11 @@ internal class EarnFilterChipsFactory(
         onClearClick = onNetworkClear,
     )
 
-    private fun typeChip(filter: EarnFilterType): TangemFilterItemUM = when (filter) {
+    private fun typeChip(filter: EarnFilterType, callbacks: TypeCallbacks): TangemFilterItemUM = when (filter) {
         EarnFilterType.ALL -> TangemFilterItemUM.Inactive(
             id = TYPE_ID,
             label = resourceReference(R.string.earn_filter_all_types),
-            onClick = onTypeClick,
+            onClick = callbacks.onClick,
         )
         EarnFilterType.STAKING,
         EarnFilterType.YIELD,
@@ -65,10 +79,12 @@ internal class EarnFilterChipsFactory(
         -> TangemFilterItemUM.Active(
             id = TYPE_ID,
             value = EarnFilterTypeConverter().convert(filter).title,
-            onClick = onTypeClick,
-            onClearClick = onTypeClear,
+            onClick = callbacks.onClick,
+            onClearClick = callbacks.onClear,
         )
     }
+
+    class TypeCallbacks(val onClick: () -> Unit, val onClear: () -> Unit)
 
     companion object {
 
@@ -78,6 +94,10 @@ internal class EarnFilterChipsFactory(
         val LOADING: ImmutableList<TangemFilterItemUM> = persistentListOf(
             TangemFilterItemUM.Loading(id = NETWORK_ID),
             TangemFilterItemUM.Loading(id = TYPE_ID),
+        )
+
+        val LOADING_NETWORK_ONLY: ImmutableList<TangemFilterItemUM> = persistentListOf(
+            TangemFilterItemUM.Loading(id = NETWORK_ID),
         )
     }
 }

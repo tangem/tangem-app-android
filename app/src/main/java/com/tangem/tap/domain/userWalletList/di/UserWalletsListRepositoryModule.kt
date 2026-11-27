@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.common.authentication.storage.AuthenticatedStorage
 import com.tangem.common.json.TangemSdkAdapter
 import com.tangem.common.services.secure.SecureStorage
@@ -74,7 +73,6 @@ internal object UserWalletsListRepositoryModule {
         walletRegistrationTrigger: Lazy<WalletRegistrationTrigger>,
         seenWalletCardReporter: Lazy<SeenWalletCardReporter>,
         tangemSdkManager: Lazy<TangemSdkManager>,
-        hotWalletFeatureToggles: HotWalletFeatureToggles,
     ): UserWalletsListRepository {
         val moshi = buildMoshi()
         val secureStorage = buildSecureStorage(applicationContext = applicationContext)
@@ -132,7 +130,6 @@ internal object UserWalletsListRepositoryModule {
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             walletRegistrationTrigger = walletRegistrationTrigger,
             seenWalletCardReporter = seenWalletCardReporter,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
         )
     }
 

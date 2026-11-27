@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.state.ToggleableState
 import com.tangem.core.ui.ds.badge.TangemBadgeColor
 import com.tangem.core.ui.ds.field.search.TangemFieldShape
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.ds.topbar.TangemTopBarType
 import com.tangem.core.ui.ds2.actionmessage.TangemActionMessage
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
@@ -17,6 +16,7 @@ import com.tangem.core.ui.ds2.fade.TangemFade
 import com.tangem.core.ui.ds2.filter.TangemFilterItem
 import com.tangem.core.ui.ds2.glowring.TangemGlowRing
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
+import com.tangem.core.ui.ds2.walleticon.TangemWalletIcon
 import com.tangem.core.ui.ds2.pagination.TangemPagination
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.menu.TangemMenu
@@ -46,8 +46,6 @@ internal sealed interface DsStoryBookPage : StoryBookPage
 
 internal data object StoryList : StoryBookPage
 
-internal data object ButtonsStory : StoryBookPage
-
 /** Story player showcase. Full-bleed: the player draws its own system bar insets. */
 internal data object StoriesV2Story : StoryBookPage
 
@@ -63,11 +61,6 @@ internal data class TangemCheckboxStory(
     val onRoundedCheckedChange: (Boolean) -> Unit,
     val isCircleChecked: Boolean,
     val onCircleCheckedChange: (Boolean) -> Unit,
-) : StoryBookPage
-
-internal data class TangemMessageStory(
-    val selectedEffect: TangemMessageEffect,
-    val onEffectChange: (TangemMessageEffect) -> Unit,
 ) : StoryBookPage
 
 internal data class NorthernLightsStory(
@@ -143,6 +136,22 @@ internal data class TangemLoaderStory(
     val selectedSize: TangemLoaderSize,
     val onSizeChange: (TangemLoaderSize) -> Unit,
 ) : DsStoryBookPage
+
+internal data class TangemWalletIconStory(
+    val type: Type,
+    val size: TangemWalletIcon.Size,
+    val cardsCount: Int,
+    val isFallback: Boolean,
+    val isColored: Boolean,
+    val onTypeChange: (Type) -> Unit,
+    val onSizeChange: (TangemWalletIcon.Size) -> Unit,
+    val onCardsCountChange: (Int) -> Unit,
+    val onFallbackToggle: () -> Unit,
+    val onColoredToggle: () -> Unit,
+) : DsStoryBookPage {
+
+    enum class Type { Card, Ring, MobileWallet }
+}
 
 internal data class TangemPaginationStory(
     val background: TangemPagination.Background,
@@ -1006,6 +1015,7 @@ internal data class TangemAvatarStory(
     val hasAccountIndicator: Boolean,
     val hasLetter: Boolean,
     val isRemoteAsset: Boolean,
+    val isIllustration: Boolean,
     val isRoundedSquare: Boolean,
     val onVariantChange: (Variant) -> Unit,
     val onAccountVariantChange: (AccountVariant) -> Unit,
@@ -1017,6 +1027,7 @@ internal data class TangemAvatarStory(
     val onAccountIndicatorToggle: () -> Unit,
     val onLetterToggle: () -> Unit,
     val onRemoteAssetToggle: () -> Unit,
+    val onIllustrationToggle: () -> Unit,
     val onRoundedSquareToggle: () -> Unit,
 ) : DsStoryBookPage {
 

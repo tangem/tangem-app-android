@@ -17,7 +17,7 @@ internal class JointOperationRefusalMessagesTest {
     private val messages = JointOperationRefusalMessages(onConfirm = { confirmed = true })
 
     @Test
-    fun `GIVEN the initiator WHEN confirmation THEN it asks to delete and the warning button confirms`() {
+    fun `GIVEN the initiator WHEN confirmation THEN it asks to cancel and the warning button confirms`() {
         // Arrange
         confirmed = false
 
@@ -26,8 +26,8 @@ internal class JointOperationRefusalMessagesTest {
         actual.firstAction.onClick()
 
         // Assert
-        assertThat(actual.title).isEqualTo(res(CoreUiR.string.joint_operation_delete_alert_title))
-        assertThat(actual.firstAction.title).isEqualTo(res(CoreUiR.string.common_delete))
+        assertThat(actual.title).isEqualTo(res(CoreUiR.string.joint_operation_cancel_alert_title))
+        assertThat(actual.firstAction.title).isEqualTo(res(CoreUiR.string.common_confirm))
         assertThat(actual.firstAction.isWarning).isTrue()
         assertThat(actual.secondAction?.title).isEqualTo(cancel())
         assertThat(confirmed).isTrue()

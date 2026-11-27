@@ -22,10 +22,8 @@ import com.tangem.core.ui.ds2.row.TangemRowTextRole
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
@@ -33,12 +31,12 @@ import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_warning_20
 import com.tangem.core.ui.utils.DateTimeFormatters
 import com.tangem.features.polymarket.impl.common.PolymarketConst
-import com.tangem.features.polymarket.impl.common.formatPolymarketEnteredAmount
 import com.tangem.features.polymarket.impl.common.formatPolymarketMoney
 import com.tangem.features.polymarket.impl.common.formatPolymarketShares
 import com.tangem.features.polymarket.impl.placeprediction.entity.MarketHeaderUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.ViewPositionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.title
 import com.tangem.features.polymarket.impl.placeprediction.model.PlacePredictionStatusIntents
 import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PlacePredictionPreviewIntents
 import com.tangem.features.polymarket.impl.placeprediction.ui.components.PredictionMarketBlock
@@ -47,7 +45,6 @@ import com.tangem.features.polymarket.impl.placeprediction.ui.preview.PlaceResul
 import com.tangem.utils.StringsSigns.DASH_SIGN
 import org.joda.time.DateTime
 import org.joda.time.DateTimeZone
-import androidx.annotation.StringRes
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 
 @Composable
@@ -118,9 +115,7 @@ private fun ResultIcon(result: PlaceResultUM) {
 
     when (result) {
         is PlaceResultUM.Filled -> TangemStatusIcon(kind = TangemStatusIcon.Kind.Checkmark, modifier = modifier)
-        is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
-        -> TangemStatusIcon(
+        is PlaceResultUM.PartiallyFilled -> TangemStatusIcon(
             kind = TangemStatusIcon.Kind.Checkmark,
             modifier = modifier,
             tint = TangemTheme.colors3.icon.status.warning,
@@ -136,9 +131,7 @@ private fun ResultBanner(result: PlaceResultUM) {
         is PlaceResultUM.Filled,
         is PlaceResultUM.StillProcessing,
         -> Unit
-        is PlaceResultUM.PartiallyFilled,
-        is PlaceResultUM.Submitted,
-        -> TangemMessageBanner(
+        is PlaceResultUM.PartiallyFilled -> TangemMessageBanner(
             title = resourceReference(R.string.prediction_place_result_partial_banner_title),
             description = resourceReference(R.string.prediction_place_result_partial_banner_description),
             variant = TangemMessageBanner.Variant.Warning,
@@ -169,7 +162,6 @@ private fun ResultRows(result: PlaceResultUM, market: MarketHeaderUM, side: Pred
         is PlaceResultUM.Filled -> result.shares
         is PlaceResultUM.PartiallyFilled -> result.shares
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> return
     }
@@ -203,7 +195,6 @@ private fun SaleCostRow(result: PlaceResultUM) {
         )
         is PlaceResultUM.PartiallyFilled -> listOf(R.string.prediction_fee_sheet_total to result.total)
         is PlaceResultUM.NotFilled,
-        is PlaceResultUM.Submitted,
         is PlaceResultUM.StillProcessing,
         -> return
     }
@@ -231,40 +222,9 @@ private fun DetailRow(title: TextReference, value: String) {
 
 private fun PlaceResultUM.variant(): TangemStatusScreen.Variant = when (this) {
     is PlaceResultUM.Filled -> TangemStatusScreen.Variant.Success
-    is PlaceResultUM.PartiallyFilled,
-    is PlaceResultUM.Submitted,
-    -> TangemStatusScreen.Variant.Warning
+    is PlaceResultUM.PartiallyFilled -> TangemStatusScreen.Variant.Warning
     is PlaceResultUM.NotFilled -> TangemStatusScreen.Variant.Error
     is PlaceResultUM.StillProcessing -> TangemStatusScreen.Variant.Neutral
-}
-
-private fun PlaceResultUM.title(side: PredictionOrderSide): TextReference = when (this) {
-    is PlaceResultUM.Filled -> resourceReference(
-        when (side) {
-            PredictionOrderSide.BUY -> R.string.prediction_place_result_placed_title
-            PredictionOrderSide.SELL -> R.string.prediction_close_result_sold_title
-        },
-        wrappedList(collateralAmount.formatPolymarketEnteredAmount()),
-    )
-    is PlaceResultUM.PartiallyFilled -> combinedReference(
-        resourceReference(side.partialTitle()),
-        stringReference(value = "\n"),
-        resourceReference(
-            R.string.prediction_place_result_partial_amount,
-            wrappedList(
-                filledCollateral.formatPolymarketEnteredAmount(),
-                requestedCollateral.formatPolymarketEnteredAmount(),
-            ),
-        ),
-    )
-    is PlaceResultUM.NotFilled -> resourceReference(
-        when (side) {
-            PredictionOrderSide.BUY -> R.string.prediction_place_result_no_fill_title
-            PredictionOrderSide.SELL -> R.string.prediction_close_result_no_fill_title
-        },
-    )
-    is PlaceResultUM.Submitted -> resourceReference(R.string.prediction_place_result_partial_title)
-    is PlaceResultUM.StillProcessing -> resourceReference(R.string.prediction_place_delayed_timeout_title)
 }
 
 private fun PlaceResultUM.description(): TextReference = when (this) {
@@ -272,14 +232,7 @@ private fun PlaceResultUM.description(): TextReference = when (this) {
     is PlaceResultUM.Filled,
     is PlaceResultUM.PartiallyFilled,
     is PlaceResultUM.NotFilled,
-    is PlaceResultUM.Submitted,
     -> stringReference(placedAt.formatPlacedAt())
-}
-
-@StringRes
-private fun PredictionOrderSide.partialTitle(): Int = when (this) {
-    PredictionOrderSide.BUY -> R.string.prediction_place_result_partial_title
-    PredictionOrderSide.SELL -> R.string.prediction_close_result_partially_sold_title
 }
 
 private fun Long.formatPlacedAt(): String = DateTimeFormatters.formatDate(
@@ -304,7 +257,6 @@ private fun PlacePredictionStatusContentPreview(
                 is PlaceResultUM.Filled -> ViewPositionUM.Available
                 is PlaceResultUM.PartiallyFilled -> ViewPositionUM.Awaiting
                 is PlaceResultUM.NotFilled,
-                is PlaceResultUM.Submitted,
                 is PlaceResultUM.StillProcessing,
                 -> ViewPositionUM.Hidden
             },

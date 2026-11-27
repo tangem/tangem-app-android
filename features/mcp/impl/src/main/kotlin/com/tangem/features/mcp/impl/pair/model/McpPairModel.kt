@@ -21,6 +21,7 @@ import com.tangem.domain.mcp.models.McpDeviceVerification
 import com.tangem.domain.mcp.models.analytics.McpAuthorizationAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.mcp.models.McpWalletNotLinkedException
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.repository.WalletsRepository
@@ -28,14 +29,19 @@ import com.tangem.domain.wallets.usecase.EnableAddressesSharingUseCase
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
+import com.tangem.features.mcp.api.analytics.McpAnalyticsErrorCode
 import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.McpPairComponent
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** The service answered the approval without an error, but did not grant the access. */
+private const val REFUSED_ERROR_CODE = "refused"
 
 @Suppress("LongParameterList")
 @ModelScoped
@@ -48,6 +54,7 @@ internal class McpPairModel @Inject constructor(
     private val mcpRepository: McpRepository,
     private val enableAddressesSharingUseCase: EnableAddressesSharingUseCase,
     private val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase,
+    private val walletLinkGate: McpWalletLinkGate,
     private val walletsRepository: WalletsRepository,
     private val messageSender: UiMessageSender,
     private val analytics: AnalyticsEventHandler,
@@ -63,7 +70,9 @@ internal class McpPairModel @Inject constructor(
     val portfolioFetcher: PortfolioFetcher = portfolioFetcherFactory.create(
         mode = PortfolioFetcher.Mode.All(isOnlyMultiCurrency = true),
         scope = modelScope,
-    )
+    ).let { fetcher ->
+        if (walletLinkGate.isEnabled) LinkableWalletsPortfolioFetcher(fetcher, walletLinkGate::canBeLinked) else fetcher
+    }
 
     private val connectState = MutableStateFlow(ConnectState())
     private val verification = MutableStateFlow<McpDeviceVerification?>(value = null)
@@ -74,6 +83,8 @@ internal class McpPairModel @Inject constructor(
 
     private val requestPushPermissionChannel = Channel<Unit>(Channel.BUFFERED)
 
+    private val pendingConnect = PendingConnectTracker()
+
     /** One-shot requests to launch the system push permission prompt, consumed by the component. */
     val requestPushPermission: Flow<Unit> = requestPushPermissionChannel.receiveAsFlow()
 
@@ -83,7 +94,10 @@ internal class McpPairModel @Inject constructor(
     init {
         analytics.send(McpAuthorizationAnalyticsEvent.ConnectionReceived())
         modelScope.launch {
-            if (selectInitialWallet()) observeSelectedWallet()
+            if (selectInitialWallet()) {
+                observeSelectedWallet()
+                if (walletLinkGate.isEnabled) closeSelectorOnSelection()
+            }
         }
         loadVerification()
     }
@@ -92,7 +106,7 @@ internal class McpPairModel @Inject constructor(
         modelScope.launch {
             mcpRepository.getDeviceVerification(userCode = params.request.userCode)
                 .fold(
-                    ifLeft = { error -> onPairFailed(McpAuthorizationErrorCode.of(error)) },
+                    ifLeft = { error -> onPairFailed(McpAnalyticsErrorCode.of(error)) },
                     ifRight = { loaded ->
                         verification.value = loaded
                         analytics.send(McpAuthorizationAnalyticsEvent.AgentConnectionRequested(loaded))
@@ -110,13 +124,18 @@ internal class McpPairModel @Inject constructor(
     }
 
     fun onPushPermissionResult() {
+        val walletId = if (walletLinkGate.isEnabled) {
+            pendingConnect.walletAwaitingPushPermission() ?: return
+        } else {
+            selectorController.selectedAccountSync?.userWalletId
+        }
         // The granted flag alone is unreliable: an already-granted-but-OS-disabled app returns true
         // instantly, and pre-Android 13 there is no runtime permission at all.
         if (systemNotificationsStateProvider.areNotificationsEnabled()) {
             connectState.update { it.copy(isPushDenied = false) }
-            selectorController.selectedAccountSync?.userWalletId
-                ?.let { pair(it) }
+            walletId?.let { pair(it) }
         } else {
+            pendingConnect.clear()
             connectState.value = ConnectState(isConnecting = false, isPushDenied = true)
             analytics.send(McpAuthorizationAnalyticsEvent.NoticePushPermissionRequired())
         }
@@ -144,10 +163,12 @@ internal class McpPairModel @Inject constructor(
         appScope.launch { mcpRepository.rejectDeviceVerification(verification) }
     }
 
-    /**
-     * The button stays in loading for the whole chain: the push check first, then the pairing request.
-     */
     private fun onConnect(wallet: UserWallet) {
+        if (walletLinkGate.isEnabled) onConnectWithLinking(wallet) else onConnectLegacy(wallet)
+    }
+
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun onConnectLegacy(wallet: UserWallet) {
         connectState.update { it.copy(isConnecting = true) }
         verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
         modelScope.launch {
@@ -162,51 +183,99 @@ internal class McpPairModel @Inject constructor(
         }
     }
 
-    /**
-     * A wallet the authentication service does not know yet cannot be authorized, and binding it runs on the
-     * main wallet screen. The agent is left waiting and the user is sent to do the binding themselves.
-     */
-    private fun showWalletNeedsSyncAlert() {
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_title),
-                message = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_description),
-                firstActionBuilder = {
-                    EventMessageAction(
-                        title = resourceReference(R.string.common_got_it),
-                        onClick = onDismissRequest,
-                    )
-                },
-            ),
-        )
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun showWalletNeedsSyncAlert() = messageSender.send(walletNeedsSyncDialog())
+
+    private fun onConnectWithLinking(wallet: UserWallet) {
+        if (connectState.value.isConnecting || connectState.value.isConnected) return
+        pendingConnect.startLinking(wallet.walletId)
+        connectState.update { it.copy(isConnecting = true) }
+        verification.value?.let { analytics.send(McpAuthorizationAnalyticsEvent.ButtonApprove(it)) }
+        modelScope.launch {
+            if (linkWallet(wallet)) {
+                continueConnect(wallet.walletId)
+            } else {
+                finishConnect()
+            }
+        }
+    }
+
+    private suspend fun linkWallet(wallet: UserWallet): Boolean {
+        val result = walletLinkGate.ensureLinked(wallet)
+        if (result == McpLinkResult.TryLater) {
+            messageSender.send(retryLaterDialog())
+        }
+        return result == McpLinkResult.Linked
+    }
+
+    private fun continueConnect(walletId: UserWalletId) {
+        if (systemNotificationsStateProvider.areNotificationsEnabled()) {
+            pair(walletId)
+        } else {
+            pendingConnect.startAwaitingPushPermission(walletId)
+            requestPushPermissionChannel.trySend(Unit)
+        }
+    }
+
+    private fun finishConnect() {
+        pendingConnect.clear()
+        connectState.update { it.copy(isConnecting = false) }
     }
 
     /** The client and the scope are never chosen here, they are echoed back from the verification. */
-    private fun pair(walletId: UserWalletId) {
+    private fun pair(walletId: UserWalletId, isRelinkAllowed: Boolean = true) {
         val verification = verification.value
         if (verification == null) {
-            onPairFailed(McpAuthorizationErrorCode.UNKNOWN)
+            onPairFailed(McpAnalyticsErrorCode.UNKNOWN)
             return
         }
 
         modelScope.launch {
             mcpRepository.approveDeviceVerification(verification = verification, walletId = walletId)
                 .fold(
-                    ifLeft = { error -> onPairFailed(McpAuthorizationErrorCode.of(error)) },
+                    ifLeft = { error ->
+                        if (error is McpWalletNotLinkedException && walletLinkGate.isEnabled && isRelinkAllowed) {
+                            relinkAndPair(walletId)
+                        } else {
+                            onPairFailed(McpAnalyticsErrorCode.of(error))
+                        }
+                    },
                     ifRight = { result ->
                         if (result.isSuccess) {
                             onPaired(verification, walletId)
                         } else {
-                            onPairFailed(McpAuthorizationErrorCode.REFUSED)
+                            onPairFailed(REFUSED_ERROR_CODE)
                         }
                     },
                 )
         }
     }
 
+    /**
+     * The local mark said the wallet is linked, but the backend does not know it: the mark is dropped, the wallet is
+     * linked again and the same approval is retried once.
+     */
+    private suspend fun relinkAndPair(walletId: UserWalletId) {
+        val wallet = portfolioFetcher.data.first().balances[walletId]?.userWallet
+        if (wallet == null) {
+            onPairFailed(McpAnalyticsErrorCode.UNKNOWN)
+            return
+        }
+        pendingConnect.startLinking(walletId)
+        when (walletLinkGate.relink(wallet)) {
+            McpLinkResult.Linked -> pair(walletId = walletId, isRelinkAllowed = false)
+            McpLinkResult.TryLater -> {
+                messageSender.send(retryLaterDialog())
+                finishConnect()
+            }
+            McpLinkResult.Dismissed, McpLinkResult.NotSupported -> finishConnect()
+        }
+    }
+
     private fun onPaired(verification: McpDeviceVerification, walletId: UserWalletId) {
         analytics.send(McpAuthorizationAnalyticsEvent.AgentConnected(verification))
         shareAddresses(walletId)
+        pendingConnect.clear()
         connectState.update { it.copy(isConnecting = false, isConnected = true) }
         // Replaces instead of pushing: there is nothing to go back to once the agent is connected.
         stackNavigation.replaceAll(McpPairRoutes.Success)
@@ -230,13 +299,8 @@ internal class McpPairModel @Inject constructor(
      */
     private fun onPairFailed(errorCode: String) {
         analytics.send(McpAuthorizationAnalyticsEvent.AuthorizationFailed(errorCode))
-        connectState.update { it.copy(isConnecting = false) }
-        messageSender.send(
-            DialogMessage(
-                title = resourceReference(R.string.common_something_went_wrong),
-                message = resourceReference(R.string.common_try_again_later),
-            ),
-        )
+        finishConnect()
+        messageSender.send(retryLaterDialog())
         router.pop()
     }
 
@@ -247,6 +311,7 @@ internal class McpPairModel @Inject constructor(
             ?: balances.values.firstOrNull()
         val accountId = portfolio?.accountsBalance?.mainAccount?.accountId
         if (accountId == null) {
+            if (walletLinkGate.isEnabled) messageSender.send(noCompatibleWalletDialog())
             router.pop()
             return false
         }
@@ -257,25 +322,43 @@ internal class McpPairModel @Inject constructor(
     private fun observeSelectedWallet() {
         combine(
             flow = portfolioFetcher.data,
-            flow2 = selectorController.selectedAccount
-                .filterNotNull()
-                .runningReduce { _, new ->
-                    val isWalletRegistered = walletsRepository
-                        .isWalletRegistered(new.userWalletId)
-                    if (!isWalletRegistered) {
-                        showWalletNeedsSyncAlert()
-                    } else {
-                        stackNavigation.pop()
-                    }
-                    new
-                }
-                .flatMapLatest { selectorController.selectedAccountWithData(portfolioFetcher) }
-                .filterNotNull(),
+            flow2 = selectedWalletWithData(),
             flow3 = connectState,
             flow4 = verification,
             transform = ::createState,
         )
             .onEach { state -> uiState.value = state }
+            .launchIn(modelScope)
+    }
+
+    private fun selectedWalletWithData(): Flow<Pair<UserWallet, AccountStatus.CryptoPortfolio>> {
+        return if (walletLinkGate.isEnabled) {
+            selectorController.selectedAccountWithData(portfolioFetcher).filterNotNull()
+        } else {
+            selectedWalletWithDataLegacy()
+        }
+    }
+
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    private fun selectedWalletWithDataLegacy(): Flow<Pair<UserWallet, AccountStatus.CryptoPortfolio>> {
+        return selectorController.selectedAccount
+            .filterNotNull()
+            .runningReduce { _, new ->
+                val isWalletRegistered = walletsRepository.isWalletRegistered(new.userWalletId)
+                if (!isWalletRegistered) {
+                    showWalletNeedsSyncAlert()
+                } else {
+                    stackNavigation.pop()
+                }
+                new
+            }
+            .flatMapLatest { selectorController.selectedAccountWithData(portfolioFetcher) }
+            .filterNotNull()
+    }
+
+    private fun closeSelectorOnSelection() {
+        selectorController.selectedAccount.filterNotNull().drop(1)
+            .onEach { stackNavigation.pop() }
             .launchIn(modelScope)
     }
 
@@ -297,7 +380,11 @@ internal class McpPairModel @Inject constructor(
                 name = stringReference(wallet.name),
                 isAccountMode = false,
                 isMultiChoice = portfolios.balances.size > 1,
-                onClick = { stackNavigation.pushNew(McpPairRoutes.PortfolioSelector) },
+                onClick = {
+                    if (!walletLinkGate.isEnabled || !connectState.value.isConnecting) {
+                        stackNavigation.pushNew(McpPairRoutes.PortfolioSelector)
+                    }
+                },
             ),
             notificationsWarning = if (connect.isPushDenied) notificationsWarning else null,
             connectButton = McpConnectButtonUM(
@@ -311,26 +398,48 @@ internal class McpPairModel @Inject constructor(
         )
     }
 
-    private fun createAgent(verification: McpDeviceVerification): McpAgentUM {
-        val clientName = verification.clientName
-        return if (clientName != null) {
-            McpAgentUM(
-                name = stringReference(clientName),
-                origin = verification.clientOrigin?.let(::stringReference),
-                iconUrl = verification.clientIconUrl,
-            )
-        } else {
-            McpAgentUM(
-                name = stringReference(verification.clientOrigin ?: verification.userCode),
-                origin = null,
-                iconUrl = verification.clientIconUrl,
-            )
-        }
-    }
-
     private data class ConnectState(
         val isConnecting: Boolean = false,
         val isPushDenied: Boolean = false,
         val isConnected: Boolean = false,
     )
 }
+
+private fun retryLaterDialog() = DialogMessage(
+    title = resourceReference(R.string.common_something_went_wrong),
+    message = resourceReference(R.string.common_try_again_later),
+)
+
+private fun noCompatibleWalletDialog() = DialogMessage(
+    title = resourceReference(R.string.mcp_connection_request_no_compatible_wallet_title),
+    message = resourceReference(R.string.mcp_connection_request_no_compatible_wallet_description),
+)
+
+private fun createAgent(verification: McpDeviceVerification): McpAgentUM {
+    val clientName = verification.clientName
+    return if (clientName != null) {
+        McpAgentUM(
+            name = stringReference(clientName),
+            origin = verification.clientOrigin?.let(::stringReference),
+            iconUrl = verification.clientIconUrl,
+        )
+    } else {
+        McpAgentUM(
+            name = stringReference(verification.clientOrigin ?: verification.userCode),
+            origin = null,
+            iconUrl = verification.clientIconUrl,
+        )
+    }
+}
+
+@RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+private fun walletNeedsSyncDialog() = DialogMessage(
+    title = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_title),
+    message = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_description),
+    firstActionBuilder = {
+        EventMessageAction(
+            title = resourceReference(R.string.common_got_it),
+            onClick = onDismissRequest,
+        )
+    },
+)

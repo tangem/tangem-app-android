@@ -24,6 +24,7 @@ class GenerateBuyTangemCardLinkUseCase(
     enum class Source(val utmCampaign: String) {
         Creation("prospect"),
         Settings("users"),
+        AllServices("users"),
         Backup("backup"),
         Upgrade("upgrade"),
         Welcome("welcome"),

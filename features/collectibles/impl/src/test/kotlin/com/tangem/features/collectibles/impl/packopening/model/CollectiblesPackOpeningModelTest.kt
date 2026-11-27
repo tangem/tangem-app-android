@@ -13,6 +13,7 @@ import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.core.res.R
+import com.tangem.core.ui.ds2.toast.TangemToast
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -20,7 +21,7 @@ import com.tangem.core.ui.format.bigdecimal.anyDecimals
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.core.ui.message.EventMessage
-import com.tangem.core.ui.message.SnackbarMessage
+import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.models.BuybackError
@@ -123,7 +124,7 @@ internal class CollectiblesPackOpeningModelTest {
             imagePreloader,
             getRegionStatusUseCase,
         )
-        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.ALLOWED
+        coEvery { getRegionStatusUseCase(any(), any()) } returns CollectiblesRegionStatus.Allowed
         every { userWalletsListRepository.userWallets } returns MutableStateFlow(listOf(userWallet))
         every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Opened(PACK))
         statusFlow.value = onboarded(usdcAmount = "1000")
@@ -237,7 +238,7 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN the reward card WHEN keep card tapped THEN machine details opens`() = runTest {
+    fun `GIVEN the reward card WHEN keep card tapped THEN machine details opens with a success toast`() = runTest {
         // Arrange
         val model = startModel()
 
@@ -245,7 +246,10 @@ internal class CollectiblesPackOpeningModelTest {
         model.reveal().onKeepCardClick()
 
         // Assert
-        verify(exactly = 1) { router.pop() }
+        verify(exactly = 1) {
+            messageSender.send(KEEP_CARD_TOAST)
+            router.pop()
+        }
     }
 
     @Test
@@ -404,7 +408,7 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN a failure before the payment WHEN approve tapped THEN a snackbar is shown`() = runTest {
+    fun `GIVEN a failure before the payment WHEN approve tapped THEN an error toast is shown`() = runTest {
         // Arrange
         every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Failed.PurchaseFailed)
         val message = slot<EventMessage>()
@@ -416,7 +420,7 @@ internal class CollectiblesPackOpeningModelTest {
         advanceUntilIdle()
 
         // Assert
-        assertThat(message.captured).isInstanceOf(SnackbarMessage::class.java)
+        assertThat(message.captured).isEqualTo(errorToast(resourceReference(R.string.common_something_went_wrong)))
         assertThat(model.reveal().stage).isEqualTo(Stage.Order)
     }
 
@@ -440,7 +444,7 @@ internal class CollectiblesPackOpeningModelTest {
     @Test
     fun `GIVEN the pack cannot be opened WHEN approve tapped THEN the failure screen replaces the order`() = runTest {
         // Arrange
-        every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Failed.OpenFailed)
+        every { openCollectiblePackUseCase(any(), any(), any()) } returns flowOf(OpenPackStep.Failed.OpenFailed(TX_ID))
         val model = startModel()
         var shownSheet: CollectiblesConfirmOrderBottomSheetConfig? = null
         model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -450,7 +454,7 @@ internal class CollectiblesPackOpeningModelTest {
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { router.replaceCurrent(CollectiblesRoute.PackOpenFailed, any()) }
+        verify(exactly = 1) { router.replaceCurrent(CollectiblesRoute.PackOpenFailed(TX_ID), any()) }
         assertThat(shownSheet).isNull()
     }
 
@@ -565,7 +569,7 @@ internal class CollectiblesPackOpeningModelTest {
 
         // Assert
         verify(exactly = 2) {
-            messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+            messageSender.send(errorToast(resourceReference(R.string.common_something_went_wrong)))
         }
         verify(exactly = 0) { openCollectiblePackUseCase(any(), any(), any()) }
     }
@@ -608,8 +612,8 @@ internal class CollectiblesPackOpeningModelTest {
             CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback(
                 amount = "+" + usdc("42.5"),
                 price = usdc("51", minDecimals = 0),
-                cardImageUrl = "https://tangem.com/front.png",
-                cardTitle = "2024 Series One #216",
+                cardImageUrl = "https://tangem.com/thumbnail.png",
+                cardTitle = "2024 #216 Pikachu",
             ),
         )
         verify(exactly = 0) { messageSender.send(any()) }
@@ -636,7 +640,7 @@ internal class CollectiblesPackOpeningModelTest {
         // Assert
         assertThat(sheetWhileLoading).isNull()
         assertThat(shownSheet).isInstanceOf(CollectiblesConfirmOrderBottomSheetConfig.AutoBuyback::class.java)
-        verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
+        verify(exactly = 1) { imagePreloader.preload(PACK.images.thumbnail) }
     }
 
     @Test
@@ -751,6 +755,27 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
+    fun `GIVEN the vault is short of the total WHEN approve tapped THEN a not enough funds error toast is shown`() =
+        runTest {
+            // Arrange
+            coEvery { getMachineUseCase(any(), any()) } returns createMachine(
+                price = BigDecimal("50"),
+                feeAmount = BigDecimal("1"),
+            ).right()
+            statusFlow.value = onboarded(usdcAmount = "50.99")
+            val model = startModel()
+
+            // Act
+            model.content().onApproveClick()
+            advanceUntilIdle()
+
+            // Assert
+            val notEnoughFunds = resourceReference(R.string.collectibles_confirm_order_not_enough_funds_button)
+            verify(exactly = 1) { messageSender.send(errorToast(notEnoughFunds)) }
+            verify(exactly = 0) { openCollectiblePackUseCase(any(), any(), any()) }
+        }
+
+    @Test
     fun `GIVEN the screen opens WHEN model created THEN the vault link is re-checked`() = runTest {
         // Act
         startModel()
@@ -801,8 +826,8 @@ internal class CollectiblesPackOpeningModelTest {
             advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageFrontUrl!!) }
-            verify(exactly = 1) { imagePreloader.preload(PACK.imageBackUrl!!) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.front) }
+            verify(exactly = 1) { imagePreloader.preload(PACK.images.back) }
         }
 
         @Test
@@ -1341,28 +1366,31 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN the sale completes WHEN sell back tapped THEN machine details opens with a snackbar`() = runTest {
-            // Arrange
-            coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
-            val model = openPack()
+        fun `GIVEN the sale completes WHEN sell back tapped THEN machine details opens with a success toast`() =
+            runTest {
+                // Arrange
+                coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
+                val model = openPack()
 
-            // Act
-            model.reveal().onSellBackClick()
-            advanceUntilIdle()
+                // Act
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
 
-            // Assert
-            verify(exactly = 1) {
-                messageSender.send(
-                    SnackbarMessage(
-                        message = resourceReference(
-                            id = R.string.collectibles_open_pack_sell_back_success,
-                            formatArgs = wrappedList("$42.50"),
+                // Assert
+                verify(exactly = 1) {
+                    messageSender.send(
+                        TangemToastMessage(
+                            label = resourceReference(
+                                id = R.string.collectibles_open_pack_sell_back_success,
+                                formatArgs = wrappedList("$42.50"),
+                            ),
+                            appearance = TangemToast.Appearance.Success,
+                            isClosable = false,
                         ),
-                    ),
-                )
-                router.pop()
+                    )
+                    router.pop()
+                }
             }
-        }
 
         @Test
         fun `GIVEN a sale in progress WHEN back, close or keep card tapped THEN the screen stays`() = runTest {
@@ -1381,6 +1409,7 @@ internal class CollectiblesPackOpeningModelTest {
             assertThat(model.reveal().sellBack).isEqualTo(IN_PROGRESS_BUTTON)
             assertThat(model.reveal().isKeepCardEnabled).isFalse()
             verify(exactly = 0) {
+                messageSender.send(KEEP_CARD_TOAST)
                 router.pop()
                 router.popTo(any<Route>(), any())
             }
@@ -1390,7 +1419,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN a restricted region WHEN sell back tapped THEN the restriction is shown and no sale starts`() =
             runTest {
                 // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.RESTRICTED
+                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Restricted(countryCode = "US")
                 val model = openPack()
                 var shownSheet: CollectiblesConfirmOrderBottomSheetConfig? = null
                 model.bottomSheetNavigation.subscribe { event -> shownSheet = event.transformer(shownSheet) }
@@ -1401,30 +1430,26 @@ internal class CollectiblesPackOpeningModelTest {
 
                 // Assert
                 assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
-                assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted)
+                assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
                 verify(exactly = 0) { router.pop() }
             }
 
         @Test
-        fun `GIVEN the region check fails WHEN sell back tapped THEN a generic error is shown and no sale starts`() =
-            runTest {
-                // Arrange
-                coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.UNKNOWN
-                val model = openPack()
+        fun `GIVEN the region check fails WHEN sell back tapped THEN the sale starts`() = runTest {
+            // Arrange
+            coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
+            coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
+            val model = openPack()
 
-                // Act
-                model.reveal().onSellBackClick()
-                advanceUntilIdle()
+            // Act
+            model.reveal().onSellBackClick()
+            advanceUntilIdle()
 
-                // Assert
-                assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
-                verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
-                }
-                coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
-            }
+            // Assert
+            coVerify(exactly = 1) { buybackCollectibleUseCase(userWallet, PACK.nftAddress) }
+        }
 
         @Test
         fun `GIVEN a sale in progress WHEN sell back tapped again THEN no second sale starts`() = runTest {
@@ -1456,10 +1481,10 @@ internal class CollectiblesPackOpeningModelTest {
 
                 // Assert
                 assertThat(packOpening.reveal().sellBack).isEqualTo(model.button)
-                if (model.snackbar == null) {
+                if (model.toast == null) {
                     verify(exactly = 0) { messageSender.send(any()) }
                 } else {
-                    verify(exactly = 1) { messageSender.send(SnackbarMessage(message = model.snackbar)) }
+                    verify(exactly = 1) { messageSender.send(errorToast(model.toast)) }
                 }
                 verify(exactly = 0) { router.pop() }
                 packOpening.onDestroy()
@@ -1469,17 +1494,17 @@ internal class CollectiblesPackOpeningModelTest {
             FailedSaleModel(
                 failure = BuybackError.Cancelled,
                 button = AVAILABLE_BUTTON,
-                snackbar = null,
+                toast = null,
             ),
             FailedSaleModel(
                 failure = BuybackError.CardRefused,
                 button = AVAILABLE_BUTTON,
-                snackbar = null,
+                toast = null,
             ),
             FailedSaleModel(
                 failure = BuybackError.Unexpected,
                 button = AVAILABLE_BUTTON,
-                snackbar = resourceReference(R.string.unexpected_error_description),
+                toast = resourceReference(R.string.unexpected_error_description),
             ),
         )
 
@@ -1499,7 +1524,7 @@ internal class CollectiblesPackOpeningModelTest {
             assertThat(model.reveal().sellBack).isEqualTo(UNAVAILABLE_BUTTON)
             assertThat(model.reveal().isKeepCardEnabled).isTrue()
             verify(exactly = 1) {
-                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                messageSender.send(errorToast(resourceReference(R.string.common_something_went_wrong)))
             }
             coVerify(exactly = 2) { getBuybackOfferUseCase(any(), any()) }
         }
@@ -1521,7 +1546,7 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN no offer yet WHEN keep card tapped THEN machine details opens`() = runTest {
+        fun `GIVEN no offer yet WHEN keep card tapped THEN machine details opens with a success toast`() = runTest {
             // Arrange
             coEvery { getBuybackOfferUseCase(any(), any()) } returns null.right()
             val model = openPack(isOfferSettled = false)
@@ -1531,7 +1556,10 @@ internal class CollectiblesPackOpeningModelTest {
 
             // Assert
             assertThat(model.reveal().isKeepCardEnabled).isTrue()
-            verify(exactly = 1) { router.pop() }
+            verify(exactly = 1) {
+                messageSender.send(KEEP_CARD_TOAST)
+                router.pop()
+            }
             model.onDestroy()
         }
 
@@ -1558,7 +1586,7 @@ internal class CollectiblesPackOpeningModelTest {
     internal data class FailedSaleModel(
         val failure: BuybackError,
         val button: SellBackButtonUM,
-        val snackbar: TextReference?,
+        val toast: TextReference?,
     )
 
     internal data class ThemeVideoModel(val isDarkTheme: Boolean, val videoUrl: String)
@@ -1660,3 +1688,12 @@ internal class CollectiblesPackOpeningModelTest {
 }
 
 private typealias MachineResult = Either<CollectiblesError, CollectibleGachaMachine>
+
+private val KEEP_CARD_TOAST = TangemToastMessage(
+    label = resourceReference(R.string.collectibles_open_pack_keep_card_success),
+    appearance = TangemToast.Appearance.Success,
+    isClosable = false,
+)
+
+private fun errorToast(label: TextReference) =
+    TangemToastMessage(label = label, appearance = TangemToast.Appearance.Error, isClosable = false)

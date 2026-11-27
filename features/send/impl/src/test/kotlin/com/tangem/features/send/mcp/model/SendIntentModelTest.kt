@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -25,6 +24,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.error.SendIntentError
 import com.tangem.domain.transaction.models.SendIntent
 import com.tangem.domain.transaction.usecase.GetSendIntentUseCase
+import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.send.api.mcp.SendIntentComponent
 import com.tangem.features.send.impl.R
 import com.tangem.features.send.mcp.SendIntentSendRouteConverter
@@ -442,7 +442,7 @@ internal class SendIntentModelTest {
         // Arrange
         val model = createModel(testScope = this)
         advanceUntilIdle()
-        val expectedRoute = AppRoute.Send(
+        val expectedRoute = SendFeatureEntry.Send(
             userWalletId = walletId,
             currency = usdt,
             transactionId = null,
@@ -467,7 +467,7 @@ internal class SendIntentModelTest {
     @ValueSource(strings = ["", "another_intent"])
     fun `GIVEN another send on top WHEN proceed THEN it is preserved below the new send`(intentId: String) = runTest {
         // Arrange
-        val existing = AppRoute.Send(
+        val existing = SendFeatureEntry.Send(
             userWalletId = walletId,
             currency = usdt,
             intentId = intentId.takeIf(String::isNotEmpty),
@@ -488,7 +488,7 @@ internal class SendIntentModelTest {
     @Test
     fun `GIVEN sell redirect send on top WHEN proceed THEN intent send is pushed without replacing it`() = runTest {
         // Arrange
-        val sellRedirect = AppRoute.Send(userWalletId = walletId, currency = usdt, transactionId = "sell-tx")
+        val sellRedirect = SendFeatureEntry.Send(userWalletId = walletId, currency = usdt, transactionId = "sell-tx")
         rootStack = listOf(sellRedirect)
         val model = createModel(testScope = this)
         advanceUntilIdle()
@@ -507,7 +507,7 @@ internal class SendIntentModelTest {
     fun `GIVEN equal send covered by another send WHEN proceed THEN covering send is preserved`(transactionId: String) =
         runTest {
             // Arrange
-            val covering = AppRoute.Send(
+            val covering = SendFeatureEntry.Send(
                 userWalletId = walletId,
                 currency = usdt,
                 transactionId = transactionId.takeIf(String::isNotEmpty),
@@ -743,7 +743,7 @@ internal class SendIntentModelTest {
         fun `GIVEN equal send covered by another screen WHEN proceed THEN load failed is sent instead of continue`() =
             runTest {
                 // Arrange
-                rootStack = listOf(expectedSendRoute(), AppRoute.Send(userWalletId = walletId, currency = usdt))
+                rootStack = listOf(expectedSendRoute(), SendFeatureEntry.Send(userWalletId = walletId, currency = usdt))
                 val model = createModel(testScope = this)
                 advanceUntilIdle()
 

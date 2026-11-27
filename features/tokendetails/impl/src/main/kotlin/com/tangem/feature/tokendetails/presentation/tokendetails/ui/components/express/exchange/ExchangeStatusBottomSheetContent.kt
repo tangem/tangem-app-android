@@ -135,7 +135,7 @@ private fun Notification(state: ExchangeStatusNotification) {
     ) { notification ->
         when (notification) {
             is ExchangeStatusNotification.CommonNotification -> {
-                MessageBanner(messageUM = notification.messageUM)
+                MessageBanner(state = notification.messageUM)
             }
             is ExchangeStatusNotification.TokenRefunded -> {
                 CurrencyNotification(

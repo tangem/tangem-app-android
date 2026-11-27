@@ -2,7 +2,11 @@ package com.tangem.data.polymarket
 
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
+import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
+import com.tangem.data.polymarket.error.ProblemDetailParser
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketActivity
 import com.tangem.domain.polymarket.model.PolymarketActivityError
@@ -38,7 +42,11 @@ import kotlin.time.Duration.Companion.seconds
 internal class DefaultPolymarketActivityRepositoryTest {
 
     private val api: PolymarketApi = mockk()
-    private val repository = DefaultPolymarketActivityRepository(api, TestingCoroutineDispatcherProvider())
+    private val repository = DefaultPolymarketActivityRepository(
+        api = api,
+        problemDetailParser = ProblemDetailParser(Moshi.Builder().build()),
+        dispatchers = TestingCoroutineDispatcherProvider(),
+    )
     private val addresses: PolymarketAddresses = mockk {
         every { userWalletId } returns UserWalletId("011")
         every { depositWalletAddress } returns "0xdeposit"
@@ -173,6 +181,35 @@ internal class DefaultPolymarketActivityRepositoryTest {
         assertThat(actual.leftOrNull()).isInstanceOf(PolymarketActivityError.Unknown::class.java)
     }
 
+    @Test
+    fun `GIVEN 403 WALLET_NOT_AUTHORIZED WHEN reconciling THEN returns WalletNotAuthorized`() = runTest {
+        // Arrange
+        coEvery { api.reconcileDeposits(any(), any()) } returns forbidden(body = WALLET_NOT_AUTHORIZED)
+
+        // Act
+        val actual = repository.reconcileDeposits(addresses)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Left(PolymarketActivityError.WalletNotAuthorized))
+    }
+
+    @Test
+    fun `GIVEN 403 without a code WHEN reconciling THEN returns Unknown with the status`() = runTest {
+        // Arrange
+        coEvery { api.reconcileDeposits(any(), any()) } returns forbidden(body = "forbidden")
+
+        // Act
+        val actual = repository.reconcileDeposits(addresses)
+
+        // Assert
+        assertThat(actual).isEqualTo(Either.Left(PolymarketActivityError.Unknown(httpCode = 403, detail = "forbidden")))
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun forbidden(body: String): ApiResponse<PolymarketDepositReconcileResponse> = ApiResponse.Error(
+        ApiResponseError.HttpException(code = Code.FORBIDDEN, message = "Forbidden", errorBody = body),
+    ) as ApiResponse<PolymarketDepositReconcileResponse>
+
     private fun provideTestModels() = listOf(
         activity().copy(type = "TRANSFER"),
         activity().copy(occurredAt = "garbage"),
@@ -183,4 +220,8 @@ internal class DefaultPolymarketActivityRepositoryTest {
     private fun activity() = PolymarketActivityDto(
         id = "operation-1", type = "DEPOSIT", occurredAt = "2026-09-28T13:00:00+03:00", amount = "10.00",
     )
+
+    private companion object {
+        const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+    }
 }

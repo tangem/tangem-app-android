@@ -67,6 +67,7 @@ internal class WalletLoadingStateFactory(
                 is UserWallet.Cold -> WalletType.Cold
                 is UserWallet.Hot -> WalletType.Hot
             },
+            isMultiCurrency = userWallet.isMultiCurrency,
             tangemPayMainUM = TangemPayMainUM.Empty,
             moneyAccountMainUM = MoneyAccountMainUM.Empty,
             polymarketWalletBlockUM = PolymarketWalletBlockUM.Hidden,

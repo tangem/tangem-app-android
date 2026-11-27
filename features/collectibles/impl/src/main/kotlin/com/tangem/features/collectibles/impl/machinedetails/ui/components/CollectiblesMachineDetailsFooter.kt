@@ -36,8 +36,9 @@ internal fun CollectiblesPackDetailsFooter(
                 modifier = Modifier.fillMaxWidth(),
                 variant = TangemButton.Variant.Primary,
                 size = TangemButton.Size.X12,
-                text = state.buyButtonText,
-                isLoading = state.isBuyLoading,
+                text = state.buyButton.textRef,
+                isLoading = state.buyButton.isLoading,
+                isEnabled = state.buyButton.isEnabled,
                 onClick = state.onBuyClick,
             )
         }

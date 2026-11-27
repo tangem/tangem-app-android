@@ -5,6 +5,7 @@ import arrow.core.raise.either
 import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.models.wallet.UserWallet
@@ -26,11 +27,12 @@ class SaveWalletUseCase(
         userWallet: UserWallet,
         canOverride: Boolean = false,
         analyticsSource: AnalyticsParam.ScreensSources? = null,
+        mobileWalletOrigin: MobileWalletOrigin = MobileWalletOrigin.Created,
     ): Either<SaveWalletError, Unit> {
         return either {
             val isNewUserWallet =
                 userWalletsListRepository.userWalletsSync().none { it.walletId == userWallet.walletId }
-            val savedUserWallet = userWalletsListRepository.saveWithoutLock(userWallet, canOverride)
+            val savedUserWallet = userWalletsListRepository.saveWithoutLock(userWallet, canOverride, mobileWalletOrigin)
                 .onRight { trackColdWalletAddedIfNeeded(analyticsSource, it) }
                 .bind()
 

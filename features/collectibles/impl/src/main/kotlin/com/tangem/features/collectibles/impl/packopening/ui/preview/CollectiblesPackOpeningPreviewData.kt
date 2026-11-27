@@ -4,6 +4,7 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.collectibles.models.CollectibleImages
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
 import com.tangem.features.collectibles.impl.packopening.model.converter.CollectiblesRewardCardConverter
@@ -17,13 +18,17 @@ internal object CollectiblesPackOpeningPreviewData {
     private val pack = OpenedCollectiblePack(
         txId = "preview",
         nftAddress = "",
-        imageFrontUrl = "https://nft-dev.collectorcrypt.com/front/2026090150C5275487",
-        imageBackUrl = "https://nft-dev.collectorcrypt.com/back/2026090150C5275487",
+        images = CollectibleImages(
+            front = "[REDACTED_ENV_URL]",
+            back = "[REDACTED_ENV_URL]",
+            thumbnail = "[REDACTED_ENV_URL]",
+        ),
         rarity = CollectibleRarity.UNCOMMON,
         gradingCompany = "PSA",
+        gradeNum = "10",
         gradingId = "00000000",
         year = "2024",
-        set = "Series One",
+        cardName = "Pikachu",
         serialNumber = "216",
         insuredValue = BigDecimal("62"),
     )

@@ -8,15 +8,19 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.tangempay.model.bankofframp.BankAccount
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
+import com.tangem.features.tangempay.withdraw.bank.BankWithdrawSourceAccount
+import com.tangem.features.tangempay.withdraw.bank.bankOfframpTransfer
 import com.tangem.features.tangempay.withdraw.bank.bankWithdrawSource
 import com.tangem.features.tangempay.withdraw.bank.form.model.BankWithdrawFormField
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
 import com.tangem.features.tangempay.withdraw.bank.model.NewRecipientDraft
 import com.tangem.features.tangempay.withdraw.bank.offrampDestination
 import com.tangem.features.tangempay.withdraw.bank.personalFormValues
+import com.tangem.features.tangempay.withdraw.bank.speiDestination
 import com.tangem.features.tangempay.withdraw.bank.success.state.TangemPayBankWithdrawSuccessUM.RowUM
 import com.tangem.features.tangempay.withdraw.hub.bankAccount
 import com.tangem.test.core.ProvideTestModels
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -43,6 +48,8 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
     private val defaultLocale = Locale.getDefault()
     private val defaultZone: DateTimeZone = DateTimeZone.getDefault()
     private val onCloseClick: () -> Unit = {}
+    private val paymentAccount = BankWithdrawSourceAccount.Payment(UserWalletId("011"))
+    private val moneyAccount = BankWithdrawSourceAccount.Money(UserWalletId("011"), productInstanceId = "instance-1")
     private val shownAt = DateTime(2028, 5, 2, 9, 41, DateTimeZone.UTC).millis
     private val businessFormValues = personalFormValues -
         BankWithdrawFormField.FirstName -
@@ -190,8 +197,81 @@ internal class TangemPayBankWithdrawSuccessUMFactoryTest {
         override fun toString(): String = description
     }
 
-    private fun create(draft: BankWithdrawDraft) = TangemPayBankWithdrawSuccessUMFactory.create(
+    @ParameterizedTest
+    @MethodSource("provideTitleAmountModels")
+    fun `GIVEN source account and MXN toggle WHEN built THEN title states the total only for the account on MXN`(
+        model: TitleAmountModel,
+    ) {
+        // Act
+        val actual = create(
+            draft = model.draft,
+            sourceAccount = model.sourceAccount,
+            isMxnEnabled = model.isMxnEnabled,
+        )
+
+        // Assert
+        assertThat(actual.title).isEqualTo(
+            resourceReference(R.string.tangempay_withdraw_bank_success_title, wrappedList(model.expectedAmount)),
+        )
+    }
+
+    private fun provideTitleAmountModels() = listOf(
+        TitleAmountModel(
+            sourceAccount = paymentAccount,
+            isMxnEnabled = true,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
+            expectedAmount = "$500",
+        ),
+        TitleAmountModel(
+            sourceAccount = moneyAccount,
+            isMxnEnabled = false,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
+            expectedAmount = "$500",
+        ),
+        TitleAmountModel(
+            sourceAccount = moneyAccount,
+            isMxnEnabled = true,
+            draft = savedDraft().copy(networkFee = BigDecimal("0.03")),
+            expectedAmount = "$501.03",
+        ),
+        TitleAmountModel(
+            sourceAccount = moneyAccount,
+            isMxnEnabled = true,
+            draft = savedDraft().copy(
+                amount = BigDecimal("3.00"),
+                destination = speiDestination(),
+                networkFee = BigDecimal("0.01"),
+            ),
+            expectedAmount = "$3.55",
+        ),
+        TitleAmountModel(
+            sourceAccount = moneyAccount,
+            isMxnEnabled = true,
+            draft = savedDraft().copy(
+                amount = BigDecimal("3.00"),
+                destination = speiDestination(),
+                networkFee = BigDecimal("0.01"),
+                transfer = bankOfframpTransfer(sourceAmount = BigDecimal("3.60")),
+            ),
+            expectedAmount = "$3.61",
+        ),
+    )
+
+    internal data class TitleAmountModel(
+        val sourceAccount: BankWithdrawSourceAccount,
+        val isMxnEnabled: Boolean,
+        val draft: BankWithdrawDraft,
+        val expectedAmount: String,
+    )
+
+    private fun create(
+        draft: BankWithdrawDraft,
+        sourceAccount: BankWithdrawSourceAccount = paymentAccount,
+        isMxnEnabled: Boolean = true,
+    ) = TangemPayBankWithdrawSuccessUMFactory.create(
         draft = draft,
+        sourceAccount = sourceAccount,
+        isMxnEnabled = isMxnEnabled,
         shownAt = shownAt,
         onCloseClick = onCloseClick,
     )

@@ -20,6 +20,7 @@ import io.mockk.mockk
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import kotlin.time.Duration.Companion.seconds
 import com.tangem.core.ui.R as CoreUiR
 
 internal class PolymarketSessionKeyMessagesFactoryTest {
@@ -42,6 +43,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
 
         private fun provideTestModels() = listOf(
             OutcomeModel(success(ACTIVATE), expected = null),
+            OutcomeModel(success(ACTIVATE_SIGNED), expected = null),
             OutcomeModel(success(REACTIVATE), expected = null),
             OutcomeModel(success(EXTEND), expected = null),
             OutcomeModel(success(PAUSE), expected = null),
@@ -52,6 +54,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
                 failure(ACTIVATE, isAfterRevocation = true),
                 error(R.string.prediction_session_key_toast_reactivation_failed_revoked),
             ),
+            OutcomeModel(failure(ACTIVATE_SIGNED), error(R.string.prediction_session_key_toast_activation_failed)),
             OutcomeModel(failure(REACTIVATE), error(R.string.prediction_session_key_toast_activation_failed)),
             OutcomeModel(
                 failure(REACTIVATE, isAfterRevocation = true),
@@ -78,6 +81,12 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             OutcomeModel(
                 failure(EXTEND, error = BACKEND_BUSY, isAfterRevocation = true),
                 error(R.string.prediction_session_key_toast_extension_failed),
+            ),
+            OutcomeModel(failure(ACTIVATE, error = WALLET_BUSY), error(R.string.prediction_session_key_wallet_busy)),
+            OutcomeModel(failure(REVOKE, error = WALLET_BUSY), error(R.string.prediction_session_key_wallet_busy)),
+            OutcomeModel(
+                failure(REACTIVATE, error = WALLET_BUSY, isAfterRevocation = true),
+                error(R.string.prediction_session_key_toast_reactivation_failed_revoked),
             ),
             OutcomeModel(
                 failure(REACTIVATE, error = IN_PROGRESS, isAfterRevocation = true),
@@ -128,6 +137,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.REVOKED, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(ACTIVATE, PolymarketSessionKeyOperationStage.CHECKING_READINESS, ACTIVATION_IN_PROGRESS),
+            RunningModel(ACTIVATE_SIGNED, PolymarketSessionKeyOperationStage.AUTHORIZING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
             RunningModel(REACTIVATE, PolymarketSessionKeyOperationStage.AUTHORIZING, ACTIVATION_IN_PROGRESS),
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
@@ -174,6 +184,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
     private companion object {
         const val ADDRESS = "0x1111111111111111111111111111111111111111"
         val ACTIVATE = PolymarketSessionKeyOperationRequest.Activate
+        val ACTIVATE_SIGNED = PolymarketSessionKeyOperationRequest.ActivateSigned(mockk(relaxed = true))
         val REACTIVATE = PolymarketSessionKeyOperationRequest.Reactivate
         val EXTEND = PolymarketSessionKeyOperationRequest.Extend
         val REVOKE = PolymarketSessionKeyOperationRequest.Revoke(sessionKeyAddress = ADDRESS)
@@ -185,6 +196,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
         )
         val IN_PROGRESS = PolymarketSessionKeyLifecycleError.OperationInProgress
         val BACKEND_BUSY = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.SessionKeyBusy)
+        val WALLET_BUSY = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletBusy(5.seconds))
         val GENERIC = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network)
         val UNSETTLED = PolymarketSessionKeyLifecycleError.Unsettled(sessionKey = mockk())
         val ACTIVATION_IN_PROGRESS = R.string.prediction_session_key_toast_activation_in_progress

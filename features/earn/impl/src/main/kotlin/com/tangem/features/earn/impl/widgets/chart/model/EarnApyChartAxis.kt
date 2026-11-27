@@ -9,6 +9,7 @@ import kotlinx.datetime.plus
 import java.math.BigDecimal
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 
@@ -20,37 +21,57 @@ internal object EarnApyChartAxis {
     /** A month that starts this close before the next one is too narrow to hold its own name. */
     private const val MIN_LEADING_MONTH_DAYS = 15
 
-    private const val STEP_TOLERANCE = 1e-9
+    /** Values summed or divided from a step land a hair off a round one, so the zero grid line could print `-0%`. */
+    const val VALUE_TOLERANCE = 1e-9
+
     private val NICE_MULTIPLIERS = listOf(1, 2, 3, 5, 10)
 
     /**
      * Grid lines sit on round values (`0 / 3 / 6 / 9%`) and the axis tops out at the last of them. Splitting the
      * tallest column into equal thirds instead labels lines like 3.58% as `4%`. Three intervals is all the chart
-     * height holds.
+     * height holds. The axis starts at 0 unless a column is negative: then it reaches down to the first grid line
+     * below the lowest one, and the step comes from the whole span, so the grid stays within four intervals.
      */
-    fun scaleOf(tallestColumn: Double): EarnApyScale {
-        if (tallestColumn <= 0.0) {
+    fun scaleOf(lowestColumn: Double, tallestColumn: Double): EarnApyScale {
+        val span = maxOf(tallestColumn, 0.0) - minOf(lowestColumn, 0.0)
+        if (span <= 0.0) {
             return EarnApyScale(
+                min = 0.0,
                 max = GRID_INTERVALS.toDouble(),
                 step = 1.0,
                 decimals = 0,
             )
         }
 
-        val rawStep = tallestColumn / GRID_INTERVALS
+        val rawStep = span / GRID_INTERVALS
         val exponent = floor(log10(rawStep)).toInt()
         val magnitude = BigDecimal.ONE.scaleByPowerOfTen(exponent)
         val step = NICE_MULTIPLIERS
             .map { multiplier -> magnitude.multiply(multiplier.toBigDecimal()) }
-            .first { candidate -> candidate.toDouble() >= rawStep * (1 - STEP_TOLERANCE) }
+            .first { candidate -> candidate.toDouble() >= rawStep * (1 - VALUE_TOLERANCE) }
             .stripTrailingZeros()
 
+        val max = when {
+            lowestColumn >= 0.0 -> step.multiply(GRID_INTERVALS.toBigDecimal())
+            tallestColumn <= 0.0 -> BigDecimal.ZERO
+            else -> step.multiply(stepsAbove(value = tallestColumn, step = step))
+        }
+        val min = if (lowestColumn >= 0.0) {
+            BigDecimal.ZERO
+        } else {
+            step.multiply(stepsAbove(value = -lowestColumn, step = step)).negate()
+        }
+
         return EarnApyScale(
-            max = step.multiply(GRID_INTERVALS.toBigDecimal()).toDouble(),
+            min = min.toDouble(),
+            max = max.toDouble(),
             step = step.toDouble(),
             decimals = step.scale().coerceAtLeast(0),
         )
     }
+
+    private fun stepsAbove(value: Double, step: BigDecimal): BigDecimal =
+        BigDecimal.valueOf(ceil(value / step.toDouble() - VALUE_TOLERANCE).coerceAtLeast(1.0))
 
     /**
      * Every month the columns reach into counts, the one the last column runs into included, but only the latest

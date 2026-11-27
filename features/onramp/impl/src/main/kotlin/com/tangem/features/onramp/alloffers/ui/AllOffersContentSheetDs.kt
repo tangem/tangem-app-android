@@ -13,14 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.layout.IntrinsicMeasurable
-import androidx.compose.ui.layout.IntrinsicMeasureScope
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.MeasurePolicy
-import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,17 +28,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
-import com.tangem.core.ui.ds.message.TangemMessage
+import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.TopNavigation
-import com.tangem.core.ui.ds2.modal.reportMeasuredHeight
+import com.tangem.core.ui.ds2.modal.modalHeightFromMeasure
 import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.ds2.topnavigation.TangemNavigationText
@@ -139,7 +132,7 @@ private fun AllOffersSheetContentDs(
     Column(modifier = Modifier.fillMaxWidth()) {
         // Standalone marketing banner at the top of the sheet (DS3 -> wrap in the redesign theme).
         // Renders nothing when no matching campaign, so it adds no space in the common case.
-        IntrinsicFreeBoxDs {
+        Column(modifier = Modifier.modalHeightFromMeasure()) {
             TangemThemeRedesign {
                 marketingBannerComponent.Content(
                     Modifier
@@ -167,7 +160,7 @@ private fun AllOffersSheetContentDs(
                     is AllOffersStateUM.Content -> {
                         if (shouldShowOffersScreen) {
                             state.currentMethod?.let { method ->
-                                IntrinsicFreeBoxDs {
+                                Column(modifier = Modifier.modalHeightFromMeasure()) {
                                     OffersBasedOnPaymentMethodContentDs(
                                         offers = method.offers,
                                         linkedMarketingBannerComponent = linkedMarketingBannerComponent,
@@ -186,41 +179,6 @@ private fun AllOffersSheetContentDs(
             }
         }
     }
-}
-
-// The banner pager and the offers' subcomposing images throw on the intrinsic-size queries TangemModal makes.
-@RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-@Composable
-private fun IntrinsicFreeBoxDs(content: @Composable () -> Unit) {
-    Layout(
-        content = content,
-        modifier = Modifier.reportMeasuredHeight(),
-        measurePolicy = IntrinsicFreeMeasurePolicyDs,
-    )
-}
-
-private object IntrinsicFreeMeasurePolicyDs : MeasurePolicy {
-
-    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val placeables = measurables.map { it.measure(constraints) }
-        val width = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
-        val height = placeables.sumOf { it.height }
-        return layout(width, height) {
-            var y = 0
-            placeables.forEach { placeable ->
-                placeable.placeRelative(x = 0, y = y)
-                y += placeable.height
-            }
-        }
-    }
-
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = 0
-
-    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = 0
-
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = 0
-
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = 0
 }
 
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
@@ -396,7 +354,7 @@ private fun AllOffersErrorDs(errorNotification: NotificationUM) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
     ) {
-        TangemMessage(config = errorNotification.config)
+        MessageBanner(config = errorNotification.config, variant = TangemMessageBanner.Variant.Light)
     }
 }
 

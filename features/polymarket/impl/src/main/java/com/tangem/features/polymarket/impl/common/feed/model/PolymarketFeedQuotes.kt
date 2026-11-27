@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.common.feed.model
 
+import com.tangem.domain.polymarket.model.PolymarketCryptoWindowPhase
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketSportsState
@@ -16,9 +17,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.sample
 
+/** @property isCryptoUpDownEnabled a crypto window is followed by the clock: the backend never marks one live */
 internal class PolymarketFeedQuotes(
     private val observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    private val isEnabled: Boolean,
+    private val isSportsEnabled: Boolean,
+    private val isCryptoUpDownEnabled: Boolean = false,
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -26,8 +29,9 @@ internal class PolymarketFeedQuotes(
         feed: PolymarketCategoryFeed,
         sports: StateFlow<PolymarketSportsState>,
         isResumed: StateFlow<Boolean>,
+        now: Flow<Long> = flowOf(0L),
     ): Flow<Map<String, PolymarketLiveQuote>> {
-        if (!isEnabled) return flowOf(emptyMap())
+        if (!isSportsEnabled && !isCryptoUpDownEnabled) return flowOf(emptyMap())
         return channelFlow {
             var displayed = emptyMap<String, PolymarketLiveQuote>()
             combine(
@@ -35,12 +39,14 @@ internal class PolymarketFeedQuotes(
                 flow2 = sports,
                 flow3 = feed.visibleEventIds,
                 flow4 = isResumed,
-            ) { state, games, visible, resumed ->
+                flow5 = now,
+            ) { state, games, visible, resumed, nowMillis ->
                 if (resumed) {
                     assetIds(
                         events = state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id),
                         sports = games,
                         visible = visible,
+                        nowMillis = nowMillis,
                     )
                 } else {
                     emptySet()
@@ -62,15 +68,10 @@ internal class PolymarketFeedQuotes(
         events: List<PolymarketEvent>,
         sports: PolymarketSportsState,
         visible: Set<String>,
+        nowMillis: Long,
     ): Set<String> {
-        val first = events.indexOfFirst { it.id in visible }
-        if (first < 0) return emptySet()
-        val last = events.indexOfLast { it.id in visible }
-        return events.subList(
-            fromIndex = (first - PREFETCHED_NEIGHBOURS).coerceAtLeast(0),
-            toIndex = (last + PREFETCHED_NEIGHBOURS + 1).coerceAtMost(events.size),
-        ).asSequence()
-            .filter { it.isLiveForQuotes(sports.events[it.id]) }
+        return events.nearScreen(visible).asSequence()
+            .filter { it.isFollowed(sports.events[it.id], nowMillis) }
             .flatMap { it.markets.asSequence() }
             .flatMap { it.outcomes.asSequence() }
             .map { it.assetId }
@@ -78,8 +79,16 @@ internal class PolymarketFeedQuotes(
             .toSet()
     }
 
+    private fun PolymarketEvent.isFollowed(game: PolymarketSportsState.Game?, nowMillis: Long): Boolean {
+        val window = cryptoWindow?.takeIf { isCryptoUpDownEnabled }
+        return if (window != null) {
+            window.phaseAt(nowMillis) == PolymarketCryptoWindowPhase.LIVE
+        } else {
+            isSportsEnabled && isLiveForQuotes(game)
+        }
+    }
+
     private companion object {
-        const val PREFETCHED_NEIGHBOURS = 5
         const val BATCH_INTERVAL_MILLIS = 300L
     }
 }

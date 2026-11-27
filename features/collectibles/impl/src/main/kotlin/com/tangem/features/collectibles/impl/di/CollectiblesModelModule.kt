@@ -4,10 +4,12 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.features.collectibles.impl.discovery.model.CollectiblesDiscoveryModel
 import com.tangem.features.collectibles.impl.nftdetails.model.CollectiblesNftDetailsModel
+import com.tangem.features.collectibles.impl.activitylog.model.CollectiblesActivityLogModel
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryModel
 import com.tangem.features.collectibles.impl.machinedetails.model.CollectiblesMachineDetailsModel
 import com.tangem.features.collectibles.impl.main.model.CollectiblesMainModel
 import com.tangem.features.collectibles.impl.onboarding.model.CollectiblesOnboardingModel
+import com.tangem.features.collectibles.impl.packopenfailed.model.CollectiblesPackOpenFailedModel
 import com.tangem.features.collectibles.impl.packopening.model.CollectiblesPackOpeningModel
 import com.tangem.features.collectibles.impl.stories.model.CollectiblesStoriesModel
 import dagger.Binds
@@ -49,6 +51,16 @@ internal interface CollectiblesModelModule {
     @IntoMap
     @ClassKey(CollectiblesPackOpeningModel::class)
     fun bindCollectiblesPackOpeningModel(impl: CollectiblesPackOpeningModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(CollectiblesPackOpenFailedModel::class)
+    fun bindCollectiblesPackOpenFailedModel(impl: CollectiblesPackOpenFailedModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(CollectiblesActivityLogModel::class)
+    fun bindCollectiblesActivityLogModel(impl: CollectiblesActivityLogModel): Model
 
     @Binds
     @IntoMap

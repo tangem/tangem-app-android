@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.campaign
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -21,6 +20,8 @@ import com.tangem.features.tangempay.common.TangemPayCampaignMessages
 import com.tangem.features.tangempay.common.TangemPayMessagesFactory
 import com.tangem.features.tangempay.common.tariffPlanState
 import com.tangem.features.tangempay.components.TangemPayCampaignIssueCardComponent
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,9 +120,12 @@ internal class TangemPayCampaignIssueCardModel @Inject constructor(
         paymentAccountStatusFetcher.invoke(params.userWalletId)
         val status = currentStatus()
         if (status == null) {
-            router.replaceAll(AppRoute.Wallet)
+            router.replaceAll(WalletFeatureEntry)
         } else {
-            router.replaceAll(AppRoute.Wallet, AppRoute.TangemPayDetails(status = status, initialRoute = initialRoute))
+            router.replaceAll(
+                WalletFeatureEntry,
+                TangemPayDetailsFeatureEntry(status = status, initialRoute = initialRoute),
+            )
         }
     }
 

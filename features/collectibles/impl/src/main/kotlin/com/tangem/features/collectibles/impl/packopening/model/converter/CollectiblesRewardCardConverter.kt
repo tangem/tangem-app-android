@@ -5,10 +5,10 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.OpenedCollectiblePack
+import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardAccent
 import com.tangem.features.collectibles.impl.packopening.ui.state.RewardCardUM
-import com.tangem.utils.StringsSigns.NUMBER_SIGN
 
 /** The won card as the reward shows it. */
 internal object CollectiblesRewardCardConverter {
@@ -17,11 +17,20 @@ internal object CollectiblesRewardCardConverter {
         return RewardCardUM(
             rarity = pack.rarity.toLabel(),
             accent = pack.rarity.toAccent(),
-            title = listOfNotNull(pack.year, pack.set).joinToString(separator = " "),
-            editionNumber = pack.serialNumber.toNumber(),
-            marketValue = pack.insuredValue.formatUsd(),
-            frontImageUrl = pack.imageFrontUrl,
-            backImageUrl = pack.imageBackUrl,
+            title = CollectibleCardNameFormatter.title(
+                year = pack.year,
+                serialNumber = pack.serialNumber,
+                cardName = pack.cardName,
+            ),
+            subtitle = CollectibleCardNameFormatter.subtitle(
+                grade = CollectibleCardNameFormatter.grade(
+                    gradingCompany = pack.gradingCompany,
+                    gradeNum = pack.gradeNum,
+                ),
+                insuredValue = pack.insuredValue?.formatUsd(),
+            ),
+            frontImageUrl = pack.images.front,
+            backImageUrl = pack.images.back,
         )
     }
 
@@ -40,6 +49,4 @@ internal object CollectiblesRewardCardConverter {
         CollectibleRarity.RARE -> RewardCardAccent.Blue
         CollectibleRarity.EPIC -> RewardCardAccent.Violet
     }
-
-    private fun String?.toNumber(): String = this?.let { "$NUMBER_SIGN$it" }.orEmpty()
 }

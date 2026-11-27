@@ -39,6 +39,7 @@ import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationRecipientListUM
+import com.tangem.features.send.api.subcomponents.destination.entity.DestinationTextFieldUM
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeExtraInfo
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
@@ -63,6 +64,7 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import java.math.BigInteger
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
@@ -336,6 +338,35 @@ internal class SendConfirmModelTest : SendModelTestBase() {
             verify(exactly = 1) { sendConfirmAlertFactory.getGenericErrorState(any(), any()) }
             coVerify(exactly = 0) { sendTransactionUseCase(any(), any(), any()) }
         }
+
+        @Test
+        fun `GIVEN custom nonce in fee selector WHEN verifyAndSend THEN transfer is built with that nonce`() =
+            runTest {
+                // Arrange
+                val customNonce = BigInteger.valueOf(13)
+                val resultFlow = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+                every { feeSelectorCheckReloadListener.checkReloadResultFlow } returns resultFlow
+                val state = normalFeeState(feeNonce = FeeNonce.Nonce(nonce = customNonce, onNonceChange = {}))
+                createSendConfirmModel(this, confirmParams(state))
+                advanceUntilIdle()
+
+                // Act
+                resultFlow.tryEmit(true)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    createTransferTransactionUseCase(
+                        amount = any(),
+                        fee = any<Fee>(),
+                        memo = any(),
+                        destination = any(),
+                        userWalletId = any(),
+                        network = any(),
+                        nonce = customNonce,
+                    )
+                }
+            }
     }
 
     @Nested
@@ -891,6 +922,58 @@ internal class SendConfirmModelTest : SendModelTestBase() {
     }
 
     @Nested
+    inner class DestinationResult {
+
+        @Test
+        fun `GIVEN recipient resolved to another address WHEN onDestinationResult THEN parent is told and fee reloaded`() =
+            runTest {
+                // Arrange
+                val callback =
+                    mockk<com.tangem.features.send.send.confirm.SendConfirmComponent.ModelCallback>(relaxed = true)
+                val params = MutableParamsContainer(
+                    defaultSendConfirmParams(state = normalFeeState()).copy(callback = callback),
+                )
+                val sut = createSendConfirmModel(this, params)
+                advanceUntilIdle()
+                val resolved = recipient(actualAddress = "0xRESOLVED")
+
+                // Act
+                sut.onDestinationResult(resolved)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { callback.onDestinationResult(resolved) }
+                coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate() }
+            }
+
+        @Test
+        fun `GIVEN same recipient address WHEN onDestinationResult again THEN fee is not reloaded again`() = runTest {
+            // Arrange
+            val sut = createSendConfirmModel(this, confirmParams(normalFeeState()))
+            advanceUntilIdle()
+            sut.onDestinationResult(recipient(actualAddress = "0xRESOLVED"))
+            advanceUntilIdle()
+
+            // Act
+            sut.onDestinationResult(recipient(actualAddress = "0xRESOLVED"))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { feeSelectorReloadTrigger.triggerUpdate() }
+        }
+
+        private fun recipient(actualAddress: String): DestinationUM.Content {
+            val addressField = mockk<DestinationTextFieldUM.RecipientAddress>(relaxed = true) {
+                every { this@mockk.actualAddress } returns actualAddress
+            }
+            return mockk(relaxed = true) {
+                every { isInitialized } returns true
+                every { addressTextField } returns addressField
+            }
+        }
+    }
+
+    @Nested
     inner class JointOperation {
 
         private lateinit var blockchain: String
@@ -1058,6 +1141,29 @@ internal class SendConfirmModelTest : SendModelTestBase() {
             // Assert
             assertThat(whileLinking.isSending).isTrue()
             assertThat((sut.uiState.value.confirmUM as ConfirmUM.Content).isSending).isFalse()
+        }
+
+        @Test
+        fun `GIVEN the operation already exists WHEN onSendClick THEN the summary opens without an alert`() = runTest {
+            // Arrange
+            val onSendTransaction: () -> Unit = mockk(relaxed = true)
+            coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
+            coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
+            coEvery {
+                jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), any())
+            } returns JointOperationCreateError.AlreadyCreated.left()
+            val sut = createSendConfirmModel(this, jointConfirmParams(onSendTransaction))
+            advanceUntilIdle()
+
+            // Act
+            sut.onSendClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sut.uiState.value.confirmUM).isInstanceOf(ConfirmUM.Success::class.java)
+            verify(exactly = 1) { onSendTransaction() }
+            verify(exactly = 0) { sendConfirmAlertFactory.getJointSlotBusyState() }
+            coVerify(exactly = 0) { jointSendDelegate.submitOperation(any()) }
         }
 
         @Test
@@ -1252,6 +1358,35 @@ internal class SendConfirmModelTest : SendModelTestBase() {
                         jointComposition = AnalyticsParam.JointComposition(membersCount = 3, threshold = 2),
                     )
                 }
+            }
+
+        @Test
+        fun `GIVEN the operation already exists WHEN onSendClick THEN success analytics are sent without an error`() =
+            runTest {
+                // Arrange
+                coEvery { jointSendDelegate.findJointAccount(any(), jointAccount) } returns storedJointAccount
+                coEvery { jointSendDelegate.isSafeDeployed(any(), any()) } returns true
+                coEvery {
+                    jointSendDelegate.prepareOperation(jointAccount, any(), any(), any(), any())
+                } returns JointOperationCreateError.AlreadyCreated.left()
+                val sut = createSendConfirmModel(this, jointConfirmParams(onSendTransaction = mockk(relaxed = true)))
+                advanceUntilIdle()
+
+                // Act
+                sut.onSendClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    sendAnalyticHelper.sendSuccessAnalytics(
+                        cryptoCurrency = any(),
+                        sendUM = any(),
+                        feeToken = any(),
+                        account = jointAccount,
+                        jointComposition = AnalyticsParam.JointComposition(membersCount = 3, threshold = 2),
+                    )
+                }
+                verify(exactly = 0) { analyticsEventHandler.send(ofType<JointAccountError>()) }
             }
 
         @Test
@@ -1718,9 +1853,10 @@ internal class SendConfirmModelTest : SendModelTestBase() {
     )
 
     /** Populated Content state with a regular (main-currency) fee — drives the normal send path. */
-    private fun normalFeeState(): SendUM = contentState(
+    private fun normalFeeState(feeNonce: FeeNonce = FeeNonce.None): SendUM = contentState(
         fee = realFee(),
         transactionFeeExtended = null,
+        feeNonce = feeNonce,
     )
 
     /** Populated Content state where the extended fee is a gasless token-currency fee. */
@@ -1754,6 +1890,7 @@ internal class SendConfirmModelTest : SendModelTestBase() {
         enteredAmount: BigDecimal = BigDecimal.ONE,
         feeCryptoCurrencyStatus: CryptoCurrencyStatus = loadedFeeStatus,
         destinationWallets: ImmutableList<DestinationRecipientListUM> = persistentListOf(),
+        feeNonce: FeeNonce = FeeNonce.None,
     ): SendUM {
         val amount = mockk<AmountState.Data>(relaxed = true) {
             every { amountTextField.cryptoAmount.value } returns enteredAmount
@@ -1771,7 +1908,7 @@ internal class SendConfirmModelTest : SendModelTestBase() {
         }
         val feeSelector = mockk<FeeSelectorUM.Content>(relaxed = true) {
             every { selectedFeeItem } returns FeeItem.Market(fee)
-            every { feeNonce } returns FeeNonce.None
+            every { this@mockk.feeNonce } returns feeNonce
             every { feeExtraInfo } returns extraInfo
             every { isPrimaryButtonEnabled } returns true
         }

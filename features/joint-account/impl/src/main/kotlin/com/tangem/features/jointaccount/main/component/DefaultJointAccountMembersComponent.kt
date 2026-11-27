@@ -13,10 +13,12 @@ import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
+import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.features.jointaccount.main.JointAccountMembersComponent
 import com.tangem.features.jointaccount.confirmaddress.JointAccountConfirmAddressComponent
+import com.tangem.features.jointaccount.main.model.JointAccountMembersFlowModel
 import com.tangem.features.jointaccount.main.model.JointAccountMembersListParams
 import com.tangem.features.jointaccount.main.navigation.JointAccountMembersRoute
 import dagger.assisted.Assisted
@@ -35,6 +37,8 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
         messageSender = messageSender,
         closeFlow = { router.pop() },
     )
+
+    private val model: JointAccountMembersFlowModel = getOrCreateModel(params = params)
 
     private val innerRouter = InnerRouter<JointAccountMembersRoute>(
         stackNavigation = stackNavigation,
@@ -79,6 +83,7 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
                 cryptoAccountId = params.cryptoAccountId,
                 onCloseFlow = { router.pop() },
                 onActivated = activationExit::exit,
+                compromiseCallback = model,
             ),
             childFactory = childFactory,
         )
@@ -88,6 +93,7 @@ internal class DefaultJointAccountMembersComponent @AssistedInject constructor(
                 userWalletId = params.userWalletId,
                 cryptoAccountId = route.cryptoAccountId,
                 onActivated = activationExit::exit,
+                compromiseCallback = model,
             ),
         )
     }

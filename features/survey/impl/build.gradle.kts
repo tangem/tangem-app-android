@@ -13,6 +13,7 @@ android {
 dependencies {
     /* Project - API */
     implementation(projects.features.survey.api)
+    implementation(projects.features.wallet.api)
 
     /* Domain */
     implementation(projects.domain.models)
@@ -20,6 +21,7 @@ dependencies {
     implementation(projects.domain.wallets.models)
 
     /* Core */
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
@@ -48,6 +50,7 @@ dependencies {
 
     /* Other */
     implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.serialization)
     implementation(deps.kotlin.serialization.core)
     implementation(deps.moshi)
     implementation(deps.retrofit)
@@ -62,4 +65,6 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(deps.kotlin.serialization)
+    testImplementation(deps.okHttp)
 }

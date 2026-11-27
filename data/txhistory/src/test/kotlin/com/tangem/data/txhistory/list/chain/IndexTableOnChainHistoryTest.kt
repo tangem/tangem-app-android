@@ -153,10 +153,12 @@ internal class IndexTableOnChainHistoryTest {
             status = ExpressExchangeStatus.Waiting,
             createdAtMillis = 100,
             provider = null,
+            providerId = "provider-id",
             payinHash = null,
             payoutHash = null,
             fromAddress = "from-addr",
             payoutAddress = "payout-addr",
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(networkId = "eth", contractAddress = "0"),
                 amount = BigDecimal.ONE,

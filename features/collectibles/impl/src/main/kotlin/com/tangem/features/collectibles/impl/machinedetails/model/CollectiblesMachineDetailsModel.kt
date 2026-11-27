@@ -7,15 +7,17 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchAction
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchListState
 import com.tangem.domain.collectibles.CollectibleGachaMachineNftsBatchingContext
+import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.CollectibleGachaMachineNftsListConfig
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
+import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
@@ -23,7 +25,10 @@ import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.machinedetails.CollectiblesMachineDetailsBottomSheetConfig
 import com.tangem.features.collectibles.impl.machinedetails.CollectiblesMachineDetailsComponent
+import com.tangem.features.collectibles.impl.machinedetails.model.state.CollectiblesBuyButtonState
 import com.tangem.features.collectibles.impl.machinedetails.model.transformer.CollectiblesPrizePoolTransformer
+import com.tangem.features.collectibles.impl.machinedetails.model.transformer.CollectiblesUpdateBuyButtonTransformer
+import com.tangem.features.collectibles.impl.machinedetails.model.transformer.CollectiblesUpdateBuyButtonTransformer.Update
 import com.tangem.features.collectibles.impl.machinedetails.model.transformer.CollectiblesUpdateExpectedValueTransformer
 import com.tangem.features.collectibles.impl.machinedetails.model.transformer.CollectiblesUpdateMachineDetailsTransformer
 import com.tangem.features.collectibles.impl.machinedetails.ui.state.CollectiblesMachineDetailsUM
@@ -47,8 +52,8 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val getMachineUseCase: GetCollectibleGachaMachineUseCase,
     private val router: Router,
-    private val messageSender: UiMessageSender,
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
+    private val accountStatusSupplier: CollectiblesAccountStatusSupplier,
     paramsContainer: ParamsContainer,
     getPrizePoolBatchFlowUseCase: GetCollectibleGachaMachineNftsBatchFlowUseCase,
 ) : Model() {
@@ -114,6 +119,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             CollectiblesPrizePoolTransformer(
                 batchListState = batchListState,
                 onReloadClick = ::reloadPrizePool,
+                onPrizeClick = ::onPrizeClick,
             ).transform(prev)
         }
     }
@@ -139,11 +145,26 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
                                 onTurboInfoClick = ::onTurboInfoClick,
                             ),
                         )
+                        observeRelink(machine)
                         // A pool that settled before the machine was shown was dropped, and its StateFlow won't replay
                         applyPrizePool(prizePoolBatchFlow.state.value)
                     },
                 )
         }.saveIn(machineJob)
+    }
+
+    private fun observeRelink(machine: CollectibleGachaMachine) {
+        accountStatusSupplier(params.userWalletId)
+            .map { status ->
+                if (status is CollectiblesAccountStatusValue.UpdateRequired) {
+                    CollectiblesBuyButtonState.RelinkRequired
+                } else {
+                    CollectiblesBuyButtonState.Ready
+                }
+            }
+            .distinctUntilChanged()
+            .onEach { state -> uiState.update(CollectiblesUpdateBuyButtonTransformer(Update.Status(machine, state))) }
+            .launchIn(modelScope)
     }
 
     private fun reloadMachine() {
@@ -197,11 +218,7 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
     }
 
     private fun onTurboCheckedChange(isEnabled: Boolean) {
-        uiState.update { prev ->
-            if (prev !is CollectiblesMachineDetailsUM.Content) return@update prev
-
-            prev.copy(footer = prev.footer.copy(isTurboEnabled = isEnabled))
-        }
+        updateFooter { it.copy(isTurboEnabled = isEnabled) }
     }
 
     fun onDismissBottomSheet() {
@@ -216,11 +233,13 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
         if (buyJob.isActive) return
 
         modelScope.launch {
-            setBuyLoading(isLoading = true)
+            uiState.update(CollectiblesUpdateBuyButtonTransformer(Update.Loading(isLoading = true)))
             val status = getRegionStatusUseCase(params.userWalletId)
-            setBuyLoading(isLoading = false)
-            val isAllowed = handleRegionStatus(status, messageSender) {
-                bottomSheetNavigation.activate(CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted)
+            uiState.update(CollectiblesUpdateBuyButtonTransformer(Update.Loading(isLoading = false)))
+            val isAllowed = handleRegionStatus(status) { countryCode ->
+                bottomSheetNavigation.activate(
+                    CollectiblesMachineDetailsBottomSheetConfig.RegionRestricted(countryCode),
+                )
             }
             if (!isAllowed) return@launch
 
@@ -230,16 +249,27 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
         }.saveIn(buyJob)
     }
 
-    private fun setBuyLoading(isLoading: Boolean) {
+    private fun updateFooter(
+        transform: (CollectiblesMachineDetailsUM.FooterUM) -> CollectiblesMachineDetailsUM.FooterUM,
+    ) {
         uiState.update { prev ->
             if (prev !is CollectiblesMachineDetailsUM.Content) return@update prev
 
-            prev.copy(footer = prev.footer.copy(isBuyLoading = isLoading))
+            prev.copy(footer = transform(prev.footer))
         }
     }
 
     private fun onCloseClick() {
         router.pop()
+    }
+
+    private fun onPrizeClick(nftAddress: String) {
+        router.push(
+            CollectiblesRoute.NftDetails(
+                nftAddress = nftAddress,
+                ownership = CollectibleNftOwnership.NotOwned,
+            ),
+        )
     }
 
     private companion object {

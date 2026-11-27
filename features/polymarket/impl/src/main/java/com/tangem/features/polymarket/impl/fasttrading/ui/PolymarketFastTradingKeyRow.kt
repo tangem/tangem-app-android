@@ -45,6 +45,7 @@ import kotlinx.collections.immutable.persistentListOf
 internal fun PolymarketFastTradingKeyRow(
     state: FastTradingKeyRowUM,
     areActionsEnabled: Boolean,
+    isRevokeEnabled: Boolean,
     onActionClick: (FastTradingKeyActionUM) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,6 +72,7 @@ internal fun PolymarketFastTradingKeyRow(
                         PolymarketFastTradingKeyActionsMenu(
                             actions = state.actions,
                             isEnabled = areActionsEnabled,
+                            isRevokeEnabled = isRevokeEnabled,
                             onActionClick = onActionClick,
                         )
                     }
@@ -86,6 +88,7 @@ internal fun PolymarketFastTradingKeyRow(
 internal fun PolymarketFastTradingUnknownSignerRow(
     state: FastTradingUnknownSignerUM,
     areActionsEnabled: Boolean,
+    isRevokeEnabled: Boolean,
     onActionClick: (FastTradingKeyActionUM) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -120,6 +123,7 @@ internal fun PolymarketFastTradingUnknownSignerRow(
                 PolymarketFastTradingKeyActionsMenu(
                     actions = state.actions,
                     isEnabled = areActionsEnabled,
+                    isRevokeEnabled = isRevokeEnabled,
                     onActionClick = onActionClick,
                 )
             }
@@ -248,6 +252,7 @@ private fun KeyRowsPreview(areActionsEnabled: Boolean) {
             ),
         ),
         areActionsEnabled = areActionsEnabled,
+        isRevokeEnabled = areActionsEnabled,
         onActionClick = {},
     )
     PolymarketFastTradingUnknownSignerRow(
@@ -257,6 +262,7 @@ private fun KeyRowsPreview(areActionsEnabled: Boolean) {
             isRevoking = true,
         ),
         areActionsEnabled = areActionsEnabled,
+        isRevokeEnabled = areActionsEnabled,
         onActionClick = {},
     )
     PolymarketFastTradingKeyRow(
@@ -270,6 +276,7 @@ private fun KeyRowsPreview(areActionsEnabled: Boolean) {
             ),
         ),
         areActionsEnabled = areActionsEnabled,
+        isRevokeEnabled = areActionsEnabled,
         onActionClick = {},
     )
     PolymarketFastTradingKeyRow(
@@ -281,6 +288,7 @@ private fun KeyRowsPreview(areActionsEnabled: Boolean) {
             actions = persistentListOf(),
         ),
         areActionsEnabled = areActionsEnabled,
+        isRevokeEnabled = areActionsEnabled,
         onActionClick = {},
     )
 }

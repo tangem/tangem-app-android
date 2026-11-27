@@ -1,8 +1,8 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.SCREEN_KEY
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -13,6 +13,9 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
+import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
+import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -32,31 +35,37 @@ internal class TangemPayAccountDeepLinkHandler @Inject constructor(
             val userWallet = userWalletsListRepository.selectedUserWalletSync()
             if (userWallet == null || userWallet.isLocked) {
                 TangemLogger.i("$TAG: no unlocked selected wallet")
-                router.popTo(AppRoute.Wallet)
+                router.popTo(WalletFeatureEntry)
                 return@launch
             }
 
             val status = loadPaymentAccountStatus(userWallet.walletId)
             when {
-                status == null -> router.popTo(AppRoute.Wallet)
+                status == null -> router.popTo(WalletFeatureEntry)
                 screen == SELECT_PLAN_SCREEN && status.value is PaymentAccountStatusValue.Verified -> {
-                    openOnTopOfWallet(router, AppRoute.TangemPayVerified(userWalletId = userWallet.walletId))
+                    openOnTopOfWallet(
+                        router,
+                        TangemPayOnboardingFeatureEntry.TangemPayVerified(userWalletId = userWallet.walletId),
+                    )
                 }
                 status.value.canOpenPaymentAccount() -> {
                     val initialRoute = resolveInitialRoute(screen)
-                    openOnTopOfWallet(router, AppRoute.TangemPayDetails(status = status, initialRoute = initialRoute))
+                    openOnTopOfWallet(
+                        router,
+                        TangemPayDetailsFeatureEntry(status = status, initialRoute = initialRoute),
+                    )
                 }
                 else -> {
                     TangemLogger.i("$TAG: selected wallet has no openable payment account")
-                    router.popTo(AppRoute.Wallet)
+                    router.popTo(WalletFeatureEntry)
                 }
             }
         }
     }
 
-    private fun openOnTopOfWallet(router: Router, route: AppRoute) {
+    private fun openOnTopOfWallet(router: Router, route: FeatureEntry) {
         router.popTo(
-            route = AppRoute.Wallet,
+            route = WalletFeatureEntry,
             onComplete = { router.push(route) },
         )
     }

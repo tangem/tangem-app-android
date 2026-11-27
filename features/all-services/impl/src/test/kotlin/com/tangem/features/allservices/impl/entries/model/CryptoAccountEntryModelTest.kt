@@ -1,7 +1,11 @@
 package com.tangem.features.allservices.impl.entries.model
 
+import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
+import com.tangem.features.account.AccountFeatureEntry
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
@@ -21,13 +25,14 @@ import org.junit.jupiter.api.Test
 internal class CryptoAccountEntryModelTest {
 
     private val router: Router = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
 
     private val userWallets = MutableStateFlow<List<UserWallet>?>(null)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(router, userWalletsListRepository)
+        clearMocks(router, analyticsEventHandler, userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns userWallets
     }
 
@@ -58,7 +63,8 @@ internal class CryptoAccountEntryModelTest {
     }
 
     @Test
-    fun `GIVEN entry shown WHEN clicked THEN crypto account intro opens`() = runTest {
+    fun `GIVEN entry shown WHEN clicked THEN item click sent and crypto account intro opens from All Services`() =
+        runTest {
         // Arrange
         userWallets.value = listOf(hotWallet(isLocked = false))
         val model = createModel()
@@ -67,13 +73,17 @@ internal class CryptoAccountEntryModelTest {
         model.onClick()
 
         // Assert
-        verify(exactly = 1) { router.push(AppRoute.CryptoAccountIntro) }
+        verify(exactly = 1) {
+            analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(AllServicesAnalyticsEvent.Item.CryptoAccount))
+        }
+        verify(exactly = 1) { router.push(AccountFeatureEntry.CryptoAccountIntro(source = ScreensSources.AllServices)) }
         model.onDestroy()
     }
 
     private fun TestScope.createModel() = CryptoAccountEntryModel(
         dispatchers = createTestingCoroutineDispatcherProvider(),
         router = router,
+        analyticsSender = AllServicesAnalyticsSender(analyticsEventHandler),
         userWalletsListRepository = userWalletsListRepository,
     )
 

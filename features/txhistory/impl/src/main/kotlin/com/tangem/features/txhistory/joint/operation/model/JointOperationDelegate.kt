@@ -2,13 +2,13 @@ package com.tangem.features.txhistory.joint.operation.model
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.AddressBookOpenMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.models.currency.isJoint
+import com.tangem.features.addressbook.AddressBookFeatureEntry
+import com.tangem.features.addressbook.AddressBookOpenMode
 import kotlinx.coroutines.flow.map
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -121,7 +121,7 @@ internal class JointOperationDelegate @Inject constructor(
 
     fun openContactCreation(address: String, network: Network) {
         router.push(
-            AppRoute.AddressBook(
+            AddressBookFeatureEntry(
                 AddressBookOpenMode.WithContactCreation(
                     address = address,
                     networkId = network.rawId,

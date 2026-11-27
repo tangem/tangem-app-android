@@ -17,13 +17,11 @@ import com.tangem.feature.tester.presentation.storybook.entity.StoryBookUM
 import com.tangem.feature.tester.presentation.storybook.entity.StoryPageFactory
 import com.tangem.feature.tester.presentation.storybook.page.background.northernLightsStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.badge.tangemBadgeStoryFactory
-import com.tangem.feature.tester.presentation.storybook.page.buttons.buttonsStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.checkbox.tangemCheckboxStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.contextmenu.tangemContextMenuStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.deviceicon.deviceIconStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.ds.dsComponentsListStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.headerrow.tangemHeaderRowStoryFactory
-import com.tangem.feature.tester.presentation.storybook.page.message.tangemMessageStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.opportunities.opportunitiesBGStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.pagerindicator.tangemPagerIndicatorStoryFactory
 import com.tangem.feature.tester.presentation.storybook.page.placeholder.placeholderStoryFactory
@@ -48,11 +46,9 @@ private fun buildStories() = listOf(
     StoryItem(title = "Polymarket · Probability chart", factory = probabilityChartStoryFactory),
     StoryItem(title = "💎 DS Components", factory = dsComponentsListStoryFactory),
     StoryItem(title = "🎬 Stories Player", factory = storiesV2StoryFactory),
-    StoryItem(title = "🔘 Buttons", factory = buttonsStoryFactory),
     StoryItem(title = "🏷️ Badge", factory = tangemBadgeStoryFactory),
     StoryItem(title = "✨ Opportunities BG", factory = opportunitiesBGStoryFactory),
     StoryItem(title = "🌌 Northern Lights Background", factory = northernLightsStoryFactory),
-    StoryItem(title = "💬 Message", factory = tangemMessageStoryFactory),
     StoryItem(title = "☑️ Checkbox", factory = tangemCheckboxStoryFactory),
     StoryItem(title = "🪙 Token Row", factory = tangemTokenRowStoryFactory),
     StoryItem(title = "📑 Header Row", factory = tangemHeaderRowStoryFactory),

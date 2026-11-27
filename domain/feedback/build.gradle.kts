@@ -16,6 +16,7 @@ dependencies {
     // endregion
 
     // region Core modules
+    implementation(projects.core.analytics.models)
     implementation(projects.core.res)
     implementation(projects.core.utils)
     // endregion
@@ -30,6 +31,7 @@ dependencies {
     // endregion
 
     // region Tests
+    testImplementation(projects.test.core)
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)

@@ -10,7 +10,6 @@ import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.doOnResume
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
@@ -38,12 +37,19 @@ import com.tangem.features.biometry.AskBiometryComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.feed.v2.FeedV2Component
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.pushnotifications.api.PushNotificationsBottomSheetComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
+import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
+import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
@@ -63,9 +69,11 @@ internal class WalletComponent @AssistedInject constructor(
     @Assisted navigate: (WalletRoute) -> Unit,
     feedV2ComponentFactory: FeedV2Component.Factory,
     tangemPayMainBlockComponentFactory: TangemPayMainBlockComponent.Factory,
+    tangemPayAccountsBlockComponentFactory: TangemPayAccountsBlockComponent.Factory,
     moneyAccountMainBlockComponentFactory: MoneyAccountMainBlockComponent.Factory,
     polymarketWalletBlockComponentFactory: PolymarketWalletBlockComponent.Factory,
     private val tangemPayTransactionBottomSheetComponentFactory: TangemPayTransactionBottomSheetComponent.Factory,
+    private val paySupportAddressComponentFactory: PaySupportAddressComponent.Factory,
     private val renameWalletComponentFactory: RenameWalletComponent.Factory,
     private val askBiometryComponentFactory: AskBiometryComponent.Factory,
     private val pushNotificationsBottomSheetComponent: PushNotificationsBottomSheetComponent.Factory,
@@ -73,12 +81,14 @@ internal class WalletComponent @AssistedInject constructor(
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
     private val walletFeatureToggles: WalletFeatureToggles,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
     private val manageFundsComponentFactory: ManageFundsComponent.Factory,
     private val yieldModePromoBottomSheetComponentFactory: YieldModePromoBottomSheetComponent.Factory,
     private val moneyAccountActivationComponentFactory: MoneyAccountActivationComponent.Factory,
+    private val nativeSurveyInviteComponentFactory: NativeSurveyInviteComponent.Factory,
 ) : ComposableContentComponent, AppComponentContext by appComponentContext {
 
     private val model: WalletModel = getOrCreateModel()
@@ -93,6 +103,12 @@ internal class WalletComponent @AssistedInject constructor(
         tangemPayMainBlockComponentFactory.create(
             context = child("tangemPayMainBlockComponent"),
             params = Unit,
+        )
+    }
+    private val tangemPayAccountsBlockComponent by lazy {
+        tangemPayAccountsBlockComponentFactory.create(
+            context = child("tangemPayAccountsBlockComponent"),
+            params = TangemPayAccountsBlockComponent.Params(callback = model.tangemPayAccountsBlockCallback),
         )
     }
     private val moneyAccountMainBlockComponent by lazy {
@@ -120,7 +136,7 @@ internal class WalletComponent @AssistedInject constructor(
     init {
         lifecycle.subscribe(model.screenLifecycleProvider)
         doOnResume { model.onResume() }
-        doOnResume(isOneTime = true) { model.suggestYieldModePromo() }
+        doOnResume(isOneTime = true) { model.suggestPromoSheet() }
         componentScope.launch { model.innerWalletRouter.navigateToFlow.collect { navigate(it) } }
     }
 
@@ -154,7 +170,7 @@ internal class WalletComponent @AssistedInject constructor(
                     params = PushNotificationsParams(
                         isBottomSheet = true,
                         modelCallbacks = model.askForPushNotificationsModelCallbacks,
-                        source = AppRoute.PushNotification.Source.Main,
+                        source = PushNotificationsFeatureEntry.Source.Main,
                     ),
                 )
                 is WalletDialogConfig.TokenReceive -> {
@@ -201,6 +217,15 @@ internal class WalletComponent @AssistedInject constructor(
                         ),
                     )
                 }
+                is WalletDialogConfig.SurveyInvite -> {
+                    nativeSurveyInviteComponentFactory.create(
+                        context = childByContext(componentContext),
+                        params = NativeSurveyInviteComponent.Params(
+                            invite = dialogConfig.invite,
+                            onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                        ),
+                    )
+                }
                 is WalletDialogConfig.TokenActionList -> {
                     tokenActionsComponentFactory.create(
                         context = childByContext(componentContext),
@@ -219,7 +244,7 @@ internal class WalletComponent @AssistedInject constructor(
                         context = childByContext(componentContext),
                         params = MoneyAccountActivationComponent.Params(
                             userWalletId = dialogConfig.userWalletId,
-                            onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                            callback = model.moneyAccountActivationCallback,
                         ),
                     )
                 }
@@ -254,7 +279,7 @@ internal class WalletComponent @AssistedInject constructor(
                             onManageTokensClick = { accountId ->
                                 model.innerWalletRouter.openManageTokensScreen(
                                     accountId = accountId,
-                                    source = AppRoute.ManageTokens.Source.WALLET,
+                                    source = ManageTokensFeatureEntry.ManageTokens.Source.WALLET,
                                 )
                             },
                         ),
@@ -299,7 +324,7 @@ internal class WalletComponent @AssistedInject constructor(
                                     address = dialogConfig.address,
                                     amount = dialogConfig.amount?.parseBigDecimal(currency.decimals),
                                     tag = dialogConfig.memo,
-                                    entryType = AppRoute.Send.EntryType.Manual,
+                                    entryType = SendFeatureEntry.Send.EntryType.Manual,
                                 )
                             },
                             onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
@@ -318,6 +343,15 @@ internal class WalletComponent @AssistedInject constructor(
                         ),
                     )
                 }
+                is WalletDialogConfig.PaySupportAddress -> paySupportAddressComponentFactory.create(
+                    context = childByContext(componentContext),
+                    params = PaySupportAddressComponent.Params(
+                        address = dialogConfig.address,
+                        sourceId = dialogConfig.sourceId,
+                        logsPath = dialogConfig.logsPath,
+                    ),
+                    onDismiss = model.innerWalletRouter.dialogNavigation::dismiss,
+                )
             }
         },
     )
@@ -338,6 +372,9 @@ internal class WalletComponent @AssistedInject constructor(
             promoBannersBlockComponent = promoBannersBlockComponent,
             tangemPayComponent = tangemPayMainBlockComponent,
             moneyAccountComponent = moneyAccountMainBlockComponent,
+            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent.takeIf {
+                tangemPayFeatureToggles.isReduceMainDependenciesEnabled
+            },
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
             isRedesignedAccountRowsEnabled = walletFeatureToggles.isRedesignedAccountRowsEnabled,
@@ -369,6 +406,9 @@ internal class WalletComponent @AssistedInject constructor(
             }
             is ComposableBottomSheetComponent -> dialogComponent.BottomSheet()
             else -> {}
+        }
+        if (tangemPayFeatureToggles.isReduceMainDependenciesEnabled) {
+            tangemPayAccountsBlockComponent.BottomSheets()
         }
     }
 

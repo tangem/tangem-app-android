@@ -29,17 +29,12 @@ import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
-import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkObject
-import io.mockk.unmockkObject
-import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -98,15 +93,11 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns IllegalStateException().left()
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns summary.right()
         every { resolveMoneyAccountStatusFromSummaryUseCase(summary) } returns null
+        coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns true.right()
         coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo().right()
         coEvery {
             onboardingRepository.fetchCustomerEligibility(USER_WALLET_ID)
         } returns TangemPayApiError.ServerUnavailable.left()
-    }
-
-    @AfterEach
-    fun unmockLogger() {
-        unmockkObject(TangemLogger)
     }
 
     @Test
@@ -142,7 +133,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     }
 
     @Test
-    fun `GIVEN customer info is unavailable WHEN invoke THEN empty is stored`() = runTest {
+    fun `GIVEN customer info is unavailable WHEN invoke THEN unavailable is stored`() = runTest {
         // Arrange
         coEvery {
             onboardingRepository.getCustomerInfo(USER_WALLET_ID)
@@ -152,7 +143,69 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
 
         // Assert
+        verifyStored(MoneyAccountStatusValue.Error.Unavailable)
+    }
+
+    @Test
+    fun `GIVEN wallet has no tangem pay WHEN invoke THEN empty is stored without summary request`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns false.right()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
         verifyStored(MoneyAccountStatusValue.Empty)
+        coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN cached account AND wallet check not found WHEN invoke THEN empty is stored`() = runTest {
+        // Arrange
+        mockCachedAccount(active())
+        coEvery {
+            onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID)
+        } returns TangemPayApiError.NotFound.left()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(MoneyAccountStatusValue.Empty)
+        coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN no cache AND wallet check fails WHEN invoke THEN empty is stored`() = runTest {
+        // Arrange
+        coEvery {
+            onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID)
+        } returns TangemPayApiError.ServerUnavailable.left()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(MoneyAccountStatusValue.Empty)
+        coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideCachedAccountErrorModels")
+    fun `GIVEN cached account AND wallet check fails WHEN invoke THEN cached account with error is stored`(
+        model: CachedAccountErrorModel,
+    ) = runTest {
+        // Arrange
+        mockCachedAccount(model.cached)
+        every { networkConnectionManager.isOnlineSync } returns model.isOnline
+        coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns model.error.left()
+
+        // Act
+        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        verifyStored(model.expected)
+        coVerify(exactly = 0) { getCustomerSummaryUseCase(any(), any()) }
     }
 
     @ParameterizedTest
@@ -211,16 +264,32 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         }
 
     @Test
-    fun `GIVEN cached onboarding status AND summary request fails WHEN invoke THEN empty is stored`() = runTest {
+    fun `GIVEN no cache AND fetch throws WHEN invoke THEN empty is stored`() = runTest {
         // Arrange
-        mockCachedAccount(activating())
+        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } throws IllegalStateException()
+
+        // Act
+        val actual = fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+
+        // Assert
+        assertThat(actual.isLeft()).isTrue()
+        verifyStored(MoneyAccountStatusValue.Empty)
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideCachedStatusModels")
+    fun `GIVEN cached status AND summary request fails WHEN invoke THEN cached status or empty is stored`(
+        model: CachedStatusModel,
+    ) = runTest {
+        // Arrange
+        mockCachedAccount(model.cached)
         coEvery { getCustomerSummaryUseCase(USER_WALLET_ID, CachePolicy.REFRESH) } returns TangemPayApiError.Unspecified.left()
 
         // Act
         fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
 
         // Assert
-        verifyStored(MoneyAccountStatusValue.Empty)
+        verifyStored(model.expected)
     }
 
     @Test
@@ -408,10 +477,9 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         }
 
     @Test
-    fun `GIVEN only customer info has kyc request WHEN invoke THEN disagreement logged AND customer info wins`() =
+    fun `GIVEN only customer info has kyc request WHEN invoke THEN customer info wins`() =
         runTest {
             // Arrange
-            mockkObject(TangemLogger)
             coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
                 accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
                 kycStatus = KycStatus.PENDING,
@@ -422,31 +490,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
 
             // Assert
             verifyStored(active(isKycAdditionalInfoRequired = true))
-            verify(exactly = 1) {
-                TangemLogger.e(
-                    "Money account status $USER_WALLET_ID: summary and customer info disagree on KYC additional info",
-                    any(),
-                    any(),
-                )
-            }
         }
-
-    @Test
-    fun `GIVEN summary and customer info agree on kyc request WHEN invoke THEN nothing is logged`() = runTest {
-        // Arrange
-        mockkObject(TangemLogger)
-        stubSummaryKycInProgress()
-        coEvery { onboardingRepository.getCustomerInfo(USER_WALLET_ID) } returns createCustomerInfo(
-            accountStatus = CustomerInfo.ProductInstance.Status.ACTIVE,
-            kycStatus = KycStatus.PENDING,
-        ).right()
-
-        // Act
-        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
-
-        // Assert
-        verify(exactly = 0) { TangemLogger.e(any(), any(), any()) }
-    }
 
     @Test
     fun `GIVEN deactivated product instance WHEN invoke THEN empty is stored`() = runTest {
@@ -633,6 +677,36 @@ internal class DefaultMoneyAccountStatusFetcherTest {
                 error = MoneyAccountStatusValue.Error.Unavailable,
             ),
         ),
+    )
+
+    private fun provideCachedStatusModels() = listOf(
+        CachedStatusModel(
+            cached = activating(),
+            expected = activating().copy(source = StatusSource.ONLY_CACHE),
+        ),
+        CachedStatusModel(
+            cached = MoneyAccountStatusValue.Onboarding.NotStarted(source = StatusSource.ACTUAL, customerId = CUSTOMER_ID),
+            expected = MoneyAccountStatusValue.Onboarding.NotStarted(
+                source = StatusSource.ONLY_CACHE,
+                customerId = CUSTOMER_ID,
+            ),
+        ),
+        CachedStatusModel(
+            cached = MoneyAccountStatusValue.Onboarding.Failed(source = StatusSource.ACTUAL, customerId = CUSTOMER_ID),
+            expected = MoneyAccountStatusValue.Onboarding.Failed(
+                source = StatusSource.ONLY_CACHE,
+                customerId = CUSTOMER_ID,
+            ),
+        ),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Empty, expected = MoneyAccountStatusValue.Empty),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Error.Unavailable, expected = MoneyAccountStatusValue.Empty),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Error.NotSynced, expected = MoneyAccountStatusValue.Empty),
+        CachedStatusModel(cached = MoneyAccountStatusValue.Error.ExposedDevice, expected = MoneyAccountStatusValue.Empty),
+    )
+
+    data class CachedStatusModel(
+        val cached: MoneyAccountStatusValue,
+        val expected: MoneyAccountStatusValue,
     )
 
     data class CachedAccountErrorModel(

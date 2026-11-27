@@ -6,6 +6,7 @@ import com.tangem.blockchain.blockchains.binance.BinanceTransactionExtras
 import com.tangem.blockchain.blockchains.casper.CasperTransactionExtras
 import com.tangem.blockchain.blockchains.cosmos.CosmosTransactionExtras
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
+import com.tangem.blockchain.blockchains.ethereum.EthereumWalletManager
 import com.tangem.blockchain.blockchains.hedera.HederaTransactionExtras
 import com.tangem.blockchain.blockchains.icp.ICPTransactionExtras
 import com.tangem.blockchain.blockchains.solana.nft.SolanaNFTTransferExtras
@@ -18,6 +19,7 @@ import com.tangem.blockchain.common.*
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallDataProviderFactory
 import com.tangem.blockchain.common.transaction.Fee
+import com.tangem.blockchain.extensions.Result as SdkResult
 import com.tangem.blockchain.nft.models.NFTAsset
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyUpgradeToAndCallCallData
 import com.tangem.blockchainsdk.utils.fromNetworkId
@@ -30,6 +32,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.TransactionRepository
 import com.tangem.domain.transaction.models.EventTransactionTypeDto
+import com.tangem.domain.transaction.models.SignedEvmTransaction
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runCatching
@@ -117,15 +120,15 @@ internal class DefaultTransactionRepository(
             )
         }
 
-        val extras = if (callData != null) {
-            createTransactionDataExtras(
+        val extras = when {
+            callData != null -> createTransactionDataExtras(
                 callData = callData,
                 network = network,
                 nonce = nonce,
                 gasLimit = null,
             )
-        } else {
-            null
+            nonce != null && blockchain.isEvm() -> EthereumTransactionExtras(nonce = nonce)
+            else -> null
         }
 
         createTransaction(
@@ -430,6 +433,48 @@ internal class DefaultTransactionRepository(
         preparer.prepareAndSignMultiple(transactionData, signer)
     }
 
+    override suspend fun signEvmBatch(
+        transactionData: List<TransactionData>,
+        signer: TransactionSigner,
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SdkResult<List<SignedEvmTransaction>> = withContext(dispatchers.io) {
+        @Suppress("DEPRECATION")
+        val walletManager = walletManagersFacade.getOrCreateWalletManager(userWalletId, network)
+            ?: return@withContext walletManagerNotFound()
+        if (walletManager !is EthereumWalletManager) {
+            return@withContext SdkResult.Failure(
+                BlockchainSdkError.UnsupportedOperation("${network.rawId} is not an EVM network"),
+            )
+        }
+        when (val result = walletManager.signMultipleForBroadcast(transactionData, signer)) {
+            is SdkResult.Failure -> result
+            is SdkResult.Success -> SdkResult.Success(
+                result.data.map { signed ->
+                    SignedEvmTransaction(
+                        rawTransaction = signed.rawTransaction,
+                        txHash = signed.txHash,
+                        nonce = signed.nonce,
+                    )
+                },
+            )
+        }
+    }
+
+    override suspend fun broadcastSignedTransaction(
+        rawTransaction: String,
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SdkResult<String> = withContext(dispatchers.io) {
+        @Suppress("DEPRECATION")
+        val walletManager = walletManagersFacade.getOrCreateWalletManager(userWalletId, network)
+            ?: return@withContext walletManagerNotFound()
+        when (val result = walletManager.broadcastTransaction(rawTransaction)) {
+            is SdkResult.Failure -> result
+            is SdkResult.Success -> SdkResult.Success(result.data.hash)
+        }
+    }
+
     override suspend fun sendTransactionHash(
         hash: String,
         transactionType: EventTransactionTypeDto,
@@ -473,4 +518,6 @@ internal class DefaultTransactionRepository(
         }
         return preparer
     }
+
+    private fun walletManagerNotFound() = SdkResult.Failure(BlockchainSdkError.CustomError("Wallet manager not found"))
 }

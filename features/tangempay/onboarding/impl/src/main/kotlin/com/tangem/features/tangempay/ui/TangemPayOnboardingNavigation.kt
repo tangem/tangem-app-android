@@ -9,5 +9,6 @@ internal sealed class TangemPayOnboardingNavigation {
     @Serializable
     data class WalletSelector(
         val walletsIds: List<UserWalletId>,
+        val addedWalletsIds: Set<UserWalletId> = emptySet(),
     ) : TangemPayOnboardingNavigation()
 }

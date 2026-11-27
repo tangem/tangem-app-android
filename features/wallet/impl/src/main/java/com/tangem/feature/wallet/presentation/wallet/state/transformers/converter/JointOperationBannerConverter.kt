@@ -9,7 +9,6 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.crypto
 import com.tangem.core.ui.format.bigdecimal.format
-import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.feature.wallet.presentation.wallet.state.model.JointOperationBannerUM
 import com.tangem.utils.converter.Converter
@@ -24,7 +23,7 @@ internal class JointOperationBannerConverter(
 
     override fun convert(value: List<JointPendingOperation>): ImmutableList<JointOperationBannerUM> {
         return value
-            .sortedWith(compareBy({ it.isAnswered() }, { it.threshold - it.collected }))
+            .sortedWith(compareBy({ it.hasOwnSignature }, { it.threshold - it.collected }))
             .map { operation ->
                 JointOperationBannerUM(
                     operationId = operation.operationId,
@@ -47,13 +46,6 @@ internal class JointOperationBannerConverter(
             }
             .toImmutableList()
     }
-
-    /**
-     * Not answering is [Answer.WAITING], not `null`, so a null check would put a waiting member's operations in
-     * the answered group and undo the ordering. `null` itself means the owner address is unresolvable here, which
-     * is not an answer either.
-     */
-    private fun JointPendingOperation.isAnswered(): Boolean = ownAnswer == Answer.SIGNED || ownAnswer == Answer.CREATED
 
     private fun title(operation: JointPendingOperation): TextReference {
         val currencyName = operation.transfer.currency.name

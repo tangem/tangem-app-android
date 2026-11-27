@@ -3,7 +3,6 @@ package com.tangem.features.foryou.impl.tokensummary.model
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.common.ui.markets.tokenselector.TokenSelectorEntry
@@ -30,6 +29,7 @@ import com.tangem.features.foryou.impl.tokensummary.entity.PeriodPickerUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
 import com.tangem.features.foryou.model.ForYouPeriod
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.mock.MockAccounts
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -216,7 +216,7 @@ internal class TokenSummaryModelTest {
                 model.clickBottomButton()
 
                 // Assert
-                val expected = AppRoute.Swap(
+                val expected = SwapFeatureEntry(
                     userWalletId = WALLET_ID,
                     fromCryptoCurrency = ethereum,
                     screenSource = AnalyticsParam.ScreensSources.ForYou.value,

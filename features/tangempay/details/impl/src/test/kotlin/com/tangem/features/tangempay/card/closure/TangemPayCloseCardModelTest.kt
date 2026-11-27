@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test
 
 internal class TangemPayCloseCardModelTest : TangemPayModelTestBase() {
 
-    private val cardId = "test_card_id"
+    private val card = tangemPayCard()
     private val userWalletId = UserWalletId("123")
 
     private val listener: CloseCardListener = mockk(relaxed = true)
@@ -29,7 +30,7 @@ internal class TangemPayCloseCardModelTest : TangemPayModelTestBase() {
     private val params = TangemPayCloseCardComponent.Params(
         listener = listener,
         userWalletId = userWalletId,
-        cardId = cardId,
+        card = card,
     )
 
     private fun createModel() = TangemPayCloseCardModel(
@@ -70,21 +71,21 @@ internal class TangemPayCloseCardModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN close succeeds WHEN onCloseClick THEN use case invoked and dialog dismissed`() {
             // Arrange
-            coEvery { closeCardUseCase(userWalletId, cardId, any()) } returns Unit.right()
+            coEvery { closeCardUseCase(userWalletId, card, any()) } returns Unit.right()
             val model = createModel()
 
             // Act
             model.state.value.onCloseClick()
 
             // Assert
-            coVerify(exactly = 1) { closeCardUseCase(userWalletId, cardId, any()) }
+            coVerify(exactly = 1) { closeCardUseCase(userWalletId, card, any()) }
             verify(exactly = 1) { listener.onDismissCloseCard() }
         }
 
         @Test
         fun `GIVEN close succeeds WHEN onCloseClick THEN CloseCardConfirmed is sent`() {
             // Arrange
-            coEvery { closeCardUseCase(userWalletId, cardId, any()) } returns Unit.right()
+            coEvery { closeCardUseCase(userWalletId, card, any()) } returns Unit.right()
             val model = createModel()
 
             // Act
@@ -97,7 +98,7 @@ internal class TangemPayCloseCardModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN close fails WHEN onCloseClick THEN snackbar shown and dialog dismissed`() {
             // Arrange
-            coEvery { closeCardUseCase(userWalletId, cardId, any()) } returns TangemPayApiError.Unspecified.left()
+            coEvery { closeCardUseCase(userWalletId, card, any()) } returns TangemPayApiError.Unspecified.left()
             val model = createModel()
 
             // Act
@@ -111,7 +112,7 @@ internal class TangemPayCloseCardModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN close fails WHEN onCloseClick THEN progress is reset`() {
             // Arrange
-            coEvery { closeCardUseCase(userWalletId, cardId, any()) } returns TangemPayApiError.Unspecified.left()
+            coEvery { closeCardUseCase(userWalletId, card, any()) } returns TangemPayApiError.Unspecified.left()
             val model = createModel()
 
             // Act

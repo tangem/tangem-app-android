@@ -1,6 +1,5 @@
 package com.tangem.features.polymarket.impl.onboarding.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -30,8 +29,11 @@ import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.stories.GetStoryContentUseCase
 import com.tangem.domain.stories.ShouldShowStoriesInteractor
 import com.tangem.domain.stories.models.StoryContentIds
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
 import com.tangem.features.polymarket.impl.common.PolymarketLegalUrls
+import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -67,6 +69,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
     private val shouldShowStoriesInteractor: ShouldShowStoriesInteractor,
     private val getStoryContentUseCase: GetStoryContentUseCase,
     private val imagePreloader: ImagePreloader,
+    private val featureToggles: PolymarketFeatureToggles,
+    private val fastTradingHandover: PolymarketOnboardingFastTradingHandover,
     videoFactory: LoopingVideoController.Factory,
     override val dispatchers: CoroutineDispatcherProvider,
 ) : Model() {
@@ -196,9 +200,18 @@ internal class PolymarketOnboardingModel @Inject constructor(
     }
 
     private suspend fun CoroutineScope.runOnboarding() {
-        runPolymarketOnboardingInteractor(userWalletId).collect { progress ->
+        val isFastTradingRequested = (uiState.value as? PolymarketOnboardingUM.Welcome)?.fastTrading?.isEnabled == true
+
+        runPolymarketOnboardingInteractor(userWalletId, isFastTradingRequested).collect { progress ->
             ensureActive()
             render(progress)
+        }
+    }
+
+    private fun toggleFastTrading(isEnabled: Boolean) {
+        updateWelcome { welcome ->
+            val fastTrading = welcome.fastTrading?.copy(isEnabled = isEnabled)
+            if (welcome.isInProgress) welcome else welcome.copy(fastTrading = fastTrading)
         }
     }
 
@@ -207,7 +220,10 @@ internal class PolymarketOnboardingModel @Inject constructor(
             PolymarketOnboardingProgress.AwaitingSignature,
             is PolymarketOnboardingProgress.Working,
             -> updateAction { it.copyInProgress(isInProgress = true) }
-            is PolymarketOnboardingProgress.Ready -> completeOnboarding(isNewAccount = progress.isNewAccount)
+            is PolymarketOnboardingProgress.Ready -> {
+                fastTradingHandover.accept(userWalletId, progress.fastTrading)
+                completeOnboarding(isNewAccount = progress.isNewAccount)
+            }
             is PolymarketOnboardingProgress.Failed -> {
                 stopStarting()
                 reportFailure(progress)
@@ -272,6 +288,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
         onTangemTermsClick = onTangemTermsClick,
         isRegionRestrictionsShown = isRegionRestrictionsShown,
         onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
+        fastTrading = PolymarketOnboardingUM.FastTrading(isEnabled = true, onToggle = ::toggleFastTrading)
+            .takeIf { featureToggles.isPolymarketFastOrdersEnabled },
     )
 
     private fun reconnect() = PolymarketOnboardingUM.Reconnect(
@@ -296,7 +314,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
             if (isNewAccount) reportAccountCreated()
 
             if (isNewAccount && isStoryAvailable()) {
-                router.push(AppRoute.Stories(storyId = STORY_ID, screenSource = STORY_SOURCE))
+                router.push(StoriesFeatureEntry(storyId = STORY_ID, screenSource = STORY_SOURCE))
             }
 
             openFeed()

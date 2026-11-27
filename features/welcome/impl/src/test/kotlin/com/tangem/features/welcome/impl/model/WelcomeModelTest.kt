@@ -20,7 +20,6 @@ import com.tangem.domain.wallets.usecase.GetCompletedBackupsUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
@@ -58,7 +57,6 @@ internal class WelcomeModelTest {
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val userWalletsFetcherFactory: UserWalletsFetcher.Factory = mockk()
     private val userWalletsFetcher: UserWalletsFetcher = mockk()
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
     private val scanCardProcessor: ScanCardProcessor = mockk()
     private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk(relaxed = true)
 
@@ -81,7 +79,6 @@ internal class WelcomeModelTest {
             getCompletedBackupsUseCase,
             userWalletsFetcherFactory,
             userWalletsFetcher,
-            hotWalletFeatureToggles,
             scanCardProcessor,
             onboardingV2FeatureToggles,
         )
@@ -95,10 +92,9 @@ internal class WelcomeModelTest {
     }
 
     @Test
-    fun `GIVEN multiple mobile wallets enabled WHEN add wallet clicked THEN the add wallet sheet is requested`() =
+    fun `GIVEN wallet selection WHEN add wallet clicked THEN the add wallet sheet is requested`() =
         runTest {
             // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = true)
             val model = createModel()
             val sheetRequests = getEmittedValues(model.addWalletSheetRequests)
             sentEvents.clear()
@@ -115,30 +111,9 @@ internal class WelcomeModelTest {
         }
 
     @Test
-    fun `GIVEN multiple mobile wallets disabled WHEN add wallet clicked THEN the card is scanned right away`() =
-        runTest {
-            // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = false)
-            val model = createModel()
-            val sheetRequests = getEmittedValues(model.addWalletSheetRequests)
-            sentEvents.clear()
-
-            // Act
-            model.selectWalletState().addWalletClick()
-            advanceUntilIdle()
-
-            // Assert
-            assertThat(sheetRequests).isEmpty()
-            assertThat(sentEvents).containsExactly(SignIn.ButtonAddWallet(AnalyticsParam.ScreensSources.SignIn))
-            assertThat(capturedScanConfig().analyticsSource).isEqualTo(AnalyticsParam.ScreensSources.SignIn)
-            model.onDestroy()
-        }
-
-    @Test
     fun `GIVEN the add wallet sheet WHEN its card row reports the tap THEN the card is scanned without a new event`() =
         runTest {
             // Arrange
-            setMultipleHotWalletsEnabled(isEnabled = true)
             val model = createModel()
             sentEvents.clear()
 
@@ -151,10 +126,6 @@ internal class WelcomeModelTest {
             assertThat(sentEvents).isEmpty()
             model.onDestroy()
         }
-
-    private fun setMultipleHotWalletsEnabled(isEnabled: Boolean) {
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns isEnabled
-    }
 
     private fun capturedScanConfig(): ScanConfig {
         val config = slot<ScanConfig>()
@@ -181,7 +152,6 @@ internal class WelcomeModelTest {
             isWalletBackedUpUseCase = isWalletBackedUpUseCase,
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             userWalletsFetcherFactory = userWalletsFetcherFactory,
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
             scanCardProcessor = scanCardProcessor,
             messageSender = uiMessageSender,
             onboardingV2FeatureToggles = onboardingV2FeatureToggles,

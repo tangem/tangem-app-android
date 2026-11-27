@@ -1,6 +1,7 @@
 package com.tangem.features.staking.impl.presentation.model
 
 import arrow.core.Either
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.domain.feedback.models.FeedbackEmailType
@@ -297,7 +298,7 @@ internal class StakingModelTransactionTest : StakingModelTestBase() {
             val walletMetaInfo: WalletMetaInfo = mockk(relaxed = true)
             coEvery { getWalletMetaInfoUseCase(userWalletId = any()) } returns Either.Right(walletMetaInfo)
             every { saveBlockchainErrorUseCase(error = any()) } just Runs
-            coEvery { sendFeedbackEmailUseCase(type = any()) } just Runs
+            coEvery { sendFeedbackEmailUseCase(type = any()) } returns Unit.right()
             val model = createModel(testScope = this)
             advanceUntilIdle()
             uiStateFlow.value = assentUiState()

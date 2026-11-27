@@ -1,6 +1,5 @@
 package com.tangem.common.ui.markets.action
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.bottomsheet.receive.mapToAddressModels
 import com.tangem.common.ui.markets.R
@@ -25,6 +24,11 @@ import com.tangem.domain.offramp.GetOfframpUrlUseCase
 import com.tangem.domain.onramp.model.OnrampSource
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import com.tangem.features.onramp.OnrampFeatureEntry
+import com.tangem.features.send.api.SendFeatureEntry
+import com.tangem.features.staking.api.StakingFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.utils.Provider
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -129,7 +133,7 @@ class TokenActionsHandler @AssistedInject constructor(
         val reason = QuickActionsConverter.unavailabilityReason(action, cryptoCurrencyData.actions)
         val isJointAddFundsSwap = action == TokenActionsBSContentUM.Action.Exchange &&
             reason == ScenarioUnavailabilityReason.JointAccount &&
-            context.swapPosition == AppRoute.Swap.CurrencyPosition.TO
+            context.swapPosition == SwapFeatureEntry.CurrencyPosition.TO
         if (reason == ScenarioUnavailabilityReason.None || isJointAddFundsSwap) return false
 
         if (reason == ScenarioUnavailabilityReason.JointAccount && context == TokenActionsContext.Transfer) {
@@ -208,7 +212,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onBuyClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            AppRoute.Onramp(
+            OnrampFeatureEntry.Onramp(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 source = OnrampSource.MARKETS,
@@ -231,7 +235,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onExchangeClick(cryptoCurrencyData: CryptoCurrencyData, context: TokenActionsContext) {
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 fromCryptoCurrency = cryptoCurrencyData.status.currency,
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 screenSource = AnalyticsParam.ScreensSources.Markets.value,
@@ -241,7 +245,7 @@ class TokenActionsHandler @AssistedInject constructor(
     }
 
     private fun onSendClick(cryptoCurrencyData: CryptoCurrencyData) {
-        val route = AppRoute.SendEntryPoint(
+        val route = SendFeatureEntry.SendEntryPoint(
             userWalletId = cryptoCurrencyData.userWallet.walletId,
             currency = cryptoCurrencyData.status.currency,
         )
@@ -250,7 +254,7 @@ class TokenActionsHandler @AssistedInject constructor(
 
     private fun onSwapAndSendClick(cryptoCurrencyData: CryptoCurrencyData) {
         router.push(
-            AppRoute.SendEntryPoint(
+            SendFeatureEntry.SendEntryPoint(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 currency = cryptoCurrencyData.status.currency,
                 shouldStartWithSwap = true,
@@ -264,7 +268,7 @@ class TokenActionsHandler @AssistedInject constructor(
             ?.option ?: return
 
         router.push(
-            AppRoute.Staking(
+            StakingFeatureEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 integrationId = option.integrationId,
@@ -277,7 +281,7 @@ class TokenActionsHandler @AssistedInject constructor(
             .firstOrNull()?.apy ?: return
 
         router.push(
-            AppRoute.YieldSupplyEntry(
+            YieldSupplyFeatureEntry(
                 userWalletId = cryptoCurrencyData.userWallet.walletId,
                 cryptoCurrency = cryptoCurrencyData.status.currency,
                 apy = yieldSupplyApy,

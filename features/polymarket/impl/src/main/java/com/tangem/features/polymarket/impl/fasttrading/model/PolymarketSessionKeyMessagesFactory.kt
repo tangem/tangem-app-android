@@ -40,6 +40,7 @@ internal object PolymarketSessionKeyMessagesFactory {
         is PolymarketSessionKeyOperationRequest.Revoke -> R.string.prediction_session_key_toast_revoking
             .takeIf { operation.stage == PolymarketSessionKeyOperationStage.REVOKING }
             ?.let(::infoToast)
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
         -> null
@@ -52,6 +53,7 @@ internal object PolymarketSessionKeyMessagesFactory {
             isIconTinted = false,
         )
         PolymarketSessionKeyOperationRequest.Activate,
+        is PolymarketSessionKeyOperationRequest.ActivateSigned,
         PolymarketSessionKeyOperationRequest.Reactivate,
         PolymarketSessionKeyOperationRequest.Extend,
         is PolymarketSessionKeyOperationRequest.SetEnabled,
@@ -65,6 +67,7 @@ internal object PolymarketSessionKeyMessagesFactory {
         failure.isCancelled -> null
         failure.error is PolymarketSessionKeyLifecycleError.Unsettled -> null
         failure.isBusy() -> errorToast(R.string.prediction_session_key_toast_busy)
+        failure.isWalletBusy() -> errorToast(R.string.prediction_session_key_wallet_busy)
         else -> errorToast(failureMessageId(request, failure.isAfterRevocation))
     }
 
@@ -76,6 +79,8 @@ internal object PolymarketSessionKeyMessagesFactory {
             } else {
                 R.string.prediction_session_key_toast_activation_failed
             }
+            is PolymarketSessionKeyOperationRequest.ActivateSigned ->
+                R.string.prediction_session_key_toast_activation_failed
             PolymarketSessionKeyOperationRequest.Reactivate -> if (isAfterRevocation) {
                 R.string.prediction_session_key_toast_reactivation_failed_revoked
             } else {
@@ -91,6 +96,9 @@ internal object PolymarketSessionKeyMessagesFactory {
         }
 
     private fun PolymarketSessionKeyOperationFailure.isBusy(): Boolean = !isAfterRevocation && error in BUSY_ERRORS
+
+    private fun PolymarketSessionKeyOperationFailure.isWalletBusy(): Boolean = !isAfterRevocation &&
+        (error as? PolymarketSessionKeyLifecycleError.Failed)?.cause is PolymarketSessionKeyError.WalletBusy
 
     private fun infoToast(@StringRes messageId: Int): SnackbarMessage =
         SnackbarMessage(message = resourceReference(messageId))

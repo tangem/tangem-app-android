@@ -4,6 +4,7 @@ import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.domain.models.account.VirtualAccountOnramp
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.serialization.SerializedBigDecimal
+import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.serialization.Serializable
 
@@ -16,7 +17,11 @@ internal sealed class TangemPayCardNavigation {
     ) : TangemPayCardNavigation()
 
     @Serializable
-    data class ReissueCard(val cardId: String) : TangemPayCardNavigation()
+    data class ReissueCard(val card: TangemPayCard) : TangemPayCardNavigation()
+
+    @Serializable
+    data class PaySupportAddress(val address: String, val sourceId: String, val logsPath: String?) :
+        TangemPayCardNavigation()
 
     @Serializable
     data class ReissuePlasticCard(
@@ -28,17 +33,17 @@ internal sealed class TangemPayCardNavigation {
     @Serializable
     data class CloseCard(
         val userWalletId: UserWalletId,
-        val cardId: String,
+        val card: TangemPayCard,
     ) : TangemPayCardNavigation()
 
     @Serializable
     data class CloseCardConfirm(
         val userWalletId: UserWalletId,
-        val cardId: String,
+        val card: TangemPayCard,
         val customerId: String?,
         val cardName: String?,
-        val lastDigits: String,
         val canFreeze: Boolean,
+        val isOnlyCard: Boolean,
     ) : TangemPayCardNavigation()
 
     @Serializable

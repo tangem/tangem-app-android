@@ -88,7 +88,7 @@ internal class PolymarketSoccerModelTest {
     fun tearDown() { model?.onDestroy() }
 
     @Test
-    fun `GIVEN disabled D2 WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
+    fun `GIVEN the soccer match toggle off WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
         // Arrange
         val model = createModel(enabled = false)
 
@@ -690,6 +690,29 @@ internal class PolymarketSoccerModelTest {
         model.onDestroy()
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the soccer match toggle on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
+        chartsEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val card = threeWayCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
+        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        val model = createModel(chartsEnabled = chartsEnabled)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val state = model.uiState.value
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(state).isInstanceOf(PolymarketSoccerUM.Content::class.java)
+        assertThat(isChartShown).isEqualTo(chartsEnabled)
+        coVerify(exactly = if (chartsEnabled) 1 else 0) { getHistory.getSoccerHistory(any(), any(), any()) }
+    }
+
     private fun soccerGame(event: PolymarketSoccerEvent, ended: Boolean) = PolymarketSportsState.Game(
         gameId = requireNotNull(event.gameId), score = PolymarketSportsState.Score(2, 1),
         period = if (ended) "FT" else "2H", isLive = !ended, isEnded = ended,
@@ -697,7 +720,10 @@ internal class PolymarketSoccerModelTest {
         isStale = false,
     )
 
-    private fun TestScope.createModel(enabled: Boolean = true): PolymarketSoccerModel = PolymarketSoccerModel(
+    private fun TestScope.createModel(
+        enabled: Boolean = true,
+        chartsEnabled: Boolean = true,
+    ): PolymarketSoccerModel = PolymarketSoccerModel(
         paramsContainer = MutableParamsContainer(PolymarketSoccerComponent.Params("child", wallet)),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         getEvent = getEvent,
@@ -711,7 +737,10 @@ internal class PolymarketSoccerModelTest {
         messageSender = messages,
         regionAccess = region,
         urlOpener = urls,
-        toggles = mockk { every { isPolymarketPhaseTwoEnabled } returns enabled },
+        toggles = mockk {
+            every { isPolymarketSoccerMatchEnabled } returns enabled
+            every { isPolymarketEventChartsEnabled } returns chartsEnabled
+        },
     ).also { model = it }
 
     private fun content() = model!!.uiState.value as PolymarketSoccerUM.Content

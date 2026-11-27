@@ -1645,6 +1645,7 @@
   <string name="money_account_send_pay_button">%sを支払う</string>
   <string name="money_account_send_rate_lock">レート固定：%s</string>
   <string name="money_account_send_recipient_gets">受取人の受取額</string>
+  <string name="money_account_send_send_button">%sを送金する</string>
   <string name="money_account_send_unavailable_description">5分後に再試行してください</string>
   <string name="money_account_send_unavailable_title">現在この操作は利用できません</string>
   <string name="news_all_news">すべてのニュース</string>
@@ -2804,10 +2805,17 @@
   <string name="swapping_high_price_impact_title">価格への影響が甚大です</string>
   <string name="swapping_insufficient_funds">残高不足</string>
   <string name="swapping_insufficient_funds_description">この取引を完了するには残高が不足しています。受け取り額を減らすか、資金を追加してください。</string>
+  <string name="swapping_liquidity_exceeded_text">この取引は利用可能な流動性を超えており、レートが大幅に悪化します。金額を減らす、別のプロバイダーまたはトークンを選ぶなどをお試しください。</string>
+  <string name="swapping_liquidity_impact_text">この取引サイズは価格に大きな影響を与える可能性があります。現在の市場レートより受取額が少なくなります。金額を減らす、別のプロバイダーまたはトークンを選ぶなどをお試しください。</string>
+  <string name="swapping_liquidity_impact_title">流動性への影響</string>
   <string name="swapping_permission_header">許可を与える</string>
+  <string name="swapping_rate_experience_button">体験を評価</string>
+  <string name="swapping_rate_experience_sheet_title">ご利用体験を評価してください</string>
   <string name="swapping_rate_experience_title">プロバイダーの利用体験を評価してください</string>
   <string name="swapping_rate_feedback_placeholder">フィードバックを入力（任意）</string>
+  <string name="swapping_rate_feedback_sent">フィードバックを送信しました</string>
   <string name="swapping_rate_feedback_submit">フィードバックを送信</string>
+  <string name="swapping_rate_feedback_subtitle">追加のフィードバックを送信できます</string>
   <string name="swapping_rate_feedback_title">ご利用中に気になった点を\n教えてください</string>
   <string name="swapping_swap_action">スワップ</string>
   <string name="swapping_swap_action_in_progress">スワップ中…</string>
@@ -3388,6 +3396,9 @@
   <string name="tangempay_withdraw_bank_error_recipient_region">受取人の地域への送金は現在ご利用いただけません</string>
   <string name="tangempay_withdraw_bank_error_region_title">送金はご利用いただけません</string>
   <string name="tangempay_withdraw_bank_error_sender_region">お住まいの地域からの送金は現在ご利用いただけません</string>
+  <plurals name="tangempay_withdraw_bank_eta_business_days">
+    <item quantity="other">%d営業日</item>
+  </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">同営業日</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">数分以内</string>
   <string name="tangempay_withdraw_bank_field_account_number">口座番号</string>
@@ -3553,6 +3564,7 @@
   <string name="twins_recreate_toolbar">Tangemツイン</string>
   <string name="twins_recreate_warning">この操作は元に戻せません。古いウォレットにはアクセスできなくなります。</string>
   <string name="twins_scan_twin_with_number">番号%sのツインカードをタップし、操作が終了するまで取り外さないでください。</string>
+  <string name="tx_history_details_get_help_button">サポートを受ける</string>
   <string name="tx_history_onramp_top_up">チャージ</string>
   <string name="tx_history_onramp_topped_up">チャージ済み</string>
   <string name="tx_history_transaction_paused_notification_title">取引がプロバイダーによって一時停止されました。</string>

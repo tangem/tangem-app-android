@@ -21,7 +21,6 @@ import com.tangem.domain.cloudbackup.usecase.RestoreCloudBackupUseCase
 import com.tangem.domain.cloudbackup.usecase.SetCloudBackupStateUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.MnemonicRepository
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImportError
 import com.tangem.features.hotwallet.addexistingwallet.im.port.model.HotWalletImporter
@@ -56,7 +55,6 @@ internal class RestoreCloudBackupModel @Inject constructor(
     cloudRestoreResultHolder: CloudRestoreResultHolder,
     private val restoreCloudBackupUseCase: RestoreCloudBackupUseCase,
     private val setCloudBackupStateUseCase: SetCloudBackupStateUseCase,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
     private val mnemonicRepository: MnemonicRepository,
     private val hotWalletImporter: HotWalletImporter,
     private val uiMessageSender: UiMessageSender,
@@ -115,11 +113,8 @@ internal class RestoreCloudBackupModel @Inject constructor(
 
         accountEmail = result?.accountEmail
         backups = loaded
-        addedWalletIds = if (hotWalletFeatureToggles.isMultipleHotWalletsEnabled) {
+        addedWalletIds =
             userWalletsListRepository.userWallets.value.orEmpty().mapTo(mutableSetOf()) { it.walletId.stringValue }
-        } else {
-            emptySet()
-        }
         val isAnyBackupAdded = loaded.any { it.isAlreadyAdded() }
         return if (loaded.size == 1 && !isAnyBackupAdded) {
             selectedBackup = loaded.first()
@@ -225,7 +220,7 @@ internal class RestoreCloudBackupModel @Inject constructor(
     }
 
     private suspend fun runRestore(backup: CloudBackupInfo) {
-        restoreCloudBackupUseCase(backup.fileId, password, accountName = backupAccountName()).fold(
+        restoreCloudBackupUseCase(backup.fileId, password, accountName = accountEmail).fold(
             ifLeft = { error ->
                 if (error == CloudBackupError.WrongPassword) {
                     analyticsEventHandler.send(OnboardingAnalyticsEvent.Backup.WrongCloudBackupPassword())
@@ -320,13 +315,11 @@ internal class RestoreCloudBackupModel @Inject constructor(
             ifRight = { userWalletId ->
                 wipeSecrets()
                 // the restored wallet keeps the account it came from, the other wallets keep theirs
-                setCloudBackupStateUseCase(userWalletId.stringValue, isBackedUp = true, backupAccountName())
+                setCloudBackupStateUseCase(userWalletId.stringValue, isBackedUp = true, accountEmail)
                 params.callbacks.onWalletImported(userWalletId)
             },
         )
     }
-
-    private fun backupAccountName() = accountEmail.takeIf { hotWalletFeatureToggles.isMultipleHotWalletsEnabled }
 
     private fun showLimitReached() {
         uiState.value = buildCurrentStepUM()
@@ -336,7 +329,7 @@ internal class RestoreCloudBackupModel @Inject constructor(
 
     private fun showAlreadyAdded() {
         uiState.value = buildCurrentStepUM()
-        uiMessageSender.send(alreadyAddedDialog(hotWalletFeatureToggles.isMultipleHotWalletsEnabled))
+        uiMessageSender.send(walletAlreadyAddedDialog())
     }
 
     private fun showWrongPassword() {
@@ -404,15 +397,6 @@ private fun errorDialog(error: CloudBackupError): DialogMessage {
     return DialogMessage(
         title = resourceReference(R.string.hw_cloud_backup_restore_error_title),
         message = resourceReference(messageRes),
-        firstAction = EventMessageAction(title = resourceReference(R.string.common_ok), onClick = {}),
-    )
-}
-
-private fun alreadyAddedDialog(isMultipleHotWalletsEnabled: Boolean) = if (isMultipleHotWalletsEnabled) {
-    walletAlreadyAddedDialog()
-} else {
-    DialogMessage(
-        message = resourceReference(R.string.user_wallet_list_error_wallet_already_saved),
         firstAction = EventMessageAction(title = resourceReference(R.string.common_ok), onClick = {}),
     )
 }

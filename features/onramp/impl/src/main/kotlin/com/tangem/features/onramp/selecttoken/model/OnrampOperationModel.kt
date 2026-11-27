@@ -1,7 +1,7 @@
 package com.tangem.features.onramp.selecttoken.model
 
 import arrow.core.getOrElse
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
@@ -109,7 +109,7 @@ internal class OnrampOperationModel @Inject constructor(
             when (params) {
                 is Params.Buy -> {
                     router.push(
-                        AppRoute.Onramp(
+                        OnrampFeatureEntry.Onramp(
                             userWalletId = selectedUserWallet.walletId,
                             currency = status.currency,
                             source = OnrampSource.ACTION_BUTTONS,

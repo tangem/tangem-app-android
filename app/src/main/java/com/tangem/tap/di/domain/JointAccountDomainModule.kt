@@ -5,6 +5,7 @@ import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.gas.JointGasTokenResolver
+import com.tangem.domain.jointaccount.gas.JointBatchGasEstimator
 import com.tangem.domain.jointaccount.gas.JointRefundReceiverProvider
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.network.JointNetworkReader
@@ -13,6 +14,7 @@ import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRe
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
@@ -133,10 +135,12 @@ internal object JointAccountDomainModule {
     fun provideSafeTxGasBuilder(
         networkReader: JointNetworkReader,
         refundReceiverProvider: JointRefundReceiverProvider,
+        batchGasEstimator: JointBatchGasEstimator,
     ): SafeTxGasBuilder {
         return SafeTxGasBuilder(
             networkReader = networkReader,
             refundReceiverProvider = refundReceiverProvider,
+            batchGasEstimator = batchGasEstimator,
         )
     }
 
@@ -163,8 +167,10 @@ internal object JointAccountDomainModule {
         compositionChecker: SafeCompositionChecker,
         networkReader: JointNetworkReader,
         payloadCodec: JointTransferPayloadCodec,
+        batchCodec: JointBatchPayloadCodec,
         blockaidGate: JointOperationBlockaidGate,
         ownerAddressResolver: JointOwnerAddressResolver,
+        supportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): CreateJointOperationUseCase {
         return CreateJointOperationUseCase(
             repository = repository,
@@ -175,8 +181,10 @@ internal object JointAccountDomainModule {
             compositionChecker = compositionChecker,
             networkReader = networkReader,
             payloadCodec = payloadCodec,
+            batchCodec = batchCodec,
             blockaidGate = blockaidGate,
             ownerAddressResolver = ownerAddressResolver,
+            supportedNetworksRepository = supportedNetworksRepository,
         )
     }
 
@@ -273,6 +281,7 @@ internal object JointAccountDomainModule {
         refundReceiverProvider: JointRefundReceiverProvider,
         gasTokenResolver: JointGasTokenResolver,
         compositionVerifier: JointAccountCompositionVerifier,
+        supportedNetworksRepository: JointAccountSupportedNetworksRepository,
     ): SignJointOperationUseCase {
         return SignJointOperationUseCase(
             repository = repository,
@@ -287,6 +296,7 @@ internal object JointAccountDomainModule {
             refundReceiverProvider = refundReceiverProvider,
             gasTokenResolver = gasTokenResolver,
             compositionVerifier = compositionVerifier,
+            supportedNetworksRepository = supportedNetworksRepository,
         )
     }
 

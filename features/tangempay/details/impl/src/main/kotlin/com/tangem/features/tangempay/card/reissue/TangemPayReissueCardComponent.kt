@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
+import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.models.wallet.UserWalletId
 
 internal class TangemPayReissueCardComponent(
@@ -26,7 +27,7 @@ internal class TangemPayReissueCardComponent(
     data class Params(
         val listener: ReissueCardListener,
         val userWalletId: UserWalletId,
-        val cardId: String,
+        val card: TangemPayCard,
     )
 }
 

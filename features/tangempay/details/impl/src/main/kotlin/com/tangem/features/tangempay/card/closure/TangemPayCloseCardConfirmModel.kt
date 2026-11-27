@@ -80,7 +80,7 @@ internal class TangemPayCloseCardConfirmModel @Inject constructor(
             finish { params.listener.onCloseCardConfirmDismissed() }
         } else {
             state.value = closeCardErrorModalUM(
-                onContactSupportClick = { closeCoordinator.contactSupport(card.userWalletId, card.customerId) },
+                onContactSupportClick = { closeCoordinator.contactSupport(card) },
                 onOkClick = closeCoordinator::onCloseErrorDismissed,
             )
         }
@@ -112,8 +112,9 @@ internal class TangemPayCloseCardConfirmModel @Inject constructor(
 
     private fun confirmModal(): MessageModalUM = closeCardConfirmModalUM(
         cardName = card.name,
-        lastDigits = card.lastDigits,
+        lastDigits = card.card.lastDigits,
         canFreeze = params.canFreeze,
+        isOnlyCard = params.isOnlyCard,
         isClosingInProgress = isClosingInProgress,
         onCloseCardClick = ::onCloseCard,
         onFreezeInsteadClick = ::onFreezeInstead,

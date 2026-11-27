@@ -132,6 +132,24 @@ internal class DefaultWalletRegistrar(
             }
         }
 
+    override suspend fun forgetRefusedRegistration(walletId: String): Either<WalletRegistrationError, Unit> =
+        locks.forWallet(walletId).withLock {
+            either {
+                try {
+                    // A registration saves the reissued tokens before the marker under this lock, so a wallet in the
+                    // stored session was linked after the refused request had left
+                    if (walletId in store.get().getOrNull()?.walletIds.orEmpty()) {
+                        TangemLogger.i("Ignoring a refusal sent before the wallet was linked")
+                        return@either
+                    }
+                    markUnregistered(walletId)
+                } catch (e: Exception) {
+                    TangemLogger.e("Failed to drop the wallet-registration marker", e)
+                    raise(WalletRegistrationError.PersistenceFailed(e))
+                }
+            }
+        }
+
     override suspend fun markRegistered(walletId: String): Either<WalletRegistrationError, Unit> = either {
         try {
             addRegisteredMarker(walletId)

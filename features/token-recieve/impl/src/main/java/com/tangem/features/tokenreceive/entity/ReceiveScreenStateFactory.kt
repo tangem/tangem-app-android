@@ -10,6 +10,9 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.Asset
 import com.tangem.domain.models.TokenReceiveType
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
+import com.tangem.features.tokenreceive.helper.model.icon
+import com.tangem.features.tokenreceive.ui.state.HowToReceiveUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import com.tangem.features.tokenreceive.ui.state.ReceiveScreenUM
 import com.tangem.lib.crypto.receiveNetworkLabel
@@ -23,12 +26,14 @@ internal class ReceiveScreenStateFactory(
     private val type: TokenReceiveType,
     private val tokenName: String,
     private val shouldShowMemoDisclaimer: Boolean,
+    private val shouldShowReceiveHelper: Boolean,
     private val iconState: CurrencyIconState,
     private val warnings: ImmutableList<NotificationUM>,
 ) {
 
     private val networkName = cryptoCurrency.network.name
     private val networkLabel = cryptoCurrency.receiveNetworkLabel()
+    private val isReceiveHelperShown = shouldShowReceiveHelper && asset == Asset.Currency
 
     fun create(
         addresses: List<ReceiveAddress>,
@@ -36,6 +41,7 @@ internal class ReceiveScreenStateFactory(
         onCopySelectedAddressClick: () -> Unit,
         onCopyEnsClick: (ReceiveAddress) -> Unit,
         onAddressPageChange: (Int) -> Unit,
+        onHowToReceiveClick: () -> Unit,
     ): ReceiveScreenUM {
         val primaries = addresses.filter { it.type is ReceiveAddress.Type.Primary }
         val ens = addresses.firstOrNull { it.type == ReceiveAddress.Type.Ens }
@@ -61,6 +67,13 @@ internal class ReceiveScreenStateFactory(
             onCopyAddressClick = onCopySelectedAddressClick,
             onCopyEnsClick = { ens?.let(onCopyEnsClick) },
             onAddressPageChange = onAddressPageChange,
+            howToReceive = HowToReceiveUM(
+                icons = ReceiveHelperExchange.entries
+                    .filter { it != ReceiveHelperExchange.Other }
+                    .map { it.icon() }
+                    .toImmutableList(),
+                onClick = onHowToReceiveClick,
+            ).takeIf { isReceiveHelperShown },
         )
     }
 

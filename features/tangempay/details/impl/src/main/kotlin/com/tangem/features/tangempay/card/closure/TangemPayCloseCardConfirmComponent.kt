@@ -27,6 +27,7 @@ internal class TangemPayCloseCardConfirmComponent(
         val listener: CloseCardConfirmListener,
         val card: TangemPayClosingCard,
         val canFreeze: Boolean,
+        val isOnlyCard: Boolean,
     )
 }
 

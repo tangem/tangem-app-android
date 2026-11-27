@@ -3,16 +3,14 @@ package com.tangem.features.collectibles.impl.main.ui.preview
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.buildAnnotatedString
 import com.tangem.core.ui.extensions.annotatedReference
-import com.tangem.core.ui.ds.button.TangemButtonType
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_24
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_24
 import com.tangem.core.ui.res.generated.icons.ic_clock_20
-import com.tangem.core.ui.res.generated.icons.ic_globe_20
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_mail_20
 import com.tangem.features.collectibles.impl.main.ui.state.CollectiblesMainUM
@@ -36,7 +34,7 @@ internal object CollectiblesMainPreviewData {
             title = stringReference("View cards"),
             onClick = {},
         ),
-        isRegionRestricted = false,
+        regionRestrictionDescription = null,
         relink = CollectiblesMainUM.RelinkUM.Hidden,
         pendingPacks = persistentListOf(),
         menu = menu(isShown = false),
@@ -58,7 +56,6 @@ internal object CollectiblesMainPreviewData {
     private fun menu(isShown: Boolean) = CollectiblesMainUM.MenuUM(
         items = persistentListOf(
             menuItem(id = "activity_log", icon = Icons.ic_clock_20, title = "Activity log"),
-            menuItem(id = "deliveries", icon = Icons.ic_globe_20, title = "Deliveries"),
             menuItem(id = "how_it_works", icon = Icons.ic_info_20, title = "How it works", hasDividerAbove = true),
             menuItem(id = "get_assistance", icon = Icons.ic_mail_20, title = "Get assistance"),
         ),
@@ -69,11 +66,9 @@ internal object CollectiblesMainPreviewData {
 
     private fun actionButton(icon: ImageVector, title: String, isEnabled: Boolean) = TangemButtonUM(
         text = stringReference(title),
-        tangemIconUM = TangemIconUM.Icon(
-            imageVector = icon,
-            tintReference = { TangemTheme.colors3.icon.primary },
-        ),
-        type = TangemButtonType.Secondary,
+        iconStart = TangemIconUM.Icon(imageVector = icon),
+        variant = TangemButton.Variant.Material,
+        size = TangemButton.Size.X14,
         isEnabled = isEnabled,
         onClick = {},
     )

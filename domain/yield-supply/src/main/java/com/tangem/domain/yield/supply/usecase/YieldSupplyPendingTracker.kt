@@ -4,7 +4,6 @@ import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesFetcher
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.yield.supply.YieldSupplyRepository
 import com.tangem.domain.yield.supply.YieldSupplyTransactionRepository
 import com.tangem.domain.yield.supply.models.YieldSupplyEnterOutcome
@@ -27,8 +26,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - Call [addPending] right after sending a transaction to start tracking its hashes.
  * - The checker runs every [CHECK_INTERVAL_MS] and queries repository for the current pending tx hashes.
  * - If none of the stored hashes are pending anymore for a tracked entry, it triggers a single-network status refresh
- *   via [singleNetworkStatusFetcher] (plus the token's Yield Module position via [yieldModuleStatusFetcher]
- *   under [TokensFeatureToggles.isYieldContributionEnabled]) and removes the entry from tracking. A currency of
+ *   via [singleNetworkStatusFetcher] (plus the token's Yield Module position via [yieldModuleStatusFetcher])
+ *   and removes the entry from tracking. A currency of
  *   the Money account is refreshed by its holder via [nonPortfolioCurrenciesFetcher] instead.
  * - The periodic job stops automatically when there is nothing left to track.
  *
@@ -44,7 +43,6 @@ class YieldSupplyPendingTracker(
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
     private val nonPortfolioCurrenciesFetcher: NonPortfolioCurrenciesFetcher,
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher,
-    private val tokensFeatureToggles: TokensFeatureToggles,
     private val coroutineScope: AppCoroutineScope,
 ) {
 
@@ -216,8 +214,6 @@ class YieldSupplyPendingTracker(
         for (params in moneyNetworksToFetch) {
             nonPortfolioCurrenciesFetcher.fetch(userWalletId = params.userWalletId, network = params.network)
         }
-
-        if (!tokensFeatureToggles.isYieldContributionEnabled) return
 
         for ((userWalletId, tokens) in tokensToFetch) {
             yieldModuleStatusFetcher(

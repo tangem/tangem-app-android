@@ -2,6 +2,7 @@ package com.tangem.core.navigation.share
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import java.io.File
 
 interface ShareManager {
 
@@ -16,4 +17,6 @@ interface ShareManager {
      * the share sheet reports nothing. The system reports the sheet's own "Copy" action only from Android 15.
      */
     fun shareTrackedText(text: String) = shareText(text)
+
+    fun shareFile(file: File, mimeType: String)
 }

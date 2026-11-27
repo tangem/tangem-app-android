@@ -52,7 +52,9 @@ class MoneyAccountStatusTest : BaseTestCase() {
     @DisplayName("Money account: the active account tile on Main reads 'ACH'")
     @Test
     fun activeAccountTileShowsAchSubtitleTest() {
+        val usdcBalanceFractionalCentsState = "FractionalCents"
         val usdcBalanceAfterDepositState = "AfterDeposit"
+        val balanceRoundedDown = "$25.99"
         val accountName = getResourceString(CoreResR.string.money_account_main_name)
         val achSubtitle = getResourceString(CoreResR.string.money_account_main_status_active_v2)
         val refreshedBalance = "$35.00"
@@ -64,9 +66,12 @@ class MoneyAccountStatusTest : BaseTestCase() {
             step("Set WireMock scenario '$moneyAccountScenario' to '$moneyAccountActiveState'") {
                 setWireMockScenarioState(moneyAccountScenario, moneyAccountActiveState)
             }
+            step("Set WireMock scenario '$usdcBalanceScenario' to '$usdcBalanceFractionalCentsState'") {
+                setWireMockScenarioState(usdcBalanceScenario, usdcBalanceFractionalCentsState)
+            }
             step("Open 'Main' screen of the wallet with the account") { openMainWithMoneyAccountWallet() }
-            step("Assert 'Money account' row shows '$initialBalance'") {
-                waitForMoneyAccountRowWithText(initialBalance)
+            step("Assert 'Money account' row shows '$balanceRoundedDown'") {
+                waitForMoneyAccountRowWithText(balanceRoundedDown)
             }
             step("Assert 'Money account' row shows '$accountName'") {
                 onMoneyAccountScreen { mainRowWithText(accountName).assertIsDisplayed() }

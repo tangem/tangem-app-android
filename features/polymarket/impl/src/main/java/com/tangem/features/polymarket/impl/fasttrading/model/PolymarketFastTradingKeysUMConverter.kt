@@ -7,6 +7,7 @@ import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
+import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.newestPerAddress
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
@@ -40,10 +41,13 @@ internal class PolymarketFastTradingKeysUMConverter(
         .withLocale(locale)
         .withZone(clock.zone)
 
-    fun convert(overview: PolymarketSessionKeyOverview, operation: PolymarketSessionKeyOperation?): FastTradingKeysUM {
+    fun convert(
+        overview: PolymarketSessionKeyOverview,
+        operation: PolymarketSessionKeyOperation?,
+        now: Instant = clock.instant(),
+    ): FastTradingKeysUM {
         val reconciliation = overview.assessment.reconciliation as? PolymarketSessionKeyReconciliation.Checked
         val localKeyAddress = overview.localKeyAddress?.lowercase()
-        val now = clock.instant()
         val lapsedOwnRecord = overview.wallet.sessionKeys
             .newestPerAddress()
             .firstOrNull { it.address.lowercase() == localKeyAddress }
@@ -79,6 +83,7 @@ internal class PolymarketFastTradingKeysUMConverter(
             activateBanner = activateBannerOf(isActivationInBanner, operation),
             otherDevices = rows.filterNot { it.isThisDevice }.map { it.row }.toImmutableList(),
             areActionsEnabled = operation == null,
+            isRevokeEnabled = operation == null && !overview.wallet.sessionKeys.hasSettlingChange(now),
         )
     }
 
@@ -303,6 +308,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         if (address != operationTarget) return null
         return when (val request = operation.request) {
             PolymarketSessionKeyOperationRequest.Activate,
+            is PolymarketSessionKeyOperationRequest.ActivateSigned,
             PolymarketSessionKeyOperationRequest.Reactivate,
             -> if (isRevokingAnotherKey()) {
                 FastTradingKeyStatusUM.Revoking
@@ -367,4 +373,5 @@ private val PolymarketSessionKeyOperationRequest.isStartedFromRow: Boolean
 
 private val PolymarketSessionKeyOperationRequest.isActivation: Boolean
     get() = this == PolymarketSessionKeyOperationRequest.Activate ||
+        this is PolymarketSessionKeyOperationRequest.ActivateSigned ||
         this == PolymarketSessionKeyOperationRequest.Reactivate

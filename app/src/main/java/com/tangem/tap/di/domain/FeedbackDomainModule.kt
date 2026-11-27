@@ -1,6 +1,8 @@
 package com.tangem.tap.di.domain
 
 import android.content.Context
+import com.tangem.core.configtoggle.feature.FeatureTogglesManager
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.GetSupportChatLogsUseCase
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SaveBlockchainErrorUseCase
@@ -8,7 +10,9 @@ import com.tangem.domain.feedback.SendBackupProblemEmailUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.SupportChatInfoProvider
 import com.tangem.domain.feedback.models.SupportChatTopic
+import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.repository.FeedbackRepository
+import com.tangem.tap.domain.feedback.DefaultFeedbackFeatureToggles
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -32,8 +36,25 @@ internal object FeedbackDomainModule {
     fun provideGetFeedbackEmailUseCase(
         feedbackRepository: FeedbackRepository,
         @ApplicationContext context: Context,
+        featureToggles: FeedbackFeatureToggles,
     ): SendFeedbackEmailUseCase {
-        return SendFeedbackEmailUseCase(feedbackRepository = feedbackRepository, resources = context.resources)
+        return SendFeedbackEmailUseCase(
+            feedbackRepository = feedbackRepository,
+            resources = context.resources,
+            featureToggles = featureToggles,
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideFeedbackFeatureToggles(featureTogglesManager: FeatureTogglesManager): FeedbackFeatureToggles {
+        return DefaultFeedbackFeatureToggles(featureTogglesManager)
+    }
+
+    @Provides
+    @Singleton
+    fun providePaySupportRouting(feedbackFeatureToggles: FeedbackFeatureToggles): PaySupportRouting {
+        return PaySupportRouting(featureToggles = feedbackFeatureToggles)
     }
 
     @Provides

@@ -1,10 +1,14 @@
 package com.tangem.features.polymarket.impl.common.feed.model
 
+import com.tangem.domain.polymarket.model.PolymarketCategoryFilter.CryptoPeriod
+import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchAction
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchFlow
 import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedScrollPosition
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
@@ -19,9 +23,39 @@ internal class PolymarketCategoryFeed(
     val actionsFlow: MutableSharedFlow<PolymarketEventsBatchAction>,
     val batchFlow: PolymarketEventsBatchFlow,
     val poller: PolymarketFeedPoller,
-) {
+) : PolymarketWindowList {
 
-    val visibleEventIds = MutableStateFlow(emptySet<String>())
+    override val events: Flow<List<PolymarketEvent>> = batchFlow.state
+        .map { state -> state.data.flatMap { it.data.events }.distinctBy(PolymarketEvent::id) }
+
+    override val visibleEventIds = MutableStateFlow(emptySet<String>())
+
+    override val isLiveWindowsList = config.filter in WINDOW_LENGTHS
 
     var scrollPosition: PolymarketFeedScrollPosition? = null
+
+    @Volatile
+    override var windowsReadAtMillis: Long? = null
+
+    override fun reloadPages() = poller.refreshLoadedPagesAhead()
+}
+
+private val WINDOW_LENGTHS = setOf(
+    CryptoPeriod.FiveMinutes,
+    CryptoPeriod.FifteenMinutes,
+    CryptoPeriod.OneHour,
+    CryptoPeriod.FourHours,
+    CryptoPeriod.Daily,
+)
+
+private const val PREFETCHED_NEIGHBOURS = 5
+
+internal fun List<PolymarketEvent>.nearScreen(visibleIds: Set<String>): List<PolymarketEvent> {
+    val first = indexOfFirst { it.id in visibleIds }
+    if (first < 0) return emptyList()
+    val last = indexOfLast { it.id in visibleIds }
+    return subList(
+        fromIndex = (first - PREFETCHED_NEIGHBOURS).coerceAtLeast(minimumValue = 0),
+        toIndex = (last + PREFETCHED_NEIGHBOURS + 1).coerceAtMost(maximumValue = size),
+    )
 }

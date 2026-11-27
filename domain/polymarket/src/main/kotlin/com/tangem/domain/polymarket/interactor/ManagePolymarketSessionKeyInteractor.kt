@@ -6,11 +6,13 @@ import arrow.core.left
 import arrow.core.nonEmptyListOf
 import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.model.PolymarketSessionKey
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyBatch
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyLifecycleError
@@ -60,7 +62,6 @@ class ManagePolymarketSessionKeyInteractor(
     )
     private val renewal = PolymarketSessionKeyRenewal(
         submitter = submitter,
-        relay = relay,
         polymarketRepository = polymarketRepository,
         pendingAuthorizations = pendingAuthorizations,
         clock = clock,
@@ -78,6 +79,18 @@ class ManagePolymarketSessionKeyInteractor(
             .mapLeft(PolymarketSessionKeyLifecycleError::Failed)
             .bind()
         enableWith(userWalletId, authorizeBatch(sessionKeyAddress, replacesSessionKeyAddress))
+    }
+
+    fun enableSigned(
+        userWalletId: UserWalletId,
+        authorization: PolymarketSessionKeyAuthorization,
+    ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
+        val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
+            ensureStillSendable(userWalletId, authorization)
+            with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorization) }
+        }
+        emit(PolymarketSessionKeyProgress.Authorizing(pending))
+        with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
 
     fun renew(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
@@ -102,7 +115,7 @@ class ManagePolymarketSessionKeyInteractor(
         val previousValidUntil = previous.validUntil
         when {
             previousValidUntil == null || !clock.instant().isBefore(previousValidUntil) -> {
-                enableWith(userWalletId, authorizeBatch(sessionKeyAddress))
+                enableWith(userWalletId, authorizeBatch(sessionKeyAddress), replacedAddress = previous.address)
             }
             replacement is PolymarketSessionKeyDeviceState.Replace.ByOverwrite -> {
                 enableWith(
@@ -125,7 +138,7 @@ class ManagePolymarketSessionKeyInteractor(
             emit(PolymarketSessionKeyProgress.Signing)
             val (signed, revoking) = depositWalletLock.withSessionKeyOperation(userWalletId) {
                 val signed = sign(userWalletId, nonEmptyListOf(revoke))
-                signed to with(submitter) { send { relay.revoke(userWalletId, revocationOf(signed)) } }
+                signed to with(submitter) { sendRevocation(userWalletId, revocationOf(signed)) }
             }
             with(submitter) { awaitRevoked(userWalletId, signed.ownerAddress(), revoking) }
         }
@@ -159,10 +172,11 @@ class ManagePolymarketSessionKeyInteractor(
     private suspend fun SessionKeyOperationScope.enableWith(
         userWalletId: UserWalletId,
         authorize: PolymarketSessionKeyBatch.Authorize,
+        replacedAddress: String? = null,
     ): PolymarketSessionKey {
         emit(PolymarketSessionKeyProgress.Signing)
         val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
-            val signed = sign(userWalletId, nonEmptyListOf(authorize))
+            val signed = sign(userWalletId, nonEmptyListOf(authorize), replacedAddress)
             with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorizationOf(signed)) }
         }
         emit(PolymarketSessionKeyProgress.Authorizing(pending))
@@ -190,10 +204,35 @@ class ManagePolymarketSessionKeyInteractor(
         return with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
 
+    private suspend fun SessionKeyOperationScope.ensureStillSendable(
+        userWalletId: UserWalletId,
+        authorization: PolymarketSessionKeyAuthorization,
+    ) {
+        ensure(!submitter.isExpired(authorization)) {
+            TangemLogger.i("Polymarket session key authorization signed earlier expired before it was sent")
+            PolymarketSessionKeyLifecycleError.StaleSignature(cause = null)
+        }
+        val walletNonce = polymarketRepository.getRelayerNonce(ownerAddress = authorization.ownerAddress)
+            .onLeft { TangemLogger.e("Polymarket wallet nonce not read to send a signed authorization: $it") }
+            .mapLeft { PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network) }
+            .bind()
+        ensure(walletNonce.toString() == authorization.nonce) {
+            val signedFor = authorization.nonce
+            TangemLogger.e("Polymarket session key authorization signed for $signedFor, the wallet is on $walletNonce")
+            PolymarketSessionKeyLifecycleError.StaleSignature(cause = null)
+        }
+        ensure(sessionKeyStore.heldAddress(userWalletId).equals(authorization.sessionKeyAddress, ignoreCase = true)) {
+            TangemLogger.e("Polymarket session key authorization signed earlier: its key is no longer held here")
+            PolymarketSessionKeyLifecycleError.KeyMissing
+        }
+    }
+
     private suspend fun SessionKeyOperationScope.sign(
         userWalletId: UserWalletId,
         batches: NonEmptyList<PolymarketSessionKeyBatch>,
+        replacedAddress: String? = null,
     ): PolymarketSignedSessionKeyBatches {
+        ensureNoOtherChangeSettles(userWalletId, batches, replacedAddress)
         val signed = signBatches(userWalletId, batches).mapLeft(PolymarketSessionKeyLifecycleError::Failed).bind()
         signed.ownerClobAuth?.let { clobAuth ->
             deriveApiCredentials(
@@ -204,6 +243,27 @@ class ManagePolymarketSessionKeyInteractor(
             ).onLeft { error -> TangemLogger.e("Polymarket owner credentials not derived with a session key: $error") }
         }
         return signed
+    }
+
+    private suspend fun SessionKeyOperationScope.ensureNoOtherChangeSettles(
+        userWalletId: UserWalletId,
+        batches: NonEmptyList<PolymarketSessionKeyBatch>,
+        replacedAddress: String?,
+    ) {
+        val targetAddresses = batches.toList().flatMap { batch ->
+            listOfNotNull(
+                batch.sessionKeyAddress,
+                (batch as? PolymarketSessionKeyBatch.Authorize)?.replacesSessionKeyAddress,
+            )
+        } + listOfNotNull(replacedAddress)
+        val isAnotherChangeSettling = relay.isAnotherChangeSettling(userWalletId, besides = targetAddresses)
+            .onLeft { TangemLogger.e("Polymarket session keys not read before signing a session key change: $it") }
+            .mapLeft { PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network) }
+            .bind()
+        ensure(!isAnotherChangeSettling) {
+            TangemLogger.i("Polymarket session key change not signed: another key of the wallet is still settling")
+            PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletBusy(retryAfter = null))
+        }
     }
 
     private suspend fun authorizeBatch(sessionKeyAddress: String, replacesSessionKeyAddress: String? = null) =

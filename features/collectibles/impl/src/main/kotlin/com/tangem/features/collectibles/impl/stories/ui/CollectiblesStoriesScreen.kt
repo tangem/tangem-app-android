@@ -1,22 +1,29 @@
 package com.tangem.features.collectibles.impl.stories.ui
 
 import android.content.res.Configuration
+import android.view.SurfaceView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.tangem.core.ui.components.SystemBarsIconsDisposable
 import com.tangem.core.ui.components.stories.inner.StoriesClickableArea
 import com.tangem.core.ui.components.stories.inner.StoriesProgressBar
 import com.tangem.core.ui.ds2.button.Close
@@ -24,8 +31,10 @@ import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
+import com.tangem.core.ui.res.LocalIsInDarkTheme
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.features.collectibles.impl.stories.ui.preview.CollectiblesStoriesPreviewData
 import com.tangem.features.collectibles.impl.stories.ui.state.CollectiblesStoriesUM
 import com.tangem.features.collectibles.impl.stories.ui.state.CollectiblesStorySlideUM
@@ -36,7 +45,24 @@ private const val PROGRESS_INACTIVE_ALPHA = .1f
 
 @Composable
 internal fun CollectiblesStoriesScreen(state: CollectiblesStoriesUM, modifier: Modifier = Modifier) {
+    SystemBarsIconsDisposable(darkIcons = false)
+
+    // The story is dark whatever the app theme is, like stories-v2: the clips are dark, and the design's buttons and
+    // texts are the dark-theme tokens.
+    CompositionLocalProvider(LocalIsInDarkTheme provides true) {
+        TangemThemeRedesign {
+            StoriesContent(state = state, modifier = modifier)
+        }
+    }
+}
+
+@Composable
+private fun StoriesContent(state: CollectiblesStoriesUM, modifier: Modifier = Modifier) {
     var isPressed by remember { mutableStateOf(value = false) }
+    val onHoldChange by rememberUpdatedState(state.onHoldChange)
+    DisposableEffect(Unit) {
+        onDispose { onHoldChange(false) }
+    }
     val slide = state.slides.getOrNull(state.currentIndex) ?: return
 
     val isLastSlide = state.currentIndex == state.slides.lastIndex
@@ -52,7 +78,7 @@ internal fun CollectiblesStoriesScreen(state: CollectiblesStoriesUM, modifier: M
                     StoriesProgressBar(
                         steps = state.slides.lastIndex,
                         currentStep = state.currentIndex,
-                        paused = isPressed,
+                        paused = isPressed || state.isWaitingForVideo || !state.isInForeground,
                         height = PROGRESS_HEIGHT,
                         segmentWidth = PROGRESS_SEGMENT_WIDTH,
                         inactiveAlpha = PROGRESS_INACTIVE_ALPHA,
@@ -65,8 +91,17 @@ internal fun CollectiblesStoriesScreen(state: CollectiblesStoriesUM, modifier: M
             )
         },
     ) { contentPadding ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context -> SurfaceView(context).also(state.onSurfaceAttach) },
+            onRelease = state.onSurfaceDetach,
+        )
+
         StoriesClickableArea(
-            onPress = { isPressed = it },
+            onPress = { pressed ->
+                isPressed = pressed
+                state.onHoldChange(pressed)
+            },
             onPreviousStory = state.onPreviousSlideClick,
             onNextStory = state.onNextSlideClick,
         )
@@ -86,7 +121,7 @@ internal fun CollectiblesStoriesScreen(state: CollectiblesStoriesUM, modifier: M
 @Composable
 private fun SlideText(slide: CollectiblesStorySlideUM) {
     Column(
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(

@@ -2,6 +2,7 @@ package com.tangem.tap.routing.utils
 
 import android.net.Uri
 import com.tangem.common.routing.AppRoute
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.ExternalUrlValidator
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
@@ -9,6 +10,12 @@ import com.tangem.core.navigation.deeplink.DeepLinkScheme
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.data.card.sdk.CardSdkProvider
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
+import com.tangem.features.introduction.IntroductionFeatureEntry
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
+import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
+import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.utils.extensions.uriValidate
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +38,7 @@ internal class RootDeepLinkDispatcher @Inject constructor(
      * Dispatches deep links while [scope] is active, with [router] of the root stack whose active route is
      * [currentRoute].
      */
-    fun observe(scope: CoroutineScope, currentRoute: Flow<AppRoute?>, router: Router) {
+    fun observe(scope: CoroutineScope, currentRoute: Flow<FeatureEntry?>, router: Router) {
         combine(
             deepLinkFactory.parkedDeepLink,
             currentRoute,
@@ -109,14 +116,14 @@ internal class RootDeepLinkDispatcher @Inject constructor(
         }
     }
 
-    private fun isReadyToRoute(appRoute: AppRoute): Boolean = when (appRoute) {
+    private fun isReadyToRoute(appRoute: FeatureEntry): Boolean = when (appRoute) {
         AppRoute.Initial,
-        is AppRoute.Home,
-        is AppRoute.Welcome,
-        is AppRoute.PushNotification,
-        is AppRoute.Disclaimer,
-        is AppRoute.Stories,
-        is AppRoute.Onboarding,
+        is IntroductionFeatureEntry,
+        is WelcomeFeatureEntry,
+        is PushNotificationsFeatureEntry,
+        is DisclaimerFeatureEntry,
+        is StoriesFeatureEntry,
+        is OnboardingFeatureEntry,
         -> false
         else -> true
     }

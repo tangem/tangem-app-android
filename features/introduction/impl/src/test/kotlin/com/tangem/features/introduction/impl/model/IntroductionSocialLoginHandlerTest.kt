@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -12,6 +11,7 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -27,7 +27,7 @@ import com.tangem.domain.sociallogin.models.SocialLoginError
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.GetAvailableSocialLoginProvidersUseCase
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.hotwallet.SocialLoginConsent
 import com.tangem.features.hotwallet.SocialLoginOutcome
 import com.tangem.features.hotwallet.SocialLoginStage
@@ -35,6 +35,7 @@ import com.tangem.features.hotwallet.SocialLoginUseCase
 import com.tangem.features.introduction.impl.analytics.SocialLoginAnalyticsEvents
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.Called
 import io.mockk.Runs
@@ -79,7 +80,6 @@ internal class IntroductionSocialLoginHandlerTest {
     private val urlOpener: UrlOpener = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
 
     private val getAvailableSocialLoginProvidersUseCase: GetAvailableSocialLoginProvidersUseCase = mockk()
 
@@ -94,7 +94,7 @@ internal class IntroductionSocialLoginHandlerTest {
         referral = referral,
         urlOpener = urlOpener,
         router = router,
-        errorMessages = SocialLoginErrorMessages(hotWalletFeatureToggles),
+        errorMessages = SocialLoginErrorMessages(),
         uiMessageSender = uiMessageSender,
     )
 
@@ -111,10 +111,8 @@ internal class IntroductionSocialLoginHandlerTest {
             urlOpener,
             router,
             uiMessageSender,
-            hotWalletFeatureToggles,
         )
         coEvery { userWalletsListRepository.select(WALLET_ID) } returns userWallet.right()
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         host.reset()
     }
 
@@ -130,7 +128,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         coVerify(exactly = 1) { userWalletsListRepository.select(WALLET_ID) }
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         verify(exactly = 1) { uiMessageSender.send(any<SnackbarMessage>()) }
         assertThat(host.finishedCount).isEqualTo(1)
     }
@@ -331,105 +329,6 @@ internal class IntroductionSocialLoginHandlerTest {
         )
     }
 
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class ToggleOff {
-
-        @BeforeEach
-        fun disableToggle() {
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns false
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN toggle off AND a failure WHEN signIn THEN it is shown in a snackbar as before`(
-            model: ToggleOffFailureModel,
-        ) = runTest {
-            // Arrange
-            coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns model.error.left()
-
-            // Act
-            handler.signIn(PROVIDER, host)
-
-            // Assert
-            val message = slot<SnackbarMessage>()
-            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-            assertThat(message.captured.message).isEqualTo(resourceReference(model.expectedMessageId))
-        }
-
-        @Test
-        fun `GIVEN toggle off AND the wallet is already on the device WHEN signIn THEN the untitled dialog is shown`() =
-            runTest {
-                // Arrange
-                coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns
-                    SocialLoginError.WalletAlreadySaved.left()
-
-                // Act
-                handler.signIn(PROVIDER, host)
-
-                // Assert
-                val message = slot<DialogMessage>()
-                verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-                assertThat(message.captured.title).isNull()
-                assertThat(message.captured.message)
-                    .isEqualTo(resourceReference(CoreResR.string.user_wallet_list_error_wallet_already_saved))
-            }
-
-        @Test
-        fun `GIVEN the backup write fails WHEN the retry is offered THEN the untitled dialog keeps the old text`() =
-            runTest {
-                // Arrange
-                val requestBackupRetry = slot<suspend () -> Boolean>()
-                val dialog = slot<DialogMessage>()
-                every { uiMessageSender.send(capture(dialog)) } just Runs
-                coEvery { socialLoginUseCase.signIn(PROVIDER, any(), capture(requestBackupRetry), any()) } coAnswers {
-                    coroutineScope {
-                        val asked = async { requestBackupRetry.captured() }
-                        yield()
-                        dialog.captured.firstAction.onClick()
-                        asked.await()
-                    }
-                    SocialLoginError.ConsentDeclined.left()
-                }
-
-                // Act
-                handler.signIn(PROVIDER, host)
-
-                // Assert
-                assertThat(dialog.captured.title).isNull()
-                assertThat(dialog.captured.message)
-                    .isEqualTo(resourceReference(CoreResR.string.social_login_error_backup_not_saved))
-            }
-
-        @Test
-        fun `GIVEN the wallet cannot be selected WHEN signIn THEN the snackbar is shown as before`() = runTest {
-            // Arrange
-            coEvery {
-                socialLoginUseCase.signIn(PROVIDER, any(), any(), any())
-            } returns SocialLoginOutcome.WalletCreated(WALLET_ID).right()
-            coEvery { userWalletsListRepository.select(WALLET_ID) } returns SELECT_ERROR.left()
-
-            // Act
-            handler.signIn(PROVIDER, host)
-
-            // Assert
-            val message = slot<SnackbarMessage>()
-            verify(exactly = 1) { uiMessageSender.send(capture(message)) }
-            assertThat(message.captured.message).isEqualTo(resourceReference(CoreResR.string.common_unknown_error))
-        }
-
-        private fun provideTestModels() = listOf(
-            ToggleOffFailureModel(SocialLoginError.NetworkError, CoreResR.string.hw_cloud_backup_error_network),
-            ToggleOffFailureModel(SocialLoginError.BackupWriteFailed(), CoreResR.string.social_login_error_backup_not_saved),
-            ToggleOffFailureModel(SocialLoginError.NoProviderAccount, CoreResR.string.social_login_error_generic),
-            ToggleOffFailureModel(SocialLoginError.ServerError(), CoreResR.string.social_login_error_generic),
-        )
-    }
-
-    data class ToggleOffFailureModel(val error: SocialLoginError, val expectedMessageId: Int) {
-        override fun toString(): String = error.toString()
-    }
-
     data class WordedFailureModel(
         val error: SocialLoginError,
         val expectedTitle: TextReference,
@@ -443,7 +342,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
 
@@ -454,7 +353,7 @@ internal class IntroductionSocialLoginHandlerTest {
         dialogs.last().firstAction.onClick()
 
         // Assert
-        val chats = routes.filterIsInstance<AppRoute.Usedesk>()
+        val chats = routes.filterIsInstance<UsedeskFeatureEntry>()
         assertThat(chats.map { it.source }).containsExactly(
             AnalyticsParam.ScreensSources.SocialLogin,
             AnalyticsParam.ScreensSources.SocialLogin,
@@ -467,7 +366,7 @@ internal class IntroductionSocialLoginHandlerTest {
         // Arrange
         coEvery { socialLoginUseCase.signIn(PROVIDER, any(), any(), any()) } returns SocialLoginError.BackupNotFound.left()
         val dialogs = mutableListOf<DialogMessage>()
-        val routes = mutableListOf<AppRoute>()
+        val routes = mutableListOf<FeatureEntry>()
         every { uiMessageSender.send(capture(dialogs)) } just Runs
         every { router.push(capture(routes), any()) } just Runs
         handler.signIn(PROVIDER, host)
@@ -478,7 +377,7 @@ internal class IntroductionSocialLoginHandlerTest {
         dialogs[0].firstAction.onClick()
 
         // Assert
-        val ids = routes.filterIsInstance<AppRoute.Usedesk>().map { it.clientEmail }
+        val ids = routes.filterIsInstance<UsedeskFeatureEntry>().map { it.clientEmail }
         assertThat(ids).hasSize(2)
         assertThat(ids.distinct()).hasSize(2)
     }
@@ -725,7 +624,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(isLeftEarly).isFalse()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
         assertThat(host.progress.last()).isNull()
     }
 
@@ -756,7 +655,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(currentTime).isEqualTo(STAGE_MIN_DISPLAY_MS + 500)
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test
@@ -831,7 +730,7 @@ internal class IntroductionSocialLoginHandlerTest {
 
         // Assert
         assertThat(host.consent).isNull()
-        verify(exactly = 1) { router.replaceAll(AppRoute.Wallet) }
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry) }
     }
 
     @Test

@@ -6,6 +6,9 @@ import androidx.core.app.ShareCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
 import com.tangem.core.navigation.email.EmailSender
 import com.tangem.utils.logging.TangemLogger
@@ -20,12 +23,12 @@ internal class AndroidEmailSender(
     private val foregroundActivityProvider: ForegroundActivityProvider,
 ) : EmailSender {
 
-    override fun send(email: EmailSender.Email, onFail: ((Exception) -> Unit)?) {
+    override fun send(email: EmailSender.Email): Either<EmailSender.NoEmailApp, Unit> {
         val activity = foregroundActivityProvider.foregroundActivity
 
         if (activity == null) {
             TangemLogger.e("Foreground activity not found")
-            return
+            return Unit.right()
         }
 
         val originalIntent = createEmailShareIntent(activity, email)
@@ -46,6 +49,11 @@ internal class AndroidEmailSender(
             }
             .toMutableList()
 
+        if (targetedIntents.isEmpty()) {
+            TangemLogger.e("No email app found")
+            return EmailSender.NoEmailApp.left()
+        }
+
         try {
             val chooserIntent = Intent.createChooser(targetedIntents.removeAt(0), "Send mail...").apply {
                 putExtra(Intent.EXTRA_INITIAL_INTENTS, targetedIntents.toTypedArray())
@@ -55,6 +63,8 @@ internal class AndroidEmailSender(
         } catch (ex: Exception) {
             TangemLogger.e("Failed to send email: $ex")
         }
+
+        return Unit.right()
     }
 
     private fun createEmailShareIntent(activity: AppCompatActivity, email: EmailSender.Email): Intent {

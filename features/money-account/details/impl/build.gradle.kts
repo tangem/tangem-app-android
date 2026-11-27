@@ -30,10 +30,10 @@ dependencies {
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
+    api(projects.domain.moneyAccount.models)
     implementation(projects.domain.txhistory)
     implementation(projects.domain.tangempay)
     implementation(projects.domain.tangempay.models)
-    implementation(projects.domain.tokens)
     implementation(projects.domain.wallets)
 
     /** Features */
@@ -43,6 +43,8 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
     implementation(projects.features.yieldSupply.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.swap.api)
 
     /** Compose */
     implementation(deps.compose.foundation)

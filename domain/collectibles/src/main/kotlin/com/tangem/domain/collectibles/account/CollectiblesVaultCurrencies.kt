@@ -8,7 +8,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
  */
 object CollectiblesVaultCurrencies {
 
-    const val TOKEN_NAME = "USD Coin"
+    const val TOKEN_NAME = "USDC"
     const val TOKEN_SYMBOL = "USDC"
     const val DECIMALS = 6
 

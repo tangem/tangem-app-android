@@ -4,22 +4,70 @@ import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCrypt
 import com.tangem.features.polymarket.impl.common.ui.cryptochart.PolymarketCryptoChart.TimeRange
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.log10
-import kotlin.math.max
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.round
 
-internal data class CryptoChartScale(val min: Double, val max: Double) {
-    fun y(price: Double): Float = ((max - price) / (max - min)).toFloat()
+/**
+ * @property step the distance between grid lines, which stand on its multiples
+ * @property fadingStep the step the grid is leaving while it changes
+ * @property stepProgress how far the grid has come from [fadingStep] to [step], from 0 to 1
+ */
+internal data class CryptoChartScale(
+    val min: Double,
+    val max: Double,
+    val step: Double,
+    val fadingStep: Double? = null,
+    val stepProgress: Float = 1f,
+) {
+    val fractionDigits: Int get() = CryptoPriceScale.fractionDigits(step)
 
-    fun ticks(count: Int): List<Double> = List(count) { max - (max - min) * it / (count - 1) }
+    fun y(price: Double): Float = if (max > min) ((max - price) / (max - min)).toFloat() else MIDDLE
 
-    fun fractionDigits(count: Int): Int = ceil(-log10((max - min) / (count - 1))).toInt().coerceAtLeast(0)
+    /** Grid values with their opacity: lines both steps share stay, the rest cross-fade. */
+    inline fun forEachTick(action: (value: Double, fractionDigits: Int, alpha: Float) -> Unit) {
+        val digits = fractionDigits
+        forEachMultiple(of = step) { value ->
+            val isShared = fadingStep?.let { isMultiple(value, of = it) } != false
+            action(value, digits, if (isShared) 1f else stepProgress)
+        }
+        val fading = fadingStep ?: return
+        val fadingDigits = CryptoPriceScale.fractionDigits(fading)
+        forEachMultiple(of = fading) { value ->
+            if (!isMultiple(value, of = step)) action(value, fadingDigits, 1f - stepProgress)
+        }
+    }
+
+    inline fun forEachMultiple(of: Double, action: (Double) -> Unit) {
+        val first = ceil(min / of - TICK_TOLERANCE)
+        val count = floor(max / of + TICK_TOLERANCE) - first
+        // Written so that a step of zero or NaN, and bounds too large to count, leave the loop empty.
+        if (of > 0 && count >= 0 && count <= MAXIMUM_TICK_COUNT) {
+            for (index in 0..count.toInt()) action((first + index) * of)
+        }
+    }
 
     companion object {
-        fun from(points: List<Point>, target: Double?): CryptoChartScale {
+        const val TICK_TOLERANCE = 1e-6
+        const val MAXIMUM_TICK_COUNT = 64
+        const val MIDDLE = 0.5f
+
+        /** The scale at rest: with no price to show it stands around the target. */
+        fun fitted(points: List<Point>, target: Double?, minimumSpan: Double): CryptoChartScale {
             val low = points.minOfOrNull { it.price } ?: target ?: 0.0
             val high = points.maxOfOrNull { it.price } ?: low
-            val padding = max((high - low) * RANGE_PADDING, max(abs(high) * FLAT_PADDING, MIN_PADDING))
-            return CryptoChartScale(min = (low - padding).coerceAtLeast(0.0), max = high + padding)
+            val fit = CryptoPriceScale.fitted(
+                minValue = low,
+                maxValue = high,
+                minimumSpan = minimumSpan,
+                minimumStep = CryptoPriceScale.minimumStepFor(high),
+            )
+            return CryptoChartScale(min = fit.range.start, max = fit.range.endInclusive, step = fit.step)
+        }
+
+        fun isMultiple(value: Double, of: Double): Boolean {
+            val ratio = value / of
+            return abs(ratio - round(ratio)) < TICK_TOLERANCE
         }
     }
 }
@@ -38,7 +86,10 @@ internal fun List<Point>.priceAt(timestamp: Long): Point? {
     return Point(timestamp, left.price + (right.price - left.price) * fraction)
 }
 
-/** Clips to actual observations and interpolates only inside continuous segments, never beyond the latest quote. */
+/**
+ * Clips to actual observations and interpolates only inside continuous segments. Past the latest quote the line
+ * holds its price for [HEAD_REACH_MILLIS], as the iOS chart does, so the head stays at the edge between quotes.
+ */
 internal fun List<Point>.visiblePoints(range: TimeRange): List<Point> {
     fun insertion(timestamp: Long): Int {
         val index = binarySearchBy(timestamp) { it.timestampMillis }
@@ -46,8 +97,11 @@ internal fun List<Point>.visiblePoints(range: TimeRange): List<Point> {
     }
     val start = insertion(range.startMillis)
     val end = insertion(range.endMillis)
-    val leading = priceAt(range.startMillis).takeIf { getOrNull(start)?.timestampMillis != range.startMillis }
+    val leading = (priceAt(range.startMillis) ?: heldAt(range.startMillis))
+        .takeIf { getOrNull(start)?.timestampMillis != range.startMillis }
     val trailing = priceAt(range.endMillis)
+        ?: heldAt(min(range.endMillis, (lastOrNull()?.timestampMillis ?: 0L) + HEAD_REACH_MILLIS))
+            ?.takeIf { it.timestampMillis > range.startMillis }
     return buildList {
         leading?.let(::add)
         addAll(this@visiblePoints.subList(start, end))
@@ -55,6 +109,10 @@ internal fun List<Point>.visiblePoints(range: TimeRange): List<Point> {
     }
 }
 
-private const val RANGE_PADDING = 0.12
-private const val FLAT_PADDING = 0.0001
-private const val MIN_PADDING = 1e-12
+private fun List<Point>.heldAt(timestamp: Long): Point? {
+    val latest = lastOrNull() ?: return null
+    val isHeld = timestamp > latest.timestampMillis && timestamp <= latest.timestampMillis + HEAD_REACH_MILLIS
+    return if (isHeld) Point(timestamp, latest.price) else null
+}
+
+private const val HEAD_REACH_MILLIS = 5_000L

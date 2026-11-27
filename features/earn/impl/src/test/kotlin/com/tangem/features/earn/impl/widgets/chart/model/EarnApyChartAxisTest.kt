@@ -20,23 +20,95 @@ internal class EarnApyChartAxisTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN the tallest column WHEN scaleOf THEN the grid steps on a round value`(model: ScaleModel) {
+        fun `GIVEN the lowest and tallest columns WHEN scaleOf THEN the grid steps on a round value`(
+            model: ScaleModel,
+        ) {
             // Act
-            val actual = EarnApyChartAxis.scaleOf(tallestColumn = model.tallestColumn)
+            val actual = EarnApyChartAxis.scaleOf(
+                lowestColumn = model.lowestColumn,
+                tallestColumn = model.tallestColumn,
+            )
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
         }
 
         private fun provideTestModels() = listOf(
-            ScaleModel(tallestColumn = 7.45, expected = EarnApyScale(max = 9.0, step = 3.0, decimals = 0)),
-            ScaleModel(tallestColumn = 3.7, expected = EarnApyScale(max = 6.0, step = 2.0, decimals = 0)),
-            ScaleModel(tallestColumn = 5.37, expected = EarnApyScale(max = 6.0, step = 2.0, decimals = 0)),
-            ScaleModel(tallestColumn = 9.0, expected = EarnApyScale(max = 9.0, step = 3.0, decimals = 0)),
-            ScaleModel(tallestColumn = 25.0, expected = EarnApyScale(max = 30.0, step = 10.0, decimals = 0)),
-            ScaleModel(tallestColumn = 0.9, expected = EarnApyScale(max = 0.9, step = 0.3, decimals = 1)),
-            ScaleModel(tallestColumn = 0.05, expected = EarnApyScale(max = 0.06, step = 0.02, decimals = 2)),
-            ScaleModel(tallestColumn = 0.0, expected = EarnApyScale(max = 3.0, step = 1.0, decimals = 0)),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 7.45,
+                expected = EarnApyScale(min = 0.0, max = 9.0, step = 3.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 3.7,
+                expected = EarnApyScale(min = 0.0, max = 6.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 5.37,
+                expected = EarnApyScale(min = 0.0, max = 6.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 9.0,
+                expected = EarnApyScale(min = 0.0, max = 9.0, step = 3.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 25.0,
+                expected = EarnApyScale(min = 0.0, max = 30.0, step = 10.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 0.9,
+                expected = EarnApyScale(min = 0.0, max = 0.9, step = 0.3, decimals = 1),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 0.05,
+                expected = EarnApyScale(min = 0.0, max = 0.06, step = 0.02, decimals = 2),
+            ),
+            ScaleModel(
+                lowestColumn = 0.0,
+                tallestColumn = 0.0,
+                expected = EarnApyScale(min = 0.0, max = 3.0, step = 1.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = 2.0,
+                tallestColumn = 5.37,
+                expected = EarnApyScale(min = 0.0, max = 6.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = -1.0,
+                tallestColumn = 5.0,
+                expected = EarnApyScale(min = -2.0, max = 6.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = -0.2,
+                tallestColumn = 0.9,
+                expected = EarnApyScale(min = -0.5, max = 1.0, step = 0.5, decimals = 1),
+            ),
+            ScaleModel(
+                lowestColumn = -3.0,
+                tallestColumn = 3.0,
+                expected = EarnApyScale(min = -4.0, max = 4.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = -5.0,
+                tallestColumn = 1.0,
+                expected = EarnApyScale(min = -6.0, max = 2.0, step = 2.0, decimals = 0),
+            ),
+            ScaleModel(
+                lowestColumn = -1.0,
+                tallestColumn = -0.5,
+                expected = EarnApyScale(min = -1.0, max = 0.0, step = 0.5, decimals = 1),
+            ),
+            ScaleModel(
+                lowestColumn = -3.0,
+                tallestColumn = 0.0,
+                expected = EarnApyScale(min = -3.0, max = 0.0, step = 1.0, decimals = 0),
+            ),
         )
     }
 
@@ -123,7 +195,7 @@ internal class EarnApyChartAxisTest {
         )
     }
 
-    data class ScaleModel(val tallestColumn: Double, val expected: EarnApyScale)
+    data class ScaleModel(val lowestColumn: Double, val tallestColumn: Double, val expected: EarnApyScale)
 
     data class MonthLabelsModel(
         val name: String,

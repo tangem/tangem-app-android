@@ -1,6 +1,7 @@
 package com.tangem.features.staking.impl.presentation.state
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
 import com.tangem.domain.staking.model.stakekit.action.StakingActionCommonType
@@ -10,9 +11,10 @@ internal class StakingStateRouter(
     private val router: Router,
     private val stateController: StakingStateController,
     private val analyticsEventsHandler: AnalyticsEventHandler,
+    screenSource: AnalyticsParam.ScreensSources?,
 ) {
 
-    private val analyticSender = StakingAnalyticSender(analyticsEventsHandler)
+    private val analyticSender = StakingAnalyticSender(analyticsEventsHandler, screenSource)
 
     fun onBackClick() {
         analyticSender.screenCancel(stateController.value)
