@@ -4,6 +4,7 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.features.collectibles.impl.discovery.model.CollectiblesDiscoveryModel
 import com.tangem.features.collectibles.impl.nftdetails.model.CollectiblesNftDetailsModel
+import com.tangem.features.collectibles.impl.activitylog.details.model.CollectiblesActivityDetailsModel
 import com.tangem.features.collectibles.impl.activitylog.model.CollectiblesActivityLogModel
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryModel
 import com.tangem.features.collectibles.impl.machinedetails.model.CollectiblesMachineDetailsModel
@@ -61,6 +62,11 @@ internal interface CollectiblesModelModule {
     @IntoMap
     @ClassKey(CollectiblesActivityLogModel::class)
     fun bindCollectiblesActivityLogModel(impl: CollectiblesActivityLogModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(CollectiblesActivityDetailsModel::class)
+    fun bindCollectiblesActivityDetailsModel(impl: CollectiblesActivityDetailsModel): Model
 
     @Binds
     @IntoMap
