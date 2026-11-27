@@ -72,6 +72,9 @@ class JointOperationVerifier(
                 displayed = displayed.transfer,
                 safeAddress = safeAddress,
             )
+            is JointOperationIntent.Yield -> raise(
+                VerificationFailed(reason = VerificationFailed.Reason.FORBIDDEN_FORM),
+            )
         }
         checkRefund(safeTx = operation.safeTx, bounds = refundBounds)
         checkVotes(jointAccount = jointAccount, operation = operation, safeAddress = safeAddress)
@@ -88,6 +91,8 @@ class JointOperationVerifier(
 
     private fun JointOperationIntent.maxCalldataLength(): Int = when (this) {
         is JointOperationIntent.Transfer -> TRANSFER_CALLDATA_LENGTH
+        // Not signable until its checks exist, whatever the payload is
+        is JointOperationIntent.Yield -> 0
     }
 
     /**
