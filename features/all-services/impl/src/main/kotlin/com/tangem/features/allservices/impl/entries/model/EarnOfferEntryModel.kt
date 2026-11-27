@@ -59,7 +59,7 @@ internal class EarnOfferEntryModel @Inject constructor(
             EarnType.VAULT -> return
         }
         analyticsSender.itemClicked(item)
-        router.push(
+        router.openService(
             FeedFeatureEntry.Earn(
                 preselectedEarnType = preselectedType,
                 isTypeLocked = true,
