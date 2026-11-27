@@ -222,7 +222,7 @@ internal class CollectiblesMainModelTest {
             val model = createModel(testScope = this)
 
             // Act
-            model.uiState.value.onBackClick()
+            model.onBackClick()
 
             // Assert
             verify(exactly = 1) { router.pop(onComplete = any()) }

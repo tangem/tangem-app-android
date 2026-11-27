@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -29,13 +30,25 @@ internal fun LazyListState.leadingBlocksBottom(firstRowIndex: Int): Int = layout
     ?.coerceAtLeast(minimumValue = 0)
     ?: 0
 
-internal fun createSearchEntry(mainListState: LazyListState, hasTabs: Boolean) = CollectiblesSearchEntry(
-    listState = LazyListState(
-        firstVisibleItemIndex = mainListState.firstVisibleItemIndex,
-        firstVisibleItemScrollOffset = mainListState.firstVisibleItemScrollOffset,
-    ),
-    firstRowIndex = if (hasTabs) 2 else 1,
-)
+@Composable
+internal fun rememberSearchEntry(
+    mainListState: LazyListState,
+    isSearchActive: Boolean,
+    hasTabs: Boolean,
+): CollectiblesSearchEntry {
+    val listState = rememberSaveable(isSearchActive, hasTabs, saver = LazyListState.Saver) {
+        Snapshot.withoutReadObservation {
+            LazyListState(
+                firstVisibleItemIndex = mainListState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = mainListState.firstVisibleItemScrollOffset,
+            )
+        }
+    }
+
+    return remember(listState, hasTabs) {
+        CollectiblesSearchEntry(listState = listState, firstRowIndex = if (hasTabs) 2 else 1)
+    }
+}
 
 /** Stiffness of the scroll into search; a spring's period goes as `1 / sqrt(k)`, so lower is slower. */
 private const val LEAD_SCROLL_STIFFNESS = 300f
@@ -59,7 +72,7 @@ internal fun rememberSearchLead(
     searchEntry: CollectiblesSearchEntry,
     isSearchActive: Boolean,
 ): CollectiblesSearchLead {
-    var areShown by remember(searchEntry) { mutableStateOf(true) }
+    var areShown by rememberSaveable(searchEntry) { mutableStateOf(true) }
 
     val fade = remember(searchEntry) {
         Snapshot.withoutReadObservation {
@@ -75,6 +88,8 @@ internal fun rememberSearchLead(
         derivedStateOf {
             val (hiddenAt, fadeSpan) = fade
             if (fadeSpan <= 0f) return@derivedStateOf 1f
+            // The search list has no layout until its first frame; until then the blocks have not moved
+            if (searchEntry.listState.layoutInfo.visibleItemsInfo.isEmpty()) return@derivedStateOf 1f
 
             val bottom = searchEntry.listState.leadingBlocksBottom(firstRowIndex = searchEntry.firstRowIndex)
             ((bottom - hiddenAt) / fadeSpan).coerceIn(minimumValue = 0f, maximumValue = 1f)

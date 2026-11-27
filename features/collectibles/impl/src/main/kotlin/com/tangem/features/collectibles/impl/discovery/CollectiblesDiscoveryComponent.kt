@@ -22,6 +22,9 @@ internal interface CollectiblesDiscoveryComponent : ComposableListContentCompone
     /** Refetches the catalogue from page one, keeping the selected category and the query. */
     fun onRefresh()
 
+    /** Closes search if it is open; returns whether it was, so the host's back has been consumed. */
+    fun closeSearch(): Boolean
+
     data class Params(val modelCallbacks: ModelCallbacks)
 
     interface ModelCallbacks {

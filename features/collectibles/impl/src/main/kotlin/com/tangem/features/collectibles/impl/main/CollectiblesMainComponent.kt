@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.subscribe
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +53,7 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
 
     init {
         lifecycle.subscribe(onResume = model::onScreenResumed, onPause = model::onScreenPaused)
+        backHandler.register(BackCallback(onBack = ::onBack))
     }
 
     private val bottomSheetSlot = childSlot(
@@ -77,6 +79,7 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
             pullToRefresh = pullToRefresh,
             discoveryComponent = discoveryComponent,
             discoveryState = discoveryState,
+            onBackClick = ::onBack,
             modifier = modifier,
         )
 
@@ -130,6 +133,10 @@ internal class CollectiblesMainComponent @AssistedInject constructor(
 
     private fun dismissBottomSheet(config: CollectiblesMainBottomSheetConfig) {
         if (bottomSheetSlot.value.child?.configuration == config) model.onDismissBottomSheet()
+    }
+
+    private fun onBack() {
+        if (!discoveryComponent.closeSearch()) model.onBackClick()
     }
 
     private fun onRefresh() {
