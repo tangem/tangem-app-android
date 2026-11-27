@@ -117,6 +117,10 @@ internal class DefaultSafeAddressCalculator @Inject constructor() : SafeAddressC
         return "0x$checksummed"
     }
 
+    /**
+     * Every constant here is part of the address. Changing any of them moves all existing accounts to addresses
+     * their funds are not on, so a new Safe version has to be added next to these, never instead of them.
+     */
     internal companion object {
 
         const val PROXY_FACTORY = "0x14F2982D601c9458F93bd70B218933A6f8165e7b"
