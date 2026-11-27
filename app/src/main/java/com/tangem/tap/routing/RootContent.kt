@@ -26,7 +26,6 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandler
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.navigation.ZoomTransitions
 import androidx.compose.runtime.CompositionLocalProvider
@@ -254,7 +253,7 @@ private fun childrenAnimation(
     // A zoomed screen moves through its shared bounds only: neither it nor the screen behind slides.
     selector = { child, otherChild, direction, _ ->
         val front = if (direction.isFront) child else otherChild
-        val isInitialInvolved = child.configuration is AppRoute.Initial || otherChild.configuration is AppRoute.Initial
+        val isInitialInvolved = child.configuration is InitialRoute || otherChild.configuration is InitialRoute
         if (isInitialInvolved || zoomSources.of(front) != null) {
             null
         } else {
