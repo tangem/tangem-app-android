@@ -7,4 +7,6 @@ package com.tangem.domain.jointaccount.model
 sealed interface JointOperationIntent {
 
     data class Transfer(val transfer: JointTransferIntent) : JointOperationIntent
+
+    data class Yield(val yield: JointYieldIntent) : JointOperationIntent
 }

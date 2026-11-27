@@ -2,6 +2,7 @@ package com.tangem.features.earn.impl.fake
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.product.api.navigation.EarnFlowRoute
 import com.tangem.features.earn.product.api.product.EarnProduct
@@ -18,6 +19,7 @@ internal class EarnSessionsConsistencyTest {
     private val params = EarnProduct.Params(
         userWalletId = UserWalletId("0123456789abcdef"),
         currency = mockk<CryptoCurrency>(),
+        productId = EarnProductId("lending"),
     )
 
     private val lending = createFakeEarnProduct(FakeEarnProductPreset.Lending)

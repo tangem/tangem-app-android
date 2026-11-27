@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -40,6 +41,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.LocalCanScrollBackward
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.test.PortfolioSelectorTestTags
 import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.portfolioselector.converter.PortfolioSelectorGroupPositionsConverter
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorItemUM
@@ -143,7 +145,8 @@ private fun PortfolioSelectorListItem(
             isInformationShown = isInformationShown,
             modifier = decoration
                 .clickable(enabled = item.item.isEnabled, onClick = item.item.onClick)
-                .conditional(!item.item.isEnabled) { alpha(DISABLED_WALLET_ALPHA) },
+                .conditional(!item.item.isEnabled) { alpha(DISABLED_WALLET_ALPHA) }
+                .testTag(PortfolioSelectorTestTags.WALLET_ITEM),
         )
         is PortfolioSelectorItemUM.GroupTitle -> WalletNameRow(
             model = item,

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
@@ -26,7 +25,6 @@ import com.tangem.core.ui.res.TangemThemeRedesign
 import com.tangem.core.ui.test.TopAppBarTestTags
 import com.tangem.core.ui.utils.WindowInsetsZero
 import com.tangem.features.marketing.api.MarketingBannerComponent
-import com.tangem.features.onramp.featuretoggles.LocalOnrampDesignSystemEnabled
 import com.tangem.features.onramp.main.entity.OnrampCountryButtonUM
 import com.tangem.features.onramp.main.entity.OnrampMainComponentUM
 import com.tangem.features.onramp.main.entity.OnrampMainTopBarUM
@@ -202,13 +200,9 @@ private fun Content(
                 start = 16.dp,
                 end = 16.dp,
             ),
-        verticalArrangement = Arrangement.spacedBy(if (LocalOnrampDesignSystemEnabled.current) 8.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (LocalOnrampDesignSystemEnabled.current) {
-            OnrampAmountContentDs(state = state)
-        } else {
-            OnrampAmountContent(state = state)
-        }
+        OnrampAmountContentDs(state = state)
         RegionRestrictionBanner(state)
 
         TangemThemeRedesign {
@@ -237,11 +231,7 @@ private fun OnrampNotifications(state: OnrampMainComponentUM, modifier: Modifier
     val errorNotification = state.errorNotification
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (buyNotSupportedMessage != null) {
-            if (LocalOnrampDesignSystemEnabled.current) {
-                BuyNotSupportedBannerDs(messageUM = buyNotSupportedMessage)
-            } else {
-                MessageBanner(state = buyNotSupportedMessage)
-            }
+            BuyNotSupportedBannerDs(messageUM = buyNotSupportedMessage)
         }
         if (errorNotification != null) {
             Notification(config = errorNotification.config)

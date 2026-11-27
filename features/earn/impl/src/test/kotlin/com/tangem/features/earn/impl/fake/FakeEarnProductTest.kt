@@ -50,6 +50,7 @@ internal class FakeEarnProductTest {
     private val params = EarnProduct.Params(
         userWalletId = UserWalletId("0123456789abcdef"),
         currency = mockk<CryptoCurrency>(),
+        productId = EarnProductId("lending"),
     )
     private val ethId = CryptoCurrency.ID.fromValue("coin⟨ETH⟩ethereum")
     private val fakeRate = EarnProductRate(fraction = BigDecimal("0.055"), type = EarnRateType.APY)

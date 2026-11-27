@@ -15,6 +15,7 @@ import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.feature.swap.DefaultSwapFeedbackRepository
 import com.tangem.feature.swap.DefaultSwapRepository
@@ -49,6 +50,7 @@ internal class SwapDataModule {
         growPreferencesKeys: GrowPreferencesKeys,
         expressUtils: ExpressUtils,
         expressHistoryRepository: ExpressHistoryRepository,
+        expressExchangeSentRepository: ExpressExchangeSentRepository,
     ): SwapRepository {
         return DefaultSwapRepository(
             tangemExpressApi = tangemExpressApi,
@@ -60,6 +62,7 @@ internal class SwapDataModule {
             growPreferencesKeys = growPreferencesKeys,
             expressUtils = expressUtils,
             expressHistoryRepository = expressHistoryRepository,
+            expressExchangeSentRepository = expressExchangeSentRepository,
         )
     }
 

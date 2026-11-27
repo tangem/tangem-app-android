@@ -20,16 +20,11 @@ import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.tangempay.order.RunningOrder
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.repository.TangemPayCardDetailsRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
-import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.coVerifyOrder
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -42,13 +37,10 @@ internal class ChangeCardFrozenStateUseCaseTest {
 
     private val cardDetailsRepository: TangemPayCardDetailsRepository = mockk(relaxUnitFun = true)
     private val startOrderUseCase: StartOrderUseCase = mockk()
-    private val startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase = mockk()
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(cardDetailsRepository, startOrderUseCase, startTangemPayOrderPollingUseCase, tangemPayFeatureToggles)
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns true
+        clearMocks(cardDetailsRepository, startOrderUseCase)
     }
 
     @Test
@@ -138,101 +130,15 @@ internal class ChangeCardFrozenStateUseCaseTest {
         coVerify(exactly = 0) { cardDetailsRepository.setCardFrozenState(any(), any()) }
     }
 
-    @ParameterizedTest
-    @MethodSource("provideLegacyRequestFailedModels")
-    fun `GIVEN order framework disabled and request fails WHEN invoke THEN sets Pending then rolls back`(
-        model: LegacyFrozenStateModel,
-    ) = runTest {
-        // Arrange
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
-        val useCase = createUseCase()
-        coEvery {
-            cardDetailsRepository.freezeOrUnfreeze(model.isFreezing)
-        } returns TangemPayApiError.Unspecified.left()
-
-        // Act
-        val result = useCase(USER_WALLET_ID, CARD, isFreezing = model.isFreezing)
-
-        // Assert
-        assertThat(result.isLeft()).isTrue()
-        coVerify(exactly = 0) { startTangemPayOrderPollingUseCase(any(), any()) }
-        coVerifyOrder {
-            cardDetailsRepository.setCardFrozenState(CARD_ID, TangemPayCardFrozenState.Pending)
-            cardDetailsRepository.setCardFrozenState(CARD_ID, model.expectedState)
-        }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideLegacyCompletedModels")
-    fun `GIVEN order framework disabled and order completes WHEN invoke THEN sets Pending then target state`(
-        model: LegacyFrozenStateModel,
-    ) = runTest {
-        // Arrange
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
-        val useCase = createUseCase()
-        coEvery { cardDetailsRepository.freezeOrUnfreeze(model.isFreezing) } returns ORDER_INFO.right()
-        coEvery { startTangemPayOrderPollingUseCase(ORDER_INFO, USER_WALLET_ID) } returns true
-
-        // Act
-        val result = useCase(USER_WALLET_ID, CARD, isFreezing = model.isFreezing)
-
-        // Assert
-        assertThat(result.isRight()).isTrue()
-        coVerify(exactly = 0) { startOrderUseCase(any(), any()) }
-        coVerifyOrder {
-            cardDetailsRepository.setCardFrozenState(CARD_ID, TangemPayCardFrozenState.Pending)
-            cardDetailsRepository.setCardFrozenState(CARD_ID, model.expectedState)
-        }
-    }
-
-    @ParameterizedTest
-    @MethodSource("provideLegacyRequestFailedModels")
-    fun `GIVEN order framework disabled and order fails WHEN invoke THEN sets Pending then rolls back`(
-        model: LegacyFrozenStateModel,
-    ) = runTest {
-        // Arrange
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
-        val useCase = createUseCase()
-        coEvery { cardDetailsRepository.freezeOrUnfreeze(model.isFreezing) } returns ORDER_INFO.right()
-        coEvery { startTangemPayOrderPollingUseCase(ORDER_INFO, USER_WALLET_ID) } returns false
-
-        // Act
-        val result = useCase(USER_WALLET_ID, CARD, isFreezing = model.isFreezing)
-
-        // Assert
-        assertThat(result.isLeft()).isTrue()
-        coVerify(exactly = 0) { startOrderUseCase(any(), any()) }
-        coVerifyOrder {
-            cardDetailsRepository.setCardFrozenState(CARD_ID, TangemPayCardFrozenState.Pending)
-            cardDetailsRepository.setCardFrozenState(CARD_ID, model.expectedState)
-        }
-    }
-
-    private fun provideLegacyRequestFailedModels() = listOf(
-        LegacyFrozenStateModel(isFreezing = true, expectedState = TangemPayCardFrozenState.Unfrozen),
-        LegacyFrozenStateModel(isFreezing = false, expectedState = TangemPayCardFrozenState.Frozen),
-    )
-
-    private fun provideLegacyCompletedModels() = listOf(
-        LegacyFrozenStateModel(isFreezing = true, expectedState = TangemPayCardFrozenState.Frozen),
-        LegacyFrozenStateModel(isFreezing = false, expectedState = TangemPayCardFrozenState.Unfrozen),
-    )
-
-    private suspend fun TangemPayCardDetailsRepository.freezeOrUnfreeze(isFreezing: Boolean) =
-        if (isFreezing) freezeCard(USER_WALLET_ID, CARD_ID) else unfreezeCard(USER_WALLET_ID, CARD_ID)
-
     private fun provideNotCompletedFinalStates() = listOf(
         OrderPollingState.Loaded(order(TangemPayOrder.Status.CANCELED)),
         OrderPollingState.NotFound,
         OrderPollingState.Stopped,
     )
 
-    private fun TestScope.createUseCase() = ChangeCardFrozenStateUseCase(
+    private fun createUseCase() = ChangeCardFrozenStateUseCase(
         cardDetailsRepository = cardDetailsRepository,
         startOrderUseCase = startOrderUseCase,
-        startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-        tangemPayFeatureToggles = tangemPayFeatureToggles,
-        appCoroutineScope = TestAppCoroutineScope(this),
     )
 
     private fun runningOrder(finalState: OrderPollingState) = RunningOrder(
@@ -245,11 +151,6 @@ internal class ChangeCardFrozenStateUseCaseTest {
         status = status,
         step = OrderStep.UNKNOWN,
         details = OrderDetails.CardFreeze(productInstanceId = "pi-1"),
-    )
-
-    internal data class LegacyFrozenStateModel(
-        val isFreezing: Boolean,
-        val expectedState: TangemPayCardFrozenState,
     )
 
     private companion object {

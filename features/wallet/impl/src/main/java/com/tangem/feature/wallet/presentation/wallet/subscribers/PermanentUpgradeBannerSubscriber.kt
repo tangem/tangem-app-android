@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.onEach
 
 /**
  * Shows the permanent upgrade banner above the balance of a mobile wallet once its total balance has reached
- * $5,000. Until then every fully loaded balance is checked against the threshold.
+ * [CheckHotWalletBalanceThresholdUseCase.THRESHOLD_USD]. Until then every fully loaded balance is checked against it.
  */
 @Suppress("LongParameterList")
 internal class PermanentUpgradeBannerSubscriber @AssistedInject constructor(

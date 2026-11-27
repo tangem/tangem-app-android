@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.tester.presentation.earnflow.TesterEarnProducts
 import com.tangem.feature.tester.presentation.earnflow.TesterEarnSessionSettings
 import com.tangem.feature.tester.presentation.earnflow.state.TesterEarnFlowUM
@@ -66,7 +67,7 @@ internal class TesterEarnFlowViewModel @Inject constructor(
                 ?.cryptoCurrencies
                 ?.firstOrNull { it is CryptoCurrency.Coin && it.network.rawId == Blockchain.Ethereum.toNetworkId() }
             val target = if (wallet != null && ethereum != null) {
-                EarnProduct.Params(userWalletId = wallet.walletId, currency = ethereum)
+                Target(userWalletId = wallet.walletId, currency = ethereum)
             } else {
                 null
             }
@@ -131,9 +132,14 @@ internal class TesterEarnFlowViewModel @Inject constructor(
         val current = selection.value
         val target = current.target ?: return
         sessionSettings.behavior = current.behavior
+        val flowProduct = TesterEarnProducts.flowProduct(current.preset)
         val params = EarnFlowComponent.Params(
-            product = target,
-            flowProduct = TesterEarnProducts.flowProduct(current.preset),
+            product = EarnProduct.Params(
+                userWalletId = target.userWalletId,
+                currency = target.currency,
+                productId = flowProduct.productId,
+            ),
+            flowProduct = flowProduct,
             action = current.action.toFlowAction(current.preset),
             source = EarnEntrySource.TokenPage,
             callback = object : EarnFlowComponent.ModelCallback {
@@ -158,8 +164,10 @@ internal class TesterEarnFlowViewModel @Inject constructor(
 
     private enum class TesterEarnAction { Deposit, Withdraw, Claim }
 
+    private data class Target(val userWalletId: UserWalletId, val currency: CryptoCurrency)
+
     private data class Selection(
-        val target: EarnProduct.Params? = null,
+        val target: Target? = null,
         val targetDescription: String = "Loading the selected wallet…",
         val preset: FakeEarnSessionPreset = FakeEarnSessionPreset.Lending,
         val action: TesterEarnAction = TesterEarnAction.Deposit,

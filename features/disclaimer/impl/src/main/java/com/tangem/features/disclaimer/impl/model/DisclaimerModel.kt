@@ -47,7 +47,7 @@ internal class DisclaimerModel @Inject constructor(
             router.pop()
         } else {
             cardRepository.acceptTangemTOS()
-            // Forwarded through the push step too, so an NFC cold start keeps its InitScreenLaunchMode on Welcome.
+            // Forwarded through the push step too, so an NFC cold start keeps its InitScreenLaunchMode.
             val nextRoute = params.nextRoute ?: IntroductionFeatureEntry()
             val shouldAskPushPermission = notificationsRepository.shouldShowSubscribeOnNotificationsAfterUpdate()
             if (shouldAskPushPermission) {

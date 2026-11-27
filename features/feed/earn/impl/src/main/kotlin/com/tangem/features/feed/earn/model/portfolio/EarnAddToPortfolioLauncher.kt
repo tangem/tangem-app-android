@@ -19,7 +19,6 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.earn.api.EarnFeatureEntry
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.EarnSource
 import com.tangem.features.staking.api.StakingFeatureEntry
@@ -49,7 +48,6 @@ import kotlinx.coroutines.job
 internal class EarnAddToPortfolioLauncher(
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     private val portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
     private val getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     private val yieldSupplyGetAvailabilityUseCase: YieldSupplyGetAvailabilityUseCase,
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -154,8 +152,7 @@ internal class EarnAddToPortfolioLauncher(
         )
     }
 
-    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry? {
-        if (!earnFeatureToggles.isEarnEnabled) return null
+    private fun vaultRoute(userWalletId: UserWalletId, currency: CryptoCurrency): FeatureEntry {
         return EarnFeatureEntry(
             userWalletId = userWalletId,
             cryptoCurrency = currency,

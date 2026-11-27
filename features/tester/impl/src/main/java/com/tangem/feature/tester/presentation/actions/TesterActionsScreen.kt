@@ -224,7 +224,7 @@ private fun UpgradeBannerBalanceInputDialog(
         },
         textFieldParams = AdditionalTextInputDialogUM(
             label = stringResourceSafe(R.string.upgrade_banner_check_threshold_hint),
-            placeholder = "5000",
+            placeholder = "100",
         ),
         confirmButton = DialogButtonUM(
             isEnabled = usdBalance != null,

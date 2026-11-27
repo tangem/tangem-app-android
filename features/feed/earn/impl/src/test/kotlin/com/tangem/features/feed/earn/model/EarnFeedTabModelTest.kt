@@ -16,7 +16,6 @@ import com.tangem.domain.models.earn.EarnTopToken
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.*
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
@@ -55,7 +54,6 @@ internal class EarnFeedTabModelTest {
     private val setEarnFilterUseCase: SetEarnFilterUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val earnFeatureToggles: EarnFeatureToggles = mockk(relaxed = true)
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory = mockk(relaxed = true)
 
     private val specificNetwork = EarnFilterNetwork.Specific(
@@ -129,7 +127,7 @@ internal class EarnFeedTabModelTest {
                     type = EarnType.YIELD,
                     networks = null,
                     isForEarn = false,
-                    isVaultsIncluded = false,
+                    isVaultsIncluded = true,
                 ),
             ),
         )
@@ -170,7 +168,7 @@ internal class EarnFeedTabModelTest {
                         type = null,
                         networks = listOf("-1"),
                         isForEarn = false,
-                        isVaultsIncluded = false,
+                        isVaultsIncluded = true,
                     ),
                 ),
                 BatchAction.Reload(
@@ -178,7 +176,7 @@ internal class EarnFeedTabModelTest {
                         type = null,
                         networks = listOf("ethereum"),
                         isForEarn = false,
-                        isVaultsIncluded = false,
+                        isVaultsIncluded = true,
                     ),
                 ),
             )
@@ -586,7 +584,6 @@ internal class EarnFeedTabModelTest {
             analyticsEventHandler = analyticsEventHandler,
             addToPortfolioManagerFactory = addToPortfolioManagerFactory,
             portfolioSelectorBridgeFactory = mockk(relaxed = true),
-            earnFeatureToggles = earnFeatureToggles,
             getStakingAvailabilityUseCase = mockk(),
             yieldSupplyGetAvailabilityUseCase = mockk(),
             feedEntryController = feedEntryController,

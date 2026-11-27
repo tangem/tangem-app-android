@@ -119,7 +119,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 status = PolymarketSessionKeyStatus.ACTIVE,
                 missingOnExchange = setOf(OTHER_ADDRESS),
                 expected = FastTradingKeyStatusUM.ReconnectNeeded,
-                offersRevoke = false,
+                offersRevoke = true,
             ),
             StatusModel(
                 status = PolymarketSessionKeyStatus.EXPIRED,
@@ -1128,6 +1128,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
 
             // Assert
             assertThat(actual.otherDevices.single().actions).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN another device key needing reconnect the exchange does not list WHEN convert THEN it offers revoke`() {
+            // Arrange
+            val key = createKey()
+            val overview = createOverview(
+                sessionKeys = listOf(key),
+                missingOnExchange = setOf(OTHER_ADDRESS),
+                listedSigners = setOf(FOREIGN_ADDRESS),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.ReconnectNeeded)
+            assertThat(actual.otherDevices.single().actions).isEqualTo(revokeOf(OTHER_ADDRESS))
         }
 
         @Test

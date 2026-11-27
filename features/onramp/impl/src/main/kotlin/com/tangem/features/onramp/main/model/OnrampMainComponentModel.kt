@@ -35,7 +35,6 @@ import com.tangem.features.marketing.api.MarketingFeatureToggles
 import com.tangem.features.marketing.api.MoneyAccountBannerAction
 import com.tangem.features.marketing.api.concierge.ConciergeDemandSurveyComponent
 import com.tangem.features.onramp.deeplink.ConciergeWaitlistListener
-import com.tangem.features.onramp.featuretoggles.OnrampFeatureToggles
 import com.tangem.features.onramp.main.OnrampMainComponent
 import com.tangem.features.onramp.main.entity.*
 import com.tangem.features.onramp.main.entity.factory.OnrampAmountButtonUMStateFactory
@@ -84,15 +83,12 @@ internal class OnrampMainComponentModel @Inject constructor(
     private val observeDemandSurveyCompletedUseCase: ObserveDemandSurveyCompletedUseCase,
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
     private val marketingFeatureToggles: MarketingFeatureToggles,
-    onrampFeatureToggles: OnrampFeatureToggles,
     private val appCoroutineScope: AppCoroutineScope,
     paramsContainer: ParamsContainer,
     getWalletsUseCase: GetWalletsUseCase,
 ) : Model(), OnrampIntents {
 
     val params = paramsContainer.require<OnrampMainComponent.Params>()
-
-    private val isNewDesignSystemEnabled: Boolean = onrampFeatureToggles.isNewDesignSystemEnabled
 
     private val onrampAmountButtonUMStateFactory: OnrampAmountButtonUMStateFactory by lazy(LazyThreadSafetyMode.NONE) {
         OnrampAmountButtonUMStateFactory()
@@ -114,7 +110,6 @@ internal class OnrampMainComponentModel @Inject constructor(
                 currency = params.cryptoCurrency.name,
                 onClose = ::onCloseClick,
                 openSettings = ::openSettings,
-                isNewDesignSystemEnabled = isNewDesignSystemEnabled,
             ),
         )
 
@@ -321,7 +316,6 @@ internal class OnrampMainComponentModel @Inject constructor(
                 currency = params.cryptoCurrency.name,
                 onClose = router::pop,
                 openSettings = ::openSettings,
-                isNewDesignSystemEnabled = isNewDesignSystemEnabled,
             )
         }
         modelScope.launch {
@@ -514,9 +508,7 @@ internal class OnrampMainComponentModel @Inject constructor(
                     ifLeft = ::handleOnrampError,
                     ifRight = { country ->
                         if (country == null) return@onEach
-                        if (isNewDesignSystemEnabled) {
-                            state.update { stateFactory.getCountryFlagState(it, country.image, country.name) }
-                        }
+                        state.update { stateFactory.getCountryFlagState(it, country.image, country.name) }
                         if (isIpCheckPending) awaitLatestAvailabilityCheck()
                         selectedCountry = country
                         if (isUnsupportedPick(country)) {
@@ -552,15 +544,11 @@ internal class OnrampMainComponentModel @Inject constructor(
             is OnrampMainComponentUM.InitialLoading ->
                 stateFactory.getReadyState(country.defaultCurrency, params.initialFiatAmount)
         }
-        val withFlag = if (isNewDesignSystemEnabled) {
-            stateFactory.getCountryFlagState(
-                state = updatedState,
-                flagUrl = country.image,
-                countryName = country.name,
-            )
-        } else {
-            updatedState
-        }
+        val withFlag = stateFactory.getCountryFlagState(
+            state = updatedState,
+            flagUrl = country.image,
+            countryName = country.name,
+        )
         return withRegionRestriction(withFlag)
     }
 

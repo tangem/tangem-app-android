@@ -1,8 +1,6 @@
 package com.tangem.features.walletconnect.connections.routing
 
 import com.arkivanov.decompose.router.slot.SlotNavigation
-import com.tangem.common.routing.AppRoute
-import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
@@ -14,9 +12,6 @@ import com.tangem.domain.walletconnect.model.WcBitcoinMethodName
 import com.tangem.domain.walletconnect.model.WcEthMethodName
 import com.tangem.domain.walletconnect.model.WcMethodName
 import com.tangem.domain.walletconnect.model.WcSolanaMethodName
-import com.tangem.feature.stories.api.StoriesFeatureEntry
-import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
-import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.*
 import com.tangem.utils.logging.TangemLogger
@@ -35,7 +30,7 @@ internal class WcRoutingModel @Inject constructor(
     val innerRouter = WcRouter(slotNavigation = SlotNavigation(), fallBackRouter = router)
 
     private val isSlotEmpty = MutableStateFlow(true)
-    private val permittedAppRoute = MutableStateFlow(false)
+    private val isRequestAllowed = MutableStateFlow(false)
 
     init {
         setupQueue()
@@ -107,28 +102,19 @@ internal class WcRoutingModel @Inject constructor(
 
     private suspend fun awaitQueueReady() = combine(
         isSlotEmpty,
-        permittedAppRoute,
+        isRequestAllowed,
         cardSdkProvider.sdk.uiVisibility(),
-    ) { isSlotEmpty, permittedAppRoute, isCardSdkVisible ->
-        val isReady = isSlotEmpty && permittedAppRoute && !isCardSdkVisible
+    ) { isSlotEmpty, isRequestAllowed, isCardSdkVisible ->
+        val isReady = isSlotEmpty && isRequestAllowed && !isCardSdkVisible
         TangemLogger.d(
-            "WC Queue: isSlotEmpty=$isSlotEmpty, permittedAppRoute=$permittedAppRoute, " +
+            "WC Queue: isSlotEmpty=$isSlotEmpty, isRequestAllowed=$isRequestAllowed, " +
                 "isCardSdkVisible=$isCardSdkVisible, ready=$isReady",
         )
         isReady
     }.first { it }
 
-    fun onAppRouteChange(appRoute: FeatureEntry) {
-        permittedAppRoute.value = when (appRoute) {
-            AppRoute.Initial,
-            is WelcomeFeatureEntry,
-            is DisclaimerFeatureEntry,
-            is StoriesFeatureEntry,
-            -> {
-                innerRouter.pop()
-                false
-            }
-            else -> true
-        }
+    fun onRootScreenChange(isRequestAllowed: Boolean) {
+        if (!isRequestAllowed) innerRouter.pop()
+        this.isRequestAllowed.value = isRequestAllowed
     }
 }

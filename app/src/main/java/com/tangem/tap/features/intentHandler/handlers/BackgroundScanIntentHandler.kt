@@ -4,7 +4,7 @@ import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 
 /**
 [REDACTED_AUTHOR]

@@ -15,6 +15,7 @@ import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleBuybackStatus
 import com.tangem.domain.collectibles.models.CollectibleBuybackTx
 import com.tangem.domain.collectibles.models.CollectibleException
+import com.tangem.domain.collectibles.models.CollectibleGachaMachinesListConfig
 import com.tangem.domain.collectibles.models.CollectiblePurchaseTx
 import com.tangem.domain.collectibles.models.CollectibleRarity
 import com.tangem.domain.collectibles.models.CollectibleTurboMode
@@ -1066,6 +1067,78 @@ internal class DefaultCollectiblesRepositoryTest {
 
             // Assert
             assertThat(actual).isInstanceOf(ApiResponseError.NetworkException::class.java)
+        }
+    }
+
+    @Nested
+    inner class MachinesCache {
+
+        @Test
+        fun `GIVEN a category was loaded WHEN reloaded THEN the first page is not requested again`() = runTest {
+            // Arrange
+            stubMachines()
+            val config = MachineFactory.createListConfig(categoryId = "pokemons")
+
+            // Act
+            reloadMachines(config)
+            reloadMachines(config)
+
+            // Assert
+            coVerify(exactly = 1) {
+                collectiblesApi.getMachines(categoryId = "pokemons", search = null, limit = 20, cursor = null)
+            }
+        }
+
+        @Test
+        fun `GIVEN a search was loaded WHEN reloaded THEN the first page is requested again`() = runTest {
+            // Arrange
+            stubMachines()
+            val config = MachineFactory.createListConfig(search = "pika")
+
+            // Act
+            reloadMachines(config)
+            reloadMachines(config)
+
+            // Assert
+            coVerify(exactly = 2) {
+                collectiblesApi.getMachines(categoryId = any(), search = "pika", limit = 20, cursor = null)
+            }
+        }
+
+        @Test
+        fun `GIVEN a category was loaded WHEN cache cleared and reloaded THEN the first page is requested again`() =
+            runTest {
+                // Arrange
+                stubMachines()
+                val config = MachineFactory.createListConfig()
+                reloadMachines(config)
+
+                // Act
+                repository.clearMachinesCache()
+                reloadMachines(config)
+
+                // Assert
+                coVerify(exactly = 2) {
+                    collectiblesApi.getMachines(categoryId = null, search = null, limit = 20, cursor = null)
+                }
+            }
+
+        private fun stubMachines() {
+            coEvery {
+                collectiblesApi.getMachines(categoryId = any(), search = any(), limit = any(), cursor = any())
+            } returns ApiResponse.Success(MachineFactory.createMachinesResponse())
+        }
+
+        private fun TestScope.reloadMachines(config: CollectibleGachaMachinesListConfig) {
+            val actions = MutableSharedFlow<CollectibleGachaMachinesBatchAction>(replay = 1)
+            val sourceScope = testSourceScope()
+            repository.getMachinesBatchFlow(
+                context = BatchingContext(actionsFlow = actions, coroutineScope = sourceScope),
+                batchSize = 20,
+            )
+            actions.tryEmit(BatchAction.Reload(requestParams = config))
+            advanceUntilIdle()
+            sourceScope.cancel()
         }
     }
 

@@ -55,7 +55,7 @@ data class PredictionWithdrawalRecord(
         PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = nowMillis - SETTLEMENT_GRACE_MILLIS)
 
     private companion object {
-        const val SETTLEMENT_GRACE_MILLIS = 180_000L
+        const val SETTLEMENT_GRACE_MILLIS = 300_000L
     }
 }
 

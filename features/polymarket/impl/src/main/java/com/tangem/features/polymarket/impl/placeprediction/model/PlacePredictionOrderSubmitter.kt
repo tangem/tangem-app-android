@@ -166,6 +166,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 is PredictionSubmitOrderError.NotPlaced -> onPlaceError(error = error.error)
                 PredictionSubmitOrderError.SessionKeyUnavailable -> onSessionKeyLost(onKeyLost)
                 PredictionSubmitOrderError.MarketClosed -> onWindowEnded()
+                is PredictionSubmitOrderError.Unanswered -> {
+                    logger.e("Order ${error.orderHash} was sent and its outcome is unknown: ${error.detail}")
+                    showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
+                }
             }
         }
 
@@ -274,10 +278,6 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
 
     private fun onPlaceError(error: PredictionPlaceOrderError): PlaceResultUM? {
         when (error) {
-            is PredictionPlaceOrderError.Ambiguous -> {
-                logger.e("The order was sent and its outcome is unknown: $error")
-                return showResult(result = PlaceResultUM.StillProcessing(placedAt = System.currentTimeMillis()))
-            }
             is PredictionPlaceOrderError.NoLiquidity -> {
                 logger.e("The exchange found no match for the order: $error")
                 return showResult(result = PlaceResultUM.NotFilled(placedAt = System.currentTimeMillis()))
@@ -341,6 +341,10 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 quote = quote,
                 route = route,
             )
+            is DelayedPredictionOrderOutcome.NotFilled -> {
+                logger.e("Delayed order $orderId was canceled without a fill")
+                return showResult(result = PlaceResultUM.NotFilled(placedAt = placedAt))
+            }
             is DelayedPredictionOrderOutcome.Failed -> {
                 showPlaceFailure(reason = "Delayed order $orderId did not fill: ${outcome.detail}")
             }

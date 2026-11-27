@@ -75,11 +75,11 @@ import com.tangem.features.feed.v2.FeedV2Component
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.utils.annotations.RemoveWithToggle
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableMap
@@ -95,10 +95,9 @@ internal fun WalletScreen(
     state: WalletScreenState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -148,9 +147,9 @@ internal fun WalletScreen(
         tangemPayComponent = tangemPayComponent,
         promoBannersBlockComponent = promoBannersBlockComponent,
         moneyAccountComponent = moneyAccountComponent,
+        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
-        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
         shtorkaHeaderContent = shtorkaHeaderContent,
@@ -180,12 +179,11 @@ private fun WalletContent(
     walletsPagerState: PagerState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -375,7 +373,6 @@ private fun WalletContent(
                                         currentWallet = currentWallet,
                                         listState = listState,
                                         isBalanceHidden = state.isHidingMode,
-                                        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
                                         contentPadding = contentPadding,
                                         tangemPayComponent = tangemPayComponent,
                                         promoBannersBlockComponent = promoBannersBlockComponent?.takeIf {
@@ -383,6 +380,7 @@ private fun WalletContent(
                                         },
                                         walletId = currentWalletId,
                                         moneyAccountComponent = moneyAccountComponent,
+                                        tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
                                         polymarketComponent = polymarketComponent,
                                         onOrganizeButtonBoundsChange = remember(
                                             currentWalletIndex,
@@ -690,6 +688,7 @@ private fun WalletScreen2_Preview(@PreviewParameter(WalletScreen2PreviewProvider
                 @Composable
                 override fun GroupedRow(state: MoneyAccountMainUM, isBalanceHidden: Boolean, modifier: Modifier) = Unit
             },
+            tangemPayAccountsBlockComponent = null,
             polymarketComponent = object : PolymarketWalletBlockComponent {
                 override fun LazyListScope.polymarketWalletBlockContent(
                     state: PolymarketWalletBlockUM,

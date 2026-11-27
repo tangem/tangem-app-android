@@ -51,7 +51,11 @@ internal class DefaultEarnDepositCapacityTest {
         isAmountSubtractAvailableUseCase = isAmountSubtractAvailableUseCase,
     )
 
-    private val params = EarnProduct.Params(userWalletId = testUserWalletId, currency = testEthereum)
+    private val params = EarnProduct.Params(
+        userWalletId = testUserWalletId,
+        currency = testEthereum,
+        productId = PRODUCT_ID,
+    )
 
     private var createdFor: EarnProduct.Params? = null
 

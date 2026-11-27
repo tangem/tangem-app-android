@@ -1,9 +1,9 @@
 package com.tangem.features.survey.impl.nativesurvey.screen.model
 
+import com.tangem.core.navigation.FeatureEntry
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
@@ -185,23 +185,22 @@ internal class NativeSurveyModelTest {
 
     @ParameterizedTest
     @ValueSource(ints = [6, 9])
-    fun `GIVEN a comment WHEN a score is chosen again THEN it is selected and the comment stays`(score: Int) =
-        runTest {
-            // Arrange
-            val model = createModel()
-            model.form().scoreClick()(9)
-            model.form().comment?.onValueChange?.invoke("Add more networks")
+    fun `GIVEN a comment WHEN a score is chosen again THEN it is selected and the comment stays`(score: Int) = runTest {
+        // Arrange
+        val model = createModel()
+        model.form().scoreClick()(9)
+        model.form().comment?.onValueChange?.invoke("Add more networks")
 
-            // Act
-            model.form().scoreClick()(score)
+        // Act
+        model.form().scoreClick()(score)
 
-            // Assert
-            val form = model.form()
-            assertThat((form.body as BodyUM.Score).selectedScore).isEqualTo(score)
-            assertThat(form.comment?.question).isEqualTo(COMMENT_TEXT)
-            assertThat(form.comment?.value).isEqualTo("Add more networks")
-            assertThat(form.isSubmitEnabled).isTrue()
-        }
+        // Assert
+        val form = model.form()
+        assertThat((form.body as BodyUM.Score).selectedScore).isEqualTo(score)
+        assertThat(form.comment?.question).isEqualTo(COMMENT_TEXT)
+        assertThat(form.comment?.value).isEqualTo("Add more networks")
+        assertThat(form.isSubmitEnabled).isTrue()
+    }
 
     @Test
     fun `GIVEN a long comment WHEN typed THEN it is cut to the limit`() = runTest {
@@ -463,8 +462,8 @@ internal class NativeSurveyModelTest {
             model.form().onCloseClick()
 
             // Assert
-            assertThat(transformer.captured(listOf(WalletFeatureEntry, survey, AppRoute.Initial)))
-                .containsExactly(WalletFeatureEntry, AppRoute.Initial)
+            assertThat(transformer.captured(listOf(WalletFeatureEntry, survey, OtherScreen)))
+                .containsExactly(WalletFeatureEntry, OtherScreen)
                 .inOrder()
         }
 
@@ -562,3 +561,5 @@ internal class NativeSurveyModelTest {
         const val REPEAT_AFTER_DAYS = 180
     }
 }
+
+private data object OtherScreen : FeatureEntry

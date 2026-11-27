@@ -26,7 +26,6 @@ import com.tangem.core.ui.R
 import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.icons.IconTint
-import com.tangem.core.ui.components.token.TokenItem
 import com.tangem.core.ui.components.token.state.TokenItemState
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
@@ -71,11 +70,7 @@ fun FeeExtendedSelectorContent(state: FeeExtendedSelectorUM, modifier: Modifier 
         val tokenModifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .background(color = TangemTheme.colors3.bg.secondary)
-        if (state.isRedesignedTokenRowsEnabled) {
-            SelectedFeeTokenRow(token = state.token, modifier = tokenModifier)
-        } else {
-            TokenItem(modifier = tokenModifier, state = state.token, isBalanceHidden = false)
-        }
+        SelectedFeeTokenRow(token = state.token, modifier = tokenModifier)
 
         SpacerH8()
 

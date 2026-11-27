@@ -50,7 +50,7 @@ private fun FaqContent(modifier: Modifier = Modifier) {
             color = TangemTheme.colors3.text.primary,
             modifier = Modifier.padding(24.dp),
         )
-        PolymarketFastTradingInfoTiles(onDurationInfoClick = null)
+        PolymarketFastTradingInfoTiles()
         PolymarketFastTradingSections(sections = FaqSections, firstSeparatedIndex = 2)
     }
 }

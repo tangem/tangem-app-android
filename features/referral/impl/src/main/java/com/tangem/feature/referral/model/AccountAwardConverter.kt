@@ -20,7 +20,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.feature.referral.models.ReferralStateHolder.AccountAward
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 
 @Suppress("LongParameterList")
@@ -32,8 +31,6 @@ internal class AccountAwardConverter(
     private val accountAwardToken: CryptoCurrencyStatus?,
     private val cryptoPortfolio: AccountStatus.CryptoPortfolio,
     private val onAccountClick: () -> Unit,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    private val isRedesignedTokenRowsEnabled: Boolean = false,
 ) : Converter<Unit, AccountAward> {
 
     override fun convert(value: Unit): AccountAward {
@@ -85,7 +82,7 @@ internal class AccountAwardConverter(
                 onClick = onAccountClick,
                 isMultiChoice = !isSingleAccount,
             ),
-            tokenRow = if (isRedesignedTokenRowsEnabled) tokenRow() else null,
+            tokenRow = tokenRow(),
         )
     }
 

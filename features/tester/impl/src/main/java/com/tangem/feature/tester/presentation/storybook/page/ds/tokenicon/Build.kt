@@ -14,6 +14,7 @@ internal fun StateUpdater<TangemTokenIconStory>.build(): TangemTokenIconStory {
         hasIndicator = false,
         isIndicatorPurple = false,
         hasTopIcon = false,
+        hasImageRes = false,
         onUiStateChange = { uiState -> updateStory { it.copy(uiState = uiState) } },
         onSizeChange = { size -> updateStory { it.copy(size = size) } },
         onUrlToggle = { updateStory { it.copy(hasUrl = !it.hasUrl) } },
@@ -21,6 +22,7 @@ internal fun StateUpdater<TangemTokenIconStory>.build(): TangemTokenIconStory {
         onIndicatorToggle = { updateStory { it.copy(hasIndicator = !it.hasIndicator) } },
         onIndicatorPurpleToggle = { updateStory { it.copy(isIndicatorPurple = !it.isIndicatorPurple) } },
         onTopIconToggle = { updateStory { it.copy(hasTopIcon = !it.hasTopIcon) } },
+        onImageResToggle = { updateStory { it.copy(hasImageRes = !it.hasImageRes) } },
     )
 }
 

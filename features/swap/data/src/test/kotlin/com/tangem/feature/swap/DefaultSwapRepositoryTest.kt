@@ -31,6 +31,7 @@ internal class DefaultSwapRepositoryTest {
         growPreferencesKeys = mockk(),
         expressUtils = expressUtils,
         expressHistoryRepository = mockk(),
+        expressExchangeSentRepository = mockk(),
         moshi = mockk(relaxed = true),
     )
 

@@ -7,7 +7,6 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.lib.crypto.BlockchainUtils
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.getEmittedValues
@@ -26,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class EarnAvailabilityTest {
 
-    private val toggles: EarnFeatureToggles = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val walletsFlow = MutableStateFlow<List<UserWallet>?>(value = null)
 
@@ -34,14 +32,12 @@ internal class EarnAvailabilityTest {
     private val otherWalletId = UserWalletId("fedcba9876543210")
 
     private val availability = EarnAvailability(
-        toggles = toggles,
         userWalletsListRepository = userWalletsListRepository,
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(toggles, userWalletsListRepository)
-        every { toggles.isEarnEnabled } returns true
+        clearMocks(userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns walletsFlow
         walletsFlow.value = null
     }
@@ -54,7 +50,6 @@ internal class EarnAvailabilityTest {
         @ProvideTestModels
         fun `GIVEN currency WHEN isEarnAvailable THEN true only for ETH mainnet coin`(model: CurrencyModel) {
             // Arrange
-            every { toggles.isEarnEnabled } returns model.isToggleEnabled
             walletsFlow.value = listOf(createHotWallet())
 
             // Act
@@ -66,15 +61,13 @@ internal class EarnAvailabilityTest {
 
         private fun provideTestModels() = listOf(
             CurrencyModel(
-                description = "GIVEN ETH mainnet coin and toggle on WHEN isEarnAvailable THEN true",
+                description = "GIVEN ETH mainnet coin WHEN isEarnAvailable THEN true",
                 currency = currencyFactory.createCoin(Blockchain.Ethereum),
-                isToggleEnabled = true,
                 expected = true,
             ),
             CurrencyModel(
                 description = "GIVEN ETH testnet coin WHEN isEarnAvailable THEN false",
                 currency = createEthereumTestnetCoin(),
-                isToggleEnabled = true,
                 expected = false,
             ),
             CurrencyModel(
@@ -86,7 +79,6 @@ internal class EarnAvailabilityTest {
                     symbol = "WETH",
                     decimals = 18,
                 ),
-                isToggleEnabled = true,
                 expected = false,
             ),
             CurrencyModel(
@@ -98,19 +90,11 @@ internal class EarnAvailabilityTest {
                     symbol = "USDT",
                     decimals = 6,
                 ),
-                isToggleEnabled = true,
                 expected = false,
             ),
             CurrencyModel(
                 description = "GIVEN BSC coin WHEN isEarnAvailable THEN false",
                 currency = currencyFactory.createCoin(Blockchain.BSC),
-                isToggleEnabled = true,
-                expected = false,
-            ),
-            CurrencyModel(
-                description = "GIVEN ETH mainnet coin and toggle off WHEN isEarnAvailable THEN false",
-                currency = currencyFactory.createCoin(Blockchain.Ethereum),
-                isToggleEnabled = false,
                 expected = false,
             ),
         )
@@ -238,29 +222,6 @@ internal class EarnAvailabilityTest {
         }
     }
 
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class EarnToggle {
-
-        @Test
-        fun `GIVEN toggle off and suitable wallet WHEN checked THEN wallet available but earn not available`() =
-            runTest {
-                // Arrange
-                every { toggles.isEarnEnabled } returns false
-                walletsFlow.value = listOf(createHotWallet())
-                val ethereum = currencyFactory.createCoin(Blockchain.Ethereum)
-
-                // Act
-                val actual = Availability(
-                    isWalletAvailable = availability.isWalletAvailable(USER_WALLET_ID).first(),
-                    isEarnAvailable = availability.isEarnAvailable(USER_WALLET_ID, ethereum),
-                )
-
-                // Assert
-                assertThat(actual).isEqualTo(Availability(isWalletAvailable = true, isEarnAvailable = false))
-            }
-    }
-
     private fun createEthereumTestnetCoin(): CryptoCurrency.Coin {
         val coin = currencyFactory.createCoin(Blockchain.EthereumTestnet)
         check(BlockchainUtils.isEthereum(coin.network.rawId) && coin.network.isTestnet) {
@@ -272,7 +233,6 @@ internal class EarnAvailabilityTest {
     internal data class CurrencyModel(
         val description: String,
         val currency: CryptoCurrency,
-        val isToggleEnabled: Boolean,
         val expected: Boolean,
     ) {
         override fun toString(): String = description

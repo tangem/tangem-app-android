@@ -124,7 +124,8 @@ internal class EarnInfoModelTest {
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val usdValuation: EarnUsdValuation = mockk()
     private val ethereum: CryptoCurrency = MockCryptoCurrencyFactory().ethereum
-    private val productParams = EarnProduct.Params(USER_WALLET_ID, ethereum)
+    private val productParams: EarnProduct.Params
+        get() = EarnProduct.Params(USER_WALLET_ID, ethereum, product.id)
     private val converter = EarnInfoConverter(actions = EarnInfoActions())
 
     private lateinit var product: InfoProduct

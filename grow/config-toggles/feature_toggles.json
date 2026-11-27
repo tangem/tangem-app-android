@@ -1,11 +1,15 @@
 [
     {
+        "name": "AND_19943_EXCHANGE_SENT_RESEND_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1640_COLLECTIBLES_PHASE_ONE_ENABLED",
         "version": "undefined"
     },
     {
         "name": "TWI_1858_TRON_CLIENT_ENERGY_ENABLED",
-        "version": "6.10"
+        "version": "undefined"
     },
     {
         "name": "AND_17201_TRON_LOWER_FEE_TYPE_ENABLED",
@@ -48,16 +52,8 @@
         "version": "undefined"
     },
     {
-        "name": "TWI_1676_EARN_ENABLED",
-        "version": "6.10"
-    },
-    {
         "name": "TWI_1869_GAUNTLET_VAULT_ENABLED",
         "version": "undefined"
-    },
-    {
-        "name": "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED",
-        "version": "6.10"
     },
     {
         "name": "AND_18957_MONEY_ACCOUNT_BANNER_ENABLED",

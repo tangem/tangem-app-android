@@ -3,11 +3,11 @@ package com.tangem.features.polymarket.impl.common.walletlink
 import arrow.core.Either
 import arrow.core.getOrElse
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase.Result
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
-import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
@@ -22,12 +22,23 @@ internal class PolymarketWalletLinkRetry @Inject constructor(
         userWalletId: UserWalletId,
         isNotAuthorized: (E) -> Boolean,
         action: suspend () -> Either<E, T>,
+    ): Either<E, T> = retryOnceLinked(
+        userWalletId = userWalletId,
+        result = action(),
+        isNotAuthorized = isNotAuthorized,
+        retry = { action() },
+    )
+
+    suspend fun <E, T> retryOnceLinked(
+        userWalletId: UserWalletId,
+        result: Either<E, T>,
+        isNotAuthorized: (E) -> Boolean,
+        retry: suspend (refusal: E) -> Either<E, T>,
     ): Either<E, T> {
-        val result = action()
         val error = result.leftOrNull() ?: return result
         if (!isNotAuthorized(error) || !relink(userWalletId)) return result
 
-        val retried = action()
+        val retried = retry(error)
         if (retried.leftOrNull()?.let(isNotAuthorized) == true) stopAsking(userWalletId)
         return retried
     }

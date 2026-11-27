@@ -1,6 +1,7 @@
 package com.tangem.features.feed.model.converter
 
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.format.bigdecimal.format
@@ -8,6 +9,7 @@ import com.tangem.core.ui.format.bigdecimal.percent
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
+import com.tangem.features.earn.product.api.product.toProductRowUM
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.earn.state.EarnListItemUM
 import com.tangem.utils.converter.Converter
@@ -15,12 +17,13 @@ import java.math.BigDecimal
 
 internal class EarnTokenWithCurrencyToListItemUMConverter(
     private val onItemClick: (EarnTokenWithCurrency) -> Unit,
+    private val isProductShown: Boolean = true,
 ) : Converter<EarnTokenWithCurrency, EarnListItemUM> {
 
     private val cryptoCurrencyToIconStateConverter = CryptoCurrencyToIconStateConverter()
 
     override fun convert(value: EarnTokenWithCurrency): EarnListItemUM {
-        return EarnListItemUM(
+        val assetItem = EarnListItemUM(
             id = "${value.cryptoCurrency.id.value}_${value.earnToken.type}",
             network = TextReference.Str(value.networkName),
             symbol = TextReference.Str(value.earnToken.tokenSymbol),
@@ -44,6 +47,18 @@ internal class EarnTokenWithCurrencyToListItemUMConverter(
             earnType = value.earnToken.type,
             onItemClick = { onItemClick(value) },
         )
+
+        val productRow = if (isProductShown) value.earnToken.toProductRowUM() else null
+        return if (productRow == null) {
+            assetItem
+        } else {
+            assetItem.copy(
+                symbol = null,
+                tokenName = productRow.title,
+                earnTypeTitle = productRow.subtitle,
+                icon = TangemIconUM.Image(productRow.logoRes),
+            )
+        }
     }
 
     private fun convertPercent(value: String): TextReference {

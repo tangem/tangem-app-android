@@ -61,7 +61,7 @@ internal fun MostlyUsedCard(item: EarnListItemUM, onClick: () -> Unit, modifier:
             )
             SpacerW(4.dp)
             Text(
-                text = item.symbol.resolveReference(),
+                text = item.symbol?.resolveReference().orEmpty(),
                 color = TangemTheme.colors3.text.secondary,
                 style = TangemTheme.typography3.caption.medium,
                 maxLines = 1,

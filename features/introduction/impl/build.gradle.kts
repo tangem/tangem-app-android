@@ -20,7 +20,6 @@ dependencies {
     implementation(projects.features.wallet.api)
 
     /** Core */
-    implementation(projects.common.routing)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)

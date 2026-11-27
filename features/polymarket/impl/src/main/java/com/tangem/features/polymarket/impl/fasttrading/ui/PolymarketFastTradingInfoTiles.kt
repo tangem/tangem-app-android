@@ -2,7 +2,6 @@ package com.tangem.features.polymarket.impl.fasttrading.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -12,13 +11,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,11 +23,9 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_info_16
 
 @Composable
-internal fun PolymarketFastTradingInfoTiles(onDurationInfoClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun PolymarketFastTradingInfoTiles(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -42,7 +36,6 @@ internal fun PolymarketFastTradingInfoTiles(onDurationInfoClick: (() -> Unit)?, 
         InfoTile(
             caption = stringResourceSafe(R.string.prediction_session_key_duration_caption),
             value = stringResourceSafe(R.string.prediction_session_key_duration_value),
-            onInfoClick = onDurationInfoClick,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -50,7 +43,6 @@ internal fun PolymarketFastTradingInfoTiles(onDurationInfoClick: (() -> Unit)?, 
         InfoTile(
             caption = stringResourceSafe(R.string.prediction_session_key_name_caption),
             value = stringResourceSafe(R.string.prediction_session_key_name_value),
-            onInfoClick = null,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -59,38 +51,18 @@ internal fun PolymarketFastTradingInfoTiles(onDurationInfoClick: (() -> Unit)?, 
 }
 
 @Composable
-private fun InfoTile(caption: String, value: String, onInfoClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val infoLabel = stringResourceSafe(R.string.prediction_session_key_what_is)
-    val clickModifier = if (onInfoClick != null) {
-        Modifier.clickable(onClickLabel = infoLabel, onClick = onInfoClick)
-    } else {
-        Modifier
-    }
+private fun InfoTile(caption: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
             .background(TangemTheme.colors3.bg.secondary)
-            .then(clickModifier)
             .padding(16.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = caption,
-                style = TangemTheme.typography3.caption.medium,
-                color = TangemTheme.colors3.text.secondary,
-            )
-            if (onInfoClick != null) {
-                Icon(
-                    imageVector = Icons.ic_info_16,
-                    contentDescription = infoLabel,
-                    tint = TangemTheme.colors3.icon.secondary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
+        Text(
+            text = caption,
+            style = TangemTheme.typography3.caption.medium,
+            color = TangemTheme.colors3.text.secondary,
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = value,
@@ -160,7 +132,7 @@ internal fun PolymarketFastTradingSections(
 private fun PolymarketFastTradingInfoTilesPreview() {
     TangemThemePreviewRedesign {
         Column(modifier = Modifier.background(TangemTheme.colors3.bg.primary)) {
-            PolymarketFastTradingInfoTiles(onDurationInfoClick = {})
+            PolymarketFastTradingInfoTiles()
         }
     }
 }

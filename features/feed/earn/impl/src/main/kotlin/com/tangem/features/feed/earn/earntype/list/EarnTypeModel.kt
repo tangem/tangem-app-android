@@ -25,7 +25,6 @@ import com.tangem.domain.staking.GetStakingAvailabilityUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.EarnTypeComponent
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.components.EarnNetworkFilterComponent
@@ -69,7 +68,6 @@ internal class EarnTypeModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
     getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     yieldSupplyGetAvailabilityUseCase: YieldSupplyGetAvailabilityUseCase,
 ) : Model() {
@@ -104,7 +102,6 @@ internal class EarnTypeModel @Inject constructor(
     private val addToPortfolioLauncher = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
-        earnFeatureToggles = earnFeatureToggles,
         getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
         yieldSupplyGetAvailabilityUseCase = yieldSupplyGetAvailabilityUseCase,
         analyticsEventHandler = analyticsEventHandler,
@@ -125,7 +122,7 @@ internal class EarnTypeModel @Inject constructor(
             createEarnTokensListConfig(
                 filter = currentFilter,
                 earnNetworks = earnNetworks.value,
-                isVaultsIncluded = earnFeatureToggles.isEarnEnabled,
+                isVaultsIncluded = true,
             )
         },
         onItemClick = addToPortfolioLauncher::launch,
@@ -170,7 +167,7 @@ internal class EarnTypeModel @Inject constructor(
                 createEarnTokensListConfig(
                     filter = filter,
                     earnNetworks = networks,
-                    isVaultsIncluded = earnFeatureToggles.isEarnEnabled,
+                    isVaultsIncluded = true,
                 )
             }
                 .distinctUntilChanged()
@@ -202,7 +199,7 @@ internal class EarnTypeModel @Inject constructor(
 
     private fun subscribeOnFeatured() {
         modelScope.launch(dispatchers.default) {
-            getTopEarnTokensUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled).collect { earnResult ->
+            getTopEarnTokensUseCase(isVaultsIncluded = true).collect { earnResult ->
                 val ofType = earnResult?.ofType()
                 if (ofType?.getOrNull()?.isEmpty() == true) {
                     stateController.update(FeaturedEmptyTransformer)

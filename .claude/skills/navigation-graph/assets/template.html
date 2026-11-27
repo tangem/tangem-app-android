@@ -161,7 +161,7 @@
       <div class="viewswitch" id="viewswitch">
         <button data-view="area" class="on">Area<span class="sub">api+impl merged</span></button>
         <button data-view="module">Module<span class="sub">every module</span></button>
-        <button data-view="screens">Screens<span class="sub">AppRoute map</span></button>
+        <button data-view="screens">Screens<span class="sub">root-stack map</span></button>
       </div>
 
       <div class="grp">
@@ -431,9 +431,9 @@ function renderInspector(n){
   if(navView){
     const m=SCREENMETA[n.id];
     const info=document.createElement('div');info.className='hubtext';info.style.margin='10px 0 2px';
-    if(m){info.innerHTML=`<div style="font-family:var(--mono);color:var(--text);word-break:break-all">${m.path||'—'}</div>`+
+    if(m){info.innerHTML=`<div style="font-family:var(--mono);color:var(--text);word-break:break-all">${m.module}</div>`+(m.factory?`<div style="margin-top:4px;font-family:var(--mono);color:var(--text)">${m.factory}</div>`:'')+
       `<div style="margin-top:6px">owner <span style="font-family:var(--mono);color:var(--text)">${m.owner}</span> · ${m.total} refs in ${m.refs.length} module(s)</div>`;}
-    else info.textContent='Synthetic origin for navigation from the app root / shared UI (no AppRoute of its own).';
+    else info.textContent='Synthetic origin for navigation from the app root / shared UI (no entry of its own).';
     insp.appendChild(info);
   }
   const deg=document.createElement('div');deg.className='degline';
@@ -690,7 +690,7 @@ function applyViewChrome(name){
   document.getElementById('grpGroups').style.display=isS?'':'none';
   document.getElementById('legendBox').style.display=isS?'none':'';
   document.querySelector('.stat.warn').style.display=isS?'none':'';
-  document.getElementById('eyebrowKind').textContent=isS?'AppRoute navigation map':'gradle dependency graph';
+  document.getElementById('eyebrowKind').textContent=isS?'root-stack navigation map':'gradle dependency graph';
   document.getElementById('hud').innerHTML=isS
     ?'screens grouped by function<br>arrow = navigates to<br><b>scroll</b> zoom · <b>drag</b> pan'
     :'consumers <span style="color:var(--features)">left</span> · foundations <span style="color:var(--domain)">right</span><br>arrow points to the dependency<br><b>scroll</b> zoom · <b>drag</b> pan';

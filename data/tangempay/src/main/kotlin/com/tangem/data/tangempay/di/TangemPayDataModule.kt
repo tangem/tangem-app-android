@@ -281,16 +281,10 @@ internal interface TangemPayDataModule {
         fun provideChangeCardFrozenStateUseCase(
             cardDetailsRepository: TangemPayCardDetailsRepository,
             startOrderUseCase: StartOrderUseCase,
-            startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase,
-            tangemPayFeatureToggles: TangemPayFeatureToggles,
-            appCoroutineScope: AppCoroutineScope,
         ): ChangeCardFrozenStateUseCase {
             return ChangeCardFrozenStateUseCase(
                 cardDetailsRepository = cardDetailsRepository,
                 startOrderUseCase = startOrderUseCase,
-                startTangemPayOrderPollingUseCase = startTangemPayOrderPollingUseCase,
-                tangemPayFeatureToggles = tangemPayFeatureToggles,
-                appCoroutineScope = appCoroutineScope,
             )
         }
 

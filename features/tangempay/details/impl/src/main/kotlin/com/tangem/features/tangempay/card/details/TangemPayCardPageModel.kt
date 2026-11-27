@@ -146,7 +146,6 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val addFundsJobHolder = JobHolder()
     private val reloadLimitsJobHolder = JobHolder()
     private val viewPinAuthJobHolder = JobHolder()
-    private val frozenStateJobHolder = JobHolder()
     private val deliveryEmailJobHolder = JobHolder()
 
     private val currentStatus = MutableStateFlow(params.initialStatus)
@@ -383,8 +382,6 @@ internal class TangemPayCardPageModel @Inject constructor(
             googleWalletController.selectCard(null)
             uiState.update { it.copy(dailyLimitState = buildDailyLimitState(state)) }
         }
-
-        if (!tangemPayFeatureToggles.isOrderFrameworkEnabled) subscribeToCardFrozenState(selectedId)
     }
 
     private fun buildDeliveryState(card: TangemPayCard, email: String?): TangemPayCardDeliveryUM? {
@@ -449,26 +446,6 @@ internal class TangemPayCardPageModel @Inject constructor(
         combine(cardDetailsEventListener.event, selectedCardId) { event, selectedId ->
             event is CardDetailsEvent.Show && event.cardId == selectedId
         }.collect { isShown -> isDetailsShown.value = isShown }
-    }
-
-    private fun subscribeToCardFrozenState(cardId: String) {
-        cardDetailsRepository.cardFrozenState(cardId)
-            .onEach { cardFrozenState ->
-                googleWalletController.updateFrozenState(cardFrozenState)
-                uiState.update { state ->
-                    val status = currentStatus.value.value as? PaymentAccountStatusValue.Loaded
-                    val settings = status?.buildSettings(
-                        frozenState = cardFrozenState,
-                        isDetailsShown = isDetailsShown.value,
-                    )
-                    val actionsMenu = status?.findCardWithId(selectedCardId.value)?.let { card ->
-                        status.buildActionsMenu(card = card, frozenState = cardFrozenState)
-                    }
-                    state.copy(settings = settings ?: persistentListOf(), actionsMenu = actionsMenu)
-                }
-            }
-            .launchIn(modelScope)
-            .saveIn(frozenStateJobHolder)
     }
 
     private fun updateAddToWalletBlocks(entry: GoogleWalletEntry, shouldShowBanner: Boolean) {

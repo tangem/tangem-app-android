@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,9 +46,13 @@ import com.tangem.features.tokenreceive.ui.styledReceiveAddress
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
-internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, modifier: Modifier = Modifier) {
+internal fun ReceiveHelperInstructionContent(
+    state: ReceiveHelperInstructionUM,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.fillMaxWidth()) {
-        InstructionSteps(state = state)
+        InstructionSteps(state = state, contentPadding = contentPadding)
         TangemFooter(
             modifier = Modifier.align(Alignment.BottomCenter),
             windowInsets = TangemFooter.ModalWindowInsets,
@@ -65,12 +70,12 @@ internal fun ReceiveHelperInstructionContent(state: ReceiveHelperInstructionUM, 
 }
 
 @Composable
-private fun InstructionSteps(state: ReceiveHelperInstructionUM) {
+private fun InstructionSteps(state: ReceiveHelperInstructionUM, contentPadding: PaddingValues) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 104.dp),
+            .padding(start = 24.dp, top = contentPadding.calculateTopPadding() + 16.dp, end = 24.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
         state.intro?.let { intro -> SecondaryText(text = intro) }
@@ -202,6 +207,7 @@ private fun SecondaryText(text: TextReference) {
 private fun Preview_ReceiveHelperInstructionContent() {
     TangemThemePreviewRedesign {
         ReceiveHelperInstructionContent(
+            contentPadding = PaddingValues(),
             state = ReceiveHelperInstructionUM(
                 intro = null,
                 steps = persistentListOf(

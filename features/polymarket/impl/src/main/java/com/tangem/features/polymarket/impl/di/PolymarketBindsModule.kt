@@ -20,7 +20,9 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
-import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
+import com.tangem.features.polymarket.api.PredictionsAvailability
+import com.tangem.features.polymarket.impl.availability.DefaultPredictionsAvailability
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry
 import com.tangem.features.polymarket.impl.crypto.model.DevicePolymarketCryptoClockFormat
@@ -63,6 +65,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface PolymarketBindsModule {
+    @Binds
+    @Singleton
+    fun providePredictionsAvailability(impl: DefaultPredictionsAvailability): PredictionsAvailability
+
     @Binds
     @Singleton
     fun providePolymarketComponentFactory(impl: DefaultPolymarketComponent.Factory): PolymarketComponent.Factory

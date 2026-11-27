@@ -1,9 +1,9 @@
 package com.tangem.tap.common.analytics.appsflyer
 
+import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
@@ -112,8 +112,8 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(FeedFeatureEntry.Markets(), expected = false),
         // Startup gates and the Tangem Pay flows the links open — must not be interrupted.
         BlockedRouteModel(currentRoute = null, expected = true),
-        BlockedRouteModel(AppRoute.Initial, expected = true),
-        BlockedRouteModel(WelcomeFeatureEntry(), expected = true),
+        BlockedRouteModel(InitialRoute, expected = true),
+        BlockedRouteModel(WelcomeFeatureEntry, expected = true),
         BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = true),
         BlockedRouteModel(PushNotificationsFeatureEntry(source = PushNotificationsFeatureEntry.Source.Main), expected = true),
         BlockedRouteModel(OnboardingFeatureEntry(scanResponse = mockk()), expected = true),
@@ -160,7 +160,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(IntroductionFeatureEntry(), expected = true),
         BlockedRouteModel(StoriesFeatureEntry(storyId = "id", screenSource = "src"), expected = true),
         BlockedRouteModel(WalletFeatureEntry, expected = true),
-        BlockedRouteModel(AppRoute.Initial, expected = false),
+        BlockedRouteModel(InitialRoute, expected = false),
         BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = false),
         BlockedRouteModel(
             CreateWalletStartFeatureEntry,
@@ -485,7 +485,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(AppRoute.Initial)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(InitialRoute)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
