@@ -55,6 +55,8 @@ internal class TangemAFDeepLinkListenerTest {
                 refcode = "refcode",
                 campaign = "campaign",
                 uid = "uid",
+                extraPromoCode = "SEEDLESS",
+                deliveryPromoCode = "FREESHIP",
                 isDeferred = true,
             ),
             expected = AppsFlyerDeepLink(
@@ -63,6 +65,8 @@ internal class TangemAFDeepLinkListenerTest {
                 deepLinkSub1 = "refcode",
                 deepLinkSub2 = "campaign",
                 deepLinkSub3 = "uid",
+                deepLinkSub4 = "SEEDLESS",
+                deepLinkSub5 = "FREESHIP",
                 isDeferred = true,
             ),
         ),
@@ -73,6 +77,8 @@ internal class TangemAFDeepLinkListenerTest {
                 refcode = null,
                 campaign = null,
                 uid = null,
+                extraPromoCode = null,
+                deliveryPromoCode = null,
                 isDeferred = null,
             ),
             expected = AppsFlyerDeepLink(
@@ -81,6 +87,8 @@ internal class TangemAFDeepLinkListenerTest {
                 deepLinkSub1 = null,
                 deepLinkSub2 = null,
                 deepLinkSub3 = null,
+                deepLinkSub4 = null,
+                deepLinkSub5 = null,
                 isDeferred = null,
             ),
         ),
@@ -97,6 +105,8 @@ internal class TangemAFDeepLinkListenerTest {
         refcode: String?,
         campaign: String?,
         uid: String?,
+        extraPromoCode: String?,
+        deliveryPromoCode: String?,
         isDeferred: Boolean?,
     ): DeepLinkResult {
         val deepLink = mockk<DeepLink> {
@@ -105,6 +115,8 @@ internal class TangemAFDeepLinkListenerTest {
             every { getStringValue("deep_link_sub1") } returns refcode
             every { getStringValue("deep_link_sub2") } returns campaign
             every { getStringValue("deep_link_sub3") } returns uid
+            every { getStringValue("deep_link_sub4") } returns extraPromoCode
+            every { getStringValue("deep_link_sub5") } returns deliveryPromoCode
             every { this@mockk.isDeferred } returns isDeferred
             every { clickEvent } returns null
         }

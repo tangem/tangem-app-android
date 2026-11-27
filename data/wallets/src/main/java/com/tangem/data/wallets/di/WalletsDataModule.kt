@@ -3,6 +3,7 @@ package com.tangem.data.wallets.di
 import com.squareup.moshi.Moshi
 import com.tangem.data.common.wallet.WalletServerBinder
 import com.tangem.data.wallet.BuildConfig
+import com.tangem.data.wallets.DefaultShopPromoCodesRepository
 import com.tangem.data.wallets.DefaultWalletCardsBackupRepository
 import com.tangem.data.wallets.DefaultWalletNamesMigrationRepository
 import com.tangem.data.wallets.DefaultWalletsPromoRepository
@@ -36,6 +37,7 @@ import com.tangem.domain.wallets.backup.WalletCardsBackupDeliveryScheduler
 import com.tangem.domain.wallets.derivations.DerivationsRepository
 import com.tangem.domain.wallets.derivations.HotMapDerivationsRepository
 import com.tangem.domain.wallets.hot.HotWalletAccessCodeAttemptsRepository
+import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.repository.WalletBalanceStateRepository
 import com.tangem.domain.wallets.repository.WalletCardsBackupRepository
 import com.tangem.domain.wallets.repository.WalletNamesMigrationRepository
@@ -139,6 +141,12 @@ internal object WalletsDataModule {
             dispatchers = dispatchers,
             appsFlyerRepository = appsFlyerRepository,
         )
+    }
+
+    @Provides
+    @Singleton
+    fun provideShopPromoCodesRepository(appPreferencesStore: AppPreferencesStore): ShopPromoCodesRepository {
+        return DefaultShopPromoCodesRepository(appPreferencesStore = appPreferencesStore)
     }
 
     @Provides

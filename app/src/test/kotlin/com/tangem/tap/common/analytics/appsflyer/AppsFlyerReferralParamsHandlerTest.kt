@@ -4,10 +4,15 @@ import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
+import com.tangem.domain.wallets.models.ShopExtraPromoCodes
+import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
+import com.tangem.tap.common.shop.ShopPromoCodesFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
+import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -15,21 +20,32 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AppsFlyerReferralParamsHandlerTest {
 
     private val appsFlyerRepository: AppsFlyerRepository = mockk(relaxUnitFun = true)
     private val marketingUidBindingRepository: MarketingUidBindingRepository = mockk(relaxUnitFun = true)
+    private val shopPromoCodesRepository: ShopPromoCodesRepository = mockk(relaxUnitFun = true)
+    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles = mockk()
 
     private lateinit var handler: AppsFlyerReferralParamsHandler
 
     @BeforeEach
     fun setUp() {
-        clearMocks(appsFlyerRepository, marketingUidBindingRepository)
+        clearMocks(
+            appsFlyerRepository,
+            marketingUidBindingRepository,
+            shopPromoCodesRepository,
+            shopPromoCodesFeatureToggles,
+        )
+        every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns true
         handler = AppsFlyerReferralParamsHandler(
             appsFlyerRepository = appsFlyerRepository,
             marketingUidBindingRepository = marketingUidBindingRepository,
+            shopPromoCodesRepository = shopPromoCodesRepository,
+            shopPromoCodesFeatureToggles = shopPromoCodesFeatureToggles,
             coroutineScope = TestAppCoroutineScope(),
         )
     }
@@ -752,12 +768,158 @@ class AppsFlyerReferralParamsHandlerTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ShopPromoCodes {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN sub4 and sub5 values WHEN handle udl THEN only present codes stored trimmed`(
+            model: ShopPromoCodesModel,
+        ) = runTest {
+            // Arrange
+            val deepLink = createDeepLink(
+                deepLinkValue = "referral",
+                extraPromoCode = model.extraPromoCode,
+                deliveryPromoCode = model.deliveryPromoCode,
+            )
+
+            // Act
+            handler.handle(deepLink = deepLink)
+
+            // Assert
+            if (model.expected == null) {
+                coVerify(exactly = 0) { shopPromoCodesRepository.saveExtraPromoCodes(any()) }
+            } else {
+                coVerify(exactly = 1) { shopPromoCodesRepository.saveExtraPromoCodes(model.expected) }
+            }
+        }
+
+        private fun provideTestModels() = listOf(
+            ShopPromoCodesModel(
+                extraPromoCode = "SEEDLESS",
+                deliveryPromoCode = "FREESHIP",
+                expected = ShopExtraPromoCodes(extra = "SEEDLESS", delivery = "FREESHIP"),
+            ),
+            ShopPromoCodesModel(
+                extraPromoCode = " EXTRA5 ",
+                deliveryPromoCode = null,
+                expected = ShopExtraPromoCodes(extra = "EXTRA5"),
+            ),
+            ShopPromoCodesModel(
+                extraPromoCode = "NULL",
+                deliveryPromoCode = "FREESHIP",
+                expected = ShopExtraPromoCodes(delivery = "FREESHIP"),
+            ),
+            ShopPromoCodesModel(extraPromoCode = "null", deliveryPromoCode = " ", expected = null),
+            ShopPromoCodesModel(extraPromoCode = "", deliveryPromoCode = null, expected = null),
+            ShopPromoCodesModel(extraPromoCode = null, deliveryPromoCode = null, expected = null),
+        )
+
+        @ParameterizedTest
+        @MethodSource("provideDeepLinkValues")
+        fun `GIVEN any deep_link_value without sub1 WHEN handle udl THEN shop promo codes stored`(
+            deepLinkValue: String?,
+        ) = runTest {
+            // Arrange
+            val deepLink = createDeepLink(deepLinkValue = deepLinkValue, extraPromoCode = "SEEDLESS")
+
+            // Act
+            handler.handle(deepLink = deepLink)
+
+            // Assert
+            coVerify(exactly = 1) {
+                shopPromoCodesRepository.saveExtraPromoCodes(ShopExtraPromoCodes(extra = "SEEDLESS"))
+            }
+            coVerify(exactly = 0) { appsFlyerRepository.storeIfAbsent(value = any()) }
+        }
+
+        private fun provideDeepLinkValues(): List<String?> = listOf("referral", "tpay_mobileonboard", "unknown", null)
+
+        @Test
+        fun `GIVEN first launch conversion data WHEN handle THEN shop promo codes stored`() = runTest {
+            // Arrange
+            val params = conversionData(extraPromoCode = "SEEDLESS", deliveryPromoCode = "FREESHIP")
+
+            // Act
+            handler.handle(conversionData = params)
+
+            // Assert
+            coVerify(exactly = 1) {
+                shopPromoCodesRepository.saveExtraPromoCodes(
+                    ShopExtraPromoCodes(extra = "SEEDLESS", delivery = "FREESHIP"),
+                )
+            }
+        }
+
+        @RemoveWithToggle("TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED")
+        @Test
+        fun `GIVEN toggle off WHEN links carry codes THEN only the referral code is stored`() = runTest {
+            // Arrange
+            every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns false
+            val referral = AppsFlyerConversionData(refcode = SUCCESS_REFCODE, campaign = null)
+
+            // Act
+            handler.handle(
+                deepLink = createDeepLink(
+                    deepLinkValue = "referral",
+                    refcode = SUCCESS_REFCODE,
+                    extraPromoCode = "SEEDLESS",
+                ),
+            )
+            handler.handle(conversionData = conversionData(refcode = SUCCESS_REFCODE, deliveryPromoCode = "FREESHIP"))
+
+            // Assert
+            coVerify(exactly = 0) { shopPromoCodesRepository.saveExtraPromoCodes(any()) }
+            coVerify(exactly = 2) { appsFlyerRepository.storeIfAbsent(value = referral) }
+        }
+
+        @Test
+        fun `GIVEN replayed conversion data WHEN handle THEN shop promo codes not stored`() = runTest {
+            // Arrange
+            val params = conversionData(extraPromoCode = "SEEDLESS", isFirstLaunch = false)
+
+            // Act
+            handler.handle(conversionData = params)
+
+            // Assert
+            coVerify(exactly = 0) { shopPromoCodesRepository.saveExtraPromoCodes(any()) }
+        }
+
+        @Test
+        fun `GIVEN deferred udl link handled WHEN conversion data follows THEN shop promo codes stored once`() =
+            runTest {
+                // Arrange
+                handler.handle(
+                    deepLink = createDeepLink(
+                        deepLinkValue = "referral",
+                        extraPromoCode = "SEEDLESS",
+                        isDeferred = true,
+                    ),
+                )
+
+                // Act
+                handler.handle(conversionData = conversionData(deepLinkValue = "referral", extraPromoCode = "SEEDLESS"))
+
+                // Assert
+                coVerify(exactly = 1) { shopPromoCodesRepository.saveExtraPromoCodes(any()) }
+            }
+    }
+
+    data class ShopPromoCodesModel(
+        val extraPromoCode: String?,
+        val deliveryPromoCode: String?,
+        val expected: ShopExtraPromoCodes?,
+    )
+
     private fun createDeepLink(
         deepLinkValue: String?,
         refcode: String? = null,
         campaign: String? = null,
         uid: String? = null,
         afDp: String? = null,
+        extraPromoCode: String? = null,
+        deliveryPromoCode: String? = null,
         isDeferred: Boolean? = false,
     ): AppsFlyerDeepLink = AppsFlyerDeepLink(
         deepLinkValue = deepLinkValue,
@@ -765,6 +927,8 @@ class AppsFlyerReferralParamsHandlerTest {
         deepLinkSub1 = refcode,
         deepLinkSub2 = campaign,
         deepLinkSub3 = uid,
+        deepLinkSub4 = extraPromoCode,
+        deepLinkSub5 = deliveryPromoCode,
         isDeferred = isDeferred,
     )
 
@@ -773,6 +937,8 @@ class AppsFlyerReferralParamsHandlerTest {
         refcode: String? = null,
         campaign: String? = null,
         uid: String? = null,
+        extraPromoCode: String? = null,
+        deliveryPromoCode: String? = null,
         isFirstLaunch: Any = true,
     ): Map<String?, Any?> = buildMap {
         put("is_first_launch", isFirstLaunch)
@@ -780,6 +946,8 @@ class AppsFlyerReferralParamsHandlerTest {
         refcode?.let { put("deep_link_sub1", it) }
         campaign?.let { put("deep_link_sub2", it) }
         uid?.let { put("deep_link_sub3", it) }
+        extraPromoCode?.let { put("deep_link_sub4", it) }
+        deliveryPromoCode?.let { put("deep_link_sub5", it) }
     }
 
     private companion object Companion {
