@@ -23,7 +23,7 @@ internal class DefaultJointRefundReceiverProvider @Inject constructor(
     }
 
     companion object {
-        const val PROD_TREASURY = "0x2fD66Abd3BFeffA81851A9C61c10E979369A031c"
+        const val PROD_TREASURY = "0x15C3B7E41cf1cdadb1AF22a43EB3e9168e432a2D"
         const val TEST_TREASURY = "0x5F2C435DF8D00D0cF842a52Dd166B1Dcd69734C2"
     }
 }
