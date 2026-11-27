@@ -38,6 +38,7 @@ internal object PolymarketOpenPositionConverter : Converter<PolymarketOpenPositi
         isAcceptingOrders = value.isAcceptingOrders,
         isLive = value.isLive,
         gameId = value.gameId,
+        parentEventId = value.parentEventId?.takeIf(String::isNotBlank),
         score = value.score,
         period = value.period,
         isEnded = value.isEnded,
