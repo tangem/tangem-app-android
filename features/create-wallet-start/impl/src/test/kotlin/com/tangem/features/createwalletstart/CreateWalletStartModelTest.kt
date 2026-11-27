@@ -11,7 +11,6 @@ import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
@@ -30,6 +29,7 @@ import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
@@ -59,8 +59,7 @@ internal class CreateWalletStartModelTest {
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk()
-    private val urlOpener: UrlOpener = mockk(relaxed = true)
+    private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
@@ -161,12 +160,7 @@ internal class CreateWalletStartModelTest {
         }
 
     @Test
-    fun `GIVEN buy link generated WHEN otherMethodClick THEN buy link opened`() = runTest {
-        val testUrl = "https://buy.tangem.com"
-        coEvery {
-            generateBuyTangemCardLinkUseCase.invoke(GenerateBuyTangemCardLinkUseCase.Source.Creation)
-        } returns testUrl
-
+    fun `GIVEN buy option WHEN otherMethodClick THEN shop opened`() = runTest {
         val model = createModel(testScope = this)
         advanceUntilIdle()
 
@@ -178,8 +172,7 @@ internal class CreateWalletStartModelTest {
                 match<Basic.ButtonBuy> { true },
             )
         }
-        coVerify { generateBuyTangemCardLinkUseCase.invoke(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
-        verify { urlOpener.openUrl(testUrl) }
+        coVerify { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
     }
 
     @Test
@@ -450,8 +443,7 @@ internal class CreateWalletStartModelTest {
             isHotWalletCreationSupported = isHotWalletCreationSupported,
             userWalletsListRepository = userWalletsListRepository,
             uiMessageSender = uiMessageSender,
-            generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
-            urlOpener = urlOpener,
+            tangemShopOpener = tangemShopOpener,
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
             appsFlyerRepository = appsFlyerRepository,

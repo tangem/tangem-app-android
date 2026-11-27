@@ -37,6 +37,7 @@ import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.introduction.IntroductionComponent
 import com.tangem.features.introduction.IntroductionFeatureEntry
 import com.tangem.features.introduction.impl.R
@@ -99,7 +100,7 @@ internal class IntroductionModelTest {
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
     private val oneTimeEventStore: OneTimeEventStore = mockk()
     private var entryReasonTracker = IntroductionEntryReasonTracker(oneTimeEventStore, analyticsEventHandler)
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk(relaxed = true)
+    private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
 
     private val sentEvents = mutableListOf<AnalyticsEvent>()
@@ -121,7 +122,7 @@ internal class IntroductionModelTest {
             mobileWalletCreator,
             appsFlyerRepository,
             oneTimeEventStore,
-            generateBuyTangemCardLinkUseCase,
+            tangemShopOpener,
             uiMessageSender,
         )
         coEvery { appsFlyerRepository.getConversionData() } returns null
@@ -1445,9 +1446,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Creation)
-            } returns BUY_LINK
+            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             sentEvents.clear()
 
@@ -1455,7 +1454,7 @@ internal class IntroductionModelTest {
             model.onStoryAction(action)
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
             verify(exactly = 0) { action.end() }
             verify(exactly = 0) { action.resume() }
             assertThat(sentEvents).containsExactly(
@@ -1469,9 +1468,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Creation)
-            } returns BUY_LINK
+            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             model.onStoryAction(action)
             model.setVideoRunning(isRunning = false)
@@ -1493,9 +1490,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Creation)
-            } returns BUY_LINK
+            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             model.onStoryAction(action)
             model.onStoryResult(StoriesV2Result.Dismissed)
@@ -2102,10 +2097,8 @@ internal class IntroductionModelTest {
     inner class BuyTangem {
 
         @BeforeEach
-        fun stubWelcomeLink() {
-            coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
-            } returns BUY_LINK
+        fun stubWelcomeShop() {
+            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) } returns true
         }
 
         @Test
@@ -2117,7 +2110,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2136,7 +2129,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2146,21 +2139,21 @@ internal class IntroductionModelTest {
         }
 
         @Test
-        fun `GIVEN the link still being built WHEN buy tangem clicked again THEN it opens once`() {
+        fun `GIVEN the shop still opening WHEN buy tangem clicked again THEN it opens once`() {
             // Arrange
-            val link = CompletableDeferred<String>()
+            val isOpened = CompletableDeferred<Boolean>()
             coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
-            } coAnswers { link.await() }
+                tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
+            } coAnswers { isOpened.await() }
             val model = createModel()
             model.uiState.value.onBuyTangemClick()
 
             // Act
             model.uiState.value.onBuyTangemClick()
-            link.complete(BUY_LINK)
+            isOpened.complete(true)
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2181,7 +2174,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 2) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2207,16 +2200,16 @@ internal class IntroductionModelTest {
             runCurrent()
 
             // Assert
-            verify(exactly = 2) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             model.onDestroy()
         }
 
         @Test
-        fun `GIVEN the link failing to build WHEN buy tangem clicked again THEN it tries again`() {
+        fun `GIVEN the shop failing to open WHEN buy tangem clicked again THEN it tries again`() {
             // Arrange
             coEvery {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
-            } throws IllegalStateException("corrupted referral") andThen BUY_LINK
+                tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
+            } returns false andThen true
             val model = createModel()
             model.uiState.value.onBuyTangemClick()
 
@@ -2224,7 +2217,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             model.onDestroy()
         }
 
@@ -2240,7 +2233,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 1) { urlOpener.openUrl(BUY_LINK) }
+            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
             model.onDestroy()
         }
 
@@ -2257,7 +2250,7 @@ internal class IntroductionModelTest {
             introductionModel.uiState.value.onBuyTangemClick()
 
             // Assert
-            verify(exactly = 0) { urlOpener.openUrl(any()) }
+            coVerify(exactly = 0) { tangemShopOpener.open(any()) }
             assertThat(sentEvents).isEmpty()
             introductionModel.onDestroy()
         }
@@ -2351,7 +2344,6 @@ internal class IntroductionModelTest {
         dispatchers = dispatchers,
         paramsContainer = MutableParamsContainer(IntroductionComponent.Params(launchMode, entryReason)),
         videoFactory = videoFactory,
-        urlOpener = urlOpener,
         analyticsEventHandler = analyticsEventHandler,
         entryReasonTracker = entryReasonTracker,
         router = router,
@@ -2364,7 +2356,7 @@ internal class IntroductionModelTest {
         mobileWalletCreator = mobileWalletCreator,
         referral = IntroductionReferral(appsFlyerRepository),
         legalLinks = IntroductionLegalLinks(urlOpener, analyticsEventHandler),
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
         uiMessageSender = uiMessageSender,
     )
 
@@ -2390,7 +2382,6 @@ internal class IntroductionModelTest {
 
         val SCREEN_OPENED = IntroductionProcess.ScreenOpened(IntroductionProcess.ScreenOpened.EntryReason.NoWallets)
 
-        const val BUY_LINK = "https://buy.tangem.com/en?utm_source=tangem-app"
         const val LEAST_OS_VERSION = "Android 10"
         val BACKUP = CloudBackupInfo(
             fileId = "file-1",
