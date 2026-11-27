@@ -12,6 +12,7 @@ import com.tangem.data.earn.vault.converter.EarnVaultDepositPreparationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
 import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
+import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.domain.earn.vault.EarnVaultRepository
@@ -22,12 +23,16 @@ import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultRegistration
+import com.tangem.domain.earn.vault.models.EarnVaultSendResult
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
+import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -53,6 +58,7 @@ internal class DefaultEarnVaultRepository @Inject constructor(
     private val apyHistoryConverter: EarnVaultApyHistoryConverter,
     private val depositPreparationConverter: EarnVaultDepositPreparationConverter,
     private val withdrawPreparationConverter: EarnVaultWithdrawPreparationConverter,
+    private val registrationConverter: EarnVaultRegistrationConverter,
     private val errorConverter: EarnVaultErrorConverter,
     private val dispatchers: CoroutineDispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
@@ -168,6 +174,38 @@ internal class DefaultEarnVaultRepository @Inject constructor(
             val response = bodyOf(api.prepareWithdraw(userWalletId.stringValue, body))
 
             withdrawPreparationConverter.convert(EarnVaultWithdrawPreparationConverter.Input(response, decimals)).bind()
+        }
+    }
+
+    override suspend fun registerTransactions(
+        userWalletId: UserWalletId,
+        registration: EarnVaultRegistration,
+    ): Either<EarnVaultError, Unit> = withContext(dispatchers.io) {
+        either {
+            val body = registrationConverter.convert(registration).bind()
+            bodyOf(api.registerTransactions(userWalletId.stringValue, body))
+        }
+    }
+
+    override suspend fun reportSendResult(
+        userWalletId: UserWalletId,
+        networkId: String,
+        txHash: String,
+        result: EarnVaultSendResult,
+    ): Either<EarnVaultError, Unit> = withContext(dispatchers.io) {
+        either {
+            val body = when (result) {
+                EarnVaultSendResult.Sent -> EarnVaultUpdateTransactionBody(
+                    network = networkId,
+                    sendResult = EarnVaultSendResultDto.SENT,
+                )
+                is EarnVaultSendResult.Failed -> EarnVaultUpdateTransactionBody(
+                    network = networkId,
+                    sendResult = EarnVaultSendResultDto.FAILED,
+                    error = result.error,
+                )
+            }
+            bodyOf(api.updateTransaction(userWalletId.stringValue, txHash, body))
         }
     }
 

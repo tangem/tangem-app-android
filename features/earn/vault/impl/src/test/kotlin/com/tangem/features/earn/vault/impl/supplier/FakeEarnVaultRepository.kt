@@ -11,6 +11,8 @@ import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultRegistration
+import com.tangem.domain.earn.vault.models.EarnVaultSendResult
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
 import kotlinx.coroutines.CompletableDeferred
@@ -81,6 +83,18 @@ internal class FakeEarnVaultRepository : EarnVaultRepository {
         address: String,
         amount: BigDecimal?,
     ): Either<EarnVaultError, EarnVaultWithdrawPreparation> = EarnVaultError.MarketNotFound.left()
+
+    override suspend fun registerTransactions(
+        userWalletId: UserWalletId,
+        registration: EarnVaultRegistration,
+    ): Either<EarnVaultError, Unit> = EarnVaultError.MarketNotFound.left()
+
+    override suspend fun reportSendResult(
+        userWalletId: UserWalletId,
+        networkId: String,
+        txHash: String,
+        result: EarnVaultSendResult,
+    ): Either<EarnVaultError, Unit> = EarnVaultError.MarketNotFound.left()
 
     fun storePositions(networkId: String, address: String, value: EarnVaultPositions) {
         positions.value += key(networkId, address) to StoredRead(value)

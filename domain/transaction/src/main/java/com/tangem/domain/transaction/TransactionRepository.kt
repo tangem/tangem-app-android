@@ -129,6 +129,11 @@ interface TransactionRepository {
         network: Network,
     ): com.tangem.blockchain.extensions.Result<List<SignedEvmTransaction>>
 
+    suspend fun getEvmPendingNonce(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): com.tangem.blockchain.extensions.Result<BigInteger>
+
     /** @return the hash of the sent transaction */
     suspend fun broadcastSignedTransaction(
         rawTransaction: String,
