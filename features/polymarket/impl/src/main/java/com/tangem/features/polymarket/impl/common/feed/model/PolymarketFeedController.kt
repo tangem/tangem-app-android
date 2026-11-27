@@ -52,7 +52,7 @@ internal class PolymarketFeedController(
     private val getEvents: GetPolymarketEventsBatchFlowUseCase,
     observeSports: ObservePolymarketSportsStateUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
-    isPhaseTwoEnabled: Boolean,
+    isSportsEnabled: Boolean,
     private val eventConverter: PolymarketEventUMConverter,
     private val onStaleData: () -> Unit,
     private val shouldCacheFeeds: Boolean = true,
@@ -69,10 +69,10 @@ internal class PolymarketFeedController(
     private val isResumed = MutableStateFlow(false)
     private val hasRefreshError = MutableStateFlow(false)
     private val feedRefreshJob = JobHolder()
-    private val sports = PolymarketFeedSports(observeSports, isPhaseTwoEnabled)
+    private val sports = PolymarketFeedSports(observeSports, isSportsEnabled)
     private val quotes = PolymarketFeedQuotes(
         observeQuotes = observeQuotes,
-        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
         isCryptoUpDownEnabled = eventConverter.cryptoWindowClock != null,
     )
     private val feedClock = PolymarketFeedClock(eventConverter.cryptoWindowClock)

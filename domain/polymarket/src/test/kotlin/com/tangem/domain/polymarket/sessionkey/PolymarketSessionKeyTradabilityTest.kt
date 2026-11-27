@@ -121,6 +121,23 @@ internal class PolymarketSessionKeyTradabilityTest {
             wallet = wallet(keys = listOf(key(validUntil = null))).right(),
         ),
         TradabilityModel(
+            case = "record without scopes",
+            wallet = wallet(keys = listOf(key(scopes = emptyList()))).right(),
+        ),
+        TradabilityModel(
+            case = "record scoped to ALL",
+            wallet = wallet(keys = listOf(key(scopes = listOf("ALL")))).right(),
+        ),
+        TradabilityModel(
+            case = "record scoped to CLOB and ALL",
+            wallet = wallet(keys = listOf(key(scopes = listOf("CLOB", "ALL")))).right(),
+        ),
+        TradabilityModel(
+            case = "record scoped to clob in lowercase",
+            wallet = wallet(keys = listOf(key(scopes = listOf("clob")))).right(),
+            isTradable = true,
+        ),
+        TradabilityModel(
             case = "record expiring exactly in ten minutes",
             wallet = wallet(keys = listOf(key(validUntil = NOW + Duration.ofMinutes(10)))).right(),
         ),
@@ -176,13 +193,14 @@ internal class PolymarketSessionKeyTradabilityTest {
             isEnabled: Boolean = true,
             validUntil: Instant? = VALID_UNTIL,
             createdAt: Instant = NOW,
+            scopes: List<String> = listOf("CLOB"),
         ) = PolymarketSessionKey(
             address = address,
             deviceId = "device",
             deviceName = "Pixel",
             isEnabled = isEnabled,
             status = status,
-            scopes = listOf("CLOB"),
+            scopes = scopes,
             validUntil = validUntil,
             renewAfter = null,
             authorizedAt = null,

@@ -150,6 +150,7 @@ internal object WalletScreenPreviewData {
         walletsBalanceUM = WalletBalancePreview.content,
         buttons = WalletPreviewData.actionButtons,
         type = WalletType.Cold,
+        isMultiCurrency = true,
         pullToRefreshConfig = PullToRefreshConfig(
             isRefreshing = false,
             onRefresh = {},
@@ -174,6 +175,7 @@ internal object WalletScreenPreviewData {
         walletsBalanceUM = WalletBalancePreview.empty,
         buttons = WalletPreviewData.disabledActionButtons,
         type = WalletType.Cold,
+        isMultiCurrency = true,
         pullToRefreshConfig = PullToRefreshConfig(
             isRefreshing = false,
             onRefresh = {},

@@ -33,7 +33,8 @@ internal class PolymarketSportsCardMappingTest {
         val converter = PolymarketEventUMConverter(
             onEventClick = {},
             onOutcomeClick = { event, market, asset -> clicks += Triple(event, market, asset) },
-            isPhaseTwoEnabled = model.isEnabled,
+            isPhaseTwoEnabled = !model.isEnabled,
+            isSportsEnabled = model.isEnabled,
         )
         val regular = converter.convert(model.event)
 

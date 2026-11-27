@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import com.arkivanov.essenty.backhandler.BackCallback
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.collectibles.impl.discovery.model.CollectiblesDiscoveryModel
@@ -26,6 +27,10 @@ internal class DefaultCollectiblesDiscoveryComponent @AssistedInject constructor
         get() = model.uiState
 
     override val tabScrollState: ScrollState = ScrollState(initial = 0)
+
+    init {
+        backHandler.register(BackCallback(onBack = model::onBack))
+    }
 
     override fun onLoadMore() = model.onLoadMore()
 

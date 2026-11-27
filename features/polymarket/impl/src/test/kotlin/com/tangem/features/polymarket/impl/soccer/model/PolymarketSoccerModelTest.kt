@@ -88,7 +88,7 @@ internal class PolymarketSoccerModelTest {
     fun tearDown() { model?.onDestroy() }
 
     @Test
-    fun `GIVEN disabled D2 WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
+    fun `GIVEN the soccer match toggle off WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
         // Arrange
         val model = createModel(enabled = false)
 
@@ -692,7 +692,7 @@ internal class PolymarketSoccerModelTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN D2 on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
+    fun `GIVEN the soccer match toggle on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
         chartsEnabled: Boolean,
     ) = runTest {
         // Arrange
@@ -738,7 +738,7 @@ internal class PolymarketSoccerModelTest {
         regionAccess = region,
         urlOpener = urls,
         toggles = mockk {
-            every { isPolymarketPhaseTwoEnabled } returns enabled
+            every { isPolymarketSoccerMatchEnabled } returns enabled
             every { isPolymarketEventChartsEnabled } returns chartsEnabled
         },
     ).also { model = it }

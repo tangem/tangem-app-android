@@ -48,7 +48,7 @@ internal class PolymarketLivePricesTest {
 
     @ParameterizedTest
     @CsvSource("false,true,false", "true,false,false", "true,true,true")
-    fun `GIVEN disabled D2 prematch or ended WHEN quotes exist THEN the REST price stays`(
+    fun `GIVEN sports off with phase two on, prematch or ended WHEN quotes exist THEN the REST price stays`(
         enabled: Boolean,
         live: Boolean,
         ended: Boolean,
@@ -108,7 +108,7 @@ internal class PolymarketLivePricesTest {
         // Arrange
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { event, market, asset -> clicks += Triple(event, market, asset) }, isPhaseTwoEnabled = true,
+            {}, { event, market, asset -> clicks += Triple(event, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
         val event = event()
         val refreshed = event.copy(title = "New title", markets = event.markets.map { market ->
@@ -150,7 +150,7 @@ internal class PolymarketLivePricesTest {
         val quotes = asks.mapValues { (id, ask) -> quote(ask).copy(assetId = id) }
         val clicks = mutableListOf<Triple<String, String, String>>()
         val converter = PolymarketEventUMConverter(
-            {}, { id, market, asset -> clicks += Triple(id, market, asset) }, isPhaseTwoEnabled = true,
+            {}, { id, market, asset -> clicks += Triple(id, market, asset) }, isPhaseTwoEnabled = true, isSportsEnabled = true,
         )
 
         // Act
@@ -180,7 +180,9 @@ internal class PolymarketLivePricesTest {
         ))),
     )
 
-    private fun converter(enabled: Boolean = true) = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = enabled)
+    private fun converter(isSportsEnabled: Boolean = true) = PolymarketEventUMConverter(
+        {}, { _, _, _ -> }, isPhaseTwoEnabled = !isSportsEnabled, isSportsEnabled = isSportsEnabled,
+    )
 
     private fun quote(ask: String?) = PolymarketLiveQuote(
         assetId = "yes", bestAsk = ask?.toBigDecimal(), status = PolymarketLiveQuote.Status.LIVE,

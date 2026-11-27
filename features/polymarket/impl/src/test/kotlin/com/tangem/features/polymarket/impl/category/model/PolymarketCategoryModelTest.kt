@@ -23,6 +23,8 @@ import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.features.polymarket.impl.category.PolymarketCategoryComponent
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.createPolymarketEvent
+import com.tangem.features.polymarket.impl.createPolymarketMarket
+import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
@@ -44,6 +46,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import java.math.BigDecimal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -549,15 +552,54 @@ internal class PolymarketCategoryModelTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN the phase two toggle WHEN a feed is loaded THEN live scores are followed only with it on`(
-        isPhaseTwoEnabled: Boolean,
+    fun `GIVEN phase two in the opposite state WHEN a live game is in the feed THEN its score card follows sports alone`(
+        isSportsEnabled: Boolean,
     ) = runTest {
+        // Arrange
+        val home = PolymarketTeam("Warriors", "gsw", null, null, "home")
+        val away = PolymarketTeam("Detroit Lions", "det", "Lions", null, "away")
+        val match = createPolymarketEvent(
+            markets = listOf(
+                createPolymarketMarket(
+                    outcomes = listOf(
+                        createPolymarketOutcome(assetId = "away", title = "Lions", probability = BigDecimal("0.4")),
+                        createPolymarketOutcome(assetId = "home", title = "Warriors", probability = BigDecimal("0.6")),
+                    ),
+                ),
+            ),
+        ).copy(gameId = "11", teams = listOf(away, home))
+        val game = PolymarketSportsState.Game(
+            gameId = "11", score = PolymarketSportsState.Score(2, 1), period = "Q3", isLive = true, isEnded = false,
+            home = PolymarketSportsState.Team(home, 1), away = PolymarketSportsState.Team(away, 0), isStale = false,
+        )
+        every { observeSports(any(), any()) } returns flowOf(PolymarketSportsState(mapOf(match.id to game)))
+        val model = createModel(isPhaseTwoEnabled = !isSportsEnabled, isSportsEnabled = isSportsEnabled)
+        runCurrent()
+
         // Act
-        createModel(parent = crypto(), isPhaseTwoEnabled = isPhaseTwoEnabled, isCryptoUpDownEnabled = true)
+        feeds.single().load(match)
         runCurrent()
 
         // Assert
-        verify(exactly = if (isPhaseTwoEnabled) 1 else 0) { observeSports.invoke(any(), any()) }
+        assertThat(model.cards().single().sports != null).isEqualTo(isSportsEnabled)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two in the opposite state WHEN a feed is loaded THEN live scores follow the sports toggle alone`(
+        isSportsEnabled: Boolean,
+    ) = runTest {
+        // Act
+        createModel(
+            parent = crypto(),
+            isPhaseTwoEnabled = !isSportsEnabled,
+            isSportsEnabled = isSportsEnabled,
+            isCryptoUpDownEnabled = true,
+        )
+        runCurrent()
+
+        // Assert
+        verify(exactly = if (isSportsEnabled) 1 else 0) { observeSports.invoke(any(), any()) }
     }
 
     @Test
@@ -622,6 +664,7 @@ internal class PolymarketCategoryModelTest {
         parent: PolymarketCategory = category(),
         subcategoryId: Int? = null,
         isPhaseTwoEnabled: Boolean = true,
+        isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketCategoryModel {
         every { getEvents(any(), any(), any()) } answers {
@@ -644,6 +687,7 @@ internal class PolymarketCategoryModelTest {
             observeQuotes = mockk(),
             featureToggles = mockk {
                 every { this@mockk.isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
+                every { this@mockk.isPolymarketSportsEnabled } returns isSportsEnabled
                 every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
             },
             serverClock = { duringCryptoWindow(index = 1) + currentTime },

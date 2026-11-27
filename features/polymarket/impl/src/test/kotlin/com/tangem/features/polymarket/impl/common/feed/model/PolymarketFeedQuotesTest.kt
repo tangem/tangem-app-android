@@ -46,13 +46,13 @@ internal class PolymarketFeedQuotesTest {
     private val received = mutableListOf<Map<String, PolymarketLiveQuote>>()
 
     @Test
-    fun `GIVEN phase two disabled WHEN visible live cards appear THEN no quote subscription starts`() = runTest {
+    fun `GIVEN sports disabled WHEN visible live cards appear THEN no quote subscription starts`() = runTest {
         // Arrange
         val feed = createFeed()
         feed.visibleEventIds.value = setOf("0")
 
         // Act
-        val values = PolymarketFeedQuotes(ObservePolymarketLiveQuotesUseCase(repository), isPhaseTwoEnabled = false)
+        val values = PolymarketFeedQuotes(ObservePolymarketLiveQuotesUseCase(repository), isSportsEnabled = false)
             .observe(feed, sports, resumed).toList()
 
         // Assert
@@ -212,7 +212,7 @@ internal class PolymarketFeedQuotesTest {
             feed.visibleEventIds.value = setOf("w0", "w1", "w2", "9")
 
             // Act
-            collect(feed, isPhaseTwoEnabled = false, isCryptoUpDownEnabled = true)
+            collect(feed, isSportsEnabled = false, isCryptoUpDownEnabled = true)
 
             // Assert
             verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-1", "down-1")) }
@@ -226,7 +226,7 @@ internal class PolymarketFeedQuotesTest {
             batches.value = batchState(listOf(createCryptoEvent(index = 1), createCryptoEvent(index = 2)))
             val feed = createFeed()
             feed.visibleEventIds.value = setOf("w1", "w2")
-            collect(feed, isPhaseTwoEnabled = false, isCryptoUpDownEnabled = true)
+            collect(feed, isSportsEnabled = false, isCryptoUpDownEnabled = true)
             updates.value = mapOf("up-1" to quote("0.55").copy(assetId = "up-1"))
             advanceTimeBy(300)
             runCurrent()
@@ -255,7 +255,7 @@ internal class PolymarketFeedQuotesTest {
         feed.visibleEventIds.value = setOf("w1", "9")
 
         // Act
-        collect(feed, isPhaseTwoEnabled = true, isCryptoUpDownEnabled = true)
+        collect(feed, isSportsEnabled = true, isCryptoUpDownEnabled = true)
 
         // Assert
         verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-1", "down-1", "asset-9")) }
@@ -270,7 +270,7 @@ internal class PolymarketFeedQuotesTest {
         feed.visibleEventIds.value = setOf("w1", "w2")
 
         // Act
-        collect(feed, isPhaseTwoEnabled = true, isCryptoUpDownEnabled = false)
+        collect(feed, isSportsEnabled = true, isCryptoUpDownEnabled = false)
 
         // Assert
         verify(exactly = 1) { repository.observeLiveQuotes(setOf("up-2", "down-2")) }
@@ -278,14 +278,14 @@ internal class PolymarketFeedQuotesTest {
 
     private fun TestScope.collect(
         feed: PolymarketCategoryFeed,
-        isPhaseTwoEnabled: Boolean = true,
+        isSportsEnabled: Boolean = true,
         isCryptoUpDownEnabled: Boolean = false,
     ) = run {
         every { repository.observeLiveQuotes(any()) } returns updates
         backgroundScope.launch {
             PolymarketFeedQuotes(
                 observeQuotes = ObservePolymarketLiveQuotesUseCase(repository),
-                isPhaseTwoEnabled = isPhaseTwoEnabled,
+                isSportsEnabled = isSportsEnabled,
                 isCryptoUpDownEnabled = isCryptoUpDownEnabled,
             ).observe(feed, sports, resumed, now).toList(received)
         }.also { runCurrent() }

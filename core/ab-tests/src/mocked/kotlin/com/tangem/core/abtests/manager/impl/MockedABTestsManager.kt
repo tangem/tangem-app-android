@@ -1,5 +1,6 @@
 package com.tangem.core.abtests.manager.impl
 
+import com.tangem.core.abtests.manager.ABTestTarget
 import com.tangem.core.abtests.manager.ABTestsManager
 
 /**
@@ -8,7 +9,8 @@ import com.tangem.core.abtests.manager.ABTestsManager
  */
 internal class MockedABTestsManager : ABTestsManager by StubABTestsManager() {
 
-    override suspend fun getValue(key: String, defaultValue: String): String = peekValue(key) ?: defaultValue
+    override suspend fun getValue(key: String, defaultValue: String, target: ABTestTarget): String =
+        peekValue(key) ?: defaultValue
 
     override fun peekValue(key: String): String? = System.getProperty("$PROPERTY_PREFIX$key")
 
