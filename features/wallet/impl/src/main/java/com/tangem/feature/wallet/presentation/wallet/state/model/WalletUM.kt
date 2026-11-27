@@ -48,6 +48,7 @@ internal sealed interface WalletUM {
         override val tokensListUM: WalletTokensListUM,
         override val nftState: WalletNFTItemUM,
         override val type: WalletType,
+        val isMultiCurrency: Boolean,
         override val tangemPayMainUM: TangemPayMainUM,
         override val moneyAccountMainUM: MoneyAccountMainUM,
         override val polymarketWalletBlockUM: PolymarketWalletBlockUM,
