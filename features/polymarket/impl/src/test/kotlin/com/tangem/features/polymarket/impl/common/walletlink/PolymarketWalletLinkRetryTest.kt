@@ -248,6 +248,99 @@ internal class PolymarketWalletLinkRetryTest {
         coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
+    @Test
+    fun `GIVEN a refusal and the user links WHEN retryOnceLinked with a result THEN the retry receives the refusal`() =
+        runTest {
+            // Arrange
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
+            val refusals = mutableListOf<TestError>()
+
+            // Act
+            val actual = retry.retryOnceLinked(
+                userWalletId = WALLET_ID,
+                result = NOT_AUTHORIZED,
+                isNotAuthorized = ::isNotAuthorized,
+                retry = { refusal ->
+                    refusals.add(refusal)
+                    SUCCESS
+                },
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(SUCCESS)
+            assertThat(refusals).containsExactly(TestError.NotAuthorized)
+        }
+
+    @Test
+    fun `GIVEN a result that is not a refusal WHEN retryOnceLinked with a result THEN the retry is not called`() =
+        runTest {
+            // Arrange
+            var retries = 0
+
+            // Act
+            val actual = retry.retryOnceLinked(
+                userWalletId = WALLET_ID,
+                result = OTHER_FAILURE,
+                isNotAuthorized = ::isNotAuthorized,
+                retry = {
+                    retries++
+                    SUCCESS
+                },
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(OTHER_FAILURE)
+            assertThat(retries).isEqualTo(0)
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+        }
+
+    @Test
+    fun `GIVEN a refusal and the wallet is not linked WHEN retryOnceLinked with a result THEN the retry is not called`() =
+        runTest {
+            // Arrange
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Dismissed
+            var retries = 0
+
+            // Act
+            val actual = retry.retryOnceLinked(
+                userWalletId = WALLET_ID,
+                result = NOT_AUTHORIZED,
+                isNotAuthorized = ::isNotAuthorized,
+                retry = {
+                    retries++
+                    SUCCESS
+                },
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(NOT_AUTHORIZED)
+            assertThat(retries).isEqualTo(0)
+        }
+
+    @Test
+    fun `GIVEN the retry is refused again WHEN retryOnceLinked with a result twice THEN asking stops`() = runTest {
+        // Arrange
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns Result.Linked
+        var retries = 0
+
+        // Act
+        repeat(2) {
+            retry.retryOnceLinked(
+                userWalletId = WALLET_ID,
+                result = NOT_AUTHORIZED,
+                isNotAuthorized = ::isNotAuthorized,
+                retry = {
+                    retries++
+                    NOT_AUTHORIZED
+                },
+            )
+        }
+
+        // Assert
+        assertThat(retries).isEqualTo(1)
+        coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
+    }
+
     private fun isNotAuthorized(error: TestError): Boolean = error == TestError.NotAuthorized
 
     private class RecordingAction(vararg results: Either<TestError, String>) {

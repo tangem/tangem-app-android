@@ -39,6 +39,8 @@ sealed interface PredictionClaimFailure {
 
     data object WalletNotAuthorized : PredictionClaimFailure
 
+    data class SignedNotAuthorized(val batch: PredictionClaimBatch) : PredictionClaimFailure
+
     /** The position's market version could not be learned, so the redeem calls cannot be checked. Retryable. */
     data class VersionUnavailable(val detail: String?) : PredictionClaimFailure
 
@@ -80,6 +82,22 @@ class SubmitPredictionClaimInteractor(
                 TangemLogger.i("Polymarket claim refused: a session key operation holds the deposit wallet")
                 raise(PredictionClaimFailure.WalletBusy)
             }
+        settle(params, submitted)
+    }
+
+    suspend fun resubmit(
+        params: Params,
+        batch: PredictionClaimBatch,
+    ): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
+        val submitted = depositWalletLock.withBatchOrBusy(params.userWalletId) {
+            ensure(!PolymarketRelayerDeadline.isExpired(batch.deadline, nowMillis = currentTimeMillis())) {
+                PredictionClaimFailure.Expired
+            }
+            send(params, batch)
+        }.getOrElse {
+            TangemLogger.i("Polymarket claim resend refused: a session key operation holds the deposit wallet")
+            raise(PredictionClaimFailure.WalletBusy)
+        }
         settle(params, submitted)
     }
 
@@ -136,15 +154,26 @@ class SubmitPredictionClaimInteractor(
             signature = signature,
         )
 
-        return redeemRepository.submit(walletId = params.walletId, batch = batch)
-            .getOrElse { error ->
-                if (error is PolymarketRedeemError.Network) {
-                    redeemRepository.submit(walletId = params.walletId, batch = batch)
-                        .getOrElse { raise(PredictionClaimFailure.Rejected(it)) }
-                } else {
-                    raise(PredictionClaimFailure.Rejected(error))
-                }
+        return send(params, batch)
+    }
+
+    private suspend fun Raise<PredictionClaimFailure>.send(
+        params: Params,
+        batch: PredictionClaimBatch,
+    ): PredictionClaimReceipt {
+        val submitted = redeemRepository.submit(walletId = params.walletId, batch = batch).let { result ->
+            if (result.leftOrNull() is PolymarketRedeemError.Network) {
+                redeemRepository.submit(walletId = params.walletId, batch = batch)
+            } else {
+                result
             }
+        }
+        return submitted.getOrElse { error ->
+            if (error == PolymarketRedeemError.WalletNotAuthorized) {
+                raise(PredictionClaimFailure.SignedNotAuthorized(batch))
+            }
+            raise(PredictionClaimFailure.Rejected(error))
+        }
     }
 
     /**
