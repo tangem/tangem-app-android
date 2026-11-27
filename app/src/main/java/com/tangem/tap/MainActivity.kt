@@ -53,6 +53,7 @@ import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.google.GoogleServicesHelper
 import com.tangem.google.auth.GoogleAuthActivityResultBridge
 import com.tangem.spend.pushProvisioning.PushProvisioningActivityBridge
+import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
 import com.tangem.tap.common.ActivityResultCallbackHolder
 import com.tangem.tap.common.OnActivityResultCallback
 import com.tangem.tap.common.analytics.events.Push
@@ -116,6 +117,9 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
 
     @Inject
     internal lateinit var promoPageRouter: PromoPageRouter
+
+    @Inject
+    internal lateinit var adOfferKeyReceiver: AdOfferKeyReceiver
 
     @Inject
     internal lateinit var deepLinkHandlerRegistry: DeepLinkHandlerRegistry
@@ -429,6 +433,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         val deepLink = intent.data ?: PayloadToDeeplinkConverter.convertBundle(intent.extras)?.toUri() ?: return
         bindMarketingUid(deepLink)
         promoPageRouter.savePage(deepLink)
+        adOfferKeyReceiver.receiveMarketingLink(deepLink)
     }
 
     private fun bindMarketingUid(deepLink: Uri) {
