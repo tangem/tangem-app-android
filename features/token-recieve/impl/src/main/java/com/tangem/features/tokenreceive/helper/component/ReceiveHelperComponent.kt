@@ -10,7 +10,6 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
-import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -42,7 +41,6 @@ internal class ReceiveHelperComponent(
         val stack by contentStack.subscribeAsState()
         ReceiveHelperContentModal(
             title = stack.active.configuration.title(),
-            isBackShown = stack.backStack.isNotEmpty(),
             contentStack = stack,
             onCloseClick = ::dismiss,
             onBackClick = ::onBack,
@@ -55,7 +53,7 @@ internal class ReceiveHelperComponent(
         if (contentStack.value.backStack.isEmpty()) dismiss() else model.stackNavigation.pop()
     }
 
-    private fun screenChild(route: ReceiveHelperRoute, componentContext: ComponentContext): ComposableContentComponent =
+    private fun screenChild(route: ReceiveHelperRoute, componentContext: ComponentContext): ReceiveHelperPage =
         when (route) {
             ReceiveHelperRoute.ChooseExchange -> ChooseExchangeComponent(
                 appComponentContext = childByContext(componentContext),

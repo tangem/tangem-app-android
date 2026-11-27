@@ -19,6 +19,7 @@ dependencies {
     implementation(deps.compose.ui)
     implementation(deps.compose.ui.tooling)
     implementation(deps.compose.ui.utils)
+    implementation(deps.androidx.activity.compose)
 
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.lifecycle.compose)
