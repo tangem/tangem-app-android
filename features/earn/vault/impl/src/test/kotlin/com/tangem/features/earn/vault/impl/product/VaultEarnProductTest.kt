@@ -110,7 +110,6 @@ internal class VaultEarnProductTest {
             stateMapper,
             summaryConverter,
         )
-        every { toggles.isEarnEnabled } returns true
         every { toggles.isGauntletVaultEnabled } returns true
         every { vaultSupplier(userWalletId) } returns flowOf(snapshot)
         coEvery { minDeposit.of(userWalletId, eth) } returns MIN_DEPOSIT
