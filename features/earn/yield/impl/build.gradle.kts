@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.features.yieldSupply.api)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
 
     /** Domain */

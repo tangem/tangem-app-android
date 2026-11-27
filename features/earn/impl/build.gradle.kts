@@ -88,7 +88,9 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.common.test)
+    testImplementation(projects.domain.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(deps.androidx.datastore.core)
+    testImplementation(deps.kotlin.immutable.collections)
 }
