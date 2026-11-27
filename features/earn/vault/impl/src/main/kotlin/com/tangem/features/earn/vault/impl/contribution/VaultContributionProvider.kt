@@ -6,6 +6,7 @@ import com.tangem.domain.models.currency.balance.BalanceContributionProvider
 import com.tangem.domain.models.currency.balance.ContributionResolver
 import com.tangem.domain.models.getResultStatusSource
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.features.earn.vault.impl.product.totalBalance
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
@@ -52,11 +53,8 @@ internal class VaultContributionProvider @Inject constructor(
                 ?: previous?.copy(source = state.source)
         }
 
-    /** A withdrawal stays a part of the position until it reaches the wallet */
-    private fun EarnVaultPosition.toContribution(source: StatusSource): VaultContribution? {
-        val amount = balance + pendingWithdraw
-        return if (amount.signum() > 0) VaultContribution(amount = amount, source = source) else null
-    }
+    private fun EarnVaultPosition.toContribution(source: StatusSource): VaultContribution? =
+        totalBalance.takeIf { it.signum() > 0 }?.let { VaultContribution(amount = it, source = source) }
 
     private fun resolverOf(contributions: Map<VaultMarketKey, VaultContribution>): ContributionResolver {
         if (contributions.isEmpty()) return ContributionResolver.Empty
