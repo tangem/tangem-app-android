@@ -18,6 +18,8 @@ sealed interface PredictionOrderStatus {
     /** Matched in full or in part; the fill is [PredictionOrderState.sizeMatched]. */
     data object Matched : PredictionOrderStatus
 
+    data class Canceled(val raw: String) : PredictionOrderStatus
+
     data class Rejected(val raw: String) : PredictionOrderStatus
 
     /** Still open on the book (`LIVE`) or a status this app does not know; the order may yet match. */

@@ -66,7 +66,7 @@ class SubmitPredictionOrderInteractor(
             route = route,
             closesAtMillis = request.closesAtMillis,
         ).getOrElse { error ->
-            if (!error.refusesSessionKey()) return error.toSubmitError().left()
+            if (!error.refusesSessionKey()) return error.toSubmitError(route = route).left()
 
             router.reportRefused(addresses = request.addresses, identity = route.identity, error = error)
             stateService.refresh(request.addresses.userWalletId)
@@ -96,7 +96,7 @@ class SubmitPredictionOrderInteractor(
             route = route,
             closesAtMillis = request.closesAtMillis,
         )
-            .mapLeft { error -> error.toSubmitError() }
+            .mapLeft { error -> error.toSubmitError(route = route) }
             .map { result -> PredictionSubmittedOrder(result = result, route = route) }
     }
 
@@ -119,8 +119,15 @@ class SubmitPredictionOrderInteractor(
         -> false
     }
 
-    private fun PredictionPlaceOrderError.toSubmitError(): PredictionSubmitOrderError = when (this) {
+    private fun PredictionPlaceOrderError.toSubmitError(
+        route: PredictionOrderSigningRoute,
+    ): PredictionSubmitOrderError = when (this) {
         PredictionPlaceOrderError.MarketClosed -> PredictionSubmitOrderError.MarketClosed
+        is PredictionPlaceOrderError.Ambiguous -> PredictionSubmitOrderError.Unanswered(
+            orderHash = orderHash,
+            route = route,
+            detail = detail,
+        )
         else -> PredictionSubmitOrderError.NotPlaced(this)
     }
 }
@@ -143,6 +150,12 @@ sealed interface PredictionSubmitOrderError {
     data class NotPlaced(val error: PredictionPlaceOrderError) : PredictionSubmitOrderError
 
     data object SessionKeyUnavailable : PredictionSubmitOrderError
+
+    data class Unanswered(
+        val orderHash: String,
+        val route: PredictionOrderSigningRoute,
+        val detail: String?,
+    ) : PredictionSubmitOrderError
 
     /** The order's deadline passed before it was signed or before it was sent: nothing reached the exchange. */
     data object MarketClosed : PredictionSubmitOrderError
