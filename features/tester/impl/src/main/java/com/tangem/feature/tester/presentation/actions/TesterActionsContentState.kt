@@ -40,7 +40,7 @@ internal data class TesterActionsContentState(
     @Immutable
     data class ShareLogsUM(val file: File?)
 
-    /** Mobile wallet permanent upgrade banner: testers can't top a wallet up with $5,000 */
+    /** Mobile wallet permanent upgrade banner: testers can't top a wallet up with $100 */
     @Immutable
     data class UpgradeBannerThresholdUM(
         val onCheckUsdBalance: (BigDecimal) -> Unit,
