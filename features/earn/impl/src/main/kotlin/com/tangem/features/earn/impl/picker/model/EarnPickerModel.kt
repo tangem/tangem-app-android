@@ -484,6 +484,7 @@ internal class EarnPickerModel @Inject constructor(
             incentiveSheetRequests.tryEmit(
                 EarnIncentiveSheetRequest(
                     rate = ready.rate,
+                    rateType = product.rateType,
                     periods = ready.apyPeriods,
                     history = { period -> product.apyHistory(paramsOf(current.offerId), period) },
                 ),

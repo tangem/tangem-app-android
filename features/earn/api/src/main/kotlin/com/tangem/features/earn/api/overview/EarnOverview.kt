@@ -46,7 +46,7 @@ data class EarnOverview(
     val banner: EarnBannerOverview?,
 )
 
-/** @property bestProductId the product [rate] comes from: `null` together with it */
+/** @property bestProductId the product [rate] comes from; `null` when no product is live */
 data class EarnBannerOverview(
     val rate: EarnProductRate?,
     val bestProductId: EarnProductId?,
@@ -55,8 +55,9 @@ data class EarnBannerOverview(
     val productCount: Int,
 )
 
+/** @property rate `null`: the active winner has no published rate yet, [badge] reads N/A */
 data class EarnHeadline(
-    val rate: EarnProductRate,
+    val rate: EarnProductRate?,
     val isActive: Boolean,
     val badge: TextReference,
     val badgeAccent: EarnBadgeAccent,
