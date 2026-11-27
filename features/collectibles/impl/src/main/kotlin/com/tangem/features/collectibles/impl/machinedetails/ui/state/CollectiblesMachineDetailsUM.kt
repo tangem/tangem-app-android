@@ -93,6 +93,7 @@ internal sealed interface CollectiblesMachineDetailsUM {
         val grade: TextReference?,
         val title: TextReference,
         val value: TextReference,
+        val onClick: () -> Unit,
     )
 
     data class FooterUM(
@@ -100,8 +101,13 @@ internal sealed interface CollectiblesMachineDetailsUM {
         val onTurboCheckedChange: (Boolean) -> Unit,
         val onTurboInfoClick: () -> Unit,
         val expectedValue: TextReference,
-        val buyButtonText: TextReference,
+        val buyButton: BuyButtonUM,
         val onBuyClick: () -> Unit,
-        val isBuyLoading: Boolean = false,
+    )
+
+    data class BuyButtonUM(
+        val textRef: TextReference,
+        val isEnabled: Boolean,
+        val isLoading: Boolean,
     )
 }

@@ -3,7 +3,6 @@ package com.tangem.features.hotwallet.createmobilewallet
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
@@ -23,10 +22,13 @@ import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.wallets.analytics.Settings.NoticeMobileWalletLimit
 import com.tangem.domain.wallets.models.CreateHotWalletError
 import com.tangem.domain.wallets.usecase.CreateHotWalletUseCase
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.hotwallet.CreateMobileWalletComponent
+import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.createmobilewallet.entity.CreateMobileWalletUM
 import com.tangem.features.hotwallet.createmobilewallet.importoptions.ImportOptionsBottomSheetConfig
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.hot.sdk.model.HotAuth
 import com.tangem.hot.sdk.model.MnemonicType
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -64,7 +66,7 @@ internal class CreateMobileWalletModel @Inject constructor(
                 onImportClick = ::onImportClick,
                 onCreateClick = ::onCreateClick,
                 isCreateButtonLoading = false,
-                onTermsClick = { router.push(AppRoute.Disclaimer(isTosAccepted = true)) },
+                onTermsClick = { router.push(DisclaimerFeatureEntry(isTosAccepted = true)) },
             ),
         )
 
@@ -95,18 +97,22 @@ internal class CreateMobileWalletModel @Inject constructor(
             )
             importOptionsBottomSheetNavigation.activate(ImportOptionsBottomSheetConfig)
         } else {
-            router.push(AppRoute.AddExistingWallet())
+            router.push(HotWalletFeatureEntry.AddExistingWallet())
         }
     }
 
     fun onImportRecoveryPhrase() {
         importOptionsBottomSheetNavigation.dismiss()
-        router.push(AppRoute.AddExistingWallet(mode = AppRoute.AddExistingWallet.Mode.RecoveryPhrase))
+        router.push(
+            HotWalletFeatureEntry.AddExistingWallet(mode = HotWalletFeatureEntry.AddExistingWallet.Mode.RecoveryPhrase),
+        )
     }
 
     fun onImportCloudBackupsResolved() {
         importOptionsBottomSheetNavigation.dismiss()
-        router.push(AppRoute.AddExistingWallet(mode = AppRoute.AddExistingWallet.Mode.CloudRestore))
+        router.push(
+            HotWalletFeatureEntry.AddExistingWallet(mode = HotWalletFeatureEntry.AddExistingWallet.Mode.CloudRestore),
+        )
     }
 
     fun onImportBottomSheetDismiss() {
@@ -136,7 +142,7 @@ internal class CreateMobileWalletModel @Inject constructor(
                     ),
                 )
 
-                router.replaceAll(AppRoute.Wallet)
+                router.replaceAll(WalletFeatureEntry)
             }.onLeft { error ->
                 val cause = (error as? CreateHotWalletError.Failed)?.cause
                 TangemLogger.e("Unable to create the mobile wallet: $error", cause)

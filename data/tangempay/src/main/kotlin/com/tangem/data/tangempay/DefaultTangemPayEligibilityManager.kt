@@ -135,7 +135,8 @@ internal class DefaultTangemPayEligibilityManager @Inject constructor(
 
     private fun TangemPayEntryPoint.toEligibilityType(): TangemPayEligibilityType = when (this) {
         TangemPayEntryPoint.BANNER -> TangemPayEligibilityType.BANNER
-        TangemPayEntryPoint.DETAILS -> TangemPayEligibilityType.DETAILS
+        // All Services is a permanent entry like the settings item, so it shares its eligibility channel
+        TangemPayEntryPoint.DETAILS, TangemPayEntryPoint.ALL_SERVICES -> TangemPayEligibilityType.DETAILS
         TangemPayEntryPoint.DEEPLINK -> TangemPayEligibilityType.DEEPLINK
     }
 

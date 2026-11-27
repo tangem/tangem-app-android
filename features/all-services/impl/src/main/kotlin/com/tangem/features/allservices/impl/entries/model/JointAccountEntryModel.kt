@@ -1,6 +1,5 @@
 package com.tangem.features.allservices.impl.entries.model
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -9,6 +8,9 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.wallets.extension.isAccountsSupported
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
+import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
+import com.tangem.features.jointaccount.JointAccountFeatureEntry
 import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -24,6 +26,7 @@ internal class JointAccountEntryModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val analyticsSender: AllServicesAnalyticsSender,
     userWalletsListRepository: UserWalletsListRepository,
     private val jointAccountFeatureToggles: JointAccountFeatureToggles,
 ) : Model() {
@@ -38,9 +41,10 @@ internal class JointAccountEntryModel @Inject constructor(
         )
 
     fun onClick() {
-        val source = AppRoute.JointAccountCreation.Source.AllServices
+        analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.JointAccount)
+        val source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
-        router.push(AppRoute.JointAccountCreation(userWalletId = null, source = source))
+        router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
     }
 
     private fun isOfferable(wallets: List<UserWallet>?): Boolean =

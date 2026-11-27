@@ -181,8 +181,9 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
-            name = "failed while awaiting kyc shows the failure",
+            name = "active: failed while awaiting kyc shows the failure",
             summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.REQUIRED,
                 payment = payment(
                     status = FAILED,
@@ -219,8 +220,9 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
-            name = "kyc reset with opened payment and money in progress",
+            name = "active: kyc reset with opened payment and money in progress",
             summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.REQUIRED,
                 payment = payment(COMPLETED),
                 banking = banking(MoneyAccount.Activation.Status.PROCESSING, MoneyAccount.Activation.Step.ISSUING),
@@ -231,8 +233,9 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
-            name = "kyc declined with opened money and payment not started",
+            name = "active: kyc declined with opened money and payment not started",
             summary = summary(
+                customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = KycStatus.DECLINED,
                 banking = banking(MoneyAccount.Activation.Status.COMPLETED),
             ),
@@ -242,7 +245,59 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
-            name = "unknown customer status read as active",
+            name = "active: nothing started, kyc required",
+            summary = summary(customerStatus = CustomerStatus.ACTIVE, kycStatus = KycStatus.REQUIRED),
+            expected = TangemPayCustomerState.KycRequired,
+        ),
+        ConvertModel(
+            name = "active: nothing started, kyc approved",
+            summary = summary(customerStatus = CustomerStatus.ACTIVE, kycStatus = KycStatus.APPROVED),
+            expected = TangemPayCustomerState.KycApproved,
+        ),
+        ConvertModel(
+            name = "new: failed product hidden behind kyc",
+            summary = summary(
+                kycStatus = KycStatus.REQUIRED,
+                payment = payment(
+                    status = FAILED,
+                    step = PaymentAccount.Activation.Step.AWAITING_KYC,
+                    failureReason = PaymentAccount.Activation.FailureReason.TECHNICAL,
+                ),
+            ),
+            expected = TangemPayCustomerState.KycRequired,
+        ),
+        ConvertModel(
+            name = "new: completed products hidden behind kyc",
+            summary = summary(
+                kycStatus = KycStatus.DECLINED,
+                payment = payment(COMPLETED),
+                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+            ),
+            expected = TangemPayCustomerState.KycDeclined,
+        ),
+        ConvertModel(
+            name = "unknown customer: opened product hidden behind kyc",
+            summary = summary(
+                customerStatus = CustomerStatus.UNKNOWN,
+                kycStatus = KycStatus.IN_PROGRESS,
+                banking = banking(MoneyAccount.Activation.Status.COMPLETED),
+            ),
+            expected = TangemPayCustomerState.KycInProgress,
+        ),
+        ConvertModel(
+            name = "unknown customer with approved kyc shows accounts",
+            summary = summary(
+                customerStatus = CustomerStatus.UNKNOWN,
+                kycStatus = KycStatus.APPROVED,
+                payment = payment(COMPLETED),
+            ),
+            expected = accounts(
+                payment = PaymentAccountActivationState.Completed(CARDS),
+                money = MoneyAccountActivationState.NotStarted,
+            ),
+        ),
+        ConvertModel(
+            name = "unknown customer, nothing started, kyc approved",
             summary = summary(customerStatus = CustomerStatus.UNKNOWN, kycStatus = KycStatus.APPROVED),
             expected = TangemPayCustomerState.KycApproved,
         ),
@@ -309,12 +364,9 @@ internal class TangemPayCustomerStateConverterTest {
             ),
         ),
         ConvertModel(
-            name = "cdd: nothing started",
+            name = "cdd: nothing started shows kyc",
             summary = cddSummary(),
-            expected = accounts(
-                payment = PaymentAccountActivationState.NotStarted,
-                money = MoneyAccountActivationState.NotStarted,
-            ),
+            expected = TangemPayCustomerState.KycInProgress,
         ),
         ConvertModel(
             name = "cdd: unknown kyc is not cdd",

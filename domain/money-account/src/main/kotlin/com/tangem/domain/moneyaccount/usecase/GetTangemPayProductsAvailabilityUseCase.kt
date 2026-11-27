@@ -2,7 +2,6 @@ package com.tangem.domain.moneyaccount.usecase
 
 import arrow.core.Either
 import arrow.core.raise.either
-import arrow.core.raise.ensureNotNull
 import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
@@ -14,9 +13,7 @@ class GetTangemPayProductsAvailabilityUseCase(
     private val getCustomerSummaryUseCase: GetCustomerSummaryUseCase,
 ) {
     suspend operator fun invoke(userWalletId: UserWalletId): Either<TangemPayApiError, Set<TangemPayProduct>> = either {
-        val summary = ensureNotNull(getCustomerSummaryUseCase(userWalletId).bind()) {
-            TangemPayApiError.UnknownWithoutCode
-        }
+        val summary = getCustomerSummaryUseCase(userWalletId).bind()
         TangemPayProduct.entries.filterTo(mutableSetOf()) { product ->
             product.isProductAvailable(summary = summary, userWalletId = userWalletId)
         }

@@ -3396,8 +3396,8 @@
   <string name="swapping_high_price_impact_title">High price impact</string>
   <string name="swapping_insufficient_funds">Insufficient funds</string>
   <string name="swapping_insufficient_funds_description">Not enough funds to complete this transaction. Reduce the amount to receive or add more funds.</string>
-  <string name="swapping_liquidity_exceeded_text">This trade exceeds available liquidity and would result in a significantly worse rate. Try reducing the amount, choosing different provider or token.</string>
-  <string name="swapping_liquidity_impact_text">This trade size may significantly affect the price. You will receive less than the current market rate. Try reducing the amount, choosing different provider or token.</string>
+  <string name="swapping_liquidity_exceeded_text">This trade exceeds available liquidity and would result in a significantly worse rate. Try reducing the amount or choosing a different provider or token.</string>
+  <string name="swapping_liquidity_impact_text">This trade size may significantly affect the price. You will receive less than the current market rate. Try reducing the amount or choosing a different provider or token.</string>
   <string name="swapping_liquidity_impact_title">Liquidity impact</string>
   <string name="swapping_permission_header">Give Permission</string>
   <string name="swapping_rate_experience_button">Rate experience</string>

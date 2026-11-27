@@ -2,7 +2,6 @@ package com.tangem.features.feed.crypto.model.search
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -36,6 +35,7 @@ import com.tangem.features.feed.crypto.CryptoFeedSearchTabComponent
 import com.tangem.features.feed.crypto.ui.state.MarketSearchUM
 import com.tangem.features.feed.crypto.ui.state.PortfolioSearchUM
 import com.tangem.features.feed.nav.FeedRoute
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchListState
@@ -257,7 +257,7 @@ internal class CryptoFeedSearchTabModelTest {
         // Assert
         verify {
             router.push(
-                AppRoute.CurrencyDetails(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
+                TokenDetailsFeatureEntry(userWalletId = entry.userWalletId, currency = entry.currencyStatus.currency),
             )
         }
 

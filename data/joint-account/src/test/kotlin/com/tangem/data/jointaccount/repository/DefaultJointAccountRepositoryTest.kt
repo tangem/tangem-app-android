@@ -461,7 +461,7 @@ internal class DefaultJointAccountRepositoryTest {
             val cause = ApiResponseError.HttpException(
                 code = ApiResponseError.HttpException.Code.FORBIDDEN,
                 message = null,
-                errorBody = """{"errorCode":"WALLET_NOT_AUTHORIZED"}""",
+                errorBody = """{"code":"WALLET_NOT_AUTHORIZED"}""",
             )
             coEvery { jointAccountApi.issueJointAccountInvite(any(), any()) } returns
                 ApiResponse.Error(cause = cause) as ApiResponse<JointAccountIssuedInviteDto>

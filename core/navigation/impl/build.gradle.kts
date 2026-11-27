@@ -22,6 +22,7 @@ dependencies {
     // endregion
 
     // region AndroidX
+    implementation(deps.androidx.appCompat)
     implementation(deps.androidx.core)
     implementation(deps.androidx.core.ktx)
     // endregion

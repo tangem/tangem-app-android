@@ -45,6 +45,12 @@ sealed class FeeSelectorParams {
      */
     abstract val onLoadSponsoredFee: (suspend (TransactionFee) -> SponsoredFeeAvailability)?
 
+    /**
+     * The user's earlier pick between the sponsored fee (true) and the coin (false), for a host that recreates the
+     * selector and must not lose it. Null when there was none.
+     */
+    open val isSmartGasInitiallyPicked: Boolean? get() = null
+
     data class FeeSelectorBlockParams(
         override val state: FeeSelectorUM,
         override val userWalletId: UserWalletId,
@@ -63,6 +69,7 @@ sealed class FeeSelectorParams {
         override val isGaslessForCoinAllowed: Boolean = false,
         override val onLoadSponsoredFee: (suspend (TransactionFee) -> SponsoredFeeAvailability)? = null,
         override val onDisableCustomFee: () -> Boolean = { false },
+        override val isSmartGasInitiallyPicked: Boolean? = null,
         val bottomSheetShown: (Boolean) -> Unit = {},
         val blockAppearance: BlockAppearance = BlockAppearance.Default,
     ) : FeeSelectorParams()

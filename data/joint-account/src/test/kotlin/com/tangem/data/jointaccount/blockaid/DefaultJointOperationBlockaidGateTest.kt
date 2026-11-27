@@ -12,7 +12,11 @@ import com.tangem.domain.blockaid.BlockAidVerifier
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate.Verdict
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.safe.SafeDeployment
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.SafeTxTypedDataBuilder
+import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
+import com.tangem.blockchain.extensions.bigIntegerValue
+import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.models.network.Network
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -30,15 +34,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigInteger
+import com.tangem.blockchain.common.TransactionData as SDKTransactionData
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultJointOperationBlockaidGateTest {
 
     private val blockAidVerifier: BlockAidVerifier = mockk()
     private val network: Network = mockk()
+    private val batchCodec = DefaultJointBatchPayloadCodec()
 
     private fun TestScope.createGate() = DefaultJointOperationBlockaidGate(
         blockAidVerifier = blockAidVerifier,
+        batchCodec = batchCodec,
         dispatchers = createTestingCoroutineDispatcherProvider(),
     )
 
@@ -46,6 +53,7 @@ internal class DefaultJointOperationBlockaidGateTest {
     fun resetMocks() {
         clearMocks(blockAidVerifier, network)
         every { network.rawId } returns "polygon-pos"
+        every { network.id.rawId } returns Network.RawID(value = "polygon-pos")
     }
 
     @ParameterizedTest
@@ -302,13 +310,116 @@ internal class DefaultJointOperationBlockaidGateTest {
             // Assert
             assertThat(actual).isEqualTo(Verdict.Malicious)
             coVerify(exactly = 0) { blockAidVerifier.verifyTransaction(data = any()) }
+            coVerify(exactly = 0) { blockAidVerifier.verifyTransactionBatch(any(), any()) }
         }
+
+    @Test
+    fun `GIVEN a safe not deployed yet and a batch WHEN verify THEN blockaid checks its calls sent by the safe`() =
+        runTest {
+            // Arrange
+            val transactions = slot<List<SDKTransactionData.Uncompiled>>()
+            coEvery { blockAidVerifier.verifyTransactionBatch(network, capture(transactions)) } returns
+                CheckTransactionResult(
+                    validation = ValidationResult.WARNING,
+                    simulation = SimulationResult.FailedToSimulate,
+                ).right()
+
+            // Act
+            val actual = createGate().verify(
+                network = network,
+                safeTx = batchSafeTx(),
+                chainId = CHAIN_ID,
+                safeAddress = SAFE_ADDRESS,
+                ownerAddress = OWNER,
+                deployment = SafeDeployment.NOT_DEPLOYED,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(Verdict.Warning)
+            val sent = transactions.captured.map { transaction ->
+                SafeInnerCall(
+                    to = transaction.destinationAddress,
+                    value = requireNotNull(transaction.amount.bigIntegerValue()),
+                    data = (transaction.extras as EthereumTransactionExtras).callData?.dataHex.orEmpty(),
+                )
+            }
+            assertThat(sent).isEqualTo(BATCH_CALLS)
+            assertThat(transactions.captured.map { it.sourceAddress }.distinct()).containsExactly(SAFE_ADDRESS)
+            coVerify(exactly = 0) { blockAidVerifier.verifyTransaction(data = any()) }
+        }
+
+    @Test
+    fun `GIVEN a deployed safe and a batch WHEN verify THEN blockaid receives the signed payload only`() = runTest {
+        // Arrange
+        coEvery { blockAidVerifier.verifyTransaction(data = any()) } returns
+            CheckTransactionResult(
+                validation = ValidationResult.SAFE,
+                simulation = SimulationResult.FailedToSimulate,
+            ).right()
+
+        // Act
+        val actual = createGate().verify(
+            network = network,
+            safeTx = batchSafeTx(),
+            chainId = CHAIN_ID,
+            safeAddress = SAFE_ADDRESS,
+            ownerAddress = OWNER,
+            deployment = SafeDeployment.DEPLOYED,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(Verdict.Safe)
+        coVerify(exactly = 0) { blockAidVerifier.verifyTransactionBatch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the batch check fails WHEN verify the first operation THEN no verdict with an error`() = runTest {
+        // Arrange
+        coEvery { blockAidVerifier.verifyTransactionBatch(any(), any()) } returns IllegalStateException().left()
+
+        // Act
+        val actual = createGate().verify(
+            network = network,
+            safeTx = batchSafeTx(),
+            chainId = CHAIN_ID,
+            safeAddress = SAFE_ADDRESS,
+            ownerAddress = OWNER,
+            deployment = SafeDeployment.NOT_DEPLOYED,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo(Verdict.NoVerdict(Verdict.NoVerdict.Reason.ERROR))
+    }
+
+    private fun batchSafeTx(): SafeTx {
+        val multiSend = requireNotNull(batchCodec.encode(BATCH_CALLS))
+
+        return SAFE_TX.copy(
+            to = multiSend.to,
+            value = multiSend.value,
+            data = multiSend.data,
+            operation = SafeTx.OPERATION_DELEGATE_CALL,
+        )
+    }
 
     private companion object {
         const val DELEGATE_CALL = 1
         const val CHAIN_ID = 137L
         const val SAFE_ADDRESS = "0x5afe000000000000000000000000000000000001"
         const val OWNER = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
+
+        val BATCH_CALLS = listOf(
+            SafeInnerCall(
+                to = "0x2222222222222222222222222222222222222222",
+                value = BigInteger.ZERO,
+                data = "0x095ea7b3",
+            ),
+            SafeInnerCall(
+                to = "0x3333333333333333333333333333333333333333",
+                value = BigInteger("1000000000000000000"),
+                data = "0x0921ecd4",
+            ),
+        )
 
         val SAFE_TX = SafeTx(
             to = "0x1111111111111111111111111111111111111111",

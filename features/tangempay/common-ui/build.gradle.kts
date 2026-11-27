@@ -27,4 +27,6 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.domain.models)
+    testImplementation(deps.kotlin.immutable.collections)
 }

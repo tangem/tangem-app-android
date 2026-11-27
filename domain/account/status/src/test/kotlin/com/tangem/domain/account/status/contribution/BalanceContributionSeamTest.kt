@@ -6,7 +6,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.getExtraBalanceOrNull
 import com.tangem.common.getTotalCryptoAmount
-import com.tangem.common.getTotalFiatAmount
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.domain.models.StatusSource
@@ -24,7 +23,6 @@ import com.tangem.domain.staking.model.ethpool.P2PEthPoolStakingAccount
 import com.tangem.domain.staking.model.StakingBalance
 import com.tangem.domain.staking.model.StakingID
 import com.tangem.domain.staking.model.YieldBalanceItem
-import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.staking.StakingIdFactory
 import com.tangem.domain.staking.contribution.StakingContributionProvider
 import com.tangem.domain.staking.model.StakingIntegrationID
@@ -45,8 +43,8 @@ import java.math.BigDecimal
 
 /**
  * The balance-contributions seam, composed the way the producer composes it: the real
- * [StakingContributionProvider] / [YieldSupplyContributionProvider] resolve a currency, and
- * [CryptoCurrencyStatusFactory] folds what they return into the status.
+ * [StakingContributionProvider] resolves a currency, and [CryptoCurrencyStatusFactory] folds what it returns into the
+ * status.
  *
  * Balances are critical, so what a reader can actually observe is pinned here end to end — the extra balance on top
  * of the network amount, the totals every UI surface computes through `:common`, and the freshness the status
@@ -65,9 +63,6 @@ internal class BalanceContributionSeamTest {
         stakingBalanceSupplier = stakingBalanceSupplier,
         stakingIdFactory = stakingIdFactory,
         analyticsExceptionHandler = analyticsExceptionHandler,
-    )
-    private val yieldSupplyProvider = YieldSupplyContributionProvider(
-        tokensFeatureToggles = mockk { every { isYieldContributionEnabled } returns false },
     )
 
     private val cryptoCurrencyFactory = MockCryptoCurrencyFactory()
@@ -119,31 +114,6 @@ internal class BalanceContributionSeamTest {
         // Assert
         assertThat(status.value.contributions).isEmpty()
         assertThat(status.getExtraBalanceOrNull()).isNull()
-    }
-
-    @Test
-    fun `GIVEN yield supply WHEN built at the seam THEN its contribution stays numerically inert`() = runTest {
-        // Arrange
-        val currency = cryptoCurrencyFactory.ethereum
-        val yieldStatus = YieldSupplyStatus(
-            isActive = true,
-            isInitialized = true,
-            isAllowedToSpend = true,
-            effectiveProtocolBalance = BigDecimal(4),
-        )
-
-        // Act
-        val status = buildStatus(
-            currency = currency,
-            stakingBalance = null,
-            yieldSupplyStatuses = mapOf(currency.id to yieldStatus),
-        )
-
-        // Assert — the yield-supply balance is already inside the network amount, so it may not be added on top
-        assertThat(status.value.contributions).hasSize(1)
-        assertThat(status.value.contributions.single().totalDeltaCryptoAmount()).isEqualTo(BigDecimal.ZERO)
-        assertThat(status.getTotalCryptoAmount()).isEqualTo(NETWORK_AMOUNT)
-        assertThat(status.getTotalFiatAmount()).isEqualTo(NETWORK_AMOUNT)
     }
 
     /**
@@ -301,16 +271,12 @@ internal class BalanceContributionSeamTest {
         currency: CryptoCurrency,
         stakingBalance: StakingBalance?,
         stakingId: StakingID = stakingId(),
-        yieldSupplyStatuses: Map<CryptoCurrency.ID, YieldSupplyStatus?> = emptyMap(),
     ): CryptoCurrencyStatus {
         every { stakingBalanceSupplier(any()) } returns flowOf(setOfNotNull(stakingBalance))
         every { stakingIdFactory.create(currencyId = any(), defaultAddress = any()) } returns stakingId.right()
 
-        val networkStatus = verifiedStatus(currency = currency, yieldSupplyStatuses = yieldSupplyStatuses)
-        val resolvers = listOf(
-            stakingProvider.contributions(wallet).first(),
-            yieldSupplyProvider.contributions(wallet).first(),
-        )
+        val networkStatus = verifiedStatus(currency = currency)
+        val resolvers = listOf(stakingProvider.contributions(wallet).first())
 
         return CryptoCurrencyStatusFactory.create(
             currency = currency,
@@ -410,10 +376,7 @@ internal class BalanceContributionSeamTest {
         }
     }
 
-    private fun verifiedStatus(
-        currency: CryptoCurrency,
-        yieldSupplyStatuses: Map<CryptoCurrency.ID, YieldSupplyStatus?>,
-    ): NetworkStatus {
+    private fun verifiedStatus(currency: CryptoCurrency): NetworkStatus {
         return NetworkStatus(
             network = currency.network,
             value = NetworkStatus.Verified(
@@ -425,7 +388,7 @@ internal class BalanceContributionSeamTest {
                 ),
                 amounts = mapOf(currency.id to NetworkStatus.Amount.Loaded(value = NETWORK_AMOUNT)),
                 pendingTransactions = emptyMap(),
-                yieldSupplyStatuses = yieldSupplyStatuses,
+                yieldSupplyStatuses = emptyMap(),
                 source = StatusSource.ACTUAL,
             ),
         )

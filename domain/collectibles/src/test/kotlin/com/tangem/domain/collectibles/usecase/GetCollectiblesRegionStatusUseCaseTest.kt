@@ -30,48 +30,47 @@ internal class GetCollectiblesRegionStatusUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN the backend verdict WHEN invoke THEN it is mapped to a status`(model: VerdictModel) = runTest {
+    fun `GIVEN the backend verdict WHEN invoke THEN it is returned`(status: CollectiblesRegionStatus) = runTest {
         // Arrange
-        coEvery { repository.isRegionBlocked(WALLET_ID, any()) } returns model.isBlocked
+        coEvery { repository.getRegionStatus(WALLET_ID, any()) } returns status
 
         // Act
         val actual = useCase(WALLET_ID)
 
         // Assert
-        assertThat(actual).isEqualTo(model.expected)
+        assertThat(actual).isEqualTo(status)
     }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
     fun `GIVEN skip cache WHEN invoke THEN it reaches the repository`(skipCache: Boolean) = runTest {
         // Arrange
-        coEvery { repository.isRegionBlocked(any(), any()) } returns false
+        coEvery { repository.getRegionStatus(any(), any()) } returns CollectiblesRegionStatus.Allowed
 
         // Act
         useCase(WALLET_ID, skipCache = skipCache)
 
         // Assert
-        coVerify(exactly = 1) { repository.isRegionBlocked(userWalletId = WALLET_ID, skipCache = skipCache) }
+        coVerify(exactly = 1) { repository.getRegionStatus(userWalletId = WALLET_ID, skipCache = skipCache) }
     }
 
     @Test
     fun `GIVEN repository throws WHEN invoke THEN the region is unknown`() = runTest {
         // Arrange
-        coEvery { repository.isRegionBlocked(any(), any()) } throws IllegalStateException("backend is down")
+        coEvery { repository.getRegionStatus(any(), any()) } throws IllegalStateException("backend is down")
 
         // Act
         val actual = useCase(WALLET_ID)
 
         // Assert
-        assertThat(actual).isEqualTo(CollectiblesRegionStatus.UNKNOWN)
+        assertThat(actual).isEqualTo(CollectiblesRegionStatus.Unknown)
     }
 
     private fun provideTestModels() = listOf(
-        VerdictModel(isBlocked = true, expected = CollectiblesRegionStatus.RESTRICTED),
-        VerdictModel(isBlocked = false, expected = CollectiblesRegionStatus.ALLOWED),
+        CollectiblesRegionStatus.Allowed,
+        CollectiblesRegionStatus.Restricted(countryCode = null),
+        CollectiblesRegionStatus.Restricted(countryCode = "US"),
     )
-
-    data class VerdictModel(val isBlocked: Boolean, val expected: CollectiblesRegionStatus)
 
     private companion object {
 

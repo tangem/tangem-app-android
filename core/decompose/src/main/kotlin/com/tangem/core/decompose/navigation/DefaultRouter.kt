@@ -184,6 +184,7 @@ internal class DefaultRouter(
             }
         }
 
+        // Off the main thread Decompose only logs NotOnMainThreadException and still navigates from the calling thread
         val mainDispatcher = dispatchers.mainImmediate
         if (mainDispatcher.isDispatchNeeded(EmptyCoroutineContext)) {
             mainDispatcher.dispatch(EmptyCoroutineContext, safeBlock)

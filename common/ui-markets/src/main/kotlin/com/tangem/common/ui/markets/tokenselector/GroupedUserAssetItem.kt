@@ -12,10 +12,10 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.R
-import com.tangem.core.ui.ds.button.*
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.pluralStringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 
@@ -66,16 +66,10 @@ fun GroupedUserAssetItem(item: UserAssetItemUM.Grouped, modifier: Modifier = Mod
                     modifier = Modifier
                         .padding(start = 8.dp)
                         .layoutId(TangemRowLayoutId.TAIL),
-                    buttonUM = TangemButtonUM(
-                        type = TangemButtonType.Secondary,
-                        tangemIconUM = TangemIconUM.Icon(
-                            iconRes = R.drawable.ic_chevron_24,
-                            tintReference = { TangemTheme.colors3.icon.primary },
-                        ),
-                        shape = TangemButtonShape.Rounded,
-                        size = TangemButtonSize.X10,
-                        onClick = item.onClick,
-                    ),
+                    variant = TangemButton.Variant.Secondary,
+                    size = TangemButton.Size.X10,
+                    iconStart = TangemIconUM.Icon(iconRes = R.drawable.ic_chevron_24),
+                    onClick = item.onClick,
                 )
             },
         )

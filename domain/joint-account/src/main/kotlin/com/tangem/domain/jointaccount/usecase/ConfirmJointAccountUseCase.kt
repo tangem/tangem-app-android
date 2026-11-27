@@ -30,7 +30,14 @@ class ConfirmJointAccountUseCase(
     private val safeAddressCalculator: SafeAddressCalculator,
 ) {
 
-    suspend operator fun invoke(account: Account.Joint): Either<JointAccountConfirmationError, JointAccount> = either {
+    /**
+     * @param onConfirmed called as soon as the backend accepts the signature, before the list is refreshed: the
+     * refreshed list may close the caller's screen and cancel this call before it returns
+     */
+    suspend operator fun invoke(
+        account: Account.Joint,
+        onConfirmed: (JointAccount) -> Unit,
+    ): Either<JointAccountConfirmationError, JointAccount> = either {
         val userWalletId = account.accountId.userWalletId
 
         val jointAccount = ensureNotNull(supplier.find(accountId = account.accountId)) {
@@ -94,6 +101,8 @@ class ConfirmJointAccountUseCase(
             }
             .bind()
 
+        onConfirmed(confirmed)
+
         // The signature is recorded on the backend, so a failed refresh must not fail the confirmation: the list
         // catches up on the next fetch, and reporting an error here would push the user into a pointless retry
         fetcher(params = SingleJointAccountListFetcher.Params(userWalletId = userWalletId)).getOrElse {}
@@ -103,9 +112,9 @@ class ConfirmJointAccountUseCase(
 
     /**
      * The address the composition resolves to, recomputed by the app — the backend's value alone is never
-     * trusted. Which Safe singleton the backend deploys is undecided (alignment №21), so the address is
-     * computed under every supported singleton and the backend's value picks the matching one; no match means
-     * the composition does not resolve to the announced address, and confirmation is blocked.
+     * trusted. The backend deploys the Safe singleton on every network, so that is the only one the address is
+     * computed under; no match means the composition does not resolve to the announced address, and
+     * confirmation is blocked.
      *
      * Once confirmed, the backend's lower-case spelling is what gets signed: the payload is compared with the
      * stored account byte by byte, and a checksummed address would not match it.

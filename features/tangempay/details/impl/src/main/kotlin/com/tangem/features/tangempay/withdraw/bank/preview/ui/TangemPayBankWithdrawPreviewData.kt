@@ -15,6 +15,7 @@ import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWi
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.ConversionUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.DetailRowUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeeRowUM
+import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.FeesUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RateLockUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RecipientCardUM
 import com.tangem.features.tangempay.withdraw.bank.preview.state.TangemPayBankWithdrawPreviewUM.RouteUM
@@ -49,6 +50,7 @@ internal object TangemPayBankWithdrawPreviewData {
             fee = "$1",
         ),
         conversion = null,
+        fees = null,
         sendingSummary = stringReference("You are sending $501 including a ACH fee of $1"),
     )
 
@@ -126,20 +128,30 @@ internal object TangemPayBankWithdrawPreviewData {
                 ),
             ),
             route = transfer.route.copy(fee = "$1.03"),
+            fees = FeesUM(
+                rows = persistentListOf(
+                    FeeRowUM(label = resourceReference(R.string.tangempay_bank_transfer_fee_ach), value = "$1"),
+                    FeeRowUM(label = stringReference("Polygon network"), value = "~$0.03"),
+                ),
+                total = "$1.03",
+            ),
             sendingSummary = stringReference("Fees include ACH service charge and estimated network fee"),
         ),
-        sendText = stringReference("Pay $501.03"),
+        sendText = stringReference("Send $501.03"),
     )
 
     private val speiConversion = ConversionUM(
         rate = "1 USD = 18.7 MXN",
-        recipientGets = "MX$9,247.15",
+        recipientGets = "MX$9,350",
         rateLock = RateLockUM.Countdown(text = stringReference("Rate lock for 14:28")),
-        fees = persistentListOf(
-            FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.50"),
+    )
+
+    private val speiFees = FeesUM(
+        rows = persistentListOf(
+            FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = "$5.56"),
             FeeRowUM(label = stringReference("Polygon network"), value = "~$0.01"),
         ),
-        total = "$5.51",
+        total = "$5.57",
     )
 
     val summarySpeiQuoted = summaryMoneyAccount.copy(
@@ -148,9 +160,10 @@ internal object TangemPayBankWithdrawPreviewData {
                 rail = BankRail.SPEI,
                 title = stringReference("SPEI"),
                 eta = resourceReference(R.string.tangempay_withdraw_bank_eta_within_minutes),
-                fee = "$5.51",
+                fee = "$5.57",
             ),
             conversion = speiConversion,
+            fees = speiFees,
             sendingSummary = stringReference("Fees include SPEI service charge and estimated network fee"),
         ),
         recipientCards = persistentListOf(
@@ -168,7 +181,7 @@ internal object TangemPayBankWithdrawPreviewData {
                 onClick = {},
             ),
         ),
-        sendText = stringReference("Pay $500.01"),
+        sendText = stringReference("Send $505.57"),
     )
 
     val summarySpeiQuoteLoading = summarySpeiQuoted.copy(
@@ -179,7 +192,9 @@ internal object TangemPayBankWithdrawPreviewData {
                     rate = null,
                     recipientGets = null,
                     rateLock = RateLockUM.Loading,
-                    fees = persistentListOf(
+                ),
+                fees = speiFees.copy(
+                    rows = persistentListOf(
                         FeeRowUM(label = stringReference("SPEI $0.50 + 1%"), value = null),
                         FeeRowUM(label = stringReference("Polygon network"), value = "~$0.01"),
                     ),

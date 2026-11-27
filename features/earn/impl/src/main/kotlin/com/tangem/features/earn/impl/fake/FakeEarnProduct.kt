@@ -50,7 +50,7 @@ internal class FakeEarnProduct(
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         val ethId = CryptoCurrency.ID.fromValue(FAKE_ETH_CURRENCY_ID)
-        return flowOf(EarnSummaries(byCurrency = mapOf(ethId to fakeSummary(preset, behavior.position))))
+        return flowOf(EarnSummaries(byCurrency = mapOf(ethId to listOf(fakeSummary(preset, behavior.position)))))
     }
 
     override fun state(params: EarnProduct.Params): Flow<EarnProductState> =

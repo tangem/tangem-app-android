@@ -12,11 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.tangem.common.ui.notifications.MessageBanner
 import com.tangem.core.ui.components.RectangleShimmer
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.appbar.TangemTopAppBar
 import com.tangem.core.ui.components.notifications.Notification
-import com.tangem.core.ui.ds.message.TangemMessage
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.topnavigation.TangemNavigationText
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
@@ -240,7 +240,7 @@ private fun OnrampNotifications(state: OnrampMainComponentUM, modifier: Modifier
             if (LocalOnrampDesignSystemEnabled.current) {
                 BuyNotSupportedBannerDs(messageUM = buyNotSupportedMessage)
             } else {
-                TangemMessage(messageUM = buyNotSupportedMessage)
+                MessageBanner(state = buyNotSupportedMessage)
             }
         }
         if (errorNotification != null) {

@@ -118,11 +118,6 @@ sealed class WalletNotification(val config: NotificationConfig) {
             title = resourceReference(R.string.yield_module_main_view_approve_notification_title),
             subtitle = resourceReference(R.string.yield_module_main_view_approve_notification_description),
         )
-
-        data object TangemPayUnreachable : Warning(
-            title = resourceReference(id = R.string.tangempay_temporarily_unavailable),
-            subtitle = resourceReference(id = R.string.tangempay_service_unreachable_try_later),
-        )
     }
 
     sealed class Informational(
@@ -324,13 +319,6 @@ sealed class WalletNotification(val config: NotificationConfig) {
                 text = resourceReference(R.string.main_manage_tokens),
                 onClick = onManageTokensClick,
             ),
-        ),
-    )
-
-    data class CreateTangemPayAccount(val onClick: () -> Unit, val onCloseClick: () -> Unit) : WalletNotification(
-        config = NotificationConfig(
-            subtitle = resourceReference(R.string.tangempay_onboarding_banner_description),
-            iconResId = R.drawable.img_tangem_pay_banner,
         ),
     )
 }

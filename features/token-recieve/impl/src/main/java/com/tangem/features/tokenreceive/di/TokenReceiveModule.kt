@@ -4,6 +4,9 @@ import com.tangem.core.decompose.di.ModelComponent
 import com.tangem.core.decompose.model.Model
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 import com.tangem.features.tokenreceive.component.DefaultTokenReceiveComponent
+import com.tangem.features.tokenreceive.helper.model.ChooseExchangeModel
+import com.tangem.features.tokenreceive.helper.model.ReceiveHelperInstructionModel
+import com.tangem.features.tokenreceive.helper.model.ReceiveHelperModel
 import com.tangem.features.tokenreceive.model.TokenReceiveAssetsModel
 import com.tangem.features.tokenreceive.model.TokenReceiveModel
 import com.tangem.features.tokenreceive.model.TokenReceiveQrCodeModel
@@ -54,4 +57,19 @@ internal interface ModelModule {
     @IntoMap
     @ClassKey(TokenReceiveWarningModel::class)
     fun bindsTokenReceiveWarningModel(model: TokenReceiveWarningModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(ChooseExchangeModel::class)
+    fun bindsChooseExchangeModel(model: ChooseExchangeModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(ReceiveHelperInstructionModel::class)
+    fun bindsReceiveHelperInstructionModel(model: ReceiveHelperInstructionModel): Model
+
+    @Binds
+    @IntoMap
+    @ClassKey(ReceiveHelperModel::class)
+    fun bindsReceiveHelperModel(model: ReceiveHelperModel): Model
 }

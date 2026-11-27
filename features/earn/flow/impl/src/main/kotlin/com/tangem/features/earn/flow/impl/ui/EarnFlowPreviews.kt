@@ -13,10 +13,9 @@ import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.R
 import com.tangem.core.ui.components.buttons.predefined.PredefinedPercentButtonUM
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
-import com.tangem.core.ui.ds.button.TangemButtonIconPosition
-import com.tangem.core.ui.ds.button.TangemButtonType
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusScreen
 import com.tangem.core.ui.extensions.ImageReference
@@ -123,7 +122,12 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
         }.toImmutableList(),
         notice = notice,
         notifications = notifications,
-        primary = TangemButtonUM(text = actionLabel, type = TangemButtonType.Primary, onClick = {}),
+        primary = TangemButtonUM(
+            text = actionLabel,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
+            onClick = {},
+        ),
         onHowItWorksClick = {},
         isFromPosition = isWithdraw,
     )
@@ -139,9 +143,9 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
         stepLabel = null,
         primary = TangemButtonUM(
             text = actionLabel,
-            type = TangemButtonType.Primary,
-            tangemIconUM = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
-            iconPosition = TangemButtonIconPosition.End,
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
+            iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
             onClick = {},
         ),
     )
@@ -156,10 +160,16 @@ internal data class EarnPreview(val preset: EarnPreviewPreset, val action: EarnP
         subtitle = stringReference("Your ETH in Main account is now earning in Aave"),
         chip = stringReference("Current 5.5% APY"),
         rows = persistentListOf(),
-        primary = TangemButtonUM(text = stringReference("Go to yield"), type = TangemButtonType.Primary, onClick = {}),
+        primary = TangemButtonUM(
+            text = stringReference("Go to yield"),
+            variant = TangemButton.Variant.Primary,
+            size = TangemButton.Size.X12,
+            onClick = {},
+        ),
         secondary = TangemButtonUM(
             text = stringReference("Go to token"),
-            type = TangemButtonType.Secondary,
+            variant = TangemButton.Variant.Secondary,
+            size = TangemButton.Size.X12,
             onClick = {},
         ),
         explorer = null,

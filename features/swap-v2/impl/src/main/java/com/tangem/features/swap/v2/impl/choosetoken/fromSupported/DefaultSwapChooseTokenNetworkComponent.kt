@@ -8,6 +8,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.swap.v2.api.choosetoken.SwapChooseTokenNetworkComponent
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.model.SwapChooseTokenNetworkModel
 import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.ui.SwapChooseTokenNetworkBottomSheet
+import com.tangem.features.swap.v2.impl.choosetoken.fromSupported.ui.SwapChooseTokenNetworkModal
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -27,9 +28,11 @@ internal class DefaultSwapChooseTokenNetworkComponent @AssistedInject constructo
     override fun BottomSheet() {
         val state by model.uiState.collectAsStateWithLifecycle()
 
-        SwapChooseTokenNetworkBottomSheet(
-            config = state.bottomSheetConfig,
-        )
+        if (params.isDs3Modal) {
+            SwapChooseTokenNetworkModal(config = state.bottomSheetConfig)
+        } else {
+            SwapChooseTokenNetworkBottomSheet(config = state.bottomSheetConfig)
+        }
     }
 
     @AssistedFactory

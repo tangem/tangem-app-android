@@ -274,10 +274,12 @@ internal class ChangeCardFrozenStateUseCaseTest {
         )
         val FREEZE_LAUNCH = OrderLaunch.Track(
             orderId = ORDER_ID,
+            status = TangemPayOrder.Status.PROCESSING,
             details = OrderDetails.CardFreeze(productInstanceId = PRODUCT_INSTANCE_ID),
         )
         val UNFREEZE_LAUNCH = OrderLaunch.Track(
             orderId = ORDER_ID,
+            status = TangemPayOrder.Status.PROCESSING,
             details = OrderDetails.CardUnfreeze(productInstanceId = PRODUCT_INSTANCE_ID),
         )
     }

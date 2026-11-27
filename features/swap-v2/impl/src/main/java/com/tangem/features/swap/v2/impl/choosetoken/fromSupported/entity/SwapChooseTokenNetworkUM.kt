@@ -6,6 +6,9 @@ import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.message.modal.MessageModalUM
+import com.tangem.features.managetokens.entity.NetworkLabelUM
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 
 internal data class SwapChooseTokenNetworkUM(
@@ -21,9 +24,19 @@ internal sealed class SwapChooseTokenNetworkContentUM : TangemBottomSheetConfigC
         override val messageContent: MessageBottomSheetUM,
     ) : SwapChooseTokenNetworkContentUM()
 
+    /** States shown as a message instead of the network list */
+    sealed interface Message {
+        val messageModal: MessageModalUM
+    }
+
     data class Error(
         override val messageContent: MessageBottomSheetUM,
-    ) : SwapChooseTokenNetworkContentUM()
+        @RemoveWithToggle(
+            toggleName = "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+            description = "Replace messageContent with it",
+        )
+        override val messageModal: MessageModalUM,
+    ) : SwapChooseTokenNetworkContentUM(), Message
 
     /**
      * Token has no networks available for Send with Swap, but the pair is available in the regular Swap flow.
@@ -31,7 +44,12 @@ internal sealed class SwapChooseTokenNetworkContentUM : TangemBottomSheetConfigC
      */
     data class SwapAvailable(
         override val messageContent: MessageBottomSheetUM,
-    ) : SwapChooseTokenNetworkContentUM()
+        @RemoveWithToggle(
+            toggleName = "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
+            description = "Replace messageContent with it",
+        )
+        override val messageModal: MessageModalUM,
+    ) : SwapChooseTokenNetworkContentUM(), Message
 
     data class Content(
         override val messageContent: MessageBottomSheetUM,
@@ -46,4 +64,6 @@ internal data class SwapChooseNetworkUM(
     val hasFixedRate: Boolean,
     val isMainNetwork: Boolean,
     val onNetworkClick: () -> Unit,
+    /** Rank badge or token standard shown next to the network name in the DS3 modal */
+    val label: NetworkLabelUM? = null,
 )

@@ -116,6 +116,24 @@ internal class OnrampOffersStateFactoryTest {
     )
 
     @Test
+    fun `GIVEN purchasable and restricted offers WHEN getOffersState THEN provider name and image are mapped`() {
+        // Arrange
+        val blocks = listOf(
+            buildBlock(OnrampOfferCategory.Recent, listOf(buildOffer(isRestricted = true, providerId = "recent"))),
+            buildBlock(OnrampOfferCategory.Recommended, listOf(buildOffer(isRestricted = false))),
+        )
+
+        // Act
+        val content = factory.getOffersState(blocks).offersContent()
+
+        // Assert
+        assertThat(content.recentOffer?.providerName).isEqualTo("Provider")
+        assertThat(content.recentOffer?.providerImageUrl).isEqualTo(PROVIDER_IMAGE_URL)
+        assertThat(content.recommended.single().providerName).isEqualTo("Provider")
+        assertThat(content.recommended.single().providerImageUrl).isEqualTo(PROVIDER_IMAGE_URL)
+    }
+
+    @Test
     fun `GIVEN recent and recommended blocks WHEN getOffersState THEN categories are kept apart`() {
         // Arrange
         val blocks = listOf(
@@ -239,6 +257,7 @@ internal class OnrampOffersStateFactoryTest {
         every { provider } returns mockk(relaxed = true) {
             every { id } returns providerId
             every { info.name } returns "Provider"
+            every { info.imageLarge } returns PROVIDER_IMAGE_URL
         }
         every { paymentMethod } returns METHOD
         every { toAmount } returns AMOUNT
@@ -254,6 +273,8 @@ internal class OnrampOffersStateFactoryTest {
     }
 
     private companion object {
+        const val PROVIDER_IMAGE_URL = "https://example.com/provider.png"
+
         val METHOD = OnrampPaymentMethod(id = "card", name = "Card", imageUrl = "", type = PaymentMethodType.CARD)
 
         val AMOUNT = OnrampAmount(value = BigDecimal.ONE, decimals = 8, symbol = "BTC")

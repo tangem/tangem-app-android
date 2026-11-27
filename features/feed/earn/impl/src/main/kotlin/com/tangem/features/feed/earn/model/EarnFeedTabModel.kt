@@ -106,6 +106,7 @@ internal class EarnFeedTabModel @Inject constructor(
         analyticsEventHandler = analyticsEventHandler,
         router = router,
         modelScope = modelScope,
+        screenSource = null,
         showSheet = { source, manager ->
             bottomSheetNavigation.activate(
                 EarnBottomSheetRoute.AddToPortfolio(source = source.value, manager = manager),

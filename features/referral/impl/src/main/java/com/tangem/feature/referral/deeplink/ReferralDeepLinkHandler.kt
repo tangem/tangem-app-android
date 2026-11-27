@@ -1,11 +1,11 @@
 package com.tangem.feature.referral.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.card.common.util.cardTypesResolver
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
+import com.tangem.feature.referral.api.ReferralFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
@@ -21,7 +21,7 @@ internal class ReferralDeepLinkHandler @Inject constructor(
             ifRight = { userWallet ->
                 if (userWallet !is UserWallet.Cold || userWallet.cardTypesResolver.isTangemWallet()) {
                     request.router.push(
-                        AppRoute.ReferralProgram(userWalletId = userWallet.walletId),
+                        ReferralFeatureEntry(userWalletId = userWallet.walletId),
                     )
                 }
             },

@@ -50,6 +50,8 @@ dependencies {
     implementation(projects.domain.tokens)
     implementation(projects.domain.wallets.models)
     implementation(projects.features.wallet.api)
+    implementation(projects.features.qrScanning.api)
+    implementation(projects.features.tokendetails.api)
     implementation(projects.domain.wallets)
     implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.appCurrency)

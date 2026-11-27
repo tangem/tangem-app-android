@@ -1,5 +1,7 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.domain.feedback.models.NoMailAppError
+import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -18,9 +20,13 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_28
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportContext
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents.CloseCardResult.Result
@@ -33,6 +39,7 @@ import com.tangem.test.core.getEmittedValues
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -43,6 +50,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import com.tangem.core.ui.R as CoreUiR
+import java.io.File
 
 internal class TangemPayCardCloseCoordinatorTest {
 
@@ -50,6 +58,7 @@ internal class TangemPayCardCloseCoordinatorTest {
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
+    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
 
     private val coordinator = TangemPayCardCloseCoordinator(
         closeTangemPayCardUseCase = closeTangemPayCardUseCase,
@@ -57,11 +66,19 @@ internal class TangemPayCardCloseCoordinatorTest {
         analytics = analytics,
         uiMessageSender = uiMessageSender,
         appCoroutineScope = TestAppCoroutineScope(),
+        paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles),
     )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(closeTangemPayCardUseCase, sendFeedbackEmailUseCase, analytics, uiMessageSender)
+        clearMocks(
+            closeTangemPayCardUseCase,
+            sendFeedbackEmailUseCase,
+            analytics,
+            uiMessageSender,
+            feedbackFeatureToggles,
+        )
+        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
     }
 
     @Nested
@@ -78,7 +95,7 @@ internal class TangemPayCardCloseCoordinatorTest {
 
             // Assert
             assertThat(actual).isEqualTo(Unit.right())
-            coVerify(exactly = 1) { closeTangemPayCardUseCase(USER_WALLET_ID, CARD_ID, any()) }
+            coVerify(exactly = 1) { closeTangemPayCardUseCase(USER_WALLET_ID, CARD.card, any()) }
             verify(exactly = 0) { analytics.send(any()) }
         }
 
@@ -212,32 +229,96 @@ internal class TangemPayCardCloseCoordinatorTest {
     }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ContactSupport {
 
         @Test
-        fun `GIVEN customer id WHEN contactSupport THEN support click reported and feedback email sent`() {
+        fun `GIVEN pay support routing enabled WHEN contactSupport THEN close card error routed with card context`() {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+
             // Act
-            coordinator.contactSupport(userWalletId = USER_WALLET_ID, customerId = CUSTOMER_ID)
+            coordinator.contactSupport(CARD)
 
             // Assert
-            verify(exactly = 1) { analytics.send(Basic.ButtonSupport(AnalyticsParam.ScreensSources.TangemPay)) }
-            coVerify(exactly = 1) { sendFeedbackEmailUseCase(FEATURE_IS_BETA_EMAIL) }
+            verify(exactly = 1) {
+                analytics.send(Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"))
+            }
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase(
+                    type = FEATURE_IS_BETA_EMAIL,
+                    paySupportContext = PaySupportContext(
+                        source = PaySupportSource.CLOSE_CARD_ERROR,
+                        customerId = CUSTOMER_ID,
+                        details = listOf("Card: Card ••1234 (virtual, status ACTIVE)"),
+                    ),
+                )
+            }
         }
 
         @Test
-        fun `GIVEN no customer id WHEN contactSupport THEN support click reported and no email sent`() {
+        fun `GIVEN no mail app WHEN contactSupport THEN no-mail card emitted with the error`() = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            val error = NoMailAppError(address = "support@tangempay.com", attachment = File("log.zip"))
+            coEvery { sendFeedbackEmailUseCase(any(), any()) } returns error.left()
+            val noMailAppCards = getEmittedValues(coordinator.noMailAppCards)
+
             // Act
-            coordinator.contactSupport(userWalletId = USER_WALLET_ID, customerId = null)
+            coordinator.contactSupport(CARD)
+
+            // Assert
+            assertThat(noMailAppCards).containsExactly(
+                TangemPayNoMailAppCard(userWalletId = USER_WALLET_ID, cardId = CARD_ID, error = error),
+            )
+        }
+
+        @Test
+        fun `GIVEN pay support routing disabled WHEN contactSupport THEN production event and email sent`() {
+            // Act
+            coordinator.contactSupport(CARD)
 
             // Assert
             verify(exactly = 1) { analytics.send(Basic.ButtonSupport(AnalyticsParam.ScreensSources.TangemPay)) }
-            coVerify(exactly = 0) { sendFeedbackEmailUseCase(any()) }
+            coVerify(exactly = 1) { sendFeedbackEmailUseCase(type = FEATURE_IS_BETA_EMAIL, paySupportContext = null) }
         }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no customer id WHEN contactSupport THEN support click reported and no email sent`(
+            model: NoCustomerIdModel,
+        ) {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns model.isPaySupportRoutingEnabled
+
+            // Act
+            coordinator.contactSupport(CARD.copy(customerId = null))
+
+            // Assert
+            verify(exactly = 1) { analytics.send(model.expectedEvent) }
+            coVerify(exactly = 0) { sendFeedbackEmailUseCase(any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            NoCustomerIdModel(
+                isPaySupportRoutingEnabled = true,
+                expectedEvent = Basic.ButtonSupport(sourceId = "close_card_error", destination = "l1"),
+            ),
+            NoCustomerIdModel(
+                isPaySupportRoutingEnabled = false,
+                expectedEvent = Basic.ButtonSupport(AnalyticsParam.ScreensSources.TangemPay),
+            ),
+        )
     }
 
     internal data class CloseRefusedModel(val error: TangemPayApiError, val expectedResult: Result)
 
     internal data class ClosedToastModel(val card: TangemPayClosingCard, val expectedMessage: TextReference)
+
+    internal data class NoCustomerIdModel(
+        val isPaySupportRoutingEnabled: Boolean,
+        val expectedEvent: Basic.ButtonSupport,
+    )
 
     private class RecordingActionScope : TangemModalActionScope {
         var dismissCount = 0
@@ -256,10 +337,9 @@ internal class TangemPayCardCloseCoordinatorTest {
 
         val CARD = TangemPayClosingCard(
             userWalletId = USER_WALLET_ID,
-            cardId = CARD_ID,
+            card = tangemPayCard(id = CARD_ID, lastDigits = LAST_DIGITS),
             customerId = CUSTOMER_ID,
             name = null,
-            lastDigits = LAST_DIGITS,
         )
 
         val FEATURE_IS_BETA_EMAIL = FeedbackEmailType.TangemPay.FeatureIsBeta(

@@ -36,10 +36,12 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent
+import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.SlotStatus
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.JointAccountError
+import com.tangem.features.jointaccount.compromised.JointAccountCompromiseCallback
 import com.tangem.features.jointaccount.compromised.JointAccountCompromiseWatcher
-import com.tangem.features.jointaccount.compromised.JointAccountCompromisedAlert
 import com.tangem.features.jointaccount.deeplink.JointAccountInviteLinkBuilder
 import com.tangem.features.jointaccount.main.JointAccountMembersUM
 import com.tangem.features.jointaccount.main.state.transformers.click
@@ -49,6 +51,7 @@ import com.tangem.features.jointaccount.main.state.JointAccountMembersStateContr
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.time.CurrentTimeProvider
 import com.tangem.test.mock.MockAccounts
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -57,6 +60,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -73,6 +77,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import com.tangem.core.ui.R as CoreUiR
@@ -106,7 +112,7 @@ internal class JointAccountMembersModelTest {
     private val singleAccountSupplier: SingleAccountSupplier = mockk()
     private val compositionVerifier: JointAccountCompositionVerifier = mockk()
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
-    private val jointAccountCompromisedAlert: JointAccountCompromisedAlert = mockk(relaxed = true)
+    private val compromiseCallback: JointAccountCompromiseCallback = mockk(relaxed = true)
     private val pushPermissionPrompt: JointAccountPushPermissionPrompt = mockk(relaxed = true)
 
     @BeforeEach
@@ -129,7 +135,7 @@ internal class JointAccountMembersModelTest {
             ownerAddressResolver,
             singleAccountSupplier,
             compositionVerifier,
-            jointAccountCompromisedAlert,
+            compromiseCallback,
             singleAccountListSupplier,
             pushPermissionPrompt,
         )
@@ -141,7 +147,7 @@ internal class JointAccountMembersModelTest {
             flowOf(mockk<AccountList> { every { accounts } returns listOf(localAccount) })
         coEvery { compositionVerifier.isVerified(account = any(), jointAccount = any()) } returns
             true
-        every { pollingCoordinator.poll(walletId = any()) } returns emptyFlow()
+        every { pollingCoordinator.poll(walletId = any(), isFormingAccountShown = any()) } returns emptyFlow()
         every { singleAccountSupplier.filterJointAccount(accountId = any()) } returns emptyFlow()
         coEvery { ownerAddressResolver.resolve(userWalletId = any(), ownerKeyIndex = any()) } returns null.right()
         every { getUserWalletUseCase(USER_WALLET_ID) } returns userWallet.right()
@@ -307,6 +313,39 @@ internal class JointAccountMembersModelTest {
         verify(exactly = 0) { shareManager.shareTrackedText(text = any()) }
     }
 
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN slot status WHEN its invite is issued THEN Invite Issued reports the status before the click`(
+        model: InviteIssuedModel,
+    ) = runTest {
+        // Arrange
+        stub(account = pendingAccount(members = listOf(creator)).copy(invites = model.invites))
+        stubAccountRecord()
+        coEvery { issueJointAccountInviteUseCase(accountId = any(), slot = any()) } returns ISSUED_INVITE.right()
+        val membersModel = createModel()
+
+        // Act
+        membersModel.uiState.value.freeSlots.first().action.click()
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(JointAccountAnalyticsEvent.InviteIssued(model.expected)) }
+    }
+
+    data class InviteIssuedModel(val invites: List<JointAccountInvite>, val expected: SlotStatus)
+
+    private fun provideTestModels() = listOf(
+        InviteIssuedModel(invites = emptyList(), expected = SlotStatus.NotInvited),
+        InviteIssuedModel(
+            invites = listOf(JointAccountInvite(slot = 1, expiresAtMillis = NOW + 1)),
+            expected = SlotStatus.Invited,
+        ),
+        InviteIssuedModel(
+            invites = listOf(JointAccountInvite(slot = 1, expiresAtMillis = NOW)),
+            expected = SlotStatus.InviteExpired,
+        ),
+    )
+
     @Test
     fun `GIVEN linked wallet WHEN invite clicked THEN the link is ensured before the invite is issued`() = runTest {
         // Arrange
@@ -342,6 +381,7 @@ internal class JointAccountMembersModelTest {
         // Assert
         coVerify(exactly = 0) { issueJointAccountInviteUseCase(accountId = any(), slot = any()) }
         verify(exactly = 0) { uiMessageSender.send(any()) }
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
         assertThat(openedSheets).isEmpty()
         assertThat(model.uiState.value.freeSlots.first().action?.isLoading).isFalse()
     }
@@ -474,6 +514,9 @@ internal class JointAccountMembersModelTest {
             verify(exactly = 1) {
                 analyticsEventHandler.send(JointAccountError(source = ErrorSource.Invite, cause = failure))
             }
+            verify(exactly = 0) {
+                analyticsEventHandler.send(ofType<JointAccountAnalyticsEvent.InviteIssued>())
+            }
             assertThat(openedSheets).isEmpty()
             assertThat(model.uiState.value.freeSlots.first().action)
                 .isInstanceOf(JointAccountMembersUM.SlotActionUM.Invite::class.java)
@@ -536,22 +579,52 @@ internal class JointAccountMembersModelTest {
         createModel()
 
         // Assert
-        verify(exactly = 0) { pollingCoordinator.poll(walletId = any()) }
+        verify(exactly = 0) { pollingCoordinator.poll(walletId = any(), isFormingAccountShown = any()) }
     }
 
-    @Test
-    fun `GIVEN account WHEN resumed THEN polling starts for the wallet`() = runTest {
+    @ParameterizedTest
+    @EnumSource(JointAccount.Status::class)
+    fun `GIVEN account WHEN resumed THEN the wallet is polled at the forming pace only while it forms`(
+        status: JointAccount.Status,
+    ) = runTest {
         // Arrange
-        stub(account = pendingAccount(members = listOf(creator)))
+        stub(account = pendingAccount(members = listOf(creator, member)).copy(status = status))
         val model = createModel()
+        val isForming = status == JointAccount.Status.PENDING || status == JointAccount.Status.CONFIRMING
 
         // Act
         model.onResume()
         advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { pollingCoordinator.poll(walletId = USER_WALLET_ID) }
+        verify(exactly = 1) {
+            pollingCoordinator.poll(walletId = USER_WALLET_ID, isFormingAccountShown = isForming)
+        }
+        verify(exactly = 0) {
+            pollingCoordinator.poll(walletId = USER_WALLET_ID, isFormingAccountShown = !isForming)
+        }
     }
+
+    @Test
+    fun `GIVEN resumed with a confirming account WHEN it gets activated THEN polling drops to the usual pace`() =
+        runTest {
+            // Arrange
+            val accounts = MutableStateFlow(listOf(confirmingAccount()))
+            every { supplier.invoke(userWalletId = USER_WALLET_ID) } returns accounts
+            val model = createModel()
+            model.onResume()
+            advanceUntilIdle()
+
+            // Act
+            accounts.value = listOf(confirmingAccount().copy(status = JointAccount.Status.ACTIVE))
+            advanceUntilIdle()
+
+            // Assert
+            verifyOrder {
+                pollingCoordinator.poll(walletId = USER_WALLET_ID, isFormingAccountShown = true)
+                pollingCoordinator.poll(walletId = USER_WALLET_ID, isFormingAccountShown = false)
+            }
+        }
 
     /**
      * The whole point of polling is to discover state the client doesn't know about yet — an active account with
@@ -600,7 +673,7 @@ internal class JointAccountMembersModelTest {
         // Arrange
         stub(account = pendingAccount(members = listOf(creator)))
         val pollCancelled = MutableStateFlow(false)
-        every { pollingCoordinator.poll(walletId = USER_WALLET_ID) } returns flow {
+        every { pollingCoordinator.poll(walletId = USER_WALLET_ID, isFormingAccountShown = true) } returns flow {
             try {
                 awaitCancellation()
             } finally {
@@ -786,7 +859,7 @@ internal class JointAccountMembersModelTest {
         }
 
     @Test
-    fun `GIVEN the composition does not verify WHEN the screen opens THEN it closes with the alert shown`() = runTest {
+    fun `GIVEN the composition does not verify WHEN the screen opens THEN it is reported and stays empty`() = runTest {
         // Arrange
         stub(account = pendingAccount(members = listOf(creator)))
         coEvery {
@@ -797,9 +870,9 @@ internal class JointAccountMembersModelTest {
         val model = createModel()
 
         // Assert
-        verify(exactly = 1) { closeFlow() }
+        verify(exactly = 1) { compromiseCallback.onCompromised() }
+        verify(exactly = 0) { closeFlow() }
         verify(exactly = 0) { router.pop() }
-        verify(exactly = 1) { jointAccountCompromisedAlert.show(USER_WALLET_ID) }
         assertThat(model.uiState.value.joined).isEmpty()
     }
 
@@ -954,6 +1027,7 @@ internal class JointAccountMembersModelTest {
                     userWalletId = USER_WALLET_ID,
                     cryptoAccountId = cryptoAccountId,
                     onCloseFlow = closeFlow,
+                    compromiseCallback = compromiseCallback,
                     onActivated = onActivated,
                 ),
             ),
@@ -977,7 +1051,6 @@ internal class JointAccountMembersModelTest {
             compromiseWatcher = JointAccountCompromiseWatcher(
                 singleAccountListSupplier = singleAccountListSupplier,
                 compositionVerifier = compositionVerifier,
-                jointAccountCompromisedAlert = jointAccountCompromisedAlert,
             ),
         )
         advanceUntilIdle()

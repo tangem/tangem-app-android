@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl.info.ui.state
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.ui.ds.button.TangemButtonUM
+import com.tangem.core.ui.ds2.button.TangemButtonUM
 import com.tangem.core.ui.extensions.ImageReference
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.earn.api.ui.EarnRowUM

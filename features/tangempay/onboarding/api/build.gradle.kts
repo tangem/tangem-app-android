@@ -19,7 +19,4 @@ dependencies {
 
     /** Domain */
     api(projects.domain.models)
-
-    /** Other */
-    api(deps.kotlin.coroutines)
 }

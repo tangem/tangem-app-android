@@ -467,7 +467,7 @@
   <string name="common_privacy_policy">Politique de confidentialité</string>
   <string name="common_range">%1$s-%2$s</string>
   <string name="common_range_with_space">%1$s — %2$s</string>
-  <string name="common_rate">Noter</string>
+  <string name="common_rate">Taux de change</string>
   <string name="common_read_more">En savoir plus</string>
   <string name="common_receive">Recevoir</string>
   <string name="common_received">Reçu</string>
@@ -1588,6 +1588,7 @@
   <string name="money_account_send_pay_button">Payer %s</string>
   <string name="money_account_send_rate_lock">Taux garanti pendant %s</string>
   <string name="money_account_send_recipient_gets">Le bénéficiaire reçoit</string>
+  <string name="money_account_send_send_button">Envoyer %s</string>
   <string name="money_account_send_unavailable_description">Réessayez dans 5 minutes</string>
   <string name="money_account_send_unavailable_title">Opération actuellement indisponible</string>
   <string name="news_all_news">Toutes les actualités</string>
@@ -2737,10 +2738,17 @@
   <string name="swapping_high_price_impact_description">Échanger ce montant de jetons sélectionnés aura un impact significatif sur les prix et réduira votre résultat.</string>
   <string name="swapping_high_price_impact_title">Impact élevé sur les prix</string>
   <string name="swapping_insufficient_funds">Fonds insuffisants</string>
+  <string name="swapping_liquidity_exceeded_text">Cet échange dépasse la liquidité disponible et entraînerait un taux nettement moins favorable. Essayez de réduire le montant, de choisir un autre fournisseur ou un autre token.</string>
+  <string name="swapping_liquidity_impact_text">Le volume de cet échange peut avoir un impact important sur le prix. Vous recevrez moins que le taux de marché actuel. Essayez de réduire le montant, de choisir un autre fournisseur ou un autre token.</string>
+  <string name="swapping_liquidity_impact_title">Impact sur la liquidité</string>
   <string name="swapping_permission_header">Donner l\'autorisation</string>
+  <string name="swapping_rate_experience_button">Évaluer l’expérience</string>
+  <string name="swapping_rate_experience_sheet_title">Évaluez votre expérience</string>
   <string name="swapping_rate_experience_title">Évaluez votre expérience avec ce prestataire</string>
   <string name="swapping_rate_feedback_placeholder">Saisissez votre avis</string>
+  <string name="swapping_rate_feedback_sent">Commentaire envoyé</string>
   <string name="swapping_rate_feedback_submit">Envoyez votre avis</string>
+  <string name="swapping_rate_feedback_subtitle">Vous pouvez laisser un commentaire supplémentaire</string>
   <string name="swapping_rate_feedback_title">Qu\'est-ce qui a influencé votre \nexpérience ?</string>
   <string name="swapping_swap_action">Échanger</string>
   <string name="swapping_swap_action_in_progress">Échange...</string>
@@ -3321,6 +3329,10 @@
   <string name="tangempay_withdraw_bank_error_recipient_region">Les virements vers la région du bénéficiaire sont actuellement indisponibles</string>
   <string name="tangempay_withdraw_bank_error_region_title">Les virements ne sont pas disponibles</string>
   <string name="tangempay_withdraw_bank_error_sender_region">Les virements depuis votre région sont actuellement indisponibles</string>
+  <plurals name="tangempay_withdraw_bank_eta_business_days">
+    <item quantity="one">%d jour ouvré</item>
+    <item quantity="other">%d jours ouvrés</item>
+  </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">Le même jour ouvré</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">En quelques minutes</string>
   <string name="tangempay_withdraw_bank_field_account_number">Numéro de compte</string>
@@ -3474,6 +3486,7 @@
   <string name="twins_recreate_toolbar">Tangem Twin</string>
   <string name="twins_recreate_warning">Cette action est irréversible. Vous n\'aurez plus accès à l\'ancien portefeuille.</string>
   <string name="twins_scan_twin_with_number">Appuyez sur la carte jumelle avec le numéro %s et ne la retirez pas jusqu\'à la fin de l\'opération</string>
+  <string name="tx_history_details_get_help_button">Obtenir de l’aide</string>
   <string name="tx_history_onramp_top_up">Achat</string>
   <string name="tx_history_onramp_topped_up">Acheté</string>
   <string name="tx_history_you_paid">Vous avez payé</string>

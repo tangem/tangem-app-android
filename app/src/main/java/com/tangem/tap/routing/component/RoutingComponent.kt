@@ -2,12 +2,15 @@ package com.tangem.tap.routing.component
 
 import android.content.Intent
 import androidx.compose.runtime.Immutable
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import kotlinx.coroutines.flow.StateFlow
 
 internal interface RoutingComponent : ComposableContentComponent {
+
+    /** Becomes `true` once the first screen, the start route or a startup gate, can replace the splash screen */
+    val isInitialized: StateFlow<Boolean>
 
     @Immutable
     sealed class Child {
@@ -25,10 +28,6 @@ internal interface RoutingComponent : ComposableContentComponent {
     }
 
     interface Factory {
-        fun create(
-            context: AppComponentContext,
-            initialStack: List<AppRoute>?,
-            launchMode: InitScreenLaunchMode,
-        ): RoutingComponent
+        fun create(context: AppComponentContext, launchMode: InitScreenLaunchMode): RoutingComponent
     }
 }

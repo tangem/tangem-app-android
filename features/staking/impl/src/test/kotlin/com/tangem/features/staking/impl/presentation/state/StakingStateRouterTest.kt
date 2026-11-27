@@ -41,6 +41,7 @@ internal class StakingStateRouterTest {
             router = navigationRouter,
             stateController = controller,
             analyticsEventsHandler = analytics,
+            screenSource = null,
         )
     }
 

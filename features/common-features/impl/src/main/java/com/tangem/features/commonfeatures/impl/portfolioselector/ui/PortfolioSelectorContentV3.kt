@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -40,6 +41,7 @@ import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.LocalCanScrollBackward
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
+import com.tangem.core.ui.test.PortfolioSelectorTestTags
 import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.portfolioselector.converter.PortfolioSelectorGroupPositionsConverter
 import com.tangem.features.commonfeatures.impl.portfolioselector.entity.PortfolioSelectorItemUM
@@ -85,9 +87,16 @@ internal fun PortfolioSelectorContentV3(
 /**
  * Non-lazy [PortfolioSelectorContentV3] for containers that can't host a lazy list, like the DS3 modal.
  * The modal is glass, so the groups are translucent and the rows show the balance alone.
+ *
+ * @param isSelectionShown rows also show the token count, and in single choice only the picked row shows a
+ * checkmark
  */
 @Composable
-internal fun PortfolioSelectorColumnContent(state: PortfolioSelectorUM, modifier: Modifier = Modifier) {
+internal fun PortfolioSelectorColumnContent(
+    state: PortfolioSelectorUM,
+    modifier: Modifier = Modifier,
+    isSelectionShown: Boolean = false,
+) {
     val groupBackgroundColor = TangemTheme.colors3.bg.tertiary.copy(alpha = MODAL_GROUP_BACKGROUND_ALPHA)
     Column(modifier = modifier) {
         state.items.forEachIndexed { index, item ->
@@ -97,7 +106,8 @@ internal fun PortfolioSelectorColumnContent(state: PortfolioSelectorUM, modifier
                     index = index,
                     isMultiChoiceEnabled = state.isMultiChoiceEnabled,
                     groupBackgroundColor = groupBackgroundColor,
-                    isInformationShown = false,
+                    isInformationShown = isSelectionShown,
+                    isSelectionShown = isSelectionShown,
                 )
             }
         }
@@ -111,6 +121,7 @@ private fun PortfolioSelectorListItem(
     isMultiChoiceEnabled: Boolean,
     groupBackgroundColor: Color = TangemTheme.colors3.bg.tertiary,
     isInformationShown: Boolean = true,
+    isSelectionShown: Boolean = false,
 ) {
     val pos = item.groupPosition
     val decoration = Modifier
@@ -130,11 +141,12 @@ private fun PortfolioSelectorListItem(
             walletModel = item.item,
             isSelected = item.isSelected,
             endBadge = item.endBadge,
-            isMultiChoiceEnabled = isMultiChoiceEnabled,
+            isCheckmarkShown = isMultiChoiceEnabled || isSelectionShown && item.isSelected,
             isInformationShown = isInformationShown,
             modifier = decoration
                 .clickable(enabled = item.item.isEnabled, onClick = item.item.onClick)
-                .conditional(!item.item.isEnabled) { alpha(DISABLED_WALLET_ALPHA) },
+                .conditional(!item.item.isEnabled) { alpha(DISABLED_WALLET_ALPHA) }
+                .testTag(PortfolioSelectorTestTags.WALLET_ITEM),
         )
         is PortfolioSelectorItemUM.GroupTitle -> WalletNameRow(
             model = item,
@@ -149,7 +161,7 @@ private fun PortfolioSelectorItem(
     walletModel: UserWalletItemUM,
     isSelected: Boolean,
     endBadge: TextReference?,
-    isMultiChoiceEnabled: Boolean,
+    isCheckmarkShown: Boolean,
     isInformationShown: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -175,7 +187,7 @@ private fun PortfolioSelectorItem(
             if (endBadge != null) {
                 TangemBadge(text = endBadge, size = TangemBadge.Size.X6)
             }
-            if (isMultiChoiceEnabled) {
+            if (isCheckmarkShown) {
                 TangemCheckmark(
                     checked = isSelected,
                     isEnabled = walletModel.isEnabled,
@@ -281,5 +293,25 @@ private fun Preview(@PreviewParameter(PortfolioSelectorPreviewStateProvider::cla
                     .padding(horizontal = 16.dp),
             )
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360)
+@Preview(showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun Preview_PortfolioSelectorColumnContent_Selection(
+    @PreviewParameter(PortfolioSelectorPreviewStateProvider::class) params: PortfolioSelectorUM,
+) {
+    val state = remember(params) {
+        params.copy(items = PortfolioSelectorGroupPositionsConverter().convert(params.items).toImmutableList())
+    }
+    TangemThemePreviewRedesign {
+        PortfolioSelectorColumnContent(
+            state = state,
+            isSelectionShown = true,
+            modifier = Modifier
+                .background(color = TangemTheme.colors3.bg.primary)
+                .padding(horizontal = 16.dp),
+        )
     }
 }

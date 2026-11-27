@@ -27,7 +27,6 @@ dependencies {
     /** Domain */
     api(projects.domain.account)
     api(projects.domain.account.status)
-    implementation(projects.domain.common)
     api(projects.domain.models)
     api(projects.domain.wallets)
     implementation(projects.domain.core)
@@ -42,6 +41,7 @@ dependencies {
     /** Features */
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.manageTokens.api)
     implementation(projects.domain.jointAccount)
 
     /** AndroidX libraries */
@@ -73,4 +73,5 @@ dependencies {
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
+    testImplementation(tangemDeps.hot.core)
 }

@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -10,6 +10,8 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusFetcher
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.features.moneyaccount.details.component.MoneyAccountDetailsFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -37,11 +39,11 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
             when (loadStatus(userWallet.walletId)) {
                 is MoneyAccountStatusValue.Account -> openOnTopOfWallet(
                     router = request.router,
-                    route = AppRoute.MoneyAccountDetails(userWalletId = userWallet.walletId),
+                    route = MoneyAccountDetailsFeatureEntry(userWalletId = userWallet.walletId),
                 )
                 is MoneyAccountStatusValue.Onboarding -> {
                     TangemLogger.i("$TAG: activation in progress, returning to the wallet")
-                    request.router.popTo(AppRoute.Wallet)
+                    request.router.popTo(WalletFeatureEntry)
                 }
                 MoneyAccountStatusValue.Empty,
                 is MoneyAccountStatusValue.Error,
@@ -56,9 +58,9 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
         return moneyAccountStatusSupplier(userWalletId).firstOrNull()?.value
     }
 
-    private fun openOnTopOfWallet(router: Router, route: AppRoute) {
+    private fun openOnTopOfWallet(router: Router, route: FeatureEntry) {
         router.popTo(
-            route = AppRoute.Wallet,
+            route = WalletFeatureEntry,
             onComplete = { router.push(route) },
         )
     }

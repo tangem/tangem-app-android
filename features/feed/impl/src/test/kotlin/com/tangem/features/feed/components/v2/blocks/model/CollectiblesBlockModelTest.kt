@@ -1,17 +1,19 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
+import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
+import com.tangem.domain.collectibles.usecase.GetCollectiblesEntryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.features.collectibles.api.CollectiblesFeatureEntry
 import com.tangem.features.collectibles.api.CollectiblesFeatureToggles
+import com.tangem.features.collectibles.api.CollectiblesStartRoute
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.feed.components.v2.blocks.CollectiblesBlockComponent
@@ -41,6 +43,7 @@ internal class CollectiblesBlockModelTest {
     private val portfolioFetcherFactory: PortfolioFetcher.Factory = mockk()
     private val featureToggles: CollectiblesFeatureToggles = mockk()
     private val collectiblesAccountStatusSupplier: CollectiblesAccountStatusSupplier = mockk()
+    private val collectiblesAccountRepository: CollectiblesAccountRepository = mockk(relaxed = true)
     private val isEnabledPredicate = MutableStateFlow<(UserWallet, AccountStatus) -> Boolean> { _, _ -> true }
 
     private lateinit var selection: MutableStateFlow<Pair<UserWallet, AccountStatus.CryptoPortfolio>?>
@@ -121,7 +124,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -147,7 +150,7 @@ internal class CollectiblesBlockModelTest {
             // Assert
             verify(exactly = 1) {
                 router.push(
-                    route = AppRoute.Collectibles(
+                    route = CollectiblesFeatureEntry(
                         userWalletId = walletAId,
                         startRoute = CollectiblesStartRoute.Onboarding,
                     ),
@@ -173,7 +176,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletAId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -259,7 +262,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 1) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Main,
                 ),
@@ -293,7 +296,7 @@ internal class CollectiblesBlockModelTest {
         // Assert
         verify(exactly = 2) {
             router.push(
-                route = AppRoute.Collectibles(
+                route = CollectiblesFeatureEntry(
                     userWalletId = walletBId,
                     startRoute = CollectiblesStartRoute.Onboarding,
                 ),
@@ -431,6 +434,11 @@ internal class CollectiblesBlockModelTest {
         router = router,
         userWalletsListRepository = userWalletsListRepository,
         collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
+        getCollectiblesEntryUseCase = GetCollectiblesEntryUseCase(
+            userWalletsListRepository = userWalletsListRepository,
+            collectiblesAccountStatusSupplier = collectiblesAccountStatusSupplier,
+            collectiblesAccountRepository = collectiblesAccountRepository,
+        ),
         portfolioSelectorController = portfolioSelectorController,
         portfolioFetcherFactory = portfolioFetcherFactory,
         featureToggles = featureToggles,

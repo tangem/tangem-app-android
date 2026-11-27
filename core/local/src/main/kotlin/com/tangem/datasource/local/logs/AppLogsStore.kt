@@ -16,8 +16,9 @@ interface AppLogsStore {
      * A zipped copy of the current log file, or `null` if there is nothing to zip.
      *
      * @param infoLogs when not `null`, added to the archive as a separate text file alongside the log file.
+     * @param includeAppLog when `false`, the log file is left out and the archive holds only [infoLogs].
      */
-    suspend fun getZipFile(infoLogs: String? = null): File?
+    suspend fun getZipFile(infoLogs: String? = null, includeAppLog: Boolean = true): File?
 
     /**
      * Append a log [message] under [tag].

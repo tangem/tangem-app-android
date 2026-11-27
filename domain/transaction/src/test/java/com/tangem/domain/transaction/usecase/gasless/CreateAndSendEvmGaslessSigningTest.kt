@@ -27,6 +27,7 @@ import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessFeePlan
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
@@ -46,7 +47,7 @@ internal class CreateAndSendEvmGaslessSigningTest {
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
     private val nonPortfolioCurrenciesProvider: NonPortfolioCurrenciesProvider = mockk()
     private val gaslessTransactionRepository: GaslessTransactionRepository = mockk()
-    private val gaslessSignerProvider: GaslessSignerProvider = mockk()
+    private val signerProvider: TransactionSignerProvider = mockk()
     private val signer: TransactionSigner = mockk()
     private val walletManager: WalletManager = mockk(moreInterfaces = arrayOf(EthereumGaslessDataProvider::class)) {
         every { wallet.blockchain } returns Blockchain.Ethereum
@@ -58,7 +59,7 @@ internal class CreateAndSendEvmGaslessSigningTest {
         singleAccountListSupplier = singleAccountListSupplier,
         nonPortfolioCurrenciesProvider = nonPortfolioCurrenciesProvider,
         gaslessTransactionRepository = gaslessTransactionRepository,
-        gaslessSignerProvider = gaslessSignerProvider,
+        signerProvider = signerProvider,
     )
 
     private val userWalletId = UserWalletId(stringValue = "0123456789")
@@ -115,7 +116,7 @@ internal class CreateAndSendEvmGaslessSigningTest {
         )
         coEvery { gaslessTransactionRepository.getTokenFeeReceiverAddress() } returns FEE_RECEIVER
         every { gaslessTransactionRepository.getChainIdForNetwork(usdc.network) } returns 1
-        every { gaslessSignerProvider(userWallet) } returns signer
+        every { signerProvider(userWallet) } returns signer
         coEvery { signer.sign(any<List<ByteArray>>(), any()) } returns CompletionResult.Failure(model.signerError)
 
         // Act

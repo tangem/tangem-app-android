@@ -16,6 +16,7 @@ import com.tangem.features.feed.earn.createEarnFilter
 import com.tangem.features.feed.earn.createEarnHttpError
 import com.tangem.features.feed.earn.createEarnNetwork
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -37,6 +38,12 @@ internal class EarnFilterChipsFactoryTest {
         onTypeClick = onTypeClick,
         onNetworkClear = onNetworkClear,
         onTypeClear = onTypeClear,
+    )
+
+    private val networkOnlyFactory = EarnFilterChipsFactory(
+        onNetworkClick = onNetworkClick,
+        onNetworkClear = onNetworkClear,
+        typeCallbacks = null,
     )
 
     @ParameterizedTest
@@ -138,6 +145,27 @@ internal class EarnFilterChipsFactoryTest {
             label = resourceReference(R.string.earn_filter_all_types),
             onClick = onTypeClick,
         )
+
+    @Test
+    fun `GIVEN no type callbacks WHEN chips are loading THEN only the network chip shimmers`() {
+        // Act
+        val actual = networkOnlyFactory.create(filter = null, networks = loadedNetworks)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnFilterChipsFactory.LOADING_NETWORK_ONLY)
+    }
+
+    @Test
+    fun `GIVEN no type callbacks and a locked type WHEN chips built THEN only the network chip is shown`() {
+        // Act
+        val actual = networkOnlyFactory.create(
+            filter = createEarnFilter(type = EarnFilterType.STAKING),
+            networks = loadedNetworks,
+        )
+
+        // Assert
+        assertThat(actual).containsExactly(inactiveNetworkChip)
+    }
 
     private fun activeNetworkChip(value: TextReference) = TangemFilterItemUM.Active(
         id = "network",

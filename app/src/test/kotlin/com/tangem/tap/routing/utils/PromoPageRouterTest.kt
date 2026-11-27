@@ -2,12 +2,15 @@ package com.tangem.tap.routing.utils
 
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.uri.PromoPageUrlValidator
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.marketing.PromoPageRepository
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.features.marketing.api.promopage.PromoPageFeatureEntry
+import com.tangem.features.wallet.WalletFeatureEntry
+import com.tangem.store.features.appsettings.api.AppSettingsFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import io.mockk.clearMocks
@@ -112,29 +115,29 @@ internal class PromoPageRouterTest {
             runTest(UnconfinedTestDispatcher()) {
                 // Arrange
                 keptPage.value = PAGE
-                val currentRoute = MutableStateFlow<AppRoute?>(AppRoute.AppSettings)
+                val currentRoute = MutableStateFlow<FeatureEntry?>(AppSettingsFeatureEntry)
                 router.observe(backgroundScope, currentRoute, rootRouter)
 
                 // Act
-                currentRoute.value = AppRoute.Wallet
-                currentRoute.value = AppRoute.PromoPage(PAGE)
-                currentRoute.value = AppRoute.Wallet
+                currentRoute.value = WalletFeatureEntry
+                currentRoute.value = PromoPageFeatureEntry(PAGE)
+                currentRoute.value = WalletFeatureEntry
 
                 // Assert
-                verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+                verify(exactly = 1) { rootRouter.push(PromoPageFeatureEntry(PAGE), any()) }
                 assertThat(keptPage.value).isNull()
             }
 
         @Test
         fun `GIVEN main screen shown WHEN page kept THEN the page opens`() = runTest(UnconfinedTestDispatcher()) {
             // Arrange
-            router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+            router.observe(backgroundScope, MutableStateFlow(WalletFeatureEntry), rootRouter)
 
             // Act
             keptPage.value = PAGE
 
             // Assert
-            verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+            verify(exactly = 1) { rootRouter.push(PromoPageFeatureEntry(PAGE), any()) }
         }
 
         @Test
@@ -143,13 +146,13 @@ internal class PromoPageRouterTest {
                 // Arrange
                 keptPage.value = PAGE
                 selectedWallet.value = lockedWallet
-                router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+                router.observe(backgroundScope, MutableStateFlow(WalletFeatureEntry), rootRouter)
 
                 // Act
                 selectedWallet.value = unlockedWallet
 
                 // Assert
-                verify(exactly = 1) { rootRouter.push(AppRoute.PromoPage(PAGE), any()) }
+                verify(exactly = 1) { rootRouter.push(PromoPageFeatureEntry(PAGE), any()) }
             }
 
         @ParameterizedTest
@@ -176,7 +179,7 @@ internal class PromoPageRouterTest {
                 every { PromoPageUrlValidator.isAllowed(any()) } returns false
 
                 // Act
-                router.observe(backgroundScope, MutableStateFlow(AppRoute.Wallet), rootRouter)
+                router.observe(backgroundScope, MutableStateFlow(WalletFeatureEntry), rootRouter)
 
                 // Assert
                 verify(exactly = 0) { rootRouter.push(any(), any()) }
@@ -184,7 +187,7 @@ internal class PromoPageRouterTest {
             }
 
         private fun provideTestModels() = listOf(
-            WaitingPageModel(name = "another screen", selectedWallet = unlockedWallet, route = AppRoute.AppSettings),
+            WaitingPageModel(name = "another screen", selectedWallet = unlockedWallet, route = AppSettingsFeatureEntry),
             WaitingPageModel(name = "locked wallet", selectedWallet = lockedWallet),
             WaitingPageModel(name = "no selected wallet", selectedWallet = null),
         )
@@ -213,7 +216,7 @@ internal class PromoPageRouterTest {
     data class WaitingPageModel(
         val name: String,
         val selectedWallet: UserWallet?,
-        val route: AppRoute = AppRoute.Wallet,
+        val route: FeatureEntry = WalletFeatureEntry,
     ) {
         override fun toString(): String = name
     }

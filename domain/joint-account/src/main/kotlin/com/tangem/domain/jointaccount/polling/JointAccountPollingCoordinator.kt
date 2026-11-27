@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -46,6 +48,10 @@ import kotlin.time.Duration.Companion.seconds
  * producer coroutine, so it is forgotten once every subscriber has been gone for [STOP_TIMEOUT_MILLIS] — coming
  * back to the app asks again at the usual pace.
  *
+ * While a subscriber shows a forming account the wallet is polled every [FORMING_POLL_INTERVAL] instead: the
+ * request returns the whole wallet, so the pace is the wallet's. It is read before each wait, so a wait already
+ * running is not cut short.
+ *
  * [fetch] itself never throws — a failed request surfaces as [arrow.core.Either.Left] and is only logged — but
  * should the producer coroutine still die for some other reason, it retries after [POLL_INTERVAL] rather than
  * leaving the wallet's ticker dead in [tickers] for the rest of the process.
@@ -64,15 +70,33 @@ class JointAccountPollingCoordinator(
     private val tickers = ConcurrentHashMap<UserWalletId, Flow<Unit>>()
     private val lastFetchAt = ConcurrentHashMap<UserWalletId, Long>()
     private val walletsFetchedOnFirstPoll = ConcurrentHashMap.newKeySet<UserWalletId>()
+    private val formingAccountSubscribers = ConcurrentHashMap<UserWalletId, AtomicInteger>()
 
     /**
      * @param isFirstFetchImmediate fetch right away when the wallet has never been polled, instead of waiting out
      * the first interval. A wallet that has been polled before is paced by its last fetch either way
+     * @param isFormingAccountShown the subscriber shows an account that is still collecting members or confirmations
      */
-    fun poll(walletId: UserWalletId, isFirstFetchImmediate: Boolean = false): Flow<Unit> {
+    fun poll(
+        walletId: UserWalletId,
+        isFirstFetchImmediate: Boolean = false,
+        isFormingAccountShown: Boolean = false,
+    ): Flow<Unit> {
         if (isFirstFetchImmediate) walletsFetchedOnFirstPoll += walletId
 
-        return tickers.computeIfAbsent(walletId, ::createTicker)
+        val ticker = tickers.computeIfAbsent(walletId, ::createTicker)
+
+        return if (isFormingAccountShown) ticker.countedAsFormingAccountSubscriber(walletId) else ticker
+    }
+
+    private fun Flow<Unit>.countedAsFormingAccountSubscriber(walletId: UserWalletId): Flow<Unit> = flow {
+        val subscribers = formingAccountSubscribers.computeIfAbsent(walletId) { AtomicInteger() }
+        subscribers.incrementAndGet()
+        try {
+            emitAll(this@countedAsFormingAccountSubscriber)
+        } finally {
+            subscribers.decrementAndGet()
+        }
     }
 
     /**
@@ -102,16 +126,18 @@ class JointAccountPollingCoordinator(
         var failuresInRow = 0
 
         while (currentCoroutineContext().isActive) {
-            awaitNextFetch(walletId = walletId, interval = pollInterval(failuresInRow))
+            awaitNextFetch(walletId = walletId, interval = pollInterval(walletId, failuresInRow))
             failuresInRow = if (fetch(walletId)) 0 else failuresInRow + 1
             emit(Unit)
         }
     }
 
-    private fun pollInterval(failuresInRow: Int): Duration {
+    private fun pollInterval(walletId: UserWalletId, failuresInRow: Int): Duration {
+        val isFormingAccountShown = formingAccountSubscribers[walletId]?.get().let { it != null && it > 0 }
+        val baseInterval = if (isFormingAccountShown) FORMING_POLL_INTERVAL else POLL_INTERVAL
         val multiplier = 1 shl failuresInRow.coerceAtMost(MAX_BACKOFF_DOUBLINGS)
 
-        return (POLL_INTERVAL * multiplier).coerceAtMost(MAX_POLL_INTERVAL)
+        return (baseInterval * multiplier).coerceAtMost(MAX_POLL_INTERVAL)
     }
 
     private suspend fun awaitNextFetch(walletId: UserWalletId, interval: Duration) {
@@ -135,6 +161,7 @@ class JointAccountPollingCoordinator(
 
     private companion object {
         val POLL_INTERVAL = 5.seconds
+        val FORMING_POLL_INTERVAL = 2.seconds
         val MAX_POLL_INTERVAL = 60.seconds
         const val MAX_BACKOFF_DOUBLINGS = 4
         const val STOP_TIMEOUT_MILLIS = 5_000L

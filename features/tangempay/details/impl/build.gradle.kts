@@ -37,12 +37,17 @@ dependencies {
     implementation(projects.features.tokendetails.api)
     implementation(projects.features.txhistory.api)
     api(projects.features.promoBanners.api)
+    implementation(projects.features.kyc.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tangempay.onboarding.api)
+    implementation(projects.features.wallet.api)
 
     /** Domain */
     api(projects.domain.balanceHiding)
     api(projects.domain.feedback)
     api(projects.domain.models)
     api(projects.domain.moneyAccount)
+    api(projects.domain.moneyAccount.models)
     api(projects.domain.tangempay)
     implementation(projects.domain.balanceHiding.models)
     implementation(projects.domain.feedback.models)
@@ -60,6 +65,7 @@ dependencies {
 
     /** Tangem SDK */
     implementation(tangemDeps.blockchain)
+    implementation(projects.libs.blockchainSdk)
 
     /** Compose */
     api(deps.compose.coil)
