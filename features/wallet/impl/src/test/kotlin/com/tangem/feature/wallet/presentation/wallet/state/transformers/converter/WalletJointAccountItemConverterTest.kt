@@ -50,7 +50,6 @@ internal class WalletJointAccountItemConverterTest {
         userWalletId = userWalletId,
         onAccountClick = { walletId, accountId -> clickedAccounts += walletId to accountId },
         onCompromisedAccountClick = { walletId -> compromisedClicks += walletId },
-        isRedesignedAccountRowsEnabled = true,
     )
 
     @BeforeEach
@@ -178,24 +177,6 @@ internal class WalletJointAccountItemConverterTest {
             pluralReference(R.plurals.joint_account_main_waiting_confirmations, count = 2, formatArgs = wrappedList(2)),
         )
         assertThat(message.icon).isEqualTo(Icons.ic_clock_16)
-    }
-
-    @Test
-    fun `GIVEN redesigned account rows disabled WHEN convert pending THEN no members icon`() {
-        // Arrange
-        val legacyConverter = WalletJointAccountItemConverter(
-            appCurrency = AppCurrency.Default,
-            userWalletId = userWalletId,
-            onAccountClick = { _, _ -> },
-            onCompromisedAccountClick = {},
-        )
-        val status = createStatus(JointAccountStatusValue.Pending(StatusSource.ACTUAL, 1, 3, threshold = 2))
-
-        // Act
-        val state = legacyConverter.convert(status).state as TangemAccountRow.State.NotActive
-
-        // Assert
-        assertThat(state.titleIcon).isNull()
     }
 
     @Test

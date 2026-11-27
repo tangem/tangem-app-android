@@ -76,8 +76,6 @@ import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.test.runCurrent
@@ -136,8 +134,6 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     init {
         every { supplier.invoke(userWalletId) } returns statusFlow
         every { observeCashbackSummaryUseCase(userWalletId) } returns cashbackSummaryFlow
-        every { cardDetailsRepository.cardFrozenState(any()) } returns emptyFlow()
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
         every { tangemPayFeatureToggles.isCardActionsEnabled } returns false
         every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns false
         every { tangemPayFeatureToggles.isPlasticOnItsWayEnabled } returns false
@@ -204,29 +200,9 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     }
 
     @Test
-    fun `GIVEN details shown WHEN frozen state re-emitted THEN details row stays disabled`() = runTest {
-        // Arrange
-        val frozenStateFlow = MutableSharedFlow<TangemPayCardFrozenState>(replay = 1)
-        every { cardDetailsRepository.cardFrozenState(firstCard.id) } returns frozenStateFlow
-        val model = createModel()
-        statusFlow.emit(paymentStatus)
-        eventListener.send(CardDetailsEvent.Show(firstCard.id))
-        runCurrent()
-
-        // Act
-        frozenStateFlow.emit(TangemPayCardFrozenState.Unfrozen)
-        runCurrent()
-
-        // Assert
-        assertThat(model.isDetailsSettingEnabled()).isFalse()
-    }
-
-    @Test
-    fun `GIVEN order framework enabled and pending card WHEN status emitted THEN freeze row loads from the status`() =
+    fun `GIVEN pending card WHEN status emitted THEN freeze row loads from the status`() =
         runTest {
             // Arrange
-            every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns true
-            every { cardDetailsRepository.cardFrozenState(any()) } returns flowOf(TangemPayCardFrozenState.Unfrozen)
             val pendingStatus: AccountStatus.Payment = mockk(relaxed = true) {
                 every { account } returns Account.Payment(userWalletId)
                 every { value } returns mockk<PaymentAccountStatusValue.Loaded>(relaxed = true) {
@@ -246,14 +222,12 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
             // Assert
             assertThat(model.uiState.value.settings.first { it.id == TangemPayCardPageSetting.Id.Freeze }.isLoading)
                 .isTrue()
-            verify(exactly = 0) { cardDetailsRepository.cardFrozenState(any()) }
         }
 
     @Test
     fun `GIVEN card pending from restored order WHEN freeze row clicked THEN row disabled and no order started`() =
         runTest {
             // Arrange
-            every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns true
             val pendingStatus: AccountStatus.Payment = mockk(relaxed = true) {
                 every { account } returns Account.Payment(userWalletId)
                 every { value } returns mockk<PaymentAccountStatusValue.Loaded>(relaxed = true) {
@@ -442,8 +416,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         @BeforeEach
         fun setUp() {
             clearMocks(googleWalletController, answers = false)
-            every { cardDetailsRepository.cardFrozenState(any()) } returns emptyFlow()
-            coEvery { cardDetailsRepository.isAddToWalletDone(any()) } returns false.right()
+                coEvery { cardDetailsRepository.isAddToWalletDone(any()) } returns false.right()
         }
 
         @ParameterizedTest
@@ -502,11 +475,6 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         @Test
         fun `GIVEN actual card status WHEN model created THEN controller gets the card and its frozen state`() =
             runTest {
-                // Arrange
-                every {
-                    cardDetailsRepository.cardFrozenState(firstCard.id)
-                } returns flowOf(TangemPayCardFrozenState.Frozen)
-
                 // Act
                 val pageModel = createModel()
 
@@ -514,7 +482,6 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
                 verifyOrder {
                     googleWalletController.selectCard(firstCard)
                     googleWalletController.updateFrozenState(firstCard.frozenState)
-                    googleWalletController.updateFrozenState(TangemPayCardFrozenState.Frozen)
                 }
                 pageModel.onDestroy()
             }

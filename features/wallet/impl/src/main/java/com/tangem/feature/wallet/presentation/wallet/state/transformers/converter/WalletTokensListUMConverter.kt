@@ -24,7 +24,6 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemU
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListUM
 import com.tangem.feature.wallet.presentation.wallet.state.utils.isSingleCurrency
 import com.tangem.features.earn.api.overview.EarnOverviews
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import kotlinx.collections.immutable.toPersistentList
 import java.math.BigDecimal
@@ -40,9 +39,6 @@ internal class WalletTokensListUMConverter(
     private val earnOverviews: EarnOverviews,
     shouldShowMainPromo: Boolean,
     private val jointPendingOperations: List<JointPendingOperation> = emptyList(),
-    private val isRedesignedAccountRowsEnabled: Boolean = false,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    private val isRedesignedTokenRowsEnabled: Boolean = false,
 ) : Converter<AccountStatusList, WalletTokensListUM> {
 
     private val jointAccountRowConverter by lazy(LazyThreadSafetyMode.NONE) {
@@ -51,17 +47,6 @@ internal class WalletTokensListUMConverter(
             userWalletId = selectedWallet.walletId,
             onAccountClick = clickIntents::onJointAccountClick,
             onCompromisedAccountClick = clickIntents::onCompromisedJointAccountClick,
-            isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
-        )
-    }
-
-    private val accountRowConverter by lazy(LazyThreadSafetyMode.NONE) {
-        WalletTokenAccountItemConverter(
-            appCurrency = appCurrency,
-            expandedAccounts = expandedAccounts,
-            onAccountCollapseClick = clickIntents::onAccountCollapseClick,
-            onAccountExpandClick = clickIntents::onAccountExpandClick,
-            jointPendingOperations = jointPendingOperations,
         )
     }
 
@@ -96,26 +81,6 @@ internal class WalletTokensListUMConverter(
      */
     private val AccountStatus.isTokenlessAccountRow: Boolean
         get() = this is AccountStatus.Joint || this is AccountStatus.Collectibles && value.isShown
-
-    @RemoveWithToggle(
-        toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED",
-        description = "Also backs legacy portfolio rows until AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED is removed",
-    )
-    private fun currencyRowConverter(
-        accountId: AccountId,
-        shouldShowPromo: Boolean,
-    ): WalletTokenCurrencyItemConverter {
-        return WalletTokenCurrencyItemConverter(
-            appCurrency = appCurrency,
-            accountId = accountId,
-            shouldShowPromo = shouldShowPromo,
-            yieldModuleApyMap = yieldModuleApyMap,
-            earnOverviews = earnOverviews,
-            clickIntents = clickIntents,
-            userWalletId = selectedWallet.walletId,
-            jointPendingOperations = jointPendingOperations.filter { it.account.accountId == accountId },
-        )
-    }
 
     private fun tokenRowConverter(accountId: AccountId): WalletTokenRowConverter {
         return WalletTokenRowConverter(
@@ -164,11 +129,7 @@ internal class WalletTokensListUMConverter(
         promoCryptoCurrency: CryptoCurrencyStatus?,
     ): Sequence<TokensListItemUM2> {
         if (!isAccountsModeEnabled) {
-            return if (isRedesignedTokenRowsEnabled) {
-                getTokenListItemsV2(accountStatus, promoCryptoCurrency)
-            } else {
-                getTokenListItems(accountStatus, promoCryptoCurrency)
-            }
+            return getTokenListItemsV2(accountStatus, promoCryptoCurrency)
         }
         return sequenceOf(portfolioItem(accountStatus, promoCryptoCurrency))
     }
@@ -192,65 +153,10 @@ internal class WalletTokensListUMConverter(
         accountStatus: AccountStatus.CryptoPortfolio,
         promoCryptoCurrency: CryptoCurrencyStatus?,
     ): TokensListItemUM2 {
-        if (isRedesignedAccountRowsEnabled) {
-            return accountRowV2Converter.convert(
-                value = accountStatus,
-                tokenList = getTokenListItemsV2(accountStatus, promoCryptoCurrency).toPersistentList(),
-            )
-        }
-        return TokensListItemUM2.Portfolio(
-            tokenRowUM = accountRowConverter.convert(accountStatus),
-            isExpanded = expandedAccounts.contains(accountStatus.account.accountId),
-            isCollapsable = true,
-            onEmptyClick = { clickIntents.onManageTokensClick(accountStatus.account.accountId) },
-            tokenList = getTokenListItems(accountStatus, promoCryptoCurrency).toPersistentList(),
+        return accountRowV2Converter.convert(
+            value = accountStatus,
+            tokenList = getTokenListItemsV2(accountStatus, promoCryptoCurrency).toPersistentList(),
         )
-    }
-
-    @RemoveWithToggle(
-        toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED",
-        description = "Also backs legacy portfolio rows until AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED is removed",
-    )
-    private fun getTokenListItems(
-        accountStatus: AccountStatus.CryptoPortfolio,
-        promoCryptoCurrency: CryptoCurrencyStatus?,
-    ): Sequence<TokensListItemUM2> {
-        return when (val tokenList = accountStatus.tokenList) {
-            TokenList.Empty -> emptySequence()
-            is TokenList.GroupedByNetwork -> {
-                tokenList.groups.asSequence().flatMap { (network, currencies) ->
-                    buildList {
-                        add(
-                            TokensListItemUM2.GroupTitle(
-                                tokenRowUM = toGroupRow(network),
-                            ),
-                        )
-                        addAll(
-                            currencies.asSequence().map { currencyStatus ->
-                                val shouldShowPromo = promoCryptoCurrency?.currency?.id == currencyStatus.currency.id
-                                TokensListItemUM2.Token(
-                                    tokenRowUM = currencyRowConverter(
-                                        accountStatus.accountId,
-                                        shouldShowPromo,
-                                    ).convert(currencyStatus),
-                                )
-                            }.toList(),
-                        )
-                    }
-                }
-            }
-            is TokenList.Ungrouped -> {
-                tokenList.currencies.asSequence().map { currencyStatus ->
-                    val shouldShowPromo = promoCryptoCurrency?.currency?.id == currencyStatus.currency.id
-                    TokensListItemUM2.Token(
-                        tokenRowUM = currencyRowConverter(
-                            accountStatus.accountId,
-                            shouldShowPromo,
-                        ).convert(currencyStatus),
-                    )
-                }
-            }
-        }
     }
 
     private fun getTokenListItemsV2(

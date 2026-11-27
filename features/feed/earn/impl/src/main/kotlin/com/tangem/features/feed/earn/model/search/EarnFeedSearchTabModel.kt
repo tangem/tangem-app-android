@@ -27,7 +27,6 @@ import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.components.EarnFeedSearchTabComponent
 import com.tangem.features.feed.earn.model.analytics.EarnSearchAnalyticsEvent
@@ -85,7 +84,6 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val router: Router,
     addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
     getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     yieldSupplyGetAvailabilityUseCase: YieldSupplyGetAvailabilityUseCase,
 ) : Model() {
@@ -103,7 +101,6 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val addToPortfolioLauncher = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
-        earnFeatureToggles = earnFeatureToggles,
         getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
         yieldSupplyGetAvailabilityUseCase = yieldSupplyGetAvailabilityUseCase,
         analyticsEventHandler = analyticsEventHandler,
@@ -133,7 +130,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private val portfolioResultsCount = MutableStateFlow(0)
     private val earnResultsCount = MutableStateFlow<Int?>(null)
 
-    private val catalog = getEarnTokensCatalogUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled)
+    private val catalog = getEarnTokensCatalogUseCase(isVaultsIncluded = true)
         .stateIn(
             scope = modelScope,
             started = SharingStarted.Eagerly,
@@ -232,7 +229,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
     private suspend fun fetchCatalog() {
         fetchEarnTokensCatalogUseCase()
 
-        val error = getEarnTokensCatalogUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled)
+        val error = getEarnTokensCatalogUseCase(isVaultsIncluded = true)
             .first()?.leftOrNull() ?: return
         val (code, message) = when (error) {
             is EarnError.HttpError -> error.code to error.message

@@ -5,7 +5,6 @@ import arrow.core.right
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.balance.BalanceContributionFetcher
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,14 +21,13 @@ import javax.inject.Inject
  */
 internal class LendingBalanceFetcher @Inject constructor(
     private val provider: LendingProvider,
-    private val earnFeatureToggles: EarnFeatureToggles,
 ) : BalanceContributionFetcher {
 
     override suspend fun fetch(
         userWalletId: UserWalletId,
         currencies: Collection<CryptoCurrency>,
     ): Either<Throwable, Unit> {
-        if (!earnFeatureToggles.isEarnEnabled || !provider.isAvailable) return Unit.right()
+        if (!provider.isAvailable) return Unit.right()
 
         val assets = currencies.mapNotNullTo(hashSetOf(), provider::resolveAsset)
 

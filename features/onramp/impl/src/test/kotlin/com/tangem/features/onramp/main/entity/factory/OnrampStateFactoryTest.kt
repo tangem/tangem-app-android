@@ -1,7 +1,6 @@
 package com.tangem.features.onramp.main.entity.factory
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.features.onramp.main.entity.OnrampOfferUM
@@ -90,28 +89,12 @@ internal class OnrampStateFactoryTest {
     }
 
     @Test
-    fun `GIVEN design system off WHEN getInitialState THEN legacy header with more button and no flag`() {
+    fun `GIVEN currency WHEN getInitialState THEN flag button shown and more button hidden`() {
         // Arrange & Act
         val result = factory.getInitialState(
             currency = "BTC",
             onClose = {},
             openSettings = {},
-            isNewDesignSystemEnabled = false,
-        )
-
-        // Assert
-        assertThat(result.topBarConfig.countryButtonUM).isNull()
-        assertThat(result.topBarConfig.endButtonUM).isInstanceOf(TopAppBarButtonUM.Icon::class.java)
-    }
-
-    @Test
-    fun `GIVEN design system on WHEN getInitialState THEN flag button shown and more button hidden`() {
-        // Arrange & Act
-        val result = factory.getInitialState(
-            currency = "BTC",
-            onClose = {},
-            openSettings = {},
-            isNewDesignSystemEnabled = true,
         )
 
         // Assert
@@ -126,7 +109,6 @@ internal class OnrampStateFactoryTest {
             currency = "BTC",
             onClose = {},
             openSettings = {},
-            isNewDesignSystemEnabled = true,
         )
 
         // Act
@@ -148,7 +130,6 @@ internal class OnrampStateFactoryTest {
             currency = "BTC",
             onClose = {},
             openSettings = {},
-            isNewDesignSystemEnabled = true,
         )
         currentState = factory.getReadyState(currency = USD_CURRENCY)
 
@@ -171,7 +152,6 @@ internal class OnrampStateFactoryTest {
             currency = "BTC",
             onClose = {},
             openSettings = {},
-            isNewDesignSystemEnabled = true,
         )
         val offer = OnrampOfferUM(
             category = OnrampOfferCategoryUM.Recommended,

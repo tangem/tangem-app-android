@@ -6,7 +6,6 @@ import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.repository.TangemPayWithdrawRepository
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -24,7 +23,6 @@ class RunTangemPayMainSyncUseCase(
     private val restoreOrdersUseCase: RestoreOrdersUseCase,
     private val pollTangemPayAccountStatusesUseCase: PollTangemPayAccountStatusesUseCase,
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
 ) {
 
     operator fun invoke(userWallet: UserWallet): Flow<Unit> = channelFlow {
@@ -35,9 +33,7 @@ class RunTangemPayMainSyncUseCase(
         launch {
             restoreActiveCardOrdersUseCase(userWallet.walletId)
         }
-        if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
-            restoreOrdersOnSync(userWallet = userWallet, coroutineScope = this)
-        }
+        restoreOrdersOnSync(userWallet = userWallet, coroutineScope = this)
         pollTangemPayAccountStatusesUseCase(userWallet.walletId).launchIn(this)
     }
 

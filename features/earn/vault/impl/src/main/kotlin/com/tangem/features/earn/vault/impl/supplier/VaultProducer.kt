@@ -78,7 +78,7 @@ internal class DefaultVaultProducer @AssistedInject constructor(
 
     /** Availability is read on every collection, not once: the supplier keeps this flow for the process lifetime */
     override fun produce(): Flow<VaultSnapshot> = flow {
-        if (!earnFeatureToggles.isEarnEnabled || !earnFeatureToggles.isGauntletVaultEnabled) {
+        if (!earnFeatureToggles.isGauntletVaultEnabled) {
             emit(VaultSnapshot.NoMarkets)
             return@flow
         }

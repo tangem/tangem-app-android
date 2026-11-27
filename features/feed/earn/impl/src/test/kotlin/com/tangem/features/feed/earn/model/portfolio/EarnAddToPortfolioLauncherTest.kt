@@ -24,7 +24,6 @@ import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManag
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
 import com.tangem.features.earn.api.EarnFeatureEntry
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.createEarnToken
 import com.tangem.features.feed.earn.createEarnTokenWithCurrency
 import com.tangem.features.feed.earn.model.analytics.EarnSource
@@ -49,7 +48,6 @@ import org.junit.jupiter.params.ParameterizedTest
 
 internal class EarnAddToPortfolioLauncherTest {
 
-    private val earnFeatureToggles: EarnFeatureToggles = mockk()
     private val addToPortfolioManager: AddToPortfolioManager = mockk(relaxed = true)
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory = mockk()
     private val portfolioSelectorBridge: PortfolioSelectorBridge = mockk()
@@ -64,7 +62,6 @@ internal class EarnAddToPortfolioLauncherTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(
-            earnFeatureToggles,
             addToPortfolioManager,
             addToPortfolioManagerFactory,
             portfolioSelectorBridgeFactory,
@@ -85,7 +82,6 @@ internal class EarnAddToPortfolioLauncherTest {
     ) = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
-        earnFeatureToggles = earnFeatureToggles,
         getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
         yieldSupplyGetAvailabilityUseCase = yieldSupplyGetAvailabilityUseCase,
         analyticsEventHandler = mockk<AnalyticsEventHandler>(relaxed = true),
@@ -165,7 +161,6 @@ internal class EarnAddToPortfolioLauncherTest {
             model: RouteModel,
         ) = runTest {
             // Arrange
-            every { earnFeatureToggles.isEarnEnabled } returns model.isEarnEnabled
             coEvery { getStakingAvailabilityUseCase.invokeSync(userWalletId, model.addedCurrency) } returns
                 (model.stakingAvailability?.right() ?: StakingError.DomainError(message = null).left())
             coEvery { yieldSupplyGetAvailabilityUseCase(model.addedCurrency) } returns
@@ -281,13 +276,6 @@ internal class EarnAddToPortfolioLauncherTest {
                         start = EarnFeatureEntry.Start.Auto,
                     ),
                 ),
-                RouteModel(
-                    trigger = trigger,
-                    earnType = EarnType.VAULT,
-                    addedCurrency = ethereum,
-                    isEarnEnabled = false,
-                    expected = TokenDetailsFeatureEntry(userWalletId = userWalletId, currency = ethereum),
-                ),
             )
         }
     }
@@ -299,7 +287,6 @@ internal class EarnAddToPortfolioLauncherTest {
         val earnType: EarnType,
         val addedCurrency: CryptoCurrency,
         val expected: FeatureEntry,
-        val isEarnEnabled: Boolean = true,
         val screenSource: AnalyticsParam.ScreensSources? = null,
         /** `null` makes the use case fail. */
         val stakingAvailability: StakingAvailability? = null,
