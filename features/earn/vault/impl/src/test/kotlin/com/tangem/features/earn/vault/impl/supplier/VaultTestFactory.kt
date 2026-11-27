@@ -6,6 +6,8 @@ import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultRisk
 import com.tangem.domain.earn.vault.models.EarnVaultToken
+import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.currency.CryptoCurrency
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import kotlin.time.Duration
@@ -49,16 +51,33 @@ internal object VaultTestFactory {
     fun createPosition(
         vaultId: String = "gteth",
         balance: BigDecimal = BigDecimal.ONE,
+        pendingWithdraw: BigDecimal = BigDecimal.ZERO,
         isStale: Boolean = false,
     ) = EarnVaultPosition(
         marketId = EarnVaultMarketId(vaultId = vaultId, networkId = ETHEREUM),
         balance = balance,
-        pendingWithdraw = BigDecimal.ZERO,
+        pendingWithdraw = pendingWithdraw,
         earned = BigDecimal.ZERO,
         wrappedOwed = BigDecimal.ZERO,
         unitsLockedUntil = null,
         asOf = Instant.parse("2026-11-23T10:00:00Z"),
         isStale = isStale,
         isEarnedStale = isStale,
+    )
+
+    fun createMarketState(
+        currency: CryptoCurrency,
+        vaultId: String = "gteth",
+        position: VaultPositionState = VaultPositionState.None,
+        source: StatusSource = StatusSource.ACTUAL,
+    ) = VaultMarketState(
+        currency = currency,
+        market = createMarket(vaultId = vaultId),
+        address = "0xaddress",
+        balance = null,
+        fiatRate = null,
+        hasPendingTx = false,
+        position = position,
+        source = source,
     )
 }
