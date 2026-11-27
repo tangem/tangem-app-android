@@ -105,15 +105,17 @@ internal class PolymarketChartContentTest {
     }
 
     @Test
-    fun `GIVEN confirmed moneyline next to spread WHEN selecting THEN spread is excluded and draw is neutral`() {
+    fun `GIVEN moneyline next to spread WHEN selecting THEN spread is excluded and draw is neutral`() {
         // Arrange
         val event = createPolymarketEvent(markets = listOf(
-            market("Home", 0.3), market("Draw (Home vs Away)", 0.2), market("Away", 0.5), market("Spread", 0.9),
+            market("Home", 0.3, MONEYLINE),
+            market("Draw (Home vs Away)", 0.2, MONEYLINE),
+            market("Away", 0.5, MONEYLINE),
+            market("Spread", 0.9, "spreads"),
         ))
-        val confirmed = setOf("home", "draw (home vs away)", "away")
 
         // Act
-        val content = PolymarketChartContent.create(event, NOW, moneylineConditionIds = confirmed)
+        val content = PolymarketChartContent.create(event, NOW)
 
         // Assert
         assertThat(content.outcomes.map { it.title to it.color }).containsExactly(
@@ -122,15 +124,55 @@ internal class PolymarketChartContentTest {
     }
 
     @Test
-    fun `GIVEN classification matches no markets WHEN selecting THEN no other market is guessed as moneyline`() {
+    fun `GIVEN single moneyline market of two teams WHEN selecting THEN both teams are charted as a pair`() {
         // Arrange
-        val event = createPolymarketEvent(markets = listOf(market("Spread", 0.9)))
+        val winner = createPolymarketMarket(
+            id = "winner",
+            sportsMarketType = MONEYLINE,
+            outcomes = listOf(
+                createPolymarketOutcome("home", "Home", "0.59".toBigDecimal()),
+                createPolymarketOutcome("away", "Away", "0.42".toBigDecimal()),
+            ),
+        )
+        val event = createPolymarketEvent(markets = listOf(winner))
 
         // Act
-        val content = PolymarketChartContent.create(event, NOW, moneylineConditionIds = setOf("unavailable"))
+        val content = PolymarketChartContent.create(event, NOW)
 
         // Assert
-        assertThat(content.outcomes).isEmpty()
+        assertThat(content.outcomes.map { it.title to it.color }).containsExactly(
+            "Home" to SeriesColor.Blue, "Away" to SeriesColor.Red,
+        ).inOrder()
+        assertThat(content.isComplementaryPair).isTrue()
+    }
+
+    @Test
+    fun `GIVEN no market named moneyline WHEN selecting THEN all markets are charted and draw is not guessed`() {
+        // Arrange
+        val event = createPolymarketEvent(markets = listOf(market("Home", 0.3), market("Draw", 0.2), market("Away", 0.5)))
+
+        // Act
+        val content = PolymarketChartContent.create(event, NOW)
+
+        // Assert
+        assertThat(content.outcomes.map { it.title to it.color }).containsExactly(
+            "Away" to SeriesColor.Blue, "Home" to SeriesColor.Green, "Draw" to SeriesColor.Red,
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN closed moneyline next to open totals WHEN selecting THEN open market is charted`() {
+        // Arrange
+        val event = createPolymarketEvent(markets = listOf(
+            market("Home", 0.9, MONEYLINE).copy(status = PolymarketStatus.CLOSED),
+            market("Totals", 0.6, "totals"),
+        ))
+
+        // Act
+        val content = PolymarketChartContent.create(event, NOW)
+
+        // Assert
+        assertThat(content.outcomes.map { it.title }).containsExactly("Totals")
     }
 
     @Test
@@ -172,10 +214,11 @@ internal class PolymarketChartContentTest {
         assertThat(content.initialPeriod).isEqualTo(if (isClosed) PolymarketChartPeriod.Max else PolymarketChartPeriod.Hour)
     }
 
-    private fun market(id: String, probability: Double) = createPolymarketMarket(
+    private fun market(id: String, probability: Double, sportsMarketType: String? = null) = createPolymarketMarket(
         id = id,
         conditionId = id.uppercase(),
         groupItemTitle = id,
+        sportsMarketType = sportsMarketType,
         outcomes = listOf(
             createPolymarketOutcome("$id-yes", "Yes", probability.toBigDecimal()),
             createPolymarketOutcome("$id-no", "No", 1.toBigDecimal() - probability.toBigDecimal()),
@@ -188,5 +231,6 @@ internal class PolymarketChartContentTest {
     private companion object {
         const val NOW = 1_793_613_600_000L
         const val DAY_MILLIS = 86_400_000L
+        const val MONEYLINE = "moneyline"
     }
 }
