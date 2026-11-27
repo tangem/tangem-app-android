@@ -4,7 +4,6 @@ import android.net.Uri
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -258,7 +257,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
 
     private fun kycPushParams(): Map<String, String> = mapOf(
         TYPE_KEY to "kyc_additional_info",
-        CUSTOMER_ID_KEY to "c1",
+        "customer_id" to "c1",
         CUSTOMER_WALLET_ID_KEY to USER_WALLET_ID.stringValue,
     )
 

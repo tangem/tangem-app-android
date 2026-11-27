@@ -1,6 +1,5 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -182,3 +181,5 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
         return moneyAccountStatusSupplier(walletId).firstOrNull()?.value is MoneyAccountStatusValue.Account
     }
 }
+
+private const val CUSTOMER_ID_KEY = "customer_id"
