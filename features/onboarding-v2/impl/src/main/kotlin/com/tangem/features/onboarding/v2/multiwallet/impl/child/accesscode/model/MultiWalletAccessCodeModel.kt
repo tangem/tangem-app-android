@@ -6,6 +6,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.analytics.OnboardingEvent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM
@@ -28,10 +29,14 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val backupServiceProvider: BackupServiceProvider,
     private val analyticsHandler: AnalyticsEventHandler,
+    onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
 ) : Model() {
 
     private val _uiState = MutableStateFlow(getInitialState())
     private val params = paramsContainer.require<MultiWalletChildParams>()
+
+    /** Read once so the sheet does not switch design while it is open. */
+    val isNewUserCodeFlowsEnabled: Boolean = onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled
 
     val uiState = _uiState.asStateFlow()
     val onDismiss = MutableSharedFlow<Unit>()
