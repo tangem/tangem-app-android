@@ -21,6 +21,7 @@ import com.tangem.domain.balancehiding.BalanceHidingSettings
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.balancehiding.ListenToFlipsUseCase
 import com.tangem.domain.balancehiding.UpdateBalanceHidingSettingsUseCase
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.notifications.ClearApplicationIdUseCase
 import com.tangem.domain.notifications.GetApplicationIdUseCase
 import com.tangem.domain.notifications.SendPushTokenUseCase
@@ -79,6 +80,7 @@ internal class MainViewModel @Inject constructor(
     private val offrampRepository: OfframpRepository,
     private val deviceSecurityInfoProvider: DeviceSecurityInfoProvider,
     private val reportSavedWalletsBackupUseCase: ReportSavedWalletsBackupUseCase,
+    private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : ViewModel() {
 
@@ -99,6 +101,8 @@ internal class MainViewModel @Inject constructor(
             launch { fetchAppCurrenciesUseCase() }
 
             launch { fetchStakingOptions() }
+
+            launch { expressExchangeSentRepository.sendPending() }
 
             launch(dispatchers.default) { initPushNotifications() }
         }
