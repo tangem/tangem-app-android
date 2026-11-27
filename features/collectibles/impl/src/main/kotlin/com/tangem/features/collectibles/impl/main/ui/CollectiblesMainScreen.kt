@@ -193,14 +193,14 @@ private fun RefreshableList(
 
 @Composable
 private fun rememberPullToRefreshBlocker(isBlocked: Boolean): NestedScrollConnection {
-    val currentIsBlocked by rememberUpdatedState(isBlocked)
+    val isBlockedNow by rememberUpdatedState(isBlocked)
     return remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-                if (currentIsBlocked) available else Offset.Zero
+                if (isBlockedNow) available else Offset.Zero
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-                if (currentIsBlocked) available else Velocity.Zero
+                if (isBlockedNow) available else Velocity.Zero
         }
     }
 }
