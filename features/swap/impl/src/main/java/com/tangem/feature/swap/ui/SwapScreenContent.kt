@@ -17,9 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -67,20 +69,21 @@ internal fun SwapScreenContent(
 ) {
     val keyboard by keyboardAsState()
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(color = TangemTheme.colors3.bg.primary),
+            .background(color = TangemTheme.colors3.bg.primary)
+            .imePadding(),
     ) {
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
                     top = 8.dp,
-                    bottom = 32.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -113,36 +116,37 @@ internal fun SwapScreenContent(
                     onTronBannerShown = state.onTronBannerShown,
                 )
             }
+        }
 
-            SpacerHMax()
-
-            if (state.tosState != null && state.providerState !is ProviderState.Empty) {
-                ProviderTos(
-                    tosState = state.tosState,
-                    modifier = Modifier
-                        .padding(top = 16.dp),
-                )
-            }
-            if (state.transferFooter != null) {
-                SendingText(
-                    footerText = state.transferFooter,
-                    modifier = Modifier.padding(
-                        top = 16.dp,
-                    ),
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val tosState = state.tosState
+            if (tosState != null && state.providerState !is ProviderState.Empty) {
+                ProviderTos(tosState = tosState)
             }
 
-            MainButton(state = state)
+            val transferFooter = state.transferFooter
+            transferFooter?.let { SendingText(footerText = it) }
+
+            MainButton(
+                state = state,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth(),
+            )
         }
 
         if (keyboard is Keyboard.Opened) {
+            val imeAboveNavBars = WindowInsets.ime.exclude(WindowInsets.navigationBars)
             when {
                 state.predefinedButtons.isNotEmpty() -> {
                     PredefinedPercentButtonsRow(
                         items = state.predefinedButtons,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .imePadding(),
+                        modifier = Modifier.collapseWithKeyboard(imeAboveNavBars),
                     )
                 }
                 state.shouldShowMaxAmount -> {
@@ -151,8 +155,7 @@ internal fun SwapScreenContent(
                         style = TangemTheme.typography.button,
                         color = TangemTheme.colors3.text.primary,
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .imePadding()
+                            .collapseWithKeyboard(imeAboveNavBars)
                             .fillMaxWidth()
                             .background(TangemTheme.colors3.bg.tertiary)
                             .clickable { state.onMaxAmountSelected?.invoke() }
@@ -171,6 +174,14 @@ internal fun SwapScreenContent(
         }
     }
 }
+
+private fun Modifier.collapseWithKeyboard(imeAboveNavBars: WindowInsets): Modifier = this
+    .clipToBounds()
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val height = placeable.height.coerceAtMost(imeAboveNavBars.getBottom(this))
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
 
 @Composable
 private fun AutohideKeyboardEffect(sendCardState: SwapCardState) {
@@ -246,6 +257,7 @@ private fun ProviderTos(tosState: TosState, modifier: Modifier = Modifier) {
         text = annotatedString,
         modifier = modifier
             .fillMaxWidth()
+            .padding(bottom = 16.dp)
             .padding(horizontal = 54.dp),
         style = TangemTheme.typography.caption2.copy(textAlign = TextAlign.Center),
         onClick = click,
@@ -432,11 +444,11 @@ private fun SwapNotifications(notifications: List<NotificationUM>, onTronBannerS
 }
 
 @Composable
-private fun MainButton(state: SwapStateHolder) {
+private fun MainButton(state: SwapStateHolder, modifier: Modifier = Modifier) {
     when {
         state.isInsufficientFunds -> {
             PrimaryButton(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier,
                 text = stringResourceSafe(id = R.string.swapping_insufficient_funds),
                 enabled = false,
                 onClick = state.swapButton.onClick,
@@ -445,7 +457,7 @@ private fun MainButton(state: SwapStateHolder) {
 
         state.swapButton.isHoldToConfirm -> {
             HoldToConfirmButton(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier,
                 text = getButtonTitle(state.swapButton),
                 enabled = state.swapButton.isEnabled,
                 onConfirm = state.swapButton.onClick,
@@ -455,7 +467,7 @@ private fun MainButton(state: SwapStateHolder) {
 
         else -> {
             PrimaryButtonIconEnd(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier,
                 text = getButtonTitle(state.swapButton),
                 iconResId = state.swapButton.walletInteractionIcon,
                 enabled = state.swapButton.isEnabled,
