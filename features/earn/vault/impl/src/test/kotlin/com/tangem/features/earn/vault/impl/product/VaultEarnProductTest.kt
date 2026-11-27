@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -213,6 +214,21 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).isEqualTo(EarnSummaries(byCurrency = summaries, loadingCurrencies = setOf(eth.id)))
+        }
+
+        @Test
+        fun `GIVEN market list still loading WHEN summaries THEN loading snapshot is not emitted`() = runTest {
+            // Arrange
+            every { vaultSupplier(userWalletId) } returns flowOf(VaultSnapshot.Loading, snapshot)
+            every { summaryConverter.convert(snapshot) } returns emptyMap()
+            every { summaryConverter.loadingCurrencies(snapshot) } returns emptySet()
+
+            // Act
+            val actual = product.summaries(userWalletId).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(EarnSummaries(byCurrency = emptyMap()))
+            verify(exactly = 0) { summaryConverter.convert(VaultSnapshot.Loading) }
         }
 
         @Test

@@ -77,6 +77,15 @@ internal class VaultSummaryConverterTest {
     }
 
     @Test
+    fun `GIVEN stale market WHEN convert THEN summary source is only cache`() {
+        // Act
+        val actual = summaryOf(state("a", isStale = true))
+
+        // Assert
+        assertThat(actual).isEqualTo(summary("a", source = StatusSource.ONLY_CACHE))
+    }
+
+    @Test
     fun `GIVEN loading position WHEN loadingCurrencies THEN currency is loading`() {
         // Arrange
         val snapshot = snapshot(state("a", position = VaultPositionState.Loading), state("b"))
@@ -139,11 +148,7 @@ internal class VaultSummaryConverterTest {
                     expectedAction = EarnNavigationAction.OpenPosition,
                 ),
                 PositionModel(state = VaultPositionState.Loaded(empty)),
-                PositionModel(
-                    state = VaultPositionState.Unknown(held),
-                    expected = EarnPositionSummary(null),
-                    expectedAction = EarnNavigationAction.OpenPosition,
-                ),
+                PositionModel(state = VaultPositionState.Unknown(held), expected = EarnPositionSummary(null)),
                 PositionModel(state = VaultPositionState.Unknown(empty)),
                 PositionModel(state = VaultPositionState.Unknown(null)),
                 PositionModel(state = VaultPositionState.None),
@@ -162,6 +167,7 @@ internal class VaultSummaryConverterTest {
         vaultId: String,
         currentApy: BigDecimal? = BigDecimal("0.05"),
         isDepositsEnabled: Boolean = true,
+        isStale: Boolean = false,
         position: VaultPositionState = VaultPositionState.None,
     ): VaultMarketState = VaultTestFactory.createMarketState(
         currency = currency,
@@ -169,6 +175,7 @@ internal class VaultSummaryConverterTest {
             vaultId = vaultId,
             currentApy = currentApy,
             isDepositsEnabled = isDepositsEnabled,
+            isStale = isStale,
         ),
         position = position,
     )
@@ -188,6 +195,7 @@ internal class VaultSummaryConverterTest {
         availability: ProductAvailability = ProductAvailability.Available,
         position: EarnPositionSummary? = null,
         onClickAction: EarnAction = EarnNavigationAction.OpenPicker,
+        source: StatusSource = StatusSource.ACTUAL,
     ) = EarnProductSummary(
         productId = EarnProductId("vault:$vaultId"),
         rateText = rateText,
@@ -195,7 +203,7 @@ internal class VaultSummaryConverterTest {
         availability = availability,
         rate = rate,
         position = position,
-        source = StatusSource.ACTUAL,
+        source = source,
         onClickAction = onClickAction,
         title = stringReference(vaultId),
     )

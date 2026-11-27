@@ -88,14 +88,17 @@ internal class VaultEarnProduct @Inject constructor(
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         if (!isOffered) return flowOf(EarnSummaries(byCurrency = emptyMap()))
-        return vaultSupplier(userWalletId).map { snapshot ->
-            // The fallback has no data: failing lets the Earn summaries keep the last answer as cache
-            check(snapshot != VaultSnapshot.Failed) { "Vault snapshot failed" }
-            EarnSummaries(
-                byCurrency = summaryConverter.convert(snapshot),
-                loadingCurrencies = summaryConverter.loadingCurrencies(snapshot),
-            )
-        }
+        return vaultSupplier(userWalletId)
+            // An empty answer would tell the host the vaults are settled while the market list is still being read
+            .filter { it != VaultSnapshot.Loading }
+            .map { snapshot ->
+                // The fallback has no data: failing lets the Earn summaries keep the last answer as cache
+                check(snapshot != VaultSnapshot.Failed) { "Vault snapshot failed" }
+                EarnSummaries(
+                    byCurrency = summaryConverter.convert(snapshot),
+                    loadingCurrencies = summaryConverter.loadingCurrencies(snapshot),
+                )
+            }
     }
 
     override fun state(params: EarnProduct.Params): Flow<EarnProductState> {

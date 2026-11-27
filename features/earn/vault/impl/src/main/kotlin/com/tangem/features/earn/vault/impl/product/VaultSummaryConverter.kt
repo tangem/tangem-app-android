@@ -1,6 +1,7 @@
 package com.tangem.features.earn.vault.impl.product
 
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.navigation.EarnNavigationAction
@@ -43,8 +44,10 @@ internal class VaultSummaryConverter @Inject constructor(
             },
             rate = rate,
             position = position,
-            source = state.source,
-            onClickAction = if (position != null) {
+            // The snapshot source covers the position and the network reads, the market keeps its own stale flag
+            source = if (market.isStale) StatusSource.ONLY_CACHE else state.source,
+            // The info screen renders a known position only: a failed read goes to the picker
+            onClickAction = if (state.position is VaultPositionState.Loaded && position != null) {
                 EarnNavigationAction.OpenPosition
             } else {
                 EarnNavigationAction.OpenPicker
