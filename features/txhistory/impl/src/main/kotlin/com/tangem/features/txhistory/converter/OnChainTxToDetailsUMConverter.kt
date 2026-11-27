@@ -86,6 +86,20 @@ internal class OnChainTxToDetailsUMConverter(
                 if (!tx.hasForeignFee() && !tx.isFeeOnly(currency)) addAll(tx.feeRows(currency))
             }.toImmutableList(),
             statusBanner = tx.approveRiskBanner(),
+            explanation = tx.accountActivationExplanation(),
+        )
+    }
+
+    private fun TxInfo.accountActivationExplanation(): TxHistoryDetailsUM.ExplanationUM? {
+        if (type !is TransactionType.AccountActivation) return null
+        val reserve = amount.format { crypto(cryptoCurrency = currency, ignoreSymbolPosition = true) }
+
+        return TxHistoryDetailsUM.ExplanationUM(
+            title = resourceReference(R.string.transaction_history_account_activation_explanation_title),
+            description = resourceReference(
+                id = R.string.transaction_history_account_activation_explanation_description,
+                formatArgs = wrappedList(currency.symbol, reserve),
+            ),
         )
     }
 
@@ -383,7 +397,8 @@ internal class OnChainTxToDetailsUMConverter(
             type is TransactionType.Lending ||
             type is TransactionType.IncentiveClaim ||
             type is TransactionType.Staking ||
-            type is TransactionType.Approve
+            type is TransactionType.Approve ||
+            type is TransactionType.AccountActivation
         return !isProtocolType || isPlainSend
     }
 
@@ -445,6 +460,7 @@ private fun TransactionType.amountSign(): AmountSign = when (this) {
     is TransactionType.Approve,
     is TransactionType.YieldSupply.Enter,
     is TransactionType.YieldSupply.Exit,
+    is TransactionType.AccountActivation,
     -> AmountSign.NONE
     else -> AmountSign.BY_DIRECTION
 }
@@ -478,7 +494,9 @@ private fun TxInfo.headerIcon(currency: CryptoCurrency): TxIcon {
         return TxIcon.Vector(Icons.ic_lightning_20)
     }
     return when (val type = type) {
-        is TransactionType.Approve -> TxIcon.Vector(Icons.ic_success_20)
+        is TransactionType.Approve,
+        is TransactionType.AccountActivation,
+        -> TxIcon.Vector(Icons.ic_success_20)
         is TransactionType.GaslessFee,
         is TransactionType.NetworkFee,
         -> TxIcon.Vector(Icons.ic_percent_20)

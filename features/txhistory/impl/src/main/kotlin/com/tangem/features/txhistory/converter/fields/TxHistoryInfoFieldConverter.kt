@@ -278,6 +278,7 @@ internal class TxHistoryInfoFieldConverter(
             is TransactionType.GaslessFee,
             is TransactionType.NetworkFee,
             is TransactionType.Lending,
+            is TransactionType.AccountActivation,
             -> null
         }
     }

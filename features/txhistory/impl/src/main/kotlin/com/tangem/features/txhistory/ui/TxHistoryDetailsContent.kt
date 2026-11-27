@@ -66,6 +66,14 @@ private fun SingleAssetContent(state: TxHistoryDetailsUM.SingleAsset, modifier: 
                     .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
         }
+        state.explanation?.let { explanation ->
+            TxHistoryDetailsExplanation(
+                state = explanation,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+        }
         TxHistoryDetailsStatusBanner(
             state = state.statusBanner,
             modifier = Modifier

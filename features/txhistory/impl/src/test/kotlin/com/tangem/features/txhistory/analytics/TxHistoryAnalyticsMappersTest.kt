@@ -55,6 +55,7 @@ internal class TxHistoryAnalyticsMappersTest : TxDetailsConverterTestBase() {
                 expected = "WithdrawAndDeactivateNative",
             ),
             TypeModel(onChain(TransactionType.IncentiveClaim), expected = "Incentive Claim"),
+            TypeModel(onChain(TransactionType.AccountActivation), expected = "Account Activation"),
             TypeModel(onChain(TransactionType.GaslessFee), expected = "Gasless Fee"),
             TypeModel(onChain(TransactionType.Operation(name = "Mint")), expected = "Mint"),
             TypeModel(onChain(TransactionType.UnknownOperation), expected = "Unknown"),

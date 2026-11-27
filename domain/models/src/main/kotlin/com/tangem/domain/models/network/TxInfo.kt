@@ -181,6 +181,15 @@ sealed interface TxInfo {
         data object IncentiveClaim : TransactionType
 
         /**
+         * The reserve the network locked out of the first funds the account received in order to create it (XRP
+         * Ledger). Not a transaction of its own: it shares the hash, the date and the status of the transfer that
+
+         * transfer paid its fee, so [TxInfo.fee] is zero.
+         */
+        @Serializable
+        data object AccountActivation : TransactionType
+
+        /**
          * A transaction that moved no coin — the wallet only paid the network fee of a token transfer. The fee
          * itself is in [TxInfo.fee].
          *
