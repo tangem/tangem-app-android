@@ -307,7 +307,35 @@ internal class VaultStateMapperTest {
                 expectedReady(
                     primary = addFunds(),
                     secondary = listOf(EarnActionItem(Withdraw())),
-                    position = expectedPosition(position, pendingWithdraw = BigDecimal("0.1")),
+                    position = expectedPosition(
+                        position = position,
+                        totalBalance = BigDecimal("0.1"),
+                        pendingWithdraw = BigDecimal("0.1"),
+                    ),
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN balance and pending withdrawal WHEN map THEN total balance includes the pending withdrawal`() {
+            // Arrange
+            val market = baseMarket()
+            val position = basePosition(balance = BigDecimal("1.5"), pendingWithdraw = BigDecimal("0.1"))
+            val state = loadedState(market, position)
+
+            // Act
+            val actual = mapper.map(state = state, minDeposit = MIN_DEPOSIT)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                expectedReady(
+                    primary = addFunds(),
+                    secondary = listOf(EarnActionItem(Withdraw())),
+                    position = expectedPosition(
+                        position = position,
+                        totalBalance = BigDecimal("1.6"),
+                        pendingWithdraw = BigDecimal("0.1"),
+                    ),
                 ),
             )
         }
@@ -505,7 +533,7 @@ internal class VaultStateMapperTest {
             } else {
                 EarnRow(
                     label = withdrawals,
-                    value = EarnValue.Text(combinedReference(stringReference("Expected within "), HOURS_48)),
+                    value = EarnValue.Text(combinedReference(stringReference("Up to "), HOURS_48)),
                     info = EarnRowInfo.Text(title = withdrawals, text = WITHDRAWALS_INFO),
                     kind = EarnRowKind.Withdrawals,
                 )
@@ -580,7 +608,7 @@ internal class VaultStateMapperTest {
                     stringReference("Withdraw whenever you like. Withdrawals are usually instant.")
                 } else {
                     combinedReference(
-                        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+                        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
                         pluralReference(R.plurals.common_hours, 48, wrappedList(48)),
                         stringReference("."),
                     )
@@ -592,17 +620,18 @@ internal class VaultStateMapperTest {
     private fun expectedPosition(
         position: EarnVaultPosition,
         earned: BigDecimal? = position.earned,
+        totalBalance: BigDecimal = position.balance,
         pendingWithdraw: BigDecimal? = null,
         freshness: EarnFreshness = EarnFreshness(asOf = MARKET_AS_OF, isStale = false),
     ) = EarnPositionState.Known(
         EarnPosition(
-            cryptoAmount = position.balance,
+            cryptoAmount = totalBalance,
             earned = earned,
             description = null,
             rows = listOfNotNull(
                 EarnRow(
                     label = resourceReference(R.string.token_details_balance_total),
-                    value = EarnValue.Amount(position.balance),
+                    value = EarnValue.Amount(totalBalance),
                 ),
                 pendingWithdraw?.let {
                     EarnRow(
@@ -637,7 +666,7 @@ internal class VaultStateMapperTest {
         val USUALLY_INSTANT = resourceReference(R.string.earn_product_details_usually_instant)
         val HOURS_48 = pluralReference(R.plurals.common_hours, 48, wrappedList(48))
         val WITHDRAWALS_INFO = combinedReference(
-            stringReference("Withdrawals are expected to complete within "),
+            stringReference("Withdrawals may take up to "),
             HOURS_48,
             stringReference(
                 ". Smaller withdrawals may be instant. Timing can vary with vault liquidity and market conditions.",

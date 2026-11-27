@@ -95,7 +95,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
     ): EarnPositionState = when {
         position != null -> EarnPositionState.Known(
             EarnPosition(
-                cryptoAmount = position.balance,
+                cryptoAmount = position.totalBalance,
                 earned = position.earned.takeUnless { position.isEarnedStale && !position.isStale },
                 description = null,
                 rows = positionRows(position),
@@ -110,7 +110,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
     private fun positionRows(position: EarnVaultPosition): List<EarnRow> = listOfNotNull(
         EarnRow(
             label = resourceReference(R.string.token_details_balance_total),
-            value = EarnValue.Amount(position.balance),
+            value = EarnValue.Amount(position.totalBalance),
         ),
         position.pendingWithdraw.takeIf { it > BigDecimal.ZERO }?.let { pending ->
             EarnRow(

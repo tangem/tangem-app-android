@@ -42,10 +42,10 @@ internal object VaultTexts {
     )
 
     fun withdrawalsValue(withdrawal: TextReference): TextReference =
-        combinedReference(stringReference("Expected within "), withdrawal)
+        combinedReference(stringReference("Up to "), withdrawal)
 
     fun withdrawalsInfo(withdrawal: TextReference): TextReference = combinedReference(
-        stringReference("Withdrawals are expected to complete within "),
+        stringReference("Withdrawals may take up to "),
         withdrawal,
         stringReference(
             ". Smaller withdrawals may be instant. Timing can vary with vault liquidity and market conditions.",
@@ -69,13 +69,13 @@ internal object VaultTexts {
     )
 
     fun takeItBackText(withdrawal: TextReference): TextReference = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
         withdrawal,
         stringReference("."),
     )
 
     fun takeItBackWithLockText(withdrawal: TextReference, lock: TextReference): TextReference = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
         withdrawal,
         stringReference(". After each deposit, withdrawals are locked for "),
         lock,

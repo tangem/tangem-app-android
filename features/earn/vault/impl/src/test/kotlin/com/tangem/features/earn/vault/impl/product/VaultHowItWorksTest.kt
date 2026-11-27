@@ -146,13 +146,13 @@ internal class VaultHowItWorksTest {
     private fun hours(count: Int) = pluralReference(R.plurals.common_hours, count, wrappedList(count))
 
     private fun withoutLock(withdrawal: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
         withdrawal,
         stringReference("."),
     )
 
     private fun withLock(withdrawal: TextReference, lock: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal completes within "),
+        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
         withdrawal,
         stringReference(". After each deposit, withdrawals are locked for "),
         lock,

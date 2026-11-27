@@ -54,7 +54,9 @@ internal class VaultSummaryConverter @Inject constructor(
     }
 
     private fun positionOf(state: VaultPositionState): EarnPositionSummary? = when (state) {
-        is VaultPositionState.Loaded -> state.position.takeIf { it.isHeld }?.let { EarnPositionSummary(it.balance) }
+        is VaultPositionState.Loaded -> state.position.takeIf { it.isHeld }?.let { held ->
+            EarnPositionSummary(held.totalBalance)
+        }
         is VaultPositionState.Unknown -> state.last?.takeIf { it.isHeld }?.let { EarnPositionSummary(null) }
         VaultPositionState.Loading, VaultPositionState.None -> null
     }
