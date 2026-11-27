@@ -67,6 +67,7 @@ internal class PolymarketSportsUMConverterTest {
             onEventClick = {},
             onOutcomeClick = { eventId, marketId, assetId -> clicks += Triple(eventId, marketId, assetId) },
             isPhaseTwoEnabled = true,
+            isSportsEnabled = true,
         )
 
         // Act
