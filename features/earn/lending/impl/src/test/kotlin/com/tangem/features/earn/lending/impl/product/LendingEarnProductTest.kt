@@ -85,7 +85,11 @@ internal class LendingEarnProductTest {
     private val currencies = MockCryptoCurrencyFactory()
     private val eth = currencies.createCoin(Blockchain.Ethereum)
     private val asset = LendingAsset(currency = eth, wrappedToken = null)
-    private val params = EarnProduct.Params(userWalletId = userWalletId, currency = eth)
+    private val params = EarnProduct.Params(
+        userWalletId = userWalletId,
+        currency = eth,
+        productId = LendingEarnProduct.ID,
+    )
 
     private val lendingSupplier: LendingSupplier = mockk()
     private val toggles: EarnFeatureToggles = mockk()

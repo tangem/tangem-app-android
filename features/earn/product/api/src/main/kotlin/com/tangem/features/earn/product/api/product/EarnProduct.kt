@@ -56,7 +56,8 @@ interface EarnProduct {
      */
     fun actionHandler(params: Params, navigator: EarnNavigator): EarnActionHandler
 
-    data class Params(val userWalletId: UserWalletId, val currency: CryptoCurrency)
+    /** @property productId the offer the screen shows: equals [id] for a product with a single offer per currency */
+    data class Params(val userWalletId: UserWalletId, val currency: CryptoCurrency, val productId: EarnProductId)
 }
 
 fun interface EarnActionHandler {
