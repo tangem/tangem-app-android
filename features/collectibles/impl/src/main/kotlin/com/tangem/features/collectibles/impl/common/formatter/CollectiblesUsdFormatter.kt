@@ -9,12 +9,18 @@ import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.collectibles.account.CollectiblesVaultCurrencies
 import java.math.BigDecimal
 
-/** Collectibles are priced in USD whatever the app currency is. */
-internal fun BigDecimal?.formatUsd(): String = format {
-    fiat(
+/**
+ * Collectibles are priced in USD whatever the app currency is.
+ *
+ * @param isDecimalsOptional drops the cents of a whole amount (`$500`); `false` keeps them (`$500.00`)
+ */
+internal fun BigDecimal?.formatUsd(isDecimalsOptional: Boolean = true): String = format {
+    val usd = fiat(
         fiatCurrencyCode = AppCurrency.Default.code,
         fiatCurrencySymbol = AppCurrency.Default.symbol,
-    ).optionalDecimals()
+    )
+
+    if (isDecimalsOptional) usd.optionalDecimals() else usd
 }
 
 /** @param minDecimals null keeps the default crypto format, at least two decimals */
