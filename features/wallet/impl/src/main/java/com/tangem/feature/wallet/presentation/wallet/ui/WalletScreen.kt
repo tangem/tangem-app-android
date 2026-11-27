@@ -80,7 +80,6 @@ import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.utils.annotations.RemoveWithToggle
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableMap
@@ -99,8 +98,6 @@ internal fun WalletScreen(
     tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -153,7 +150,6 @@ internal fun WalletScreen(
         tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent,
         polymarketComponent = polymarketComponent,
         behavior = behavior,
-        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
         isShtorkaBlurEnabled = isShtorkaBlurEnabled,
         isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
         shtorkaHeaderContent = shtorkaHeaderContent,
@@ -188,8 +184,6 @@ private fun WalletContent(
     behavior: TangemCollapsingAppBarBehavior,
     listStates: ImmutableMap<Int, LazyListState>,
     modifier: Modifier = Modifier,
-    @RemoveWithToggle("AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED")
-    isRedesignedAccountRowsEnabled: Boolean = false,
     isShtorkaBlurEnabled: () -> Boolean = { true },
     isShtorkaPartialExpansionSupported: Boolean = false,
     promoBannersBlockComponent: PromoBannersBlockComponent? = null,
@@ -379,7 +373,6 @@ private fun WalletContent(
                                         currentWallet = currentWallet,
                                         listState = listState,
                                         isBalanceHidden = state.isHidingMode,
-                                        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
                                         contentPadding = contentPadding,
                                         tangemPayComponent = tangemPayComponent,
                                         promoBannersBlockComponent = promoBannersBlockComponent?.takeIf {

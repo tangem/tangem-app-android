@@ -12,20 +12,12 @@
         "version": "undefined"
     },
     {
-        "name": "AND_15342_ORDER_FRAMEWORK_ENABLED",
-        "version": "6.10"
-    },
-    {
         "name": "AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED",
         "version": "6.11"
     },
     {
         "name": "TWI_1525_MONEY_ACCOUNT_YIELD_MODE_ENABLED",
         "version": "6.11"
-    },
-    {
-        "name": "TWI_1525_TANGEM_PAY_GROUP_ENABLED",
-        "version": "6.10"
     },
     {
         "name": "AND_19693_PAY_CARD_ACTIONS_ENABLED",

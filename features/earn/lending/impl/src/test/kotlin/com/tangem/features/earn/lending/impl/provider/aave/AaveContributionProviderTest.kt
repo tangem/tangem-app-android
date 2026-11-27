@@ -15,7 +15,6 @@ import com.tangem.domain.yield.supply.models.incentives.YieldIncentiveCampaign
 import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.domain.yield.supply.status.YieldModuleStatusProducer
 import com.tangem.domain.yield.supply.status.YieldModuleStatusSupplier
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.lending.impl.contribution.LendingContribution
 import com.tangem.features.earn.lending.impl.provider.LendingAsset
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
@@ -24,7 +23,6 @@ import com.tangem.test.mock.yield.MockYieldSupply
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -53,7 +51,6 @@ internal class AaveContributionProviderTest {
 
     private val statusSupplier: YieldModuleStatusSupplier = mockk()
     private val assetResolver: AaveAssetResolver = mockk()
-    private val toggles: EarnFeatureToggles = mockk()
     private val yieldSupplyRepository: YieldSupplyRepository = mockk()
     private val lendingProvider: LendingProvider = mockk()
 
@@ -62,33 +59,15 @@ internal class AaveContributionProviderTest {
         assetResolver = assetResolver,
         markets = AaveMarkets(yieldSupplyRepository),
         lendingProvider = lendingProvider,
-        earnFeatureToggles = toggles,
     )
 
     @BeforeEach
     fun setUp() {
-        clearMocks(statusSupplier, assetResolver, toggles, yieldSupplyRepository, lendingProvider)
-        every { toggles.isEarnEnabled } returns true
+        clearMocks(statusSupplier, assetResolver, yieldSupplyRepository, lendingProvider)
         every { yieldSupplyRepository.getMarketsFlow() } returns flowOf(emptyList())
         every { lendingProvider.performanceFee } returns BigDecimal("0.15")
         every { assetResolver.resolve(any()) } returns null
         every { assetResolver.resolve(eth) } returns asset
-    }
-
-    @Test
-    fun `GIVEN earn disabled WHEN contributions THEN single empty frame`() = runTest {
-        // Arrange
-        every { toggles.isEarnEnabled } returns false
-
-        // Act
-        val frames = provider.contributions(userWallet)
-
-        // Assert
-        frames.test {
-            assertThat(awaitItem()).isEqualTo(ContributionResolver.Empty)
-            awaitComplete()
-        }
-        verify(exactly = 0) { statusSupplier(any<YieldModuleStatusProducer.Params>()) }
     }
 
     @Test

@@ -21,16 +21,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.TextShimmer
-import com.tangem.core.ui.components.account.AccountIconSize
-import com.tangem.core.ui.components.account.toBoxSize
-import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.text.applyBladeBrush
-import com.tangem.core.ui.decorations.roundedShapeItemDecoration
-import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds.row.token.TangemTokenRow
-import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
-import com.tangem.core.ui.ds.row.token.internal.TokenRowTitle
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
@@ -46,13 +37,8 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
 import com.tangem.features.polymarket.impl.R
-import com.tangem.features.polymarket.impl.common.ui.PolymarketCardCornerRadius
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
-import com.tangem.features.polymarket.impl.walletblock.PREDICTION_ACCOUNT_ROW_ID
 import com.tangem.utils.StringsSigns.DASH_SIGN
-import com.tangem.utils.annotations.RemoveWithToggle
-import com.tangem.utils.extensions.addIf
-import kotlinx.collections.immutable.toImmutableList
 import com.tangem.core.ui.R as CoreUiR
 
 @Composable
@@ -60,38 +46,11 @@ internal fun PolymarketWalletBlockContent(
     state: PolymarketWalletBlockUM,
     isBalanceHidden: Boolean,
     modifier: Modifier = Modifier,
-    isRedesignedTokenRowsEnabled: Boolean = false,
 ) {
     when (state) {
         is PolymarketWalletBlockUM.Hidden -> Unit
-        is PolymarketWalletBlockUM.Content -> if (isRedesignedTokenRowsEnabled) {
+        is PolymarketWalletBlockUM.Content ->
             PolymarketAccountRow(state = state, isBalanceHidden = isBalanceHidden, modifier = modifier)
-        } else {
-            val rowUM = state.toRowUM()
-
-            // The overload the wallet's own account rows use: it pads the head slot the same way and takes the
-            // click from the model, so this row cannot drift from them
-            TangemTokenRow(
-                tokenRowUM = rowUM,
-                isBalanceHidden = isBalanceHidden,
-                modifier = modifier.roundedShapeItemDecoration(
-                    radius = PolymarketCardCornerRadius,
-                    currentIndex = 0,
-                    addDefaultPadding = false,
-                    lastIndex = 0,
-                    backgroundColor = TangemTheme.colors3.bg.secondary,
-                ),
-                headComponent = { headModifier ->
-                    TangemIcon(
-                        tangemIconUM = rowUM.headIconUM,
-                        modifier = headModifier.size(AccountIconSize.Default.toBoxSize()),
-                    )
-                },
-                titleComponent = { titleModifier ->
-                    TokenRowTitle(titleUM = rowUM.titleUM, modifier = titleModifier)
-                },
-            )
-        }
     }
 }
 
@@ -173,49 +132,6 @@ private fun PolymarketBalance(text: TextReference, state: PolymarketWalletBlockU
         )
     }
 }
-
-@RemoveWithToggle("AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED")
-@Composable
-private fun PolymarketWalletBlockUM.Content.toRowUM(): TangemTokenRowUM = TangemTokenRowUM.Content(
-    id = PREDICTION_ACCOUNT_ROW_ID,
-    headIconUM = TangemIconUM.Currency(
-        currencyIconState = CurrencyIconState.PredictionAccount(size = AccountIconSize.Default),
-    ),
-    titleUM = TangemTokenRowUM.TitleUM.Content(text = resourceReference(R.string.prediction_account_title)),
-    subtitleUM = TangemTokenRowUM.SubtitleUM.Content(
-        text = resourceReference(R.string.prediction_account_open_detailed_view),
-    ),
-    topEndContentUM = toEndContentUM(),
-    bottomEndContentUM = TangemTokenRowUM.EndContentUM.Empty,
-    onItemClick = onClick,
-    onItemLongClick = null,
-)
-
-@RemoveWithToggle("AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED")
-@Composable
-private fun PolymarketWalletBlockUM.Content.toEndContentUM(): TangemTokenRowUM.EndContentUM =
-    when (val balance = balance) {
-        is PolymarketWalletBlockUM.Balance.Loading -> TangemTokenRowUM.EndContentUM.Loading
-        // A dash, not a zero: a zero would claim the account is empty, which is exactly what is unknown
-        is PolymarketWalletBlockUM.Balance.Unknown -> endContent(text = stringReference(DASH_SIGN))
-        is PolymarketWalletBlockUM.Balance.Amount -> endContent(text = balance.text)
-    }
-
-@RemoveWithToggle("AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED")
-@Composable
-private fun PolymarketWalletBlockUM.Content.endContent(text: TextReference) = TangemTokenRowUM.EndContentUM.Content(
-    text = text,
-    isFlickering = isBalanceFlickering,
-    startIcons = buildList {
-        addIf(
-            element = TangemIconUM.Icon(
-                iconRes = CoreUiR.drawable.ic_error_sync_default_24,
-                tintReference = { TangemTheme.colors3.icon.secondary },
-            ),
-            condition = isBalanceFromCache,
-        )
-    }.toImmutableList(),
-)
 
 // region Preview
 @Preview(showBackground = true, widthDp = 360)
