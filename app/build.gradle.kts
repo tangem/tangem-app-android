@@ -476,7 +476,6 @@ dependencies {
 
     /** Other libraries */
     implementation(deps.arrow.fx)
-    implementation(deps.kotlin.immutable.collections)
     implementation(deps.material)
     implementation(deps.googlePlay.review)
     implementation(deps.googlePlay.services.wallet)
@@ -505,6 +504,7 @@ dependencies {
     testImplementation(deps.test.classgraph)
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
+    androidTestImplementation(projects.core.socket)
     androidTestImplementation(deps.test.junit.android)
     androidTestImplementation(deps.test.espresso)
     androidTestImplementation(deps.test.espresso.intents)

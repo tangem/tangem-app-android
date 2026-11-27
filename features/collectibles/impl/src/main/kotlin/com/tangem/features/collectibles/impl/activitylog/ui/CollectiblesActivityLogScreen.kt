@@ -82,6 +82,7 @@ internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, mod
             ContentUM.Loading -> ActivityLogSkeleton(contentPadding = contentPadding)
             is ContentUM.Content -> ActivityLogList(
                 items = content.items,
+                isBalanceHidden = state.isBalanceHidden,
                 listState = listState,
                 contentPadding = contentPadding,
             )
@@ -96,6 +97,7 @@ internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, mod
 @Composable
 private fun ActivityLogList(
     items: ImmutableList<ActivityItemUM>,
+    isBalanceHidden: Boolean,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -120,7 +122,7 @@ private fun ActivityLogList(
                         alpha = if (isUnderBand) 0f else 1f
                     },
                 )
-                is ActivityItemUM.Event -> TangemTransactionRow(state = item.row)
+                is ActivityItemUM.Event -> TangemTransactionRow(state = item.row, isBalanceHidden = isBalanceHidden)
             }
         }
     }
@@ -234,6 +236,7 @@ private fun CollectiblesActivityLogScreenPreview(
 private class CollectiblesActivityLogStateProvider : PreviewParameterProvider<CollectiblesActivityLogUM> {
     override val values = sequenceOf(
         CollectiblesActivityLogPreviewData.content,
+        CollectiblesActivityLogPreviewData.balanceHidden,
         CollectiblesActivityLogPreviewData.loading,
         CollectiblesActivityLogPreviewData.error,
     )

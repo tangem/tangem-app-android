@@ -37,10 +37,10 @@ internal class ChooseTokenListItemConverterAccountRowTest {
     private val token = MockAccounts.createPaymentAccountToken()
 
     @Test
-    fun `GIVEN redesigned rows enabled WHEN convert personal account THEN its row is built`() {
+    fun `GIVEN personal account WHEN convert personal account THEN its row is built`() {
         // Arrange
         val personal = personalStatus()
-        val converter = createConverter(accounts = listOf(personal), isRedesignedTokenRowsEnabled = true)
+        val converter = createConverter(accounts = listOf(personal))
 
         // Act
         val data = converter.convert() as TokenListUMData.AccountList
@@ -63,11 +63,10 @@ internal class ChooseTokenListItemConverterAccountRowTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled AND searching WHEN convert THEN account row is not clickable`() {
+    fun `GIVEN searching WHEN convert THEN account row is not clickable`() {
         // Arrange
         val converter = createConverter(
             accounts = listOf(personalStatus()),
-            isRedesignedTokenRowsEnabled = true,
             searchQuery = SearchQuery(token.name),
         )
 
@@ -80,10 +79,10 @@ internal class ChooseTokenListItemConverterAccountRowTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled WHEN convert payment account THEN its row uses the Visa avatar`() {
+    fun `GIVEN payment account WHEN convert payment account THEN its row uses the Visa avatar`() {
         // Arrange
         val payment = MockAccounts.createPaymentAccountStatus(cryptoCurrency = token)
-        val converter = createConverter(accounts = listOf(payment), isRedesignedTokenRowsEnabled = true)
+        val converter = createConverter(accounts = listOf(payment))
 
         // Act
         val data = converter.convert() as TokenListUMData.AccountList
@@ -98,7 +97,7 @@ internal class ChooseTokenListItemConverterAccountRowTest {
     }
 
     @Test
-    fun `GIVEN redesigned rows enabled AND no accounts WHEN convert grouped list THEN section precedes token rows`() {
+    fun `GIVEN no accounts WHEN convert grouped list THEN section precedes token rows`() {
         // Arrange
         val personal = personalStatus()
         val grouped = TokenList.GroupedByNetwork(
@@ -113,7 +112,6 @@ internal class ChooseTokenListItemConverterAccountRowTest {
         )
         val converter = createConverter(
             params = TokenConverterParams.Wallet(personal, grouped),
-            isRedesignedTokenRowsEnabled = true,
         )
 
         // Act
@@ -127,34 +125,6 @@ internal class ChooseTokenListItemConverterAccountRowTest {
         assertThat((data.rows.first() as TokenRowItemUM.Section).title).isEqualTo(
             resourceReference(R.string.wallet_network_group_title, wrappedList(token.network.name)),
         )
-    }
-
-    @Test
-    fun `GIVEN redesigned rows disabled AND no accounts WHEN convert THEN no token rows`() {
-        // Arrange
-        val personal = personalStatus()
-        val converter = createConverter(
-            params = TokenConverterParams.Wallet(personal, personal.tokenList),
-            isRedesignedTokenRowsEnabled = false,
-        )
-
-        // Act
-        val data = converter.convert() as TokenListUMData.TokenList
-
-        // Assert
-        assertThat(data.rows).isEmpty()
-    }
-
-    @Test
-    fun `GIVEN redesigned rows disabled WHEN convert THEN no account rows`() {
-        // Arrange
-        val converter = createConverter(accounts = listOf(personalStatus()), isRedesignedTokenRowsEnabled = false)
-
-        // Act
-        val data = converter.convert() as TokenListUMData.AccountList
-
-        // Assert
-        assertThat(data.accountRows).isEmpty()
     }
 
     private fun personalStatus(): AccountStatus.Personal = AccountStatus.Personal(
@@ -186,7 +156,6 @@ internal class ChooseTokenListItemConverterAccountRowTest {
 
     private fun createConverter(
         accounts: List<AccountStatus>,
-        isRedesignedTokenRowsEnabled: Boolean,
         searchQuery: SearchQuery = SearchQuery.Empty,
     ) = createConverter(
         params = TokenConverterParams.Account(
@@ -201,13 +170,11 @@ internal class ChooseTokenListItemConverterAccountRowTest {
             ),
             expandedAccounts = accounts.mapTo(mutableSetOf()) { it.account.accountId },
         ),
-        isRedesignedTokenRowsEnabled = isRedesignedTokenRowsEnabled,
         searchQuery = searchQuery,
     )
 
     private fun createConverter(
         params: TokenConverterParams,
-        isRedesignedTokenRowsEnabled: Boolean,
         searchQuery: SearchQuery = SearchQuery.Empty,
     ) = ChooseTokenListItemConverter(
         appCurrency = AppCurrency.Default,
@@ -219,8 +186,7 @@ internal class ChooseTokenListItemConverterAccountRowTest {
             paymentAccountTokens = PaymentAccountTokens.IssuedTokens,
             balanceFilter = BalanceFilter.All,
             isJointAccountsShown = false,
-            isRedesignedTokenRowsEnabled = isRedesignedTokenRowsEnabled,
-        ),
+            ),
     )
 
     private companion object {

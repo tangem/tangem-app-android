@@ -77,6 +77,7 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
 
     /** Test */
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

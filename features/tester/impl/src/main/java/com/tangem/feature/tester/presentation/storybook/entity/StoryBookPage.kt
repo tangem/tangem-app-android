@@ -505,6 +505,7 @@ internal data class TangemTokenIconStory(
     val hasIndicator: Boolean,
     val isIndicatorPurple: Boolean,
     val hasTopIcon: Boolean,
+    val hasImageRes: Boolean,
     val onUiStateChange: (UiStateVariant) -> Unit,
     val onSizeChange: (TangemTokenIcon.Size) -> Unit,
     val onUrlToggle: () -> Unit,
@@ -512,6 +513,7 @@ internal data class TangemTokenIconStory(
     val onIndicatorToggle: () -> Unit,
     val onIndicatorPurpleToggle: () -> Unit,
     val onTopIconToggle: () -> Unit,
+    val onImageResToggle: () -> Unit,
 ) : DsStoryBookPage {
 
     /** Selects which [TangemTokenIcon.UiState] the high-level overload is rendered with. */

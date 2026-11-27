@@ -70,6 +70,7 @@ dependencies {
 
     // region tests
     testImplementation(deps.arrow.core)
+    testImplementation(deps.kotlin.serialization.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(projects.common.test)

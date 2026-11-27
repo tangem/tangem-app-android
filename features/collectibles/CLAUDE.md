@@ -95,7 +95,7 @@ quirk here.) Impl has no `res/`, no `AndroidManifest.xml` and no `androidTest/`;
 ## Navigation
 
 ```
-AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComponent  (childStack "collectiblesStack")
+CollectiblesFeatureEntry(userWalletId, startRoute) → DefaultCollectiblesEntryComponent  (childStack "collectiblesStack")
   ├─ CollectiblesRoute.Onboarding(userWalletId) → CollectiblesOnboardingComponent → CollectiblesOnboardingModel
   │     account ready → router.replaceAll(Main(id), Stories)   [Stories pushed on top of Main]
   ├─ CollectiblesRoute.Stories                  → CollectiblesStoriesComponent    → CollectiblesStoriesModel
@@ -107,7 +107,7 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
   │           / PaymentInProgress (CollectiblesPaymentInProgressSheetComponent)
   │           / PackUnopened (CollectiblesPackUnopenedSheetComponent)
   │     "Open pack" on a banner or the unopened sheet → router.push(ConfirmOrder(machineId, turbo, reopenTxId))
-  │     "From Tangem wallet" → AppRoute.Swap(accountFlow = CollectiblesTopUp)   [app router]
+  │     "From Tangem wallet" → SwapFeatureEntry(accountFlow = CollectiblesTopUp)   [root router]
   │     embedded child (NOT a stack or slot entry): child(key = "discovery")
   │         → CollectiblesDiscoveryComponent → CollectiblesDiscoveryModel
   │             pack tap → Params.onPackClick → main: a pending pack's sheet, or router.push(MachineDetails(externalId))
@@ -128,12 +128,12 @@ AppRoute.Collectibles(userWalletId, startRoute) → DefaultCollectiblesEntryComp
   │     card tap → router.push(NftDetails(nftAddress, Owned))
   ├─ CollectiblesRoute.NftDetails(nftAddress, ownership) → CollectiblesNftDetailsComponent → CollectiblesNftDetailsModel (back → router.pop(); close → router.popTo(Main(id)))
   └─ CollectiblesRoute.PackOpenFailed(txId) → CollectiblesPackOpenFailedComponent → CollectiblesPackOpenFailedModel
-        terminal: close and system back → router.popTo(Main(id)); "Get assistance" → AppRoute.Usedesk (see Get assistance)
+        terminal: close and system back → router.popTo(Main(id)); "Get assistance" → UsedeskFeatureEntry (see Get assistance)
 ```
 
 **The feature decides nothing about where it opens** — the caller does, and the route says so:
-`AppRoute.Collectibles(userWalletId, startRoute)` with `CollectiblesStartRoute` (`Onboarding` / `Main`, in
-`common/routing/.../entity/CollectiblesStartRoute.kt`). `DefaultCollectiblesEntryComponent` maps it to the
+`CollectiblesFeatureEntry(userWalletId, startRoute)` with `CollectiblesStartRoute` (`Onboarding` / `Main`, in
+`api/.../CollectiblesStartRoute.kt`). `DefaultCollectiblesEntryComponent` maps it to the
 stack's `initialConfiguration` in one `when`; there is no gate and no loader route.
 
 **The wallet and the start screen are decided by `GetCollectiblesEntryUseCase` (`domain/collectibles`) and
@@ -145,7 +145,7 @@ when the account is `NotOnboarded`, on main otherwise. `CollectiblesBlockModel` 
 `PortfolioSelectorComponent` sheet in the block's own slot for `ChooseWallet`, then runs it again with the
 picked wallet. The region is not checked here — onboarding and main do it.
 
-Why there and not here: `AppRoute.Collectibles` is a full-screen entry of the root stack, and `Children`
+Why there and not here: `CollectiblesFeatureEntry` is a full-screen entry of the root stack, and `Children`
 draws only the active child, so a modal sheet raised inside this feature scrims an empty screen.
 
 Reached from three places: the feed tile (visibility from `CollectiblesFeatureToggles.isCollectiblesEnabled`

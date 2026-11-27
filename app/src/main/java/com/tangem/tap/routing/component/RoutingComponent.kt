@@ -2,7 +2,7 @@ package com.tangem.tap.routing.component
 
 import android.content.Intent
 import androidx.compose.runtime.Immutable
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import kotlinx.coroutines.flow.StateFlow

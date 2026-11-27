@@ -1,6 +1,6 @@
 package com.tangem.tap.routing.utils
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.tap.routing.component.RoutingComponent.Child
@@ -13,7 +13,7 @@ internal class ChildFactory @Inject constructor(
 ) {
 
     fun createChild(route: FeatureEntry, context: AppComponentContext): Child = when (route) {
-        is AppRoute.Initial -> Child.Initial
+        is InitialRoute -> Child.Initial
         else -> Child.ComposableComponent(featureComponentFactoryRegistry.create(context, route))
     }
 }

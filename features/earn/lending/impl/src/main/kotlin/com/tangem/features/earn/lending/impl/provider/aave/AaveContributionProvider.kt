@@ -10,7 +10,6 @@ import com.tangem.domain.yield.supply.models.status.YieldModuleStatus
 import com.tangem.domain.yield.supply.models.status.findFor
 import com.tangem.domain.yield.supply.status.YieldModuleStatusProducer
 import com.tangem.domain.yield.supply.status.YieldModuleStatusSupplier
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.lending.impl.contribution.LendingContribution
 import com.tangem.features.earn.lending.impl.product.netRateOf
 import com.tangem.features.earn.lending.impl.provider.LendingProvider
@@ -34,11 +33,10 @@ internal class AaveContributionProvider @Inject constructor(
     private val assetResolver: AaveAssetResolver,
     private val markets: AaveMarkets,
     private val lendingProvider: LendingProvider,
-    private val earnFeatureToggles: EarnFeatureToggles,
 ) : BalanceContributionProvider {
 
     override fun contributions(userWallet: UserWallet): Flow<ContributionResolver> {
-        if (!earnFeatureToggles.isEarnEnabled || !userWallet.isMultiCurrency) return flowOf(ContributionResolver.Empty)
+        if (!userWallet.isMultiCurrency) return flowOf(ContributionResolver.Empty)
 
         return combine(
             statusSupplier(YieldModuleStatusProducer.Params(userWallet.walletId)).distinctUntilChanged(),
