@@ -54,6 +54,8 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val cosign: CosignRequestRowUM? = null,
         /** Sign/Signed/Rejected action and its caption, shown together with [cosign]. `null` alongside it. */
         val cosignAction: CosignActionUM? = null,
+        /** What the transaction means for the account, for a type the user is not expected to recognize on its own */
+        val explanation: ExplanationUM? = null,
     ) : TxHistoryDetailsUM
 
     /**
@@ -102,6 +104,12 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         /** Visual identity of the [StatusBannerUM] — drives the plaque colors, the trailing glyph and the title motion. */
         enum class Style { Info, Success, Warning, Error, Refunded, Expired }
     }
+
+    /** Informational plaque of the single-asset card: a question as the [title], the answer as the [description] */
+    data class ExplanationUM(
+        val title: TextReference,
+        val description: TextReference,
+    )
 
     /**
      * Bottom call-to-action of the two-asset card, shown only on the provider-actionable terminals of an express deal
