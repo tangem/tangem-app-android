@@ -466,6 +466,38 @@ internal class SdkTransactionHistoryItemConverterTest {
             .inOrder()
     }
 
+    @Test
+    fun `GIVEN a payment that created the account and its activation WHEN convertList THEN two rows in that order`() {
+        // Arrange
+        val xrpConverter = createConverter(
+            currency = MockCryptoCurrencyFactory().createCoin(Blockchain.XRP),
+            currencyAddresses = listOf(Address(XRP_WALLET)),
+        )
+        val payment = xrpItem(
+            type = TransactionHistoryItem.TransactionType.Transfer,
+            isOutgoing = false,
+            source = XRP_SENDER,
+            amount = BigDecimal.TEN,
+            fee = BigDecimal("0.000012"),
+        )
+        val activation = xrpItem(
+            type = TransactionHistoryItem.TransactionType.AccountActivation,
+            isOutgoing = true,
+            source = XRP_WALLET,
+            amount = BigDecimal.ONE,
+            fee = BigDecimal.ZERO,
+        )
+
+        // Act
+        val actual = xrpConverter.convertList(listOf(payment, activation))
+
+        // Assert
+        assertThat(actual).containsExactly(
+            xrpConverter.convert(payment),
+            xrpConverter.convert(activation),
+        ).inOrder()
+    }
+
     private val lendingConverter = createConverter(
         smartContractMethods = mapOf(
             EthereumYieldSupplyEnterWithNativeCallData.METHOD_ID to yieldModuleMethod("enterProtocolByOwnerWithNative"),
@@ -588,6 +620,26 @@ internal class SdkTransactionHistoryItemConverterTest {
         fee = fee,
     )
 
+    private fun xrpItem(
+        type: TransactionHistoryItem.TransactionType,
+        isOutgoing: Boolean,
+        source: String,
+        amount: BigDecimal,
+        fee: BigDecimal,
+    ) = TransactionHistoryItem(
+        txHash = TX_HASH,
+        timestamp = 0L,
+        isOutgoing = isOutgoing,
+        destinationType = TransactionHistoryItem.DestinationType.Single(
+            addressType = TransactionHistoryItem.AddressType.User(XRP_WALLET),
+        ),
+        sourceType = TransactionHistoryItem.SourceType.Single(source),
+        status = TransactionHistoryItem.TransactionStatus.Confirmed,
+        type = type,
+        amount = Amount(value = amount, blockchain = Blockchain.XRP),
+        fee = Amount(value = fee, blockchain = Blockchain.XRP),
+    )
+
     internal data class InteractionModel(
         val type: TransactionHistoryItem.TransactionType,
         val isOutgoing: Boolean,
@@ -596,6 +648,8 @@ internal class SdkTransactionHistoryItemConverterTest {
 
     private companion object {
         const val TX_HASH = "0xhash"
+        const val XRP_WALLET = "rWalletAddress0000000000000000000"
+        const val XRP_SENDER = "rCounterparty000000000000000000000"
         const val SELECTOR_LENGTH = 10
         const val USDT = "0xdac17f958d2ee523a2206206994597c13d831ec7"
         const val YIELD_MODULE_ADDRESS = "0x4444444444444444444444444444444444444444"

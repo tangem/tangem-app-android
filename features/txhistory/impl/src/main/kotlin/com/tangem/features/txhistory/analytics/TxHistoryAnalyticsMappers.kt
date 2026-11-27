@@ -42,6 +42,7 @@ private fun TxInfo.TransactionType.toAnalyticsType(isOutgoing: Boolean): String 
     is TxInfo.TransactionType.YieldSupply -> "Yield Supply"
     is TxInfo.TransactionType.Lending -> lendingAnalyticsType()
     TxInfo.TransactionType.IncentiveClaim -> "Incentive Claim"
+    TxInfo.TransactionType.AccountActivation -> "Account Activation"
     TxInfo.TransactionType.GaslessFee -> "Gasless Fee"
     is TxInfo.TransactionType.NetworkFee -> "Network Fee"
     is TxInfo.TransactionType.Operation -> name
