@@ -37,7 +37,6 @@ import kotlinx.collections.immutable.toPersistentList
 internal fun WalletListContent(
     currentWallet: WalletUM,
     isBalanceHidden: Boolean,
-    isRedesignedAccountRowsEnabled: Boolean,
     listState: LazyListState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
@@ -133,7 +132,6 @@ internal fun WalletListContent(
                 walletTokensListUM = currentWallet.tokensListUM,
                 modifier = movableItemModifier,
                 isBalanceHidden = isBalanceHidden,
-                isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
             )
 
             nftCollections2(state = currentWallet, itemModifier = itemModifier)

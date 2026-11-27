@@ -265,7 +265,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                     actualCardLimit = productInstance.actualCardLimit,
                     adminCardLimit = productInstance.adminCardLimit,
                 ),
-                frozenState = resolveFrozenState(productInstance = productInstance, cardId = cardId),
+                frozenState = productInstance.frozenState,
                 lastDigits = cardInfo?.lastFourDigits.orEmpty(),
                 images = cardInfo?.images ?: tariffPlan?.plan?.images.orEmpty(),
                 state = cardState,
@@ -273,16 +273,6 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
                 cardType = cardInfo?.cardType ?: TangemPayCardType.UNDEFINED,
             )
         }
-    }
-
-    private suspend fun resolveFrozenState(
-        productInstance: CustomerInfo.ProductInstance,
-        cardId: String,
-    ): TangemPayCardFrozenState {
-        if (tangemPayFeatureToggles.isOrderFrameworkEnabled) return productInstance.frozenState
-
-        val isChanging = cardDetailsRepository.cardFrozenStateSync(cardId) == TangemPayCardFrozenState.Pending
-        return if (isChanging) TangemPayCardFrozenState.Pending else productInstance.frozenState
     }
 
     private suspend fun CustomerInfo.buildLoadedState(
