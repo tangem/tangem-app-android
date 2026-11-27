@@ -76,6 +76,7 @@ internal fun eventChartFixture(sample: EventChartSample, revision: Int, now: Lon
                 ),
             ),
             version = PolymarketMarketVersion.V2,
+            sportsMarketType = "moneyline".takeIf { sample == EventChartSample.Sports },
         )
     }
     return PolymarketEvent(

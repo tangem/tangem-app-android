@@ -15,6 +15,7 @@ import com.tangem.features.polymarket.impl.common.ui.chart.PolymarketProbability
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
+import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -56,18 +57,41 @@ internal class PolymarketEventChartControllerTest {
     }
 
     @Test
-    fun `GIVEN sports metadata WHEN resumed THEN no chart or history requests`() = runTest {
+    fun `GIVEN match with moneyline and spread WHEN resumed THEN history of moneyline alone is requested`() = runTest {
         // Arrange
+        stubHistory()
         val controller = controller()
+        val match = event.copy(
+            gameId = "fixture-1",
+            teams = createSoccerMatchTeams(),
+            totalMarketsCount = 2,
+            markets = listOf(
+                createPolymarketMarket(
+                    id = "winner",
+                    sportsMarketType = "moneyline",
+                    outcomes = listOf(createPolymarketOutcome("home", "Home"), createPolymarketOutcome("away", "Away")),
+                ),
+                createPolymarketMarket(id = "spread", sportsMarketType = "spreads", orderIndex = 1),
+            ),
+        )
 
         // Act
         controller.onResume()
-        controller.update(event.copy(gameId = "fixture-1"))
+        controller.update(match)
         runCurrent()
 
         // Assert
-        assertThat(controller.state.value).isNull()
-        coVerify(exactly = 0) { getHistory(any(), any(), any()) }
+        coVerify(exactly = 1) {
+            getHistory(
+                match,
+                setOf(
+                    PolymarketHistoryToken("winner", "home", PolymarketMarketVersion.V1),
+                    PolymarketHistoryToken("winner", "away", PolymarketMarketVersion.V1),
+                ),
+                any(),
+            )
+        }
+        assertThat(controller.chart().series.map { it.title }).containsExactly("Home", "Away").inOrder()
     }
 
     @Test
