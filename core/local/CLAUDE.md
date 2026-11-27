@@ -17,11 +17,10 @@ Owned by the core Android team.
 - **Runtime state** — in-memory stores `RuntimeStateStore`, `RuntimeSharedStore`,
   `RuntimeSharedMapStore` (+ `KotlinxDataStoreSerializer`).
 - **DataStore utilities** — `AppDataStoreFactory`, `DeleteObsoleteFileMigration` (drops the file of a
-  renamed store), `MoshiDataStoreSerializer`, `MoshiTypesExt`, `DataStoreExt`.
+  renamed store), `MoshiTypesExt`, `DataStoreExt`.
 - **Connectivity** — `NetworkConnectionManager`.
 - **Moshi** — the `@SdkMoshi` qualifier, `SdkMoshiConfigurer` extension point and `PersistedModelGuard`: add
-  it right before KotlinJsonAdapterFactory to every Moshi that writes to disk (deprecated
-  `MoshiDataStoreSerializer` aside).
+  it right before KotlinJsonAdapterFactory to every Moshi that writes to disk.
 
 ## Rules
 

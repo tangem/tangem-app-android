@@ -39,7 +39,6 @@ internal class OnrampStateFactory(
         currency: String,
         onClose: () -> Unit,
         openSettings: () -> Unit,
-        isNewDesignSystemEnabled: Boolean = false,
     ): OnrampMainComponentUM.InitialLoading {
         return OnrampMainComponentUM.InitialLoading(
             errorNotification = null,
@@ -50,17 +49,8 @@ internal class OnrampStateFactory(
                     onCloseClick = onClose,
                     enabled = true,
                 ),
-                endButtonUM = if (isNewDesignSystemEnabled) {
-                    null
-                } else {
-                    TopAppBarButtonUM.Icon(
-                        iconRes = R.drawable.ic_more_vertical_24,
-                        onClicked = openSettings,
-                        isEnabled = false,
-                    )
-                },
-                countryButtonUM = OnrampCountryButtonUM(flagUrl = null, isEnabled = false, onClick = openSettings)
-                    .takeIf { isNewDesignSystemEnabled },
+                endButtonUM = null,
+                countryButtonUM = OnrampCountryButtonUM(flagUrl = null, isEnabled = false, onClick = openSettings),
             ),
         )
     }

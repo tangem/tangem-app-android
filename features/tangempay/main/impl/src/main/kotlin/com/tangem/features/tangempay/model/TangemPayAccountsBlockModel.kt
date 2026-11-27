@@ -35,7 +35,6 @@ import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.repository.OnboardingRepository
 import com.tangem.features.moneyaccount.main.component.MoneyAccountRowComponent
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.kyc.KycRejectedComponent
 import com.tangem.features.tangempay.model.converter.TangemPayGroupConverter
@@ -63,7 +62,6 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier,
     private val expandedAccountsHolder: MainExpandedAccountsHolder,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val onboardingRepository: OnboardingRepository,
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher,
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase,
@@ -225,7 +223,6 @@ internal class TangemPayAccountsBlockModel @Inject constructor(
         payment: TangemPayMainUM,
         expandedAccounts: Set<AccountId>,
     ): TangemPayGroupUM {
-        if (!tangemPayFeatureToggles.isMainGroupEnabled) return TangemPayGroupUM.Hidden
         return TangemPayGroupConverter(expandedAccounts = expandedAccounts, intents = this).convert(
             paymentStatus = paymentStatus,
             moneyStatus = moneyStatus,

@@ -6,9 +6,7 @@ import androidx.compose.runtime.getValue
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.features.onramp.alloffers.model.AllOffersModel
-import com.tangem.features.onramp.alloffers.ui.AllOffersContentSheet
 import com.tangem.features.onramp.alloffers.ui.AllOffersContentSheetDs
-import com.tangem.features.onramp.featuretoggles.OnrampFeatureToggles
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -16,7 +14,6 @@ import dagger.assisted.AssistedInject
 internal class DefaultAllOffersComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted private val params: AllOffersComponent.Params,
-    private val onrampFeatureToggles: OnrampFeatureToggles,
 ) : AllOffersComponent, AppComponentContext by context {
 
     private val model: AllOffersModel = getOrCreateModel(params)
@@ -28,21 +25,12 @@ internal class DefaultAllOffersComponent @AssistedInject constructor(
     @Composable
     override fun BottomSheet() {
         val state by model.state.collectAsState()
-        if (onrampFeatureToggles.isNewDesignSystemEnabled) {
-            AllOffersContentSheetDs(
-                state = state,
-                marketingBannerComponent = params.marketingBannerComponent,
-                linkedMarketingBannerComponent = params.linkedMarketingBannerComponent,
-                onCloseClick = { dismiss() },
-            )
-        } else {
-            AllOffersContentSheet(
-                state = state,
-                marketingBannerComponent = params.marketingBannerComponent,
-                linkedMarketingBannerComponent = params.linkedMarketingBannerComponent,
-                onCloseClick = { dismiss() },
-            )
-        }
+        AllOffersContentSheetDs(
+            state = state,
+            marketingBannerComponent = params.marketingBannerComponent,
+            linkedMarketingBannerComponent = params.linkedMarketingBannerComponent,
+            onCloseClick = { dismiss() },
+        )
     }
 
     @AssistedFactory

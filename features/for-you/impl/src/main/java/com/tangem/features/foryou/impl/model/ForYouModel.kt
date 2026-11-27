@@ -64,7 +64,6 @@ import com.tangem.features.foryou.impl.model.transformer.SetPortfolioReviewTrans
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingFeatureEntry
 import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.PaginationStatus
@@ -102,7 +101,6 @@ internal class ForYouModel @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val walletHeaderConverter: ForYouWalletHeaderConverter,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val earnOverviewSupplier: EarnOverviewSupplier,
 ) : Model() {
 
@@ -187,7 +185,6 @@ internal class ForYouModel @Inject constructor(
                     }.toPersistentList().asSingleForYouGroup(),
                 ),
                 portfolioFilter = TangemFilterItemUM.Loading(id = ForYouPortfolioFilterConverter.ID),
-                isRedesignedTokenRowsEnabled = walletFeatureToggles.isRedesignedTokenRowsEnabled,
                 portfolioReviewUM = PortfolioReviewUM.Loading(
                     marketChartUM = MarketChartUM.NoData(
                         title = resourceReference(R.string.market_chart_can_not_load_data),

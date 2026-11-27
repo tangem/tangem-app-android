@@ -119,7 +119,7 @@ internal class ForYouEarnOpportunitiesConverter(
     }
 
     /**
-     * The banner marks a currency with Earn products (and the Earn toggle on); a headline alone also exists for plain
+     * The banner marks a currency with Earn products; a headline alone also exists for plain
      * Staking and Yield Mode rates, which keep their own rows.
      */
     private fun resolveEarnOverviewApy(

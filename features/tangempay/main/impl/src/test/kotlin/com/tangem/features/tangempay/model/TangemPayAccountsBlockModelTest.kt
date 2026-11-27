@@ -12,7 +12,6 @@ import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.repository.OnboardingRepository
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.test.mock.MockAccounts
@@ -31,7 +30,6 @@ internal class TangemPayAccountsBlockModelTest {
 
     private val singleAccountStatusListSupplier: SingleAccountStatusListSupplier = mockk()
     private val expandedAccountsHolder: MainExpandedAccountsHolder = mockk(relaxUnitFun = true)
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
     private val onboardingRepository: OnboardingRepository = mockk()
     private val paymentAccountStatusFetcher: PaymentAccountStatusFetcher = mockk()
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
@@ -45,7 +43,6 @@ internal class TangemPayAccountsBlockModelTest {
         clearMocks(
             singleAccountStatusListSupplier,
             expandedAccountsHolder,
-            tangemPayFeatureToggles,
             onboardingRepository,
             paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase,
@@ -159,7 +156,6 @@ internal class TangemPayAccountsBlockModelTest {
             dispatchers = scope.createTestingCoroutineDispatcherProvider(),
             singleAccountStatusListSupplier = singleAccountStatusListSupplier,
             expandedAccountsHolder = expandedAccountsHolder,
-            tangemPayFeatureToggles = tangemPayFeatureToggles,
             onboardingRepository = onboardingRepository,
             paymentAccountStatusFetcher = paymentAccountStatusFetcher,
             sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,

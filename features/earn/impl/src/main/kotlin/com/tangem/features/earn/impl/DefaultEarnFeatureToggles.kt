@@ -8,9 +8,6 @@ internal class DefaultEarnFeatureToggles(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : EarnFeatureToggles {
 
-    override val isEarnEnabled: Boolean
-        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1676_EARN_ENABLED)
-
     override val isGauntletVaultEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1869_GAUNTLET_VAULT_ENABLED)
 }

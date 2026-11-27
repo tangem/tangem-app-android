@@ -34,7 +34,6 @@ import com.tangem.features.commonfeatures.api.choosetoken.model.TokenListUMData
 import com.tangem.features.commonfeatures.api.choosetoken.model.AccountRowUM
 import com.tangem.features.commonfeatures.impl.R
 import com.tangem.features.commonfeatures.impl.choosetoken.model.ClickIntents
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.extensions.isZero
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentList
@@ -46,8 +45,6 @@ internal data class ConverterConfig(
     val paymentAccountTokens: PaymentAccountTokens,
     val balanceFilter: BalanceFilter,
     val isJointAccountsShown: Boolean,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    val isRedesignedTokenRowsEnabled: Boolean = false,
 )
 
 internal class ChooseTokenListItemConverter(
@@ -194,8 +191,7 @@ internal class ChooseTokenListItemConverter(
             tokensList = accountItems.map(AccountItem::portfolio).toPersistentList(),
             totalTokensCount = accountItems.sumOf { item -> item.portfolio.tokensItemsList.size },
             accountRows = accountItems
-                .mapNotNull { item -> item.row?.let { row -> item.portfolio.id to row } }
-                .toMap()
+                .associate { item -> item.portfolio.id to item.row }
                 .toImmutableMap(),
         )
     }
@@ -219,15 +215,11 @@ internal class ChooseTokenListItemConverter(
         )
         val accountItem = converter.convert(displayedTokenList.totalFiatBalance)
         val items = displayedTokenList.toUmData(tokenStatusConverter(this)).tokensList
-        val row = if (config.isRedesignedTokenRowsEnabled) {
-            rowConverter.accountRow(
-                account = this,
-                displayed = displayedStatus,
-                onClick = { onItemClick(account) }.takeIf { !isSearchingState },
-            )
-        } else {
-            null
-        }
+        val row = rowConverter.accountRow(
+            account = this,
+            displayed = displayedStatus,
+            onClick = { onItemClick(account) }.takeIf { !isSearchingState },
+        )
 
         val portfolio = TokensListPortfolioItemConverter(
             tokenItemUM = accountItem,
@@ -270,7 +262,7 @@ internal class ChooseTokenListItemConverter(
     ): TokenListUMData {
         val filtered = filterTokenList(tokenListParam, account)
         val data = filtered.toUmData(tokenConverter)
-        return if (data is TokenListUMData.TokenList && config.isRedesignedTokenRowsEnabled) {
+        return if (data is TokenListUMData.TokenList) {
             data.copy(rows = rowConverter.tokenRows(filtered, account).toPersistentList())
         } else {
             data
@@ -355,15 +347,11 @@ internal class ChooseTokenListItemConverter(
             subtitle2State = null,
             onItemLongClick = null,
         )
-        val row = if (config.isRedesignedTokenRowsEnabled) {
-            rowConverter.paymentRow(
-                account = this,
-                currencies = paymentCurrencies,
-                onClick = { onAccountItemClick(account, isExpanded) }.takeIf { !isSearchingState },
-            )
-        } else {
-            null
-        }
+        val row = rowConverter.paymentRow(
+            account = this,
+            currencies = paymentCurrencies,
+            onClick = { onAccountItemClick(account, isExpanded) }.takeIf { !isSearchingState },
+        )
         val tokenConverter = tokenStatusConverter(this)
         val filtered = paymentCurrencies.map { currency -> TokensListItemUM.Token(tokenConverter.convert(currency)) }
 
@@ -376,5 +364,5 @@ internal class ChooseTokenListItemConverter(
         return AccountItem(portfolio = portfolio, row = row)
     }
 
-    private class AccountItem(val portfolio: TokensListItemUM.Portfolio, val row: AccountRowUM?)
+    private class AccountItem(val portfolio: TokensListItemUM.Portfolio, val row: AccountRowUM)
 }

@@ -71,7 +71,6 @@ import com.tangem.features.foryou.impl.model.converter.earnOpportunities.createE
 import com.tangem.features.foryou.impl.model.converter.earnOpportunities.items
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.staking.api.StakingFeatureEntry
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -117,9 +116,6 @@ internal class ForYouModelTest {
     private val router: Router = mockk(relaxUnitFun = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     private val earnOverviewSupplier: EarnOverviewSupplier = mockk()
-    private val walletFeatureToggles: WalletFeatureToggles = mockk {
-        every { isRedesignedTokenRowsEnabled } returns false
-    }
 
     // A working controller fake: selecting accounts pushes them into the flow the model observes.
     private val selectedAccountsFlow = MutableStateFlow<Set<AccountId>>(emptySet())
@@ -1256,7 +1252,6 @@ internal class ForYouModelTest {
             portfolioSelectorController = portfolioSelectorController,
             walletHeaderConverter = walletHeaderConverter,
             analyticsEventHandler = analyticsEventHandler,
-            walletFeatureToggles = walletFeatureToggles,
             earnOverviewSupplier = earnOverviewSupplier,
         ).also { model = it }
     }

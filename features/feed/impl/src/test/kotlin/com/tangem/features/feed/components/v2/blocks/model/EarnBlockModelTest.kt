@@ -186,7 +186,6 @@ internal class EarnBlockModelTest {
         stakingAvailabilityListUseCase = stakingAvailabilityListUseCase,
         yieldSupplyApyFlowUseCase = yieldSupplyApyFlowUseCase,
         getTopEarnTokensUseCase = getTopEarnTokensUseCase,
-        earnFeatureToggles = mockk(relaxed = true),
     )
 
     private fun wallet(id: UserWalletId, isLocked: Boolean = false): UserWallet = mockk<UserWallet.Hot> {

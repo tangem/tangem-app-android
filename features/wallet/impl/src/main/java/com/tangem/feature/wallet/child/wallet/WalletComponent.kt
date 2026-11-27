@@ -42,7 +42,6 @@ import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.send.api.SendFeatureEntry
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.features.pushnotifications.api.PushNotificationsBottomSheetComponent
 import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
@@ -80,7 +79,6 @@ internal class WalletComponent @AssistedInject constructor(
     private val tokenReceiveComponentFactory: TokenReceiveComponent.Factory,
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
-    private val walletFeatureToggles: WalletFeatureToggles,
     private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
@@ -377,7 +375,6 @@ internal class WalletComponent @AssistedInject constructor(
             },
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
-            isRedesignedAccountRowsEnabled = walletFeatureToggles.isRedesignedAccountRowsEnabled,
             isShtorkaBlurEnabled = { isShtorkaBlurEnabled },
             isShtorkaPartialExpansionSupported = isShtorkaPartialExpansionSupported,
             shtorkaHeaderContent = { sheetExpansion, onExpandSheet ->

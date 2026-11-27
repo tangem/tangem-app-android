@@ -16,7 +16,6 @@ import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockUM
 import com.tangem.features.tangempay.entity.TangemPayMainUM
 import com.tangem.features.moneyaccount.main.entity.MoneyAccountMainUM
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.logging.TangemLogger
 import java.math.BigDecimal
 
@@ -32,10 +31,6 @@ internal class SetTokenListTransformer(
     private val isAccountsModeEnabled: Boolean,
     private val isHotBackedUp: Boolean? = null,
     private val jointPendingOperations: List<JointPendingOperation> = emptyList(),
-    private val isRedesignedAccountRowsEnabled: Boolean = false,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    private val isRedesignedTokenRowsEnabled: Boolean = false,
-    private val isTangemPayGroupEnabled: Boolean = false,
     private val isMoneyAccountYieldModeEnabled: Boolean = false,
 ) : WalletStateTransformer(userWallet.walletId) {
 
@@ -185,7 +180,7 @@ internal class SetTokenListTransformer(
         tangemPayMainUM: TangemPayMainUM,
         moneyAccountMainUM: MoneyAccountMainUM,
     ): TangemPayGroupUM {
-        if (!isTangemPayGroupEnabled || params !is TokenConverterParams.Account) return TangemPayGroupUM.Hidden
+        if (params !is TokenConverterParams.Account) return TangemPayGroupUM.Hidden
         val accountStatuses = params.accountList.accountStatuses
         return TangemPayGroupConverter(
             expandedAccounts = params.expandedAccounts,
@@ -228,8 +223,6 @@ internal class SetTokenListTransformer(
             isAccountsModeEnabled = isAccountsModeEnabled,
             expandedAccounts = params.expandedAccounts,
             jointPendingOperations = jointPendingOperations,
-            isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
-            isRedesignedTokenRowsEnabled = isRedesignedTokenRowsEnabled,
         ).convert(value = params.accountList)
     }
 }

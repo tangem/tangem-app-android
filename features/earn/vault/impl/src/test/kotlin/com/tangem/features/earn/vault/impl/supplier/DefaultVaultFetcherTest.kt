@@ -47,7 +47,6 @@ internal class DefaultVaultFetcherTest {
     fun setUp() {
         clearMocks(networkStatusFetcher, networkStatusSupplier, toggles)
         repository = FakeEarnVaultRepository()
-        every { toggles.isEarnEnabled } returns true
         every { toggles.isGauntletVaultEnabled } returns true
         coEvery { networkStatusFetcher(any()) } returns Unit.right()
         every {

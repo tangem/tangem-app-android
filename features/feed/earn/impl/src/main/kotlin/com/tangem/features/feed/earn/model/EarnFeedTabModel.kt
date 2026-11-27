@@ -20,7 +20,6 @@ import com.tangem.domain.staking.GetStakingAvailabilityUseCase
 import com.tangem.domain.yield.supply.usecase.YieldSupplyGetAvailabilityUseCase
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioManager
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorBridge
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
 import com.tangem.features.feed.earn.components.EarnNetworkFilterComponent
 import com.tangem.features.feed.earn.components.EarnTypeFilterComponent
@@ -64,7 +63,6 @@ internal class EarnFeedTabModel @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val addToPortfolioManagerFactory: AddToPortfolioManager.Factory,
     portfolioSelectorBridgeFactory: PortfolioSelectorBridge.Factory,
-    private val earnFeatureToggles: EarnFeatureToggles,
     private val getStakingAvailabilityUseCase: GetStakingAvailabilityUseCase,
     private val yieldSupplyGetAvailabilityUseCase: YieldSupplyGetAvailabilityUseCase,
     private val feedEntryController: FeedEntryController,
@@ -91,7 +89,7 @@ internal class EarnFeedTabModel @Inject constructor(
         createEarnTokensListConfig(
             filter = appliedFilter.value,
             earnNetworks = earnNetworks.value,
-            isVaultsIncluded = earnFeatureToggles.isEarnEnabled,
+            isVaultsIncluded = true,
         )
     }
 
@@ -100,7 +98,6 @@ internal class EarnFeedTabModel @Inject constructor(
     private val addToPortfolioLauncher = EarnAddToPortfolioLauncher(
         addToPortfolioManagerFactory = addToPortfolioManagerFactory,
         portfolioSelectorBridgeFactory = portfolioSelectorBridgeFactory,
-        earnFeatureToggles = earnFeatureToggles,
         getStakingAvailabilityUseCase = getStakingAvailabilityUseCase,
         yieldSupplyGetAvailabilityUseCase = yieldSupplyGetAvailabilityUseCase,
         analyticsEventHandler = analyticsEventHandler,
@@ -228,7 +225,7 @@ internal class EarnFeedTabModel @Inject constructor(
 
     private fun subscribeToMostlyUsed() {
         modelScope.launch(dispatchers.default) {
-            getTopEarnTokensUseCase(isVaultsIncluded = earnFeatureToggles.isEarnEnabled).collect { earnResult ->
+            getTopEarnTokensUseCase(isVaultsIncluded = true).collect { earnResult ->
                 stateController.update(
                     UpdateOpportunitiesStateTransformer(
                         earnResult = earnResult,

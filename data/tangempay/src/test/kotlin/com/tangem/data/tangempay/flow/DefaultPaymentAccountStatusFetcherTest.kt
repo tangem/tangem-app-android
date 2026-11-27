@@ -259,7 +259,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         coEvery { getCustomerSummaryUseCase(userWalletId, CachePolicy.CACHE_FIRST) } returns
             TangemPayApiError.Unspecified.left()
         coEvery { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, unresolvedSummary) } returns null
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
         every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
     }
 
@@ -283,8 +282,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         every { tangemPayCurrencyFactory.createNetworkStatuses(any(), any(), any()) } returns emptyList()
 
         coEvery { getTangemPayFiatRateUseCase() } returns null
-
-        coEvery { cardDetailsRepository.cardFrozenStateSync(any()) } returns TangemPayCardFrozenState.Unfrozen
 
         coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right(null)
         coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right(null)
@@ -1251,12 +1248,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class FrozenStateWithOrderFramework {
-
-        @BeforeEach
-        fun enableOrderFramework() {
-            every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns true
-        }
+    inner class FrozenState {
 
         @Test
         fun `GIVEN Pending in the frozen state store WHEN invoke THEN the backend state is stored`() = runTest {
@@ -1301,26 +1293,6 @@ internal class DefaultPaymentAccountStatusFetcherTest {
                 coVerify(exactly = 0) { reissueCardRepository.getReissueOrderId(any(), any()) }
                 coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
             }
-    }
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class FrozenStateFromStore {
-
-        @Test
-        fun `GIVEN order framework disabled and Pending in the store WHEN invoke THEN the card is Pending`() = runTest {
-            // Arrange
-            stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
-            coEvery { cardDetailsRepository.cardFrozenStateSync(any()) } returns TangemPayCardFrozenState.Pending
-            val storedStatuses = captureStoredStatuses()
-
-            // Act
-            fetcher.invoke(params)
-
-            // Assert
-            assertThat(storedStatuses.lastLoaded().cards.single().frozenState)
-                .isEqualTo(TangemPayCardFrozenState.Pending)
-        }
     }
 
     @Nested

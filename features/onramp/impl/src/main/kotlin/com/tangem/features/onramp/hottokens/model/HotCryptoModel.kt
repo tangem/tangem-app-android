@@ -35,7 +35,6 @@ import com.tangem.features.onramp.hottokens.portfolio.OnrampAddTokenComponent.Ad
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddToPortfolioBSConfig
 import com.tangem.features.onramp.hottokens.portfolio.entity.OnrampAddTokenRoute
 import com.tangem.features.onramp.impl.R
-import com.tangem.features.wallet.WalletFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -66,7 +65,6 @@ internal class HotCryptoModel @Inject constructor(
     val portfolioSelectorController: PortfolioSelectorController,
     private val networkFactory: NetworkFactory,
     portfolioFetcherFactory: PortfolioFetcher.Factory,
-    private val walletFeatureToggles: WalletFeatureToggles,
 ) : Model(), OnrampAddTokenComponent.Callbacks by callbackDelegate {
 
     val bottomSheetNavigation: SlotNavigation<OnrampAddToPortfolioBSConfig> = SlotNavigation()
@@ -104,17 +102,13 @@ internal class HotCryptoModel @Inject constructor(
                 )
                     .convertList(data.allHotCrypto)
                     .map(TokensListItemUM::Token)
-                val rows = if (walletFeatureToggles.isRedesignedTokenRowsEnabled) {
-                    val rowConverter = TokenRowStateConverter(data.appCurrency)
-                    data.allHotCrypto.map { hotCrypto ->
-                        rowConverter.convert(
-                            currency = hotCrypto.cryptoCurrency,
-                            quoteStatus = hotCrypto.quoteStatus,
-                            onClick = { onItemClick(hotCrypto) },
-                        )
-                    }
-                } else {
-                    emptyList()
+                val rowConverter = TokenRowStateConverter(data.appCurrency)
+                val rows = data.allHotCrypto.map { hotCrypto ->
+                    rowConverter.convert(
+                        currency = hotCrypto.cryptoCurrency,
+                        quoteStatus = hotCrypto.quoteStatus,
+                        onClick = { onItemClick(hotCrypto) },
+                    )
                 }
                 items to rows
             }
