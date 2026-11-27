@@ -9,6 +9,7 @@ import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,7 +27,22 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private val appCoroutineScope: AppCoroutineScope,
 ) : TangemShopOpener {
 
+    private val openingMutex = Mutex()
+
     override suspend fun open(source: TangemShopOpener.Source): Boolean {
+        if (!openingMutex.tryLock()) {
+            TangemLogger.i("The shop is already being opened")
+            return true
+        }
+
+        return try {
+            openExclusively(source)
+        } finally {
+            openingMutex.unlock()
+        }
+    }
+
+    private suspend fun openExclusively(source: TangemShopOpener.Source): Boolean {
         return runSuspendCatching {
             val extraPromoCodes = if (shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled) {
                 shopPromoCodesRepository.getExtraPromoCodes()

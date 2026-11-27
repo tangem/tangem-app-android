@@ -15,6 +15,9 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -159,6 +162,29 @@ internal class DefaultTangemShopOpenerTest {
         assertThat(isOpened).isFalse()
         verify(exactly = 0) { urlOpener.openUrl(any()) }
         coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN an opening waits for the browser WHEN open again THEN only one tab is launched`() = runTest {
+        // Arrange
+        val browserReady = CompletableDeferred<Unit>()
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
+        coEvery { shopCustomTabLauncher.launch(URL, any()) } coAnswers {
+            browserReady.await()
+            true
+        }
+        val firstOpening = launch { opener.open(Source.Settings) }
+        runCurrent()
+
+        // Act
+        val isOpened = opener.open(Source.Settings)
+        browserReady.complete(Unit)
+        firstOpening.join()
+
+        // Assert
+        assertThat(isOpened).isTrue()
+        coVerify(exactly = 1) { shopCustomTabLauncher.launch(any(), any()) }
+        verify(exactly = 0) { urlOpener.openUrl(any()) }
     }
 
     private companion object {
