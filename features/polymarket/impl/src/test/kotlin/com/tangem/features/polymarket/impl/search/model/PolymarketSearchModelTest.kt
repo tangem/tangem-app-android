@@ -666,6 +666,7 @@ internal class PolymarketSearchModelTest {
             searchPolymarketEventsUseCase = searchEventsUseCase,
             polymarketFeatureToggles = mockk {
                 every { this@mockk.isPolymarketPhaseTwoEnabled } returns false
+                every { this@mockk.isPolymarketSportsEnabled } returns false
                 every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
             },
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },

@@ -48,9 +48,16 @@ internal fun CollectiblesPackGridSkeleton(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PackRowSkeleton() {
+internal fun CollectiblesPackRowSkeleton(modifier: Modifier = Modifier) {
+    ProvideTangemShimmer {
+        PackRowSkeleton(modifier = modifier)
+    }
+}
+
+@Composable
+private fun PackRowSkeleton(modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 24.dp),

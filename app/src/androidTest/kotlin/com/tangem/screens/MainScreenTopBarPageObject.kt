@@ -18,6 +18,10 @@ class MainScreenTopBarPageObject(semanticsProvider: SemanticsNodeInteractionsPro
         hasPosition(1)
         useUnmergedTree = true
     }
+
+    val allServicesButton: KNode = child {
+        hasTestTag(MainScreenTestTags.ALL_SERVICES_BUTTON)
+    }
 }
 
 internal fun BaseTestCase.onMainScreenTopBar(function: MainScreenTopBarPageObject.() -> Unit) =

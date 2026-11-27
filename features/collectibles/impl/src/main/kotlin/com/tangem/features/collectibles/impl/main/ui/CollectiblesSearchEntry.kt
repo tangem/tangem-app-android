@@ -105,3 +105,20 @@ internal fun rememberSearchLead(
         alpha = if (isSearchActive) alpha else 1f,
     )
 }
+
+/** Index of the first discovery item: the tab band, or the first pack row when there is no band. */
+private const val FIRST_DISCOVERY_ITEM_INDEX = 1
+
+/**
+ * Scrolls to the first discovery item when the catalogue reloads: a tab switch, a new search query, closing search.
+ */
+@Composable
+internal fun FirstRowOnReloadEffect(listState: LazyListState, isReloading: Boolean, isEnteringSearch: Boolean) {
+    LaunchedEffect(listState, isReloading, isEnteringSearch) {
+        if (!isReloading || isEnteringSearch) return@LaunchedEffect
+
+        val isPastFirstItem = listState.firstVisibleItemIndex > FIRST_DISCOVERY_ITEM_INDEX ||
+            listState.firstVisibleItemIndex == FIRST_DISCOVERY_ITEM_INDEX && listState.firstVisibleItemScrollOffset > 0
+        if (isPastFirstItem) listState.scrollToItem(index = FIRST_DISCOVERY_ITEM_INDEX)
+    }
+}

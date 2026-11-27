@@ -3,6 +3,7 @@ package com.tangem.features.collectibles.impl.discovery.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -56,6 +57,7 @@ internal class CollectiblesDiscoveryModelTest {
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase = mockk()
     private val modelCallbacks: CollectiblesDiscoveryComponent.ModelCallbacks = mockk(relaxed = true)
     private val getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase = mockk()
+    private val router: Router = mockk(relaxed = true)
 
     private val batchListState = MutableStateFlow(
         createBatchListState(batches = emptyList(), status = PaginationStatus.None),
@@ -77,7 +79,7 @@ internal class CollectiblesDiscoveryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase)
+        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, router)
         batchListState.value = createBatchListState(batches = emptyList(), status = PaginationStatus.None)
         coEvery { getCategoriesUseCase() } returns createCategories().right()
         every {
@@ -428,8 +430,9 @@ internal class CollectiblesDiscoveryModelTest {
 
             // Assert
             assertThat(fixture.model.selectedTabIds()).containsExactly("all")
+            // Dropping the gone category reloads the catalogue by itself, and the refresh reloads it once more.
             assertThat(fixture.actions)
-                .containsExactly(reload(), reload(categoryId = "sports"), reload())
+                .containsExactly(reload(), reload(categoryId = "sports"), reload(), reload())
                 .inOrder()
         }
 
@@ -501,6 +504,132 @@ internal class CollectiblesDiscoveryModelTest {
     }
 
     @Test
+    fun `GIVEN a selected category WHEN search is activated THEN the catalogue reloads across all categories`() =
+        runTest {
+            // Arrange
+            val fixture = startModel()
+            fixture.model.clickTab(id = "sports")
+            advanceUntilIdle()
+
+            // Act
+            fixture.model.uiState.value.search.onActiveChange(true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(fixture.model.selectedTabIds()).containsExactly("sports")
+            assertThat(fixture.actions)
+                .containsExactly(reload(), reload(categoryId = "sports"), reload())
+                .inOrder()
+        }
+
+    @Test
+    fun `GIVEN the All tab is selected WHEN search is activated THEN the catalogue is not requested again`() =
+        runTest {
+            // Arrange
+            val fixture = startModel()
+
+            // Act
+            fixture.model.uiState.value.search.onActiveChange(true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(fixture.actions).containsExactly(reload())
+        }
+
+    @Test
+    fun `GIVEN a selected category WHEN a query is searched THEN it is searched across all categories`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+        advanceUntilIdle()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        advanceUntilIdle()
+
+        // Act
+        fixture.model.uiState.value.search.onQueryChange("pokemon")
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(fixture.actions)
+            .containsExactly(reload(), reload(categoryId = "sports"), reload(), reload(search = "pokemon"))
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN a search over a selected category WHEN it is closed THEN the catalogue is filtered by it again`() =
+        runTest {
+            // Arrange
+            val fixture = startModel()
+            fixture.model.clickTab(id = "sports")
+            advanceUntilIdle()
+            fixture.model.uiState.value.search.onActiveChange(true)
+            advanceUntilIdle()
+
+            // Act
+            fixture.model.uiState.value.search.onCloseClick?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(fixture.actions)
+                .containsExactly(reload(), reload(categoryId = "sports"), reload(), reload(categoryId = "sports"))
+                .inOrder()
+        }
+
+    @Test
+    fun `GIVEN a query over a selected category WHEN search is closed THEN the catalogue reloads once`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+        advanceUntilIdle()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        fixture.model.uiState.value.search.onQueryChange("pokemon")
+        advanceUntilIdle()
+
+        // Act
+        fixture.model.uiState.value.search.onCloseClick?.invoke()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(fixture.actions)
+            .containsExactly(
+                reload(),
+                reload(categoryId = "sports"),
+                reload(search = "pokemon"),
+                reload(categoryId = "sports"),
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN an active search WHEN back is pressed THEN search is closed and the screen stays`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        fixture.model.uiState.value.search.onQueryChange("pokemon")
+
+        // Act
+        fixture.model.onBack()
+
+        // Assert
+        val search = fixture.model.uiState.value.search
+        assertThat(search.query).isEmpty()
+        assertThat(search.isActive).isFalse()
+        verify(exactly = 0) { router.pop() }
+    }
+
+    @Test
+    fun `GIVEN no active search WHEN back is pressed THEN the screen is left`() = runTest {
+        // Arrange
+        val fixture = startModel()
+
+        // Act
+        fixture.model.onBack()
+
+        // Assert
+        verify(exactly = 1) { router.pop() }
+    }
+
+    @Test
     fun `GIVEN a loaded pack WHEN it is clicked THEN the host gets its external id`() = runTest {
         // Arrange
         val fixture = startModel()
@@ -530,6 +659,7 @@ internal class CollectiblesDiscoveryModelTest {
         val model = CollectiblesDiscoveryModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getCategoriesUseCase = getCategoriesUseCase,
+            router = router,
             paramsContainer = MutableParamsContainer(CollectiblesDiscoveryComponent.Params(modelCallbacks = modelCallbacks)),
             getMachinesBatchFlowUseCase = getMachinesBatchFlowUseCase,
         ).also { this@CollectiblesDiscoveryModelTest.model = it }

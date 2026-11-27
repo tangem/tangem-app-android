@@ -16,6 +16,7 @@ import com.tangem.features.polymarket.impl.search.ui.state.PolymarketSearchUM
 import com.tangem.pagination.Batch
 import com.tangem.pagination.PaginationStatus
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
@@ -36,7 +37,7 @@ internal class PolymarketTeamButtonIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN sports metadata WHEN feed search and details render THEN labels follow toggle and trades retain identity`(
+    fun `GIVEN sports metadata WHEN feed search and details render THEN labels follow phase two alone and trades retain identity`(
         enabled: Boolean,
     ) {
         // Arrange
@@ -45,6 +46,7 @@ internal class PolymarketTeamButtonIntegrationTest {
             onEventClick = {},
             onOutcomeClick = { event, market, asset -> clicks += Triple(event, market, asset) },
             isPhaseTwoEnabled = enabled,
+            isSportsEnabled = !enabled,
         )
         val expected = if (enabled) listOf("DET", "GSW") else listOf("Lions", "Warriors")
         val previous = PolymarketSearchUM(
@@ -81,13 +83,16 @@ internal class PolymarketTeamButtonIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN live sports state WHEN mapping THEN phase two gates layout labels and reordering`(enabled: Boolean) {
+    @CsvSource("true,true", "true,false", "false,true", "false,false")
+    fun `GIVEN live sports state WHEN mapping THEN sports gates layout and reordering and phase two the labels`(
+        isSportsEnabled: Boolean,
+        isPhaseTwoEnabled: Boolean,
+    ) {
         // Arrange
         val clicks = mutableListOf<String>()
         val converter = PolymarketEventUMConverter(
             onEventClick = {}, onOutcomeClick = { _, _, asset -> clicks += asset },
-            isPhaseTwoEnabled = enabled,
+            isPhaseTwoEnabled = isPhaseTwoEnabled, isSportsEnabled = isSportsEnabled,
         )
         val game = PolymarketSportsState.Game(
             gameId = "11", score = PolymarketSportsState.Score(2, 1), period = "Q3", isLive = true, isEnded = false,
@@ -102,14 +107,19 @@ internal class PolymarketTeamButtonIntegrationTest {
         buttons.forEach { it.onClick() }
 
         // Assert
-        val expected = if (enabled) listOf("GSW", "DET") else listOf("Lions", "Warriors")
+        val expected = when {
+            isSportsEnabled && isPhaseTwoEnabled -> listOf("GSW", "DET")
+            isSportsEnabled -> listOf("Warriors", "Detroit Lions")
+            isPhaseTwoEnabled -> listOf("DET", "GSW")
+            else -> listOf("Lions", "Warriors")
+        }
         assertThat(buttons.map { it.title }).containsExactlyElementsIn(expected.map(::stringReference)).inOrder()
-        val prices = if (enabled) listOf("60¢", "40¢") else listOf("40¢", "60¢")
-        val assets = if (enabled) listOf("home", "away") else listOf("away", "home")
+        val prices = if (isSportsEnabled) listOf("60¢", "40¢") else listOf("40¢", "60¢")
+        val assets = if (isSportsEnabled) listOf("home", "away") else listOf("away", "home")
         assertThat(buttons.map { it.price }).containsExactlyElementsIn(prices.map(::stringReference)).inOrder()
         assertThat(buttons.map { it.assetId }).containsExactlyElementsIn(assets).inOrder()
         assertThat(clicks).containsExactlyElementsIn(assets).inOrder()
-        if (enabled) {
+        if (isSportsEnabled) {
             assertThat(card.sports?.home?.name).isEqualTo(stringReference("Warriors"))
             assertThat(card.sports?.away?.name).isEqualTo(stringReference("Detroit Lions"))
         } else {
