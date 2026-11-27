@@ -51,16 +51,13 @@ internal fun PolymarketEventChartStory(modifier: Modifier = Modifier) {
     var fontScale by rememberSaveable { mutableFloatStateOf(1f) }
     val fixtureTime = remember { System.currentTimeMillis() }
     val event = remember(sample, revision) { eventChartFixture(sample, revision, fixtureTime) }
-    val conditions =
-        remember(sample) { if (sample == EventChartSample.Sports) setOf("Team A", "Team B", "Draw") else null }
-    val session =
-        remember { PolymarketEventChartSession(PolymarketChartContent.create(event, fixtureTime, conditions)) }
+    val session = remember { PolymarketEventChartSession(PolymarketChartContent.create(event, fixtureTime)) }
     val state by session.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val formatter = remember(state.selectedPeriod) {
         SimpleDateFormat(if (state.selectedPeriod == PolymarketChartPeriod.Max) "MMM d" else "HH:mm", Locale.ENGLISH)
     }
-    EventChartRequests(session = session, event = event, conditions = conditions, response = response)
+    EventChartRequests(session = session, event = event, response = response)
     LaunchedEffect(isPlaying, isShowingDetails, lifecycle) {
         if (isPlaying && isShowingDetails) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -162,7 +159,6 @@ internal fun PolymarketEventChartStory(modifier: Modifier = Modifier) {
 private fun EventChartRequests(
     session: PolymarketEventChartSession,
     event: PolymarketEvent,
-    conditions: Set<String>?,
     response: EventChartResponse,
 ) {
     val state by session.state.collectAsStateWithLifecycle()
@@ -172,7 +168,6 @@ private fun EventChartRequests(
             PolymarketChartContent.create(
                 event = event,
                 nowMillis = System.currentTimeMillis(),
-                moneylineConditionIds = conditions,
                 previous = state.content,
             ),
             System.currentTimeMillis(),

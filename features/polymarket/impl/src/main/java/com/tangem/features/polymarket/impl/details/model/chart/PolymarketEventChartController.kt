@@ -50,7 +50,7 @@ internal class PolymarketEventChartController(
     }
 
     fun update(event: PolymarketEvent) {
-        if (!isEnabled || event.gameId != null || !event.teams.isNullOrEmpty()) return clear()
+        if (!isEnabled) return clear()
         update(Source.Event(event))
     }
 
