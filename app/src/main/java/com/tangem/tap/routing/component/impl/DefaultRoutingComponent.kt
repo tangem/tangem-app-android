@@ -50,6 +50,7 @@ import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.tap.LockUserWalletsTimer
 import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
@@ -102,6 +103,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val allServicesFeatureToggles: AllServicesFeatureToggles,
+    private val adOfferService: AdOfferService,
 ) : RoutingComponent,
     AppComponentContext by context {
 
@@ -196,6 +198,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     }
 
     private suspend fun resolveAndNavigate() {
+        adOfferService.start()
         appStartupGateComponent.await()
         navigateToStartRoute()
     }
