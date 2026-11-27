@@ -3,7 +3,6 @@ package com.tangem.features.earn.impl.deeplink
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.deeplink.DeeplinkConst.EARN_PRODUCT_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
@@ -103,7 +102,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN known product WHEN handle THEN opens Earn entry with Info start`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "lending"))
+        handle(params = ethParams() + ("product" to "lending"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Info(LENDING)))
@@ -112,7 +111,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN capitalised product WHEN handle THEN product id is lowercased`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Lending"))
+        handle(params = ethParams() + ("product" to "Lending"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Info(LENDING)))
@@ -122,7 +121,7 @@ internal class EarnDeepLinkHandlerTest {
     fun `GIVEN plain id of a product with variants WHEN handle THEN opens Earn entry with Picker preselected`() =
         runTest {
             // Act
-            handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi"))
+            handle(params = ethParams() + ("product" to "Multi"))
 
             // Assert
             assertThat(stack).containsExactly(
@@ -133,7 +132,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN variant id WHEN handle THEN opens Info with the key lowercased and the variant kept`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:GtEth"))
+        handle(params = ethParams() + ("product" to "Multi:GtEth"))
 
         // Assert
         assertThat(stack).containsExactly(
@@ -144,7 +143,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN id with an empty variant WHEN handle THEN opens Earn entry with Picker preselected`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:"))
+        handle(params = ethParams() + ("product" to "Multi:"))
 
         // Assert
         assertThat(stack).containsExactly(
@@ -155,7 +154,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN unknown product WHEN handle THEN opens Earn entry with Auto start`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "bogus"))
+        handle(params = ethParams() + ("product" to "bogus"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Auto))

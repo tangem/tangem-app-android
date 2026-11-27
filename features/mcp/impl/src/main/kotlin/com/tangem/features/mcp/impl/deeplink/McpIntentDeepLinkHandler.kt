@@ -1,7 +1,5 @@
 package com.tangem.features.mcp.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.INTENT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.SOURCE_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -70,3 +68,6 @@ internal class McpIntentDeepLinkHandler @Inject constructor(
         )
     }
 }
+
+private const val INTENT_ID_KEY = "id"
+private const val SOURCE_KEY = "source"

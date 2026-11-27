@@ -1,16 +1,6 @@
 package com.tangem.feature.swap.deeplink
 
 import arrow.core.Either
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_AMOUNT_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.FROM_USER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.PROVIDER_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_USER_ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TO_USER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
@@ -415,3 +405,14 @@ internal class SwapDeepLinkHandler @Inject constructor(
         private const val BALANCE_LOOKUP_TIMEOUT_SECONDS = 5
     }
 }
+
+private const val FROM_TOKEN_ID_KEY = "from_token_id"
+private const val FROM_NETWORK_ID_KEY = "from_network_id"
+private const val TO_TOKEN_ID_KEY = "to_token_id"
+private const val TO_NETWORK_ID_KEY = "to_network_id"
+private const val FROM_AMOUNT_KEY = "from_amount"
+private const val PROVIDER_ID_KEY = "provider_id"
+private const val FROM_USER_WALLET_ID_KEY = "from_user_wallet_id"
+private const val FROM_USER_ACCOUNT_ID_KEY = "from_user_account_id"
+private const val TO_USER_WALLET_ID_KEY = "to_user_wallet_id"
+private const val TO_USER_ACCOUNT_ID_KEY = "to_user_account_id"

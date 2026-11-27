@@ -7,7 +7,6 @@ import arrow.core.Either
 import com.google.common.truth.Truth
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.common.routing.deeplink.DeeplinkConst
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -95,7 +94,7 @@ class PromoDeeplinkHandlerTest {
 
     private val stellarPayout = PromoPayout(networkId = "stellar", currencySymbol = "XLM")
     private val stellarQueryParams = mapOf(
-        DeeplinkConst.PROMO_CODE_KEY to "PROMO123",
+        "promo_code" to "PROMO123",
         "payment_network" to "stellar",
         "payment_currency" to "XLM",
     )
@@ -124,7 +123,7 @@ class PromoDeeplinkHandlerTest {
     @Test
     fun `GIVEN empty and non-BTC then BTC WHEN supplier emits THEN activated dialog is shown`() = runTest {
         val promoCode = "PROMO123"
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+        val queryParams = mapOf("promo_code" to promoCode)
         val userWallet = mockUserWallet("ABCDEF")
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -207,7 +206,7 @@ class PromoDeeplinkHandlerTest {
         payoutParams: Map<String, String>,
     ) = runTest {
         // Arrange
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to "PROMO123") + payoutParams
+        val queryParams = mapOf("promo_code" to "PROMO123") + payoutParams
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(mockUserWallet("ABCDEF"))
 
         // Act
@@ -233,7 +232,7 @@ class PromoDeeplinkHandlerTest {
 
     @Test
     fun `GIVEN wallet fetch error WHEN getSelectedWalletUseCase THEN failed dialog is shown`() = runTest {
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to "PROMO123")
+        val queryParams = mapOf("promo_code" to "PROMO123")
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Left(GetUserWalletError.UserWalletNotFound)
 
         PromoDeeplinkHandler(
@@ -265,7 +264,7 @@ class PromoDeeplinkHandlerTest {
 
     @Test
     fun `GIVEN no bitcoin address WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() = runTest {
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to "PROMO123")
+        val queryParams = mapOf("promo_code" to "PROMO123")
         val userWallet = mockUserWallet("ABCDEF")
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
         val btcUnreachable = buildUnreachableNetworkStatus(rawNetworkId = Blockchain.Bitcoin.toNetworkId())
@@ -306,7 +305,7 @@ class PromoDeeplinkHandlerTest {
     @Test
     fun `GIVEN activation success WHEN activatePromoCode THEN activated dialog is shown`() = runTest {
         val promoCode = "PROMO123"
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+        val queryParams = mapOf("promo_code" to promoCode)
         val userWallet = mockUserWallet("ABCDEF")
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
         val btcStatus = buildNetworkStatus(rawNetworkId = Blockchain.Bitcoin.toNetworkId(), address = "bc1qxyz")
@@ -556,7 +555,7 @@ class PromoDeeplinkHandlerTest {
             val expected = AppsFlyerConversionData(refcode = refcode, campaign = null)
 
             // Act
-            handle(queryParams = mapOf(DeeplinkConst.REF_KEY to refcode))
+            handle(queryParams = mapOf("ref" to refcode))
             advanceUntilIdle()
 
             // Assert
@@ -573,7 +572,7 @@ class PromoDeeplinkHandlerTest {
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(mockUserWallet("ABCDEF"))
 
             // Act
-            handle(queryParams = mapOf(DeeplinkConst.REF_KEY to invalidRef))
+            handle(queryParams = mapOf("ref" to invalidRef))
             advanceUntilIdle()
 
             // Assert
@@ -592,9 +591,9 @@ class PromoDeeplinkHandlerTest {
                 // Act
                 handle(
                     queryParams = mapOf(
-                        DeeplinkConst.PROMO_CODE_KEY to promoCode,
-                        DeeplinkConst.REF_KEY to refcode,
-                        DeeplinkConst.CAMPAIGN_KEY to "spring",
+                        "promo_code" to promoCode,
+                        "ref" to refcode,
+                        "campaign" to "spring",
                     ),
                 )
                 advanceUntilIdle()
@@ -614,7 +613,7 @@ class PromoDeeplinkHandlerTest {
             val expected = AppsFlyerConversionData(refcode = refcode, campaign = null)
 
             // Act
-            handle(queryParams = mapOf(DeeplinkConst.REF_KEY to refcode, DeeplinkConst.CAMPAIGN_KEY to "null"))
+            handle(queryParams = mapOf("ref" to refcode, "campaign" to "null"))
             advanceUntilIdle()
 
             // Assert
@@ -630,7 +629,7 @@ class PromoDeeplinkHandlerTest {
             val expected = AppsFlyerConversionData(refcode = refcode, campaign = null)
 
             // Act
-            handle(queryParams = mapOf(DeeplinkConst.REF_KEY to " $refcode "))
+            handle(queryParams = mapOf("ref" to " $refcode "))
             advanceUntilIdle()
 
             // Assert
@@ -647,7 +646,7 @@ class PromoDeeplinkHandlerTest {
 
             // Act
             handle(
-                queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode, DeeplinkConst.REF_KEY to refcode),
+                queryParams = mapOf("promo_code" to promoCode, "ref" to refcode),
             )
             advanceUntilIdle()
 
@@ -700,7 +699,7 @@ class PromoDeeplinkHandlerTest {
         expectedMessage: TextReference,
     ) = runTest {
         val promoCode = "PROMO123"
-        val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+        val queryParams = mapOf("promo_code" to promoCode)
         val userWallet = mockUserWallet("ABCDEF")
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
         val btcStatus = buildNetworkStatus(rawNetworkId = Blockchain.Bitcoin.toNetworkId(), address = "bc1qxyz")
@@ -733,7 +732,7 @@ class PromoDeeplinkHandlerTest {
     @Test
     fun `GIVEN BTC status but currencies without BTC WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to "PROMO123")
+            val queryParams = mapOf("promo_code" to "PROMO123")
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
             val btcStatus = buildNetworkStatus(rawNetworkId = Blockchain.Bitcoin.toNetworkId(), address = "bc1qxyz")
@@ -766,7 +765,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN multiple statuses emissions and currencies without BTC WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -816,7 +815,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN two BTC statuses with different derivation AND two BTC currencies WHEN activate THEN activated`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -881,7 +880,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN two BTC statuses with different derivation AND one matching BTC currency WHEN activate THEN activated`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -946,7 +945,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN two BTC statuses with different derivation AND no BTC currencies WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -1004,7 +1003,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN two BTC currencies first derivation mismatched AND one matching status WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -1064,7 +1063,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN only BTC status with CUSTOM derivation AND only BTC currency with CARD derivation WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -1119,7 +1118,7 @@ class PromoDeeplinkHandlerTest {
     fun `GIVEN only BTC status with CARD derivation AND only BTC currency with CUSTOM derivation WHEN findBitcoinAddress THEN no bitcoin address dialog is shown`() =
         runTest {
             val promoCode = "PROMO123"
-            val queryParams = mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode)
+            val queryParams = mapOf("promo_code" to promoCode)
             val userWallet = mockUserWallet("ABCDEF")
             every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(userWallet)
 
@@ -1198,7 +1197,7 @@ class PromoDeeplinkHandlerTest {
             Either.Right(activation)
 
         // Act
-        handle(mapOf(DeeplinkConst.PROMO_CODE_KEY to promoCode))
+        handle(mapOf("promo_code" to promoCode))
         advanceUntilIdle()
 
         // Assert
