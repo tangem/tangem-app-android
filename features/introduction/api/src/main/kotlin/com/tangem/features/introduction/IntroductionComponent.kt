@@ -1,6 +1,5 @@
 package com.tangem.features.introduction
 
-import com.tangem.common.routing.entity.InitScreenLaunchMode
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
 

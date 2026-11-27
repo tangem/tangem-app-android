@@ -1,4 +1,6 @@
-package com.tangem.common.routing.deeplink
+package com.tangem.features.onramp.deeplink
+
+import com.tangem.common.routing.deeplink.DeeplinkConst
 
 /** What a `tangem://onramp` deeplink asks the app to do. */
 sealed interface OnrampDeeplinkTarget {
@@ -18,8 +20,8 @@ sealed interface OnrampDeeplinkTarget {
  * the Waitlist type, so a link that carries several of them is handled once.
  */
 fun resolveOnrampDeeplinkTarget(queryParams: Map<String, String>): OnrampDeeplinkTarget {
-    val txId = queryParams[DeeplinkConst.TX_ID_KEY]
-    val result = queryParams[DeeplinkConst.RESULT_KEY]
+    val txId = queryParams[TX_ID_KEY]
+    val result = queryParams[RESULT_KEY]
 
     return when {
         !txId.isNullOrEmpty() -> OnrampDeeplinkTarget.Transaction(txId)
@@ -30,6 +32,8 @@ fun resolveOnrampDeeplinkTarget(queryParams: Map<String, String>): OnrampDeeplin
     }
 }
 
+private const val TX_ID_KEY = "tx_id"
+private const val RESULT_KEY = "result"
 private const val RESULT_SUCCESS = "success"
 private const val RESULT_CANCEL = "cancel"
 private const val CONCIERGE_WAITLIST_TYPE = "concierge_waitlist"
