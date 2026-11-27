@@ -189,6 +189,7 @@ class PolymarketSessionKeyStateService(
             private set
 
         private var isPollingWait = false
+        private var isLastReadOfSigners = false
 
         private var hasLoaded = false
         private var isSettling = false
@@ -200,6 +201,7 @@ class PolymarketSessionKeyStateService(
 
         fun accept(overview: SessionKeyOverviewResult, now: Instant): Boolean = overview.fold(
             ifLeft = { error ->
+                isLastReadOfSigners = false
                 if (nextChangeAt?.let { it <= now } == true) isElapsedChangeFailure = true
                 nextChangeAt = nextChangeAt?.takeIf { it > now }
                 if (hasLoaded && !isFailureLogged) {
@@ -217,6 +219,7 @@ class PolymarketSessionKeyStateService(
                 isSettling = loaded.wallet.sessionKeys.newestPerAddress().any { key -> key.status.isSettling() }
                 nextChangeAt = loaded.assessment.nextChangeAt
                 isSignersReadFailed = loaded.isSignersReadFailed
+                isLastReadOfSigners = true
                 if (!isSignersReadFailed) signersReadRetries = 0
                 true
             },
@@ -241,7 +244,7 @@ class PolymarketSessionKeyStateService(
 
         fun endWait(isRefreshed: Boolean) {
             polls = if (isRefreshed) 0 else polls + 1
-            if (!isRefreshed && !isPollingWait && isSignersReadFailed) signersReadRetries++
+            if (!isRefreshed && !isPollingWait && isLastReadOfSigners && isSignersReadFailed) signersReadRetries++
         }
     }
 
