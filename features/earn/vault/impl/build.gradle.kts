@@ -25,6 +25,7 @@ dependencies {
 
     /** Domain */
     implementation(projects.domain.account)
+    implementation(projects.domain.account.status)
     implementation(projects.domain.core)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
@@ -34,6 +35,7 @@ dependencies {
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.yieldSupply)
 
     /** SDK */
     implementation(tangemDeps.blockchain)
@@ -49,6 +51,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(tangemDeps.card.core)
 }
