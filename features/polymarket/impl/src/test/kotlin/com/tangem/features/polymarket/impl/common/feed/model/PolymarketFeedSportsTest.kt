@@ -83,7 +83,7 @@ internal class PolymarketFeedSportsTest {
         }
 
     @Test
-    fun `GIVEN phase two disabled WHEN feed resumes THEN no sports repository is observed`() = runTest {
+    fun `GIVEN sports disabled WHEN feed resumes THEN no sports repository is observed`() = runTest {
         // Arrange
         val sports = createSports(enabled = false)
         resumed.value = true

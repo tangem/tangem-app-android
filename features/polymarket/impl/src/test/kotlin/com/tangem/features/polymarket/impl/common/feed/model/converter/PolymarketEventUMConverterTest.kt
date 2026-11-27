@@ -38,6 +38,7 @@ internal class PolymarketEventUMConverterTest {
         onEventClick = { clickedEvents += it },
         onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
         isPhaseTwoEnabled = false,
+        isSportsEnabled = false,
     )
 
     // The class is PER_CLASS, so the recorded clicks would leak between tests.
@@ -355,6 +356,7 @@ internal class PolymarketEventUMConverterTest {
             onEventClick = { clickedEvents += it },
             onOutcomeClick = { eventId, marketId, assetId -> clickedOutcomes += Triple(eventId, marketId, assetId) },
             isPhaseTwoEnabled = false,
+            isSportsEnabled = false,
             cryptoWindowClock = { duringCryptoWindow(index = 1) },
         )
 
