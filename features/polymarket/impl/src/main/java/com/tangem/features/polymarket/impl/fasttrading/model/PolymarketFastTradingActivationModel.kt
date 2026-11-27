@@ -49,11 +49,8 @@ internal class PolymarketFastTradingActivationModel @Inject constructor(
                 buttonText = params.action.buttonText(),
                 isHoldToConfirm = getUserWalletUseCase(params.userWalletId).getOrNull()?.isHotWallet == true,
                 isActivating = false,
-                isFaqShown = false,
                 onBackClick = ::onBackClick,
                 onActivateClick = ::onActivateClick,
-                onFaqClick = { setFaqShown(isShown = true) },
-                onFaqDismiss = { setFaqShown(isShown = false) },
             ),
         )
 
@@ -96,10 +93,6 @@ internal class PolymarketFastTradingActivationModel @Inject constructor(
             PolymarketSessionKeyOperationStart.Busy -> PolymarketSessionKeyMessagesFactory.create(start)
                 ?.let(messageSender::send)
         }
-    }
-
-    private fun setFaqShown(isShown: Boolean) {
-        uiState.update { it.copy(isFaqShown = isShown) }
     }
 
     private fun close() {

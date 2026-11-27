@@ -127,6 +127,27 @@ internal class PolymarketFastTradingSettingsModelTest {
     }
 
     @Test
+    fun `GIVEN content WHEN faq clicked and dismissed THEN faq shown toggles`() = runTest {
+        // Arrange
+        val model = createModel()
+        states.emit(createState(OVERVIEW.right()))
+        advanceUntilIdle()
+        val hiddenAtStart = content(model).isFaqShown
+
+        // Act
+        content(model).onFaqClick()
+        advanceUntilIdle()
+        val shown = content(model).isFaqShown
+        content(model).onFaqDismiss()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(hiddenAtStart).isFalse()
+        assertThat(shown).isTrue()
+        assertThat(content(model).isFaqShown).isFalse()
+    }
+
+    @Test
     fun `GIVEN content WHEN pull to refresh THEN refreshing until refresh completes`() = runTest {
         // Arrange
         val refreshed = CompletableDeferred<Unit>()
