@@ -1,12 +1,12 @@
 package com.tangem.features.tokenreceive.helper.component
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.TokenReceiveConfig
 import com.tangem.features.tokenreceive.helper.ReceiveHelperExchange
 import com.tangem.features.tokenreceive.helper.model.ReceiveHelperInstructionModel
@@ -15,14 +15,14 @@ import com.tangem.features.tokenreceive.helper.ui.ReceiveHelperInstructionConten
 internal class ReceiveHelperInstructionComponent(
     appComponentContext: AppComponentContext,
     params: Params,
-) : AppComponentContext by appComponentContext, ComposableContentComponent {
+) : AppComponentContext by appComponentContext, ReceiveHelperPage {
 
     private val model: ReceiveHelperInstructionModel = getOrCreateModel(params = params)
 
     @Composable
-    override fun Content(modifier: Modifier) {
+    override fun Content(contentPadding: PaddingValues, modifier: Modifier) {
         val state by model.state.collectAsStateWithLifecycle()
-        state?.let { ReceiveHelperInstructionContent(state = it, modifier = modifier) }
+        state?.let { ReceiveHelperInstructionContent(state = it, contentPadding = contentPadding, modifier = modifier) }
     }
 
     data class Params(
