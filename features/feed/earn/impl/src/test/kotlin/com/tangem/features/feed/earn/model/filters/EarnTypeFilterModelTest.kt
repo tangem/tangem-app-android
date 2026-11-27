@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.domain.earn.model.EarnFilterType
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.components.EarnTypeFilterComponent
 import com.tangem.features.feed.earn.model.analytics.EarnAnalyticsEvent
 import com.tangem.features.feed.earn.model.analytics.FilterTypeAnalytic
@@ -12,7 +11,6 @@ import com.tangem.features.feed.earn.ui.state.EarnFilterTypeUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,15 +23,13 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class EarnTypeFilterModelTest {
 
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val earnFeatureToggles: EarnFeatureToggles = mockk()
 
     private var selectedFilter: EarnFilterType? = null
     private val appliedType = MutableStateFlow(EarnFilterType.ALL)
 
     @BeforeEach
     fun reset() {
-        clearMocks(analyticsEventHandler, earnFeatureToggles)
-        every { earnFeatureToggles.isEarnEnabled } returns true
+        clearMocks(analyticsEventHandler)
         selectedFilter = null
     }
 
@@ -42,7 +38,6 @@ internal class EarnTypeFilterModelTest {
         return EarnTypeFilterModel(
             dispatchers = TestingCoroutineDispatcherProvider(),
             analyticsEventHandler = analyticsEventHandler,
-            earnFeatureToggles = earnFeatureToggles,
             paramsContainer = MutableParamsContainer(
                 EarnTypeFilterComponent.Params(
                     selectedFilter = appliedType,
@@ -107,7 +102,7 @@ internal class EarnTypeFilterModelTest {
     }
 
     @Test
-    fun `GIVEN the Earn flow is on WHEN the sheet opens THEN it offers every type including vaults`() {
+    fun `GIVEN the type filter sheet WHEN it opens THEN it offers every type including vaults`() {
         // Act
         val actual = createModel()
 
@@ -117,22 +112,6 @@ internal class EarnTypeFilterModelTest {
             EarnFilterTypeUM.Staking,
             EarnFilterTypeUM.YieldMode,
             EarnFilterTypeUM.Vaults,
-        ).inOrder()
-    }
-
-    @Test
-    fun `GIVEN the Earn flow is off WHEN the sheet opens THEN vaults are not offered`() {
-        // Arrange
-        every { earnFeatureToggles.isEarnEnabled } returns false
-
-        // Act
-        val actual = createModel()
-
-        // Assert
-        assertThat(actual.state.value.options).containsExactly(
-            EarnFilterTypeUM.All,
-            EarnFilterTypeUM.Staking,
-            EarnFilterTypeUM.YieldMode,
         ).inOrder()
     }
 

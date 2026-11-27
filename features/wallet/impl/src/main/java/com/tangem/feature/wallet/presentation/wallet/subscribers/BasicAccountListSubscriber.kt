@@ -47,7 +47,6 @@ internal abstract class BasicAccountListSubscriber : BasicWalletSubscriber() {
         isHotBackedUp: Boolean? = null,
         jointPendingOperations: List<JointPendingOperation> = emptyList(),
     ) {
-        val walletFeatureToggles = accountDependencies.walletFeatureToggles
         stateController.update(
             SetTokenListTransformer(
                 params = TokenConverterParams.Account(accountList, expandedAccounts),
@@ -60,9 +59,6 @@ internal abstract class BasicAccountListSubscriber : BasicWalletSubscriber() {
                 isAccountsModeEnabled = isAccountMode,
                 isHotBackedUp = isHotBackedUp,
                 jointPendingOperations = jointPendingOperations,
-                isRedesignedAccountRowsEnabled = walletFeatureToggles.isRedesignedAccountRowsEnabled,
-                isRedesignedTokenRowsEnabled = walletFeatureToggles.isRedesignedTokenRowsEnabled,
-                isTangemPayGroupEnabled = walletFeatureToggles.isTangemPayGroupEnabled,
                 isMoneyAccountYieldModeEnabled = accountDependencies.moneyAccountFeatureToggles.isYieldModeEnabled,
             ),
         )
