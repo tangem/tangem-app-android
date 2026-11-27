@@ -48,6 +48,7 @@ internal class WalletManagerFactoryCreator @Inject constructor(
                 isYieldModuleV3Enabled = featureToggleValues.isYieldModuleV3Enabled,
                 isSolanaCoreNftEnabled = featureToggleValues.isSolanaCoreNftEnabled,
                 isYieldBalanceSeparated = featureToggleValues.isYieldBalanceSeparated,
+                isSolanaPnftUniversalApiEnabled = featureToggleValues.isSolanaPnftUniversalApiEnabled,
             ),
             blockchainDataStorage = blockchainDataStorage,
             loggers = listOf(blockchainSDKLogger),
@@ -59,5 +60,6 @@ internal class WalletManagerFactoryCreator @Inject constructor(
         val isYieldModuleV3Enabled: Boolean,
         val isSolanaCoreNftEnabled: Boolean,
         val isYieldBalanceSeparated: Boolean,
+        val isSolanaPnftUniversalApiEnabled: Boolean,
     )
 }
