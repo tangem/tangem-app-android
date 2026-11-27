@@ -130,7 +130,7 @@ fun TangemTokenIcon(
     val pixelsSize = with(LocalDensity.current) { sizeTokens.size.roundToPx() }
     val context = LocalContext.current
 
-    val iconUrl = state.url?.takeIf(String::isNotBlank)
+    val iconUrl = state.url?.takeIf { state.imageRes == null && it.isNotBlank() }
     val iconData: Any = iconUrl.orEmpty()
 
     var iconBackgroundColor by remember(iconData) {
@@ -206,23 +206,14 @@ fun TangemTokenIcon(
             )
             .clip(RoundedCornerShape(8.dp))
 
-        if (state.url == null) {
-            Image(
-                modifier = baseModifier,
-                imageVector = Icons.il_token_custom,
-                contentDescription = contentDescription,
-                alpha = alpha,
-                colorFilter = colorFilter,
-            )
-        } else {
-            TokenAsyncImage(
-                imageRequest = imageRequest,
-                alpha = alpha,
-                colorFilter = colorFilter,
-                contentDescription = contentDescription,
-                modifier = baseModifier,
-            )
-        }
+        TokenImage(
+            state = state,
+            imageRequest = imageRequest,
+            alpha = alpha,
+            colorFilter = colorFilter,
+            contentDescription = contentDescription,
+            modifier = baseModifier,
+        )
 
         if (state.topIcon != null) {
             Image(
@@ -251,6 +242,40 @@ fun TangemTokenIcon(
                     .padding(1.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun TokenImage(
+    state: TangemTokenIcon.State,
+    imageRequest: ImageRequest,
+    alpha: Float,
+    colorFilter: ColorFilter?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        state.imageRes != null -> Image(
+            modifier = modifier,
+            painter = painterResource(id = state.imageRes),
+            contentDescription = contentDescription,
+            alpha = alpha,
+            colorFilter = colorFilter,
+        )
+        state.url == null -> Image(
+            modifier = modifier,
+            imageVector = Icons.il_token_custom,
+            contentDescription = contentDescription,
+            alpha = alpha,
+            colorFilter = colorFilter,
+        )
+        else -> TokenAsyncImage(
+            imageRequest = imageRequest,
+            alpha = alpha,
+            colorFilter = colorFilter,
+            contentDescription = contentDescription,
+            modifier = modifier,
+        )
     }
 }
 
@@ -314,12 +339,15 @@ object TangemTokenIcon {
      * a transparent cutout punched behind it.
      * @param isGrayscale When `true`, the whole icon is desaturated and dimmed.
      * @param indicator Optional small status dot drawn at the bottom-end corner, with a cutout behind it.
+     * @param imageRes Bundled full-color image, e.g. a provider's logo. Overrides [url]: the url is then neither
+     * loaded nor used for the contrast background, while [topIcon], [isGrayscale] and [indicator] still apply.
      */
     data class State(
         val url: String?,
         @DrawableRes val topIcon: Int? = null,
         val isGrayscale: Boolean = false,
         val indicator: Indicator? = null,
+        @DrawableRes val imageRes: Int? = null,
     ) {
 
         /**
@@ -419,6 +447,9 @@ private fun TangemTokenIconPreview() {
             )
             PreviewRow(
                 state = TangemTokenIcon.State(url = null, isGrayscale = true),
+            )
+            PreviewRow(
+                state = TangemTokenIcon.State(url = null, imageRes = R.drawable.img_aave_22),
             )
         }
     }

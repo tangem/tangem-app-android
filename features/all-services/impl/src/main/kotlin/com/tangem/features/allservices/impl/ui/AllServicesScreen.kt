@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.ui.ds2.button.Close
@@ -17,6 +18,7 @@ import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.core.ui.test.AllServicesTestTags
 import com.tangem.features.allservices.impl.entries.AllServicesEntry
 import com.tangem.features.allservices.impl.entries.AllServicesSection
 import com.tangem.features.allservices.impl.ui.state.AllServicesUM
@@ -29,7 +31,7 @@ internal fun AllServicesScreen(
     modifier: Modifier = Modifier,
 ) {
     TangemTopBarScaffold(
-        modifier = modifier,
+        modifier = modifier.testTag(AllServicesTestTags.SCREEN),
         topBar = {
             TangemTopNavigation(
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
@@ -66,11 +68,13 @@ private fun LazyListScope.section(section: AllServicesSection, entries: List<All
                 text = title.resolveReference(),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
+                    .testTag(AllServicesTestTags.sectionTitle(section.key)),
             )
         }
     }
     items(items = entries, key = AllServicesEntry::key, contentType = { "entry" }) { entry ->
-        entry.Content(modifier = Modifier)
+        entry.Content(modifier = Modifier.testTag(AllServicesTestTags.entry(entry.key)))
     }
 }

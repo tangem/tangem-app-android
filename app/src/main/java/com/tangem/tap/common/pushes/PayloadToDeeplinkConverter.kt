@@ -1,7 +1,7 @@
 package com.tangem.tap.common.pushes
 
 import android.os.Bundle
-import com.tangem.common.routing.deeplink.DeepLinkBuilder
+import com.tangem.core.navigation.deeplink.DeepLinkBuilder
 import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY

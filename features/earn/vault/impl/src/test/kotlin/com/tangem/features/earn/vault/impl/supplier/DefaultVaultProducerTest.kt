@@ -80,7 +80,6 @@ internal class DefaultVaultProducerTest {
         ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL)
         polStatus.value = verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL)
 
-        every { toggles.isEarnEnabled } returns true
         every { toggles.isGauntletVaultEnabled } returns true
         every { getUserWallet.invokeFlow(userWalletId) } returns flowOf(mockk<UserWallet.Hot>().right())
         every { accountListSupplier(userWalletId) } returns accountLists()

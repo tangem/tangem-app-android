@@ -8,7 +8,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.usecase.RestoreActiveCardOrdersUseCase
 import com.tangem.domain.tangempay.usecase.order.RestoreOrdersUseCase
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import io.mockk.clearMocks
 import io.mockk.coVerify
 import io.mockk.every
@@ -22,15 +21,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 
 internal class RunTangemPayMainSyncUseCaseTest {
 
     private val userWallet: UserWallet = mockk { every { walletId } returns USER_WALLET_ID }
     private val restoreOrdersUseCase: RestoreOrdersUseCase = mockk(relaxed = true)
     private val restoreActiveCardOrdersUseCase: RestoreActiveCardOrdersUseCase = mockk(relaxed = true)
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
     private val paymentAccountStatusSupplier: PaymentAccountStatusSupplier = mockk()
     private val statuses = MutableSharedFlow<AccountStatus.Payment>(replay = 1)
 
@@ -39,16 +35,14 @@ internal class RunTangemPayMainSyncUseCaseTest {
         clearMocks(
             restoreOrdersUseCase,
             restoreActiveCardOrdersUseCase,
-            tangemPayFeatureToggles,
             paymentAccountStatusSupplier,
         )
         statuses.resetReplayCache()
         every { paymentAccountStatusSupplier(userWalletId = USER_WALLET_ID) } returns statuses
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns true
     }
 
     @Test
-    fun `GIVEN order framework enabled WHEN synced status emitted THEN orders are restored`() = runTest {
+    fun `GIVEN synced status WHEN status emitted THEN orders are restored`() = runTest {
         // Arrange
         collectSyncFlow()
 
@@ -106,33 +100,14 @@ internal class RunTangemPayMainSyncUseCaseTest {
     }
 
     @Test
-    fun `GIVEN order framework disabled WHEN synced status emitted THEN orders are not restored`() = runTest {
-        // Arrange
-        every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns false
-        collectSyncFlow()
-
+    fun `GIVEN wallet WHEN sync started THEN active card orders are restored`() = runTest {
         // Act
-        statuses.emit(status(VERIFIED))
+        collectSyncFlow()
         advanceUntilIdle()
 
         // Assert
-        coVerify(exactly = 0) { restoreOrdersUseCase(any()) }
+        coVerify(exactly = 1) { restoreActiveCardOrdersUseCase(USER_WALLET_ID) }
     }
-
-    @ParameterizedTest
-    @ValueSource(booleans = [true, false])
-    fun `GIVEN order framework toggle WHEN sync started THEN active card orders are restored`(isEnabled: Boolean) =
-        runTest {
-            // Arrange
-            every { tangemPayFeatureToggles.isOrderFrameworkEnabled } returns isEnabled
-
-            // Act
-            collectSyncFlow()
-            advanceUntilIdle()
-
-            // Assert
-            coVerify(exactly = 1) { restoreActiveCardOrdersUseCase(USER_WALLET_ID) }
-        }
 
     private fun status(value: PaymentAccountStatusValue): AccountStatus.Payment =
         AccountStatus.Payment(account = mockk(), value = value)
@@ -144,7 +119,6 @@ internal class RunTangemPayMainSyncUseCaseTest {
             restoreOrdersUseCase = restoreOrdersUseCase,
             pollTangemPayAccountStatusesUseCase = mockk(relaxed = true),
             paymentAccountStatusSupplier = paymentAccountStatusSupplier,
-            tangemPayFeatureToggles = tangemPayFeatureToggles,
         ).invoke(userWallet).launchIn(backgroundScope + UnconfinedTestDispatcher(testScheduler))
     }
 

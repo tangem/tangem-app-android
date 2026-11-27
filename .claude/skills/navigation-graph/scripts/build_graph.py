@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-build_graph.py — scan the live codebase and refresh the managed regions of
+build_graph.py — scan the live codebase and regenerate the managed region of
 .claude/docs/navigation-graph.md (the source of truth for module-connectivity.html).
 
 What it extracts from code:
   - features/domain/data Gradle project dependencies -> area graph + module graph
-  - AppRoute screens + every `AppRoute.X` reference -> screen navigation graph
+  - every `FeatureEntry` type (a screen of the root stack), its variants and the factory bound to it
+  - `push` / `replaceCurrent` / `replaceAll` / `popTo` calls with an entry -> screen navigation graph
+  - `@DeepLinkKey` bindings -> deep link table
+  - sealed `Route` types inside features -> feature-internal routes
 
 What it preserves:
-  - all hand-written prose ABOVE the <!-- NAVGRAPH:BEGIN --> marker
-  - the curated CONFIG block (groups / owners / teams) inside the managed region
+  - the hand-written text ABOVE the <!-- NAVGRAPH:BEGIN --> marker
+  - the curated CONFIG block (groups / teams) inside the managed region
 
 Run from anywhere inside the repo:  python3 build_graph.py
 Then render the HTML:               python3 render_html.py
@@ -17,7 +20,6 @@ Then render the HTML:               python3 render_html.py
 import os, re, json, sys
 from collections import defaultdict
 
-# ---------------------------------------------------------------- paths
 def find_root(start):
     d = os.path.abspath(start)
     while d != os.path.dirname(d):
@@ -32,11 +34,10 @@ SKILL = os.path.dirname(SCRIPT_DIR)
 DOCS = os.path.join(ROOT, ".claude", "docs")
 MD = os.path.join(DOCS, "navigation-graph.md")
 SEED = os.path.join(SKILL, "assets", "config.seed.json")
-APPROUTE = os.path.join(ROOT, "common/routing/src/main/kotlin/com/tangem/common/routing/AppRoute.kt")
 
-# ---------------------------------------------------------------- managed-region helpers
 BEGIN = "<!-- NAVGRAPH:BEGIN — managed by the navigation-graph skill. Edit only the CONFIG json; the rest is generated from code. -->"
 END = "<!-- NAVGRAPH:END -->"
+SKIP_DIRS = ('/build/', '/.git', '/.gradle', '/.claude/')
 
 def block(text, key):
     """Return the JSON string inside the <!-- NAVGRAPH:key:BEGIN/END --> markers, or None."""
@@ -47,10 +48,12 @@ def block(text, key):
 def wrap(key, payload):
     return f"<!-- NAVGRAPH:{key}:BEGIN -->\n```json\n{payload}\n```\n<!-- NAVGRAPH:{key}:END -->"
 
+def rel(path): return os.path.relpath(path, ROOT)
+
 # ---------------------------------------------------------------- gradle dependency scan
 def camel_to_kebab(s): return re.sub(r'(?<!^)(?=[A-Z])', '-', s).lower()
 def accessor_to_path(acc): return ':' + ':'.join(camel_to_kebab(p) for p in acc.split('.'))
-def dir_to_path(d): return ':' + os.path.relpath(d, ROOT).replace(os.sep, ':')
+def dir_to_path(d): return ':' + rel(d).replace(os.sep, ':')
 
 PROJ_RE = re.compile(r'(api|implementation|testImplementation|androidTestImplementation|'
                      r'compileOnly|kapt|ksp|debugImplementation)\s*\(\s*projects\.([A-Za-z0-9_.]+)\s*\)')
@@ -59,7 +62,7 @@ def scan_modules():
     modules = {}
     edges = []
     for dp, _, fns in os.walk(ROOT):
-        if '/build/' in dp or '/.git' in dp or '/.gradle' in dp: continue
+        if any(s in dp + '/' for s in SKIP_DIRS): continue
         if 'build.gradle.kts' not in fns: continue
         if dp == ROOT: continue
         modules[dir_to_path(dp)] = dp
@@ -104,114 +107,228 @@ def build_module_graph(modules, edges):
     E = [[s, d, v["w"], 1 if v["api"] else 0] for (s, d), v in agg.items()]
     return {"n": N, "e": E}
 
-# ---------------------------------------------------------------- AppRoute scan
-REF_RE = re.compile(r'AppRoute\.([A-Z][A-Za-z0-9]+)')
-DECL_RE = re.compile(r'^    (?:data )?(?:object|class) (\w+)', re.M)
-
-def read_kotlin_string(text, i):
-    """text[i] must be '"'. Return (content, index_after_closing_quote), handling \\"
-    escapes and ${...} template expressions (nested braces/strings copied verbatim) so a
-    path with string templates isn't truncated at the first inner quote."""
-    out, j = [], i + 1
-    while j < len(text):
-        c = text[j]
-        if c == '\\':
-            out.append(text[j:j + 2]); j += 2; continue
-        if c == '"':
-            return ''.join(out), j + 1
-        if c == '$' and j + 1 < len(text) and text[j + 1] == '{':
-            out.append('${'); j += 2; depth = 1
-            while j < len(text) and depth > 0:
-                ck = text[j]
-                if ck == '"':
-                    s, j = read_kotlin_string(text, j); out.append('"' + s + '"'); continue
-                if ck == '{': depth += 1
-                elif ck == '}': depth -= 1
-                if depth > 0: out.append(ck)
-                j += 1
-            out.append('}'); continue
-        out.append(c); j += 1
-    return ''.join(out), j
-
-def extract_path(block):
-    """First string literal of the `path = …` argument within one screen's source block.
-    Block-scoped (so multi-line `AppRoute(` blocks resolve) and template-aware (so paths
-    aren't truncated); for a non-literal RHS (e.g. `path = when {…}`) it takes the first
-    branch literal. Returns None when the block has no `path =`."""
-    m = re.search(r'\bpath\s*=\s*', block)
-    if not m: return None
-    i = m.end()
-    while i < len(block) and block[i] in ' \t\r\n': i += 1
-    if i < len(block) and block[i] == '"':
-        return read_kotlin_string(block, i)[0]
-    q = block.find('"', i)
-    return read_kotlin_string(block, q)[0] if q != -1 else None
-
-def scan_routes():
-    src = open(APPROUTE, encoding='utf-8').read()
-    decls = [(m.group(1), m.start()) for m in DECL_RE.finditer(src)]
-    screens = {name for name, _ in decls}
-    paths = {}
-    for idx, (name, start) in enumerate(decls):
-        end = decls[idx + 1][1] if idx + 1 < len(decls) else len(src)
-        p = extract_path(src[start:end])
-        if p is not None: paths.setdefault(name, p)
-    usage = defaultdict(lambda: defaultdict(int))
-    nav = defaultdict(int)
-    def area(fp):
-        parts = os.path.relpath(fp, ROOT).split(os.sep)
-        top = parts[0]
-        return f"{top}:{parts[1]}" if top in ('features','domain','data','core','common','libs') and len(parts) > 1 else top
+# ---------------------------------------------------------------- kotlin sources
+def kotlin_sources():
+    """(path, text) of every production Kotlin file."""
+    out = []
     for dp, _, fns in os.walk(ROOT):
-        if '/build/' in dp or '/.git' in dp or '/.gradle' in dp: continue
+        if any(s in dp + '/' for s in SKIP_DIRS): continue
+        if '/src/main/' not in dp + '/': continue
         for fn in fns:
-            if not fn.endswith('.kt'): continue
-            fp = os.path.join(dp, fn)
-            if os.path.samefile(fp, APPROUTE) if os.path.exists(APPROUTE) else False: continue
-            try: txt = open(fp, encoding='utf-8', errors='ignore').read()
-            except Exception: continue
-            if 'AppRoute.' not in txt: continue
-            a = area(fp)
-            for m in REF_RE.finditer(txt):
-                if m.group(1) in screens: usage[m.group(1)][a] += 1
-            for nm in re.finditer(r'\b(push|replaceCurrent|replaceAll|popTo)\s*\(', txt):
-                r2 = REF_RE.search(txt[nm.end():nm.end()+160])
-                if r2 and r2.group(1) in screens: nav[(a, r2.group(1))] += 1
-    return screens, paths, usage, nav
+            if fn.endswith('.kt'):
+                fp = os.path.join(dp, fn)
+                out.append((fp, open(fp, encoding='utf-8', errors='ignore').read()))
+    return out
 
-def build_screen_graph(screens, paths, usage, nav, cfg):
+def module_of(fp):
+    """Gradle path of the module that holds a source file, e.g. `features:hot-wallet:api`."""
+    parts = rel(fp).split(os.sep)
+    return ':'.join(parts[:parts.index('src')]) if 'src' in parts else parts[0]
+
+def area(fp):
+    """Feature area of a file: `features:onramp`, `store:features:card-settings`, `app`, …"""
+    mod = module_of(fp).split(':')
+    while mod and mod[-1] in ('api', 'impl'): mod.pop()
+    return ':'.join(mod)
+
+def strip_parens(s):
+    """Drop the contents of balanced (...) and <...> so constructor parameters and type bounds don't look like
+    supertypes."""
+    out, depth = [], 0
+    for c in s:
+        if c in '(<': depth += 1; continue
+        if c in ')>': depth -= 1; continue
+        if depth == 0: out.append(c)
+    return ''.join(out)
+
+def headers(text, indent):
+    """(name, kind, supertypes, start offset) of class-like declarations at the given indentation."""
+    pat = re.compile(r'^%s(?:(?:internal|public|private|data|sealed|abstract|open|enum) )*(interface|class|object) (\w+)'
+                     % (' ' * indent), re.M)
+    res = []
+    for m in pat.finditer(text):
+        tail = text[m.end():m.end() + 2000]
+        stop = re.search(r'\{|\n\s*\n|\n(?=\S)', strip_parens(tail))
+        head = strip_parens(tail)[:stop.start() if stop else 200]
+        sup = head.split(':', 1)[1] if ':' in head else ''
+        res.append((m.group(2), m.group(0).strip(), sup, m.start()))
+    return res
+
+def supertype_names(sup): return set(re.findall(r'\b([A-Z]\w*)\b', sup))
+
+def scan_sealed(sources, base):
+    """Top-level types that implement `base`; sealed ones with their direct variants."""
+    types = []
+    for fp, txt in sources:
+        if base not in txt: continue
+        for name, decl, sup, start in headers(txt, 0):
+            if name == base or base not in supertype_names(sup): continue
+            sealed = 'sealed' in decl
+            variants = [n for n, _, s, _ in headers(txt, 4) if name in supertype_names(s)] if sealed else []
+            line = txt.count('\n', 0, start) + 1
+            types.append({"type": name, "variants": variants, "file": rel(fp), "line": line,
+                          "module": module_of(fp), "area": area(fp)})
+    return types
+
+# ---------------------------------------------------------------- entries, factories, references
+def scan_factories(sources):
+    """`@ClassKey(X::class)` bound to a FeatureComponentFactory -> factory class name."""
+    pat = re.compile(r'@ClassKey\((\w+)::class\)\s*fun \w+\(\w+: (\w+)\): FeatureComponentFactory')
+    return {m.group(1): m.group(2) for _, txt in sources for m in pat.finditer(txt)}
+
+def short(screen_id):
+    return screen_id.replace('FeatureEntry', '') if screen_id != 'AppRoute.Initial' else 'Initial'
+
+def entry_screens(entries):
+    """Screen ids: `Type` for a plain entry, `Type.Variant` for each variant of a sealed one."""
+    screens = {}
+    for e in entries:
+        ids = [f"{e['type']}.{v}" for v in e['variants']] or [e['type']]
+        for s in ids: screens[s] = e
+    return screens
+
+NAV_RE = re.compile(r'\b(push|replaceCurrent|replaceAll|popTo)\s*\(')
+
+def call_args(txt, open_paren):
+    depth, i = 0, open_paren
+    while i < len(txt):
+        if txt[i] == '(': depth += 1
+        elif txt[i] == ')':
+            depth -= 1
+            if depth == 0: return txt[open_paren + 1:i]
+        i += 1
+    return txt[open_paren + 1:]
+
+def refs_in(text, entries_by_type, imported_variants):
+    """Screen ids referenced in a piece of code, in order of appearance."""
+    found = []
+    for m in re.finditer(r'\b([A-Z]\w*)(?:\.([A-Z]\w*))?\b', text):
+        t, v = m.group(1), m.group(2)
+        e = entries_by_type.get(t)
+        if e:
+            if e['variants']:
+                if v in e['variants']: found.append(f"{t}.{v}")
+            else:
+                found.append(t)
+        elif t in imported_variants and not v:
+            found.append(imported_variants[t])
+    return found
+
+def scan_navigation(sources, entries):
+    by_type = {e['type']: e for e in entries}
+    decl_files = {e['file'] for e in entries}
+    usage = defaultdict(lambda: defaultdict(int))
+    calls = []
+    for fp, txt in sources:
+        if rel(fp) in decl_files: continue
+        if not any(t in txt for t in by_type): continue
+        imported = {}
+        for m in re.finditer(r'^import [\w.]*\.(\w+)\.(\w+)$', txt, re.M):
+            e = by_type.get(m.group(1))
+            if e and m.group(2) in e['variants']: imported[m.group(2)] = f"{m.group(1)}.{m.group(2)}"
+        a = area(fp)
+        for s in refs_in(txt, by_type, imported): usage[s][a] += 1
+        for m in NAV_RE.finditer(txt):
+            targets = refs_in(call_args(txt, m.end() - 1), by_type, imported)
+            line = txt.count('\n', 0, m.start()) + 1
+            for t in dict.fromkeys(targets):
+                calls.append({"area": a, "target": t, "method": m.group(1), "at": f"{rel(fp)}:{line}"})
+    return usage, calls
+
+# ---------------------------------------------------------------- deep links
+def scan_deeplinks(sources, entries):
+    consts = {}
+    for fp, txt in sources:
+        local = {m.group(1): m.group(2) for m in re.finditer(r'const val (\w+) =\s*"([^"]*)"', txt)}
+        expand = lambda v: re.sub(r'\$\{?(\w+)\}?', lambda r: local.get(r.group(1), r.group(0)), v)
+        owners = [n for n, *_ in headers(txt, 0)]
+        for name, value in local.items():
+            for o in owners: consts[(o, name)] = expand(expand(value))
+    handler_files = {}
+    for fp, txt in sources:
+        for n, *_ in headers(txt, 0): handler_files.setdefault(n, (fp, txt))
+    by_type = {e['type']: e for e in entries}
+    links = []
+    pat = re.compile(r'@DeepLinkKey\(([^)]*)\)\s*fun \w+\(\w+: (\w+)\)')
+    for fp, txt in sources:
+        for m in pat.finditer(txt):
+            arg, handler = m.group(1).strip(), m.group(2)
+            if arg.startswith('"'):
+                key = arg.strip('"')
+            else:
+                owner, _, name = arg.rpartition('.')
+                key = consts.get((owner, name), arg)
+            hfp, htxt = handler_files.get(handler, (fp, ''))
+            opens = sorted(set(refs_in(htxt, by_type, {})))
+            links.append({"key": key, "handler": handler, "module": module_of(hfp), "opens": opens})
+    return sorted(links, key=lambda l: l['key'])
+
+# ---------------------------------------------------------------- generated prose
+def md_entries(entries, factories):
+    rows = ["| Entry | Variants | Declared in | Factory |", "|---|---|---|---|"]
+    for e in sorted(entries, key=lambda e: e['type']):
+        variants = ', '.join(f"`{v}`" for v in e['variants']) or '—'
+        factory = f"`{factories[e['type']]}`" if e['type'] in factories else '—'
+        rows.append(f"| `{e['type']}` | {variants} | `{e['file']}:{e['line']}` | {factory} |")
+    return "\n".join(rows)
+
+def md_edges(calls):
+    by_area = defaultdict(list)
+    for c in calls: by_area[c['area']].append(c)
+    out = []
+    for a in sorted(by_area):
+        out.append(f"### {a}\n\n| Target | Method | Call site |\n|---|---|---|")
+        for c in sorted(by_area[a], key=lambda c: (c['target'], c['method'], c['at'])):
+            out.append(f"| `{c['target']}` | {c['method']} | `{c['at']}` |")
+        out.append("")
+    return "\n".join(out)
+
+def md_deeplinks(links):
+    rows = ["| Key | Handler | Module | Opens |", "|---|---|---|---|"]
+    for l in links:
+        opens = ', '.join(f"`{o}`" for o in l['opens']) or '—'
+        rows.append(f"| `{l['key']}` | `{l['handler']}` | `{l['module']}` | {opens} |")
+    return "\n".join(rows)
+
+def md_inner(routes):
+    rows = ["| Route | Screens | Declared in |", "|---|---|---|"]
+    for r in sorted(routes, key=lambda r: (r['area'], r['type'])):
+        variants = ', '.join(f"`{v}`" for v in r['variants']) or '—'
+        rows.append(f"| `{r['type']}` | {variants} | `{r['file']}:{r['line']}` |")
+    return "\n".join(rows)
+
+# ---------------------------------------------------------------- screen graph
+def build_screen_graph(screens, usage, calls, cfg, factories):
     total = {s: sum(usage[s].values()) for s in screens}
-    sg, so = cfg["screenGroups"], cfg["screenOwners"]
+    sg = cfg["screenGroups"]
     owned = defaultdict(list)
-    for s in sorted(screens): owned[so.get(s, cfg["defaultOwner"])].append(s)
+    for s, e in screens.items(): owned[e['area']].append(s)
     def fnorm(a): return a.split(':')[-1].replace('-', '').lower()
     def main_of(a, ss):
-        epon = [s for s in ss if s.lower() == fnorm(a)]
-        return epon[0] if epon else max(ss, key=lambda x: (total[x], x))  # deterministic tie-break
+        epon = [s for s in ss if short(s).split('.')[0].lower() == fnorm(a)]
+        return min(epon) if epon else max(ss, key=lambda x: (total[x], x))  # deterministic tie-break
     main = {a: main_of(a, ss) for a, ss in owned.items()}
     APPSHELL = 'AppShell'
     edge = defaultdict(int)
-    for (a, t), c in nav.items():
-        src = main.get(a, APPSHELL)
-        if src == t: continue
-        edge[(src, t)] += c
+    for c in calls:
+        src = main.get(c['area'], APPSHELL)
+        if src == c['target']: continue
+        edge[(src, c['target'])] += 1
     use_shell = any(s == APPSHELL for s, _ in edge)
     indeg, outdeg = defaultdict(int), defaultdict(int)
     for (s, t) in edge: outdeg[s] += 1; indeg[t] += 1
-    N = [[s, s, sg.get(s, cfg["defaultGroup"]), indeg[s], outdeg[s]] for s in sorted(screens)]
+    N = [[s, short(s), sg.get(s, cfg["defaultGroup"]), indeg[s], outdeg[s]] for s in sorted(screens)]
     if use_shell: N.append([APPSHELL, 'App shell', 'shell', indeg[APPSHELL], outdeg[APPSHELL]])
     E = [[s, t, w, 0] for (s, t), w in edge.items()]
     meta = {}
-    for s in sorted(screens):
-        meta[s] = {"path": paths.get(s, ""), "owner": so.get(s, cfg["defaultOwner"]),
+    for s, e in sorted(screens.items()):
+        meta[s] = {"module": e['module'], "factory": factories.get(e['type'], ''), "owner": e['area'],
                    "group": sg.get(s, cfg["defaultGroup"]), "total": total[s],
                    "refs": sorted(usage[s].items(), key=lambda kv: -kv[1])}
     return {"n": N, "e": E}, meta
 
 # ---------------------------------------------------------------- main
 def main():
-    if not os.path.exists(APPROUTE):
-        sys.exit(f"ERROR: AppRoute.kt not found at {APPROUTE}")
     old = open(MD, encoding='utf-8').read() if os.path.exists(MD) else ""
 
     # config: prefer the one already in the doc (human edits win), else seed
@@ -221,25 +338,34 @@ def main():
     modules, dep_edges = scan_modules()
     area_g = build_area_graph(modules, dep_edges)
     mod_g = build_module_graph(modules, dep_edges)
-    screens, paths, usage, nav = scan_routes()
 
-    # reconcile config with the screens actually present in code
+    sources = kotlin_sources()
+    entries = scan_sealed(sources, 'FeatureEntry')
+    if not entries: sys.exit("ERROR: no FeatureEntry types found — is this the right repo?")
+    factories = scan_factories(sources)
+    screens = entry_screens(entries)
+    usage, calls = scan_navigation(sources, entries)
+    links = scan_deeplinks(sources, entries)
+    inner = [r for r in scan_sealed(sources, 'Route') if r['variants']]
+
     warns = []
     for s in sorted(screens):
         if s not in cfg["screenGroups"]:
-            cfg["screenGroups"][s] = cfg["defaultGroup"]; warns.append(f"NEW screen '{s}': group defaulted to '{cfg['defaultGroup']}' — set it in CONFIG")
-        if s not in cfg["screenOwners"]:
-            cfg["screenOwners"][s] = cfg["defaultOwner"]; warns.append(f"NEW screen '{s}': owner defaulted to '{cfg['defaultOwner']}' — set it in CONFIG")
+            cfg["screenGroups"][s] = cfg["defaultGroup"]
+            warns.append(f"NEW screen '{s}': group defaulted to '{cfg['defaultGroup']}' — set it in CONFIG")
+    for e in entries:
+        if e['type'] not in factories and e['type'] != 'AppRoute':
+            warns.append(f"entry '{e['type']}' has no @ClassKey factory binding")
     stale = [s for s in cfg["screenGroups"] if s not in screens]
 
-    screen_g, screen_meta = build_screen_graph(screens, paths, usage, nav, cfg)
-
+    screen_g, screen_meta = build_screen_graph(screens, usage, calls, cfg, factories)
     inv_area = sum(1 for s, t, w, a in area_g["e"] if t.startswith('features:') and not s.startswith('features:'))
 
     cj = lambda o: json.dumps(o, separators=(',', ':'))
     summary = (
         f"_Auto-generated from code by the `navigation-graph` skill. Edit only the CONFIG block below._\n\n"
-        f"- **Screens (AppRoute):** {len(screens)} · screen-nav edges {len(screen_g['e'])}\n"
+        f"- **Root-stack screens:** {len(screens)} from {len(entries)} `FeatureEntry` types · "
+        f"{len(calls)} navigation calls · {len(links)} deep link keys\n"
         f"- **Area graph:** {len(area_g['n'])} feature/domain/data areas · {len(area_g['e'])} dependency edges · {inv_area} inverted (domain/data→features)\n"
         f"- **Module graph:** {len(mod_g['n'])} modules · {len(mod_g['e'])} edges\n"
     )
@@ -248,8 +374,16 @@ def main():
 
     managed = "\n\n".join([
         BEGIN,
-        "## Connectivity data (generated)\n\n" + summary,
-        "### Curated config (editable — preserved across refreshes)\n\n" + wrap("config", json.dumps(cfg, indent=2)),
+        "## Summary (generated)\n\n" + summary,
+        "## 1. Root-stack entries\n\nEvery `FeatureEntry` type and the factory bound to it with `@ClassKey`. "
+        "A sealed entry is one binding for all its variants.\n\n" + md_entries(entries, factories),
+        "## 2. Navigation calls\n\n`push` / `replaceCurrent` / `replaceAll` / `popTo` calls with an entry, "
+        "grouped by the calling feature.\n\n" + md_edges(calls),
+        "## 3. Deep links\n\n`@DeepLinkKey` bindings; *Opens* lists the entries the handler references.\n\n"
+        + md_deeplinks(links),
+        "## 4. Feature-internal routes\n\nSealed `Route` types of features' own `childStack`s.\n\n" + md_inner(inner),
+        "## 5. Connectivity data\n\n### Curated config (editable — preserved across refreshes)\n\n"
+        + wrap("config", json.dumps(cfg, indent=2)),
         "### Graph data (auto — overwritten every refresh; do not hand-edit)\n\n" +
         wrap("areaGraph", cj(area_g)) + "\n\n" + wrap("moduleGraph", cj(mod_g)) + "\n\n" +
         wrap("screensGraph", cj(screen_g)) + "\n\n" + wrap("screensMeta", cj(screen_meta)),
@@ -267,9 +401,10 @@ def main():
 
     os.makedirs(DOCS, exist_ok=True)
     open(MD, "w", encoding='utf-8').write(new)
-    print(f"✓ updated {os.path.relpath(MD, ROOT)}")
-    print(f"  screens={len(screens)} screen-edges={len(screen_g['e'])} | "
-          f"areas={len(area_g['n'])}/{len(area_g['e'])} | modules={len(mod_g['n'])}/{len(mod_g['e'])}")
+    print(f"✓ updated {rel(MD)}")
+    print(f"  screens={len(screens)} entries={len(entries)} calls={len(calls)} deeplinks={len(links)} "
+          f"inner-routes={len(inner)} | areas={len(area_g['n'])}/{len(area_g['e'])} | "
+          f"modules={len(mod_g['n'])}/{len(mod_g['e'])}")
     for w in warns: print("  ⚠ " + w)
     print("Next: python3 " + os.path.join(SCRIPT_DIR, "render_html.py"))
 

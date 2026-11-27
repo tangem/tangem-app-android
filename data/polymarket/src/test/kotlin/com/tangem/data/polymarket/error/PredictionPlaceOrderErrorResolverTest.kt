@@ -21,7 +21,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
     @ProvideTestModels
     fun resolve(model: ResolveModel) {
         // Act
-        val actual = resolver.resolve(error = model.error, identity = model.identity)
+        val actual = resolver.resolve(error = model.error, identity = model.identity, orderHash = ORDER_HASH)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -31,7 +31,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
     @MethodSource("provideUnplacedModels")
     fun resolveUnplaced(model: UnplacedModel) {
         // Act
-        val actual = resolver.resolveUnplaced(message = model.message)
+        val actual = resolver.resolveUnplaced(message = model.message, orderHash = ORDER_HASH)
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -59,12 +59,18 @@ internal class PredictionPlaceOrderErrorResolverTest {
         UnplacedModel(
             name = "a duplicate is held by the exchange: its outcome is unknown",
             message = "order 0x310aecad is invalid. Duplicated.",
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "order 0x310aecad is invalid. Duplicated."),
+            expected = PredictionPlaceOrderError.Ambiguous(
+                detail = "order 0x310aecad is invalid. Duplicated.",
+                orderHash = ORDER_HASH,
+            ),
         ),
         UnplacedModel(
             name = "an order awaiting its match may still fill: its outcome is unknown",
             message = "order match delayed due to market conditions",
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "order match delayed due to market conditions"),
+            expected = PredictionPlaceOrderError.Ambiguous(
+                detail = "order match delayed due to market conditions",
+                orderHash = ORDER_HASH,
+            ),
         ),
     )
 
@@ -84,12 +90,12 @@ internal class PredictionPlaceOrderErrorResolverTest {
         ResolveModel(
             name = "a transport failure leaves the outcome unknown, never failed",
             error = networkError,
-            expected = PredictionPlaceOrderError.Ambiguous(detail = networkError.message),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = networkError.message, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a timeout is equally unknown: the order may have reached the book",
             error = timeoutError,
-            expected = PredictionPlaceOrderError.Ambiguous(detail = timeoutError.message),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = timeoutError.message, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "401 is about our credentials, not about the order",
@@ -109,12 +115,12 @@ internal class PredictionPlaceOrderErrorResolverTest {
         ResolveModel(
             name = "a duplicate means an earlier copy of the order reached the exchange: its outcome is unknown",
             error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = DUPLICATED),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "an order awaiting its match may still fill: its outcome is unknown",
             error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = MATCH_DELAYED),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = MATCH_DELAYED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = MATCH_DELAYED, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "the same body on another 4xx is the exchange refusing the order",
@@ -125,7 +131,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
             name = "a duplicate on a session order is no refusal of the session key",
             error = ApiResponseError.HttpException(code = Code.BAD_REQUEST, message = null, errorBody = DUPLICATED),
             identity = SESSION,
-            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = DUPLICATED, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "the same body on a 401 is still about our credentials",
@@ -139,12 +145,12 @@ internal class PredictionPlaceOrderErrorResolverTest {
                 message = null,
                 errorBody = FAK_NO_MATCH,
             ),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = FAK_NO_MATCH),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = FAK_NO_MATCH, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a 5xx is no verdict on the order, so its outcome is unknown",
             error = ApiResponseError.HttpException(code = Code.INTERNAL_SERVER_ERROR, message = null, errorBody = "x"),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "x"),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "x", orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "cancel-only trading refuses the order",
@@ -189,7 +195,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
                 message = null,
                 errorBody = "upstream connect error",
             ),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "upstream connect error"),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "upstream connect error", orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a gateway timing out is no verdict on the order, whatever its text",
@@ -198,7 +204,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
                 message = null,
                 errorBody = ORDER_TIMED_OUT,
             ),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = ORDER_TIMED_OUT),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = ORDER_TIMED_OUT, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a pause text on a 500 is no verdict on the order",
@@ -207,17 +213,17 @@ internal class PredictionPlaceOrderErrorResolverTest {
                 message = null,
                 errorBody = TRADING_DISABLED,
             ),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = TRADING_DISABLED),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = TRADING_DISABLED, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a 5xx without a body is no verdict on the order",
             error = ApiResponseError.HttpException(code = Code.BAD_GATEWAY, message = null, errorBody = null),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = null),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = null, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "an unclassifiable failure may still have reached the exchange",
             error = ApiResponseError.UnknownException(IOException("boom")),
-            expected = PredictionPlaceOrderError.Ambiguous(detail = "boom"),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = "boom", orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "an invalid signature on a session order refuses the session key",
@@ -267,7 +273,7 @@ internal class PredictionPlaceOrderErrorResolverTest {
                 errorBody = INVALID_SIGNATURE,
             ),
             identity = SESSION,
-            expected = PredictionPlaceOrderError.Ambiguous(detail = INVALID_SIGNATURE),
+            expected = PredictionPlaceOrderError.Ambiguous(detail = INVALID_SIGNATURE, orderHash = ORDER_HASH),
         ),
         ResolveModel(
             name = "a 401 on a session order stays about the session credentials",
@@ -304,9 +310,25 @@ internal class PredictionPlaceOrderErrorResolverTest {
             ),
             expected = PredictionPlaceOrderError.Rejected(detail = "slow down"),
         ),
+        ResolveModel(
+            name = "a geoblock 403 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.FORBIDDEN, message = null, errorBody = GEOBLOCKED),
+            expected = PredictionPlaceOrderError.Rejected(detail = GEOBLOCKED),
+        ),
+        ResolveModel(
+            name = "a 404 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.NOT_FOUND, message = null, errorBody = "not found"),
+            expected = PredictionPlaceOrderError.Rejected(detail = "not found"),
+        ),
+        ResolveModel(
+            name = "a 409 on an owner order is the exchange refusing it",
+            error = ApiResponseError.HttpException(code = Code.CONFLICT, message = null, errorBody = "conflict"),
+            expected = PredictionPlaceOrderError.Rejected(detail = "conflict"),
+        ),
     )
 
     private companion object {
+        const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
         const val INVALID_SIGNATURE = "{\"error\":\"invalid signature\"}"
         const val SIGNER_REFUSED = "{\"error\":\"the order signer address has to be the address of the API KEY\"}"
         const val GEOBLOCKED = "{\"error\":\"Trading restricted in your region\"}"

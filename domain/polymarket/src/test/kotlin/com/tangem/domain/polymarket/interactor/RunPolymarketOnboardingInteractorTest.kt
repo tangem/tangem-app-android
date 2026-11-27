@@ -41,6 +41,7 @@ import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
 import com.tangem.domain.polymarket.usecase.toOnboardingError
 import io.mockk.clearMocks
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -80,6 +81,7 @@ internal class RunPolymarketOnboardingInteractorTest {
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher = mockk()
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val deviceIdProvider: PolymarketDeviceIdProvider = mockk()
+    private val walletRelinker: PolymarketWalletRelinker = mockk()
 
     private lateinit var session: FakeSigningSession
     private lateinit var useCase: RunPolymarketOnboardingInteractor
@@ -99,6 +101,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             predictionAccountStatusFetcher,
             sessionKeyStore,
             deviceIdProvider,
+            walletRelinker,
         )
         session = FakeSigningSession()
         useCase = createUseCase(nowMillis = { NOW_MILLIS })
@@ -117,6 +120,8 @@ internal class RunPolymarketOnboardingInteractorTest {
         coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } returns SESSION_KEY.right()
         coEvery { deviceIdProvider.deviceId() } returns DEVICE_ID
         every { deviceIdProvider.deviceName } returns DEVICE_NAME
+        coEvery { walletRelinker.relink(any()) } returns false
+        coEvery { walletRelinker.stopAsking(any()) } just Runs
     }
 
     private fun createUseCase(nowMillis: () -> Long) = RunPolymarketOnboardingInteractor(
@@ -137,6 +142,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             getRelayerNonce = getRelayerNonce,
             nowMillis = nowMillis,
         ),
+        walletRelinker = walletRelinker,
         nowMillis = nowMillis,
     )
 
@@ -572,6 +578,134 @@ internal class RunPolymarketOnboardingInteractorTest {
     }
 
     @Test
+    fun `GIVEN the approvals are refused as unlinked WHEN the wallet is linked THEN the same approvals are sent again and the run continues`() =
+        runTest {
+            // Arrange
+            coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                walletState(PolymarketWalletStatus.DEPLOYED).right(),
+                walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+            )
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returnsMany listOf(
+                NOT_AUTHORIZED.left(),
+                PolymarketWalletStatus.APPROVALS_IN_PROGRESS.right(),
+            )
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+
+            // Act
+            val actual = useCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+            coVerify(exactly = 2) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
+            assertThat(session.signedPayloads).hasSize(1)
+        }
+
+    @Test
+    fun `GIVEN the approvals are refused again after linking WHEN collected THEN asking stops and the run fails`() =
+        runTest {
+            // Arrange
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns NOT_AUTHORIZED.left()
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+
+            // Act
+            val actual = useCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketOnboardingProgress.Failed(error = NOT_AUTHORIZED, isRetryable = true),
+            )
+            coVerify(exactly = 2) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 1) { walletRelinker.stopAsking(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN the approvals are refused as unlinked WHEN the wallet is not linked THEN the run fails without a second submit`() =
+        runTest {
+            // Arrange
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns NOT_AUTHORIZED.left()
+
+            // Act
+            val actual = useCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketOnboardingProgress.Failed(error = NOT_AUTHORIZED, isRetryable = true),
+            )
+            coVerify(exactly = 1) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
+        }
+
+    @Test
+    fun `GIVEN the approvals are refused as unlinked WHEN their deadline has passed THEN the wallet is not asked to link`() =
+        runTest {
+            // Arrange
+            var currentMillis = NOW_MILLIS
+            val expiringUseCase = createUseCase(nowMillis = { currentMillis })
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } coAnswers {
+                currentMillis += APPROVALS_DEADLINE_WINDOW_MILLIS
+                NOT_AUTHORIZED.left()
+            }
+
+            // Act
+            val actual = expiringUseCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketOnboardingProgress.Failed(error = NOT_AUTHORIZED, isRetryable = true),
+            )
+            coVerify(exactly = 1) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 0) { walletRelinker.relink(any()) }
+        }
+
+    @Test
+    fun `GIVEN the deadline passes while the link sheet is open WHEN linked THEN the approvals are not sent again`() =
+        runTest {
+            // Arrange
+            var currentMillis = NOW_MILLIS
+            val expiringUseCase = createUseCase(nowMillis = { currentMillis })
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns NOT_AUTHORIZED.left()
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } coAnswers {
+                currentMillis += APPROVALS_DEADLINE_WINDOW_MILLIS
+                true
+            }
+
+            // Act
+            val actual = expiringUseCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PolymarketOnboardingProgress.Failed(error = NOT_AUTHORIZED, isRetryable = true),
+            )
+            coVerify(exactly = 1) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+            coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
+        }
+
+    @Test
+    fun `GIVEN the approvals fail for another reason WHEN collected THEN the wallet is never asked to link`() =
+        runTest {
+            // Arrange
+            val error = PolymarketOnboardingError.Network
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns error.left()
+
+            // Act
+            val actual = useCase(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketOnboardingProgress.Failed(error = error, isRetryable = true))
+            coVerify(exactly = 0) { walletRelinker.relink(any()) }
+            coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
+        }
+
+    @Test
     fun `GIVEN one poll fails WHEN collected THEN the run continues`() = runTest {
         // Arrange
         coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
@@ -746,6 +880,8 @@ internal class RunPolymarketOnboardingInteractorTest {
         const val L1_SIGNATURE = "0xaa"
         const val BATCH_SIGNATURE = "0xbb"
         const val NOW_MILLIS = 1_735_689_600_000L
+        const val APPROVALS_DEADLINE_WINDOW_MILLIS = 600_000L
+        val NOT_AUTHORIZED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)
         const val TIMESTAMP = "1735689600"
         const val TWELVE_POLL_INTERVALS_MILLIS = 30_000L
         const val WELL_PAST_THE_OLD_CEILING_MILLIS = 300_000L

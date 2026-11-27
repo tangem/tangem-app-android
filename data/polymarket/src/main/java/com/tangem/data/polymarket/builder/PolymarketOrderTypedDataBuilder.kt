@@ -5,6 +5,8 @@ import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.model.PolymarketExchangeDomain
 import com.tangem.domain.polymarket.model.PredictionOrder
 import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.utils.extensions.addHexPrefix
+import com.tangem.utils.extensions.toHexString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigInteger
@@ -58,6 +60,9 @@ object PolymarketOrderTypedDataBuilder {
 
     fun digest(order: PredictionOrder, domain: PolymarketExchangeDomain): ByteArray =
         concat(EIP191_PREFIX, domainSeparator(domain), hashStruct(order)).toKeccak()
+
+    fun orderHash(order: PredictionOrder, domain: PolymarketExchangeDomain): String =
+        digest(order = order, domain = domain).toHexString().lowercase().addHexPrefix()
 
     /** Only for the digest cross-check in tests: production hashes the struct directly. */
     fun buildOrderJson(order: PredictionOrder, domain: PolymarketExchangeDomain): String = JSONObject().apply {

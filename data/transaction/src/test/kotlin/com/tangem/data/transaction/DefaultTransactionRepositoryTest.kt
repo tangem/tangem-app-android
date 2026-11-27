@@ -323,6 +323,65 @@ internal class DefaultTransactionRepositoryTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class GetEvmPendingNonce {
+
+        private val ethereumWalletManager: EthereumWalletManager = mockk()
+
+        @BeforeEach
+        fun resetMocks() {
+            clearMocks(walletManagersFacade, walletManager, ethereumWalletManager)
+        }
+
+        @Test
+        fun `GIVEN EVM wallet manager WHEN getEvmPendingNonce THEN returns the pending nonce`() = runTest {
+            // Arrange
+            stubWalletManager(ethereumWalletManager)
+            coEvery { ethereumWalletManager.getPendingNonce() } returns Result.Success(7.toBigInteger())
+
+            // Act
+            val actual = createRepository().getEvmPendingNonce(userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(Result.Success(7.toBigInteger()))
+        }
+
+        @Test
+        fun `GIVEN the read fails WHEN getEvmPendingNonce THEN returns the SDK failure`() = runTest {
+            // Arrange
+            val failure = Result.Failure(BlockchainSdkError.CustomError("timeout"))
+            stubWalletManager(ethereumWalletManager)
+            coEvery { ethereumWalletManager.getPendingNonce() } returns failure
+
+            // Act
+            val actual = createRepository().getEvmPendingNonce(userWalletId, network)
+
+            // Assert
+            assertThat(actual).isEqualTo(failure)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no EVM wallet manager WHEN getEvmPendingNonce THEN fails without throwing`(model: FailureModel) =
+            runTest {
+                // Arrange
+                stubWalletManager(model.walletManager)
+
+                // Act
+                val actual = createRepository().getEvmPendingNonce(userWalletId, network)
+
+                // Assert
+                assertThat(actual).isInstanceOf(Result.Failure::class.java)
+                assertThat((actual as Result.Failure).error).isInstanceOf(model.expectedError)
+            }
+
+        private fun provideTestModels() = listOf(
+            FailureModel(walletManager = walletManager, expectedError = BlockchainSdkError.UnsupportedOperation::class.java),
+            FailureModel(walletManager = null, expectedError = BlockchainSdkError.CustomError::class.java),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class BroadcastSignedTransaction {
 
         @BeforeEach

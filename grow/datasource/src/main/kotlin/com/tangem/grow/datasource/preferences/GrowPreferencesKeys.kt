@@ -28,6 +28,8 @@ class GrowPreferencesKeys @Inject constructor() {
 
     val unsubmittedTransactionsKey: Preferences.Key<String> = stringPreferencesKey(name = "unsubmittedTransactions")
 
+    val pendingExchangeSentKey: Preferences.Key<String> = stringPreferencesKey(name = "pendingExchangeSent")
+
     val onrampDefaultCountryKey: Preferences.Key<String> = stringPreferencesKey(name = "onrampDefaultCountry")
 
     val onrampSelectedCurrencyKey: Preferences.Key<String> = stringPreferencesKey(name = "onrampSelectedCurrency")

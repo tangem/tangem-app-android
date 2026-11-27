@@ -12,12 +12,17 @@ import com.tangem.data.earn.vault.converter.EarnVaultDepositPreparationConverter
 import com.tangem.data.earn.vault.converter.EarnVaultErrorConverter
 import com.tangem.data.earn.vault.converter.EarnVaultMarketConverter
 import com.tangem.data.earn.vault.converter.EarnVaultPositionsConverter
-import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
+import com.tangem.data.earn.vault.converter.EarnVaultRegistrationConverter
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.VALID_ADDRESS
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarket
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarketDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPrepareResponse
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createRegistration
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createSignedStep
+import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createTransactionDto
+import com.tangem.data.earn.vault.converter.EarnVaultWithdrawPreparationConverter
 import com.tangem.domain.earn.vault.models.EarnVaultApyHistory
 import com.tangem.domain.earn.vault.models.EarnVaultApyPeriod
 import com.tangem.domain.earn.vault.models.EarnVaultBatch
@@ -25,20 +30,27 @@ import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultMode
+import com.tangem.domain.earn.vault.models.EarnVaultPositions
+import com.tangem.domain.earn.vault.models.EarnVaultSendResult
 import com.tangem.domain.earn.vault.models.EarnVaultStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.grow.datasource.earnvault.EarnVaultApi
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyHistoryResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultApyPeriodDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultDepositPrepareBody
+import com.tangem.grow.datasource.earnvault.models.EarnVaultFeeModeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPrepareResponse
+import com.tangem.grow.datasource.earnvault.models.EarnVaultRegisterTransactionsBody
+import com.tangem.grow.datasource.earnvault.models.EarnVaultSendResultDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultSignedTransactionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultUpdateTransactionBody
 import com.tangem.grow.datasource.earnvault.models.EarnVaultWithdrawPrepareBody
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -658,6 +670,116 @@ internal class DefaultEarnVaultRepositoryTest {
         )
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class RegisterTransactions {
+
+        @Test
+        fun `GIVEN a signed batch WHEN registerTransactions THEN its converted body is posted for the wallet`() =
+            runTest {
+                // Arrange
+                coEvery { api.registerTransactions(any(), any()) } returns ApiResponse.Success(emptyList())
+                val registration = createRegistration(transactions = listOf(createSignedStep()))
+                val expectedBody = EarnVaultRegisterTransactionsBody(
+                    vaultId = "gteth",
+                    network = "ethereum",
+                    address = VALID_ADDRESS,
+                    batchId = "batch-1",
+                    feeMode = EarnVaultFeeModeDto.ETH,
+                    transactions = listOf(
+                        EarnVaultSignedTransactionDto(
+                            stepType = EarnVaultStepTypeDto.DEPOSIT,
+                            txHash = "0x02",
+                            rawTransaction = "0xa2",
+                            nonce = 5,
+                        ),
+                    ),
+                )
+
+                // Act
+                val result = createRepository().registerTransactions(walletId, registration)
+
+                // Assert
+                assertThat(result).isEqualTo(Unit.right())
+                coVerify(exactly = 1) { api.registerTransactions("011", expectedBody) }
+            }
+
+        @Test
+        fun `GIVEN a nonce beyond the wire range WHEN registerTransactions THEN InvalidPreparation and api not called`() =
+            runTest {
+                // Arrange
+                val nonce = BigInteger.valueOf(Long.MAX_VALUE).inc()
+                val registration = createRegistration(transactions = listOf(createSignedStep(nonce = nonce)))
+
+                // Act
+                val result = createRepository().registerTransactions(walletId, registration)
+
+                // Assert
+                assertThat(result).isEqualTo(EarnVaultError.InvalidPreparation("Nonce $nonce is out of range").left())
+                coVerify(exactly = 0) { api.registerTransactions(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN the backend fails WHEN registerTransactions THEN returns its error`() = runTest {
+            // Arrange
+            coEvery { api.registerTransactions(any(), any()) } returns networkError()
+
+            // Act
+            val result = createRepository().registerTransactions(walletId, createRegistration())
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ReportSendResult {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN a send result WHEN reportSendResult THEN it is patched by the transaction hash`(
+            model: SendResultModel,
+        ) = runTest {
+            // Arrange
+            coEvery { api.updateTransaction(any(), any(), any()) } returns ApiResponse.Success(createTransactionDto())
+
+            // Act
+            val result = createRepository().reportSendResult(walletId, NETWORK, txHash = "0x02", result = model.result)
+
+            // Assert
+            assertThat(result).isEqualTo(Unit.right())
+            coVerify(exactly = 1) { api.updateTransaction("011", "0x02", model.expected) }
+        }
+
+        @Test
+        fun `GIVEN the backend fails WHEN reportSendResult THEN returns its error`() = runTest {
+            // Arrange
+            coEvery { api.updateTransaction(any(), any(), any()) } returns networkError()
+
+            // Act
+            val result = createRepository().reportSendResult(walletId, NETWORK, "0x02", EarnVaultSendResult.Sent)
+
+            // Assert
+            assertThat(result).isEqualTo(EarnVaultError.Network(networkFailure).left())
+        }
+
+        private fun provideTestModels() = listOf(
+            SendResultModel(
+                result = EarnVaultSendResult.Sent,
+                expected = EarnVaultUpdateTransactionBody(network = NETWORK, sendResult = EarnVaultSendResultDto.SENT),
+            ),
+            SendResultModel(
+                result = EarnVaultSendResult.Failed(error = "nonce too low"),
+                expected = EarnVaultUpdateTransactionBody(
+                    network = NETWORK,
+                    sendResult = EarnVaultSendResultDto.FAILED,
+                    error = "nonce too low",
+                ),
+            ),
+        )
+    }
+
     private fun givenMarkets(vararg markets: EarnVaultMarketDto) {
         coEvery { api.getMarkets() } returns ApiResponse.Success(EarnVaultMarketsResponse(items = markets.toList()))
     }
@@ -680,6 +802,7 @@ internal class DefaultEarnVaultRepositoryTest {
         apyHistoryConverter = EarnVaultApyHistoryConverter(),
         depositPreparationConverter = EarnVaultDepositPreparationConverter(EarnVaultBatchConverter()),
         withdrawPreparationConverter = EarnVaultWithdrawPreparationConverter(EarnVaultBatchConverter()),
+        registrationConverter = EarnVaultRegistrationConverter(),
         errorConverter = EarnVaultErrorConverter(NetworkJsonFactory.create()),
         dispatchers = TestingCoroutineDispatcherProvider(),
         currentTimeProvider = { now },
@@ -691,6 +814,10 @@ internal class DefaultEarnVaultRepositoryTest {
 
     data class MissingAmountModel(val response: EarnVaultPrepareResponse) {
         override fun toString(): String = "expected=${response.expectedAmount}, min=${response.minAmount}"
+    }
+
+    data class SendResultModel(val result: EarnVaultSendResult, val expected: EarnVaultUpdateTransactionBody) {
+        override fun toString(): String = result.toString()
     }
 
     private companion object {

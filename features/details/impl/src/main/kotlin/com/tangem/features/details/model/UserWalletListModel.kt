@@ -23,6 +23,8 @@ import com.tangem.features.details.utils.UserWalletSaver
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.coroutines.JobHolder
+import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -45,6 +47,7 @@ internal class UserWalletListModel @Inject constructor(
 ) : Model() {
 
     private val isWalletSavingInProgress: MutableStateFlow<Boolean> = MutableStateFlow(value = false)
+    private val unlockWalletJobHolder = JobHolder()
     private val userWalletsFetcher = userWalletsFetcherFactory.create(
         messageSender = messageSender,
         onlyMultiCurrency = false,
@@ -112,6 +115,9 @@ internal class UserWalletListModel @Inject constructor(
     }
 
     private fun onWalletClicked(userWalletId: UserWalletId) {
+        // A second tap while the card scan is still running would open one more NFC session
+        if (unlockWalletJobHolder.isActive) return
+
         modelScope.launch {
             unlockWalletUseCase(userWalletId, AnalyticsParam.ScreensSources.Settings)
                 .onRight { router.push(WalletSettingsFeatureEntry(userWalletId)) }
@@ -125,7 +131,7 @@ internal class UserWalletListModel @Inject constructor(
                         showMessage = messageSender::send,
                     )
                 }
-        }
+        }.saveIn(unlockWalletJobHolder)
     }
 
     inner class AddWalletModelCallbacks : AddWalletComponent.ModelCallbacks {
