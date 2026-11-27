@@ -352,11 +352,8 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
 
     private fun loadMarket(params: PlacePredictionComponent.Params.Buy) {
         scope.launch {
-            val event = withContext(dispatchers.default) {
-                getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = params.eventId).getOrNull()
-            } ?: return@launch
-
-            val market = event.markets.firstOrNull { it.id == params.marketId } ?: return@launch
+            val event = if (params.market == null) loadEvent(params) ?: return@launch else null
+            val market = params.market ?: event?.markets?.firstOrNull { it.id == params.marketId } ?: return@launch
             val outcome = market.findOutcome(params.assetId) ?: return@launch
 
             isNegRiskMarket = market.isNegRisk
@@ -365,11 +362,16 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
             positionId = market.conditionId?.let { PolymarketPositionId(conditionId = it, assetId = outcome.assetId) }
 
             uiState.update(SetMarketTransformer(market = market, outcome = outcome))
-            watchWindow(event = event)
+            event?.let(::watchWindow)
 
             restartQuoteLoop(withDebounce = false)
         }
     }
+
+    private suspend fun loadEvent(params: PlacePredictionComponent.Params.Buy): PolymarketEvent? =
+        withContext(dispatchers.default) {
+            getPolymarketEventUseCase(userWalletId = params.userWalletId, eventId = params.eventId).getOrNull()
+        }
 
     /**
      * The market of a crypto Up/Down window goes on accepting orders after the window has ended, so the form is

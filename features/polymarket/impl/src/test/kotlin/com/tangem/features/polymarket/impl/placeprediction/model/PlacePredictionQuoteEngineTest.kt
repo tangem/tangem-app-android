@@ -395,6 +395,23 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
         assertThat(uiState.value.market.resolutionDateMillis).isNull()
     }
 
+    @Test
+    fun `GIVEN buy opened with a loaded market WHEN engine starts THEN market is shown without an event request`() =
+        runTest {
+            // Arrange
+            val market = createEvent().markets.single().copy(eventId = "child-event", title = "Spread -1.5")
+            val params = BUY_PARAMS.copy(eventId = "child-event", market = market)
+
+            // Act
+            val (_, uiState) = createEngine(params = params)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(uiState.value.market.title).isEqualTo("Spread -1.5")
+            assertThat(uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            coVerify(exactly = 0) { getEventUseCase(any(), eventId = any()) }
+        }
+
     private fun stubFailedResumeSources() {
         coEvery { checkGeoblockUseCase() } returns PolymarketOnboardingError.Network.left()
         coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Unavailable.left()
