@@ -52,7 +52,7 @@ internal class EarnInfoConverter @Inject constructor(
         val isStale = listOfNotNull(ready.freshness, position.freshness).any { it.isStale }
 
         return EarnInfoUM(
-            title = product.title,
+            title = ready.title ?: product.title,
             subtitle = resourceReference(R.string.lending_position_subtitle),
             balanceFiat = stringReference(
                 getFiatString(position.cryptoAmount, rate, appCurrency).orMaskWithStars(isBalanceHidden),
@@ -76,7 +76,7 @@ internal class EarnInfoConverter @Inject constructor(
                         cryptoText(amount, status.currency, isBalanceHidden)
                     }
                 }.toImmutableList(),
-                onHowItWorksClick = product.howItWorks
+                onHowItWorksClick = (ready.howItWorks ?: product.howItWorks)
                     ?.takeIf { it.entries.isNotEmpty() }
                     ?.let { { callbacks.onHowItWorksClick(it) } },
             ),

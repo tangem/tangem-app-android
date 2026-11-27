@@ -8,6 +8,7 @@ import arrow.core.some
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
@@ -1829,6 +1830,78 @@ internal class EarnPickerModelTest {
             }
 
         @Test
+        fun `GIVEN three single-offer products WHEN first visible frame THEN Screen Opened counts the products`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(frame(summary(lending), summary(staking), summary(vault)))
+                val model = createModel(
+                    frames = frames,
+                    products = listOf(lending, staking, vault),
+                    preselected = lending.id,
+                )
+                val sent = mutableListOf<AnalyticsEvent>()
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                val expected = EarnPickerAnalyticsEvent.ScreenOpened(
+                    source = EarnEntrySource.TokenPage,
+                    token = currency.symbol,
+                    product = "Lending",
+                    currentApy = "5.00",
+                    products = 3,
+                )
+                verify { analyticsEventHandler.send(capture(sent)) }
+                val screenOpened = sent.filterIsInstance<EarnPickerAnalyticsEvent.ScreenOpened>()
+                assertThat(screenOpened).containsExactly(expected)
+                assertThat(screenOpened.single().params["Products"]).isEqualTo("3")
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an id the registry does not know WHEN onActionClick THEN the click is logged and nothing is sent`() =
+            runTest {
+                // Arrange
+                val model = createModel(
+                    frames = MutableStateFlow(frame(summary(lending), summary(vault))),
+                    preselected = lending.id,
+                )
+                advanceUntilIdle()
+                clearMocks(analyticsEventHandler)
+
+                // Act
+                model.onActionClick(EarnProductId("unknown"), lending.readyState().primary.action)
+
+                // Assert
+                verify(exactly = 1) { TangemLogger.e(match { it.contains("unknown") }, any(), any()) }
+                verify(exactly = 0) { analyticsEventHandler.send(any()) }
+                assertThat(lending.actionHandlerCalls).isEqualTo(0)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN an id the registry does not know WHEN onRetryClick THEN the retry is logged and nothing is refreshed`() =
+            runTest {
+                // Arrange
+                val model = createModel(
+                    frames = MutableStateFlow(frame(summary(lending), summary(vault))),
+                    preselected = lending.id,
+                )
+                advanceUntilIdle()
+
+                // Act
+                model.onRetryClick(EarnProductId("unknown"))
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { TangemLogger.e(match { it.contains("unknown") }, any(), any()) }
+                assertThat(lending.refreshParams).isEmpty()
+                assertThat(vault.refreshParams).isEmpty()
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN Primary CTA WHEN onActionClick lending deposit THEN StartEarning Lending with the rate`() = runTest {
             // Arrange
             val model = createModel(
@@ -1839,13 +1912,206 @@ internal class EarnPickerModelTest {
             val action = lending.readyState().primary.action
 
             // Act
-            model.onActionClick(lending, action)
+            model.onActionClick(lending.id, action)
 
             // Assert
             verify(exactly = 1) { analyticsEventHandler.send(EarnPickerAnalyticsEvent.StartEarning("Lending", "5.00")) }
             assertThat(lending.handler.actions).containsExactly(action)
             model.onDestroy()
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Offers {
+
+        private val firstOffer = EarnProductId.offer(productKey = "lending", variant = "first")
+        private val secondOffer = EarnProductId.offer(productKey = "lending", variant = "second")
+
+        @BeforeEach
+        fun setUpOffers() {
+            lending = PickerProduct(
+                delegate = createFakeEarnProduct(FakeEarnProductPreset.Lending),
+                initialState = readyState(FakeEarnProductPreset.Lending),
+                hasVariants = true,
+            )
+        }
+
+        @Test
+        fun `GIVEN two offers of one product WHEN second chip selected THEN state requested with second offer id`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(frame(offer(firstOffer), offer(secondOffer)))
+                val model = createModel(frames = frames, products = listOf(lending), preselected = firstOffer)
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.card(secondOffer.value).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(lending.stateParams).containsExactly(paramsOf(firstOffer), paramsOf(secondOffer)).inOrder()
+                assertThat(model.uiState.value.selectedChipIds()).containsExactly(secondOffer.value)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN two offers WHEN action clicked on each THEN two handlers created with own offer ids`() = runTest {
+            // Arrange
+            val frames = MutableStateFlow(frame(offer(firstOffer), offer(secondOffer)))
+            val model = createModel(frames = frames, products = listOf(lending), preselected = firstOffer)
+            advanceUntilIdle()
+            val action = lending.readyState().primary.action
+
+            // Act
+            model.onActionClick(firstOffer, action)
+            model.onActionClick(secondOffer, action)
+            model.onActionClick(firstOffer, action)
+
+            // Assert
+            assertThat(lending.actionHandlerParams)
+                .containsExactly(paramsOf(firstOffer), paramsOf(secondOffer))
+                .inOrder()
+            assertThat(lending.handler.actions).containsExactly(action, action, action)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN second chip selected WHEN cta clicked THEN the handler is created with the second offer id`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(frame(offer(firstOffer), offer(secondOffer)))
+                val model = createModel(frames = frames, products = listOf(lending), preselected = firstOffer)
+                advanceUntilIdle()
+                model.uiState.value.card(secondOffer.value).onClick()
+                advanceUntilIdle()
+
+                // Act
+                model.uiState.value.cta.onClick()
+
+                // Assert
+                assertThat(lending.actionHandlerParams).containsExactly(paramsOf(secondOffer))
+                assertThat(lending.handler.actions).containsExactly(lending.readyState().primary.action)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the second offer is active WHEN Auto THEN the picker is replaced with Info of that offer`() =
+            runTest {
+                // Arrange
+                val active = EarnPositionSummary(cryptoAmount = BigDecimal.ONE)
+                val frames = MutableStateFlow(
+                    frame(offer(firstOffer), createSummary(productId = secondOffer, position = active)),
+                )
+                val transformer = slot<(List<Route>) -> List<Route>>()
+                val model = createModel(frames = frames, products = listOf(lending), shouldRedirectToActive = true)
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { router.navigate(capture(transformer), any()) }
+                val stack = listOf(EarnPickerRoute(preselected = null, shouldRedirectToActive = true))
+                assertThat(transformer.captured(stack)).containsExactly(EarnInfoRoute(secondOffer))
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN two offers with own rates WHEN action clicked on the second THEN StartEarning has its rate`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(
+                    frame(offer(firstOffer, rate = "0.05"), offer(secondOffer, rate = "0.07")),
+                )
+                val model = createModel(frames = frames, products = listOf(lending), preselected = firstOffer)
+                advanceUntilIdle()
+
+                // Act
+                model.onActionClick(secondOffer, lending.readyState().primary.action)
+
+                // Assert
+                val expectedEvent = EarnPickerAnalyticsEvent.StartEarning("Lending", "7.00")
+                verify(exactly = 1) { analyticsEventHandler.send(expectedEvent) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the second offer Unavailable WHEN Retry THEN it is refreshed with the second offer id`() = runTest {
+            // Arrange
+            lending.stateFlow.value = EarnProductState.Unavailable
+            val frames = MutableStateFlow(frame(offer(firstOffer), offer(secondOffer)))
+            val model = createModel(frames = frames, products = listOf(lending), preselected = secondOffer)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value.content as ContentUM.Unavailable).onRetryClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(lending.refreshParams).containsExactly(paramsOf(secondOffer))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN plain product id preselected WHEN settled THEN the first offer of that product is selected`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(frame(summary(staking), offer(firstOffer), offer(secondOffer)))
+                val model = createModel(frames = frames, products = listOf(staking, lending), preselected = lending.id)
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.selectedChipIds()).containsExactly(firstOffer.value)
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN plain id of a product without offers here WHEN settled THEN the first chip is selected`() = runTest {
+            // Arrange
+            val frames = MutableStateFlow(frame(summary(staking), offer(firstOffer)))
+            val model = createModel(frames = frames, products = listOf(staking, lending, vault), preselected = vault.id)
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.selectedChipIds()).containsExactly("staking")
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a product with two offers and a single-offer product WHEN first visible frame THEN Screen Opened counts every offer`() =
+            runTest {
+                // Arrange
+                val frames = MutableStateFlow(frame(summary(staking), offer(firstOffer), offer(secondOffer)))
+                val model = createModel(frames = frames, products = listOf(staking, lending), preselected = firstOffer)
+                val sent = mutableListOf<AnalyticsEvent>()
+
+                // Act
+                advanceUntilIdle()
+
+                // Assert
+                val expected = EarnPickerAnalyticsEvent.ScreenOpened(
+                    source = EarnEntrySource.TokenPage,
+                    token = currency.symbol,
+                    product = "Lending",
+                    currentApy = "5.00",
+                    products = 3,
+                )
+                verify { analyticsEventHandler.send(capture(sent)) }
+                val screenOpened = sent.filterIsInstance<EarnPickerAnalyticsEvent.ScreenOpened>()
+                assertThat(screenOpened).containsExactly(expected)
+                assertThat(screenOpened.single().params["Products"]).isEqualTo("3")
+                model.onDestroy()
+            }
+
+        private fun offer(id: EarnProductId, rate: String = "0.05"): EarnProductSummary =
+            createSummary(productId = id, rate = createRate(rate))
+
+        private fun paramsOf(id: EarnProductId) =
+            EarnProduct.Params(userWalletId = USER_WALLET_ID, currency = currency, productId = id)
     }
 
     @Nested
@@ -2081,6 +2347,7 @@ internal class EarnPickerModelTest {
         private val refreshResult: Either<Throwable, Unit> = Unit.right(),
         private val customState: Flow<EarnProductState>? = null,
         private val stateFactory: (() -> Flow<EarnProductState>)? = null,
+        override val hasVariants: Boolean = false,
     ) : EarnProduct by delegate {
 
         val stateFlow = MutableStateFlow(initialState)
@@ -2090,6 +2357,10 @@ internal class EarnPickerModelTest {
         var actionHandlerCalls: Int = 0
             private set
 
+        val stateParams = mutableListOf<EarnProduct.Params>()
+
+        val actionHandlerParams = mutableListOf<EarnProduct.Params>()
+
         val refreshParams = mutableListOf<EarnProduct.Params>()
 
         var refreshGate: CompletableDeferred<Unit>? = null
@@ -2098,7 +2369,10 @@ internal class EarnPickerModelTest {
 
         fun readyState(): EarnProductState.Ready = stateFlow.value as EarnProductState.Ready
 
-        override fun state(params: EarnProduct.Params): Flow<EarnProductState> = stateFactory?.invoke() ?: customState ?: stateFlow
+        override fun state(params: EarnProduct.Params): Flow<EarnProductState> {
+            stateParams += params
+            return stateFactory?.invoke() ?: customState ?: stateFlow
+        }
 
         override suspend fun refresh(params: EarnProduct.Params): Either<Throwable, Unit> {
             refreshParams += params
@@ -2109,6 +2383,7 @@ internal class EarnPickerModelTest {
 
         override fun actionHandler(params: EarnProduct.Params, navigator: EarnNavigator): EarnActionHandler {
             actionHandlerCalls++
+            actionHandlerParams += params
             return handler
         }
     }

@@ -45,7 +45,7 @@ internal class EarnPickerConverter @Inject constructor(
             state = state,
             ethBalance = ethBalance,
             capacity = capacity,
-            onActionClick = { intents.onActionClick(product, it) },
+            onActionClick = { intents.onActionClick(selectedId, it) },
             onBlocked = intents::onBlockedClick,
             onAddFunds = intents::onAddFundsClick,
         )
@@ -53,9 +53,9 @@ internal class EarnPickerConverter @Inject constructor(
         return EarnPickerUM(
             title = resourceReference(R.string.earn_yield_picker_title),
             subtitle = resourceReference(R.string.earn_yield_picker_subtitle),
-            barTitle = product.title,
+            barTitle = summaries.firstOrNull { it.productId == selectedId }?.title ?: product.title,
             products = products(summaries, selectedId, intents),
-            content = content(product, state, intents),
+            content = content(selectedId, state, intents),
             cta = button,
             onClose = intents::onCloseClick,
         )
@@ -91,7 +91,7 @@ internal class EarnPickerConverter @Inject constructor(
             val product = registry.find(summary.productId) ?: return@mapNotNull null
             EarnProductCardUM(
                 id = summary.productId.value,
-                title = product.title,
+                title = summary.title ?: product.title,
                 rate = summary.rateText,
                 isSelected = summary.productId == selectedId,
                 onClick = { intents.onProductClick(summary.productId) },
@@ -99,10 +99,14 @@ internal class EarnPickerConverter @Inject constructor(
         }.toImmutableList()
     }
 
-    private fun content(product: EarnProduct, state: EarnProductState, intents: EarnPickerClickIntents): ContentUM {
+    private fun content(
+        selectedId: EarnProductId,
+        state: EarnProductState,
+        intents: EarnPickerClickIntents,
+    ): ContentUM {
         return when (state) {
             EarnProductState.Loading -> ContentUM.Loading
-            EarnProductState.Unavailable -> ContentUM.Unavailable(onRetryClick = { intents.onRetryClick(product) })
+            EarnProductState.Unavailable -> ContentUM.Unavailable(onRetryClick = { intents.onRetryClick(selectedId) })
             is EarnProductState.Ready -> ContentUM.Ready(
                 description = state.description,
                 incentive = state.incentiveRate.toIncentiveUM(onClick = intents::onIncentiveClick),
