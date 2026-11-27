@@ -8,6 +8,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.OneTimeEventStore
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.api.AnalyticsHandler
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.api.AnalyticsUserIdHandler
 import com.tangem.core.analytics.api.AnalyticsUserPropertiesHandler
 import com.tangem.core.analytics.api.ParamsInterceptor
@@ -43,6 +44,9 @@ internal interface AnalyticsModule {
 
     @Binds
     fun bindAnalyticsUserPropertiesHandler(impl: DefaultAnalyticsEventHandler): AnalyticsUserPropertiesHandler
+
+    @Binds
+    fun bindAnalyticsSessionHandler(impl: DefaultAnalyticsEventHandler): AnalyticsSessionHandler
 
     @Binds
     fun bindParamsInterceptorHolder(impl: DefaultAnalyticsEventHandler): ParamsInterceptorHolder
