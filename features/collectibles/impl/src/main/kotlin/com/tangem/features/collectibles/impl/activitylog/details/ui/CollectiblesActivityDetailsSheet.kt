@@ -5,9 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +38,7 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
+import com.tangem.core.ui.components.divider.DividerWithPadding
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.button.Close
@@ -44,15 +51,17 @@ import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowContentLead
 import com.tangem.core.ui.ds2.row.TangemRowText
 import com.tangem.core.ui.ds2.row.TangemRowTextRole
+import com.tangem.core.ui.ds2.surface.TangemSurface
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.orMaskWithStars
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
+import com.tangem.core.ui.res.generated.icons.ic_arrow_top_right_20
 import com.tangem.core.ui.res.generated.icons.ic_copy_20
 import com.tangem.core.ui.res.generated.icons.ic_dots_horizontal_20
-import com.tangem.core.ui.res.generated.icons.ic_globe_20
 import com.tangem.core.ui.res.generated.icons.ic_headphones_support_20
 import com.tangem.core.ui.res.generated.icons.ic_info_20
 import com.tangem.core.ui.res.generated.icons.ic_success_20
@@ -121,14 +130,6 @@ private fun DetailsMenu(state: CollectiblesActivityDetailsUM) {
                 onClick = {
                     isExpanded = false
                     state.onGetAssistanceClick()
-                },
-            )
-            TangemMenu.Item(
-                label = resourceReference(R.string.common_explore),
-                iconStart = Icons.ic_globe_20,
-                onClick = {
-                    isExpanded = false
-                    state.onExploreClick()
                 },
             )
         }
@@ -208,33 +209,111 @@ private fun StatusBanner(status: StatusUM, modifier: Modifier = Modifier) {
 
 @Composable
 private fun DetailsRow(row: RowUM, hasDivider: Boolean) {
+    val onExploreClick = row.onExploreClick
+    val onCopyClick = row.onCopyClick
+
+    if (onExploreClick != null) {
+        ExplorableDetailsRow(
+            row = row,
+            hasDivider = hasDivider,
+            onExploreClick = onExploreClick,
+            onCopyClick = onCopyClick,
+        )
+        return
+    }
+
     TangemRow(
         divider = hasDivider,
         contentLead = TangemRowContentLead.End,
-        onClick = row.onCopyClick,
+        onClick = onCopyClick,
         titleSlot = { TangemRowText(text = row.title, role = TangemRowTextRole.Title) },
         valueSlot = {
             Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = row.value.resolveReference(),
-                style = TangemTheme.typography3.body.medium,
-                color = TangemTheme.colors3.text.secondary,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.weight(weight = 1f, fill = false),
-            )
+            DetailsRowValue(value = row.value)
         },
-        endSlot = row.onCopyClick?.let {
-            {
+        endSlot = onCopyClick?.let { { CopyIcon() } },
+    )
+}
+
+/** [TangemRow] has one click per row; here the title explores and the value copies, each over its full height. */
+@Composable
+private fun ExplorableDetailsRow(
+    row: RowUM,
+    hasDivider: Boolean,
+    onExploreClick: () -> Unit,
+    onCopyClick: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+    ) {
+        TangemSurface(
+            color = Color.Transparent,
+            shape = RectangleShape,
+            onClick = onExploreClick,
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
+            ) {
+                TangemRowText(text = row.title, role = TangemRowTextRole.Title)
+                Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.ic_copy_20,
+                    imageVector = Icons.ic_arrow_top_right_20,
                     contentDescription = null,
-                    tint = TangemTheme.colors3.icon.secondary,
+                    tint = TangemTheme.colors3.icon.primary,
                     modifier = Modifier.size(20.dp),
                 )
             }
-        },
+        }
+        TangemSurface(
+            color = Color.Transparent,
+            shape = RectangleShape,
+            onClick = onCopyClick,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, top = 16.dp, bottom = 16.dp, end = 16.dp),
+            ) {
+                DetailsRowValue(value = row.value)
+                if (onCopyClick != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    CopyIcon()
+                }
+            }
+        }
+    }
+    if (hasDivider) DividerWithPadding(horizontal = 16.dp)
+}
+
+@Composable
+private fun RowScope.DetailsRowValue(value: TextReference) {
+    Text(
+        text = value.resolveReference(),
+        style = TangemTheme.typography3.body.medium,
+        color = TangemTheme.colors3.text.secondary,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        overflow = TextOverflow.MiddleEllipsis,
+        modifier = Modifier.weight(weight = 1f, fill = false),
+    )
+}
+
+@Composable
+private fun CopyIcon() {
+    Icon(
+        imageVector = Icons.ic_copy_20,
+        contentDescription = null,
+        tint = TangemTheme.colors3.icon.secondary,
+        modifier = Modifier.size(20.dp),
     )
 }
 

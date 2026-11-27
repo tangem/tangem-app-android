@@ -48,10 +48,9 @@ internal class CollectiblesActivityDetailsConverter(
             },
             description = amount?.let { signed(amount = it, value = it.abs().formatUsdc()) },
             status = if (event is CollectibleActivityEvent.PackRefunded) StatusUM.Refunded else StatusUM.Completed,
-            rows = (detailRows(event) + txIdRow(event.txId)).toImmutableList(),
+            rows = (detailRows(event) + txIdRow(event)).toImmutableList(),
             isBalanceHidden = isBalanceHidden,
             onGetAssistanceClick = { onGetAssistanceClick(event) },
-            onExploreClick = { onExploreClick(event) },
         )
     }
 
@@ -104,10 +103,11 @@ internal class CollectiblesActivityDetailsConverter(
         value = stringReference(card.title),
     )
 
-    private fun txIdRow(txId: String) = RowUM(
+    private fun txIdRow(event: CollectibleActivityEvent) = RowUM(
         title = resourceReference(R.string.common_transaction_id),
-        value = stringReference(txId),
-        onCopyClick = { onCopyTxId(txId) },
+        value = stringReference(event.txId),
+        onCopyClick = { onCopyTxId(event.txId) },
+        onExploreClick = { onExploreClick(event) },
     )
 }
 
