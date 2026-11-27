@@ -81,18 +81,14 @@ internal class DetailsModelNavigationTest : DetailsModelTestBase() {
     }
 
     @Test
-    fun `GIVEN buy link WHEN buy clicked THEN opens url and sends analytics`() = runTest {
-        coEvery {
-            generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Settings)
-        } returns buyUrl
-
+    fun `GIVEN buy option WHEN buy clicked THEN opens shop and sends analytics`() = runTest {
         val model = createModel(this)
         advanceUntilIdle()
         onBuySlot.captured.invoke()
         advanceUntilIdle()
 
         verify { analyticsEventHandler.send(any<Basic.ButtonBuy>()) }
-        verify { urlOpener.openUrl(buyUrl) }
+        coVerify { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Settings) }
         model.onDestroy()
     }
 }

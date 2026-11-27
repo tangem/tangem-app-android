@@ -10,7 +10,6 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import com.tangem.core.ui.components.bottomsheets.message.icon
 import com.tangem.core.ui.components.bottomsheets.message.infoBlock
@@ -29,6 +28,7 @@ import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.analytics.toAnalyticsState
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.UnlockHotWalletContextualUseCase
@@ -54,9 +54,8 @@ internal class WalletHardwareBackupModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val tangemShopOpener: TangemShopOpener,
     private val unlockHotWalletContextualUseCase: UnlockHotWalletContextualUseCase,
-    private val urlOpener: UrlOpener,
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val messageSender: UiMessageSender,
     private val trackingContextProxy: TrackingContextProxy,
@@ -205,10 +204,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
 
     private fun onBuyClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.HardwareWallet))
-        modelScope.launch {
-            generateBuyTangemCardLinkUseCase
-                .invoke(GenerateBuyTangemCardLinkUseCase.Source.Backup).let { urlOpener.openUrl(it) }
-        }
+        modelScope.launch { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Backup) }
     }
 }
 

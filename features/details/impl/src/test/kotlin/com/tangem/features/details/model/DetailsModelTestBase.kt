@@ -4,7 +4,6 @@ import arrow.core.right
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.WalletMetaInfo
@@ -12,7 +11,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.walletconnect.CheckIsWalletConnectAvailableUseCase
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.details.component.DetailsComponent
 import com.tangem.features.details.entity.DetailsItemUM
@@ -33,18 +32,16 @@ internal abstract class DetailsModelTestBase {
     protected val userWalletId = UserWalletId("011")
     protected val wallet1 = UserWalletId("01")
     protected val wallet2 = UserWalletId("02")
-    protected val buyUrl = "https://tangem.com/buy"
 
     protected val socialsBuilder: SocialsBuilder = mockk()
     protected val itemsBuilder: ItemsBuilder = mockk()
     protected val appInfoProvider: AppInfoProvider = mockk()
     protected val checkIsWalletConnectAvailableUseCase: CheckIsWalletConnectAvailableUseCase = mockk()
     protected val router: Router = mockk(relaxUnitFun = true)
-    protected val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
     protected val getSelectedWalletSyncUseCase: GetSelectedWalletSyncUseCase = mockk()
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk()
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxUnitFun = true)
-    protected val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk()
+    protected val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     protected val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
     protected val tangemPayEligibilityManager: TangemPayEligibilityManager = mockk()
 
@@ -85,12 +82,11 @@ internal abstract class DetailsModelTestBase {
         appInfoProvider = appInfoProvider,
         checkIsWalletConnectAvailableUseCase = checkIsWalletConnectAvailableUseCase,
         router = router,
-        urlOpener = urlOpener,
         getSelectedWalletSyncUseCase = getSelectedWalletSyncUseCase,
         getWalletMetaInfoUseCase = getWalletMetaInfoUseCase,
         sendFeedbackEmailUseCase = sendFeedbackEmailUseCase,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
         analyticsEventHandler = analyticsEventHandler,
         tangemPayEligibilityManager = tangemPayEligibilityManager,
     ).also(DetailsModel::onResume)
