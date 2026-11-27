@@ -166,10 +166,10 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
-    fun `GIVEN the nonce is taken WHEN confirmed THEN the record is kept`() = runTest {
+    fun `GIVEN another withdrawal holds the nonce WHEN confirmed THEN it is rejected and the record is cleared`() = runTest {
         // Arrange
         val prepared = interactor.prepare(params()).getOrNull()!!
-        val error = PredictionWithdrawError.NonceTaken(detail = "nonce 9 is taken")
+        val error = PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9 is already recorded")
         coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
 
         // Act
@@ -177,7 +177,52 @@ internal class SubmitPredictionWithdrawalInteractorTest {
 
         // Assert
         assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
-        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN another conflict WHEN confirmed THEN it is rejected and the record is cleared`() = runTest {
+        // Arrange
+        val prepared = interactor.prepare(params()).getOrNull()!!
+        val error = PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")
+        coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+        // Act
+        val actual = interactor.confirm(prepared)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+        coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN another withdrawal holds the nonce WHEN resent THEN it is rejected and the record is cleared`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        val error = PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9 is already recorded")
+        coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+        coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+    }
+
+    @Test
+    fun `GIVEN the same batch is resent and refused with a conflict WHEN resent THEN the record is cleared`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        val error = PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")
+        coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+        coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
     }
 
     @Test
@@ -482,7 +527,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         runTest {
             // Arrange
             coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
-            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 181)
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
 
             // Act
             val actual = interactor.prepare(params())
@@ -497,7 +542,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         runTest {
             // Arrange
             coEvery { store.get(USER_WALLET_ID) } returns null andThen record(transactionId = null) andThen null
-            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 181)
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
             val prepared = interactor.prepare(params()).getOrNull()!!
 
             // Act
@@ -514,7 +559,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         runTest {
             // Arrange
             coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
-            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 179)
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 299)
 
             // Act
             val actual = interactor.prepare(params())
@@ -543,7 +588,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         runTest {
             // Arrange
             coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
-            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 181)
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
 
             // Act
             val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)

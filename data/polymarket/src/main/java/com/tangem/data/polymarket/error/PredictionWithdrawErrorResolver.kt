@@ -25,10 +25,18 @@ internal class PredictionWithdrawErrorResolver @Inject constructor(
             Code.BAD_REQUEST -> PredictionWithdrawError.InvalidRequest(detail = detail)
             Code.UNAUTHORIZED -> PredictionWithdrawError.Unauthorized
             Code.NOT_FOUND -> PredictionWithdrawError.NotFound
-            Code.CONFLICT -> PredictionWithdrawError.NonceTaken(detail = detail)
+            Code.CONFLICT -> if (detail?.startsWith(ANOTHER_WITHDRAWAL_DETAIL_PREFIX) == true) {
+                PredictionWithdrawError.NonceTaken(detail = detail)
+            } else {
+                PredictionWithdrawError.Conflict(detail = detail)
+            }
             Code.UNPROCESSABLE_ENTITY -> PredictionWithdrawError.RelayerRejected(detail = detail)
             Code.BAD_GATEWAY -> PredictionWithdrawError.RelayerUnavailable
             else -> PredictionWithdrawError.Unexpected(httpCode = error.code.numericCode, detail = detail)
         }
+    }
+
+    private companion object {
+        const val ANOTHER_WITHDRAWAL_DETAIL_PREFIX = "A different withdrawal with nonce"
     }
 }
