@@ -63,7 +63,8 @@ internal class WalletTokenRowConverter(
     private fun EarnHeadline.toBadge() = TangemTokenRow.Badge(text = badge, status = toBadgeStatus())
 
     private fun toPendingOperationBubble(currencyStatus: CryptoCurrencyStatus): TangemTokenRow.MessageBubble? {
-        val operation = jointPendingOperations.firstOrNull { it.transfer.currency.id == currencyStatus.currency.id }
+        val operation = jointPendingOperations
+            .firstOrNull { it.transfer.currency.id == currencyStatus.currency.id && !it.hasOwnSignature }
             ?: return null
 
         return TangemTokenRow.MessageBubble(
