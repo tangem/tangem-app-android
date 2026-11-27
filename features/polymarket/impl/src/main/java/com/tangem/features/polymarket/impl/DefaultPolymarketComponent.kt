@@ -135,8 +135,7 @@ internal class DefaultPolymarketComponent @AssistedInject constructor(
         is PolymarketRoute.FastTrading -> createFastTrading(configuration, factoryContext)
         is PolymarketRoute.EventDetails -> configuration.createEventDetailsComponent(
             context = factoryContext,
-            isPhaseTwoEnabled = polymarketFeatureToggles.isPolymarketPhaseTwoEnabled,
-            isCryptoUpDownEnabled = polymarketFeatureToggles.isPolymarketCryptoUpDownEnabled,
+            toggles = polymarketFeatureToggles,
         )
         is PolymarketRoute.PlacePrediction -> PlacePredictionComponent(
             appComponentContext = factoryContext,
