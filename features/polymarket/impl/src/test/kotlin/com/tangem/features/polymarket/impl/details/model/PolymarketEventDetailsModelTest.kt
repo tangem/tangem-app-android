@@ -147,6 +147,25 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN a match without a screen of its own WHEN it is shown THEN its chart is shown`() = runTest {
+        // Arrange
+        val match = createEvent().copy(eventType = "basketball", gameId = "game-1", teams = createSoccerMatchTeams())
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns match.right()
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+        val model = createModel(this, eventChartsEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(isChartShown).isTrue()
+        coVerify(exactly = 1) { getPriceHistoryUseCase(match, any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a source category WHEN event details refresh THEN its label remains in the header`() = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = "event-1") } returnsMany listOf(
