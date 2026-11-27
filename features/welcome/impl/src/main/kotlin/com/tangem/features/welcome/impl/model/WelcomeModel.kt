@@ -80,27 +80,10 @@ internal class WelcomeModel @Inject constructor(
         onlyMultiCurrency = false,
         isAuthMode = true,
         isClickableIfLocked = true,
-        onWalletClick = { walletId ->
-            modelScope.launch {
-                val userWallets = userWalletsListRepository.userWalletsSync()
-                val userWallet = userWallets.first { it.walletId == walletId }
-                trackingContextProxy.addContext(userWallet)
-                val signInType = when {
-                    !userWallet.isLocked -> AnalyticsParam.SignInType.NoSecurity
-                    userWallet is UserWallet.Cold -> AnalyticsParam.SignInType.Card
-                    else -> AnalyticsParam.SignInType.AccessCode
-                }
-                analyticsEventHandler.send(
-                    event = SignIn.ButtonWallet(
-                        signInType = signInType,
-                        walletsCount = userWallets.size,
-                    ),
-                )
-                onUserWalletClick(userWallet)
-            }
-        },
+        onWalletClick = ::onWalletClick,
     )
     private val walletsFetcherJobHolder = JobHolder()
+    private val unlockWalletJobHolder = JobHolder()
     private val wallets = MutableStateFlow<ImmutableList<UserWalletItemUM>>(persistentListOf())
     private var isRoutedOut = false
 
@@ -273,13 +256,36 @@ internal class WelcomeModel @Inject constructor(
         return wallet is UserWallet.Hot && wallet.isLocked
     }
 
-    private fun onUserWalletClick(userWallet: UserWallet) = modelScope.launch {
+    private fun onWalletClick(walletId: UserWalletId) {
+        // A second tap while the card scan is still running would open one more NFC session
+        if (unlockWalletJobHolder.isActive) return
+
+        modelScope.launch {
+            val userWallets = userWalletsListRepository.userWalletsSync()
+            val userWallet = userWallets.firstOrNull { it.walletId == walletId } ?: return@launch
+            trackingContextProxy.addContext(userWallet)
+            val signInType = when {
+                !userWallet.isLocked -> AnalyticsParam.SignInType.NoSecurity
+                userWallet is UserWallet.Cold -> AnalyticsParam.SignInType.Card
+                else -> AnalyticsParam.SignInType.AccessCode
+            }
+            analyticsEventHandler.send(
+                event = SignIn.ButtonWallet(
+                    signInType = signInType,
+                    walletsCount = userWallets.size,
+                ),
+            )
+            onUserWalletClick(userWallet)
+        }.saveIn(unlockWalletJobHolder)
+    }
+
+    private suspend fun onUserWalletClick(userWallet: UserWallet) {
         if (userWallet.isLocked.not()) {
             // If the wallet is not locked, we can proceed to the wallet screen directly
             userWalletsListRepository.select(userWallet.walletId)
             trackSignInEvent(userWallet, AnalyticsParam.SignInType.NoSecurity)
             router.replaceAll(WalletFeatureEntry)
-            return@launch
+            return
         }
 
         if (userWallet is UserWallet.Hot) {
