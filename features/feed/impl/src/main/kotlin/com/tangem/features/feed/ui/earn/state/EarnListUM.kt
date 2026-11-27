@@ -2,6 +2,7 @@ package com.tangem.features.feed.ui.earn.state
 
 import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
+import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.earn.EarnType
 import kotlinx.collections.immutable.ImmutableList
@@ -29,12 +30,13 @@ internal sealed interface EarnBestOpportunitiesUM {
 @Immutable
 internal data class EarnListItemUM(
     val network: TextReference,
-    val symbol: TextReference,
+    val symbol: TextReference?,
     val tokenName: TextReference,
     val currencyIconState: CurrencyIconState,
     val earnValue: TextReference,
     val earnType: EarnType,
     val earnTypeTitle: TextReference,
     val onItemClick: () -> Unit,
+    val icon: TangemIconUM = TangemIconUM.Currency(currencyIconState),
     val id: String = "$tokenName-$symbol-$network-$earnType",
 )

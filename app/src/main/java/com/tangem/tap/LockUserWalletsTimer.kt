@@ -111,7 +111,7 @@ internal class LockUserWalletsTimer @Inject constructor(
             .filter { it }
             .onEach {
                 if (isLockScreenRequested.compareAndSet(expect = true, update = false)) {
-                    router.replaceAll(WelcomeFeatureEntry())
+                    router.replaceAll(WelcomeFeatureEntry)
                 }
             }
             .launchIn(scope)

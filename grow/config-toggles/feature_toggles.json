@@ -1,11 +1,15 @@
 [
     {
+        "name": "AND_19943_EXCHANGE_SENT_RESEND_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1640_COLLECTIBLES_PHASE_ONE_ENABLED",
         "version": "undefined"
     },
     {
         "name": "TWI_1858_TRON_CLIENT_ENERGY_ENABLED",
-        "version": "6.10"
+        "version": "undefined"
     },
     {
         "name": "AND_17201_TRON_LOWER_FEE_TYPE_ENABLED",

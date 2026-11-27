@@ -120,7 +120,11 @@ internal class LendingSessionTest {
         decimals = 18,
     )
     private val asset = LendingAsset(currency = eth, wrappedToken = weth)
-    private val params = EarnProduct.Params(userWalletId = userWalletId, currency = eth)
+    private val params = EarnProduct.Params(
+        userWalletId = userWalletId,
+        currency = eth,
+        productId = EarnProductId("lending"),
+    )
 
     private val lendingSupplier: LendingSupplier = mockk()
     private val transactions: LendingTransactions = mockk()

@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.domain.express.ExpressExchangeSentRepository
 import com.tangem.domain.express.ExpressRepository
 import com.tangem.domain.express.models.*
 import com.tangem.domain.express.models.ExpressError
@@ -39,6 +40,7 @@ internal class DefaultSwapRepositoryV2Test {
 
     private val tangemExpressApi: TangemExpressApi = mockk()
     private val expressRepository: ExpressRepository = mockk()
+    private val expressExchangeSentRepository: ExpressExchangeSentRepository = mockk()
     private val expressUtils: ExpressUtils = mockk(relaxed = true)
     private val dataSignatureVerifier: DataSignatureVerifier = mockk()
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier = mockk()
@@ -49,6 +51,7 @@ internal class DefaultSwapRepositoryV2Test {
     private val repository = DefaultSwapRepositoryV2(
         tangemExpressApi = tangemExpressApi,
         expressRepository = expressRepository,
+        expressExchangeSentRepository = expressExchangeSentRepository,
         coroutineDispatcher = TestingCoroutineDispatcherProvider(),
         expressUtils = expressUtils,
         dataSignatureVerifier = dataSignatureVerifier,
@@ -63,6 +66,7 @@ internal class DefaultSwapRepositoryV2Test {
         clearMocks(
             tangemExpressApi,
             expressRepository,
+            expressExchangeSentRepository,
             expressUtils,
             dataSignatureVerifier,
             singleQuoteStatusSupplier,
@@ -618,48 +622,11 @@ internal class DefaultSwapRepositoryV2Test {
     // region swapTransactionSent
 
     @Test
-    fun `swapTransactionSent calls exchangeSent API`() = runTest {
+    fun `GIVEN sent swap WHEN swapTransactionSent THEN hash is reported through exchange-sent repository`() = runTest {
         // Arrange
         val fromStatus = createCryptoCurrencyStatus(primaryCoin)
-
-        coEvery {
-            tangemExpressApi.exchangeSent(any(), any(), any(), any())
-        } returns ApiResponse.Success(ExchangeSentResponseBody(txId = "tx-1", status = "ok"))
-
-        // Act
-        repository.swapTransactionSent(
-            userWallet = userWallet,
-            fromCryptoCurrencyStatus = fromStatus,
-            payInAddress = "0xPayIn",
-            txId = "tx-1",
-            txHash = "0xHash",
-            txExtraId = null,
-        )
-
-        // Assert
-        coVerify {
-            tangemExpressApi.exchangeSent(
-                userWalletId = any(),
-                refCode = any(),
-                batchId = any(),
-                body = match { body ->
-                    body.txId == "tx-1" &&
-                        body.txHash == "0xHash" &&
-                        body.payinAddress == "0xPayIn" &&
-                        body.payinExtraId == null
-                },
-            )
-        }
-    }
-
-    @Test
-    fun `GIVEN card batch id WHEN swapTransactionSent THEN exchange-sent carries batch id header`() = runTest {
-        // Arrange
-        val fromStatus = createCryptoCurrencyStatus(primaryCoin)
-        every { expressUtils.getBatchId(userWallet) } returns "AF990015"
-        coEvery {
-            tangemExpressApi.exchangeSent(any(), any(), any(), any())
-        } returns ApiResponse.Success(ExchangeSentResponseBody(txId = "tx-1", status = "ok"))
+        val fromNetwork = primaryCoin.network.rawId
+        coEvery { expressExchangeSentRepository.send(any(), any(), any(), any(), any(), any(), any()) } returns Unit
 
         // Act
         repository.swapTransactionSent(
@@ -673,13 +640,17 @@ internal class DefaultSwapRepositoryV2Test {
 
         // Assert
         coVerify(exactly = 1) {
-            tangemExpressApi.exchangeSent(
-                userWalletId = any(),
-                refCode = any(),
-                batchId = "AF990015",
-                body = any(),
+            expressExchangeSentRepository.send(
+                userWallet = userWallet,
+                txId = "tx-1",
+                fromNetwork = fromNetwork,
+                fromAddress = any(),
+                payInAddress = "0xPayIn",
+                txHash = "0xHash",
+                payInExtraId = null,
             )
         }
+        coVerify(exactly = 0) { tangemExpressApi.exchangeSent(any(), any(), any(), any()) }
     }
 
     // endregion

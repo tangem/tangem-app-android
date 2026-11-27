@@ -92,7 +92,7 @@ internal class LockUserWalletsTimerTest {
             coVerify(exactly = 1) { passwordRequester.dismiss() }
             verify(exactly = 1) { clearAllHotWalletContextualUnlockUseCase.invoke() }
             verify(exactly = 1) { analyticsSessionHandler.onLockScreenShown() }
-            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry, onComplete = any()) }
             coVerify(exactly = 1) { settingsRepository.setShouldOpenWelcomeScreenOnResume(value = false) }
         }
 
@@ -129,7 +129,7 @@ internal class LockUserWalletsTimerTest {
             // Assert
             coVerify(exactly = 1) { userWalletsListRepository.lockAllWallets() }
             verify(exactly = 1) { analyticsSessionHandler.onLockScreenShown() }
-            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry, onComplete = any()) }
         }
 
         @Test
@@ -191,7 +191,7 @@ internal class LockUserWalletsTimerTest {
             runCurrent()
 
             // Assert
-            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry(), onComplete = any()) }
+            verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry, onComplete = any()) }
         }
     }
 
