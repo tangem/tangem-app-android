@@ -2,35 +2,63 @@ package com.tangem.tap.common.shop
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.domain.wallets.models.ShopExtraPromoCodes
+import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener.Source
+import com.tangem.test.core.TestAppCoroutineScope
+import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultTangemShopOpenerTest {
 
     private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk()
+    private val shopPromoCodesRepository: ShopPromoCodesRepository = mockk(relaxUnitFun = true)
     private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
+    private val shopCustomTabLauncher: ShopCustomTabLauncher = mockk()
+    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles = mockk()
 
     private val opener = DefaultTangemShopOpener(
         generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        shopPromoCodesRepository = shopPromoCodesRepository,
         urlOpener = urlOpener,
+        shopCustomTabLauncher = shopCustomTabLauncher,
+        shopPromoCodesFeatureToggles = shopPromoCodesFeatureToggles,
+        appCoroutineScope = TestAppCoroutineScope(),
     )
+
+    private val onPageLoadResult = slot<(ShopPageLoadResult) -> Unit>()
 
     @BeforeEach
     fun setUp() {
-        clearMocks(generateBuyTangemCardLinkUseCase, urlOpener)
+        clearMocks(
+            generateBuyTangemCardLinkUseCase,
+            shopPromoCodesRepository,
+            urlOpener,
+            shopCustomTabLauncher,
+            shopPromoCodesFeatureToggles,
+        )
+        onPageLoadResult.clear()
+        every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns true
+        coEvery { generateBuyTangemCardLinkUseCase(Source.Settings, any()) } returns URL
     }
 
     @Test
-    fun `GIVEN a source WHEN open THEN the shop opens with the link of that source`() = runTest {
+    fun `GIVEN no extra codes WHEN open THEN the shop opens untracked with the link of that source`() = runTest {
         // Arrange
-        coEvery { generateBuyTangemCardLinkUseCase(Source.Welcome) } returns WELCOME_URL
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns ShopExtraPromoCodes()
+        coEvery { generateBuyTangemCardLinkUseCase(Source.Welcome, ShopExtraPromoCodes()) } returns WELCOME_URL
 
         // Act
         val isOpened = opener.open(Source.Welcome)
@@ -38,12 +66,60 @@ internal class DefaultTangemShopOpenerTest {
         // Assert
         assertThat(isOpened).isTrue()
         verify(exactly = 1) { urlOpener.openUrl(WELCOME_URL) }
+        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
     }
 
     @Test
-    fun `GIVEN the link can't be built WHEN open THEN nothing opens and false returned`() = runTest {
+    fun `GIVEN codes replaced while the page loads WHEN it loads THEN only the sent codes are removed`() = runTest {
         // Arrange
-        coEvery { generateBuyTangemCardLinkUseCase(Source.Settings) } throws IllegalStateException("broken")
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returnsMany listOf(EXTRA_CODES, REPLACED_CODES)
+        coEvery { shopCustomTabLauncher.launch(URL, capture(onPageLoadResult)) } returns true
+        opener.open(Source.Settings)
+
+        // Act
+        onPageLoadResult.captured(ShopPageLoadResult.Loaded)
+
+        // Assert
+        coVerify(exactly = 1) { generateBuyTangemCardLinkUseCase(Source.Settings, EXTRA_CODES) }
+        coVerify(exactly = 1) { shopPromoCodesRepository.removeExtraPromoCodes(EXTRA_CODES) }
+        coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(REPLACED_CODES) }
+        verify(exactly = 0) { urlOpener.openUrl(any()) }
+    }
+
+    @Test
+    fun `GIVEN extra codes WHEN the tab is left before the load THEN the codes are kept`() = runTest {
+        // Arrange
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
+        coEvery { shopCustomTabLauncher.launch(URL, capture(onPageLoadResult)) } returns true
+        opener.open(Source.Settings)
+
+        // Act
+        onPageLoadResult.captured(ShopPageLoadResult.LeftBeforeLoad)
+
+        // Assert
+        coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(any()) }
+    }
+
+    @Test
+    fun `GIVEN extra codes and no load tracking WHEN open THEN the shop opens untracked with codes kept`() = runTest {
+        // Arrange
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
+        coEvery { shopCustomTabLauncher.launch(URL, any()) } returns false
+
+        // Act
+        val isOpened = opener.open(Source.Settings)
+
+        // Assert
+        assertThat(isOpened).isTrue()
+        verify(exactly = 1) { urlOpener.openUrl(URL) }
+        coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(any()) }
+    }
+
+    @Test
+    fun `GIVEN the link fails to build WHEN open THEN nothing opens and false returned`() = runTest {
+        // Arrange
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns ShopExtraPromoCodes()
+        coEvery { generateBuyTangemCardLinkUseCase(Source.Settings, any()) } throws IllegalStateException("broken")
 
         // Act
         val isOpened = opener.open(Source.Settings)
@@ -53,7 +129,42 @@ internal class DefaultTangemShopOpenerTest {
         verify(exactly = 0) { urlOpener.openUrl(any()) }
     }
 
+    @RemoveWithToggle("TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED")
+    @Test
+    fun `GIVEN toggle off and stored codes WHEN open THEN the shop opens untracked without them`() = runTest {
+        // Arrange
+        every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns false
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
+
+        // Act
+        val isOpened = opener.open(Source.Settings)
+
+        // Assert
+        assertThat(isOpened).isTrue()
+        coVerify(exactly = 0) { shopPromoCodesRepository.getExtraPromoCodes() }
+        coVerify(exactly = 1) { generateBuyTangemCardLinkUseCase(Source.Settings, ShopExtraPromoCodes()) }
+        verify(exactly = 1) { urlOpener.openUrl(URL) }
+        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the stored codes fail to read WHEN open THEN nothing opens and false returned`() = runTest {
+        // Arrange
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } throws IllegalStateException("corrupted")
+
+        // Act
+        val isOpened = opener.open(Source.Settings)
+
+        // Assert
+        assertThat(isOpened).isFalse()
+        verify(exactly = 0) { urlOpener.openUrl(any()) }
+        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+    }
+
     private companion object {
-        const val WELCOME_URL = "https://buy.tangem.com/en?utm_source=tangem-app&utm_campaign=welcome-en&promocode=GG10"
+        const val URL = "https://buy.tangem.com/en?utm_source=tangem-app&promocode=GG10,SEEDLESS,FREESHIP"
+        const val WELCOME_URL = "https://buy.tangem.com/en?utm_source=tangem-app&utm_campaign=welcome-en&"
+        val EXTRA_CODES = ShopExtraPromoCodes(extra = "SEEDLESS", delivery = "FREESHIP")
+        val REPLACED_CODES = ShopExtraPromoCodes(extra = "EXTRA5", delivery = "FREESHIP")
     }
 }

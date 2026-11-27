@@ -2,6 +2,7 @@ package com.tangem.common
 
 import android.content.res.Resources
 import com.tangem.core.analytics.AppInstanceIdProvider
+import java.net.URLEncoder
 import java.util.Locale
 import javax.inject.Inject
 
@@ -17,13 +18,18 @@ class TangemSiteUrlBuilder @Inject constructor(
         return "utm_source=tangem-app&utm_medium=app$utmCampaignPart$utmContent$appInstanceIdPart"
     }
 
-    fun getRefCodeTag(refCode: String?): String {
-        return refCode?.let { "promocode=$it" }.orEmpty()
+    fun getPromoCodesTag(promoCodes: List<String>): String {
+        if (promoCodes.isEmpty()) return ""
+        return promoCodes.joinToString(separator = ",", prefix = "promocode=") { it.encodeAsQueryValue() }
     }
 
     suspend fun url(path: String, campaign: String): String {
         val normalizedPath = path.trim('/')
         return "https://tangem.com/$normalizedPath?${getUtmTags(campaign)}"
+    }
+
+    private fun String.encodeAsQueryValue(): String {
+        return URLEncoder.encode(this, Charsets.UTF_8.name()).replace(oldValue = "+", newValue = "%20")
     }
 
     private fun deviceLang(): String? {

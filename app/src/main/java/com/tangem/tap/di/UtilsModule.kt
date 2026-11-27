@@ -12,7 +12,9 @@ import com.tangem.features.tester.api.TestPushEmitter
 import com.tangem.tap.ForegroundActivityObserver
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.tap.common.finisher.AndroidAppFinisher
+import com.tangem.tap.common.shop.DefaultShopPromoCodesFeatureToggles
 import com.tangem.tap.common.shop.DefaultTangemShopOpener
+import com.tangem.tap.common.shop.ShopPromoCodesFeatureToggles
 import com.tangem.tap.common.url.CustomTabsUrlOpener
 import com.tangem.tap.core.DefaultAppCoroutineScope
 import com.tangem.tap.common.pushes.DefaultTestPushEmitter
@@ -48,6 +50,10 @@ internal interface UtilsModule {
     @Binds
     @Singleton
     fun bindTangemShopOpener(impl: DefaultTangemShopOpener): TangemShopOpener
+
+    @Binds
+    @Singleton
+    fun bindShopPromoCodesFeatureToggles(impl: DefaultShopPromoCodesFeatureToggles): ShopPromoCodesFeatureToggles
 
     companion object {
 

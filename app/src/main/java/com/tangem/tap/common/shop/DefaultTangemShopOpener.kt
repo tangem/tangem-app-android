@@ -1,24 +1,69 @@
 package com.tangem.tap.common.shop
 
 import com.tangem.core.navigation.url.UrlOpener
+import com.tangem.domain.wallets.models.ShopExtraPromoCodes
+import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
+import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Extra promo codes are dropped only after the shop page has loaded: the shop moves them into its cookies while
+ * loading, so a page that never loaded leaves them for the next opening.
+ */
 @Singleton
 internal class DefaultTangemShopOpener @Inject constructor(
     private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val shopPromoCodesRepository: ShopPromoCodesRepository,
     private val urlOpener: UrlOpener,
+    private val shopCustomTabLauncher: ShopCustomTabLauncher,
+    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles,
+    private val appCoroutineScope: AppCoroutineScope,
 ) : TangemShopOpener {
 
     override suspend fun open(source: TangemShopOpener.Source): Boolean {
         return runSuspendCatching {
-            urlOpener.openUrl(generateBuyTangemCardLinkUseCase(source = source))
+            val extraPromoCodes = if (shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled) {
+                shopPromoCodesRepository.getExtraPromoCodes()
+            } else {
+                ShopExtraPromoCodes()
+            }
+            val url = generateBuyTangemCardLinkUseCase(source = source, extraPromoCodes = extraPromoCodes)
+
+            if (extraPromoCodes.isEmpty) {
+                urlOpener.openUrl(url)
+            } else {
+                openTracked(url = url, extraPromoCodes = extraPromoCodes)
+            }
         }.onFailure { error ->
             TangemLogger.e("Failed to open the shop", error)
         }.isSuccess
+    }
+
+    private suspend fun openTracked(url: String, extraPromoCodes: ShopExtraPromoCodes) {
+        TangemLogger.i("Opening the shop with $extraPromoCodes", shouldSanitize = false)
+
+        val isTracked = shopCustomTabLauncher.launch(url) { result -> onPageLoadResult(result, extraPromoCodes) }
+        if (!isTracked) {
+            TangemLogger.i("The shop page load can't be tracked, keeping $extraPromoCodes", shouldSanitize = false)
+            urlOpener.openUrl(url)
+        }
+    }
+
+    private fun onPageLoadResult(result: ShopPageLoadResult, sentPromoCodes: ShopExtraPromoCodes) {
+        when (result) {
+            ShopPageLoadResult.Loaded -> {
+                TangemLogger.i("The shop page loaded, removing $sentPromoCodes", shouldSanitize = false)
+                appCoroutineScope.launch { shopPromoCodesRepository.removeExtraPromoCodes(sentPromoCodes) }
+            }
+            ShopPageLoadResult.LeftBeforeLoad -> {
+                TangemLogger.i("The shop is left before loading, keeping $sentPromoCodes", shouldSanitize = false)
+            }
+        }
     }
 }

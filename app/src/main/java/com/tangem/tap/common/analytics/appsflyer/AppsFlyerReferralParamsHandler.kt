@@ -8,6 +8,9 @@ import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.models.ReferralParamValidator
+import com.tangem.domain.wallets.models.ShopExtraPromoCodes
+import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
+import com.tangem.tap.common.shop.ShopPromoCodesFeatureToggles
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.extensions.uriValidate
 import com.tangem.utils.logging.TangemLogger
@@ -21,6 +24,8 @@ import javax.inject.Singleton
 class AppsFlyerReferralParamsHandler @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
     private val marketingUidBindingRepository: MarketingUidBindingRepository,
+    private val shopPromoCodesRepository: ShopPromoCodesRepository,
+    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles,
     private val coroutineScope: AppCoroutineScope,
 ) : AppsFlyerConversionDataHandler, AppsFlyerDeepLinkHandler {
 
@@ -43,6 +48,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
             return
         }
 
+        storeShopPromoCodes(
+            extra = conversionData[DEEP_LINK_SUB_4] as? String,
+            delivery = conversionData[DEEP_LINK_SUB_5] as? String,
+            source = "install data",
+        )
         handle(
             deepLinkValue = conversionData[DEEP_LINK_VALUE] as? String,
             afDp = conversionData[AF_DP] as? String,
@@ -55,6 +65,8 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
 
     override fun handle(deepLink: AppsFlyerDeepLink) {
         val isDeferredDelivery = deepLink.isDeferred == true
+
+        storeShopPromoCodes(extra = deepLink.deepLinkSub4, delivery = deepLink.deepLinkSub5, source = "UDL")
 
         val isHandled = handle(
             deepLinkValue = deepLink.deepLinkValue,
@@ -147,6 +159,19 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         storeConversionData(refcode = validRefcode, campaign = validCampaign)
     }
 
+    private fun storeShopPromoCodes(extra: String?, delivery: String?, source: String) {
+        if (!shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled) return
+
+        val codes = ShopExtraPromoCodes(
+            extra = ReferralParamValidator.sanitize(extra),
+            delivery = ReferralParamValidator.sanitize(delivery),
+        )
+        if (codes.isEmpty) return
+
+        TangemLogger.i("Storing shop promo codes from $source: $codes", shouldSanitize = false)
+        coroutineScope.launch { shopPromoCodesRepository.saveExtraPromoCodes(codes) }
+    }
+
     private fun bindMarketingUid(uid: String?) {
         val validUid = ReferralParamValidator.sanitize(uid) ?: return
         if (!boundMarketingUids.add(validUid)) return
@@ -176,6 +201,8 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         const val DEEP_LINK_SUB_1 = "deep_link_sub1"
         const val DEEP_LINK_SUB_2 = "deep_link_sub2"
         const val DEEP_LINK_SUB_3 = "deep_link_sub3"
+        const val DEEP_LINK_SUB_4 = "deep_link_sub4"
+        const val DEEP_LINK_SUB_5 = "deep_link_sub5"
         const val AF_DP = "af_dp"
     }
 }

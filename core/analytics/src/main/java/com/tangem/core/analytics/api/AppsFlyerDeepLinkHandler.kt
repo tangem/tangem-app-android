@@ -18,5 +18,7 @@ data class AppsFlyerDeepLink(
     val deepLinkSub1: String?,
     val deepLinkSub2: String?,
     val deepLinkSub3: String?,
+    val deepLinkSub4: String?,
+    val deepLinkSub5: String?,
     val isDeferred: Boolean?,
 )

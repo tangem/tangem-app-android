@@ -74,5 +74,9 @@
     {
         "name": "TWI_1814_NEW_USER_CODE_FLOWS_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED",
+        "version": "undefined"
     }
 ]
