@@ -478,10 +478,12 @@ internal class BsdkOnChainHistoryTest {
             status = ExpressExchangeStatus.Finished,
             createdAtMillis = 100,
             provider = null,
+            providerId = "provider-id",
             payinHash = matchHash,
             payoutHash = null,
             fromAddress = "from-addr",
             payoutAddress = "payout-addr",
+            refundAddress = null,
             fromAsset = ExpressTransactionAsset(
                 id = ExpressAssetId(networkId = "eth", contractAddress = "0"),
                 amount = BigDecimal.ONE,

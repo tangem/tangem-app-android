@@ -1589,6 +1589,7 @@
   <string name="money_account_send_pay_button">Paga %s</string>
   <string name="money_account_send_rate_lock">Tasso bloccato per %s</string>
   <string name="money_account_send_recipient_gets">Il destinatario riceve</string>
+  <string name="money_account_send_send_button">Invia %s</string>
   <string name="money_account_send_unavailable_description">Riprovare tra 5 minuti</string>
   <string name="money_account_send_unavailable_title">Operazione attualmente non disponibile</string>
   <string name="news_all_news">Tutte le notizie</string>

@@ -180,9 +180,10 @@ private fun NftTitle(state: CollectiblesNftDetailsUM.Content) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (state.buyback != null) {
+        val timeLeft = state.buyback?.timeLeft
+        if (timeLeft != null) {
             TangemBadge(
-                text = state.buyback.timeLeft,
+                text = timeLeft,
                 status = TangemBadge.Status.Warning,
                 size = TangemBadge.Size.X6,
                 iconStart = TangemIconUM.Icon(Icons.ic_clock_16),
@@ -232,6 +233,7 @@ private fun NftBuybackFooter(
             size = TangemButton.Size.X12,
             text = buyback.buttonText,
             iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
+            isLoading = buyback.isLoading,
             onClick = onBuybackClick,
         )
     }
@@ -268,14 +270,27 @@ private fun CollectiblesNftDetailsScreenPreview() {
                 title = "2000 #236 Tom Brady",
                 subtitle = "PSA 9 • $11,000.00",
                 details = persistentListOf(
-                    CollectiblesNftDetailsUM.DetailRowUM(label = stringReference("Grading company"), value = "PSA"),
-                    CollectiblesNftDetailsUM.DetailRowUM(label = stringReference("Grade"), value = "GEM-MT 10"),
-                    CollectiblesNftDetailsUM.DetailRowUM(label = stringReference("Grading ID"), value = "#0000000000"),
-                    CollectiblesNftDetailsUM.DetailRowUM(label = stringReference("Insured value"), value = "$62.00"),
+                    CollectiblesNftDetailsUM.DetailRowUM(
+                        label = stringReference("Grading company"),
+                        value = stringReference("PSA"),
+                    ),
+                    CollectiblesNftDetailsUM.DetailRowUM(
+                        label = stringReference("Grade"),
+                        value = stringReference("GEM-MT 10"),
+                    ),
+                    CollectiblesNftDetailsUM.DetailRowUM(
+                        label = stringReference("Grading ID"),
+                        value = stringReference("#0000000000"),
+                    ),
+                    CollectiblesNftDetailsUM.DetailRowUM(
+                        label = stringReference("Insured value"),
+                        value = stringReference("$62.00"),
+                    ),
                 ),
                 buyback = CollectiblesNftDetailsUM.BuybackUM(
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
+                    isLoading = false,
                 ),
                 cardAspect = DEFAULT_CARD_ASPECT,
             ),

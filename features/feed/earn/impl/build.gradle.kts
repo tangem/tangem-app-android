@@ -1,6 +1,7 @@
 plugins {
     alias(deps.plugins.android.library)
     alias(deps.plugins.kotlin.android)
+    alias(deps.plugins.kotlin.serialization)
     alias(deps.plugins.kotlin.kapt)
     alias(deps.plugins.hilt.android)
     id("configuration")
@@ -16,6 +17,9 @@ dependencies {
     implementation(projects.features.promoBanners.api)
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.api)
+    implementation(projects.features.staking.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.yieldSupply.api)
 
     /* Project - Domain */
     implementation(projects.domain.appCurrency)
@@ -66,6 +70,7 @@ dependencies {
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.immutable.collections)
     implementation(deps.kotlin.serialization.core)
+    implementation(deps.haze)
 
     /* DI */
     implementation(deps.hilt.android)
@@ -74,4 +79,5 @@ dependencies {
     /** Tests */
     testImplementation(projects.test.core)
     testImplementation(projects.common.test)
+    testImplementation(projects.domain.staking.models)
 }

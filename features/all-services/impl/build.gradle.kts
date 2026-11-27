@@ -19,6 +19,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics)
+    implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)
@@ -29,6 +30,10 @@ dependencies {
     implementation(projects.features.commonFeatures.api)
     implementation(projects.features.introduction.api)
     implementation(projects.features.jointAccount.api)
+    implementation(projects.features.account.api)
+    implementation(projects.features.feed.api)
+    implementation(projects.features.hotWallet.api)
+    implementation(projects.features.tangempay.onboarding.api)
 
     /** Domain */
     implementation(projects.domain.card)
@@ -51,6 +56,12 @@ dependencies {
     implementation(deps.hilt.android)
     kapt(deps.hilt.kapt)
 
+    /** Other */
+    implementation(deps.arrow.core)
+    implementation(deps.kotlin.coroutines)
+    implementation(deps.kotlin.serialization.core)
+
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(tangemDeps.hot.core)
 }

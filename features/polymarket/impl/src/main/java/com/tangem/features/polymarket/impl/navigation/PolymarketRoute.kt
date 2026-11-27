@@ -34,7 +34,11 @@ internal sealed interface PolymarketRoute : Route {
      */
     data class Main(val userWalletId: UserWalletId) : PolymarketRoute
 
-    data class Category(val userWalletId: UserWalletId, val category: PolymarketCategory) : PolymarketRoute
+    data class Category(
+        val userWalletId: UserWalletId,
+        val category: PolymarketCategory,
+        val subcategoryId: Int? = null,
+    ) : PolymarketRoute
 
     data class History(val userWalletId: UserWalletId) : PolymarketRoute
 
@@ -64,6 +68,8 @@ internal sealed interface PolymarketRoute : Route {
      * @property assetId outcome preselected by the caller
      * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` leaves it to the event
      *  screen, which moves to the soccer screen once the loaded event turns out to be one
+     * @property isCryptoUpDown the caller already knows the event to be a crypto Up/Down one, so its own screen
+     *  opens at once; otherwise the ordinary screen finds it out when the event is loaded
      */
     data class EventDetails(
         val eventId: String,
@@ -72,6 +78,7 @@ internal sealed interface PolymarketRoute : Route {
         val assetId: String? = null,
         val categoryLabel: String? = null,
         val isSoccerMatch: Boolean? = null,
+        val isCryptoUpDown: Boolean = false,
     ) : PolymarketRoute
 
     /**
@@ -92,11 +99,14 @@ internal sealed interface PolymarketRoute : Route {
      *
      * @property marketId the market the position's outcome belongs to — a position whose market lookup failed
      *  has none and cannot be quoted, so such a row must not build this route
+     * @property closesAtMillis end of the position's crypto Up/Down window, when the screen that opens the sale
+     *  has read it: the sale then has its deadline before it asks for the first price
      */
     data class ClosePosition(
         val userWalletId: UserWalletId,
         val positionId: PolymarketPositionId,
         val marketId: String,
+        val closesAtMillis: Long? = null,
     ) : PolymarketRoute
 
     /**

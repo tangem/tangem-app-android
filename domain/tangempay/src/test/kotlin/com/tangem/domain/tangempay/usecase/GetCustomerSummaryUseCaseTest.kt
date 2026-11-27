@@ -32,32 +32,6 @@ internal class GetCustomerSummaryUseCaseTest {
     }
 
     @Test
-    fun `GIVEN cached summary WHEN only cache THEN cached returned without request`() = runTest {
-        // Arrange
-        every { customerSummaryRepository.getFromCache(USER_WALLET_ID) } returns cached
-
-        // Act
-        val actual = useCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE)
-
-        // Assert
-        assertThat(actual).isEqualTo(cached.right())
-        coVerify(exactly = 0) { customerSummaryRepository.fetch(any()) }
-    }
-
-    @Test
-    fun `GIVEN empty cache WHEN only cache THEN null returned without request`() = runTest {
-        // Arrange
-        every { customerSummaryRepository.getFromCache(USER_WALLET_ID) } returns null
-
-        // Act
-        val actual = useCase(USER_WALLET_ID, CachePolicy.ONLY_CACHE)
-
-        // Assert
-        assertThat(actual).isEqualTo(null.right())
-        coVerify(exactly = 0) { customerSummaryRepository.fetch(any()) }
-    }
-
-    @Test
     fun `GIVEN cached summary WHEN cache first THEN cached returned without request`() = runTest {
         // Arrange
         every { customerSummaryRepository.getFromCache(USER_WALLET_ID) } returns cached

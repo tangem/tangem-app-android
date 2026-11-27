@@ -22,6 +22,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.datasource.CollectionPreviewParameterProvider
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tangem.core.ui.components.haze.hazeSourceTangem
@@ -42,6 +43,7 @@ import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToGoogleWalletButton
 import com.tangem.features.tangempay.card.gpay.TangemPayAddToWalletBlock
 import com.tangem.features.tangempay.card.gpay.TangemPayAddedToGoogleWalletStatus
+import com.tangem.features.tangempay.card.reissue.TangemPayDeliveryStatusBlock
 import com.tangem.features.tangempay.card.reissue.TangemPayReissueBlock
 import com.tangem.features.tangempay.card.view.DisplayNameState
 import com.tangem.features.tangempay.card.view.TangemPayCard
@@ -60,6 +62,7 @@ import com.tangem.core.ui.R as CoreUiR
 private const val CONTENT_FADE_DURATION_MS = 300
 private val CardHorizontalPadding = 16.dp
 private val CardTopSpacing = 12.dp
+private val CardToStatusSpacing = 14.dp
 
 @Composable
 internal fun TangemPayCardPageScreen(
@@ -99,7 +102,7 @@ private fun TangemPayCardPageScreen(
             )
         },
     ) { contentPadding ->
-        val reissueTitle = progressBannerTitleOrNull(cardState = state.cardState)
+        val progressStatus = progressStatusOrNull(cardState = state.cardState)
 
         if (state.delivery != null) {
             CardDeliveryLayout(
@@ -109,9 +112,17 @@ private fun TangemPayCardPageScreen(
                     .fillMaxSize()
                     .padding(contentPadding),
             )
-        } else if (reissueTitle != null) {
+        } else if (progressStatus != null && state.isProgressStatusUnderCard) {
+            ProgressStatusUnderCardLayout(
+                status = progressStatus,
+                cardSection = cardSection,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+            )
+        } else if (progressStatus != null) {
             ReissueCardLayout(
-                title = reissueTitle,
+                title = progressStatus.joinedText(),
                 cardSection = cardSection,
                 modifier = Modifier
                     .fillMaxSize()
@@ -175,31 +186,53 @@ private fun BoxScope.CardPageLayout(
     }
 }
 
-private fun progressBannerTitleOrNull(cardState: TangemPayCardState): TextReference? {
+private data class CardProgressStatus(val title: TextReference, val description: TextReference) {
+
+    fun joinedText(): TextReference = combinedReference(title, stringReference(". "), description)
+}
+
+private fun progressStatusOrNull(cardState: TangemPayCardState): CardProgressStatus? {
     return when (cardState) {
-        TangemPayCardState.Reissuing -> combinedReference(
-            resourceReference(R.string.tangempay_reissue_card_in_progress),
-            stringReference(". "),
-            resourceReference(R.string.tangempay_reissue_card_in_progress_description),
+        TangemPayCardState.Reissuing -> CardProgressStatus(
+            title = resourceReference(R.string.tangempay_reissue_card_in_progress),
+            description = resourceReference(R.string.tangempay_reissue_card_in_progress_description),
         )
-        TangemPayCardState.Issuing -> combinedReference(
-            resourceReference(R.string.tangempay_issuing_new_digital_card_title),
-            stringReference(". "),
-            resourceReference(R.string.tangempay_reissue_card_in_progress_description),
+        TangemPayCardState.Issuing -> CardProgressStatus(
+            title = resourceReference(R.string.tangempay_issuing_new_digital_card_title),
+            description = resourceReference(R.string.tangempay_reissue_card_in_progress_description),
         )
-        TangemPayCardState.Closing -> combinedReference(
-            resourceReference(R.string.tangempay_card_page_closing_banner_title),
-            stringReference(". "),
-            resourceReference(R.string.tangempay_card_page_closing_banner_description),
+        TangemPayCardState.Closing -> CardProgressStatus(
+            title = resourceReference(R.string.tangempay_card_page_closing_banner_title),
+            description = resourceReference(R.string.tangempay_card_page_closing_banner_description),
         )
-        TangemPayCardState.Activating -> combinedReference(
-            resourceReference(R.string.tangempay_card_page_activating_banner_title),
-            stringReference(". "),
-            resourceReference(R.string.tangempay_reissue_card_in_progress_description),
+        TangemPayCardState.Activating -> CardProgressStatus(
+            title = resourceReference(R.string.tangempay_card_page_activating_banner_title),
+            description = resourceReference(R.string.tangempay_reissue_card_in_progress_description),
         )
         TangemPayCardState.Delivering,
         TangemPayCardState.Active,
         -> null
+    }
+}
+
+@Composable
+private fun ProgressStatusUnderCardLayout(
+    status: CardProgressStatus,
+    modifier: Modifier = Modifier,
+    cardSection: @Composable () -> Unit,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.padding(top = CardTopSpacing)) {
+            cardSection()
+        }
+        TangemPayDeliveryStatusBlock(
+            title = status.title,
+            description = status.description,
+            modifier = Modifier.padding(top = CardToStatusSpacing),
+        )
     }
 }
 
@@ -244,14 +277,42 @@ private fun CardDeliveryLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentAlignment = Alignment.Center,
+            contentAlignment = if (state is TangemPayCardDeliveryUM.Legacy) Alignment.Center else Alignment.TopCenter,
         ) {
-            TangemPayReissueBlock(title = deliveryDescription(email = state.email))
+            when (state) {
+                is TangemPayCardDeliveryUM.Legacy -> TangemPayReissueBlock(title = deliveryDescription(state.email))
+                is TangemPayCardDeliveryUM.Issuing -> TangemPayDeliveryStatusBlock(
+                    title = resourceReference(R.string.tangempay_issuing_your_card),
+                    description = resourceReference(R.string.tangempay_card_delivery_issuing_description),
+                    modifier = Modifier.padding(top = CardToStatusSpacing),
+                )
+                is TangemPayCardDeliveryUM.OnItsWay -> TangemPayDeliveryStatusBlock(
+                    title = resourceReference(R.string.tangempay_card_delivery_banner_title),
+                    description = null,
+                    modifier = Modifier.padding(top = CardToStatusSpacing),
+                )
+            }
         }
-        CardDeliveryButtons(
-            onContactSupportClick = state.onContactSupportClick,
-            onActivateCardClick = state.onActivateCardClick,
-        )
+        when (state) {
+            is TangemPayCardDeliveryUM.Legacy -> CardDeliveryButtons(
+                onContactSupportClick = state.onContactSupportClick,
+                activateText = resourceReference(R.string.tangempay_card_details_activate),
+                onActivateCardClick = state.onActivateCardClick,
+                bottomPadding = 12.dp,
+            )
+            is TangemPayCardDeliveryUM.Issuing -> CardDeliveryButtons(
+                onContactSupportClick = state.onContactSupportClick,
+                activateText = null,
+                onActivateCardClick = null,
+                bottomPadding = 16.dp,
+            )
+            is TangemPayCardDeliveryUM.OnItsWay -> CardDeliveryButtons(
+                onContactSupportClick = state.onContactSupportClick,
+                activateText = resourceReference(R.string.tangempay_card_delivery_got_card_button),
+                onActivateCardClick = state.onGotCardClick,
+                bottomPadding = 16.dp,
+            )
+        }
     }
 }
 
@@ -266,34 +327,41 @@ private fun deliveryDescription(email: String): TextReference {
 
 @Composable
 private fun CardDeliveryButtons(
-    onContactSupportClick: () -> Unit,
-    onActivateCardClick: () -> Unit,
+    onContactSupportClick: (() -> Unit)?,
+    activateText: TextReference?,
+    onActivateCardClick: (() -> Unit)?,
+    bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
+    if (onContactSupportClick == null && onActivateCardClick == null) return
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TangemButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(TangemPayTestTags.DELIVERY_CONTACT_SUPPORT_BUTTON),
-            variant = TangemButton.Variant.Secondary,
-            size = TangemButton.Size.X12,
-            text = resourceReference(CoreUiR.string.common_contact_support),
-            onClick = onContactSupportClick,
-        )
-        TangemButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(TangemPayTestTags.DELIVERY_ACTIVATE_BUTTON),
-            variant = TangemButton.Variant.Primary,
-            size = TangemButton.Size.X12,
-            text = resourceReference(R.string.tangempay_card_details_activate),
-            onClick = onActivateCardClick,
-        )
+        if (onContactSupportClick != null) {
+            TangemButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(TangemPayTestTags.DELIVERY_CONTACT_SUPPORT_BUTTON),
+                variant = TangemButton.Variant.Secondary,
+                size = TangemButton.Size.X12,
+                text = resourceReference(CoreUiR.string.common_contact_support),
+                onClick = onContactSupportClick,
+            )
+        }
+        if (activateText != null && onActivateCardClick != null) {
+            TangemButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(TangemPayTestTags.DELIVERY_ACTIVATE_BUTTON),
+                variant = TangemButton.Variant.Primary,
+                size = TangemButton.Size.X12,
+                text = activateText,
+                onClick = onActivateCardClick,
+            )
+        }
     }
 }
 
@@ -449,7 +517,7 @@ private fun previewCardDetailsState(
     cardBackgroundImageUrl = null,
 )
 
-private fun previewDeliveryState(email: String) = TangemPayCardDeliveryUM(
+private fun previewDeliveryState(email: String) = TangemPayCardDeliveryUM.Legacy(
     email = email,
     onContactSupportClick = {},
     onActivateCardClick = {},
@@ -605,9 +673,48 @@ private fun TangemPayCardPageScreenActivatingPreview() {
     }
 }
 
+@Preview
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TangemPayCardPageScreenProgressStatusUnderCardPreview(
+    @PreviewParameter(ProgressStatusPreviewProvider::class) cardState: TangemPayCardState,
+) {
+    TangemThemePreviewRedesign {
+        TangemPayCardPageScreen(
+            state = previewCardPageState(
+                cardState = cardState,
+                addToWalletBlockState = null,
+                settings = persistentListOf(),
+            ).copy(isProgressStatusUnderCard = true),
+            cardSection = {
+                TangemPayCard(
+                    state = previewCardDetailsState(
+                        cardState = cardState,
+                        cardType = TangemPayCardType.VIRTUAL,
+                    ),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            },
+        )
+    }
+}
+
+private class ProgressStatusPreviewProvider : CollectionPreviewParameterProvider<TangemPayCardState>(
+    collection = listOf(
+        TangemPayCardState.Activating,
+        TangemPayCardState.Reissuing,
+        TangemPayCardState.Issuing,
+        TangemPayCardState.Closing,
+    ),
+)
+
 private class CardDeliveryPreviewProvider : CollectionPreviewParameterProvider<TangemPayCardDeliveryUM>(
     collection = listOf(
         previewDeliveryState(email = "j.silverhand@gmail.com"),
         previewDeliveryState(email = "johnny.silverhand.samurai@protonmail.com"),
+        TangemPayCardDeliveryUM.Issuing(onContactSupportClick = {}),
+        TangemPayCardDeliveryUM.Issuing(onContactSupportClick = null),
+        TangemPayCardDeliveryUM.OnItsWay(onContactSupportClick = {}, onGotCardClick = {}),
+        TangemPayCardDeliveryUM.OnItsWay(onContactSupportClick = null, onGotCardClick = {}),
     ),
 )

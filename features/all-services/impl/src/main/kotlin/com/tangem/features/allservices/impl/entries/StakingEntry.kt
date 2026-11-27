@@ -4,15 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tangem.common.routing.AppRoute
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_stack_24
+import com.tangem.core.ui.ds2.avatar.TangemAvatar
+import com.tangem.core.ui.res.generated.assets.il_account_staking
 import com.tangem.domain.models.earn.EarnType
-import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.R
 import com.tangem.features.allservices.impl.entries.model.EarnOfferEntryModel
 import com.tangem.features.allservices.impl.ui.AllServicesEntryIcon
@@ -37,9 +36,18 @@ internal class StakingEntry(
             subtitle = bestApy?.let { apy ->
                 resourceReference(R.string.all_services_staking_subtitle, wrappedList(apy))
             },
-            onClick = { router.push(AppRoute.Earn(preselectedEarnType = PreselectedEarnType.Staking)) },
+            onClick = model::onClick,
             modifier = modifier,
-            icon = { AllServicesEntryIcon(imageVector = Icons.ic_stack_24) },
+            icon = {
+                AllServicesEntryIcon(
+                    state = TangemAvatar.UiState.Icon(
+                        imageVector = Icons.il_account_staking,
+                        appearance = TangemAvatar.Appearance.Info,
+                        shape = TangemAvatar.Shape.RoundedSquare,
+                        isIllustration = true,
+                    ),
+                )
+            },
         )
     }
 

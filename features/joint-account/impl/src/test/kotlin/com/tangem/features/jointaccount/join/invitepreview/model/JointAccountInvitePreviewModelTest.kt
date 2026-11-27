@@ -4,6 +4,8 @@ import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
+import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -18,8 +20,10 @@ import com.tangem.domain.jointaccount.usecase.GetJointAccountInvitePreviewUseCas
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletIcon
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetWalletIconUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.jointaccount.analytics.JointAccountAnalyticsEvent.ErrorSource
@@ -65,6 +69,9 @@ internal class JointAccountInvitePreviewModelTest {
     private val clipboardManager: ClipboardManager = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val getWalletIconUseCase: GetWalletIconUseCase = mockk {
+        every { this@mockk.invoke(any()) } returns UserWalletIcon.Hot
+    }
 
     private val wallet: UserWallet = mockWallet(id = WALLET_ID, locked = false)
     private val portfolioData = MutableSharedFlow<PortfolioFetcher.Data>(replay = 1)
@@ -283,6 +290,7 @@ internal class JointAccountInvitePreviewModelTest {
             coVerify(exactly = 2) { getJointAccountInvitePreviewUseCase(WALLET_ID, INVITE_ID) }
             val state = model.uiState.value as JointAccountInvitePreviewUM.Content
             assertThat(state.wallet?.name).isEqualTo(wallet.name)
+            assertThat(state.wallet?.deviceIcon).isEqualTo(DeviceIconUM.Mobile)
             assertThat(state.isContinueLoading).isFalse()
             model.onDestroy()
         }
@@ -551,6 +559,8 @@ internal class JointAccountInvitePreviewModelTest {
         clipboardManager = clipboardManager,
         uiMessageSender = uiMessageSender,
         analyticsEventHandler = analyticsEventHandler,
+        getWalletIconUseCase = getWalletIconUseCase,
+        walletIconUMConverter = WalletIconUMConverter(),
     )
 
     private fun portfolioData(vararg walletIds: UserWalletId): PortfolioFetcher.Data = PortfolioFetcher.Data(

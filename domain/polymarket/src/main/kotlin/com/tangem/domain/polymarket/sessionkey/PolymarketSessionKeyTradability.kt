@@ -52,6 +52,7 @@ private fun PolymarketWalletState.tradableValidUntil(sessionKeyAddress: String, 
     val validUntil = record.validUntil ?: return null
     val isTradable = record.status == PolymarketSessionKeyStatus.ACTIVE &&
         record.isEnabled &&
+        record.scopes.areTradingScopes() &&
         now < validUntil - PolymarketSessionKeyAssessor.SIGNING_EXPIRY_MARGIN
 
     return validUntil.takeIf { isTradable }

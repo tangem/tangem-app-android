@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.util.Locale
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class BigDecimalPercentFormatTest {
 
     val testLocale = Locale.US
@@ -48,6 +49,23 @@ internal class BigDecimalPercentFormatTest {
         }
 
         Truth.assertThat(formatted).isEqualTo("-34.00%")
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideNegativeZeroModels")
+    fun `GIVEN negative share rounding to zero WHEN format with sign THEN no minus`(model: NegativeZeroModel) {
+        // Act
+        val formatted = model.value.format {
+            percent(
+                withoutSign = false,
+                locale = testLocale,
+                minFractionDigits = model.fractionDigits,
+                maxFractionDigits = model.fractionDigits,
+            )
+        }
+
+        // Assert
+        Truth.assertThat(formatted).isEqualTo(model.expected)
     }
 
     @Test
@@ -165,4 +183,13 @@ internal class BigDecimalPercentFormatTest {
         val withPercentSign: Boolean = true,
         val withoutSign: Boolean = true,
     )
+
+    private fun provideNegativeZeroModels() = listOf(
+        NegativeZeroModel(value = BigDecimal("-0.00004"), fractionDigits = 2, expected = "0.00%"),
+        NegativeZeroModel(value = BigDecimal("-0.00005"), fractionDigits = 2, expected = "-0.01%"),
+        NegativeZeroModel(value = BigDecimal("-0.004"), fractionDigits = 0, expected = "0%"),
+        NegativeZeroModel(value = BigDecimal("-0.0000004"), fractionDigits = 4, expected = "0.0000%"),
+    )
+
+    data class NegativeZeroModel(val value: BigDecimal, val fractionDigits: Int, val expected: String)
 }

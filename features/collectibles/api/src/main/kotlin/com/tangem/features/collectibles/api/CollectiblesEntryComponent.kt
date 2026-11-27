@@ -1,6 +1,5 @@
 package com.tangem.features.collectibles.api
 
-import com.tangem.common.routing.entity.CollectiblesStartRoute
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId

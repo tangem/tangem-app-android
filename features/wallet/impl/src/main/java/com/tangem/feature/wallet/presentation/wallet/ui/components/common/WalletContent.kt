@@ -22,10 +22,12 @@ import com.tangem.feature.wallet.presentation.wallet.ui.components.nftCollection
 import com.tangem.feature.wallet.presentation.wallet.ui.components.organizeTokens2
 import com.tangem.feature.wallet.presentation.wallet.ui.components.polymarketWalletBlock
 import com.tangem.feature.wallet.presentation.wallet.ui.components.tangemPay
+import com.tangem.feature.wallet.presentation.wallet.ui.components.tangemPayAccountsBlock
 import com.tangem.feature.wallet.presentation.wallet.ui.components.tangemPayGroup
 import com.tangem.feature.wallet.presentation.wallet.ui.components.moneyAccount
 import com.tangem.features.promobanners.api.PromoBannersBlockComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.moneyaccount.main.component.MoneyAccountMainBlockComponent
 import kotlinx.collections.immutable.toPersistentList
@@ -39,6 +41,7 @@ internal fun WalletListContent(
     listState: LazyListState,
     tangemPayComponent: TangemPayMainBlockComponent,
     moneyAccountComponent: MoneyAccountMainBlockComponent,
+    tangemPayAccountsBlockComponent: TangemPayAccountsBlockComponent?,
     polymarketComponent: PolymarketWalletBlockComponent,
     contentPadding: PaddingValues,
     onOrganizeButtonBoundsChange: (Rect?) -> Unit,
@@ -81,30 +84,41 @@ internal fun WalletListContent(
                 }
             }
 
-            when (val tangemPayGroupUM = currentWallet.tangemPayGroupUM) {
-                is TangemPayGroupUM.Content -> tangemPayGroup(
-                    groupUM = tangemPayGroupUM,
-                    tangemPayComponent = tangemPayComponent,
-                    tangemPayUM = currentWallet.tangemPayMainUM,
-                    moneyAccountComponent = moneyAccountComponent,
-                    moneyAccountUM = currentWallet.moneyAccountMainUM,
-                    isBalanceHidden = isBalanceHidden,
-                    modifier = movableItemModifier,
-                )
-                TangemPayGroupUM.Hidden -> {
-                    tangemPay(
+            if (tangemPayAccountsBlockComponent != null) {
+                if (currentWallet is WalletUM.Content && currentWallet.isMultiCurrency) {
+                    tangemPayAccountsBlock(
+                        component = tangemPayAccountsBlockComponent,
+                        userWalletId = currentWallet.walletsBalanceUM.id,
+                        isBalanceHidden = isBalanceHidden,
+                        modifier = movableItemModifier,
+                    )
+                }
+            } else {
+                when (val tangemPayGroupUM = currentWallet.tangemPayGroupUM) {
+                    is TangemPayGroupUM.Content -> tangemPayGroup(
+                        groupUM = tangemPayGroupUM,
                         tangemPayComponent = tangemPayComponent,
                         tangemPayUM = currentWallet.tangemPayMainUM,
-                        isBalanceHidden = isBalanceHidden,
-                        modifier = itemModifier,
-                    )
-
-                    moneyAccount(
                         moneyAccountComponent = moneyAccountComponent,
                         moneyAccountUM = currentWallet.moneyAccountMainUM,
                         isBalanceHidden = isBalanceHidden,
-                        modifier = itemModifier,
+                        modifier = movableItemModifier,
                     )
+                    TangemPayGroupUM.Hidden -> {
+                        tangemPay(
+                            tangemPayComponent = tangemPayComponent,
+                            tangemPayUM = currentWallet.tangemPayMainUM,
+                            isBalanceHidden = isBalanceHidden,
+                            modifier = itemModifier,
+                        )
+
+                        moneyAccount(
+                            moneyAccountComponent = moneyAccountComponent,
+                            moneyAccountUM = currentWallet.moneyAccountMainUM,
+                            isBalanceHidden = isBalanceHidden,
+                            modifier = itemModifier,
+                        )
+                    }
                 }
             }
 

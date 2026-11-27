@@ -2,7 +2,6 @@ package com.tangem.tap.domain.userWalletList.repository
 
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemError
 import com.tangem.common.test.domain.card.MockScanResponseFactory
@@ -16,6 +15,7 @@ import com.tangem.domain.appsflyer.usecase.ClearReferralInstallUseCase
 import com.tangem.domain.card.configs.GenericCardConfig
 import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.MAX_HOT_WALLETS_COUNT
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.common.wallets.error.UnlockWalletError
@@ -73,7 +73,6 @@ internal class DefaultUserWalletsListRepositoryTest {
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val walletRegistrationTrigger: WalletRegistrationTrigger = mockk(relaxed = true)
     private val seenWalletCardReporter: SeenWalletCardReporter = mockk(relaxed = true)
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles = mockk()
 
     private val walletA = MockUserWalletFactory.create().copy(walletId = UserWalletId("0011"), name = "Wallet A")
     private val walletB = MockUserWalletFactory.create().copy(walletId = UserWalletId("0022"), name = "Wallet B")
@@ -92,11 +91,9 @@ internal class DefaultUserWalletsListRepositoryTest {
             userWalletSelectedHandler,
             walletRegistrationTrigger,
             seenWalletCardReporter,
-            hotWalletFeatureToggles,
             passwordRequester,
         )
 
-        every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns true
         coEvery { publicInformationRepository.delete(any()) } returns CompletionResult.Success(Unit)
         coEvery { sensitiveInformationRepository.delete(any()) } returns CompletionResult.Success(Unit)
 
@@ -121,7 +118,6 @@ internal class DefaultUserWalletsListRepositoryTest {
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             walletRegistrationTrigger = Lazy { walletRegistrationTrigger },
             seenWalletCardReporter = Lazy { seenWalletCardReporter },
-            hotWalletFeatureToggles = hotWalletFeatureToggles,
         )
     }
 
@@ -425,7 +421,7 @@ internal class DefaultUserWalletsListRepositoryTest {
     }
 
     @Test
-    fun `GIVEN new hot wallet WHEN saved THEN mobile registration triggered`() = runTest {
+    fun `GIVEN new hot wallet WHEN saved THEN mobile registration triggered with its origin`() = runTest {
         // Arrange
         val walletId = UserWalletId("00aa")
         val hotWallet = mockk<UserWallet.Hot>(relaxed = true) {
@@ -437,11 +433,15 @@ internal class DefaultUserWalletsListRepositoryTest {
         coEvery { sensitiveInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
 
         // Act
-        val result = repository.saveWithoutLock(hotWallet, canOverride = true)
+        val result = repository.saveWithoutLock(
+            userWallet = hotWallet,
+            canOverride = true,
+            mobileWalletOrigin = MobileWalletOrigin.Imported,
+        )
 
         // Assert
         assertThat(result.isRight()).isTrue()
-        verify(exactly = 1) { walletRegistrationTrigger.onMobileWalletCreated(hotWallet) }
+        verify(exactly = 1) { walletRegistrationTrigger.onMobileWalletCreated(hotWallet, MobileWalletOrigin.Imported) }
     }
 
     @Test
@@ -457,7 +457,7 @@ internal class DefaultUserWalletsListRepositoryTest {
 
         // Assert
         assertThat(result.isRight()).isTrue()
-        verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any()) }
+        verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any(), any()) }
     }
 
     @Test
@@ -571,7 +571,7 @@ internal class DefaultUserWalletsListRepositoryTest {
             assertThat(repository.userWallets.value).isEqualTo(listedWallets)
             coVerify(exactly = 0) { publicInformationRepository.save(any(), any()) }
             coVerify(exactly = 0) { sensitiveInformationRepository.save(any(), any()) }
-            verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any()) }
+            verify(exactly = 0) { walletRegistrationTrigger.onMobileWalletCreated(any(), any()) }
         }
 
     @ParameterizedTest
@@ -579,7 +579,6 @@ internal class DefaultUserWalletsListRepositoryTest {
     fun `GIVEN hot wallets listed WHEN save wallet allowed by limit THEN wallet saved`(model: HotWalletsLimitModel) =
         runTest {
             // Arrange
-            every { hotWalletFeatureToggles.isMultipleHotWalletsEnabled } returns model.isMultipleHotWalletsEnabled
             repository.userWallets.value = model.listedWallets
             coEvery { publicInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
             coEvery { sensitiveInformationRepository.save(any(), any()) } returns CompletionResult.Success(Unit)
@@ -609,12 +608,6 @@ internal class DefaultUserWalletsListRepositoryTest {
             listedWallets = hotWallets(MAX_HOT_WALLETS_COUNT - 1),
             walletToSave = hotWallet(index = 99),
         ),
-        HotWalletsLimitModel(
-            description = "new hot wallet at the limit with multiple hot wallets disabled",
-            listedWallets = hotWallets(MAX_HOT_WALLETS_COUNT),
-            walletToSave = hotWallet(index = 99),
-            isMultipleHotWalletsEnabled = false,
-        ),
     )
 
     private fun hotWallets(count: Int): List<UserWallet> = List(count) { hotWallet(index = it) }
@@ -631,7 +624,6 @@ internal class DefaultUserWalletsListRepositoryTest {
         val description: String,
         val listedWallets: List<UserWallet>,
         val walletToSave: UserWallet,
-        val isMultipleHotWalletsEnabled: Boolean = true,
     ) {
         override fun toString(): String = description
     }

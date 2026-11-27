@@ -5,7 +5,6 @@ import arrow.core.left
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.right
-import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.common.*
 import com.tangem.common.core.TangemSdkError
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -17,6 +16,7 @@ import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
 import com.tangem.datasource.local.preferences.utils.getSyncOrDefault
 import com.tangem.domain.appsflyer.usecase.ClearReferralInstallUseCase
+import com.tangem.domain.common.wallets.MobileWalletOrigin
 import com.tangem.domain.common.wallets.UserWalletSelectedHandler
 import com.tangem.domain.common.wallets.UserWalletTransformAction
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -79,7 +79,6 @@ internal class DefaultUserWalletsListRepository(
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val walletRegistrationTrigger: Lazy<WalletRegistrationTrigger>,
     private val seenWalletCardReporter: Lazy<SeenWalletCardReporter>,
-    private val hotWalletFeatureToggles: HotWalletFeatureToggles,
 ) : UserWalletsListRepository {
 
     override val userWallets = MutableStateFlow<List<UserWallet>?>(null)
@@ -142,6 +141,7 @@ internal class DefaultUserWalletsListRepository(
     override suspend fun saveWithoutLock(
         userWallet: UserWallet,
         canOverride: Boolean,
+        mobileWalletOrigin: MobileWalletOrigin,
     ): Either<SaveWalletError, UserWallet> = either {
         if (canOverride.not() && userWallets.value?.any { it.walletId == userWallet.walletId } == true) {
             // the wallet was rebuilt from a fresh scan — reconcile the stored card state before rejecting
@@ -178,7 +178,7 @@ internal class DefaultUserWalletsListRepository(
         if (oldUserWallet == null && userWallet is UserWallet.Hot) {
             // A newly added hot wallet is registered with the Tangem Auth Service right away, while its
             // unlock context is fresh (fire-and-forget, idempotent per walletId).
-            walletRegistrationTrigger.get().onMobileWalletCreated(userWallet)
+            walletRegistrationTrigger.get().onMobileWalletCreated(userWallet, mobileWalletOrigin)
         }
 
         if (oldUserWallet == null && userWallet is UserWallet.Cold) {
@@ -669,7 +669,7 @@ internal class DefaultUserWalletsListRepository(
     }
 
     private suspend fun isHotWalletsLimitReachedFor(userWallet: UserWallet): Boolean {
-        if (userWallet !is UserWallet.Hot || !hotWalletFeatureToggles.isMultipleHotWalletsEnabled) return false
+        if (userWallet !is UserWallet.Hot) return false
 
         val currentWallets = userWalletsSync()
         val isNewWallet = currentWallets.none { it.walletId == userWallet.walletId }

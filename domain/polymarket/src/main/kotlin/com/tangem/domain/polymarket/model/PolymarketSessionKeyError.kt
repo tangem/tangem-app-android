@@ -1,5 +1,7 @@
 package com.tangem.domain.polymarket.model
 
+import kotlin.time.Duration
+
 sealed interface PolymarketSessionKeyError : PolymarketError {
 
     data object KeyMissing : PolymarketSessionKeyError
@@ -28,6 +30,8 @@ sealed interface PolymarketSessionKeyError : PolymarketError {
 
     data object Unauthorized : PolymarketSessionKeyError
 
+    data object WalletNotAuthorized : PolymarketSessionKeyError
+
     data object WalletNotOwned : PolymarketSessionKeyError
 
     data object SessionKeyNotFound : PolymarketSessionKeyError
@@ -37,6 +41,8 @@ sealed interface PolymarketSessionKeyError : PolymarketError {
     data object SessionKeyOwnedByAnotherWallet : PolymarketSessionKeyError
 
     data object SessionKeyBusy : PolymarketSessionKeyError
+
+    data class WalletBusy(val retryAfter: Duration?) : PolymarketSessionKeyError
 
     data object DeviceHasSessionKey : PolymarketSessionKeyError
 

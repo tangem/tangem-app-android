@@ -14,9 +14,10 @@ dependencies {
     /** Api */
     api(projects.features.commonFeatures.api)
     implementation(projects.features.jointAccount.api)
-    implementation(projects.features.onramp.api)
     api(projects.features.tokenRecieve.api)
     api(projects.features.wallet.api)
+    implementation(projects.features.manageTokens.api)
+    implementation(projects.features.tokendetails.api)
 
     /** Core modules */
     api(projects.core.analytics)
@@ -90,4 +91,5 @@ dependencies {
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(tangemDeps.hot.core)
 }

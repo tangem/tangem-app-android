@@ -3,7 +3,6 @@ package com.tangem.features.feed.earn.model.search
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.markets.tokenselector.UserAssetEntrySectionsConverter
 import com.tangem.common.ui.userwallet.converter.WalletIconUMConverter
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -38,6 +37,7 @@ import com.tangem.features.feed.earn.model.portfolio.EarnAddToPortfolioLauncher
 import com.tangem.features.feed.earn.ui.state.EarnSearchListUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchPortfolioUM
 import com.tangem.features.feed.earn.ui.state.EarnSearchUM
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -109,6 +109,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
         analyticsEventHandler = analyticsEventHandler,
         router = router,
         modelScope = modelScope,
+        screenSource = null,
         showSheet = { source, manager ->
             bottomSheetNavigation.activate(
                 EarnBottomSheetRoute.AddToPortfolio(source = source.value, manager = manager),
@@ -343,7 +344,7 @@ internal class EarnFeedSearchTabModel @Inject constructor(
             EarnSearchAnalyticsEvent.PortfolioItemClicked(entry.currencyStatus.currency.symbol),
         )
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = entry.userWalletId,
                 currency = entry.currencyStatus.currency,
             ),

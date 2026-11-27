@@ -3,6 +3,7 @@ package com.tangem.feature.usedesk.api
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.factory.ComponentFactory
 import com.tangem.core.ui.decompose.ComposableContentComponent
+import com.tangem.domain.feedback.models.SupportChatSwapInfo
 import com.tangem.domain.feedback.models.WalletMetaInfo
 
 interface UsedeskComponent : ComposableContentComponent {
@@ -22,6 +23,10 @@ interface UsedeskComponent : ComposableContentComponent {
         val prefilledMessage: String? = null,
         /** Client email for Usedesk, for flows that have no wallet yet. Takes precedence over the wallet id. */
         val clientEmail: String? = null,
+        /** Passed as is to the logs provider of the [source] topic, e.g. a failed tx id. */
+        val subject: String? = null,
+        /** Swap the chat is opened about. Sent as Usedesk additional fields so support sees it in the ticket. */
+        val swap: SupportChatSwapInfo? = null,
     )
 
     interface Factory : ComponentFactory<Params, UsedeskComponent>

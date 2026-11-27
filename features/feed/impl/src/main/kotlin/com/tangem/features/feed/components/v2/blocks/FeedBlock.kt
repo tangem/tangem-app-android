@@ -46,6 +46,9 @@ internal interface FeedBlock : ComposableContentComponent {
         /** Half-height shortcut; consecutive small blocks are stacked into one column. */
         Small,
 
+        /** Half-height square of a lone icon; stacked into columns like [Small]. */
+        Tile,
+
         /** Full-height promo card, alone in its column. */
         Large,
     }

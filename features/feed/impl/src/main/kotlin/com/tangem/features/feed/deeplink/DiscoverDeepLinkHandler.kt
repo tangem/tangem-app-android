@@ -1,22 +1,20 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.SECTION_KEY
 import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType
-import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.v2.FeedEntryController
 import com.tangem.features.feed.v2.FeedEntryRequest
 import com.tangem.features.feed.v2.FeedFilterSheet
 import com.tangem.features.feed.v2.FeedSection
+import com.tangem.features.wallet.WalletFeatureEntry
 import javax.inject.Inject
 
 internal class DiscoverDeepLinkHandler @Inject constructor(
     private val feedEntryController: FeedEntryController,
-    private val feedFeatureToggles: FeedFeatureToggles,
 ) : DeepLinkHandler {
 
     override fun handle(request: DeepLinkRequest) {
@@ -24,7 +22,7 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
         // start is a consequence of the navigation below
         feedEntryController.request(createEntryRequest(queryParams = request.queryParams))
 
-        request.router.popTo(AppRoute.Wallet)
+        request.router.popTo(WalletFeatureEntry)
     }
 
     private fun createEntryRequest(queryParams: Map<String, String>): FeedEntryRequest {
@@ -35,8 +33,6 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
             categoryId = queryParams[CATEGORY_KEY]?.takeIf(String::isNotBlank),
             earnType = PreselectedEarnType.parse(queryParams[TYPE_KEY]),
         )
-
-        if (!feedFeatureToggles.isDiscoverDeeplinkFiltersEnabled) return request
 
         if (rawSection == FOR_YOU_SECTION) return FeedEntryRequest(isForYou = true)
 

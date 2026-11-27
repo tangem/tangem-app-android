@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.components.currency.icon.converter.CryptoCurrencyToIconStateConverter
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
@@ -36,6 +35,8 @@ import com.tangem.features.foryou.impl.tokensummary.model.converter.AddToPortfol
 import com.tangem.features.foryou.impl.tokensummary.model.converter.BottomButtonUMConverter
 import com.tangem.features.foryou.impl.tokensummary.model.transformer.SetTokenSentimentTransformer
 import com.tangem.features.foryou.impl.tokensummary.swapchooser.SwapTokenChooserComponent
+import com.tangem.features.swap.SwapFeatureEntry
+import com.tangem.features.tokendetails.TokenDetailsFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.transformer.update
 import kotlinx.coroutines.flow.*
@@ -230,7 +231,7 @@ internal class TokenSummaryModel @Inject constructor(
     private fun onTokenAdded(result: AddToPortfolioManager.Result) {
         bottomSheetNavigation.dismiss()
         router.push(
-            AppRoute.CurrencyDetails(
+            TokenDetailsFeatureEntry(
                 userWalletId = result.wallet.walletId,
                 currency = result.addedCurrency.currency,
             ),
@@ -269,7 +270,7 @@ internal class TokenSummaryModel @Inject constructor(
 
     private fun navigateToSwap(userWalletId: UserWalletId, currency: CryptoCurrency) {
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = userWalletId,
                 fromCryptoCurrency = currency,
                 screenSource = AnalyticsParam.ScreensSources.ForYou.value,

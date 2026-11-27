@@ -1593,6 +1593,7 @@
   <string name="money_account_send_pay_button">支付 %s</string>
   <string name="money_account_send_rate_lock">匯率鎖定 %s</string>
   <string name="money_account_send_recipient_gets">收款人將收到</string>
+  <string name="money_account_send_send_button">傳送 %s</string>
   <string name="money_account_send_unavailable_description">請於 5 分鐘後再試</string>
   <string name="money_account_send_unavailable_title">操作目前無法使用</string>
   <string name="news_all_news">所有新聞</string>

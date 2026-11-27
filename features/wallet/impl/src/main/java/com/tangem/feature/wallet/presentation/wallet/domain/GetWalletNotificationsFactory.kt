@@ -2,7 +2,6 @@ package com.tangem.feature.wallet.presentation.wallet.domain
 
 import com.tangem.common.ui.userwallet.ext.walletInterationIcon
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.ui.ds.message.TangemMessageEffect
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.producer.SingleAccountStatusListProducer
@@ -572,20 +571,11 @@ internal class GetWalletNotificationsFactory @Inject constructor(
             !shouldAccessCodeSkipped
         val shouldShowFinishActivation = !isBackupExists || isAccessCodeRequired
 
-        val messageEffect = when (totalFiatBalance) {
-            is TotalFiatBalance.Loaded -> if (totalFiatBalance.amount.orZero().isPositive()) {
-                TangemMessageEffect.Warning
-            } else {
-                TangemMessageEffect.None
-            }
-            TotalFiatBalance.Loading,
-            TotalFiatBalance.Failed,
-            -> TangemMessageEffect.None
-        }
+        val isCritical = totalFiatBalance is TotalFiatBalance.Loaded && totalFiatBalance.amount.orZero().isPositive()
 
         addIf(
             element = WalletNotificationUM.FinishWalletActivation(
-                messageEffect = messageEffect,
+                isCritical = isCritical,
                 onClick = { clickIntents.onFinishWalletActivationClick(isBackupExists) },
                 isBackupExists = isBackupExists,
             ),

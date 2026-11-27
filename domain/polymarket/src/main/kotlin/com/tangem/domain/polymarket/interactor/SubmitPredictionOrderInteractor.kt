@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
@@ -19,6 +20,7 @@ class SubmitPredictionOrderInteractor(
     private val placeOrder: PlacePredictionOrderUseCase,
     private val router: PolymarketOrderSigningRouter,
     private val stateService: PolymarketSessionKeyStateService,
+    private val clock: PolymarketServerClock,
 ) {
 
     /**
@@ -42,6 +44,7 @@ class SubmitPredictionOrderInteractor(
         request: PredictionSignRequest,
         onStep: (PredictionOrderSubmitStep) -> Unit,
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
+        if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
         val route = router.route(addresses = request.addresses) as? PredictionOrderSigningRoute.Session
             ?: return PredictionSubmitOrderError.SessionKeyUnavailable.left()
 
@@ -53,6 +56,7 @@ class SubmitPredictionOrderInteractor(
             stateService.refresh(request.addresses.userWalletId)
             return PredictionSubmitOrderError.SessionKeyUnavailable.left()
         }
+        if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
 
         onStep(PredictionOrderSubmitStep.POSTING)
         val result = placeOrder(
@@ -60,8 +64,9 @@ class SubmitPredictionOrderInteractor(
             signedOrder = signedOrder,
             version = request.quote.version,
             route = route,
+            closesAtMillis = request.closesAtMillis,
         ).getOrElse { error ->
-            if (!error.refusesSessionKey()) return PredictionSubmitOrderError.NotPlaced(error).left()
+            if (!error.refusesSessionKey()) return error.toSubmitError().left()
 
             router.reportRefused(addresses = request.addresses, identity = route.identity, error = error)
             stateService.refresh(request.addresses.userWalletId)
@@ -76,9 +81,12 @@ class SubmitPredictionOrderInteractor(
         route: PredictionOrderSigningRoute,
         onStep: (PredictionOrderSubmitStep) -> Unit,
     ): Either<PredictionSubmitOrderError, PredictionSubmittedOrder> {
+        if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
+
         onStep(PredictionOrderSubmitStep.SIGNING)
         val signedOrder = signOrder(request = request.copy(route = route))
             .getOrElse { failure -> return PredictionSubmitOrderError.NotSigned(failure).left() }
+        if (request.isClosed()) return PredictionSubmitOrderError.MarketClosed.left()
 
         onStep(PredictionOrderSubmitStep.POSTING)
         return placeOrder(
@@ -86,10 +94,14 @@ class SubmitPredictionOrderInteractor(
             signedOrder = signedOrder,
             version = request.quote.version,
             route = route,
+            closesAtMillis = request.closesAtMillis,
         )
-            .mapLeft(PredictionSubmitOrderError::NotPlaced)
+            .mapLeft { error -> error.toSubmitError() }
             .map { result -> PredictionSubmittedOrder(result = result, route = route) }
     }
+
+    /** Signing can take as long as the user holds a card to the phone, so the clock is read again after it. */
+    private fun PredictionSignRequest.isClosed(): Boolean = closesAtMillis?.let { clock.nowMillis() >= it } == true
 
     private fun PredictionOrderFailure.isLocalSigningFailure(): Boolean =
         this is PredictionOrderFailure.Signing && error != PolymarketSigningError.UserCancelled
@@ -101,8 +113,15 @@ class SubmitPredictionOrderInteractor(
         -> true
         is PredictionPlaceOrderError.Rejected,
         is PredictionPlaceOrderError.NoLiquidity,
+        PredictionPlaceOrderError.NoConnection,
         is PredictionPlaceOrderError.Ambiguous,
+        PredictionPlaceOrderError.MarketClosed,
         -> false
+    }
+
+    private fun PredictionPlaceOrderError.toSubmitError(): PredictionSubmitOrderError = when (this) {
+        PredictionPlaceOrderError.MarketClosed -> PredictionSubmitOrderError.MarketClosed
+        else -> PredictionSubmitOrderError.NotPlaced(this)
     }
 }
 
@@ -124,4 +143,7 @@ sealed interface PredictionSubmitOrderError {
     data class NotPlaced(val error: PredictionPlaceOrderError) : PredictionSubmitOrderError
 
     data object SessionKeyUnavailable : PredictionSubmitOrderError
+
+    /** The order's deadline passed before it was signed or before it was sent: nothing reached the exchange. */
+    data object MarketClosed : PredictionSubmitOrderError
 }

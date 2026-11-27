@@ -86,7 +86,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         scope = modelScope,
         getPrices = getPrices,
         observeQuotes = observeQuotes,
-        isEnabled = toggles.isPolymarketPhaseTwoEnabled,
+        isEnabled = toggles.isPolymarketSoccerMatchEnabled,
         onStale = staleReporter::report,
         onQuoteRecovery = ::load,
     )
@@ -95,7 +95,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         scope = modelScope,
         getHistory = getHistory,
         currentTimeProvider = currentTimeProvider,
-        isEnabled = toggles.isPolymarketPhaseTwoEnabled,
+        isEnabled = toggles.isPolymarketEventChartsEnabled,
     )
     val chartState = chart.state
 
@@ -105,7 +105,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         field = MutableStateFlow<PolymarketSoccerUM>(PolymarketSoccerUM.Loading)
 
     init {
-        if (toggles.isPolymarketPhaseTwoEnabled) {
+        if (toggles.isPolymarketSoccerMatchEnabled) {
             modelScope.launch {
                 observeSports.observeSoccer(
                     sportsEvents.filterNotNull(),
@@ -179,7 +179,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     private fun load() {
-        if (!isResumed.value || !toggles.isPolymarketPhaseTwoEnabled) return
+        if (!isResumed.value || !toggles.isPolymarketSoccerMatchEnabled) return
         modelScope.launch {
             if (event == null) uiState.value = PolymarketSoccerUM.Loading
             do {

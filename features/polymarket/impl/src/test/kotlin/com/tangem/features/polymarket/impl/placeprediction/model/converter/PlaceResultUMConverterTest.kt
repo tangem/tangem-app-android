@@ -159,7 +159,7 @@ internal class PlaceResultUMConverterTest {
     ) {
         val actual = convert(result = result(side = side, collateral = null), side = side)
 
-        assertThat(actual).isEqualTo(PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)))
+        assertThat(actual).isEqualTo(PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)))
     }
 
     @Test
@@ -230,11 +230,11 @@ internal class PlaceResultUMConverterTest {
         ),
         ConvertModel(
             result = result(shares = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(shares = QUOTED_SHARES.half(), collateral = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(shares = QUOTED_SHARES + BigDecimal.ONE),
@@ -250,19 +250,19 @@ internal class PlaceResultUMConverterTest {
         ),
         ConvertModel(
             result = result(status = "delayed", orderId = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = "delayed", orderId = " "),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = "live"),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             result = result(status = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
@@ -294,12 +294,12 @@ internal class PlaceResultUMConverterTest {
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL, shares = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL, shares = QUOTED_SHARES.half(), collateral = null),
-            expected = PlaceOutcome.Reportable(PlaceResultUM.Submitted(placedAt = PLACED_AT)),
+            expected = PlaceOutcome.Reportable(PlaceResultUM.StillProcessing(placedAt = PLACED_AT)),
         ),
         ConvertModel(
             side = PredictionOrderSide.SELL,

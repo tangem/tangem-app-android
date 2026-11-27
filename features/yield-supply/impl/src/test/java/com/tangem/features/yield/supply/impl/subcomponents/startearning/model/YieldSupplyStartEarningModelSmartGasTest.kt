@@ -1,7 +1,6 @@
 package com.tangem.features.yield.supply.impl.subcomponents.startearning.model
 
 import arrow.core.left
-import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
 import arrow.core.none
 import arrow.core.right
 import arrow.core.some
@@ -20,11 +19,13 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.models.AvailableFeeTokens
-import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
 import com.tangem.domain.transaction.models.GaslessFeePlan
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import com.tangem.domain.transaction.models.YieldModuleSameTokenRule
 import com.tangem.domain.yield.supply.models.YieldSupplyPendingStatus
+import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.features.yield.supply.impl.common.entity.YieldSupplyFeeUM
 import com.tangem.features.yield.supply.impl.subcomponents.notifications.entity.YieldSupplyNotificationData
 import io.mockk.coEvery
@@ -32,18 +33,20 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
+import java.math.BigInteger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.provider.MethodSource
-import org.junit.jupiter.params.ParameterizedTest
-import java.math.BigDecimal
-import java.math.BigInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarningModelTestBase() {
@@ -549,6 +552,43 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
             }
         }
 
+    @Test
+    fun `GIVEN Money account token cannot pay WHEN fee loaded THEN fee error in the token not the native coin`() =
+        runTest {
+            // Arrange
+            stubBatchEstimate(nativeFee().right())
+            stubPickedEstimate(cryptoCurrencyStatus, GetFeeError.GaslessError.NoSupportedTokensFound.left())
+            val model = createMoneyAccountModel()
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.yieldSupplyFeeUM).isEqualTo(YieldSupplyFeeUM.Error)
+            assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
+            coVerify {
+                notificationsUpdateTrigger.triggerUpdate(
+                    YieldSupplyNotificationData(feeValue = null, feeError = GetFeeError.GaslessError.NotEnoughFunds),
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN Money account token can pay WHEN fee loaded THEN fee quoted in the token`() = runTest {
+        // Arrange
+        stubBatchEstimate(nativeFee().right())
+        stubPickedEstimate(cryptoCurrencyStatus, gaslessFee(token.id).right())
+        val model = createMoneyAccountModel()
+
+        // Act
+        advanceUntilIdle()
+
+        // Assert
+        val feeUM = model.uiState.value.yieldSupplyFeeUM as YieldSupplyFeeUM.Content
+        assertThat(feeUM.gaslessFee).isEqualTo(gaslessFee(token.id))
+        assertThat(model.feeCryptoCurrencyStatusFlow.value).isEqualTo(cryptoCurrencyStatus)
+    }
+
     @ParameterizedTest
     @MethodSource("enterAmountSupport")
     fun `GIVEN module enter amount support WHEN fee loaded THEN entered token offered only if supported`(
@@ -620,6 +660,12 @@ internal class YieldSupplyStartEarningModelSmartGasTest : YieldSupplyStartEarnin
         assertThat(params.feeCryptoCurrencyStatus).isEqualTo(nativeFeeStatus)
         val shownFee = checkNotNull(params.onLoadFeeExtended).invoke(null).getOrNull()
         assertThat(shownFee?.feeTokenId).isEqualTo(usdc.id)
+    }
+
+    private fun TestScope.createMoneyAccountModel(): YieldSupplyStartEarningModel {
+        every { currencyStatusResolver.observe(userWalletId, token, any()) } returns flowOf(cryptoCurrencyStatus.some())
+        coEvery { getFeePaidCryptoCurrencyStatusSyncUseCase(any(), any(), true) } returns nativeFeeStatus.right()
+        return createModel(account = AccountKind.Money, statusResolver = currencyStatusResolver)
     }
 
     private fun stubPickedEstimate(

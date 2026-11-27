@@ -34,12 +34,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -62,7 +58,6 @@ import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_split_top_16
 import com.tangem.core.ui.res.generated.icons.ic_copy_16
 import com.tangem.features.tokenreceive.entity.ReceiveExtrasHint
-import com.tangem.features.tokenreceive.entity.receiveAddressDimmedRange
 import com.tangem.features.tokenreceive.impl.R
 import com.tangem.features.tokenreceive.ui.state.ReceiveAddressUM
 import kotlinx.coroutines.delay
@@ -196,7 +191,11 @@ private fun CardFace(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = styledAddress(address.value),
+                    text = styledReceiveAddress(
+                        address = address.value,
+                        primary = TangemTheme.colors3.text.staticLight.primary,
+                        secondary = TangemTheme.colors3.text.staticLight.secondary,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     style = TangemTheme.typography3.subheading.medium,
                     textAlign = TextAlign.Center,
@@ -215,7 +214,7 @@ private fun EnsButton(ensName: String, onCopyClick: () -> Unit) {
     LightPalette {
         TangemButton(
             text = stringReference(ensName),
-            modifier = Modifier.padding(bottom = 16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             variant = TangemButton.Variant.Secondary,
             size = TangemButton.Size.X7,
             iconEnd = TangemIconUM.Icon(Icons.ic_copy_16),
@@ -260,24 +259,6 @@ private fun AddressLabelBadge(address: ReceiveAddressUM) {
 private fun LightPalette(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalIsInDarkTheme provides false) {
         TangemThemeRedesign(content = content)
-    }
-}
-
-@Composable
-private fun styledAddress(address: String): AnnotatedString {
-    val primary = TangemTheme.colors3.text.staticLight.primary
-    val secondary = TangemTheme.colors3.text.staticLight.secondary
-    return remember(address, primary, secondary) {
-        val dimmed = receiveAddressDimmedRange(address)
-        if (dimmed == null) {
-            AnnotatedString(text = address, spanStyle = SpanStyle(color = primary))
-        } else {
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = primary)) { append(address.substring(0, dimmed.first)) }
-                withStyle(SpanStyle(color = secondary)) { append(address.substring(dimmed)) }
-                withStyle(SpanStyle(color = primary)) { append(address.substring(dimmed.last + 1)) }
-            }
-        }
     }
 }
 

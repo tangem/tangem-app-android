@@ -15,6 +15,7 @@ dependencies {
     /** Api */
     api(projects.features.addressBook.api)
     api(projects.features.commonFeatures.api)
+    implementation(projects.features.qrScanning.api)
 
     /** Domain */
     api(projects.domain.addressBook)

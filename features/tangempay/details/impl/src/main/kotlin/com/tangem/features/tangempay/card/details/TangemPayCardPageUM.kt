@@ -9,6 +9,7 @@ import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.features.tangempay.card.gpay.AddToGoogleWalletButtonState
 import com.tangem.features.tangempay.card.gpay.AddToWalletBlockState
 import com.tangem.features.tangempay.common.TangemPayDropDownItemUM
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.collections.immutable.ImmutableList
 
 @Immutable
@@ -22,16 +23,37 @@ internal data class TangemPayCardPageUM(
     val cardState: TangemPayCardState = TangemPayCardState.Active,
     val menuItems: ImmutableList<TangemPayDropDownItemUM>,
     val delivery: TangemPayCardDeliveryUM? = null,
+    @RemoveWithToggle(
+        toggleName = "AND_19696_PAY_PLASTIC_ON_ITS_WAY_ENABLED",
+        description = "prod layout joins the status title and description and centres them in the free space",
+    )
+    val isProgressStatusUnderCard: Boolean = false,
     val actionsMenu: TangemMenu.UiState? = null,
     val payMenu: TangemMenu.UiState? = null,
 )
 
 @Immutable
-internal data class TangemPayCardDeliveryUM(
-    val email: String,
-    val onContactSupportClick: () -> Unit,
-    val onActivateCardClick: () -> Unit,
-)
+internal sealed interface TangemPayCardDeliveryUM {
+
+    val onContactSupportClick: (() -> Unit)?
+
+    @RemoveWithToggle(
+        toggleName = "AND_19696_PAY_PLASTIC_ON_ITS_WAY_ENABLED",
+        description = "prod delivery layout with the email line and Activate card",
+    )
+    data class Legacy(
+        val email: String,
+        override val onContactSupportClick: () -> Unit,
+        val onActivateCardClick: () -> Unit,
+    ) : TangemPayCardDeliveryUM
+
+    data class Issuing(override val onContactSupportClick: (() -> Unit)?) : TangemPayCardDeliveryUM
+
+    data class OnItsWay(
+        override val onContactSupportClick: (() -> Unit)?,
+        val onGotCardClick: () -> Unit,
+    ) : TangemPayCardDeliveryUM
+}
 
 @Immutable
 internal data class TangemPayCardPageSetting(

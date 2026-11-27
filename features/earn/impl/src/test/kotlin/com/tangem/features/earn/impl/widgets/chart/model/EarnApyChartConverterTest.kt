@@ -83,8 +83,30 @@ internal class EarnApyChartConverterTest {
         val actual = convert(history)
 
         // Assert
-        assertThat(actual.scale).isEqualTo(EarnApyScale(max = 9.0, step = 3.0, decimals = 0))
+        assertThat(actual.scale).isEqualTo(EarnApyScale(min = 0.0, max = 9.0, step = 3.0, decimals = 0))
         assertThat(actual.xLabels).containsExactly("Jan", "Feb", "Mar", "Apr").inOrder()
+    }
+
+    @Test
+    fun `GIVEN negative point WHEN convert THEN bar and tooltip are negative and axis goes below 0`() {
+        // Arrange
+        val negative = EarnApyHistory(
+            points = listOf(
+                point(at = "2026-01-10T12:00:00Z", fraction = "-0.01"),
+                point(at = "2026-02-10T12:00:00Z", fraction = "0.05"),
+            ),
+            average = null,
+        )
+
+        // Act
+        val actual = convert(negative)
+
+        // Assert
+        assertThat(actual.bars).containsExactly(
+            EarnApyBarUM(value = -1.0, tooltip = stringReference("-1.00% · Jan 10, 2026")),
+            EarnApyBarUM(value = 5.0, tooltip = stringReference("5.00% · Feb 10, 2026")),
+        ).inOrder()
+        assertThat(actual.scale).isEqualTo(EarnApyScale(min = -2.0, max = 6.0, step = 2.0, decimals = 0))
     }
 
     @Test
@@ -207,7 +229,7 @@ internal class EarnApyChartConverterTest {
         assertThat(actual.bars).isEmpty()
         assertThat(actual.average).isNull()
         assertThat(actual.xLabels).isEmpty()
-        assertThat(actual.scale).isEqualTo(EarnApyScale(max = 3.0, step = 1.0, decimals = 0))
+        assertThat(actual.scale).isEqualTo(EarnApyScale(min = 0.0, max = 3.0, step = 1.0, decimals = 0))
     }
 
     @Test
@@ -220,7 +242,7 @@ internal class EarnApyChartConverterTest {
         assertThat(actual.bars).isEmpty()
         assertThat(actual.average).isNull()
         assertThat(actual.xLabels).isEmpty()
-        assertThat(actual.scale).isEqualTo(EarnApyScale(max = 3.0, step = 1.0, decimals = 0))
+        assertThat(actual.scale).isEqualTo(EarnApyScale(min = 0.0, max = 3.0, step = 1.0, decimals = 0))
     }
 
     @Test
@@ -276,7 +298,7 @@ internal class EarnApyChartConverterTest {
 
         // Assert
         assertThat(actual.bars.map { it.value }).containsExactly(0.0, 0.0, 0.0)
-        assertThat(actual.scale).isEqualTo(EarnApyScale(max = 3.0, step = 1.0, decimals = 0))
+        assertThat(actual.scale).isEqualTo(EarnApyScale(min = 0.0, max = 3.0, step = 1.0, decimals = 0))
         assertThat(actual.average?.text).isEqualTo(
             resourceReference(R.string.yield_module_rate_info_sheet_chart_average, wrappedList("0.00%")),
         )

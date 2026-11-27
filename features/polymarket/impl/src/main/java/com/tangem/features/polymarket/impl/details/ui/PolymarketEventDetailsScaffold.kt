@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,9 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +46,10 @@ private val CollapsedBarHeight = 56.dp
 private val PinnedButtonsClearance = 72.dp
 private val PinnedButtonsTopOffset = 6.dp
 
-/** The scrolling header must use [EVENT_DETAILS_HEADER_KEY] and the supplied top content padding. */
+/**
+ * The scrolling header must use [EVENT_DETAILS_HEADER_KEY] and the supplied top content padding.
+ * [footer] is pinned to the bottom over the content, whose bottom padding makes room for it.
+ */
 @Suppress("LongParameterList")
 @Composable
 internal fun PolymarketEventDetailsScaffold(
@@ -52,8 +59,10 @@ internal fun PolymarketEventDetailsScaffold(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    var footerHeightPx by remember { mutableIntStateOf(0) }
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Lazy item offsets exclude the top content padding, so the toolbar edge is at -ContentTopGap.
     val collapseLinePx = with(LocalDensity.current) { -ContentTopGap.roundToPx() }
@@ -94,12 +103,22 @@ internal fun PolymarketEventDetailsScaffold(
                     .padding(top = statusBarPadding + PinnedButtonsTopOffset, start = 16.dp),
                 onClick = onBackClick,
             )
+            if (footer != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onSizeChanged { size -> footerHeightPx = size.height },
+                ) {
+                    footer()
+                }
+            }
         },
     ) { padding ->
+        val footerHeight = if (footer != null) with(LocalDensity.current) { footerHeightPx.toDp() } else 0.dp
         content(
             PaddingValues(
                 top = statusBarPadding + CollapsedBarHeight + ContentTopGap,
-                bottom = padding.calculateBottomPadding(),
+                bottom = maxOf(padding.calculateBottomPadding(), footerHeight),
             ),
         )
     }

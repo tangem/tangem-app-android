@@ -3,6 +3,7 @@ package com.tangem.domain.jointaccount.usecase
 import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
@@ -12,14 +13,18 @@ import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
 import com.tangem.domain.jointaccount.gas.SafeTxGasBuilder
 import com.tangem.domain.jointaccount.model.JointAccount
+import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.domain.jointaccount.model.JointOperationSigningError
 import com.tangem.domain.jointaccount.model.JointTransferIntent
 import com.tangem.domain.jointaccount.model.PreparedJointOperation
 import com.tangem.domain.jointaccount.model.SafeGasToken
 import com.tangem.domain.jointaccount.model.SafeInnerCall
+import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
+import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
@@ -30,8 +35,9 @@ import com.tangem.domain.models.network.Network
 import java.math.BigInteger
 
 /**
- * Creates a send operation of a joint account: the slot gate on a fresh account read, the on-chain
- * composition check, the payload-form check, then build → Blockaid in [prepare] and sign → create in [submit].
+ * Creates an operation of a joint account — a transfer in [prepare], several calls in one `SafeTx` in
+ * [prepareBatch]: the slot gate on a fresh account read, the on-chain composition check, the payload-form check,
+ * then build → Blockaid, and sign → create in [submit].
  */
 @Suppress("LongParameterList")
 class CreateJointOperationUseCase(
@@ -43,8 +49,10 @@ class CreateJointOperationUseCase(
     private val compositionChecker: SafeCompositionChecker,
     private val networkReader: JointNetworkReader,
     private val payloadCodec: JointTransferPayloadCodec,
+    private val batchCodec: JointBatchPayloadCodec,
     private val blockaidGate: JointOperationBlockaidGate,
     private val ownerAddressResolver: JointOwnerAddressResolver,
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository,
 ) {
 
     suspend fun prepare(
@@ -52,8 +60,36 @@ class CreateJointOperationUseCase(
         network: Network,
         intent: JointTransferIntent,
         gasToken: SafeGasToken,
+    ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
+        prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
+            createInnerCall(intent = intent, safeAddress = safeAddress).map { call -> Payload(call = call) }
+        }
+
+    /** [calls] run in order as one operation: all of them or none */
+    suspend fun prepareBatch(
+        account: Account.Joint,
+        network: Network,
+        calls: List<SafeInnerCall>,
+        gasToken: SafeGasToken,
+    ): Either<JointOperationCreateError, PreparedJointOperation.Creation> =
+        prepare(account = account, network = network, gasToken = gasToken) { safeAddress ->
+            createBatchCall(calls = calls, safeAddress = safeAddress).map { call ->
+                Payload(call = call, innerCalls = calls)
+            }
+        }
+
+    private suspend fun prepare(
+        account: Account.Joint,
+        network: Network,
+        gasToken: SafeGasToken,
+        createPayload: (safeAddress: String) -> Either<JointOperationCreateError, Payload>,
     ): Either<JointOperationCreateError, PreparedJointOperation.Creation> = either {
         val userWalletId = account.accountId.userWalletId
+
+        // The backend stores a token of any network, but the relayer deploys and executes only in the supported ones
+        ensure(network.id.rawId in supportedNetworksRepository.getSupportedNetworks()) {
+            JointOperationCreateError.Failed(cause = IllegalStateException("Joint accounts do not support the network"))
+        }
 
         // The slot gate reads the backend, not the cache: another member may have taken the slot
         fetcher(params = SingleJointAccountListFetcher.Params(userWalletId = userWalletId))
@@ -70,25 +106,30 @@ class CreateJointOperationUseCase(
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
 
-        ensure(jointAccount.inFlightOperations[chainId] == null) { JointOperationCreateError.SlotBusy }
-
-        val call = createInnerCall(intent = intent, safeAddress = safeAddress).bind()
-
+        val payload = createPayload(safeAddress)
         val ownerAddress = ownerAddressResolver
             .resolve(userWalletId = userWalletId, ownerKeyIndex = account.ownerKeyIndex)
             .mapLeft(JointOperationCreateError::Failed)
-            .bind()
-            ?: raise(JointOperationCreateError.Failed(cause = IllegalStateException("The owner key is not derived")))
+
+        jointAccount.inFlightOperations[chainId]?.let { inFlight ->
+            val isOwnAttempt = inFlight.isCreatedBy(
+                ownerAddress = ownerAddress.getOrNull(),
+                call = payload.getOrNull()?.call,
+            )
+            raise(if (isOwnAttempt) JointOperationCreateError.AlreadyCreated else JointOperationCreateError.SlotBusy)
+        }
 
         checkBuildAndVerify(
             account = account,
             network = network,
             jointAccount = jointAccount,
-            call = call,
+            payload = payload.bind(),
             gasToken = gasToken,
             chainId = chainId,
             safeAddress = safeAddress,
-            ownerAddress = ownerAddress,
+            ownerAddress = ownerAddress.bind() ?: raise(
+                JointOperationCreateError.Failed(cause = IllegalStateException("The owner key is not derived")),
+            ),
         ).bind()
     }
 
@@ -121,7 +162,7 @@ class CreateJointOperationUseCase(
                 account = account,
                 network = network,
                 jointAccount = jointAccount,
-                call = call,
+                payload = Payload(call = call, innerCalls = innerCalls),
                 gasToken = gasToken,
                 chainId = chainId,
                 safeAddress = safeAddress,
@@ -136,7 +177,7 @@ class CreateJointOperationUseCase(
         account: Account.Joint,
         network: Network,
         jointAccount: JointAccount,
-        call: SafeInnerCall,
+        payload: Payload,
         gasToken: SafeGasToken,
         chainId: Long,
         safeAddress: String,
@@ -154,8 +195,7 @@ class CreateJointOperationUseCase(
             )
             .bind()
 
-        val safeTx = gasBuilder
-            .build(userWalletId = userWalletId, network = network, call = call, gasToken = gasToken)
+        val safeTx = buildSafeTx(account = account, network = network, payload = payload, gasToken = gasToken)
             .mapLeft(JointOperationCreateError::Failed)
             .bind()
 
@@ -174,12 +214,34 @@ class CreateJointOperationUseCase(
             safeTx = safeTx,
             verdict = verdict,
             jointAccount = jointAccount,
-            call = call,
+            call = payload.call,
+            innerCalls = payload.innerCalls,
             gasToken = gasToken,
             chainId = chainId,
             safeAddress = safeAddress,
             ownerAddress = ownerAddress,
         )
+    }
+
+    private suspend fun buildSafeTx(
+        account: Account.Joint,
+        network: Network,
+        payload: Payload,
+        gasToken: SafeGasToken,
+    ): Either<Throwable, SafeTx> {
+        val userWalletId = account.accountId.userWalletId
+
+        return if (payload.innerCalls.isEmpty()) {
+            gasBuilder.build(userWalletId = userWalletId, network = network, call = payload.call, gasToken = gasToken)
+        } else {
+            gasBuilder.buildBatch(
+                userWalletId = userWalletId,
+                network = network,
+                multiSendCall = payload.call,
+                innerCalls = payload.innerCalls,
+                gasToken = gasToken,
+            )
+        }
     }
 
     private suspend fun signAndCreate(
@@ -206,7 +268,37 @@ class CreateJointOperationUseCase(
                 safeTx = prepared.safeTx,
                 signature = signature,
             )
-            .bind()
+            .getOrElse { error ->
+                if (error !is JointOperationCreateError.Failed) raise(error)
+                ensureCreatedAfterLostAnswer(prepared = prepared, error = error)
+            }
+    }
+
+    /**
+
+     * back. The refreshed list settles it — the slot either holds this very operation or the failure is real.
+     */
+    private suspend fun Raise<JointOperationCreateError>.ensureCreatedAfterLostAnswer(
+        prepared: PreparedJointOperation.Creation,
+        error: JointOperationCreateError.Failed,
+    ) {
+        val accountId = prepared.account.accountId
+
+        fetcher(params = SingleJointAccountListFetcher.Params(userWalletId = accountId.userWalletId))
+            .getOrElse { raise(error) }
+
+        val inFlight = supplier.find(accountId = accountId)?.inFlightOperations?.get(prepared.chainId)
+        val isCreated = inFlight?.isCreatedBy(ownerAddress = prepared.ownerAddress, call = prepared.call) == true
+        ensure(isCreated) { error }
+    }
+
+    private fun JointOperation.isCreatedBy(ownerAddress: String?, call: SafeInnerCall?): Boolean {
+        if (ownerAddress == null || call == null) return false
+
+        return initiator.equals(ownerAddress, ignoreCase = true) &&
+            safeTx.to.equals(call.to, ignoreCase = true) &&
+            safeTx.value == call.value &&
+            safeTx.data.removePrefix(HEX_PREFIX).equals(call.data.removePrefix(HEX_PREFIX), ignoreCase = true)
     }
 
     /** Only the two known transfer shapes exist, and the Safe never calls itself */
@@ -231,6 +323,17 @@ class CreateJointOperationUseCase(
         }
     }
 
+    private fun createBatchCall(
+        calls: List<SafeInnerCall>,
+        safeAddress: String,
+    ): Either<JointOperationCreateError, SafeInnerCall> {
+        if (calls.any { call -> call.to.equals(safeAddress, ignoreCase = true) }) {
+            return JointOperationCreateError.InvalidPayload.left()
+        }
+
+        return batchCodec.encode(calls)?.right() ?: JointOperationCreateError.InvalidPayload.left()
+    }
+
     private fun toCreateError(error: JointOperationSigningError): JointOperationCreateError = when (error) {
         is JointOperationSigningError.UserCancelled -> JointOperationCreateError.UserCancelled
         is JointOperationSigningError.OwnerKeyNotDerived -> JointOperationCreateError.Failed(
@@ -246,8 +349,12 @@ class CreateJointOperationUseCase(
         data class Rebuilt(val prepared: PreparedJointOperation.Creation) : SubmitResult
     }
 
+    /** @property innerCalls the calls [call] packs when it is a `multiSend`; empty for a single call */
+    private class Payload(val call: SafeInnerCall, val innerCalls: List<SafeInnerCall> = emptyList())
+
     private companion object {
         const val UINT256_BITS = 256
+        const val HEX_PREFIX = "0x"
         val ADDRESS_FORMAT = Regex(pattern = "^0x[0-9a-fA-F]{40}$")
     }
 }

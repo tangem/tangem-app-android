@@ -5,6 +5,7 @@ import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
 import com.tangem.domain.jointaccount.address.JointOwnerAddressResolver
 import com.tangem.domain.jointaccount.blockaid.JointOperationBlockaidGate
@@ -21,6 +22,7 @@ import com.tangem.domain.jointaccount.model.SafeInnerCall
 import com.tangem.domain.jointaccount.model.SafeTx
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
+import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.safe.SafeDeployment
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
@@ -36,6 +38,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.math.BigDecimal
@@ -43,6 +46,7 @@ import java.math.BigInteger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -59,7 +63,15 @@ internal class CreateJointOperationUseCaseTest {
     private val networkReader: JointNetworkReader = mockk()
     private val blockaidGate: JointOperationBlockaidGate = mockk()
     private val ownerAddressResolver: JointOwnerAddressResolver = mockk()
-    private val network: Network = mockk()
+    private val supportedNetworksRepository: JointAccountSupportedNetworksRepository = mockk {
+        every { getSupportedNetworks() } returns listOf(Network.RawID(value = SUPPORTED_NETWORK))
+    }
+    private val network: Network = mockk {
+        every { id } returns Network.ID(value = SUPPORTED_NETWORK, derivationPath = Network.DerivationPath.None)
+    }
+    private val unsupportedNetwork: Network = mockk {
+        every { id } returns Network.ID(value = "xdai", derivationPath = Network.DerivationPath.None)
+    }
 
     private val useCase = CreateJointOperationUseCase(
         repository = repository,
@@ -70,8 +82,10 @@ internal class CreateJointOperationUseCaseTest {
         compositionChecker = compositionChecker,
         networkReader = networkReader,
         payloadCodec = DefaultJointTransferPayloadCodec(),
+        batchCodec = DefaultJointBatchPayloadCodec(),
         blockaidGate = blockaidGate,
         ownerAddressResolver = ownerAddressResolver,
+        supportedNetworksRepository = supportedNetworksRepository,
     )
 
     private val account = MockAccounts.createJointAccount(ownerKeyIndex = 3)
@@ -188,7 +202,7 @@ internal class CreateJointOperationUseCaseTest {
     fun `GIVEN slot busy WHEN create THEN SlotBusy and nothing is built or signed`() = runTest {
         // Arrange
         coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
-            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation(initiator = BOB)))))
 
         // Act
         val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
@@ -198,6 +212,99 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
         coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN the slot holds the same operation of this member WHEN create THEN AlreadyCreated and nothing is signed`() =
+        runTest {
+            // Arrange
+            coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+                flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation()))))
+
+            // Act
+            val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.AlreadyCreated.left())
+            coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN this member's other transfer in the slot WHEN create THEN SlotBusy`() = runTest {
+        // Arrange
+        val otherTransfer = jointOperation().let { it.copy(safeTx = it.safeTx.copy(value = AMOUNT + BigInteger.ONE)) }
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returns
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to otherTransfer))))
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointOperationCreateError.SlotBusy.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot holds the operation WHEN create THEN Created`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { supplier.invoke(userWalletId = MockAccounts.userWalletId) } returnsMany listOf(
+            flowOf(listOf(jointAccount())),
+            flowOf(listOf(jointAccount(inFlightOperations = mapOf(CHAIN_ID to jointOperation())))),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(SubmitResult.Created.right())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the slot is empty WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
+    }
+
+    @Test
+    fun `GIVEN the answer is lost and the list cannot be refreshed WHEN create THEN the failure is shown`() = runTest {
+        // Arrange
+        val lost = JointOperationCreateError.Failed(cause = IllegalStateException("timeout"))
+        coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns lost.left()
+        coEvery { fetcher.invoke(params = any()) } returnsMany listOf(
+            Unit.right(),
+            IllegalStateException("offline").left(),
+        )
+
+        // Act
+        val actual = create(account = account, network = network, intent = intent, gasToken = SafeGasToken.Coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(lost.left())
+    }
+
+    @Test
+    fun `GIVEN a network outside the supported list WHEN create THEN Failed before the backend is read`() = runTest {
+        // Act
+        val actual = create(
+            account = account,
+            network = unsupportedNetwork,
+            intent = intent,
+            gasToken = SafeGasToken.Coin,
+        )
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(JointOperationCreateError.Failed::class.java)
+        coVerify(exactly = 0) { fetcher.invoke(params = any()) }
+        coVerify(exactly = 0) { signer.signOperation(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -358,7 +465,10 @@ internal class CreateJointOperationUseCaseTest {
         val actual = create(
             account = account,
             network = network,
-            intent = JointTransferIntent.Native(recipient = SAFE_ADDRESS.uppercase().replace("0X", "0x"), amountWei = AMOUNT),
+            intent = JointTransferIntent.Native(
+                recipient = SAFE_ADDRESS.uppercase().replace("0X", "0x"),
+                amountWei = AMOUNT,
+            ),
             gasToken = SafeGasToken.Coin,
         )
 
@@ -473,6 +583,100 @@ internal class CreateJointOperationUseCaseTest {
         coVerify(exactly = 0) { repository.createOperation(any(), any(), any(), any(), any()) }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PrepareBatch {
+
+        @BeforeEach
+        fun stubBatchBuild() {
+            coEvery {
+                gasBuilder.buildBatch(any(), any(), multiSendCall = any(), innerCalls = any(), gasToken = any())
+            } returns batchSafeTx().right()
+        }
+
+        @Test
+        fun `GIVEN calls WHEN prepareBatch THEN a multiSend operation built over them`() = runTest {
+            // Act
+            val actual = prepareBatch(calls = BATCH_CALLS)
+
+            // Assert
+            val expected = PreparedJointOperation.Creation(
+                account = account,
+                network = network,
+                safeTx = batchSafeTx(),
+                verdict = JointOperationBlockaidGate.Verdict.Safe,
+                jointAccount = jointAccount(),
+                call = MULTI_SEND_CALL,
+                innerCalls = BATCH_CALLS,
+                gasToken = SafeGasToken.Coin,
+                chainId = CHAIN_ID,
+                safeAddress = SAFE_ADDRESS,
+                ownerAddress = ALICE,
+            )
+            assertThat(actual).isEqualTo(expected.right())
+            coVerify(exactly = 1) {
+                gasBuilder.buildBatch(
+                    userWalletId = MockAccounts.userWalletId,
+                    network = network,
+                    multiSendCall = MULTI_SEND_CALL,
+                    innerCalls = BATCH_CALLS,
+                    gasToken = SafeGasToken.Coin,
+                )
+            }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun invalidPayload(calls: List<SafeInnerCall>) = runTest {
+            // Act
+            val actual = prepareBatch(calls = calls)
+
+            // Assert
+            assertThat(actual).isEqualTo(JointOperationCreateError.InvalidPayload.left())
+            coVerify(exactly = 0) { gasBuilder.buildBatch(any(), any(), any(), any(), any()) }
+        }
+
+        private fun provideTestModels() = listOf(
+            emptyList(),
+            // The Safe never calls itself, inside a batch either
+            BATCH_CALLS + SafeInnerCall(to = SAFE_ADDRESS.uppercase().replace("0X", "0x"), value = AMOUNT, data = "0x"),
+            listOf(SafeInnerCall(to = "0x1234", value = BigInteger.ZERO, data = "0x")),
+        )
+
+        @Test
+        fun `GIVEN network moved WHEN submit a batch THEN it is rebuilt as a batch`() = runTest {
+            // Arrange
+            coEvery { repository.createOperation(any(), any(), any(), any(), any()) } returns
+                JointOperationCreateError.NetworkStateMoved.left()
+            val prepared = prepareBatch(calls = BATCH_CALLS).getOrNull()!!
+
+            // Act
+            val actual = useCase.submit(prepared = prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(SubmitResult.Rebuilt(prepared = prepared.copy(isRebuilt = true)).right())
+            coVerify(exactly = 2) {
+                gasBuilder.buildBatch(any(), any(), multiSendCall = MULTI_SEND_CALL, innerCalls = BATCH_CALLS, any())
+            }
+            coVerify(exactly = 0) { gasBuilder.build(any(), any(), any(), any()) }
+        }
+
+        private suspend fun prepareBatch(calls: List<SafeInnerCall>) = useCase.prepareBatch(
+            account = account,
+            network = network,
+            calls = calls,
+            gasToken = SafeGasToken.Coin,
+        )
+
+        private fun batchSafeTx(): SafeTx = safeTx().copy(
+            to = MULTI_SEND_CALL.to,
+            value = MULTI_SEND_CALL.value,
+            data = MULTI_SEND_CALL.data,
+            operation = SafeTx.OPERATION_DELEGATE_CALL,
+        )
+    }
+
     private suspend fun create(
         account: Account.Joint,
         network: Network,
@@ -518,12 +722,12 @@ internal class CreateJointOperationUseCaseTest {
         inFlightOperations = inFlightOperations,
     )
 
-    private fun jointOperation(): JointOperation = JointOperation(
+    private fun jointOperation(initiator: String = ALICE): JointOperation = JointOperation(
         operationId = "3f1a2b4c-5d6e-7f80-91a2-b3c4d5e6f708",
         chainId = CHAIN_ID,
         safeTx = safeTx(),
         status = JointOperation.Status.AWAITING_SIGNATURES,
-        initiator = ALICE,
+        initiator = initiator,
         signatures = emptyList(),
     )
 
@@ -541,6 +745,7 @@ internal class CreateJointOperationUseCaseTest {
     )
 
     private companion object {
+        const val SUPPORTED_NETWORK = "ethereum"
         const val ALICE = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
         const val BOB = "0x2b5ad5c4795c026514f8317c7a215e218dccd6cf"
         const val RECIPIENT = "0x1111111111111111111111111111111111111111"
@@ -549,5 +754,10 @@ internal class CreateJointOperationUseCaseTest {
         const val SIGNATURE = "0xdeadbeef"
         const val CHAIN_ID = 137L
         val AMOUNT: BigInteger = BigInteger("1000000000000000000")
+        val BATCH_CALLS = listOf(
+            SafeInnerCall(to = TOKEN.lowercase(), value = BigInteger.ZERO, data = "0x095ea7b3"),
+            SafeInnerCall(to = RECIPIENT, value = AMOUNT, data = "0x"),
+        )
+        val MULTI_SEND_CALL: SafeInnerCall = DefaultJointBatchPayloadCodec().encode(BATCH_CALLS)!!
     }
 }

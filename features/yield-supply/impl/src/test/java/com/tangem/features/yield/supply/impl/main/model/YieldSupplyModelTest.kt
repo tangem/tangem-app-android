@@ -2,8 +2,10 @@ package com.tangem.features.yield.supply.impl.main.model
 
 import arrow.core.*
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.AppRoute.YieldSupplyEntry.AccountKind
+import com.tangem.core.navigation.FeatureEntry
+import com.tangem.feature.stories.api.StoriesFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
+import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
 import com.tangem.common.ui.earn.EarnBlockUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
@@ -30,7 +32,6 @@ import com.tangem.domain.models.yield.supply.YieldSupplyContribution
 import com.tangem.domain.models.yield.supply.YieldSupplyStatus
 import com.tangem.domain.networks.single.SingleNetworkStatusFetcher
 import com.tangem.domain.stories.models.StoryContentIds
-import com.tangem.domain.tokens.TokensFeatureToggles
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.yield.supply.YieldSupplyRepository
@@ -74,7 +75,6 @@ internal class YieldSupplyModelTest {
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher = mockk()
     private val nonPortfolioCurrenciesFetcher: NonPortfolioCurrenciesFetcher = mockk()
     private val yieldModuleStatusFetcher: YieldModuleStatusFetcher = mockk()
-    private val tokensFeatureToggles: TokensFeatureToggles = mockk()
     private val getTokenStatusUseCase: YieldSupplyGetTokenStatusUseCase = mockk()
     private val isAvailableUseCase: YieldSupplyIsAvailableUseCase = mockk()
     private val activateUseCase: YieldSupplyActivateUseCase = mockk()
@@ -110,7 +110,6 @@ internal class YieldSupplyModelTest {
         coEvery { singleNetworkStatusFetcher(any()) } returns Unit.right()
         coEvery { yieldModuleStatusFetcher(any()) } returns Unit.right()
         coEvery { nonPortfolioCurrenciesFetcher.fetch(any(), any()) } returns Unit
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns false
         coEvery { getTokenStatusUseCase(any()) } returns marketToken(isActive = true).right()
         coEvery { isBoostPromoEnabledUseCase(any(), any()) } returns false.right()
         coEvery { activateUseCase(any(), any(), any()) } returns true.right()
@@ -160,10 +159,7 @@ internal class YieldSupplyModelTest {
     }
 
     @Test
-    fun `GIVEN yield positions source enabled WHEN model created THEN position of the token is fetched`() = runTest {
-        // Arrange
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
-
+    fun `GIVEN a portfolio token WHEN model created THEN position of the token is fetched`() = runTest {
         // Act
         createModel()
         advanceUntilIdle()
@@ -189,9 +185,6 @@ internal class YieldSupplyModelTest {
 
     @Test
     fun `GIVEN a Money flow WHEN model created THEN only the Money account is fetched`() = runTest {
-        // Arrange
-        every { tokensFeatureToggles.isYieldContributionEnabled } returns true
-
         // Act
         createModel(account = AccountKind.Money)
         advanceUntilIdle()
@@ -199,17 +192,6 @@ internal class YieldSupplyModelTest {
         // Assert
         coVerify(exactly = 1) { nonPortfolioCurrenciesFetcher.fetch(userWalletId, token.network) }
         coVerify(exactly = 0) { singleNetworkStatusFetcher(any()) }
-        coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
-    }
-
-    @Test
-    fun `GIVEN yield positions source disabled WHEN model created THEN no position is fetched`() = runTest {
-        // Act
-        createModel()
-        advanceUntilIdle()
-
-        // Assert
-        coVerify(exactly = 1) { singleNetworkStatusFetcher(any()) }
         coVerify(exactly = 0) { yieldModuleStatusFetcher(any()) }
     }
 
@@ -695,14 +677,14 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.YieldSupplyEntry
+        val route = routeSlot.captured as YieldSupplyFeatureEntry
         assertThat(route.userWalletId).isEqualTo(userWalletId)
         assertThat(route.cryptoCurrency).isEqualTo(token)
         assertThat(route.apy).isEqualTo("5")
@@ -714,14 +696,14 @@ internal class YieldSupplyModelTest {
         coEvery { enterStatusUseCase(any(), any()) } returns YieldSupplyPendingStatus.Enter(txIds = listOf("0x1")).right()
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onStartEarningClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        assertThat((routeSlot.captured as AppRoute.YieldSupplyEntry).apy).isEmpty()
+        assertThat((routeSlot.captured as YieldSupplyFeatureEntry).apy).isEmpty()
     }
 
     @Test
@@ -743,17 +725,17 @@ internal class YieldSupplyModelTest {
         // Arrange
         val model = createModel()
         advanceUntilIdle()
-        val routeSlot = slot<AppRoute>()
+        val routeSlot = slot<FeatureEntry>()
 
         // Act
         model.onLearnMoreClick()
 
         // Assert
         verify { router.push(capture(routeSlot), any()) }
-        val route = routeSlot.captured as AppRoute.Stories
+        val route = routeSlot.captured as StoriesFeatureEntry
         assertThat(route.storyId).isEqualTo(StoryContentIds.STORY_FIRST_TIME_YIELD_PROMO.id)
         assertThat(route.screenSource).isEqualTo("TokenDetails")
-        assertThat(route.nextScreen).isInstanceOf(AppRoute.YieldSupplyEntry::class.java)
+        assertThat(route.nextScreen).isInstanceOf(YieldSupplyFeatureEntry::class.java)
     }
 
     private fun stubStatus(option: Option<CryptoCurrencyStatus>, list: AccountStatusList = accountStatusList) {
@@ -779,7 +761,6 @@ internal class YieldSupplyModelTest {
         singleNetworkStatusFetcher = singleNetworkStatusFetcher,
         nonPortfolioCurrenciesFetcher = nonPortfolioCurrenciesFetcher,
         yieldModuleStatusFetcher = yieldModuleStatusFetcher,
-        tokensFeatureToggles = tokensFeatureToggles,
         yieldSupplyGetTokenStatusUseCase = getTokenStatusUseCase,
         yieldSupplyIsAvailableUseCase = isAvailableUseCase,
         yieldSupplyActivateUseCase = activateUseCase,
@@ -837,7 +818,7 @@ internal class YieldSupplyModelTest {
         ),
     )
 
-    /** An active Yield Module position with the network field empty, as under the positions source toggle */
+    /** An active Yield Module position with the network field empty */
     private fun positionStatus(positionSource: StatusSource): CryptoCurrencyStatus {
         val base = status(isActive = true, effectiveProtocolBalance = BigDecimal.TEN)
         val value = base.value as CryptoCurrencyStatus.Custom

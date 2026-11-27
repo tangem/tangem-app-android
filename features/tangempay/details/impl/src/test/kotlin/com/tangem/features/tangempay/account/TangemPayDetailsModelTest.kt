@@ -5,7 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
@@ -18,6 +18,7 @@ import com.tangem.core.ui.message.modal.MessageModalUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
@@ -27,9 +28,13 @@ import com.tangem.domain.models.account.VirtualAccountOnramp
 import com.tangem.domain.models.tangempay.TangemPayCardState
 import com.tangem.domain.models.tangempay.TangemPayDetailsInitialRoute
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
 import com.tangem.domain.feedback.models.WalletMetaInfo
+import com.tangem.domain.feedback.pay.PaySupportContext
+import com.tangem.domain.feedback.pay.PaySupportRouting
+import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
 import com.tangem.domain.tangempay.model.CashbackDisplayMode
@@ -66,6 +71,8 @@ import com.tangem.domain.tangempay.usecase.bankofframp.FindActiveBankOfframpOrde
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
+import com.tangem.features.kyc.KycFeatureEntry
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.features.tangempay.TangemPayModelTestBase
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.features.tangempay.account.cashback.TangemPayCashbackController
@@ -103,6 +110,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.io.File
 import java.math.BigDecimal
 import java.util.Currency
 import com.tangem.core.ui.R as CoreUiR
@@ -144,6 +152,8 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
     private val dismissVirtualAccountOrderFailureUseCase: DismissVirtualAccountOrderFailureUseCase =
         mockk(relaxUnitFun = true)
     private val kycAdditionalInfoPopupStore: KycAdditionalInfoPopupStore = mockk()
+    private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
+    private val paySupportRouting = PaySupportRouting(featureToggles = feedbackFeatureToggles)
 
     @BeforeEach
     fun setUp() {
@@ -165,7 +175,9 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             dismissVirtualAccountOrderFailureUseCase,
             paymentAccountStatusFetcher,
             kycAdditionalInfoPopupStore,
+            feedbackFeatureToggles,
         )
+        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
         coEvery { findActiveBankOfframpOrderUseCase(any()) } returns null.right()
         coEvery { kycAdditionalInfoPopupStore.tryMarkShown(any()) } returns true
         coEvery { kycAdditionalInfoPopupStore.reset(any()) } returns Unit
@@ -652,6 +664,33 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         }
 
         @Test
+        fun `GIVEN plastic on its way enabled and delivering placeholder WHEN status emitted THEN the in-transit banner event is sent`() =
+            runTest {
+                // Arrange
+                val statusFlow = MutableStateFlow(
+                    paymentStatus(
+                        loadedStatus(cardState = TangemPayCardState.Delivering, isCardPlaceholder = true),
+                    ),
+                )
+
+                // Act
+                val model = createModel(
+                    testScope = this,
+                    statusFlow = statusFlow,
+                    isPlasticOnItsWayEnabled = true,
+                )
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.balanceBlockState.cardsBlockState?.progressBanner)
+                    .isEqualTo(CardsProgressBannerUM.PlasticIssuing)
+                verify(exactly = 1) {
+                    analytics.send(ofType<TangemPayAnalyticsEvents.Plastic.CardInTransitBannerShowed>())
+                }
+                model.onDestroy()
+            }
+
+        @Test
         fun `GIVEN an active card WHEN it starts delivering THEN the in-transit banner event is sent`() = runTest {
             // Arrange
             val statusFlow = MutableStateFlow(paymentStatus(loadedStatus()))
@@ -695,10 +734,11 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN card issue failed WHEN a support entry clicked THEN its feedback is sent for the failed account`(
+        fun `GIVEN pay support routing enabled WHEN a support entry clicked THEN email and event follow its source`(
             case: SupportClickCase,
         ) = runTest {
             // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
             val model = createModel(testScope = this, statusValue = cardIssueFailedStatus())
             advanceUntilIdle()
 
@@ -707,13 +747,84 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { sendFeedbackEmailUseCase.invoke(type = case.expectedFeedback) }
+            verify(exactly = 1) { analytics.send(ofType<Basic.ButtonSupport>()) }
+            verify(exactly = 1) {
+                analytics.send(
+                    Basic.ButtonSupport(sourceId = case.expectedSourceId, destination = case.expectedDestination),
+                )
+            }
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase.invoke(
+                    type = case.expectedFeedback,
+                    paySupportContext = PaySupportContext(
+                        source = case.expectedSource,
+                        customerId = "customer-id",
+                        details = listOf("Plan: PLUS"),
+                    ),
+                )
+            }
             model.onDestroy()
         }
 
-        @Test
-        fun `GIVEN a status without a customer id WHEN generic support clicked THEN no feedback is sent`() = runTest {
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no mail app WHEN a support entry clicked THEN pay support sheet opened`(case: SupportClickCase) =
+            runTest {
+                // Arrange
+                every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+                coEvery { sendFeedbackEmailUseCase.invoke(any(), any()) } returns
+                    NoMailAppError(address = "support@tangempay.com", attachment = File("log.zip")).left()
+                val model = createModel(testScope = this, statusValue = cardIssueFailedStatus())
+                val openedSheets = model.bottomSheetNavigation.trackSlot()
+                advanceUntilIdle()
+
+                // Act
+                case.click(model)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(openedSheets.last()).isEqualTo(
+                    TangemPayDetailsNavigation.PaySupportAddress(
+                        address = "support@tangempay.com",
+                        sourceId = case.expectedSourceId,
+                        logsPath = "log.zip",
+                    ),
+                )
+                model.onDestroy()
+            }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN pay support routing disabled WHEN a support entry clicked THEN production email and event sent`(
+            case: SupportClickCase,
+        ) = runTest {
             // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns false
+            val model = createModel(testScope = this, statusValue = cardIssueFailedStatus())
+            advanceUntilIdle()
+
+            // Act
+            case.click(model)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { analytics.send(ofType<Basic.ButtonSupport>()) }
+            verify(exactly = 1) {
+                analytics.send(Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay))
+            }
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase.invoke(type = case.expectedFeedback, paySupportContext = null)
+            }
+            model.onDestroy()
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN a status without a customer id WHEN generic support clicked THEN no feedback is sent`(
+            isPaySupportRoutingEnabled: Boolean,
+        ) = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns isPaySupportRoutingEnabled
             val model = createModel(testScope = this, statusValue = verifiedStatus())
             advanceUntilIdle()
 
@@ -722,26 +833,44 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 0) { sendFeedbackEmailUseCase.invoke(any()) }
+            verify(exactly = 1) { analytics.send(ofType<Basic.ButtonSupport>()) }
+            coVerify(exactly = 0) { sendFeedbackEmailUseCase.invoke(any(), any()) }
             model.onDestroy()
         }
 
         private fun provideTestModels() = listOf(
             SupportClickCase(
-                name = "generic support",
+                name = "pay main menu",
                 click = { it.onContactSupportClicked() },
                 expectedFeedback = FeedbackEmailType.TangemPay.FeatureIsBeta(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = "customer-id",
                 ),
+                expectedSource = PaySupportSource.PAY_MAIN_MENU,
+                expectedSourceId = "pay_main_menu",
+                expectedDestination = "l1",
             ),
             SupportClickCase(
-                name = "card issue failed banner support",
+                name = "banking details error",
+                click = { it.onBankingDetailsSupportClicked() },
+                expectedFeedback = FeedbackEmailType.TangemPay.FeatureIsBeta(
+                    walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
+                    customerId = "customer-id",
+                ),
+                expectedSource = PaySupportSource.VIRTUAL_ACCOUNT_ERROR,
+                expectedSourceId = "virtual_account_error",
+                expectedDestination = "desk",
+            ),
+            SupportClickCase(
+                name = "card issue failed banner",
                 click = { it.onCardIssueFailedSupportClick() },
                 expectedFeedback = FeedbackEmailType.TangemPay.FailedIssueCard(
                     walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
                     customerId = "customer-id",
                 ),
+                expectedSource = PaySupportSource.PAY_MAIN_FAILED_TO_ISSUE_BANNER,
+                expectedSourceId = "pay_main_failed_to_issue_banner",
+                expectedDestination = "l1",
             ),
         )
     }
@@ -762,7 +891,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 1) { router.push(TangemPayAccountDetailsInnerRoute.WithdrawHub) }
-            verify(exactly = 0) { router.push(ofType<AppRoute.Swap>()) }
+            verify(exactly = 0) { router.push(ofType<SwapFeatureEntry>()) }
             coVerify(exactly = 0) { tangemPayWithdrawRepository.hasWithdrawOrder(any()) }
             model.onDestroy()
         }
@@ -786,7 +915,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
             // Assert
             verify(exactly = 0) { router.push(TangemPayAccountDetailsInnerRoute.WithdrawHub) }
-            verify(exactly = 1) { router.push(ofType<AppRoute.Swap>()) }
+            verify(exactly = 1) { router.push(ofType<SwapFeatureEntry>()) }
             model.onDestroy()
         }
 
@@ -1168,7 +1297,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
                     ProvideInformationClicked(AccountType.PAYMENT, Source.ACCOUNT_BLOCK, EntryPoint.ACCOUNT_BLOCK),
                 )
             }
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
             verify(exactly = 0) { uiMessageSender.send(any()) }
             model.onDestroy()
         }
@@ -1184,42 +1313,46 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             popup.buttons.single { it.variant == TangemButton.Variant.Primary }.onClick(TangemModalActionScope {})
 
             // Assert
-            verify(exactly = 1) { router.push(AppRoute.Kyc(userWalletId), any()) }
+            verify(exactly = 1) { router.push(KycFeatureEntry(userWalletId), any()) }
             model.onDestroy()
         }
 
-        @Test
-        fun `GIVEN popup shown WHEN contact support clicked THEN only cdd event sent and beta feedback email sent`() =
-            runTest {
-                // Arrange
-                val model = createModel(
-                    testScope = this,
-                    statusValue = loadedStatus(isKycAdditionalInfoRequired = true),
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN popup shown WHEN contact support clicked THEN only cdd event sent and beta feedback email sent`(
+            isPaySupportRoutingEnabled: Boolean,
+        ) = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns isPaySupportRoutingEnabled
+            val model = createModel(
+                testScope = this,
+                statusValue = loadedStatus(isKycAdditionalInfoRequired = true),
+            )
+            advanceUntilIdle()
+            val popup = capturePopup()
+
+            // Act
+            popup.buttons.single { it.variant == TangemButton.Variant.Secondary }
+                .onClick(TangemModalActionScope {})
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase.invoke(
+                    type = FeedbackEmailType.TangemPay.FeatureIsBeta(
+                        walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
+                        customerId = "customer-id",
+                    ),
+                    paySupportContext = null,
                 )
-                advanceUntilIdle()
-                val popup = capturePopup()
-
-                // Act
-                popup.buttons.single { it.variant == TangemButton.Variant.Secondary }
-                    .onClick(TangemModalActionScope {})
-                advanceUntilIdle()
-
-                // Assert
-                coVerify(exactly = 1) {
-                    sendFeedbackEmailUseCase.invoke(
-                        type = FeedbackEmailType.TangemPay.FeatureIsBeta(
-                            walletMetaInfo = WalletMetaInfo(userWalletId = userWalletId),
-                            customerId = "customer-id",
-                        ),
-                    )
-                }
-                verify(exactly = 0) { analytics.send(ofType<Basic.ButtonSupport>()) }
-                verify(exactly = 1) {
-                    analytics.send(ContactSupportClicked(AccountType.PAYMENT, EntryPoint.ACCOUNT_ENTRY))
-                }
-                verify(exactly = 0) { router.push(ofType<AppRoute.Kyc>(), any()) }
-                model.onDestroy()
             }
+            verify(exactly = 0) { analytics.send(ofType<Basic.ButtonSupport>()) }
+            verify(exactly = 1) {
+                analytics.send(ContactSupportClicked(AccountType.PAYMENT, EntryPoint.ACCOUNT_ENTRY))
+            }
+            verify(exactly = 0) { router.push(ofType<KycFeatureEntry>(), any()) }
+            model.onDestroy()
+        }
 
         private fun capturePopup(): MessageModalUM {
             val message = slot<ModalMessage>()
@@ -1308,6 +1441,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         statusFlow: Flow<AccountStatus.Payment>? = null,
         isBalanceHidden: Boolean = false,
         isOpenedFromKycPush: Boolean = false,
+        isPlasticOnItsWayEnabled: Boolean = false,
     ): TangemPayDetailsModel {
         val initialStatus = paymentStatus(
             value = statusValue ?: loadedStatus(
@@ -1347,17 +1481,19 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
             findActiveBankOfframpOrderUseCase = findActiveBankOfframpOrderUseCase,
             cashbackControllerFactory = cashbackControllerFactory,
             dismissVirtualAccountOrderFailureUseCase = dismissVirtualAccountOrderFailureUseCase,
+            paySupportRouting = paySupportRouting,
             getUserWalletUseCase = mockk {
                 every { this@mockk(any()) } returns GetUserWalletError.UserWalletNotFound.left()
             },
             tangemPayCurrencyFactory = mockk(relaxed = true),
-            tangemPayFeatureToggles = featureToggles(),
+            tangemPayFeatureToggles = featureToggles(isPlasticOnItsWayEnabled = isPlasticOnItsWayEnabled),
             kycAdditionalInfoPopupStore = kycAdditionalInfoPopupStore,
         ).destroyAfterTest()
     }
 
-    private fun featureToggles(): TangemPayFeatureToggles = mockk {
+    private fun featureToggles(isPlasticOnItsWayEnabled: Boolean = false): TangemPayFeatureToggles = mockk {
         every { isCardActionsEnabled } returns false
+        every { this@mockk.isPlasticOnItsWayEnabled } returns isPlasticOnItsWayEnabled
     }
 
     private fun bankOfframpOrder(id: String = "order-1"): Order = Order(
@@ -1420,6 +1556,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         statusNetworks: List<PaymentNetworkStatus> = listOf(availableNetwork()),
         isKycAdditionalInfoRequired: Boolean = false,
         isPaymentAccountIssuing: Boolean = false,
+        isCardPlaceholder: Boolean = false,
     ): PaymentAccountStatusValue.Loaded = mockk(relaxed = true) {
         if (planState != null) every { tariffPlan } returns planState
         every { this@mockk.isKycAdditionalInfoRequired } returns isKycAdditionalInfoRequired
@@ -1432,7 +1569,7 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         every { this@mockk.availableForWithdrawal } returns availableForWithdrawal
         every { this@mockk.virtualAccount } returns virtualAccount
         every { this@mockk.isBankOfframpAvailable } returns isBankOfframpAvailable
-        every { cards } returns listOf(tangemPayCard(state = cardState))
+        every { cards } returns listOf(tangemPayCard(state = cardState, isPlaceholder = isCardPlaceholder))
         every { balance } returns PaymentAccountStatusValue.Balance(
             fiatBalance = PaymentAccountStatusValue.FiatBalance(
                 availableBalance = BigDecimal.ZERO,
@@ -1474,6 +1611,9 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         val name: String,
         val click: (TangemPayDetailsModel) -> Unit,
         val expectedFeedback: FeedbackEmailType,
+        val expectedSource: PaySupportSource,
+        val expectedSourceId: String,
+        val expectedDestination: String,
     ) {
         override fun toString(): String = name
     }

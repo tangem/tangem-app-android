@@ -1,6 +1,6 @@
 package com.tangem.features.earn.impl.getfunds
 
-import com.tangem.common.routing.AppRoute
+import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.common.ui.backup.BackupErrorWarningSender
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
@@ -27,6 +27,7 @@ import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState.ActionState
 import com.tangem.domain.transaction.usecase.ReceiveAddressesFactory
 import com.tangem.features.earn.impl.analytics.EarnPickerAnalyticsEvent
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -157,11 +158,11 @@ internal class EarnGetTokenSheetModel @Inject constructor(
 
     private fun openSwap(data: EarnGetTokenData) {
         router.push(
-            AppRoute.Swap(
+            SwapFeatureEntry(
                 userWalletId = request.userWalletId,
                 fromCryptoCurrency = data.status.currency,
                 screenSource = AnalyticsParam.ScreensSources.Earn.value,
-                fromCurrencyPosition = AppRoute.Swap.CurrencyPosition.TO,
+                fromCurrencyPosition = SwapFeatureEntry.CurrencyPosition.TO,
             ),
         )
         params.onDismiss()
@@ -170,7 +171,7 @@ internal class EarnGetTokenSheetModel @Inject constructor(
     /** `OnrampSource` has no Earn value yet: the shared Add funds sheet reports Markets for every entry point. */
     private fun openOnramp(data: EarnGetTokenData) {
         router.push(
-            AppRoute.Onramp(
+            OnrampFeatureEntry.Onramp(
                 source = OnrampSource.MARKETS,
                 userWalletId = request.userWalletId,
                 currency = data.status.currency,

@@ -205,11 +205,10 @@ internal class SwapInteractorImplApprovalInProgressTest : SwapInteractorImplTest
     }
 
     @Test
-    fun `GIVEN Tron token lacking allowance and gasless on WHEN findBestQuote THEN separate approval required`() =
+    fun `GIVEN Tron token lacking allowance WHEN findBestQuote THEN separate approval required`() =
         runTest {
             // Arrange
             inProgress = false
-            every { swapFeatureToggles.isTronGaslessDexSwapEnabled } returns true
             stubAllowance(AllowanceInfo.NotEnough(allowance = BigDecimal.ZERO, requiredAmount = BigDecimal("8")))
             val provider = stubTronDexQuote()
 

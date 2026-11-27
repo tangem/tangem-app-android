@@ -11,13 +11,20 @@ import com.tangem.domain.polymarket.approval.PolymarketApprovalCalls
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
+import com.tangem.domain.polymarket.model.PolymarketApprovalCall
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
+import com.tangem.domain.polymarket.model.PolymarketOnboardingFastTrading
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyAuthorization
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSignedOnboarding
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
+import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
+import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.signing.PolymarketApprovalsPayload
 import com.tangem.domain.polymarket.signing.PolymarketClobAuthData
 import com.tangem.domain.polymarket.signing.PolymarketSignRequest
@@ -53,6 +60,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
 import kotlin.reflect.KClass
@@ -70,6 +78,8 @@ internal class RunPolymarketOnboardingInteractorTest {
     private val syncBalanceAllowance: SyncBalanceAllowanceUseCase = mockk()
     private val onboardedStore: PolymarketOnboardedStore = mockk()
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher = mockk()
+    private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
+    private val deviceIdProvider: PolymarketDeviceIdProvider = mockk()
 
     private lateinit var session: FakeSigningSession
     private lateinit var useCase: RunPolymarketOnboardingInteractor
@@ -87,22 +97,11 @@ internal class RunPolymarketOnboardingInteractorTest {
             syncBalanceAllowance,
             onboardedStore,
             predictionAccountStatusFetcher,
+            sessionKeyStore,
+            deviceIdProvider,
         )
         session = FakeSigningSession()
-        useCase = RunPolymarketOnboardingInteractor(
-            signingSession = session,
-            deriveAddresses = deriveAddresses,
-            getWalletStatus = getWalletStatus,
-            getRelayerNonce = getRelayerNonce,
-            deployDepositWallet = deployDepositWallet,
-            getApiCredentials = getApiCredentials,
-            deriveApiCredentials = deriveApiCredentials,
-            submitApprovals = submitApprovals,
-            syncBalanceAllowance = syncBalanceAllowance,
-            polymarketOnboardedStore = onboardedStore,
-            predictionAccountStatusFetcher = predictionAccountStatusFetcher,
-            nowMillis = { NOW_MILLIS },
-        )
+        useCase = createUseCase(nowMillis = { NOW_MILLIS })
         every { deriveAddresses.fromOwner(USER_WALLET_ID, OWNER) } returns ADDRESSES.right()
         coEvery { getRelayerNonce(ADDRESSES) } returns NONCE.right()
         coEvery { deployDepositWallet(ADDRESSES) } returns
@@ -115,7 +114,31 @@ internal class RunPolymarketOnboardingInteractorTest {
         coEvery { onboardedStore.isOnboardedSync(any()) } returns false
         coEvery { onboardedStore.markOnboarded(any()) } just Runs
         coEvery { predictionAccountStatusFetcher(any()) } returns Unit.right()
+        coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } returns SESSION_KEY.right()
+        coEvery { deviceIdProvider.deviceId() } returns DEVICE_ID
+        every { deviceIdProvider.deviceName } returns DEVICE_NAME
     }
+
+    private fun createUseCase(nowMillis: () -> Long) = RunPolymarketOnboardingInteractor(
+        signingSession = session,
+        deriveAddresses = deriveAddresses,
+        getWalletStatus = getWalletStatus,
+        getRelayerNonce = getRelayerNonce,
+        deployDepositWallet = deployDepositWallet,
+        getApiCredentials = getApiCredentials,
+        deriveApiCredentials = deriveApiCredentials,
+        submitApprovals = submitApprovals,
+        syncBalanceAllowance = syncBalanceAllowance,
+        polymarketOnboardedStore = onboardedStore,
+        predictionAccountStatusFetcher = predictionAccountStatusFetcher,
+        fastTradingSigning = PolymarketOnboardingAuthorizationSigning(
+            sessionKeyStore = sessionKeyStore,
+            deviceIdProvider = deviceIdProvider,
+            getRelayerNonce = getRelayerNonce,
+            nowMillis = nowMillis,
+        ),
+        nowMillis = nowMillis,
+    )
 
     @Test
     fun `GIVEN nothing is set up WHEN collected THEN drives the run to Ready`() = runTest {
@@ -754,6 +777,52 @@ internal class RunPolymarketOnboardingInteractorTest {
         )
 
         val CREDENTIALS = PolymarketApiCredentials(apiKey = "key", secret = "secret", passphrase = "pass")
+
+        const val SESSION_KEY = "0x2222222222222222222222222222222222222222"
+        const val DEVICE_ID = "device-id"
+        const val DEVICE_NAME = "Pixel"
+        const val VALID_UNTIL = "1751241600"
+        const val FAST_TRADING_NONCE_TIMEOUT_MILLIS = 3_000L
+        const val FAST_TRADING_DEVICE_TIMEOUT_MILLIS = 5_000L
+        const val FAST_TRADING_HANDOVER_TIMEOUT_MILLIS = 10_000L
+
+        val AUTHORIZE_CALL = PolymarketApprovalCall(
+            target = "0xfaea0f08159fcf2f573fe24e9e989b0d48f7651b",
+            value = "0",
+            data = "0x24017fae" +
+                "0000000000000000000000002222222222222222222222222222222222222222" +
+                "000000000000000000000000000000000000000000000000000000006861d380",
+        )
+
+        val AUTHORIZATION_AFTER_APPROVALS = PolymarketApprovalsPayload(
+            depositWalletAddress = DEPOSIT_WALLET,
+            nonce = "8",
+            deadline = "1735690740",
+            calls = listOf(AUTHORIZE_CALL),
+        )
+
+        val AUTHORIZATION_ALONE = PolymarketApprovalsPayload(
+            depositWalletAddress = DEPOSIT_WALLET,
+            nonce = "7",
+            deadline = "1735690200",
+            calls = listOf(AUTHORIZE_CALL),
+        )
+
+        fun signedAuthorization(payload: PolymarketApprovalsPayload, signature: String = BATCH_SIGNATURE) =
+            PolymarketOnboardingFastTrading.Signed(
+                PolymarketSessionKeyAuthorization(
+                    ownerAddress = OWNER,
+                    depositWalletAddress = DEPOSIT_WALLET,
+                    sessionKeyAddress = SESSION_KEY,
+                    deviceId = DEVICE_ID,
+                    deviceName = DEVICE_NAME,
+                    validUntil = VALID_UNTIL,
+                    nonce = payload.nonce,
+                    deadline = payload.deadline,
+                    call = AUTHORIZE_CALL,
+                    signature = signature,
+                ),
+            )
     }
 
     @Test
@@ -1219,6 +1288,489 @@ internal class RunPolymarketOnboardingInteractorTest {
                 assertThat(session.signedPayloads).isEmpty()
             }
     }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FastTrading {
+
+        @Test
+        fun `GIVEN a fresh wallet WHEN fast trading is requested THEN one session also signs the authorization after the approvals`() =
+            runTest {
+                // Arrange
+                coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                    walletState(PolymarketWalletStatus.NOT_CREATED).right(),
+                    walletState(PolymarketWalletStatus.DEPLOYED).right(),
+                    walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+                )
+                arrangeRelayer()
+                session.signing = { payloads -> payloads.indices.map { index -> "0xs$index" }.right() }
+                val signedApprovals = PolymarketSignedOnboarding.SignedApprovals(payload = APPROVALS, signature = "0xs1")
+                coEvery { deriveApiCredentials(USER_WALLET_ID, OWNER, "0xs0", TIMESTAMP) } returns CREDENTIALS.right()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).containsExactly(
+                    CLOB_AUTH_PAYLOAD,
+                    BATCH_PAYLOAD,
+                    PolymarketTypedPayload.RelayedBatch(AUTHORIZATION_AFTER_APPROVALS),
+                ).inOrder()
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = signedAuthorization(AUTHORIZATION_AFTER_APPROVALS, signature = "0xs2"),
+                    ),
+                )
+                coVerify(exactly = 1) { submitApprovals(ADDRESSES, signedApprovals) }
+            }
+
+        @ParameterizedTest
+        @MethodSource("fastTradingRows")
+        fun `GIVEN a backend status WHEN fast trading is requested THEN the authorization takes the nonce the wallet has once ready`(
+            row: FastTradingRow,
+        ) = runTest {
+            // Arrange
+            coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS.takeIf { row.hasCredentials }
+            coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                walletState(row.status).right(),
+                walletState(PolymarketWalletStatus.DEPLOYED).right(),
+                walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+            )
+            arrangeRelayer()
+
+            // Act
+            val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+            // Assert
+            assertThat(session.signedPayloads.flatten()).containsExactlyElementsIn(row.signed).inOrder()
+            assertThat(last).isEqualTo(
+                PolymarketOnboardingProgress.Ready(
+                    isNewAccount = row.status != PolymarketWalletStatus.READY_TO_TRADE,
+                    fastTrading = row.fastTrading,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN approvals are in flight WHEN fast trading is requested THEN nothing is authorized and the nonce is not read`() =
+            runTest {
+                // Arrange
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                    walletState(PolymarketWalletStatus.APPROVALS_IN_PROGRESS).right(),
+                    walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+                )
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(session.signedPayloads).isEmpty()
+                coVerify(exactly = 0) { getRelayerNonce(any()) }
+            }
+
+        @Test
+        fun `GIVEN a ready wallet and a failing nonce read WHEN fast trading is requested THEN Ready without a tap and fast trading off`() =
+            runTest {
+                // Arrange
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                coEvery { getRelayerNonce(ADDRESSES) } returns PolymarketOnboardingError.Network.left()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = false,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(session.signedPayloads).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN a ready wallet and a hanging nonce read WHEN fast trading is requested THEN the session is held only for the fast trading timeout`() =
+            runTest {
+                // Arrange
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                coEvery { getRelayerNonce(ADDRESSES) } coAnswers { awaitCancellation() }
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = false,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(currentTime).isEqualTo(FAST_TRADING_NONCE_TIMEOUT_MILLIS)
+            }
+
+        @Test
+        fun `GIVEN the session key cannot be read WHEN fast trading is requested THEN the run signs as without it`() =
+            runTest {
+                // Arrange
+                coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } returns
+                    PolymarketSessionKeyError.Failure(IllegalStateException("unreadable")).left()
+                arrangeFreshWalletRun()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).containsExactly(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD).inOrder()
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN the device id cannot be read WHEN fast trading is requested THEN the run signs as without it`() =
+            runTest {
+                // Arrange
+                coEvery { deviceIdProvider.deviceId() } throws IllegalStateException("unreadable")
+                arrangeFreshWalletRun()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).containsExactly(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD).inOrder()
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN fast trading is not requested WHEN collected THEN no session key is created or signed for`() =
+            runTest {
+                // Arrange
+                arrangeFreshWalletRun()
+
+                // Act
+                val last = useCase(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).containsExactly(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD).inOrder()
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotRequested,
+                    ),
+                )
+                coVerify(exactly = 0) { sessionKeyStore.getOrCreate(any()) }
+            }
+
+        @ParameterizedTest
+        @CsvSource("1100000, true", "1120000, false")
+        fun `GIVEN the wallet gets ready late WHEN fast trading is requested THEN the authorization is handed over only before its deadline`(
+            readyAtMillis: Long,
+            isHandedOver: Boolean,
+        ) = runTest {
+            // Arrange
+            var reads = 0
+            coEvery { getWalletStatus(ADDRESSES) } coAnswers {
+                when {
+                    reads++ == 0 -> walletState(PolymarketWalletStatus.NOT_CREATED).right()
+                    currentTime < readyAtMillis -> walletState(PolymarketWalletStatus.DEPLOYED).right()
+                    else -> walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                }
+            }
+            arrangeRelayer()
+            val useCase = createUseCase(nowMillis = { NOW_MILLIS + currentTime })
+
+            // Act
+            val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+            // Assert
+            val expected = if (isHandedOver) {
+                signedAuthorization(AUTHORIZATION_AFTER_APPROVALS)
+            } else {
+                PolymarketOnboardingFastTrading.NotEnabled
+            }
+            assertThat(last).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = true, fastTrading = expected))
+        }
+
+        @Test
+        fun `GIVEN the approvals fail after signing WHEN fast trading is requested THEN the run fails and hands nothing over`() =
+            runTest {
+                // Arrange
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns
+                    PolymarketWalletStatus.APPROVALS_FAILED.right()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.ApprovalsFailed,
+                        isRetryable = true,
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN the deploy answers READY_TO_TRADE WHEN fast trading is requested THEN the authorization after unsent approvals is not handed over`() =
+            runTest {
+                // Arrange
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.NOT_CREATED).right()
+                coEvery { deployDepositWallet(ADDRESSES) } returns PolymarketWalletStatus.READY_TO_TRADE.right()
+                arrangeRelayer()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).contains(
+                    PolymarketTypedPayload.RelayedBatch(AUTHORIZATION_AFTER_APPROVALS),
+                )
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a ready wallet whose nonce moves on WHEN fast trading is requested THEN the authorization on the taken nonce is not handed over`() =
+            runTest {
+                // Arrange
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                coEvery { getRelayerNonce(ADDRESSES) } returnsMany listOf(NONCE.right(), (NONCE + BigInteger.ONE).right())
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single())
+                    .containsExactly(PolymarketTypedPayload.RelayedBatch(AUTHORIZATION_ALONE))
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = false,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN the nonce cannot be read again WHEN the wallet is ready THEN the unverified authorization is not handed over`() =
+            runTest {
+                // Arrange
+                arrangeFreshWalletRun()
+                coEvery { getRelayerNonce(ADDRESSES) } returnsMany listOf(
+                    NONCE.right(),
+                    PolymarketOnboardingError.Network.left(),
+                )
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+            }
+
+        @Test
+        fun `GIVEN a ready wallet and a negative nonce WHEN fast trading is requested THEN Ready without a tap and fast trading off`() =
+            runTest {
+                // Arrange
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                coEvery { getRelayerNonce(ADDRESSES) } returns BigInteger.valueOf(-1).right()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = false,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(session.signedPayloads).isEmpty()
+            }
+
+        @Test
+        fun `GIVEN the nonce read hangs WHEN the wallet is ready THEN the run reports Ready without the authorization after the timeout`() =
+            runTest {
+                // Arrange
+                arrangeFreshWalletRun()
+                var reads = 0
+                coEvery { getRelayerNonce(ADDRESSES) } coAnswers {
+                    if (reads++ == 0) NONCE.right() else awaitCancellation()
+                }
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(currentTime).isEqualTo(FAST_TRADING_HANDOVER_TIMEOUT_MILLIS)
+            }
+
+        @Test
+        fun `GIVEN the approvals answer READY_TO_TRADE without being relayed WHEN fast trading is requested THEN the authorization is not handed over`() =
+            runTest {
+                // Arrange
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { submitApprovals(ADDRESSES, any()) } returns PolymarketWalletStatus.READY_TO_TRADE.right()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                coVerify(exactly = 1) { submitApprovals(ADDRESSES, any()) }
+            }
+
+        @ParameterizedTest
+        @CsvSource("560000, true", "580000, false")
+        fun `GIVEN a ready wallet that finishes late WHEN fast trading is requested THEN the lone authorization is handed over only before its deadline`(
+            finishAtMillis: Long,
+            isHandedOver: Boolean,
+        ) = runTest {
+            // Arrange
+            coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+            coEvery { syncBalanceAllowance(OWNER, CREDENTIALS) } coAnswers {
+                delay(finishAtMillis)
+                Unit.right()
+            }
+            val useCase = createUseCase(nowMillis = { NOW_MILLIS + currentTime })
+
+            // Act
+            val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+            // Assert
+            val expected = if (isHandedOver) {
+                signedAuthorization(AUTHORIZATION_ALONE)
+            } else {
+                PolymarketOnboardingFastTrading.NotEnabled
+            }
+            assertThat(last).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = false, fastTrading = expected))
+        }
+
+        @Test
+        fun `GIVEN the session key store hangs WHEN fast trading is requested THEN the run goes on without it after the device timeout`() =
+            runTest {
+                // Arrange
+                coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } coAnswers { awaitCancellation() }
+                arrangeFreshWalletRun()
+
+                // Act
+                val last = useCase(USER_WALLET_ID, isFastTradingRequested = true).toList().last()
+
+                // Assert
+                assertThat(session.signedPayloads.single()).containsExactly(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD).inOrder()
+                assertThat(last).isEqualTo(
+                    PolymarketOnboardingProgress.Ready(
+                        isNewAccount = true,
+                        fastTrading = PolymarketOnboardingFastTrading.NotEnabled,
+                    ),
+                )
+                assertThat(currentTime).isEqualTo(FAST_TRADING_DEVICE_TIMEOUT_MILLIS)
+            }
+
+        @Test
+        fun `GIVEN a signed authorization WHEN the progress is printed THEN the signature stays out of the text`() {
+            // Arrange
+            val ready = PolymarketOnboardingProgress.Ready(
+                isNewAccount = true,
+                fastTrading = signedAuthorization(AUTHORIZATION_AFTER_APPROVALS, signature = "0xfeedbeef"),
+            )
+
+            // Act
+            val text = ready.toString()
+
+            // Assert
+            assertThat(text).isEqualTo("Ready(isNewAccount=true, fastTrading=Signed(nonce=8, deadline=1735690740))")
+        }
+
+        /** The wallet nonce moves on once this run's approvals are relayed, as the relayer's own does. */
+        private fun arrangeRelayer() {
+            var nonce = NONCE
+            coEvery { getRelayerNonce(ADDRESSES) } answers { nonce.right() }
+            coEvery { submitApprovals(ADDRESSES, any()) } answers {
+                nonce += BigInteger.ONE
+                PolymarketWalletStatus.APPROVALS_IN_PROGRESS.right()
+            }
+        }
+
+        private fun arrangeFreshWalletRun() {
+            coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                walletState(PolymarketWalletStatus.NOT_CREATED).right(),
+                walletState(PolymarketWalletStatus.DEPLOYED).right(),
+                walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+            )
+        }
+
+        private fun fastTradingRows(): List<FastTradingRow> = PolymarketWalletStatus.entries.flatMap { status ->
+            listOf(false, true).map { hasCredentials ->
+                val owesApprovals = status != PolymarketWalletStatus.READY_TO_TRADE &&
+                    status != PolymarketWalletStatus.APPROVALS_IN_PROGRESS
+                val authorization = when {
+                    status == PolymarketWalletStatus.APPROVALS_IN_PROGRESS -> null
+                    owesApprovals -> AUTHORIZATION_AFTER_APPROVALS
+                    else -> AUTHORIZATION_ALONE
+                }
+                FastTradingRow(
+                    status = status,
+                    hasCredentials = hasCredentials,
+                    signed = listOfNotNull(
+                        CLOB_AUTH_PAYLOAD.takeIf { !hasCredentials },
+                        BATCH_PAYLOAD.takeIf { owesApprovals },
+                        authorization?.let(PolymarketTypedPayload::RelayedBatch),
+                    ),
+                    fastTrading = authorization?.let(::signedAuthorization) ?: PolymarketOnboardingFastTrading.NotEnabled,
+                )
+            }
+        }
+    }
+
+    data class FastTradingRow(
+        val status: PolymarketWalletStatus,
+        val hasCredentials: Boolean,
+        val signed: List<PolymarketTypedPayload>,
+        val fastTrading: PolymarketOnboardingFastTrading,
+    )
 
     @ParameterizedTest
     @MethodSource("stateMachine")

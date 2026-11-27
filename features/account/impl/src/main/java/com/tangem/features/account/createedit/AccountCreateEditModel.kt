@@ -1,7 +1,6 @@
 package com.tangem.features.account.createedit
 
 import androidx.annotation.StringRes
-import com.tangem.common.routing.AppRoute
 import com.tangem.common.ui.account.AccountNameUM
 import com.tangem.common.ui.account.CryptoPortfolioIconConverter
 import com.tangem.common.ui.account.accountLimitReachedDialog
@@ -44,6 +43,7 @@ import com.tangem.features.account.createedit.entity.AccountCreateEditUMBuilder.
 import com.tangem.features.account.createedit.error.AccountFeatureError
 import com.tangem.features.account.createedit.wallet.AccountCreateWalletSelector
 import com.tangem.features.commonfeatures.api.portfolioselector.AccountWalletPicker
+import com.tangem.features.managetokens.component.ManageTokensFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.*
@@ -158,8 +158,8 @@ internal class AccountCreateEditModel @Inject constructor(
             .onRight { account ->
                 analyticsEventHandler.send(WalletSettingsAccountAnalyticEvents.AccountCreated())
                 showMessage(R.string.account_create_success_message)
-                val route = AppRoute.ManageTokens(
-                    source = AppRoute.ManageTokens.Source.ACCOUNT,
+                val route = ManageTokensFeatureEntry.ManageTokens(
+                    source = ManageTokensFeatureEntry.ManageTokens.Source.ACCOUNT,
                     accountId = account.accountId,
                 )
                 router.replaceCurrent(route)

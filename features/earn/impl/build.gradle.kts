@@ -17,6 +17,10 @@ dependencies {
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.txhistory.api)
+    implementation(projects.features.onramp.api)
+    implementation(projects.features.swap.api)
+    implementation(projects.features.tokendetails.api)
+    implementation(projects.features.wallet.api)
 
     /** Common */
     implementation(projects.common)
@@ -50,6 +54,7 @@ dependencies {
     implementation(projects.domain.tokens.models)
     implementation(projects.domain.transaction)
     implementation(projects.domain.transaction.models)
+    implementation(projects.domain.yieldSupply.models)
 
     /** SDK */
     implementation(projects.libs.crypto)
@@ -71,6 +76,7 @@ dependencies {
     implementation(tangemDeps.vico.compose)
 
     /** Other */
+    implementation(deps.androidx.annotation)
     implementation(deps.decompose)
     implementation(deps.decompose.ext.compose)
     implementation(deps.haze)
@@ -84,4 +90,5 @@ dependencies {
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(deps.androidx.datastore.core)
 }
