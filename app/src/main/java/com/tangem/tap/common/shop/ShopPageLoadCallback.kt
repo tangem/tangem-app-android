@@ -6,7 +6,6 @@ import com.tangem.utils.logging.TangemLogger
 
 internal enum class ShopPageLoadResult { Loaded, LeftBeforeLoad }
 
-/** Settles once: the shop page has loaded, or the viewer has left the tab before that */
 internal class ShopPageLoadCallback(
     private val onResult: (ShopPageLoadResult) -> Unit,
 ) : CustomTabsCallback() {

@@ -12,7 +12,6 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -20,8 +19,7 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Opens the shop in a Custom Tab of the default browser and reports whether its page has loaded. The shop keeps
- * promo codes in the cookies of that browser, and the next opening without a session goes to the default browser too.
+ * Uses the default browser: the shop keeps promo codes in its cookies, and an opening without a session goes there too.
  */
 @Singleton
 internal class ShopCustomTabLauncher @Inject constructor(
@@ -30,27 +28,10 @@ internal class ShopCustomTabLauncher @Inject constructor(
     private val dispatchers: CoroutineDispatcherProvider,
 ) {
 
-    private val mutex = Mutex()
     private var trackedTab: TrackedTab? = null
 
-    /**
-     * @return `false` with nothing opened if the default browser can't report the page load; `true` without opening
-     * anything while another opening still waits for the browser, so a double tap doesn't open two tabs
-     */
+    /** @return `false` with nothing opened if the default browser can't report the page load */
     suspend fun launch(url: String, onResult: (ShopPageLoadResult) -> Unit): Boolean {
-        if (!mutex.tryLock()) {
-            TangemLogger.i("The shop is already being opened")
-            return true
-        }
-
-        return try {
-            launchExclusively(url = url, onResult = onResult)
-        } finally {
-            mutex.unlock()
-        }
-    }
-
-    private suspend fun launchExclusively(url: String, onResult: (ShopPageLoadResult) -> Unit): Boolean {
         return withContext(dispatchers.mainImmediate) {
             trackedTab?.let { previousTab ->
                 TangemLogger.i("A new shop opening replaces the wait for the previous one")
