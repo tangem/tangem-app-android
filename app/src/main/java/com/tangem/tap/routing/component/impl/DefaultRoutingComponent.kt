@@ -33,6 +33,7 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.models.wallet.isImported
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.onboarding.repository.OnboardingRepository
+import com.tangem.features.allservices.api.AllServicesFeatureToggles
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
 import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
@@ -100,6 +101,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val backupServiceProvider: BackupServiceProvider,
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
+    private val allServicesFeatureToggles: AllServicesFeatureToggles,
 ) : RoutingComponent,
     AppComponentContext by context {
 
@@ -200,6 +202,8 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private suspend fun navigateToStartRoute() {
         val initialRoute = resolveStartRoute()
+        // Behind the splash: the main screen reads the All Services A/B variant synchronously on its first build
+        allServicesFeatureToggles.fetchAllServicesVariant()
         onInitialRouteResolved(initialRoute)
         router.replaceAll(initialRoute)
     }
