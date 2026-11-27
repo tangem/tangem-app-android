@@ -4,9 +4,9 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 /**
- * CLOB `GET /data/order/{id}`. [status] and the size units are described by
+ * CLOB `GET /data/order/{id}`. [status] is described by
  * [com.tangem.grow.datasource.polymarket.clob.PolymarketClobOrderFormat]; [price]
- * is a decimal string.
+ * and the sizes are decimal strings.
  */
 @JsonClass(generateAdapter = true)
 data class PolymarketOrderResponse(

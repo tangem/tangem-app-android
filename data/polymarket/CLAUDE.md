@@ -82,6 +82,8 @@ deliberate exceptions:
   `Rejected` only for a `503` trading pause (cancel-only, post-only, disabled) or a `500` `order timed out`;
   those texts come from the [CLOB error reference](https://docs.polymarket.com/resources/error-codes)
   (25.11.2026), not from live answers.
+  A request that failed to reach the server while online is not told apart from a drop after sending (core
+  gives no cause), so it is looked up as unanswered too; iOS reports it as not sent.
 
 BFF `/wallet*` `409` means approvals were sent before the deploy finished. `/withdraw*` and
 `/positions/redeem/call` `409` are told apart by the ProblemDetail `detail` prefix: "A different withdrawal with

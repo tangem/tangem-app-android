@@ -140,7 +140,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
-                    PredictionPlaceOrderError.Ambiguous(detail = "timeout").left()
+                    PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
                 val model = createQuotedModel()
 
                 // Act
