@@ -3159,7 +3159,7 @@ internal class SwapInteractorImpl @Inject constructor(
                         nativeTokenBalance.minus(spendAmount.value)
                     }
                 }
-                if (balanceToCheck > fee.multiply(percentsToFeeIncrease)) {
+                if (balanceToCheck >= fee.multiply(percentsToFeeIncrease)) {
                     FeeBalanceState.Enough
                 } else {
                     FeeBalanceState.NotEnough(
@@ -3171,7 +3171,7 @@ internal class SwapInteractorImpl @Inject constructor(
             }
             FeePaidCurrency.SameCurrency -> {
                 val balance = fromSwapCurrencyStatus.status.value.amount ?: return FeeBalanceState.NotEnough()
-                if (balance.minus(spendAmount.value) > fee.multiply(percentsToFeeIncrease)) {
+                if (balance.minus(spendAmount.value) >= fee.multiply(percentsToFeeIncrease)) {
                     FeeBalanceState.Enough
                 } else {
                     FeeBalanceState.NotEnough(
