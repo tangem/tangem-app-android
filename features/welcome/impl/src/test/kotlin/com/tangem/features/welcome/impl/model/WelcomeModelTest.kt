@@ -1,5 +1,6 @@
 package com.tangem.features.welcome.impl.model
 
+import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -22,6 +23,7 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
 import com.tangem.features.welcome.impl.ui.state.WelcomeUM
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -130,6 +132,22 @@ internal class WelcomeModelTest {
             assertThat(sentEvents).isEmpty()
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN biometric unlock succeeds WHEN lock screen left and destroyed THEN sign-in reported once`() = runTest {
+        // Arrange
+        coEvery { canUseBiometryUseCase.strict() } returns true
+        coEvery { walletsRepository.useBiometricAuthentication() } returns true
+        coEvery { userWalletsListRepository.unlockAllWallets() } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        model.onDestroy()
+
+        // Assert
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry, onComplete = any()) }
+        verify(exactly = 1) { analyticsSessionHandler.onSignedIn() }
+    }
 
     @Test
     fun `GIVEN lock screen not left by its own navigation WHEN destroyed THEN sign-in reported once`() = runTest {
