@@ -90,7 +90,7 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
                         feeError = data.feeError,
                         onClick = ::openTokenDetails,
                         dustValue = null,
-                        onReload = params.callback::onFeeReload,
+                        onReload = ::onFeeReload,
                     )
 
                     // An empty fee token already gets the banner from the balance check above
@@ -178,6 +178,11 @@ internal class YieldSupplyNotificationsModel @Inject constructor(
                 ),
             )
         }
+    }
+
+    private fun onFeeReload() {
+        networkFeeUnavailableNoticeAnalytics.onRetry()
+        params.callback.onFeeReload()
     }
 
     private fun openTokenDetails(cryptoCurrency: CryptoCurrency) {
