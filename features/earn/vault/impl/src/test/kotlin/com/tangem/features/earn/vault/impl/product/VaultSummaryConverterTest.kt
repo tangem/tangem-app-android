@@ -117,6 +117,10 @@ internal class VaultSummaryConverterTest {
                 balance = BigDecimal.ZERO,
                 pendingWithdraw = BigDecimal.ONE,
             )
+            val heldWithPending = VaultTestFactory.createPosition(
+                balance = BigDecimal("2"),
+                pendingWithdraw = BigDecimal("0.5"),
+            )
             val empty = VaultTestFactory.createPosition(balance = BigDecimal.ZERO)
             return listOf(
                 PositionModel(
@@ -126,7 +130,12 @@ internal class VaultSummaryConverterTest {
                 ),
                 PositionModel(
                     state = VaultPositionState.Loaded(pendingOnly),
-                    expected = EarnPositionSummary(BigDecimal.ZERO),
+                    expected = EarnPositionSummary(BigDecimal.ONE),
+                    expectedAction = EarnNavigationAction.OpenPosition,
+                ),
+                PositionModel(
+                    state = VaultPositionState.Loaded(heldWithPending),
+                    expected = EarnPositionSummary(BigDecimal("2.5")),
                     expectedAction = EarnNavigationAction.OpenPosition,
                 ),
                 PositionModel(state = VaultPositionState.Loaded(empty)),
