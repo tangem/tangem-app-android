@@ -21,6 +21,7 @@ import com.tangem.data.jointaccount.fetcher.DefaultSingleJointAccountListFetcher
 import com.tangem.data.jointaccount.producer.DefaultSingleJointAccountListProducer
 import com.tangem.data.jointaccount.safe.DefaultJointBatchPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultJointTransferPayloadCodec
+import com.tangem.data.jointaccount.safe.DefaultJointYieldPayloadCodec
 import com.tangem.data.jointaccount.safe.DefaultSafeAddressCalculator
 import com.tangem.data.jointaccount.repository.DefaultJointAccountRepository
 import com.tangem.data.jointaccount.store.JointAccountDM
@@ -41,6 +42,7 @@ import com.tangem.domain.jointaccount.producer.SingleJointAccountListProducer
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.signing.JointOperationSigner
 import com.tangem.domain.jointaccount.signing.JointSignatureRecoverer
@@ -82,6 +84,10 @@ internal interface JointAccountDataModule {
     @Binds
     @Singleton
     fun bindJointTransferPayloadCodec(codec: DefaultJointTransferPayloadCodec): JointTransferPayloadCodec
+
+    @Binds
+    @Singleton
+    fun bindJointYieldPayloadCodec(codec: DefaultJointYieldPayloadCodec): JointYieldPayloadCodec
 
     @Binds
     @Singleton

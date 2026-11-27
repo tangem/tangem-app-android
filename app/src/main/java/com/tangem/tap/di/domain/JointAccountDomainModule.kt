@@ -14,8 +14,10 @@ import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRe
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
 import com.tangem.domain.jointaccount.safe.JointTransferPayloadCodec
+import com.tangem.domain.jointaccount.safe.JointYieldPayloadCodec
 import com.tangem.domain.jointaccount.safe.SafeAddressCalculator
 import com.tangem.domain.jointaccount.safe.SafeCompositionChecker
 import com.tangem.domain.jointaccount.signing.JointAccountSigner
@@ -231,6 +233,13 @@ internal object JointAccountDomainModule {
     fun provideJointOperationTransferResolver(
         payloadCodec: JointTransferPayloadCodec,
     ): JointOperationTransferResolver = JointOperationTransferResolver(payloadCodec = payloadCodec)
+
+    @Provides
+    @Singleton
+    fun provideJointOperationYieldResolver(
+        batchCodec: JointBatchPayloadCodec,
+        yieldCodec: JointYieldPayloadCodec,
+    ): JointOperationYieldResolver = JointOperationYieldResolver(batchCodec = batchCodec, yieldCodec = yieldCodec)
 
     @Provides
     @Singleton
