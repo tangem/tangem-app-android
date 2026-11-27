@@ -52,5 +52,6 @@ internal object PolymarketActivityConverter : Converter<PolymarketActivityDto, P
         icon = icon,
         image = image,
         endDate = endDate?.let(Instant::parse),
+        parentEventId = parentEventId?.takeIf(String::isNotBlank),
     )
 }
