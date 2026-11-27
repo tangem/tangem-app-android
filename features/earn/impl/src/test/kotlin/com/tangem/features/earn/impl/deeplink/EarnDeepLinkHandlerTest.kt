@@ -22,6 +22,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.api.EarnFeatureEntry
 import com.tangem.features.earn.impl.overview.EarnAvailability
 import com.tangem.features.earn.impl.overview.EarnProductsRegistry
+import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.MockAccounts
@@ -54,6 +55,14 @@ internal class EarnDeepLinkHandlerTest {
     private val singleAccountListSupplier: SingleAccountListSupplier = mockk()
     private val earnAvailability: EarnAvailability = mockk()
     private val productsRegistry: EarnProductsRegistry = mockk()
+    private val lendingProduct: EarnProduct = mockk {
+        every { id } returns LENDING
+        every { hasVariants } returns false
+    }
+    private val multiOfferProduct: EarnProduct = mockk {
+        every { id } returns MULTI_OFFER
+        every { hasVariants } returns true
+    }
 
     private val selectedWallet = MutableStateFlow<UserWallet?>(null)
     private var stack: List<Route> = emptyList()
@@ -77,7 +86,9 @@ internal class EarnDeepLinkHandlerTest {
         coEvery { singleAccountListSupplier.getSyncOrNull(ACCOUNT_LIST_PARAMS, any()) } returns accountList(main = listOf(eth))
         every { earnAvailability.isEarnAvailable(any(), any()) } returns true
         every { productsRegistry.find(any()) } returns null
-        every { productsRegistry.find(LENDING) } returns mockk()
+        every { productsRegistry.find(LENDING) } returns lendingProduct
+        every { productsRegistry.find(MULTI_OFFER) } returns multiOfferProduct
+        every { productsRegistry.find(MULTI_OFFER_VARIANT) } returns multiOfferProduct
     }
 
     @Test
@@ -105,6 +116,40 @@ internal class EarnDeepLinkHandlerTest {
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Info(LENDING)))
+    }
+
+    @Test
+    fun `GIVEN plain id of a product with variants WHEN handle THEN opens Earn entry with Picker preselected`() =
+        runTest {
+            // Act
+            handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi"))
+
+            // Assert
+            assertThat(stack).containsExactly(
+                entry(start = EarnFeatureEntry.Start.Picker(preselected = MULTI_OFFER)),
+            )
+        }
+
+    @Test
+    fun `GIVEN variant id WHEN handle THEN opens Info with the key lowercased and the variant kept`() = runTest {
+        // Act
+        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:GtEth"))
+
+        // Assert
+        assertThat(stack).containsExactly(
+            entry(start = EarnFeatureEntry.Start.Info(MULTI_OFFER_VARIANT)),
+        )
+    }
+
+    @Test
+    fun `GIVEN id with an empty variant WHEN handle THEN opens Earn entry with Picker preselected`() = runTest {
+        // Act
+        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:"))
+
+        // Assert
+        assertThat(stack).containsExactly(
+            entry(start = EarnFeatureEntry.Start.Picker(preselected = MULTI_OFFER)),
+        )
     }
 
     @Test
@@ -284,6 +329,8 @@ internal class EarnDeepLinkHandlerTest {
     private companion object {
         val WALLET_ID = UserWalletId("011")
         val LENDING = EarnProductId("lending")
+        val MULTI_OFFER = EarnProductId("multi")
+        val MULTI_OFFER_VARIANT = EarnProductId("multi:GtEth")
         val ACCOUNT_LIST_PARAMS = SingleAccountListProducer.Params(WALLET_ID)
 
         val eth: CryptoCurrency.Coin = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)

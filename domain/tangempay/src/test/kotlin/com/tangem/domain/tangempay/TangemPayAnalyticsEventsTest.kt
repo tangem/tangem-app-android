@@ -558,6 +558,11 @@ internal class TangemPayAnalyticsEventsTest {
             expectedParams = mapOf("Source" to "actions_menu"),
         ),
         EventModel(
+            event = TangemPayAnalyticsEvents.SupportEmailCopied(sourceId = "card_screen_menu"),
+            expectedId = "[Visa Card Management] Support Email Copied",
+            expectedParams = mapOf("Source" to "card_screen_menu"),
+        ),
+        EventModel(
             event = TangemPayAnalyticsEvents.CloseCardConfirmationPopupOpened(),
             expectedId = "[Visa Card Management] Visa Close Card Confirmation Popup Opened",
             expectedParams = emptyMap(),

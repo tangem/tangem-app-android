@@ -13,6 +13,7 @@ import com.tangem.core.ui.message.ModalMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
@@ -43,6 +44,9 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
 
     val closedCards: SharedFlow<TangemPayClosedCard>
         field = MutableSharedFlow(extraBufferCapacity = CLOSED_CARDS_BUFFER)
+
+    val noMailAppCards: SharedFlow<TangemPayNoMailAppCard>
+        field = MutableSharedFlow(extraBufferCapacity = NO_MAIL_APP_CARDS_BUFFER)
 
     suspend fun close(card: TangemPayClosingCard): Either<TangemPayApiError, Unit> = closeTangemPayCardUseCase(
         userWalletId = card.userWalletId,
@@ -75,8 +79,14 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = paySupportContext,
-            )
+            ).onLeft { error -> emitNoMailAppCard(card = card, error = error) }
         }
+    }
+
+    private fun emitNoMailAppCard(card: TangemPayClosingCard, error: NoMailAppError) {
+        noMailAppCards.tryEmit(
+            TangemPayNoMailAppCard(userWalletId = card.userWalletId, cardId = card.card.id, error = error),
+        )
     }
 
     private fun onOrderEnded(card: TangemPayClosingCard, isCompleted: Boolean) {
@@ -107,6 +117,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
 
     private companion object {
         const val CLOSED_CARDS_BUFFER = 4
+        const val NO_MAIL_APP_CARDS_BUFFER = 1
     }
 }
 
@@ -120,4 +131,10 @@ internal data class TangemPayClosingCard(
 internal data class TangemPayClosedCard(
     val userWalletId: UserWalletId,
     val cardId: String,
+)
+
+internal data class TangemPayNoMailAppCard(
+    val userWalletId: UserWalletId,
+    val cardId: String,
+    val error: NoMailAppError,
 )

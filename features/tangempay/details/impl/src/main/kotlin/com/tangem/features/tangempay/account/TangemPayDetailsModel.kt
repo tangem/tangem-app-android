@@ -24,6 +24,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
@@ -359,8 +360,19 @@ internal class TangemPayDetailsModel @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = paySupportContext,
-            )
+            ).onLeft { error -> openPaySupportAddress(error = error, paySupportContext = paySupportContext) }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, paySupportContext: PaySupportContext?) {
+        val sourceId = paySupportContext?.source?.id ?: return
+        bottomSheetNavigation.activate(
+            TangemPayDetailsNavigation.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     override fun onCardIssueFailedBannerDismissed() {
@@ -393,7 +405,7 @@ internal class TangemPayDetailsModel @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = paySupportContext,
-            )
+            ).onLeft { error -> openPaySupportAddress(error = error, paySupportContext = paySupportContext) }
         }
     }
 

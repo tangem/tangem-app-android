@@ -1,5 +1,6 @@
 package com.tangem.features.tangempay.card.closure
 
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.features.tangempay.tangemPayCard
 import arrow.core.left
 import arrow.core.right
@@ -49,6 +50,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import com.tangem.core.ui.R as CoreUiR
+import java.io.File
 
 internal class TangemPayCardCloseCoordinatorTest {
 
@@ -252,6 +254,23 @@ internal class TangemPayCardCloseCoordinatorTest {
                     ),
                 )
             }
+        }
+
+        @Test
+        fun `GIVEN no mail app WHEN contactSupport THEN no-mail card emitted with the error`() = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            val error = NoMailAppError(address = "support@tangempay.com", attachment = File("log.zip"))
+            coEvery { sendFeedbackEmailUseCase(any(), any()) } returns error.left()
+            val noMailAppCards = getEmittedValues(coordinator.noMailAppCards)
+
+            // Act
+            coordinator.contactSupport(CARD)
+
+            // Assert
+            assertThat(noMailAppCards).containsExactly(
+                TangemPayNoMailAppCard(userWalletId = USER_WALLET_ID, cardId = CARD_ID, error = error),
+            )
         }
 
         @Test

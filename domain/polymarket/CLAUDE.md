@@ -91,6 +91,7 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - The outcome stays in the runner until the host acknowledges it; nothing offers Activate while an operation runs.
 - A listed signer is ours only with scopes exactly `{CLOB}` and the record's `validUntil` to the second.
   Readiness and reconciliation share it; the own key listed with other terms is foreign, missing and not traded.
+- The session key signs an order only when its BFF record is scoped to `CLOB` alone too (iOS #8329).
 - Readiness lives in memory only, as on iOS: reconciliation restores it from the signer list (Predictions screens,
   fast trading settings, and an order sheet whose held key is not tradable). An unread signer list drops it: the
   owner signs until a read lists the key again.

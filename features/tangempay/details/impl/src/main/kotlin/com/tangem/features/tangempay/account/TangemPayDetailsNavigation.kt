@@ -45,6 +45,10 @@ internal sealed class TangemPayDetailsNavigation {
     data class VaBankingDetailsError(val productInstanceId: String) : TangemPayDetailsNavigation()
 
     @Serializable
+    data class PaySupportAddress(val address: String, val sourceId: String, val logsPath: String?) :
+        TangemPayDetailsNavigation()
+
+    @Serializable
     data class TransactionDetails(
         val transaction: TangemPayTxHistoryItem,
         val isBalanceHidden: Boolean,

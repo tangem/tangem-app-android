@@ -26,6 +26,7 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
@@ -107,6 +108,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.io.File
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -586,6 +588,37 @@ internal class MoneyAccountDetailsModelTest {
             coVerify(exactly = 1) { sendFeedbackEmailUseCase(supportEmailType(), model.expectedContext) }
             detailsModel.onDestroy()
         }
+
+        @ParameterizedTest
+        @MethodSource("provideNoMailAppModels")
+        fun `GIVEN no mail app WHEN support opened THEN pay support sheet opened`(model: NoMailAppModel) = runTest {
+            // Arrange
+            every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+            coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
+                NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
+            val detailsModel = createModel(activeAccount(balance = balance()))
+            val openedSheets = detailsModel.bottomSheetNavigation.trackSlot()
+            advanceUntilIdle()
+
+            // Act
+            detailsModel.openSupport(model.entryPoint)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(openedSheets.last()).isEqualTo(
+                MoneyAccountDetailsNavigation.PaySupportAddress(
+                    address = SUPPORT_ADDRESS,
+                    sourceId = model.sourceId,
+                    logsPath = "log.zip",
+                ),
+            )
+            detailsModel.onDestroy()
+        }
+
+        private fun provideNoMailAppModels() = listOf(
+            NoMailAppModel(entryPoint = SupportEntryPoint.ACCOUNT_MENU, sourceId = "money_account_menu"),
+            NoMailAppModel(entryPoint = SupportEntryPoint.BANK_DETAILS_ERROR, sourceId = "virtual_account_error"),
+        )
 
         private fun MoneyAccountDetailsModel.openSupport(entryPoint: SupportEntryPoint) = when (entryPoint) {
             SupportEntryPoint.ACCOUNT_MENU -> menuItem(resourceReference(R.string.tangempay_pay_support)).onClick()
@@ -1726,6 +1759,8 @@ internal class MoneyAccountDetailsModelTest {
 
     enum class SupportEntryPoint { ACCOUNT_MENU, BANK_DETAILS_ERROR }
 
+    data class NoMailAppModel(val entryPoint: SupportEntryPoint, val sourceId: String)
+
     data class SupportRoutingModel(
         val entryPoint: SupportEntryPoint,
         val isRoutingEnabled: Boolean,
@@ -1844,6 +1879,7 @@ internal class MoneyAccountDetailsModelTest {
 
     private companion object {
         const val CUSTOMER_ID = "customer"
+        const val SUPPORT_ADDRESS = "support@tangem.com"
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val PRODUCT_INSTANCE_ID = "instance-1"
         const val TERMS_URL = "https://paera.com/tangempay"

@@ -15,6 +15,7 @@ import com.tangem.core.ui.message.ToastMessage
 import com.tangem.core.ui.message.bottomSheetMessage
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
@@ -203,7 +204,7 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
             sendFeedbackEmailUseCase(
                 type = kycRequiredFeedbackEmailType(userWalletId, customerId),
                 paySupportContext = context,
-            )
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
     }
 
@@ -244,8 +245,18 @@ internal class TangemPayClickIntentsImplementor @Inject constructor(
                     customerId = customerId,
                 ),
                 paySupportContext = context,
-            )
+            ).onLeft { error -> context?.let { openPaySupportAddress(error = error, sourceId = it.source.id) } }
         }
+    }
+
+    private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {
+        router.dialogNavigation.activate(
+            WalletDialogConfig.PaySupportAddress(
+                address = error.address,
+                sourceId = sourceId,
+                logsPath = error.attachment?.path,
+            ),
+        )
     }
 
     override fun onOnboardingBannerClick(userWalletId: UserWalletId) {
