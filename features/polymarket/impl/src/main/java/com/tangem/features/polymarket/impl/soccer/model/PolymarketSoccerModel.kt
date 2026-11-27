@@ -168,6 +168,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 eventId = target.eventId,
                 marketId = target.marketId,
                 assetId = target.assetId,
+                market = event?.findChildMarket(marketId = target.marketId),
             ),
         )
     }
