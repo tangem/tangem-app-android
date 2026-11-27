@@ -103,12 +103,11 @@ private fun LazyListScope.contentItems(content: CollectiblesDiscoveryUM.ContentU
                 key = { row -> "row_" + row.id },
                 contentType = { DiscoveryListKeys.CONTENT_TYPE_PACK_ROW },
             ) { row ->
-                PackRow(
-                    row = row,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .alpha(if (content.isReloading) 0.4f else 1f),
-                )
+                if (content.isReloading) {
+                    CollectiblesPackRowSkeleton()
+                } else {
+                    PackRow(row = row, modifier = Modifier.padding(horizontal = 16.dp))
+                }
             }
             nextPageItem(nextPage = content.nextPage)
         }
