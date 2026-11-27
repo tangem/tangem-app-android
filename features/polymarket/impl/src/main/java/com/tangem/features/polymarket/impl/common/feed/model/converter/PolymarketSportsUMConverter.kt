@@ -15,6 +15,7 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketEventRowUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketOutcomeUM
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketSportsUM
+import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import java.util.Locale
@@ -24,7 +25,10 @@ internal class PolymarketSportsUMConverter(
     private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
 ) {
 
-    fun convert(game: PolymarketSportsState.Game): PolymarketSportsUM = game.toSportsUM()
+    fun convert(event: PolymarketEvent, game: PolymarketSportsState.Game): PolymarketSportsUM {
+        val sports = game.toSportsUM()
+        return if (isAwayLeading(event, game)) sports.mirrored() else sports
+    }
 
     fun outcomes(
         event: PolymarketEvent,
@@ -35,12 +39,15 @@ internal class PolymarketSportsUMConverter(
         val home = restTeam(event, game.home) ?: return null
         val away = restTeam(event, game.away) ?: return null
         if (home == away) return null
-        val ordered = moneylineChoices(event = event, home = home, away = away) ?: return null
+        val isAwayLeading = isAwayLeading(event, game)
+        val ordered = moneylineChoices(event = event, home = home, away = away)
+            ?.leadingFirst(isAwayLeading)
+            ?: return null
         val titles = PolymarketOutcomeButtonTitle.convert(
             listOf(home.name, away.name),
             listOf(home, away),
             isTeamAbbreviationEnabled,
-        )
+        ).leadingFirst(isAwayLeading)
         return PolymarketEventRowUM(
             marketId = ordered.first().marketId,
             title = null,
@@ -61,6 +68,14 @@ internal class PolymarketSportsUMConverter(
             }.toImmutableList(),
         )
     }
+
+    private fun isAwayLeading(event: PolymarketEvent, game: PolymarketSportsState.Game): Boolean =
+        !event.isSoccerMatch && game.away?.restIndex == 0
+
+    private fun PolymarketSportsUM.mirrored(): PolymarketSportsUM =
+        copy(home = away, away = home, homeScore = awayScore, awayScore = homeScore)
+
+    private fun <T> List<T>.leadingFirst(isAwayLeading: Boolean): List<T> = if (isAwayLeading) reversed() else this
 
     private fun restTeam(event: PolymarketEvent, side: PolymarketSportsState.Team?): PolymarketTeam? {
         val index = side?.restIndex ?: return null

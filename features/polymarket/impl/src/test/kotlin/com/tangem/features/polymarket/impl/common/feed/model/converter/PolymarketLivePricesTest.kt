@@ -131,7 +131,7 @@ internal class PolymarketLivePricesTest {
         val home = PolymarketTeam("Home", "HME", null, null, "home")
         val away = PolymarketTeam("Away", "AWY", null, null, "away")
         val event = event().copy(
-            isLive = false, gameId = "1", teams = listOf(away, home), totalMarketsCount = 3,
+            isLive = false, gameId = "1", teams = listOf(away, home), totalMarketsCount = 3, eventType = "soccer",
             markets = listOf("Away", "Draw (Home vs Away)", "Home").map { label ->
                 createPolymarketMarket(
                     id = label, groupItemTitle = label,

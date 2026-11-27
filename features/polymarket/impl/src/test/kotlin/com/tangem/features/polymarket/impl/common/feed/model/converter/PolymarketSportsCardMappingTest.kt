@@ -45,17 +45,18 @@ internal class PolymarketSportsCardMappingTest {
         // Assert
         assertThat(actual.hiddenMarketsCount).isEqualTo(regular.hiddenMarketsCount)
         if (model.shouldShowSports) {
-            assertThat(actual.sports?.home?.name).isEqualTo(stringReference("Home"))
-            assertThat(actual.sports?.away?.name).isEqualTo(stringReference("Away"))
+            val names = if (model.isAwayLeading) listOf("Away", "Home") else listOf("Home", "Away")
+            val scores = if (model.isAwayLeading) listOf("2", "1") else listOf("1", "2")
+            val assets = if (model.isAwayLeading) listOf("away", "home") else listOf("home", "away")
+            assertThat(listOf(actual.sports?.home?.name, actual.sports?.away?.name))
+                .containsExactlyElementsIn(names.map(::stringReference)).inOrder()
             assertThat(actual.sports?.isLive).isEqualTo(model.shouldShowLiveBadge)
-            assertThat(actual.sports?.homeScore).isEqualTo("1")
-            assertThat(actual.sports?.awayScore).isEqualTo("2")
+            assertThat(listOf(actual.sports?.homeScore, actual.sports?.awayScore))
+                .containsExactlyElementsIn(scores).inOrder()
             assertThat(actual.sports?.period).isEqualTo(model.game.period)
             assertThat(actual.rows).hasSize(1)
-            assertThat(actual.rows.single().outcomes.map { it.assetId }).containsExactly("home", "away").inOrder()
-            assertThat(clicks).containsExactly(
-                Triple("event-1", "market-1", "home"), Triple("event-1", "market-1", "away"),
-            ).inOrder()
+            assertThat(actual.rows.single().outcomes.map { it.assetId }).containsExactlyElementsIn(assets).inOrder()
+            assertThat(clicks).containsExactlyElementsIn(assets.map { Triple("event-1", "market-1", it) }).inOrder()
         } else {
             assertThat(actual.withoutActions()).isEqualTo(regular.withoutActions())
             assertThat(clicks).containsExactlyElementsIn(
@@ -72,7 +73,7 @@ internal class PolymarketSportsCardMappingTest {
                 createPolymarketOutcome(assetId = "away", title = "Away", probability = BigDecimal("0.4")),
                 createPolymarketOutcome(assetId = "home", title = "Home", probability = BigDecimal("0.6")),
             ))),
-        ).copy(gameId = "11", teams = listOf(away, home))
+        ).copy(gameId = "11", teams = listOf(away, home), eventType = "soccer")
         val game = PolymarketSportsState.Game(
             gameId = "11", score = PolymarketSportsState.Score(1, 2), period = "Q3", isLive = true, isEnded = false,
             home = PolymarketSportsState.Team(home, 1), away = PolymarketSportsState.Team(away, 0), isStale = false,
@@ -106,6 +107,17 @@ internal class PolymarketSportsCardMappingTest {
                 game,
             ),
             Fixture("missing ordering resolved by domain", match.copy(teams = listOf(away, home.copy(ordering = null))), game, isMoneyline = true),
+            Fixture("not soccer", match.copy(eventType = "basketball"), game, isMoneyline = true, isAwayLeading = true),
+            Fixture(
+                "not soccer, sides resolved by domain",
+                match.copy(eventType = "basketball", teams = listOf(away.copy(ordering = null), home.copy(ordering = null))),
+                game.copy(
+                    home = PolymarketSportsState.Team(home.copy(ordering = null), 1),
+                    away = PolymarketSportsState.Team(away.copy(ordering = null), 0),
+                ),
+                isMoneyline = true,
+                isAwayLeading = true,
+            ),
             Fixture("different game", match.copy(gameId = "22"), game),
         )
         return fixtures.flatMap { fixture ->
@@ -126,6 +138,7 @@ internal class PolymarketSportsCardMappingTest {
                         isEnabled = isEnabled,
                         shouldShowLiveBadge = stage == Stage.Live,
                         shouldShowSports = isEnabled && fixture.isMoneyline && stage != Stage.Prematch,
+                        isAwayLeading = fixture.isAwayLeading,
                     )
                 }
             }
@@ -146,6 +159,7 @@ internal class PolymarketSportsCardMappingTest {
         val event: PolymarketEvent,
         val game: PolymarketSportsState.Game,
         val isMoneyline: Boolean = false,
+        val isAwayLeading: Boolean = false,
     )
 
     data class Model(
@@ -155,5 +169,6 @@ internal class PolymarketSportsCardMappingTest {
         val isEnabled: Boolean,
         val shouldShowLiveBadge: Boolean,
         val shouldShowSports: Boolean,
+        val isAwayLeading: Boolean,
     )
 }
