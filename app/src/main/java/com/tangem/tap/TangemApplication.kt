@@ -24,6 +24,7 @@ import com.tangem.domain.apptheme.GetAppThemeModeUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.lib.auth.devicekey.DeviceKeyManager
 import com.tangem.lib.auth.session.DeviceRegistrar
+import com.tangem.tap.common.analytics.toABTestsUser
 import com.tangem.tap.common.images.createCoilImageLoader
 import com.tangem.tap.common.log.TangemLoggingInitializer
 import com.tangem.tap.domain.walletregistration.WalletRegistrationLauncher
@@ -170,6 +171,7 @@ open class TangemApplication : Application(), ImageLoaderFactory, Configuration.
         initOpenTelemetry()
 
         abTestsManager.init()
+        setABTestsLaunchWallets()
 
         appScope.launch {
             launch(Dispatchers.IO) {
@@ -183,6 +185,15 @@ open class TangemApplication : Application(), ImageLoaderFactory, Configuration.
     }
 
     override fun newImageLoader(): ImageLoader = createCoilImageLoader(context = this)
+
+    private fun setABTestsLaunchWallets() {
+        appScope.launch {
+            val userWallets = runSuspendCatching { userWalletsListRepository.userWalletsSync() }
+                .onFailure { error -> TangemLogger.e("AB tests: failed to load the launch wallets", error) }
+                .getOrDefault(emptyList())
+            abTestsManager.setLaunchWallets(userWallets.map { it.toABTestsUser() })
+        }
+    }
 
     private fun loadNativeLibraries() {
         System.loadLibrary("TrustWalletCore")
