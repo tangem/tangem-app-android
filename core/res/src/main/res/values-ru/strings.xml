@@ -1724,6 +1724,8 @@
   <string name="money_account_main_status_dialog_view_status">Посмотреть статус</string>
   <string name="money_account_main_status_failed">Ошибка</string>
   <string name="money_account_main_status_verification">Верификация в процессе…</string>
+  <string name="money_account_main_status_yield_mode_disabled">Режим доходности отключён</string>
+  <string name="money_account_main_status_yield_mode_enabled">Режим доходности включён</string>
   <string name="money_account_onboarding_currency_card_caption">Валюта счёта</string>
   <string name="money_account_onboarding_description">Работает как обычный банковский счёт. Но на базе крипты и полностью под вашим контролем.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay — не банк. Реквизиты счёта предоставляет SSB Bank. Средства хранятся в виде USDC, а не вкладов в SSB Bank. USDC не застрахован FDIC.</string>
@@ -1751,6 +1753,7 @@
   <string name="money_account_send_pay_button">Оплатить %s</string>
   <string name="money_account_send_rate_lock">Курс зафиксирован на %s</string>
   <string name="money_account_send_recipient_gets">Получатель получит</string>
+  <string name="money_account_send_send_button">Отправить %s</string>
   <string name="money_account_send_unavailable_description">Попробуйте снова через 5 минут</string>
   <string name="money_account_send_unavailable_title">Операция сейчас недоступна</string>
   <string name="news_all_news">Все новости</string>
@@ -2948,10 +2951,17 @@
   <string name="swapping_high_price_impact_title">Высокое влияние на цену</string>
   <string name="swapping_insufficient_funds">Недостаточно средств</string>
   <string name="swapping_insufficient_funds_description">Недостаточно средств для завершения транзакции. Уменьшите сумму получения или добавьте больше средств</string>
+  <string name="swapping_liquidity_exceeded_text">Этот обмен превышает доступную ликвидность и приведет к значительно худшему курсу. Попробуйте уменьшить сумму, выбрать другого провайдера или другой токен.</string>
+  <string name="swapping_liquidity_impact_text">Выбранный размер обмена может значительно повлиять на цену. Вы получите меньше, чем по текущему рыночному курсу. Попробуйте уменьшить сумму, выбрать другого провайдера или другой токен.</string>
+  <string name="swapping_liquidity_impact_title">Влияние на ликвидность</string>
   <string name="swapping_permission_header">Дать разрешение</string>
+  <string name="swapping_rate_experience_button">Оценить</string>
+  <string name="swapping_rate_experience_sheet_title">Как прошел обмен?</string>
   <string name="swapping_rate_experience_title">Оцените ваш опыт взаимодействия с провайдером</string>
   <string name="swapping_rate_feedback_placeholder">Оставьте отзыв (необязательно)</string>
+  <string name="swapping_rate_feedback_sent">Отзыв отправлен</string>
   <string name="swapping_rate_feedback_submit">Отправить отзыв</string>
+  <string name="swapping_rate_feedback_subtitle">Вы можете оставить дополнительный отзыв</string>
   <string name="swapping_rate_feedback_title">Что повлияло на вашу оценку?</string>
   <string name="swapping_swap_action">Обменять</string>
   <string name="swapping_swap_action_in_progress">Обмен…</string>
@@ -3544,6 +3554,12 @@
   <string name="tangempay_withdraw_bank_error_recipient_region">Переводы в регион получателя сейчас недоступны</string>
   <string name="tangempay_withdraw_bank_error_region_title">Переводы недоступны</string>
   <string name="tangempay_withdraw_bank_error_sender_region">Переводы из вашего региона сейчас недоступны</string>
+  <plurals name="tangempay_withdraw_bank_eta_business_days">
+    <item quantity="one">%d рабочий день</item>
+    <item quantity="few">%d рабочих дня</item>
+    <item quantity="many">%d рабочих дней</item>
+    <item quantity="other">%d рабочего дня</item>
+  </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">В тот же рабочий день</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">За несколько минут</string>
   <string name="tangempay_withdraw_bank_field_account_number">Номер счёта</string>
@@ -3714,6 +3730,7 @@
   <string name="twins_recreate_toolbar">Tangem Twin</string>
   <string name="twins_recreate_warning">Это действие необратимо. У вас не будет доступа к старому кошельку.</string>
   <string name="twins_scan_twin_with_number">Приложите twin-карту с номером %s и не убирайте до окончания операции</string>
+  <string name="tx_history_details_get_help_button">Помощь</string>
   <string name="tx_history_onramp_top_up">Пополнение</string>
   <string name="tx_history_onramp_topped_up">Пополнено</string>
   <string name="tx_history_you_paid">Вы заплатили</string>

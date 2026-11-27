@@ -1712,6 +1712,8 @@
   <string name="money_account_main_status_dialog_view_status">Переглянути статус</string>
   <string name="money_account_main_status_failed">Помилка</string>
   <string name="money_account_main_status_verification">Верифікація в процесі…</string>
+  <string name="money_account_main_status_yield_mode_disabled">Режим дохідності вимкнено</string>
+  <string name="money_account_main_status_yield_mode_enabled">Режим дохідності увімкнено</string>
   <string name="money_account_onboarding_currency_card_caption">Валюта рахунку</string>
   <string name="money_account_onboarding_description">Працює як звичайний банківський рахунок. Але на основі крипти й повністю під вашим контролем.</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay — не банк. Реквізити рахунку надає SSB Bank. Кошти зберігаються у вигляді USDC, а не вкладів у SSB Bank. USDC не застрахований FDIC.</string>
@@ -1739,6 +1741,7 @@
   <string name="money_account_send_pay_button">Сплатити %s</string>
   <string name="money_account_send_rate_lock">Курс зафіксовано на %s</string>
   <string name="money_account_send_recipient_gets">Одержувач отримає</string>
+  <string name="money_account_send_send_button">Надіслати %s</string>
   <string name="money_account_send_unavailable_description">Спробуйте знову через 5 хвилин</string>
   <string name="money_account_send_unavailable_title">Операція зараз недоступна</string>
   <string name="news_all_news">Всі новини</string>
@@ -2935,10 +2938,17 @@
   <string name="swapping_high_price_impact_title">Високий вплив на ціну</string>
   <string name="swapping_insufficient_funds">Недостатньо коштів</string>
   <string name="swapping_insufficient_funds_description">Недостатньо коштів для завершення транзакції. Зменште суму отримання або додайте більше коштів</string>
+  <string name="swapping_liquidity_exceeded_text">Цей обмін перевищує доступну ліквідність і призведе до значно гіршого курсу. Спробуйте зменшити суму, обрати іншого провайдера або інший токен.</string>
+  <string name="swapping_liquidity_impact_text">Вибраний розмір обміну може суттєво вплинути на ціну. Ви отримаєте менше, ніж за поточним ринковим курсом. Спробуйте зменшити суму, обрати іншого провайдера або інший токен.</string>
+  <string name="swapping_liquidity_impact_title">Вплив на ліквідність</string>
   <string name="swapping_permission_header">Надати дозвіл</string>
+  <string name="swapping_rate_experience_button">Оцінити обмін</string>
+  <string name="swapping_rate_experience_sheet_title">Як пройшов обмін?</string>
   <string name="swapping_rate_experience_title">Оцініть ваш досвід взаємодії з провайдером</string>
   <string name="swapping_rate_feedback_placeholder">Залиште відгук (необов\'язково)</string>
+  <string name="swapping_rate_feedback_sent">Відгук надіслано</string>
   <string name="swapping_rate_feedback_submit">Надіслати відгук</string>
+  <string name="swapping_rate_feedback_subtitle">Ви можете залишити додатковий відгук</string>
   <string name="swapping_rate_feedback_title">Що вплинуло на вашу оцінку?</string>
   <string name="swapping_swap_action">Обміняти</string>
   <string name="swapping_swap_action_in_progress">Обмін...</string>
@@ -3531,6 +3541,12 @@
   <string name="tangempay_withdraw_bank_error_recipient_region">Перекази в регіон одержувача наразі недоступні</string>
   <string name="tangempay_withdraw_bank_error_region_title">Перекази недоступні</string>
   <string name="tangempay_withdraw_bank_error_sender_region">Перекази з вашого регіону наразі недоступні</string>
+  <plurals name="tangempay_withdraw_bank_eta_business_days">
+    <item quantity="one">%d робочий день</item>
+    <item quantity="few">%d робочі дні</item>
+    <item quantity="many">%d робочих днів</item>
+    <item quantity="other">%d робочого дня</item>
+  </plurals>
   <string name="tangempay_withdraw_bank_eta_same_business_day">Того ж робочого дня</string>
   <string name="tangempay_withdraw_bank_eta_within_minutes">За кілька хвилин</string>
   <string name="tangempay_withdraw_bank_field_account_number">Номер рахунку</string>
@@ -3701,6 +3717,7 @@
   <string name="twins_recreate_toolbar">Tangem Twin</string>
   <string name="twins_recreate_warning">Ця дія є незворотною. Ви не матимете доступу до старого гаманця.</string>
   <string name="twins_scan_twin_with_number">Прикладіть twin-картку з номером %s та не прибирайте її до завершення операції</string>
+  <string name="tx_history_details_get_help_button">Допомога</string>
   <string name="tx_history_onramp_top_up">Поповнення</string>
   <string name="tx_history_onramp_topped_up">Поповнено</string>
   <string name="tx_history_you_paid">Ви заплатили</string>

@@ -8,6 +8,7 @@ import com.tangem.features.tangempay.card.details.CardDetailsEventListener
 import com.tangem.features.tangempay.card.details.DefaultCardDetailsEventListener
 import com.tangem.features.tangempay.cashback.api.TangemPayCashbackComponent
 import com.tangem.features.tangempay.cashback.impl.DefaultTangemPayCashbackComponent
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayBankTransferOnrampDetailsComponent
 import com.tangem.features.tangempay.components.TangemPayBankingDetailsErrorComponent
 import com.tangem.features.tangempay.components.TangemPayCampaignIssueCardComponent
@@ -17,6 +18,7 @@ import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetC
 import com.tangem.features.tangempay.components.TangemPayWithdrawHubComponent
 import com.tangem.features.tangempay.orderCard.api.TangemPayOrderCardComponent
 import com.tangem.features.tangempay.orderCard.impl.DefaultTangemPayOrderCardComponent
+import com.tangem.features.tangempay.support.DefaultPaySupportAddressComponent
 import com.tangem.features.tangempay.tiers.select.DefaultTangemPaySelectPlanComponent
 import com.tangem.features.tangempay.txhistory.details.TangemPayTxHistoryDetailsComponent
 import com.tangem.features.tangempay.withdraw.hub.DefaultTangemPayWithdrawHubComponent
@@ -75,6 +77,12 @@ internal interface TangemPayDetailsFeatureModule {
     fun bindTangemPayBankTransferOnrampDetailsComponentFactory(
         factory: DefaultTangemPayBankTransferOnrampDetailsComponent.Factory,
     ): TangemPayBankTransferOnrampDetailsComponent.Factory
+
+    @Binds
+    @Singleton
+    fun bindPaySupportAddressComponentFactory(
+        factory: DefaultPaySupportAddressComponent.Factory,
+    ): PaySupportAddressComponent.Factory
 
     @Binds
     @Singleton

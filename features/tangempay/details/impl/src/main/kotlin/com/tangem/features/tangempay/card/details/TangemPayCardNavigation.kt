@@ -20,6 +20,10 @@ internal sealed class TangemPayCardNavigation {
     data class ReissueCard(val card: TangemPayCard) : TangemPayCardNavigation()
 
     @Serializable
+    data class PaySupportAddress(val address: String, val sourceId: String, val logsPath: String?) :
+        TangemPayCardNavigation()
+
+    @Serializable
     data class ReissuePlasticCard(
         val userWalletId: UserWalletId,
         val sourceProductInstanceId: String,

@@ -3,9 +3,11 @@ package com.tangem.screens
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.BaseBottomSheetTestTags
+import com.tangem.core.ui.test.PortfolioSelectorTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
+import androidx.compose.ui.test.hasText as withText
 
 /**
  * The shared portfolio (account) picker bottom sheet — the one behind 'Add tokens' in Add & Manage and
@@ -20,6 +22,13 @@ class PortfolioSelectorPageObject(semanticsProvider: SemanticsNodeInteractionsPr
 
     fun portfolioOption(portfolioName: String): KNode = child {
         hasText(portfolioName)
+        useUnmergedTree = true
+    }
+
+    fun walletItemWithBadge(walletName: String, badge: String): KNode = child {
+        hasTestTag(PortfolioSelectorTestTags.WALLET_ITEM)
+        hasAnyDescendant(withText(walletName))
+        hasAnyDescendant(withText(badge))
         useUnmergedTree = true
     }
 }

@@ -32,6 +32,7 @@ dependencies {
 
     // region Other libraries
     implementation(deps.amplitude.experiment)
+    implementation(deps.amplitude.analytics.connector)
     // endregion
 
     // region Core modules

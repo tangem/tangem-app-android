@@ -36,6 +36,9 @@ internal sealed interface CollectiblesRoute : Route {
     data object Inventory : CollectiblesRoute
 
     @Serializable
+    data object ActivityLog : CollectiblesRoute
+
+    @Serializable
     data class NftDetails(
         val nftAddress: String,
         val ownership: CollectibleNftOwnership,

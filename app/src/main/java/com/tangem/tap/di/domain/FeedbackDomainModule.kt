@@ -36,8 +36,13 @@ internal object FeedbackDomainModule {
     fun provideGetFeedbackEmailUseCase(
         feedbackRepository: FeedbackRepository,
         @ApplicationContext context: Context,
+        featureToggles: FeedbackFeatureToggles,
     ): SendFeedbackEmailUseCase {
-        return SendFeedbackEmailUseCase(feedbackRepository = feedbackRepository, resources = context.resources)
+        return SendFeedbackEmailUseCase(
+            feedbackRepository = feedbackRepository,
+            resources = context.resources,
+            featureToggles = featureToggles,
+        )
     }
 
     @Provides

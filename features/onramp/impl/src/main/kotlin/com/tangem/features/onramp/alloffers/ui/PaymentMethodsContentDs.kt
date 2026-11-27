@@ -142,7 +142,7 @@ private fun PaymentMethodIconDs(method: OnrampPaymentMethod, modifier: Modifier 
             .size(40.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(tileColor)
-            .padding(10.dp)
+            .padding(6.dp)
             .testTag(SelectPaymentMethodBottomSheetTestTags.PAYMENT_METHOD_ICON),
         model = ImageRequest.Builder(context = LocalContext.current)
             .data(method.themedImageUrl())

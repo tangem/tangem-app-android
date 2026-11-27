@@ -71,7 +71,7 @@ internal class DefaultEarnProductSummaryProducer @AssistedInject constructor(
                 id = source.id,
                 isProduct = false,
                 summaries = source.rates(params.userWalletId).map { rates ->
-                    EarnSummaries(byCurrency = rates.mapValues { (_, entry) -> entry.toSummary(source.id) })
+                    EarnSummaries(byCurrency = rates.mapValues { (_, entry) -> listOf(entry.toSummary(source.id)) })
                 },
             )
         }
@@ -144,11 +144,11 @@ internal class DefaultEarnProductSummaryProducer @AssistedInject constructor(
     private fun List<ProductFrame.Loaded>.byCurrency(): Map<CryptoCurrency.ID, List<EarnProductSummary>> =
         flatMap { it.summaries.entries }
             .groupBy({ it.key }, { it.value })
-            .mapValues { (_, list) -> list.sortedWith(order) }
+            .mapValues { (_, lists) -> lists.flatten().sortedWith(order) }
 
     /** The last answer of a feed that failed: the data stays, only its source says that it is cache now. */
     private fun ProductFrame.Loaded.asCached() = copy(
-        summaries = summaries.mapValues { (_, summary) -> summary.copy(source = StatusSource.ONLY_CACHE) },
+        summaries = summaries.mapValues { (_, offers) -> offers.map { it.copy(source = StatusSource.ONLY_CACHE) } },
         isCached = true,
         loadingCurrencies = emptySet(),
     )
@@ -180,7 +180,7 @@ internal class DefaultEarnProductSummaryProducer @AssistedInject constructor(
         }
 
         data class Loaded(
-            val summaries: Map<CryptoCurrency.ID, EarnProductSummary>,
+            val summaries: Map<CryptoCurrency.ID, List<EarnProductSummary>>,
             override val isProduct: Boolean,
             val isCached: Boolean = false,
             val loadingCurrencies: Set<CryptoCurrency.ID> = emptySet(),
@@ -190,11 +190,12 @@ internal class DefaultEarnProductSummaryProducer @AssistedInject constructor(
                 StatusSource.ONLY_CACHE
             } else {
                 val loading = listOfNotNull(StatusSource.CACHE.takeIf { loadingCurrencies.isNotEmpty() })
-                (summaries.values.map { it.source } + loading).getResultStatusSource()
+                (summaries.values.flatten().map { it.source } + loading).getResultStatusSource()
             }
 
             val pendingCurrencies: Set<CryptoCurrency.ID> =
-                loadingCurrencies + summaries.filterValues { it.source == StatusSource.CACHE }.keys
+                loadingCurrencies + summaries.filterValues { offers -> offers.any { it.source == StatusSource.CACHE } }
+                    .keys
         }
     }
 

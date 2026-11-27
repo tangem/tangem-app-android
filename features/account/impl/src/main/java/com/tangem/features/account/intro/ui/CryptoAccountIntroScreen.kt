@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -35,6 +36,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_shield_checkmark_20
+import com.tangem.core.ui.test.accounts.CryptoAccountIntroTestTags
 import com.tangem.features.account.intro.ui.state.CryptoAccountIntroUM
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -144,7 +146,8 @@ private fun Footer(isContinueLoading: Boolean, onContinueClick: () -> Unit, modi
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 16.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag(CryptoAccountIntroTestTags.CONTINUE_BUTTON),
             variant = TangemButton.Variant.Primary,
             size = TangemButton.Size.X12,
             isLoading = isContinueLoading,
