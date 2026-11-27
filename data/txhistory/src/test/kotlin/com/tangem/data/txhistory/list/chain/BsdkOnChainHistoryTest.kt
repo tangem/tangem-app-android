@@ -11,6 +11,7 @@ import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryEnvironment
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryState
 import com.tangem.domain.txhistory.model.ExpressTx
@@ -27,6 +28,7 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.PaginationStatus
 import com.tangem.test.core.getEmittedValues
+import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -64,6 +66,7 @@ internal class BsdkOnChainHistoryTest {
     private val finishedJointTransfers = mockk<FinishedJointTransfers> {
         every { observe(any(), any(), any()) } returns flowOf(emptyList())
     }
+    private val txHistoryFeatureToggles = mockk<TxHistoryFeatureToggles>()
 
     // region state mapping
 
@@ -301,6 +304,55 @@ internal class BsdkOnChainHistoryTest {
 
     // endregion
 
+    // region account activation toggle
+
+    @RemoveWithToggle("AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED")
+    @Test
+    fun `GIVEN account activation toggle off WHEN loading THEN activation row is hidden`() = runTest {
+        // Arrange
+        val received = createTxInfo(txHash = "activation", isOutgoing = false)
+        val activation = createTxInfo(
+            txHash = "activation",
+            isOutgoing = false,
+            type = TxInfo.TransactionType.AccountActivation,
+        )
+
+        // Act
+        val states = collect(
+            batchState = state(txs = listOf(received, activation), status = PaginationStatus.EndOfPagination),
+            isAccountActivationEnabled = false,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        assertThat(items).containsExactly(OnChainTx.BSDK(received))
+    }
+
+    @Test
+    fun `GIVEN account activation toggle on WHEN loading THEN activation row is shown`() = runTest {
+        // Arrange
+        val received = createTxInfo(txHash = "activation", isOutgoing = false)
+        val activation = createTxInfo(
+            txHash = "activation",
+            isOutgoing = false,
+            type = TxInfo.TransactionType.AccountActivation,
+        )
+
+        // Act
+        val states = collect(
+            batchState = state(txs = listOf(received, activation), status = PaginationStatus.EndOfPagination),
+            isAccountActivationEnabled = true,
+        )
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        assertThat(items).containsExactly(OnChainTx.BSDK(received), OnChainTx.BSDK(activation))
+    }
+
+    // endregion
+
     // region auto-load
 
     @Test
@@ -358,9 +410,10 @@ internal class BsdkOnChainHistoryTest {
         batchState: BatchListState<Int, PaginationWrapper<TxInfo>>,
         express: List<ExpressTx> = emptyList(),
         usdQuote: BigDecimal? = null,
+        isAccountActivationEnabled: Boolean = true,
     ): List<HistoryState> {
         stubRepository(batchState, express)
-        return getEmittedValues(createSut(usdQuote).history())
+        return getEmittedValues(createSut(usdQuote, isAccountActivationEnabled = isAccountActivationEnabled).history())
     }
 
     /**
@@ -407,12 +460,15 @@ internal class BsdkOnChainHistoryTest {
     private fun TestScope.createSut(
         usdQuote: BigDecimal? = null,
         shouldUseCacheWhenOffline: Boolean = false,
+        isAccountActivationEnabled: Boolean = true,
     ): BsdkOnChainHistory {
         coEvery { currencyUSDQuote(rawCurrencyId) } returns usdQuote
+        every { txHistoryFeatureToggles.isAccountActivationEnabled } returns isAccountActivationEnabled
         return BsdkOnChainHistory(
             repository = repository,
             currencyUSDQuote = currencyUSDQuote,
             finishedJointTransfers = finishedJointTransfers,
+            txHistoryFeatureToggles = txHistoryFeatureToggles,
             env = HistoryEnvironment(
                 userWalletId = userWalletId,
                 currency = currency,
