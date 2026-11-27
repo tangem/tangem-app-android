@@ -33,4 +33,6 @@ interface CollectiblesActivityLogRepository {
     suspend fun getEvent(userWalletId: UserWalletId, eventId: String): CollectibleActivityEvent?
 
     fun clearShownEvents(userWalletId: UserWalletId)
+
+    suspend fun clear(userWalletIds: List<UserWalletId>)
 }

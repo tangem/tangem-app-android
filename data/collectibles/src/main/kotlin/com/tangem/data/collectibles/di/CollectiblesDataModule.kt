@@ -16,6 +16,8 @@ import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
 import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
 import com.tangem.data.collectibles.DefaultCollectiblesActivityLogRepository
+import com.tangem.data.collectibles.store.CollectiblesActivityLogDTO
+import com.tangem.data.collectibles.store.CollectiblesActivityLogStore
 import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogRepository
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
 import com.tangem.data.collectibles.store.CollectiblesInventoryStore
@@ -205,6 +207,17 @@ internal interface CollectiblesDataModule {
                     fileName = "collectibles_inventory",
                 ),
                 itemConverter = CollectibleInventoryItemConverter(CollectibleNftConverter(imagesFactory)),
+            )
+        }
+
+        @Provides
+        @Singleton
+        fun provideCollectiblesActivityLogStore(dataStoreFactory: AppDataStoreFactory): CollectiblesActivityLogStore {
+            return CollectiblesActivityLogStore(
+                dataStore = dataStoreFactory.create(
+                    defaultValue = CollectiblesActivityLogDTO(),
+                    fileName = "collectibles_activity_log",
+                ),
             )
         }
 
