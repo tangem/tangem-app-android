@@ -27,7 +27,6 @@ dependencies {
     implementation(projects.core.utils)
 
     /** Features */
-    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.introduction.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.account.api)
@@ -36,9 +35,7 @@ dependencies {
     implementation(projects.features.tangempay.onboarding.api)
 
     /** Domain */
-    implementation(projects.domain.card)
     implementation(projects.domain.common)
-    implementation(projects.domain.demo)
     implementation(projects.domain.wallets)
     implementation(projects.domain.earn)
     implementation(projects.domain.models)
@@ -59,7 +56,6 @@ dependencies {
     /** Other */
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
-    implementation(deps.kotlin.serialization.core)
 
     /** Tests */
     testImplementation(projects.test.core)

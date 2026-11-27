@@ -48,6 +48,7 @@ dependencies {
     testImplementation(deps.test.mockk)
     testImplementation(deps.test.truth)
     testImplementation(tangemDeps.card.core)
+    testImplementation(projects.domain.common)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     // endregion
