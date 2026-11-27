@@ -1,8 +1,8 @@
 package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.features.feed.components.v2.createTestingCoroutineDispatcherProvider
+import com.tangem.features.polymarket.api.PredictionsAvailability
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -20,36 +20,35 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PredictionsBlockModelTest {
 
-    private val abTestsManager: ABTestsManager = mockk()
+    private val predictionsAvailability: PredictionsAvailability = mockk()
 
     @BeforeEach
     fun setUp() {
-        clearMocks(abTestsManager)
+        clearMocks(predictionsAvailability)
     }
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN experiment variant resolved WHEN created THEN block visibility follows it`(
+    fun `GIVEN availability resolved WHEN created THEN block visibility follows it`(
         model: VariantModel,
     ) = runTest {
         // Arrange
-        coEvery { abTestsManager.getValue(key = "twi_1576_polymarket", defaultValue = "off") } returns model.variant
+        coEvery { predictionsAvailability.isAvailable() } returns model.available
 
         // Act
         val blockModel = createModel(testScope = this)
         advanceUntilIdle()
 
         // Assert
-        assertThat(blockModel.isVisible.value).isEqualTo(model.expected)
+        assertThat(blockModel.isVisible.value).isEqualTo(model.available)
         blockModel.onDestroy()
     }
 
     @Test
-    fun `GIVEN variant off at creation WHEN visibility refreshed after variant turns on THEN block becomes visible`() =
+    fun `GIVEN unavailable at creation WHEN refreshed after becoming available THEN block becomes visible`() =
         runTest {
             // Arrange
-            coEvery { abTestsManager.getValue(key = "twi_1576_polymarket", defaultValue = "off") } returnsMany
-                listOf("off", "on")
+            coEvery { predictionsAvailability.isAvailable() } returnsMany listOf(false, true)
             val blockModel = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -62,17 +61,15 @@ internal class PredictionsBlockModelTest {
             blockModel.onDestroy()
         }
 
-    internal data class VariantModel(val variant: String, val expected: Boolean)
+    internal data class VariantModel(val available: Boolean)
 
     private fun provideTestModels() = listOf(
-        VariantModel(variant = "on", expected = true),
-        VariantModel(variant = "off", expected = false),
-        VariantModel(variant = "control", expected = false),
-        VariantModel(variant = "ON", expected = false),
+        VariantModel(available = true),
+        VariantModel(available = false),
     )
 
     private fun createModel(testScope: TestScope): PredictionsBlockModel = PredictionsBlockModel(
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
-        abTestsManager = abTestsManager,
+        predictionsAvailability = predictionsAvailability,
     )
 }
