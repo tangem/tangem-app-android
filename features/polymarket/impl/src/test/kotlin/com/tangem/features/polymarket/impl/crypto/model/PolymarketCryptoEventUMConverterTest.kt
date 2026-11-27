@@ -598,6 +598,47 @@ internal class PolymarketCryptoEventUMConverterTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class Prediction {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN what the user holds of an outcome WHEN convert THEN only a stake marks its button`(
+            model: PredictionModel,
+        ) {
+            // Arrange
+            val event = createCryptoEvent(
+                index = 1,
+                outcomes = listOf(
+                    createPolymarketOutcome(assetId = "up", title = "Up"),
+                    createPolymarketOutcome(assetId = "down", title = "Down"),
+                ),
+            )
+            val state = state(event).copy(
+                positions = listOfNotNull(model.heldShares)
+                    .associate { "up" to createPolymarketPosition(assetId = "up").copy(size = it) },
+                confirming = if (model.isConfirming) setOf("up") else emptySet(),
+            )
+
+            // Act
+            val actual = converter.convert(state, isDescriptionExpanded = false).footer.outcomes
+
+            // Assert
+            assertThat(actual.map(PolymarketCryptoOutcomeUM::hasPrediction))
+                .containsExactly(model.expected, false)
+                .inOrder()
+        }
+
+        private fun provideTestModels() = listOf(
+            PredictionModel(heldShares = null, isConfirming = false, expected = false),
+            PredictionModel(heldShares = BigDecimal("5"), isConfirming = false, expected = true),
+            PredictionModel(heldShares = BigDecimal.ZERO, isConfirming = false, expected = false),
+            PredictionModel(heldShares = null, isConfirming = true, expected = true),
+            PredictionModel(heldShares = BigDecimal.ZERO, isConfirming = true, expected = true),
+        )
+    }
+
     private fun converter(categoryLabel: String? = null) = PolymarketCryptoEventUMConverter(
         categoryLabel = categoryLabel,
         clockFormat = clockFormat,
@@ -630,6 +671,8 @@ internal class PolymarketCryptoEventUMConverterTest {
     }
 
     data class PhaseModel(val nowMillis: Long, val isLive: Boolean, val isEnded: Boolean, val countdown: TextReference?)
+
+    data class PredictionModel(val heldShares: BigDecimal?, val isConfirming: Boolean, val expected: Boolean)
 
     data class PricesModel(
         val nowMillis: Long = duringCryptoWindow(1),
