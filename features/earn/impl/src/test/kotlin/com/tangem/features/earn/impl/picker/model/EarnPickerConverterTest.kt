@@ -22,7 +22,6 @@ import com.tangem.features.earn.impl.picker.ui.state.EarnPickerTab
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnPickerUM.ContentUM
 import com.tangem.features.earn.product.api.product.EarnBlock
-import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRow
@@ -61,8 +60,8 @@ internal class EarnPickerConverterTest {
             calls += Call.Product(id)
         }
 
-        override fun onActionClick(product: EarnProduct, action: EarnAction) {
-            calls += Call.Action(product, action)
+        override fun onActionClick(offerId: EarnProductId, action: EarnAction) {
+            calls += Call.Action(offerId, action)
         }
 
         override fun onBlockedClick(block: EarnBlock) {
@@ -73,8 +72,8 @@ internal class EarnPickerConverterTest {
             calls += Call.AddFunds
         }
 
-        override fun onRetryClick(product: EarnProduct) {
-            calls += Call.Retry(product)
+        override fun onRetryClick(offerId: EarnProductId) {
+            calls += Call.Retry(offerId)
         }
 
         override fun onOverviewRetryClick() {
@@ -126,6 +125,43 @@ internal class EarnPickerConverterTest {
             )
             assertThat(actual).containsExactlyElementsIn(expected).inOrder()
         }
+
+        @Test
+        fun `GIVEN summary with own title WHEN chips built THEN chip shows summary title`() {
+            // Arrange
+            val offerTitle = stringReference("offer title")
+            val summaries = listOf(lendingSummary.copy(title = offerTitle), vaultSummary)
+
+            // Act
+            val actual = convert(summaries = summaries).cardInfos()
+
+            // Assert
+            val expected = listOf(
+                CardInfo(id = "lending", title = offerTitle, rate = lendingSummary.rateText, isSelected = true),
+                CardInfo(id = "vault", title = vault.title, rate = vaultSummary.rateText, isSelected = false),
+            )
+            assertThat(actual).containsExactlyElementsIn(expected).inOrder()
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN selected summary WHEN convert THEN bar title is its own title or the product title`(
+            model: BarTitleModel,
+        ) {
+            // Arrange
+            val summaries = listOf(lendingSummary.copy(title = model.summaryTitle), vaultSummary)
+
+            // Act
+            val actual = convert(summaries = summaries).barTitle
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            BarTitleModel(summaryTitle = stringReference("offer title"), expected = stringReference("offer title")),
+            BarTitleModel(summaryTitle = null, expected = lending.title),
+        )
 
         @Test
         fun `GIVEN a card WHEN its onClick THEN intents get its product id`() {
@@ -291,7 +327,7 @@ internal class EarnPickerConverterTest {
             content.onRetryClick()
 
             // Assert
-            assertThat(calls).containsExactly(Call.Retry(lending))
+            assertThat(calls).containsExactly(Call.Retry(lending.id))
         }
 
         @Test
@@ -385,7 +421,7 @@ internal class EarnPickerConverterTest {
             assertThat(actual.barTitle).isEqualTo(lending.title)
             assertThat(actual.readyContent().description).isEqualTo(ready.description)
             assertThat(actual.cta.text).isEqualTo(ready.primary.label)
-            assertThat(calls).containsExactly(Call.Action(lending, ready.primary.action), Call.Close).inOrder()
+            assertThat(calls).containsExactly(Call.Action(lending.id, ready.primary.action), Call.Close).inOrder()
         }
 
         @Test
@@ -470,6 +506,8 @@ internal class EarnPickerConverterTest {
         CardInfo(id = it.id, title = it.title, rate = it.rate, isSelected = it.isSelected)
     }
 
+    internal data class BarTitleModel(val summaryTitle: TextReference?, val expected: TextReference)
+
     internal data class SectionsModel(val state: EarnProductState.Ready, val expected: List<EarnPickerTab>)
 
     internal data class IncentiveModel(val rate: EarnProductRate?, val hasBadge: Boolean)
@@ -478,10 +516,10 @@ internal class EarnPickerConverterTest {
 
     private sealed interface Call {
         data class Product(val id: EarnProductId) : Call
-        data class Action(val product: EarnProduct, val action: EarnAction) : Call
+        data class Action(val offerId: EarnProductId, val action: EarnAction) : Call
         data class Blocked(val block: EarnBlock) : Call
         data object AddFunds : Call
-        data class Retry(val product: EarnProduct) : Call
+        data class Retry(val offerId: EarnProductId) : Call
         data object OverviewRetry : Call
         data object Incentive : Call
         data class Tab(val tab: EarnPickerTab) : Call

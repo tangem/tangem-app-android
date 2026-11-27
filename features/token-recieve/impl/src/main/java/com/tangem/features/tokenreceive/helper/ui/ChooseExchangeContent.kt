@@ -2,6 +2,7 @@ package com.tangem.features.tokenreceive.helper.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,12 +26,16 @@ import com.tangem.features.tokenreceive.helper.ui.state.ReceiveHelperExchangeIco
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
-internal fun ChooseExchangeContent(state: ChooseExchangeUM, modifier: Modifier = Modifier) {
+internal fun ChooseExchangeContent(
+    state: ChooseExchangeUM,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 8.dp),
+            .padding(top = contentPadding.calculateTopPadding(), bottom = 8.dp),
     ) {
         state.items.forEachIndexed { index, item ->
             key(index) {
@@ -51,6 +56,7 @@ internal fun ChooseExchangeContent(state: ChooseExchangeUM, modifier: Modifier =
 private fun Preview_ChooseExchangeContent() {
     TangemThemePreviewRedesign {
         ChooseExchangeContent(
+            contentPadding = PaddingValues(),
             state = ChooseExchangeUM(
                 items = persistentListOf(
                     ChooseExchangeItemUM(

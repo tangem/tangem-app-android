@@ -467,7 +467,7 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
         @Test
         fun `GIVEN headline without Earn products WHEN convert THEN the staking rate is kept`() {
-            // Arrange — no banner: Earn has no products for the currency (or the Earn toggle is off)
+            // Arrange — no banner: Earn has no products for the currency
             val status = createStatus(currency, createEarnStatusValue(fiatAmount = BigDecimal("100")))
             val converter = createConverter(
                 yieldStakingAvailability = stakingOnlyRate,
