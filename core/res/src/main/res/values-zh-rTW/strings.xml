@@ -1564,6 +1564,8 @@
   <string name="money_account_main_status_dialog_view_status">查看狀態</string>
   <string name="money_account_main_status_failed">失敗</string>
   <string name="money_account_main_status_verification">身分驗證進行中…</string>
+  <string name="money_account_main_status_yield_mode_disabled">收益模式已停用</string>
+  <string name="money_account_main_status_yield_mode_enabled">收益模式已啟用</string>
   <string name="money_account_onboarding_currency_card_caption">帳戶幣別</string>
   <string name="money_account_onboarding_description">像一般銀行帳戶一樣使用。但由加密資產驅動，並完全由您掌控。</string>
   <string name="money_account_onboarding_disclaimer">Tangem Pay 不是銀行。帳戶資訊由 SSB Bank 提供。資金以 USDC 形式持有，而非作為存款存放於 SSB Bank。USDC 不受 FDIC 保險保障。</string>
@@ -1591,6 +1593,7 @@
   <string name="money_account_send_pay_button">支付 %s</string>
   <string name="money_account_send_rate_lock">匯率鎖定 %s</string>
   <string name="money_account_send_recipient_gets">收款人將收到</string>
+  <string name="money_account_send_send_button">傳送 %s</string>
   <string name="money_account_send_unavailable_description">請於 5 分鐘後再試</string>
   <string name="money_account_send_unavailable_title">操作目前無法使用</string>
   <string name="news_all_news">所有新聞</string>

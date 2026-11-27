@@ -546,9 +546,10 @@ internal class PolymarketFeedPaginationTest {
             getEvents = getEvents,
             observeSports = sports ?: mockk(),
             observeQuotes = mockk(),
-            isPhaseTwoEnabled = sports != null,
+            isSportsEnabled = sports != null,
             eventConverter = PolymarketEventUMConverter(
-                onEventClick = {}, onOutcomeClick = { _, _, _ -> }, isPhaseTwoEnabled = sports != null,
+                onEventClick = {}, onOutcomeClick = { _, _, _ -> },
+                isPhaseTwoEnabled = sports != null, isSportsEnabled = sports != null,
             ),
             onStaleData = {},
             shouldCacheFeeds = false,

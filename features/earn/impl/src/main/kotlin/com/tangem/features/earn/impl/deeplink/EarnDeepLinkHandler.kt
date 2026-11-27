@@ -84,11 +84,21 @@ internal class EarnDeepLinkHandler @Inject constructor(
     }
 
     private fun resolveStart(product: String?): EarnFeatureEntry.Start {
-        val productId = product?.lowercase()?.let(::EarnProductId)
-            ?.takeIf { productsRegistry.find(it) != null }
-            ?: return EarnFeatureEntry.Start.Auto
+        val productId = product?.let(::normalizedProductId) ?: return EarnFeatureEntry.Start.Auto
+        val registered = productsRegistry.find(productId) ?: return EarnFeatureEntry.Start.Auto
 
-        return EarnFeatureEntry.Start.Info(productId)
+        return if (registered.hasVariants && productId == registered.id) {
+            EarnFeatureEntry.Start.Picker(preselected = productId)
+        } else {
+            EarnFeatureEntry.Start.Info(productId)
+        }
+    }
+
+    /** The product key is case-insensitive, a variant is passed as is: it may be a case-sensitive provider id */
+    private fun normalizedProductId(product: String): EarnProductId {
+        val raw = EarnProductId(product)
+        val key = raw.productKey.lowercase()
+        return raw.variant?.let { EarnProductId.offer(productKey = key, variant = it) } ?: EarnProductId(key)
     }
 
     private fun openMain(router: Router, reason: String) {

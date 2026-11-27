@@ -340,6 +340,12 @@ sealed class TangemPayAnalyticsEvents(
         event = "Visa Replace Card Confirmed",
     )
 
+    class SupportEmailCopied(sourceId: String) : TangemPayAnalyticsEvents(
+        categoryName = "Visa Card Management",
+        event = "Support Email Copied",
+        params = mapOf(AnalyticsParam.SOURCE to sourceId),
+    )
+
     class CloseCardClicked(source: Source? = null) : TangemPayAnalyticsEvents(
         categoryName = "Visa Card Management",
         event = "Visa Close Card Clicked",

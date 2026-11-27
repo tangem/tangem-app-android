@@ -15,6 +15,7 @@ import com.tangem.domain.feedback.FeedbackFeatureToggles
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportRouting
@@ -26,9 +27,11 @@ import com.tangem.domain.tangempay.repository.TangemPayTxHistoryRepository
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.cashback
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.features.tangempay.paymentTransaction
 import com.tangem.features.tangempay.spendTransaction
+import com.tangem.features.tangempay.trackSlot
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -50,6 +53,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -313,6 +317,32 @@ internal class TangemPayTxHistoryDetailsModelTest {
                 paySupportContext = model.expectedPaySupportContext,
             )
         }
+        detailsModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no mail app WHEN get help clicked THEN pay support sheet opened over the details`() = runTest {
+        // Arrange
+        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+        coEvery { getWalletMetaInfoUseCase.invoke(userWalletId) } returns WALLET_META_INFO.right()
+        coEvery { sendFeedbackEmailUseCase.invoke(any(), any()) } returns
+            NoMailAppError(address = "support@tangem.com", attachment = File("log.zip")).left()
+        val detailsModel = createModel(testScope = this, transaction = paymentTransaction())
+        val openedSheets = detailsModel.paySupportSlotNavigation.trackSlot()
+        advanceUntilIdle()
+
+        // Act
+        detailsModel.uiState.value.buttonState.onClick()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(openedSheets.last()).isEqualTo(
+            PaySupportAddressComponent.Params(
+                address = "support@tangem.com",
+                sourceId = "transaction_details",
+                logsPath = "log.zip",
+            ),
+        )
         detailsModel.onDestroy()
     }
 

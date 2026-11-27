@@ -54,5 +54,9 @@
     {
         "name": "AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED",
         "version": "6.11"
+    },
+    {
+        "name": "AND_19703_PAY_SUPPORT_ADDRESS_CHIP_ENABLED",
+        "version": "undefined"
     }
 ]

@@ -12,6 +12,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.domain.express.models.ExpressError
 import com.tangem.domain.feedback.models.FeedbackEmailType
+import com.tangem.domain.feedback.models.NoMailAppError
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.pay.PaySupportContext
 import com.tangem.domain.feedback.pay.PaySupportSource
@@ -23,6 +24,7 @@ import com.tangem.feature.swap.domain.models.ui.SwapTransactionState
 import com.tangem.feature.swap.models.states.ProviderState
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
+import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
@@ -38,7 +40,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import java.io.File
 import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,6 +88,37 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
         verify { analyticsEventHandler.send(capture(sentEvents)) }
         assertThat(sentEvents.filterIsInstance<Basic.ButtonSupport>()).containsExactly(model.expectedEvent)
         coVerify(exactly = 1) { sendFeedbackEmailUseCase(withdrawalEmail(), model.expectedContext) }
+        swapModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN no mail app WHEN withdrawal error support clicked THEN pay support sheet opened`() = runTest {
+        // Arrange
+        every { feedbackFeatureToggles.isPaySupportRoutingEnabled } returns true
+        coEvery { sendFeedbackEmailUseCase(any(), any()) } returns
+            NoMailAppError(address = SUPPORT_ADDRESS, attachment = File("log.zip")).left()
+        val swapModel = createModelFailingTangemPayWithdrawal()
+        val openedSheets = mutableListOf<PaySupportAddressComponent.Params?>()
+        swapModel.paySupportSlotNavigation.subscribe { event ->
+            openedSheets.add(event.transformer(openedSheets.lastOrNull()))
+        }
+        swapModel.uiState.swapButton.onClick()
+        runCurrent()
+        val alert = slot<DialogMessage>()
+        verify(exactly = 1) { messageSender.send(capture(alert)) }
+
+        // Act
+        alert.captured.firstAction.onClick()
+        runCurrent()
+
+        // Assert
+        assertThat(openedSheets.last()).isEqualTo(
+            PaySupportAddressComponent.Params(
+                address = SUPPORT_ADDRESS,
+                sourceId = "withdrawal_error",
+                logsPath = "log.zip",
+            ),
+        )
         swapModel.onDestroy()
     }
 
@@ -171,6 +206,7 @@ internal class SwapModelTangemPaySupportTest : SwapModelTestBase() {
     private companion object {
         const val CUSTOMER_ID = "customer-id"
         const val TX_ID = "tx-external-id"
+        const val SUPPORT_ADDRESS = "support@tangempay.com"
 
         @JvmStatic
         fun provideTestModels() = listOf(

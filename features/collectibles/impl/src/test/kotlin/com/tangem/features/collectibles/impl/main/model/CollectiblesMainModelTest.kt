@@ -242,7 +242,7 @@ internal class CollectiblesMainModelTest {
 
             // Assert
             assertThat(model.uiState.value.menu.items.map { it.id })
-                .containsExactly("activity_log", "deliveries", "how_it_works", "get_assistance")
+                .containsExactly("activity_log", "how_it_works", "get_assistance")
                 .inOrder()
             model.onDestroy()
         }

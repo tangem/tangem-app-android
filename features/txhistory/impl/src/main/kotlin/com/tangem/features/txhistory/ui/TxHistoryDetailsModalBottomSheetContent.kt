@@ -38,6 +38,7 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.components.transactions.state.TransactionItemUM.Content.Status
 import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds.image.TangemIconUM
+import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModal
 import com.tangem.core.ui.ds2.modal.excludeExitingFromModalHeight
 import com.tangem.core.ui.extensions.plus
@@ -182,6 +183,27 @@ private fun TxHistoryDetailsModalBottomSheetContentUnratedPreview() {
             state = previewTwoAssets(),
             onDismiss = {},
             ratingContent = { modifier -> PreviewRatingCard(modifier = modifier) },
+        )
+    }
+}
+
+@Preview(showBackground = true, device = Devices.PIXEL_7_PRO)
+@Preview(showBackground = true, device = Devices.PIXEL_7_PRO, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun TxHistoryDetailsModalBottomSheetContentActionsRowPreview() {
+    TangemThemePreviewRedesign {
+        TxHistoryDetailsModalBottomSheetContent(
+            state = previewTwoAssets(),
+            onDismiss = {},
+            ratingContent = { modifier ->
+                TangemButton(
+                    modifier = modifier,
+                    variant = TangemButton.Variant.Secondary,
+                    text = stringReference("Rate experience"),
+                    onClick = {},
+                )
+            },
+            isRatingInActionsRow = true,
         )
     }
 }

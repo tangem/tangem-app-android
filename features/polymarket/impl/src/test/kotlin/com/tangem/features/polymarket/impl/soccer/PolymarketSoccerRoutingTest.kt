@@ -52,7 +52,13 @@ internal class PolymarketSoccerRoutingTest {
         val context = context()
 
         // Act
-        val component = route.createEventDetailsComponent(context, enabled, isCryptoUpDownEnabled = false)
+        val component = route.createEventDetailsComponent(
+            context = context,
+            toggles = mockk {
+                every { isPolymarketSoccerMatchEnabled } returns enabled
+                every { isPolymarketCryptoUpDownEnabled } returns false
+            },
+        )
         lifecycle.create()
         lifecycle.start()
         lifecycle.resume()

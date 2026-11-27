@@ -1,5 +1,6 @@
 package com.tangem.data.feedback
 
+import arrow.core.Either
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.core.navigation.email.EmailSender
 import com.tangem.data.feedback.converters.BlockchainInfoConverter
@@ -126,15 +127,15 @@ internal class DefaultFeedbackRepository(
         return appLogsStore.getZipFile(infoLogs = infoLogs, includeAppLog = includeAppLog)
     }
 
-    override fun sendEmail(feedbackEmail: FeedbackEmail) {
-        emailSender.send(
-            EmailSender.Email(
+    override fun sendEmail(feedbackEmail: FeedbackEmail): Either<NoMailAppError, Unit> {
+        return emailSender.send(
+            email = EmailSender.Email(
                 address = feedbackEmail.address,
                 subject = feedbackEmail.subject,
                 message = feedbackEmail.message,
                 attachment = feedbackEmail.file,
             ),
-        )
+        ).mapLeft { NoMailAppError(address = feedbackEmail.address, attachment = feedbackEmail.file) }
     }
 
     private suspend fun getUserWalletById(userWalletId: UserWalletId): UserWallet? {

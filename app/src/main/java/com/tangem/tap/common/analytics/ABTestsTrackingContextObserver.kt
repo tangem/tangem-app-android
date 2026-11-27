@@ -1,7 +1,6 @@
 package com.tangem.tap.common.analytics
 
 import com.tangem.core.abtests.manager.ABTestsManager
-import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.models.wallet.UserWallet
@@ -24,20 +23,13 @@ internal class ABTestsTrackingContextObserver(
     }
 
     override fun setContext(userWallet: UserWallet) {
-        when (userWallet) {
-            is UserWallet.Cold -> abTestsManager.setUserProperties(
-                userId = userWallet.walletId.hashedStringValue,
-                batch = userWallet.scanResponse.card.batchId,
-                productType = userWallet.scanResponse.productType.name,
-                firmware = userWallet.scanResponse.card.firmwareVersion.stringValue,
-            )
-            is UserWallet.Hot -> abTestsManager.setUserProperties(
-                userId = userWallet.walletId.hashedStringValue,
-                batch = null,
-                productType = AnalyticsParam.ProductType.MobileWallet.value,
-                firmware = null,
-            )
-        }
+        val user = userWallet.toABTestsUser()
+        abTestsManager.setUserProperties(
+            userId = user.userId,
+            batch = user.batch,
+            productType = user.productType,
+            firmware = user.firmware,
+        )
     }
 
     override fun eraseContext() {

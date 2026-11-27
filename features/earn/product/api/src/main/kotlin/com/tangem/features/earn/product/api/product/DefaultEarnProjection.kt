@@ -8,7 +8,7 @@ import java.math.RoundingMode
  * The calculator rule of the PRD: the balance compounds monthly at `(1 + netRate)^(1/12)` and the top-up is added at
  * the end of each month. A negative [netRate] counts as zero, so the projection never fails.
  */
-class DefaultEarnProjection(override val netRate: BigDecimal) : EarnProjection {
+data class DefaultEarnProjection(override val netRate: BigDecimal) : EarnProjection {
 
     private val effectiveRate: BigDecimal = netRate.max(BigDecimal.ZERO)
 

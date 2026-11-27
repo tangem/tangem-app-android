@@ -142,10 +142,17 @@ private fun RefreshableList(
 ) {
     val isSearchActive = discoveryState.search.isActive
 
+    FirstRowOnReloadEffect(
+        listState = listState,
+        isReloading = (discoveryState.content as? CollectiblesDiscoveryUM.ContentUM.Content)?.isReloading == true,
+        isEnteringSearch = isSearchActive && lead.areShown,
+    )
+
     val fill = rememberListFill(
         listState = listState,
         rowCount = (discoveryState.content as? CollectiblesDiscoveryUM.ContentUM.Content)?.rows?.size ?: 0,
         hasTabs = discoveryState.hasTabs,
+        isSearchActive = isSearchActive,
     )
     val fillerHeight = rememberFillerHeight(
         fill = fill,
