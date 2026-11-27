@@ -93,27 +93,24 @@ internal class DefaultVaultBatchSender @Inject constructor(
         register(userWalletId, registration)
 
         val sent = mutableListOf<VaultSentTransaction>()
+        val networkId = registration.marketId.networkId
         for (step in registration.transactions) {
-            broadcast(step.rawTransaction, userWalletId, network).fold(
-                ifLeft = { error ->
-                    if (!isNonceTaken(userWalletId, network, step)) {
-                        reportInBackground(
-                            userWalletId = userWalletId,
-                            networkId = registration.marketId.networkId,
-                            step = step,
-                            result = EarnVaultSendResult.Failed(error.getDescription()),
-                        )
-                        raise(VaultSendError.StepFailed(sent = sent.toList(), failedStep = step.type, error = error))
-                    }
-                },
-                ifRight = {
+            broadcast(step.rawTransaction, userWalletId, network).onLeft { error ->
+                if (!isNonceTaken(userWalletId, network, step)) {
                     reportInBackground(
                         userWalletId = userWalletId,
-                        networkId = registration.marketId.networkId,
+                        networkId = networkId,
                         step = step,
-                        result = EarnVaultSendResult.Sent,
+                        result = EarnVaultSendResult.Failed(error.getDescription()),
                     )
-                },
+                    raise(VaultSendError.StepFailed(sent = sent.toList(), failedStep = step.type, error = error))
+                }
+            }
+            reportInBackground(
+                userWalletId = userWalletId,
+                networkId = networkId,
+                step = step,
+                result = EarnVaultSendResult.Sent,
             )
             sent += VaultSentTransaction(type = step.type, txHash = step.txHash)
         }

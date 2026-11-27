@@ -202,7 +202,7 @@ internal class DefaultVaultBatchSenderTest {
     }
 
     @Test
-    fun `GIVEN a failed step whose nonce is taken WHEN send THEN the batch goes on without a report for it`() =
+    fun `GIVEN a failed step whose nonce is taken WHEN send THEN the batch goes on and the step is reported sent`() =
         runTest {
             // Arrange
             coEvery { broadcast("0xa1", any(), any()) } returns broadcastFailure.left()
@@ -213,7 +213,13 @@ internal class DefaultVaultBatchSenderTest {
 
             // Assert
             assertThat(actual).isEqualTo(allSent.right())
-            coVerify(exactly = 0) { repository.reportSendResult(any(), any(), "0x01", any()) }
+            coVerify(exactly = 1) {
+                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x01", EarnVaultSendResult.Sent)
+                repository.reportSendResult(WALLET_ID, market.id.networkId, "0x02", EarnVaultSendResult.Sent)
+            }
+            coVerify(exactly = 0) {
+                repository.reportSendResult(any(), any(), any(), ofType<EarnVaultSendResult.Failed>())
+            }
         }
 
     @Test
