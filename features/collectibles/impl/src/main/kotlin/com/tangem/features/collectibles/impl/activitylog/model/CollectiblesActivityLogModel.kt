@@ -1,5 +1,8 @@
 package com.tangem.features.collectibles.impl.activitylog.model
 
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -8,6 +11,7 @@ import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.domain.collectibles.usecase.GetCollectiblesActivityLogUseCase
 import com.tangem.features.collectibles.impl.activitylog.CollectiblesActivityLogComponent
+import com.tangem.features.collectibles.impl.activitylog.details.CollectiblesActivityDetailsComponent
 import com.tangem.features.collectibles.impl.activitylog.model.converter.CollectiblesActivityItemsConverter
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ContentUM
@@ -28,7 +32,7 @@ internal class CollectiblesActivityLogModel @Inject constructor(
     private val getActivityLogUseCase: GetCollectiblesActivityLogUseCase,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model() {
+) : Model(), CollectiblesActivityDetailsComponent.ModelCallback {
 
     private val params = paramsContainer.require<CollectiblesActivityLogComponent.Params>()
 
@@ -51,8 +55,14 @@ internal class CollectiblesActivityLogModel @Inject constructor(
         ),
     )
 
+    val bottomSheetNavigation = SlotNavigation<CollectiblesActivityLogBottomSheetConfig>()
+
     init {
         load()
+    }
+
+    override fun onDetailsDismissRequest() {
+        bottomSheetNavigation.dismiss()
     }
 
     private fun load() {
@@ -68,9 +78,8 @@ internal class CollectiblesActivityLogModel @Inject constructor(
         }
     }
 
-    @Suppress("UnusedParameter", "EmptyFunctionBlock")
     private fun onEventClick(event: CollectibleActivityEvent) {
-        // TODO([REDACTED_TASK_KEY]): open the event details sheet
+        bottomSheetNavigation.activate(CollectiblesActivityLogBottomSheetConfig.Details(eventId = event.id))
     }
 
     private fun onCloseClick() {
