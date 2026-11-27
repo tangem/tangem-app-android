@@ -20,7 +20,6 @@ import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.components.SpacerW
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds.image.TangemIcon
-import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
 import com.tangem.core.ui.extensions.TextReference
@@ -39,7 +38,7 @@ internal fun EarnListItem(item: EarnListItemUM, modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(12.dp),
         content = {
             TangemIcon(
-                tangemIconUM = TangemIconUM.Currency(item.currencyIconState),
+                tangemIconUM = item.icon,
                 modifier = Modifier
                     .layoutId(layoutId = TangemRowLayoutId.HEAD)
                     .padding(end = 8.dp)
@@ -51,7 +50,7 @@ internal fun EarnListItem(item: EarnListItemUM, modifier: Modifier = Modifier) {
                     .layoutId(layoutId = TangemRowLayoutId.START_TOP)
                     .padding(end = 8.dp),
                 name = item.tokenName.resolveReference(),
-                symbol = item.symbol.resolveReference(),
+                symbol = item.symbol?.resolveReference(),
             )
 
             Text(
@@ -83,7 +82,7 @@ internal fun EarnListItem(item: EarnListItemUM, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TokenTitle(name: String, symbol: String, modifier: Modifier = Modifier) {
+private fun TokenTitle(name: String, symbol: String?, modifier: Modifier = Modifier) {
     Row(modifier = modifier) {
         Text(
             modifier = Modifier
@@ -95,15 +94,17 @@ private fun TokenTitle(name: String, symbol: String, modifier: Modifier = Modifi
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        SpacerW(4.dp)
-        Text(
-            modifier = Modifier.alignByBaseline(),
-            text = symbol,
-            color = TangemTheme.colors3.text.secondary,
-            style = TangemTheme.typography3.caption.medium,
-            maxLines = 1,
-            overflow = TextOverflow.Visible,
-        )
+        if (symbol != null) {
+            SpacerW(4.dp)
+            Text(
+                modifier = Modifier.alignByBaseline(),
+                text = symbol,
+                color = TangemTheme.colors3.text.secondary,
+                style = TangemTheme.typography3.caption.medium,
+                maxLines = 1,
+                overflow = TextOverflow.Visible,
+            )
+        }
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -34,11 +35,15 @@ import com.tangem.utils.annotations.RemoveWithToggle
 @Composable
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
 internal fun OnrampAllOffersButtonDs(config: OnrampAllOffersButtonConfig) {
+    val focusManager = LocalFocusManager.current
     TangemButton(
         modifier = Modifier.fillMaxWidth(),
         variant = TangemButton.Variant.Secondary,
         text = config.title,
-        onClick = config.onClick,
+        onClick = {
+            focusManager.clearFocus()
+            config.onClick()
+        },
     )
 }
 

@@ -32,7 +32,7 @@ sealed class WcRequestError {
         fun WcRequestError.message(): String = when (this) {
             is UnknownError -> ex?.message ?: "UnknownError"
             is WcRespondError -> message
-            is WrappedSendError -> sendTransactionError.message()
+            is WrappedSendError -> sendTransactionError.getDescription()
             is HandleMethodError -> message
             RequestExpired -> "WalletConnect request is no longer valid"
             ForbiddenRequest -> "WalletConnect request is forbidden by signing policy"
@@ -58,21 +58,6 @@ sealed class WcRequestError {
             is SendTransactionError.CreateAccountUnderfunded -> "CreateAccountUnderfunded"
             SendTransactionError.GaslessFeeIncreased -> "GaslessFeeIncreased"
             is SendTransactionError.SolanaGasless -> "SolanaGasless"
-        }
-
-        private fun SendTransactionError.message(): String = when (this) {
-            is SendTransactionError.BlockchainSdkError -> message ?: "BlockchainSdkError"
-            is SendTransactionError.NetworkError -> message ?: "NetworkError"
-            is SendTransactionError.DataError -> message ?: "DataError"
-            is SendTransactionError.UnknownError -> ex?.message ?: "UnknownError"
-            is SendTransactionError.TangemSdkError -> "TangemSdkError code: ${this.code}"
-            SendTransactionError.DemoCardError -> "DemoCardError"
-            SendTransactionError.UserCancelledError -> "UserCancelledError"
-            is SendTransactionError.CreateAccountUnderfunded,
-            -> "CreateAccountUnderfunded"
-            SendTransactionError.GaslessFeeIncreased,
-            is SendTransactionError.SolanaGasless,
-            -> getAnalyticsDescription()
         }
     }
 }

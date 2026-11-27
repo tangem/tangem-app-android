@@ -20,8 +20,8 @@ import com.tangem.domain.polymarket.interactor.ResolvePolymarketEntryInteractor
 import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.api.PredictionsAvailability
-import com.tangem.features.polymarket.api.walletlink.PolymarketWalletRelinker
 import com.tangem.features.polymarket.impl.availability.DefaultPredictionsAvailability
 import com.tangem.features.polymarket.impl.DefaultPolymarketComponent
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkRetry

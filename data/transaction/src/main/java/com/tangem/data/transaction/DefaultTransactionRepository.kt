@@ -439,13 +439,9 @@ internal class DefaultTransactionRepository(
         userWalletId: UserWalletId,
         network: Network,
     ): SdkResult<List<SignedEvmTransaction>> = withContext(dispatchers.io) {
-        @Suppress("DEPRECATION")
-        val walletManager = walletManagersFacade.getOrCreateWalletManager(userWalletId, network)
-            ?: return@withContext walletManagerNotFound()
-        if (walletManager !is EthereumWalletManager) {
-            return@withContext SdkResult.Failure(
-                BlockchainSdkError.UnsupportedOperation("${network.rawId} is not an EVM network"),
-            )
+        val walletManager = when (val result = getEvmWalletManager(userWalletId, network)) {
+            is SdkResult.Failure -> return@withContext result
+            is SdkResult.Success -> result.data
         }
         when (val result = walletManager.signMultipleForBroadcast(transactionData, signer)) {
             is SdkResult.Failure -> result
@@ -460,6 +456,14 @@ internal class DefaultTransactionRepository(
             )
         }
     }
+
+    override suspend fun getEvmPendingNonce(userWalletId: UserWalletId, network: Network): SdkResult<BigInteger> =
+        withContext(dispatchers.io) {
+            when (val result = getEvmWalletManager(userWalletId, network)) {
+                is SdkResult.Failure -> result
+                is SdkResult.Success -> result.data.getPendingNonce()
+            }
+        }
 
     override suspend fun broadcastSignedTransaction(
         rawTransaction: String,
@@ -517,6 +521,20 @@ internal class DefaultTransactionRepository(
             error("Wallet manager does not support TransactionPreparer")
         }
         return preparer
+    }
+
+    private suspend fun getEvmWalletManager(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SdkResult<EthereumWalletManager> {
+        @Suppress("DEPRECATION")
+        val walletManager = walletManagersFacade.getOrCreateWalletManager(userWalletId, network)
+            ?: return walletManagerNotFound()
+        return if (walletManager is EthereumWalletManager) {
+            SdkResult.Success(walletManager)
+        } else {
+            SdkResult.Failure(BlockchainSdkError.UnsupportedOperation("${network.rawId} is not an EVM network"))
+        }
     }
 
     private fun walletManagerNotFound() = SdkResult.Failure(BlockchainSdkError.CustomError("Wallet manager not found"))

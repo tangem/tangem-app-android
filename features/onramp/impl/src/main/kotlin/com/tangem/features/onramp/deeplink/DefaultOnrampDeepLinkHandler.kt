@@ -2,8 +2,6 @@ package com.tangem.features.onramp.deeplink
 
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
-import com.tangem.common.routing.deeplink.OnrampDeeplinkTarget
-import com.tangem.common.routing.deeplink.resolveOnrampDeeplinkTarget
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.onramp.success.OnrampSuccessScreenTrigger

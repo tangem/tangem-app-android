@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.features.feed.earn.createEarnCurrency
@@ -125,6 +126,38 @@ internal class EarnTokenWithCurrencyToTokenRowConverterTest {
         // Assert
         assertThat(actual.id).isEqualTo("ethereum_ethereum_YIELD")
         assertThat(actual.cryptoBalance).isEqualTo(TextReference.Res(R.string.common_yield_mode))
+    }
+
+    @Test
+    fun `GIVEN a vault WHEN converted THEN the row shows the product instead of the asset`() {
+        // Arrange
+        val vault = createEarnTokenWithCurrency(
+            earnToken = createEarnToken(tokenName = "Ethereum", tokenSymbol = "ETH", type = EarnType.VAULT),
+            networkName = "Ethereum",
+        )
+
+        // Act
+        val actual = converter.convert(vault)
+
+        // Assert
+        assertThat(actual.icon).isEqualTo(
+            TangemTokenIcon.UiState.Token(
+                tokenState = TangemTokenIcon.State(url = null, imageRes = CoreUiR.drawable.img_aave_22),
+            ),
+        )
+        assertThat(actual.title).isEqualTo(
+            TextReference.Res(R.string.earn_product_asset_lending, wrappedList("ETH")),
+        )
+        assertThat(actual.quote).isEqualTo(stringReference("Ethereum"))
+        assertThat(actual.cryptoBalance).isEqualTo(
+            TextReference.Combined(
+                wrappedList(
+                    TextReference.Res(R.string.common_vaults),
+                    TextReference.Str(" • "),
+                    TextReference.Res(R.string.earn_risk_low),
+                ),
+            ),
+        )
     }
 
     @Test

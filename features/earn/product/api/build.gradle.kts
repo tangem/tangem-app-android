@@ -48,6 +48,7 @@ dependencies {
     /** Tests */
     testImplementation(projects.common.test)
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(deps.kotlin.serialization)
     testImplementation(deps.compose.ui)
 }

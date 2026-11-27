@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 internal data class CollectiblesActivityLogUM(
     val content: ContentUM,
+    val isBalanceHidden: Boolean,
     val onCloseClick: () -> Unit,
 ) {
 
