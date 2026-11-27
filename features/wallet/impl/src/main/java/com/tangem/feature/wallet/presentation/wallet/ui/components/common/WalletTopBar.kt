@@ -119,10 +119,12 @@ private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?, isMateria
 
     val hapticManager = LocalHapticManager.current
     TangemButton(
-        modifier = Modifier.zoomTransitionSource(
-            key = WalletTopBarConfig.ALL_SERVICES_SHARED_TRANSITION_KEY,
-            shape = CircleShape,
-        ),
+        modifier = Modifier
+            .zoomTransitionSource(
+                key = WalletTopBarConfig.ALL_SERVICES_SHARED_TRANSITION_KEY,
+                shape = CircleShape,
+            )
+            .testTag(MainScreenTestTags.ALL_SERVICES_BUTTON),
         variant = if (isMaterial) TangemButton.Variant.Material else TangemButton.Variant.Ghost,
         size = TangemButton.Size.X11,
         iconStart = TangemIconUM.Icon(imageVector = Icons.ic_sign_plus_24),
