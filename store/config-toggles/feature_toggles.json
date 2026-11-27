@@ -66,5 +66,9 @@
     {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
+        "version": "undefined"
     }
 ]
