@@ -37,7 +37,6 @@ dependencies {
     kapt(deps.hilt.kapt)
 
     /** Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core modules */

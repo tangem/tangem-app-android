@@ -34,7 +34,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.analytics.models)
     implementation(projects.core.ui)
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /* Project - Data */

@@ -280,7 +280,6 @@ include(":core:utils")
 // region Common modules
 include(":common")
 include(":common:google")
-include(":common:routing")
 include(":common:test")
 include(":common:ui")
 include(":common:ui-charts")

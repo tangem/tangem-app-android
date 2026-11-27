@@ -22,7 +22,6 @@ dependencies {
     implementation(projects.features.swap.api)
 
     /** Project - Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Project - Domain */
