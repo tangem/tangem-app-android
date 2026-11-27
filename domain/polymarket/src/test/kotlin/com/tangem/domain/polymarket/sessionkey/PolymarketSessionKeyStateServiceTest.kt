@@ -1001,6 +1001,32 @@ internal class PolymarketSessionKeyStateServiceTest {
             }
         }
 
+    @Test
+    fun `GIVEN a failed signers read WHEN the next reconcile fails THEN the signers retry does not back off further`() =
+        runTest {
+            // Arrange
+            val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+            val responses = listOf(unread.right(), PolymarketWalletError.Network.left(), unread.right(), unread.right())
+            var reconciles = 0
+            coEvery { reconcile(USER_WALLET_ID) } coAnswers { responses[reconciles++] }
+
+            service().observe(USER_WALLET_ID).test {
+                awaitItem()
+
+                // Act
+                advanceSeconds(30 + 60)
+                val afterFailedReconcile = reconciles
+                advanceSeconds(59)
+                val beforeRetry = reconciles
+                advanceSeconds(1)
+                val atRetry = reconciles
+
+                // Assert
+                assertThat(listOf(afterFailedReconcile, beforeRetry, atRetry)).containsExactly(3, 3, 4).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private fun TestScope.advanceSeconds(seconds: Long) {
         advanceTimeBy(Duration.ofSeconds(seconds).toMillis())
         runCurrent()
