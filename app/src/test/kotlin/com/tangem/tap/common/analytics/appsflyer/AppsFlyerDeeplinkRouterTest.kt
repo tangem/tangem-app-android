@@ -636,7 +636,7 @@ internal class AppsFlyerDeeplinkRouterTest {
     }
 
     private fun blockedPredictionsRoutes(): List<FeatureEntry> = listOf(
-        WelcomeFeatureEntry(),
+        WelcomeFeatureEntry,
         OnboardingFeatureEntry(scanResponse = mockk()),
         KycFeatureEntry(userWalletId = WALLET_ID),
     )
