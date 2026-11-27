@@ -6,7 +6,7 @@ returns a chosen address back to Send.
 
 ## Navigation
 
-Entry point `AddressBookComponent`; the `AddressBookOpenMode` (in `common/routing`, via `AppRoute.AddressBook`)
+Entry point `AddressBookComponent`; the `AddressBookOpenMode` (in `api`, via `AddressBookFeatureEntry`)
 decides the initial screen:
 - `Default` — browse/manage from Settings.
 - `ContactSelection(networkId)` — from Send; a tap returns an address for that network.

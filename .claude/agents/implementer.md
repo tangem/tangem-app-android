@@ -269,9 +269,11 @@ internal interface {Name}Module {
 
 ### Step 9: Navigation integration
 
-Register in the parent feature's router or app navigation. Use:
+Inside the feature, use:
 - `childStack()` for full-screen navigation
 - `childSlot()` for bottom sheets / overlays
+
+If other features open the screen, add a `{Name}FeatureEntry` in api, a `Default{Name}ComponentFactory` and its `@ClassKey` binding in impl — see `.claude/rules/navigation.md`.
 
 **After each step, compile:** `./gradlew :features:{name}:impl:assembleDebug`
 
