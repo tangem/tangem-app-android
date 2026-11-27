@@ -7,15 +7,29 @@ import com.tangem.domain.models.earn.EarnType
 /** Earn fixtures, every argument defaulted so a test states only what it is about. */
 object MockEarn {
 
-    fun yieldToken(apy: String = "0.092", networkId: String = "ethereum", tokenSymbol: String = "USDT") = EarnToken(
+    fun yieldToken(apy: String = "0.092", networkId: String = "ethereum", tokenSymbol: String = "USDT") = earnToken(
+        apy = apy,
+        networkId = networkId,
+        tokenSymbol = tokenSymbol,
+    )
+
+    fun earnToken(
+        type: EarnType = EarnType.YIELD,
+        apy: String = "0.092",
+        networkId: String = "ethereum",
+        tokenSymbol: String = "USDT",
+        tokenName: String = tokenSymbol,
+        tokenAddress: String? = "0xTokenAbC",
+        decimalCount: Int? = 6,
+    ) = EarnToken(
         apy = apy,
         networkId = networkId,
         rewardType = EarnRewardType.APY,
-        type = EarnType.YIELD,
+        type = type,
         tokenId = tokenSymbol.lowercase(),
         tokenSymbol = tokenSymbol,
-        tokenName = tokenSymbol,
-        tokenAddress = "0xTokenAbC",
-        decimalCount = 6,
+        tokenName = tokenName,
+        tokenAddress = tokenAddress,
+        decimalCount = decimalCount,
     )
 }
