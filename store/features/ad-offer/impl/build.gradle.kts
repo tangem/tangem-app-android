@@ -18,11 +18,18 @@ dependencies {
     implementation(projects.core.analytics)
     implementation(projects.core.configToggles)
     implementation(projects.core.local)
+    implementation(projects.core.remote)
+    implementation(projects.core.ui)
     implementation(projects.core.utils)
+
+    /* Project - Data */
+    implementation(projects.store.datasource)
 
     /* Other libraries */
     implementation(deps.androidx.datastore.core)
+    implementation(deps.coil)
     implementation(deps.kotlin.coroutines)
+    implementation(deps.moshi)
 
     /* DI */
     implementation(deps.hilt.android)
