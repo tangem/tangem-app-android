@@ -10,7 +10,6 @@ android {
 
 dependencies {
     api(deps.arrow.core)
-    api(projects.common.routing)
 
     /* Project - Domain */
     api(projects.domain.cloudBackup)

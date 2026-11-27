@@ -22,7 +22,6 @@ dependencies {
     api(projects.domain.models)
 
     /** Common */
-    api(projects.common.routing)
     api(projects.common.ui)
 
     /** Compose */

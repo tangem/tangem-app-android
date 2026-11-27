@@ -24,7 +24,6 @@ dependencies {
     /** Common */
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
-    implementation(projects.common.routing)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
 

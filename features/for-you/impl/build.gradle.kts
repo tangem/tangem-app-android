@@ -41,7 +41,6 @@ dependencies {
     implementation(projects.common)
     api(projects.common.ui)
     implementation(projects.common.uiMarkets)
-    implementation(projects.common.routing)
 
     /** Project - Domain */
     api(projects.domain.account.status)
