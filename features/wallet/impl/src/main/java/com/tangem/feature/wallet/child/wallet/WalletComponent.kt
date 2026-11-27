@@ -48,6 +48,8 @@ import com.tangem.features.pushnotifications.api.PushNotificationsParams
 import com.tangem.features.send.api.NetworkSelectionComponent
 import com.tangem.features.survey.NativeSurveyInviteComponent
 import com.tangem.features.polymarket.api.walletblock.PolymarketWalletBlockComponent
+import com.tangem.features.tangempay.TangemPayFeatureToggles
+import com.tangem.features.tangempay.component.TangemPayAccountsBlockComponent
 import com.tangem.features.tangempay.component.TangemPayMainBlockComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.features.tokenreceive.TokenReceiveComponent
@@ -67,6 +69,7 @@ internal class WalletComponent @AssistedInject constructor(
     @Assisted navigate: (WalletRoute) -> Unit,
     feedV2ComponentFactory: FeedV2Component.Factory,
     tangemPayMainBlockComponentFactory: TangemPayMainBlockComponent.Factory,
+    tangemPayAccountsBlockComponentFactory: TangemPayAccountsBlockComponent.Factory,
     moneyAccountMainBlockComponentFactory: MoneyAccountMainBlockComponent.Factory,
     polymarketWalletBlockComponentFactory: PolymarketWalletBlockComponent.Factory,
     private val tangemPayTransactionBottomSheetComponentFactory: TangemPayTransactionBottomSheetComponent.Factory,
@@ -78,6 +81,7 @@ internal class WalletComponent @AssistedInject constructor(
     private val yieldSupplyDepositedWarningComponent: YieldSupplyDepositedWarningComponent.Factory,
     private val promoBannersBlockComponentFactory: PromoBannersBlockComponent.Factory,
     private val walletFeatureToggles: WalletFeatureToggles,
+    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val networkSelectionComponentFactory: NetworkSelectionComponent.Factory,
     private val tokenActionsComponentFactory: TokenActionsComponent.Factory,
     private val portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
@@ -99,6 +103,12 @@ internal class WalletComponent @AssistedInject constructor(
         tangemPayMainBlockComponentFactory.create(
             context = child("tangemPayMainBlockComponent"),
             params = Unit,
+        )
+    }
+    private val tangemPayAccountsBlockComponent by lazy {
+        tangemPayAccountsBlockComponentFactory.create(
+            context = child("tangemPayAccountsBlockComponent"),
+            params = TangemPayAccountsBlockComponent.Params(callback = model.tangemPayAccountsBlockCallback),
         )
     }
     private val moneyAccountMainBlockComponent by lazy {
@@ -362,6 +372,9 @@ internal class WalletComponent @AssistedInject constructor(
             promoBannersBlockComponent = promoBannersBlockComponent,
             tangemPayComponent = tangemPayMainBlockComponent,
             moneyAccountComponent = moneyAccountMainBlockComponent,
+            tangemPayAccountsBlockComponent = tangemPayAccountsBlockComponent.takeIf {
+                tangemPayFeatureToggles.isReduceMainDependenciesEnabled
+            },
             polymarketComponent = polymarketWalletBlockComponent,
             modifier = modifier.trackUserInteraction(model.userInteractionTracker),
             isRedesignedAccountRowsEnabled = walletFeatureToggles.isRedesignedAccountRowsEnabled,
@@ -393,6 +406,9 @@ internal class WalletComponent @AssistedInject constructor(
             }
             is ComposableBottomSheetComponent -> dialogComponent.BottomSheet()
             else -> {}
+        }
+        if (tangemPayFeatureToggles.isReduceMainDependenciesEnabled) {
+            tangemPayAccountsBlockComponent.BottomSheets()
         }
     }
 
