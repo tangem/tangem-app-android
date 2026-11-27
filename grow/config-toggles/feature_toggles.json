@@ -1,5 +1,9 @@
 [
     {
+        "name": "AND_19943_EXCHANGE_SENT_RESEND_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1640_COLLECTIBLES_PHASE_ONE_ENABLED",
         "version": "undefined"
     },
