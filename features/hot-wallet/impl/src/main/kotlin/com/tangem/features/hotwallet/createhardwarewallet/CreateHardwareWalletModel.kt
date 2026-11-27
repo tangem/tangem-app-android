@@ -24,7 +24,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.hotwallet.CreateHardwareWalletComponent
@@ -82,7 +81,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
 
     private fun onBuyTangemWalletClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = params.source))
-        modelScope.launch { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Upgrade) }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Upgrade) }
     }
 
     private fun onScanDeviceClick() {

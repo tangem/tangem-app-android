@@ -27,7 +27,6 @@ import com.tangem.domain.sociallogin.models.SocialLoginProvider
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.analytics.toAnalyticsState
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
@@ -204,7 +203,7 @@ internal class WalletHardwareBackupModel @Inject constructor(
 
     private fun onBuyClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.HardwareWallet))
-        modelScope.launch { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Backup) }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Backup) }
     }
 }
 

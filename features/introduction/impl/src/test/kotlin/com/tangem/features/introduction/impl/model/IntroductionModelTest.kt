@@ -36,7 +36,6 @@ import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.cloudrestore.CloudRestoreErrorMessage
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.introduction.IntroductionComponent
 import com.tangem.features.introduction.IntroductionFeatureEntry
@@ -1446,7 +1445,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
+            coEvery { tangemShopOpener.open(TangemShopOpener.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             sentEvents.clear()
 
@@ -1454,7 +1453,7 @@ internal class IntroductionModelTest {
             model.onStoryAction(action)
 
             // Assert
-            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
+            coVerify(exactly = 1) { tangemShopOpener.open(TangemShopOpener.Source.Creation) }
             verify(exactly = 0) { action.end() }
             verify(exactly = 0) { action.resume() }
             assertThat(sentEvents).containsExactly(
@@ -1468,7 +1467,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
+            coEvery { tangemShopOpener.open(TangemShopOpener.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             model.onStoryAction(action)
             model.setVideoRunning(isRunning = false)
@@ -1490,7 +1489,7 @@ internal class IntroductionModelTest {
             // Arrange
             val model = createModel()
             model.openStory()
-            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) } returns true
+            coEvery { tangemShopOpener.open(TangemShopOpener.Source.Creation) } returns true
             val action = pendingAction(actionId = "learn_more")
             model.onStoryAction(action)
             model.onStoryResult(StoriesV2Result.Dismissed)
@@ -2098,7 +2097,7 @@ internal class IntroductionModelTest {
 
         @BeforeEach
         fun stubWelcomeShop() {
-            coEvery { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) } returns true
+            coEvery { tangemShopOpener.open(TangemShopOpener.Source.Welcome) } returns true
         }
 
         @Test
@@ -2110,7 +2109,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 1) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2129,7 +2128,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 1) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2143,7 +2142,7 @@ internal class IntroductionModelTest {
             // Arrange
             val isOpened = CompletableDeferred<Boolean>()
             coEvery {
-                tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
+                tangemShopOpener.open(TangemShopOpener.Source.Welcome)
             } coAnswers { isOpened.await() }
             val model = createModel()
             model.uiState.value.onBuyTangemClick()
@@ -2153,7 +2152,7 @@ internal class IntroductionModelTest {
             isOpened.complete(true)
 
             // Assert
-            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 1) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2174,7 +2173,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 2) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             assertThat(sentEvents).containsExactly(
                 SCREEN_OPENED,
                 IntroductionProcess.ButtonBuyTangem(),
@@ -2200,7 +2199,7 @@ internal class IntroductionModelTest {
             runCurrent()
 
             // Assert
-            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 2) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             model.onDestroy()
         }
 
@@ -2208,7 +2207,7 @@ internal class IntroductionModelTest {
         fun `GIVEN the shop failing to open WHEN buy tangem clicked again THEN it tries again`() {
             // Arrange
             coEvery {
-                tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
+                tangemShopOpener.open(TangemShopOpener.Source.Welcome)
             } returns false andThen true
             val model = createModel()
             model.uiState.value.onBuyTangemClick()
@@ -2217,7 +2216,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            coVerify(exactly = 2) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 2) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             model.onDestroy()
         }
 
@@ -2233,7 +2232,7 @@ internal class IntroductionModelTest {
             model.uiState.value.onBuyTangemClick()
 
             // Assert
-            coVerify(exactly = 1) { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome) }
+            coVerify(exactly = 1) { tangemShopOpener.open(TangemShopOpener.Source.Welcome) }
             model.onDestroy()
         }
 

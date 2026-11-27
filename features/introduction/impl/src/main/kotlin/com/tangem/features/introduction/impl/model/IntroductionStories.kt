@@ -7,7 +7,6 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.domain.card.analytics.Shop
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
@@ -163,7 +162,7 @@ internal class IntroductionStories(
         scope.launch {
             // The url the story carries is the bare storefront; the generated one adds the language, the utm
             // campaign and the referral promocode, which is what every other buy entry point reports on.
-            tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation)
+            tangemShopOpener.open(TangemShopOpener.Source.Creation)
         }
     }
 

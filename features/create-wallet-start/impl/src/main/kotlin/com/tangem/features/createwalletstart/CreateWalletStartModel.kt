@@ -28,7 +28,6 @@ import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
@@ -136,7 +135,7 @@ internal class CreateWalletStartModel @Inject constructor(
 
     private fun onBuyClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.CreateWalletIntro))
-        modelScope.launch { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Creation) }
     }
 
     private fun scanCard() {

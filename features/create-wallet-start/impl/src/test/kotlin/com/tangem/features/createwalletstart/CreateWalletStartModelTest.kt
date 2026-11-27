@@ -28,7 +28,6 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
@@ -172,7 +171,7 @@ internal class CreateWalletStartModelTest {
                 match<Basic.ButtonBuy> { true },
             )
         }
-        coVerify { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Creation) }
+        coVerify { tangemShopOpener.open(TangemShopOpener.Source.Creation) }
     }
 
     @Test

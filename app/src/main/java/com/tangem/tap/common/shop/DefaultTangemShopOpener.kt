@@ -14,7 +14,7 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private val urlOpener: UrlOpener,
 ) : TangemShopOpener {
 
-    override suspend fun open(source: GenerateBuyTangemCardLinkUseCase.Source): Boolean {
+    override suspend fun open(source: TangemShopOpener.Source): Boolean {
         return runSuspendCatching {
             urlOpener.openUrl(generateBuyTangemCardLinkUseCase(source = source))
         }.onFailure { error ->
