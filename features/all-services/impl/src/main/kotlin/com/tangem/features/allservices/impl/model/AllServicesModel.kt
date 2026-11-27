@@ -4,7 +4,6 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.navigation.Router
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.features.allservices.impl.ui.state.AllServicesUM
@@ -47,7 +46,7 @@ internal class AllServicesModel @Inject constructor(
     private fun onBuyTangemClick() {
         analyticsSender.buyTangemClicked()
         modelScope.launch {
-            tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.AllServices)
+            tangemShopOpener.open(TangemShopOpener.Source.AllServices)
         }
     }
 }

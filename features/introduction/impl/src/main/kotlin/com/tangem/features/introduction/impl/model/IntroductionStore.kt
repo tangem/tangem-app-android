@@ -3,7 +3,6 @@ package com.tangem.features.introduction.impl.model
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.analytics.Shop
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -28,7 +27,7 @@ internal class IntroductionStore(
         analyticsEventHandler.send(IntroductionProcess.ButtonBuyTangem())
         analyticsEventHandler.send(Shop.ScreenOpened())
         scope.launch {
-            if (tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Welcome)) {
+            if (tangemShopOpener.open(TangemShopOpener.Source.Welcome)) {
                 // In split screen or with no browser nothing pauses this screen, so no resume would release it.
                 delay(BROWSER_COVER_TIMEOUT)
             }

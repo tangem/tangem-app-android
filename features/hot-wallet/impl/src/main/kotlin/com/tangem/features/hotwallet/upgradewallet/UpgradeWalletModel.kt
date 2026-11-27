@@ -25,7 +25,6 @@ import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.ClearHotWalletContextualUnlockUseCase
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.hotwallet.UpgradeWalletComponent
@@ -93,7 +92,7 @@ internal class UpgradeWalletModel @Inject constructor(
 
     private fun onBuyTangemWalletClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.Upgrade))
-        modelScope.launch { tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Upgrade) }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Upgrade) }
     }
 
     private fun onContinueClick() {

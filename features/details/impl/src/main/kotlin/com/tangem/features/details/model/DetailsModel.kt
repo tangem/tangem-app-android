@@ -16,7 +16,6 @@ import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
 import com.tangem.domain.walletconnect.CheckIsWalletConnectAvailableUseCase
 import com.tangem.domain.wallets.analytics.Settings
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
@@ -157,7 +156,7 @@ internal class DetailsModel @Inject constructor(
     private fun onBuyClick() {
         modelScope.launch {
             analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.Settings))
-            tangemShopOpener.open(GenerateBuyTangemCardLinkUseCase.Source.Settings)
+            tangemShopOpener.open(TangemShopOpener.Source.Settings)
         }
     }
 

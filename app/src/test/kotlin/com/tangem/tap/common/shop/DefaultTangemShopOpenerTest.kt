@@ -3,7 +3,7 @@ package com.tangem.tap.common.shop
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase.Source
+import com.tangem.domain.wallets.usecase.TangemShopOpener.Source
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.mockk
