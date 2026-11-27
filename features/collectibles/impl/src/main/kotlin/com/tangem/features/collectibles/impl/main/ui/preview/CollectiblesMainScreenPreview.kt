@@ -93,5 +93,6 @@ private fun PreviewScreen(
         pullToRefresh = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
         discoveryComponent = remember { CollectiblesDiscoveryPreviewComponent(um = discoveryState) },
         discoveryState = discoveryState,
+        onBackClick = {},
     )
 }
