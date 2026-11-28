@@ -4,6 +4,7 @@ import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.staking.model.StakingTarget
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
@@ -21,7 +22,7 @@ import com.tangem.utils.converter.Converter
  * [OnChainTxToDetailsUMConverter]) while an [ExpressTx] (swap / onramp) renders as [TxHistoryDetailsUM.TwoAssets] (see
  * [ExpressTxToDetailsUMConverter]). The header overflow menu is built once here and shared by both; each shape then
  * prepends its own "Copy address" row for the counterparty it resolved. A [JointOperationTx] renders from the operation
- * itself ([JointOperationTxToDetailsUMConverter]).
+ * itself ([JointOperationTxToDetailsUMConverter]), and so does an [EarnVaultTx] ([EarnVaultTxToDetailsUMConverter]).
  */
 internal class TxHistoryInfoToTxHistoryDetailsUMConverter(
     currency: CryptoCurrency,
@@ -89,6 +90,13 @@ internal class TxHistoryInfoToTxHistoryDetailsUMConverter(
         fiatConversion = fiatConversion,
     )
 
+    private val earnVaultConverter = EarnVaultTxToDetailsUMConverter(
+        currency = currency,
+        menu = menu,
+        isBalanceHidden = isBalanceHidden,
+        fiatConversion = fiatConversion,
+    )
+
     override fun convert(value: TxHistoryInfo): TxHistoryDetailsUM {
         var um = when (value) {
             is OnChainTx.BSDK -> onChainConverter.convert(value.txInfo)
@@ -98,6 +106,7 @@ internal class TxHistoryInfoToTxHistoryDetailsUMConverter(
             is JointOperationTx.Transfer -> jointConverter.convert(value)
             // todo txHistory: the details card of a joint Yield Mode operation comes with the Yield Mode screens
             is JointOperationTx.Yield -> TODO("A joint Yield Mode operation has no details card yet")
+            is EarnVaultTx -> earnVaultConverter.convert(value)
         }
         if (isDebugMenuEnabled) {
             um = when (um) {
