@@ -21,10 +21,14 @@ sealed interface EarnSigningStep {
     data class Failed(val error: SendTransactionError) : EarnSigningStep
 }
 
-/** [status] is the existing [TxInfo.TransactionStatus]; what only the product knows on top of it goes to [detail]. */
+/**
+ * [status] is the existing [TxInfo.TransactionStatus]; what only the product knows on top of it goes to [detail].
+ * [result] replaces the shown result; null keeps it.
+ */
 data class EarnTxStatus(
     val status: TxInfo.TransactionStatus,
     val detail: EarnStatusDetail? = null,
+    val result: EarnResult? = null,
 )
 
 sealed interface EarnStatusDetail {
