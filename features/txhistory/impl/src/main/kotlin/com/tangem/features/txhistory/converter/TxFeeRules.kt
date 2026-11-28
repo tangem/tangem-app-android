@@ -90,14 +90,20 @@ internal fun TxInfo.feeRows(currency: CryptoCurrency): ImmutableList<TxHistoryDe
     listOfNotNull(feeRow(currency)).toImmutableList()
 
 private fun TxInfo.feeRow(currency: CryptoCurrency): TxHistoryDetailsUM.InfoRowUM? {
-    val text = gaslessFeeText(currency) ?: nativeFeeText() ?: return null
-    val value = approximateMark() + text
-    return TxHistoryDetailsUM.InfoRowUM(
-        label = resourceReference(R.string.common_network_fee_title),
-        value = stringReference(value),
-        isValueHideable = true,
-    )
+    val text = gaslessFeeText(currency) ?: fee?.let(::nativeFeeText) ?: return null
+    return networkFeeRow(approximateMark() + text)
 }
+
+internal fun nativeFeeRow(fee: SdkAmount, approximateMark: String): TxHistoryDetailsUM.InfoRowUM? {
+    val text = nativeFeeText(fee) ?: return null
+    return networkFeeRow(approximateMark + text)
+}
+
+private fun networkFeeRow(value: String) = TxHistoryDetailsUM.InfoRowUM(
+    label = resourceReference(R.string.common_network_fee_title),
+    value = stringReference(value),
+    isValueHideable = true,
+)
 
 /**
  * A gaslessly sent transaction was paid for with a transfer of [currency] itself, and the native fee in [TxInfo.fee]
@@ -109,8 +115,7 @@ private fun TxInfo.gaslessFeeText(currency: CryptoCurrency): String? {
     return value.format { crypto(cryptoCurrency = currency, ignoreSymbolPosition = true) }
 }
 
-private fun TxInfo.nativeFeeText(): String? {
-    val fee = fee ?: return null
+private fun nativeFeeText(fee: SdkAmount): String? {
     val value = fee.value?.takeIf { !it.isZero() } ?: return null
     return value.format { crypto(symbol = fee.currencySymbol, decimals = fee.decimals, ignoreSymbolPosition = true) }
 }

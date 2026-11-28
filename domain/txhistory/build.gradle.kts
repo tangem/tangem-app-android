@@ -31,4 +31,7 @@ dependencies {
     api(projects.domain.txhistory.models)
     api(projects.domain.tangempay.models)
     // endregion
+
+    testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
 }
