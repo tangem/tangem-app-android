@@ -2267,12 +2267,15 @@ internal class EarnFlowModelTest {
             every { session.execute(plan = any()) } returns flowOf(
                 EarnSigningStep.Done(txRef, testResult(primary = EarnResultButton(stringReference("Exit"), model.exit))),
             )
+            val metaInfo: WalletMetaInfo = mockk()
+            coEvery { getWalletMetaInfoUseCase.invoke(userWalletId = testUserWalletId) } returns metaInfo.right()
             val flow = createConfirmedModel()
             flow.onConfirmClick()
             advanceUntilIdle()
 
             // Act
             flow.result.value?.primary?.onClick?.invoke()
+            advanceUntilIdle()
 
             // Assert
             verify(exactly = model.expectedFinishes) { callback.onFinished(model.exit) }
