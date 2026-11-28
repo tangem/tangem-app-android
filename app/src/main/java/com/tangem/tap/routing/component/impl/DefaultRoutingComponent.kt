@@ -22,6 +22,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.UiDependencies
+import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -58,7 +59,6 @@ import com.tangem.tap.features.scanfails.ScanFailsRequesterProxy
 import com.tangem.tap.routing.InitialRoute
 import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
-import com.tangem.tap.routing.component.RoutingComponent.Child
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
@@ -145,7 +145,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
 
-    private val stack: Value<ChildStack<FeatureEntry, Child>> = childStack(
+    private val stack: Value<ChildStack<FeatureEntry, ComposableContentComponent>> = childStack(
         source = navigation,
         initialStack = { listOf(InitialRoute) },
         serializer = null, // never restored: a restored stack would skip unlocking the wallets
@@ -158,7 +158,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
                 analyticsExceptionHandler.sendException(
                     ExceptionAnalyticsEvent(exception = e, params = mapOf("Category" to "App Routing")),
                 )
-                Child.DummyComponent
+                EmptyChild
             }
         },
     )
@@ -167,8 +167,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     init {
         stack.subscribe(lifecycle) { stack ->
-            // Handle DummyComponent by popping it immediately
-            if (stack.active.instance is Child.DummyComponent) {
+            if (stack.active.instance === EmptyChild) {
                 navigation.pop()
                 return@subscribe
             }
@@ -260,6 +259,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             },
         )
     }
+
+    /** Stands in for a screen whose component failed to be created, and is popped as soon as it is shown. */
+    private object EmptyChild : ComposableContentComponent by ComposableContentComponent.EMPTY
 
     @AssistedFactory
     interface Factory : RoutingComponent.Factory {
