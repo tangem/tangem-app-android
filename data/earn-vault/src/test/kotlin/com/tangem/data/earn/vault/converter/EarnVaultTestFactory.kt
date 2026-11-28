@@ -17,6 +17,9 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultStepDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTokenDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionErrorCodeDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionStatusDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionTypeDto
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -150,16 +153,32 @@ internal object EarnVaultTestFactory {
         transactions = transactions,
     )
 
-    fun createTransactionDto() = EarnVaultTransactionDto(
-        id = "tx-1",
+    @Suppress("LongParameterList")
+    fun createTransactionDto(
+        id: String = "tx-1",
+        txHash: String? = "0x02",
+        type: EarnVaultTransactionTypeDto = EarnVaultTransactionTypeDto.DEPOSIT,
+        amount: String = "1",
+        receivedAmount: String? = null,
+        status: EarnVaultTransactionStatusDto = EarnVaultTransactionStatusDto.SUBMITTED,
+        submittedAt: String = AS_OF,
+        confirmedAt: String? = null,
+        completedAt: String? = null,
+        expectedBy: String? = null,
+        errorCode: EarnVaultTransactionErrorCodeDto? = null,
+    ) = EarnVaultTransactionDto(
+        id = id,
         vaultId = "gteth",
         network = "ethereum",
-        amount = "1",
-        receivedAmount = null,
-        txHash = "0x02",
-        submittedAt = AS_OF,
-        confirmedAt = null,
-        completedAt = null,
-        expectedBy = null,
+        type = type,
+        amount = amount,
+        receivedAmount = receivedAmount,
+        status = status,
+        txHash = txHash,
+        submittedAt = submittedAt,
+        confirmedAt = confirmedAt,
+        completedAt = completedAt,
+        expectedBy = expectedBy,
+        errorCode = errorCode,
     )
 }
