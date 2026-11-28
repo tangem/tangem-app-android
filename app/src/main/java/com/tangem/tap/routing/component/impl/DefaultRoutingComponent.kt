@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
-import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
@@ -62,6 +61,7 @@ import com.tangem.tap.routing.component.RoutingComponent
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
+import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.R
@@ -165,13 +165,19 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
 
+    private var lastShownStack: List<FeatureEntry> = listOf(InitialRoute)
+
     init {
         stack.subscribe(lifecycle) { stack ->
-            if (stack.active.instance === EmptyChild) {
-                navigation.pop()
+            val routes = stack.items.map { it.configuration }
+            val failedRoutes = stack.items.filter { it.instance === EmptyChild }.map { it.configuration }.toSet()
+            if (failedRoutes.isNotEmpty()) {
+                recoverStack(routes, failedRoutes, lastShownStack)
+                    ?.let { recoveredStack -> router.navigate(transformer = { recoveredStack }) }
                 return@subscribe
             }
 
+            lastShownStack = routes
             currentRoute.value = stack.active.configuration
             wcRoutingComponent.onRootScreenChange(isWalletConnectRequestAllowed(stack.active.configuration))
         }
@@ -260,7 +266,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         )
     }
 
-    /** Stands in for a screen whose component failed to be created, and is popped as soon as it is shown. */
+    /** Stands in for a screen whose component failed to be created, and is dropped from the stack right away. */
     private object EmptyChild : ComposableContentComponent by ComposableContentComponent.EMPTY
 
     @AssistedFactory
