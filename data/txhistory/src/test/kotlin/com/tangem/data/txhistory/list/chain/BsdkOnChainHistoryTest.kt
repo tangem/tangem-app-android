@@ -2,6 +2,8 @@ package com.tangem.data.txhistory.list.chain
 
 import com.tangem.data.txhistory.list.FinishedJointOperations
 import com.google.common.truth.Truth.assertThat
+import com.tangem.data.txhistory.list.EarnVaultOverlay
+import com.tangem.data.txhistory.list.EarnVaultTransfers
 import com.tangem.domain.express.models.ExchangeTransaction
 import com.tangem.domain.express.models.ExpressAsset.ID as ExpressAssetId
 import com.tangem.domain.express.models.ExpressExchangeStatus
@@ -13,6 +15,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryEnvironment
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryState
+import com.tangem.domain.txhistory.model.EarnVaultTx
 import com.tangem.domain.txhistory.model.ExpressTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryListBatchFlow
@@ -27,6 +30,8 @@ import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.PaginationStatus
 import com.tangem.test.core.getEmittedValues
+import com.tangem.test.mock.earn.MockEarnVault
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -39,6 +44,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.plus
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -63,6 +69,13 @@ internal class BsdkOnChainHistoryTest {
     private val currencyUSDQuote = mockk<GetCurrencyUSDQuoteUseCase>()
     private val finishedJointOperations = mockk<FinishedJointOperations> {
         every { observe(any(), any(), any()) } returns flowOf(emptyList())
+    }
+    private val earnVaultTransfers = mockk<EarnVaultTransfers>()
+
+    @BeforeEach
+    fun resetVaultOverlay() {
+        clearMocks(earnVaultTransfers)
+        every { earnVaultTransfers.observe(any(), any(), any()) } returns flowOf(EarnVaultOverlay.EMPTY)
     }
 
     // region state mapping
@@ -123,6 +136,24 @@ internal class BsdkOnChainHistoryTest {
 
         val enriched = (states.last() as HistoryState.Content).items.filterIsInstance<ExpressTx.Swap>().single()
         assertThat(enriched.txInfo).isInstanceOf(OnChainTx.BSDK::class.java)
+    }
+
+    @Test
+    fun `GIVEN vault operation WHEN loading THEN row absorbs its on-chain tx in Content`() = runTest {
+        // Arrange
+        val vaultRow = createVaultTx(txHash = "match")
+        every { earnVaultTransfers.observe(userWalletId, currency, any()) } returns
+            flowOf(EarnVaultOverlay(shown = listOf(vaultRow), claimOnly = emptyList()))
+
+        // Act
+        val states = collect(state(items = 25, status = PaginationStatus.EndOfPagination, firstTxHash = "match"))
+        advanceUntilIdle()
+
+        // Assert
+        val items = (states.last() as HistoryState.Content).items
+        val actual = items.filterIsInstance<EarnVaultTx>().single()
+        assertThat(actual.legs.map { it.txInfo.txHash }).containsExactly("match")
+        assertThat(items).hasSize(25)
     }
 
     // endregion
@@ -413,6 +444,7 @@ internal class BsdkOnChainHistoryTest {
             repository = repository,
             currencyUSDQuote = currencyUSDQuote,
             finishedJointOperations = finishedJointOperations,
+            earnVaultTransfers = earnVaultTransfers,
             env = HistoryEnvironment(
                 userWalletId = userWalletId,
                 currency = currency,
@@ -470,6 +502,12 @@ internal class BsdkOnChainHistoryTest {
         status = TxInfo.TransactionStatus.Confirmed,
         type = type,
         amount = amount,
+    )
+
+    private fun createVaultTx(txHash: String) = EarnVaultTx(
+        operation = MockEarnVault.createEarnVaultOperation(id = "vault-1", txHash = txHash),
+        isIncoming = false,
+        legs = emptyList(),
     )
 
     private fun createSwap(matchHash: String) = ExpressTx.Swap(
