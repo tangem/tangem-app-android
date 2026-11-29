@@ -1313,6 +1313,61 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             assertThat(actual.thisDeviceNotice).isNull()
             assertThat(actual.activateBanner).isEqualTo(IDLE_BANNER)
         }
+
+        @Test
+        fun `GIVEN a pending and a revoking key in either order WHEN convert THEN revocation pending is shown`() {
+            // Arrange
+            val pending = createKey(status = PolymarketSessionKeyStatus.PENDING)
+            val revoking = createKey(address = PREVIOUS_ADDRESS, status = PolymarketSessionKeyStatus.REVOKING)
+            val pendingFirst = createOverview(sessionKeys = listOf(pending, revoking), localKeyAddress = null)
+            val revokingFirst = createOverview(sessionKeys = listOf(revoking, pending), localKeyAddress = null)
+
+            // Act
+            val actualPendingFirst = converter.convert(pendingFirst, operation = null)
+            val actualRevokingFirst = converter.convert(revokingFirst, operation = null)
+
+            // Assert
+            assertThat(actualPendingFirst.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+            assertThat(actualRevokingFirst.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+        }
+
+        @Test
+        fun `GIVEN own key to reconnect while another key pends WHEN convert THEN row and notice are shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                listedSigners = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.single().actions).containsExactly(OWN_REVOKE)
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
+        fun `GIVEN this device key to reconnect and nothing settles WHEN convert THEN no notice is shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                listedSigners = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.single().actions).contains(FastTradingKeyActionUM.Reactivate)
+            assertThat(actual.thisDeviceNotice).isNull()
+        }
     }
 
     @Nested

@@ -55,6 +55,7 @@ import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeysU
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingThisDeviceNoticeUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingUnknownSignerUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.PolymarketFastTradingSettingsUM
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -348,16 +349,23 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
         noticePreview(FastTradingThisDeviceNoticeUM.StatusUnavailable),
         noticePreview(FastTradingThisDeviceNoticeUM.ChangeInProgress),
         noticePreview(FastTradingThisDeviceNoticeUM.RevocationPending),
+        noticePreview(
+            notice = FastTradingThisDeviceNoticeUM.ChangeInProgress,
+            thisDevice = persistentListOf(previewRow("Pixel 9", FastTradingKeyStatusUM.ReconnectNeeded)),
+        ),
         PolymarketFastTradingSettingsUM.Loading(onBackClick = {}),
         PolymarketFastTradingSettingsUM.Error(onBackClick = {}, onRetryClick = {}),
     )
 
-    private fun noticePreview(notice: FastTradingThisDeviceNoticeUM) = PolymarketFastTradingSettingsUM.Content(
+    private fun noticePreview(
+        notice: FastTradingThisDeviceNoticeUM,
+        thisDevice: ImmutableList<FastTradingKeyRowUM> = persistentListOf(),
+    ) = PolymarketFastTradingSettingsUM.Content(
         onBackClick = {},
         keys = FastTradingKeysUM(
             isUnknownSignersWarningShown = false,
             unknownSigners = persistentListOf(),
-            thisDevice = persistentListOf(),
+            thisDevice = thisDevice,
             activateBanner = null,
             thisDeviceNotice = notice,
             otherDevices = persistentListOf(

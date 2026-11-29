@@ -64,6 +64,11 @@ internal fun PolymarketSessionKeyDeviceState.isActivationOffered(): Boolean = wh
     -> false
 }
 
+internal fun PolymarketSessionKeyDeviceState.isHeldBack(
+    operation: PolymarketSessionKeyOperation?,
+    settlingKey: PolymarketSessionKey?,
+): Boolean = operation == null && settlingKey != null && isActivationOffered()
+
 internal fun pendingChangeNoticeOf(
     settlingKey: PolymarketSessionKey?,
     deviceState: PolymarketSessionKeyDeviceState,
