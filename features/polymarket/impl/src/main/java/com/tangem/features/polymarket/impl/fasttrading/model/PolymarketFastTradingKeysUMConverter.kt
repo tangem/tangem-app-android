@@ -57,7 +57,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         val deviceState = overview.assessment.deviceState
         val submittedOperation = operation?.takeIf { it.stage != PolymarketSessionKeyOperationStage.SIGNING }
         val rowOperation = operation?.takeIf { it.request.isStartedFromRow } ?: submittedOperation
-        val settlingKey = overview.wallet.sessionKeys.newestPerAddress().firstOrNull { it.isSettlingAt(now) }
+        val settlingKey = overview.wallet.sessionKeys.representativeSettlingKeyAt(now)
         val isActivationBlocked = operation == null && settlingKey != null
         val context = RowContext(
             now = now,
@@ -187,11 +187,11 @@ internal class PolymarketFastTradingKeysUMConverter(
             (operation != null || settlingKey == null)
         val rows = thisDeviceRowsOf(listOfNotNull(ownRow), context)
         val activateBanner = activateBannerOf(isActivationInBanner, operation)
-        val isEmpty = rows.isEmpty() && activateBanner == null
+        val isNoticeShown = rows.isEmpty() && activateBanner == null || deviceState.isHeldBack(operation, settlingKey)
         return FastTradingThisDeviceSection(
             rows = rows,
             activateBanner = activateBanner,
-            notice = if (isEmpty) pendingChangeNoticeOf(settlingKey, deviceState) else null,
+            notice = if (isNoticeShown) pendingChangeNoticeOf(settlingKey, deviceState) else null,
         )
     }
 
@@ -381,3 +381,9 @@ internal val PolymarketSessionKeyOperationRequest.isActivation: Boolean
     get() = this == PolymarketSessionKeyOperationRequest.Activate ||
         this is PolymarketSessionKeyOperationRequest.ActivateSigned ||
         this == PolymarketSessionKeyOperationRequest.Reactivate
+
+private fun List<PolymarketSessionKey>.representativeSettlingKeyAt(now: Instant): PolymarketSessionKey? {
+    val settlingKeys = newestPerAddress().filter { it.isSettlingAt(now) }
+    return settlingKeys.firstOrNull { it.status == PolymarketSessionKeyStatus.REVOKING }
+        ?: settlingKeys.firstOrNull()
+}
