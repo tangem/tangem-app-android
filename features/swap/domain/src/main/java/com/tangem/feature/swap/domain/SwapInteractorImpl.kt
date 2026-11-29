@@ -3152,14 +3152,15 @@ internal class SwapInteractorImpl @Inject constructor(
                     derivationPath = fromCurrency.network.derivationPath.value,
                 )
 
-                val balanceToCheck = when (fromCurrency) {
-                    is CryptoCurrency.Token -> nativeTokenBalance
+                val requiredFee = fee.multiply(percentsToFeeIncrease)
+                val isFeeCovered = when (fromCurrency) {
+                    is CryptoCurrency.Token -> nativeTokenBalance > requiredFee
                     is CryptoCurrency.Coin -> {
                         // need to check balance minus amount only if amount to swap in native token
-                        nativeTokenBalance.minus(spendAmount.value)
+                        nativeTokenBalance.minus(spendAmount.value) >= requiredFee
                     }
                 }
-                if (balanceToCheck >= fee.multiply(percentsToFeeIncrease)) {
+                if (isFeeCovered) {
                     FeeBalanceState.Enough
                 } else {
                     FeeBalanceState.NotEnough(
