@@ -39,8 +39,6 @@ internal class DefaultMeaWalletGooglePay @Inject constructor(
         MeaPushProvisioning.initialize(context)
     }
 
-    override fun isWalletAvailable(): Boolean = MeaPushProvisioning.GooglePay.isWalletAvailable(context)
-
     override fun checkWalletForCardSuffix(lastFourDigits: String, listener: GooglePayRegisteredTokensListener) {
         MeaPushProvisioning.GooglePay.checkWalletForCardSuffix(lastFourDigits, listener)
     }
