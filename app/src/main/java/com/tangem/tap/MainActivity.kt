@@ -30,7 +30,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import arrow.core.getOrElse
-import com.tangem.common.routing.deeplink.DeeplinkConst
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.di.RootAppComponentContext
@@ -48,6 +47,7 @@ import com.tangem.domain.staking.SendUnsubmittedHashesUseCase
 import com.tangem.domain.wallets.backup.WalletCardsBackupDeliveryScheduler
 import com.tangem.features.earn.product.api.session.EarnTxTracker
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
+import com.tangem.features.marketing.api.MarketingDeepLinkKeys
 import com.tangem.features.tester.api.TesterMenuLauncher
 import com.tangem.features.wallet.deeplink.WalletDeepLinkActionTrigger
 import com.tangem.google.GoogleServicesHelper
@@ -440,7 +440,7 @@ class MainActivity : AppCompatActivity(), ActivityResultCallbackHolder {
         // `wc:` and other opaque links have no query: getQueryParameters throws for them
         if (deepLink.isOpaque) return
 
-        val uid = deepLink.getQueryParameters(DeeplinkConst.UID_KEY).firstOrNull(String::isNotEmpty) ?: return
+        val uid = deepLink.getQueryParameters(MarketingDeepLinkKeys.UID_KEY).firstOrNull(String::isNotEmpty) ?: return
         if (deepLinkHandlerRegistry.find(deepLink) == null) return
 
         appCoroutineScope.launch { marketingUidBindingRepository.bind(uid) }
