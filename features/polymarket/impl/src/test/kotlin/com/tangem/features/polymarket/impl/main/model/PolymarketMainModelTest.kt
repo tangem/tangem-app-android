@@ -62,6 +62,7 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchFetchResult
@@ -168,6 +169,8 @@ internal class PolymarketMainModelTest {
         coEvery { dismiss(any(), any()) } just Runs
     }
 
+    private val remoteOnboardingStory: PolymarketRemoteOnboardingStory = mockk()
+
     private val statusFlow = MutableStateFlow<PredictionAccountStatusValue>(
         value = activeStatus(depositAddress = DEPOSIT_ADDRESS),
     )
@@ -200,6 +203,9 @@ internal class PolymarketMainModelTest {
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
         fastTradingBanner.value = null
+        clearMocks(remoteOnboardingStory)
+        coEvery { remoteOnboardingStory.load() } returns false
+        coEvery { remoteOnboardingStory.markLegacyStoryShown() } just Runs
     }
 
     init {
@@ -776,6 +782,42 @@ internal class PolymarketMainModelTest {
         verify(exactly = 0) { router.push(any<UsedeskFeatureEntry>(), any()) }
         model.onDestroy()
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN the remote onboarding story load WHEN the screen opens THEN how it works follows it`(isLoaded: Boolean) =
+        runTest {
+            // Arrange
+            coEvery { remoteOnboardingStory.load() } returns isLoaded
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.isHowItWorksAvailable).isEqualTo(isLoaded)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN how it works is available WHEN clicked THEN the legacy story is marked shown before the story opens`() =
+        runTest {
+            // Arrange
+            coEvery { remoteOnboardingStory.load() } returns true
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onHowItWorksClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerifyOrder {
+                remoteOnboardingStory.markLegacyStoryShown()
+                router.push(PolymarketRoute.OnboardingStory, any())
+            }
+            model.onDestroy()
+        }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
@@ -2693,6 +2735,7 @@ internal class PolymarketMainModelTest {
                 collateralCurrencyFactory = mockk(relaxed = true),
             ),
             fastTradingBannerSource = fastTradingBannerSource,
+            remoteOnboardingStory = remoteOnboardingStory,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
