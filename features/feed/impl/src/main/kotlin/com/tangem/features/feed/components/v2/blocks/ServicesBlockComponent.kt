@@ -7,12 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tangem.core.decompose.context.AppComponentContext
-import com.tangem.core.navigation.pushZooming
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_28
-import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.features.allservices.api.AllServicesFeatureEntry
 import com.tangem.features.feed.impl.R
 import com.tangem.features.feed.ui.v2.FeedIconTile
@@ -33,8 +31,8 @@ internal class ServicesBlockComponent(
         FeedIconTile(
             title = stringResourceSafe(R.string.all_services_title),
             shape = CircleShape,
-            onClick = { router.pushZooming(route = AllServicesFeatureEntry, sourceKey = SHARED_TRANSITION_KEY) },
-            modifier = modifier.zoomTransitionSource(key = SHARED_TRANSITION_KEY, shape = CircleShape),
+            onClick = { router.push(AllServicesFeatureEntry) },
+            modifier = modifier,
         ) {
             Icon(
                 imageVector = Icons.ic_sign_plus_28,
@@ -47,6 +45,5 @@ internal class ServicesBlockComponent(
 
     companion object {
         const val KEY = "services"
-        const val SHARED_TRANSITION_KEY = "feed_services_block"
     }
 }
