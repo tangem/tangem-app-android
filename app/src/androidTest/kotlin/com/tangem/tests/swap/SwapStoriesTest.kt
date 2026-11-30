@@ -179,7 +179,7 @@ class SwapStoriesTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Swap' button on 'Main' screen") {
-                onMainScreen { swapButton.performClick() }
+                onMainScreen { expandHeader(); swapButton.performClick() }
             }
             step("Check stories changes") {
                 checkStoriesChanges()
@@ -349,7 +349,7 @@ class SwapStoriesTest : BaseTestCase() {
                 synchronizeAddresses()
             }
             step("Click on 'Swap' button on 'Main' screen") {
-                onMainScreen { swapButton.performClick() }
+                onMainScreen { expandHeader(); swapButton.performClick() }
             }
             step("Assert 'Stories' screen is displayed") {
                 onSwapStoriesScreen {
