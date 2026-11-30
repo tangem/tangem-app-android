@@ -41,6 +41,9 @@ private val ButtonsGap = 8.dp
 private val ButtonHeight = 40.dp
 private val MenuGap = 8.dp
 
+/** The checkmark of a held outcome takes its room from the side padding, not from the title. */
+private val MarkedOutcomePadding = 8.dp
+
 /** Pinned under the content: the result of an ended window, the way to the live one, and Up and Down. */
 @Suppress("LongParameterList")
 @Composable
@@ -84,7 +87,9 @@ internal fun PolymarketCryptoEventFooter(
                             price = outcome.price,
                             appearance = outcome.accent.toButtonAppearance(),
                             size = PolymarketOutcomeButton.Size.X10,
+                            hasPrediction = outcome.hasPrediction,
                             isEnabled = outcome.isEnabled,
+                            horizontalPadding = MarkedOutcomePadding.takeIf { outcome.hasPrediction },
                             onClick = { onOutcomeClick(outcome.assetId) },
                         )
                         QuickBetMenu(
