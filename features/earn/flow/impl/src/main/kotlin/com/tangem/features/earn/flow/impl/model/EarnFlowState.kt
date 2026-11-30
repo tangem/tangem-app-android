@@ -9,6 +9,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
 import com.tangem.features.earn.product.api.session.EarnPlan
 import com.tangem.features.earn.product.api.session.EarnResult
+import com.tangem.features.earn.product.api.session.EarnTxRef
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.feeSelector.utils.FeeCalculationUtils
@@ -47,6 +48,7 @@ internal data class EarnFlowState(
     val resultTimestamp: Long? = null,
     val sentAmount: BigDecimal? = null,
     val sentPlan: EarnPlan? = null,
+    val sentRef: EarnTxRef? = null,
     @DrawableRes val walletIcon: Int? = null,
     val isHoldToConfirm: Boolean = false,
     val source: AccountTitleUM? = null,
