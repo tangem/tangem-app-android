@@ -4,6 +4,7 @@ import com.appsflyer.deeplink.DeepLink
 import com.appsflyer.deeplink.DeepLinkResult
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
@@ -17,12 +18,17 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class TangemAFDeepLinkListenerTest {
 
     private val deepLinkHandler: AppsFlyerDeepLinkHandler = mockk(relaxUnitFun = true)
+    private val firstLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val secondLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
 
-    private val listener = TangemAFDeepLinkListener(deepLinkHandler = deepLinkHandler)
+    private val listener = TangemAFDeepLinkListener(
+        deepLinkHandler = deepLinkHandler,
+        linkParamsHandlers = setOf(firstLinkParamsHandler, secondLinkParamsHandler),
+    )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(deepLinkHandler)
+        clearMocks(deepLinkHandler, firstLinkParamsHandler, secondLinkParamsHandler)
     }
 
     @ParameterizedTest
@@ -34,8 +40,12 @@ internal class TangemAFDeepLinkListenerTest {
         // Assert
         if (model.expected != null) {
             verify(exactly = 1) { deepLinkHandler.handle(deepLink = model.expected) }
+            verify(exactly = 1) { firstLinkParamsHandler.handle(deepLink = model.expected) }
+            verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = model.expected) }
         } else {
             verify(inverse = true) { deepLinkHandler.handle(deepLink = any()) }
+            verify(inverse = true) { firstLinkParamsHandler.handle(deepLink = any()) }
+            verify(inverse = true) { secondLinkParamsHandler.handle(deepLink = any()) }
         }
     }
 

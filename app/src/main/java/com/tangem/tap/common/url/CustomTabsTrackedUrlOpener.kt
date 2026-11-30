@@ -1,4 +1,4 @@
-package com.tangem.tap.common.shop
+package com.tangem.tap.common.url
 
 import android.content.ComponentName
 import android.content.Context
@@ -7,7 +7,8 @@ import androidx.browser.customtabs.CustomTabsServiceConnection
 import androidx.browser.customtabs.CustomTabsSession
 import androidx.core.net.toUri
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
-import com.tangem.tap.common.url.createCustomTabsIntent
+import com.tangem.core.navigation.url.TrackedUrlOpener
+import com.tangem.core.navigation.url.TrackedUrlOpener.PageLoadResult
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,32 +20,31 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Uses the default browser: the shop keeps promo codes in its cookies, and an opening without a session goes there too.
+ * Uses the default browser, the one [CustomTabsUrlOpener] opens pages in too, so both share the site's cookies.
  */
 @Singleton
-internal class ShopCustomTabLauncher @Inject constructor(
+internal class CustomTabsTrackedUrlOpener @Inject constructor(
     @ApplicationContext private val context: Context,
     private val foregroundActivityProvider: ForegroundActivityProvider,
     private val dispatchers: CoroutineDispatcherProvider,
-) {
+) : TrackedUrlOpener {
 
     private var trackedTab: TrackedTab? = null
 
-    /** @return `false` with nothing opened if the default browser can't report the page load */
-    suspend fun launch(url: String, onResult: (ShopPageLoadResult) -> Unit): Boolean {
+    override suspend fun open(url: String, onPageLoadResult: (PageLoadResult) -> Unit): Boolean {
         return withContext(dispatchers.mainImmediate) {
             trackedTab?.let { previousTab ->
-                TangemLogger.i("A new shop opening replaces the wait for the previous one")
+                TangemLogger.i("A new tracked opening replaces the wait for the previous one")
                 previousTab.dispose()
             }
 
             val packageName = CustomTabsClient.getPackageName(context, null)
             if (packageName == null || packageName !in TRACKED_BROWSER_PACKAGES) {
-                TangemLogger.i("The shop page load isn't tracked in the default browser $packageName")
+                TangemLogger.i("The page load isn't tracked in the default browser $packageName")
                 return@withContext false
             }
 
-            val tab = TrackedTab(onResult).also { trackedTab = it }
+            val tab = TrackedTab(onPageLoadResult).also { trackedTab = it }
             var isLaunched = false
             try {
                 isLaunched = launchTracked(tab = tab, packageName = packageName, url = url)
@@ -64,23 +64,23 @@ internal class ShopCustomTabLauncher @Inject constructor(
 
         val activity = foregroundActivityProvider.foregroundActivity
         if (activity == null) {
-            TangemLogger.i("No activity to open the shop from")
+            TangemLogger.i("No activity to open the tracked page from")
             return false
         }
 
         return runCatching {
             createCustomTabsIntent(activity, session).launchUrl(activity, url.toUri())
         }.onFailure {
-            TangemLogger.e("Failed to open the shop in $packageName", it)
+            TangemLogger.e("Failed to open the tracked page in $packageName", it)
         }.isSuccess
     }
 
     private inner class TrackedTab(
-        private val onResult: (ShopPageLoadResult) -> Unit,
+        private val onResult: (PageLoadResult) -> Unit,
     ) : CustomTabsServiceConnection() {
 
         private val client = CompletableDeferred<CustomTabsClient>()
-        private val pageLoadCallback = ShopPageLoadCallback(onResult = ::finish)
+        private val pageLoadCallback = PageLoadCallback(onResult = ::finish)
         private var isBindRequested = false
 
         suspend fun connect(packageName: String): CustomTabsSession? {
@@ -99,7 +99,7 @@ internal class ShopCustomTabLauncher @Inject constructor(
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
-            finish(ShopPageLoadResult.LeftBeforeLoad)
+            finish(PageLoadResult.LeftBeforeLoad)
         }
 
         fun dispose() {
@@ -109,7 +109,7 @@ internal class ShopCustomTabLauncher @Inject constructor(
             runCatching { context.unbindService(this) }
         }
 
-        private fun finish(result: ShopPageLoadResult) {
+        private fun finish(result: PageLoadResult) {
             if (trackedTab !== this) return
             dispose()
             onResult(result)
@@ -119,7 +119,7 @@ internal class ShopCustomTabLauncher @Inject constructor(
     private companion object {
         val BIND_TIMEOUT = 1.seconds
 
-        // A browser that reports its offline error page as a finished load would drop codes the shop never got;
+        // A browser that reports its offline error page as a finished load would report a page that never loaded;
         // Chrome reports the failure first
         val TRACKED_BROWSER_PACKAGES = setOf(
             "com.android.chrome",

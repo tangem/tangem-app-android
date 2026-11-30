@@ -1,11 +1,14 @@
-package com.tangem.tap.common.shop
+package com.tangem.store.features.shop.impl
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.navigation.url.TrackedUrlOpener
+import com.tangem.core.navigation.url.TrackedUrlOpener.PageLoadResult
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.wallets.models.ShopExtraPromoCodes
 import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener.Source
+import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
@@ -29,19 +32,19 @@ internal class DefaultTangemShopOpenerTest {
     private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase = mockk()
     private val shopPromoCodesRepository: ShopPromoCodesRepository = mockk(relaxUnitFun = true)
     private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
-    private val shopCustomTabLauncher: ShopCustomTabLauncher = mockk()
+    private val trackedUrlOpener: TrackedUrlOpener = mockk()
     private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles = mockk()
 
     private val opener = DefaultTangemShopOpener(
         generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
         shopPromoCodesRepository = shopPromoCodesRepository,
         urlOpener = urlOpener,
-        shopCustomTabLauncher = shopCustomTabLauncher,
+        trackedUrlOpener = trackedUrlOpener,
         shopPromoCodesFeatureToggles = shopPromoCodesFeatureToggles,
         appCoroutineScope = TestAppCoroutineScope(),
     )
 
-    private val onPageLoadResult = slot<(ShopPageLoadResult) -> Unit>()
+    private val onPageLoadResult = slot<(PageLoadResult) -> Unit>()
 
     @BeforeEach
     fun setUp() {
@@ -49,7 +52,7 @@ internal class DefaultTangemShopOpenerTest {
             generateBuyTangemCardLinkUseCase,
             shopPromoCodesRepository,
             urlOpener,
-            shopCustomTabLauncher,
+            trackedUrlOpener,
             shopPromoCodesFeatureToggles,
         )
         onPageLoadResult.clear()
@@ -69,18 +72,18 @@ internal class DefaultTangemShopOpenerTest {
         // Assert
         assertThat(isOpened).isTrue()
         verify(exactly = 1) { urlOpener.openUrl(WELCOME_URL) }
-        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+        coVerify(exactly = 0) { trackedUrlOpener.open(any(), any()) }
     }
 
     @Test
     fun `GIVEN codes replaced while the page loads WHEN it loads THEN only the sent codes are removed`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returnsMany listOf(EXTRA_CODES, REPLACED_CODES)
-        coEvery { shopCustomTabLauncher.launch(URL, capture(onPageLoadResult)) } returns true
+        coEvery { trackedUrlOpener.open(URL, capture(onPageLoadResult)) } returns true
         opener.open(Source.Settings)
 
         // Act
-        onPageLoadResult.captured(ShopPageLoadResult.Loaded)
+        onPageLoadResult.captured(PageLoadResult.Loaded)
 
         // Assert
         coVerify(exactly = 1) { generateBuyTangemCardLinkUseCase(Source.Settings, EXTRA_CODES) }
@@ -93,11 +96,11 @@ internal class DefaultTangemShopOpenerTest {
     fun `GIVEN extra codes WHEN the tab is left before the load THEN the codes are kept`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { shopCustomTabLauncher.launch(URL, capture(onPageLoadResult)) } returns true
+        coEvery { trackedUrlOpener.open(URL, capture(onPageLoadResult)) } returns true
         opener.open(Source.Settings)
 
         // Act
-        onPageLoadResult.captured(ShopPageLoadResult.LeftBeforeLoad)
+        onPageLoadResult.captured(PageLoadResult.LeftBeforeLoad)
 
         // Assert
         coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(any()) }
@@ -107,7 +110,7 @@ internal class DefaultTangemShopOpenerTest {
     fun `GIVEN extra codes and no load tracking WHEN open THEN the shop opens untracked with codes kept`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { shopCustomTabLauncher.launch(URL, any()) } returns false
+        coEvery { trackedUrlOpener.open(URL, any()) } returns false
 
         // Act
         val isOpened = opener.open(Source.Settings)
@@ -147,7 +150,7 @@ internal class DefaultTangemShopOpenerTest {
         coVerify(exactly = 0) { shopPromoCodesRepository.getExtraPromoCodes() }
         coVerify(exactly = 1) { generateBuyTangemCardLinkUseCase(Source.Settings, ShopExtraPromoCodes()) }
         verify(exactly = 1) { urlOpener.openUrl(URL) }
-        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+        coVerify(exactly = 0) { trackedUrlOpener.open(any(), any()) }
     }
 
     @Test
@@ -161,7 +164,7 @@ internal class DefaultTangemShopOpenerTest {
         // Assert
         assertThat(isOpened).isFalse()
         verify(exactly = 0) { urlOpener.openUrl(any()) }
-        coVerify(exactly = 0) { shopCustomTabLauncher.launch(any(), any()) }
+        coVerify(exactly = 0) { trackedUrlOpener.open(any(), any()) }
     }
 
     @Test
@@ -169,7 +172,7 @@ internal class DefaultTangemShopOpenerTest {
         // Arrange
         val browserReady = CompletableDeferred<Unit>()
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
-        coEvery { shopCustomTabLauncher.launch(URL, any()) } coAnswers {
+        coEvery { trackedUrlOpener.open(URL, any()) } coAnswers {
             browserReady.await()
             true
         }
@@ -183,7 +186,7 @@ internal class DefaultTangemShopOpenerTest {
 
         // Assert
         assertThat(isOpened).isTrue()
-        coVerify(exactly = 1) { shopCustomTabLauncher.launch(any(), any()) }
+        coVerify(exactly = 1) { trackedUrlOpener.open(any(), any()) }
         verify(exactly = 0) { urlOpener.openUrl(any()) }
     }
 

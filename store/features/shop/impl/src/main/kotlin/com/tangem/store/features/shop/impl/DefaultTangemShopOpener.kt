@@ -1,10 +1,13 @@
-package com.tangem.tap.common.shop
+package com.tangem.store.features.shop.impl
 
+import com.tangem.core.navigation.url.TrackedUrlOpener
+import com.tangem.core.navigation.url.TrackedUrlOpener.PageLoadResult
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.wallets.models.ShopExtraPromoCodes
 import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
+import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -22,7 +25,7 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
     private val shopPromoCodesRepository: ShopPromoCodesRepository,
     private val urlOpener: UrlOpener,
-    private val shopCustomTabLauncher: ShopCustomTabLauncher,
+    private val trackedUrlOpener: TrackedUrlOpener,
     private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles,
     private val appCoroutineScope: AppCoroutineScope,
 ) : TangemShopOpener {
@@ -64,20 +67,20 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private suspend fun openTracked(url: String, extraPromoCodes: ShopExtraPromoCodes) {
         TangemLogger.i("Opening the shop with $extraPromoCodes", shouldSanitize = false)
 
-        val isTracked = shopCustomTabLauncher.launch(url) { result -> onPageLoadResult(result, extraPromoCodes) }
+        val isTracked = trackedUrlOpener.open(url) { result -> onPageLoadResult(result, extraPromoCodes) }
         if (!isTracked) {
             TangemLogger.i("The shop page load can't be tracked, keeping $extraPromoCodes", shouldSanitize = false)
             urlOpener.openUrl(url)
         }
     }
 
-    private fun onPageLoadResult(result: ShopPageLoadResult, sentPromoCodes: ShopExtraPromoCodes) {
+    private fun onPageLoadResult(result: PageLoadResult, sentPromoCodes: ShopExtraPromoCodes) {
         when (result) {
-            ShopPageLoadResult.Loaded -> {
+            PageLoadResult.Loaded -> {
                 TangemLogger.i("The shop page loaded, removing $sentPromoCodes", shouldSanitize = false)
                 appCoroutineScope.launch { shopPromoCodesRepository.removeExtraPromoCodes(sentPromoCodes) }
             }
-            ShopPageLoadResult.LeftBeforeLoad -> {
+            PageLoadResult.LeftBeforeLoad -> {
                 TangemLogger.i("The shop is left before loading, keeping $sentPromoCodes", shouldSanitize = false)
             }
         }

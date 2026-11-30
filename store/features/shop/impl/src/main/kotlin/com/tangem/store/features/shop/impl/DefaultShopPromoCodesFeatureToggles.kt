@@ -1,15 +1,10 @@
-package com.tangem.tap.common.shop
+package com.tangem.store.features.shop.impl
 
 import com.tangem.core.configtoggle.FeatureToggles
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
-import javax.inject.Inject
+import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
 
-interface ShopPromoCodesFeatureToggles {
-
-    val isShopExtraPromoCodesEnabled: Boolean
-}
-
-internal class DefaultShopPromoCodesFeatureToggles @Inject constructor(
+internal class DefaultShopPromoCodesFeatureToggles(
     private val featureTogglesManager: FeatureTogglesManager,
 ) : ShopPromoCodesFeatureToggles {
 
