@@ -137,6 +137,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Assert the closed card is gone from the payment account") {
                 assertTangemPayCardClosed(
+                    closedCardName = secondCardName,
                     closedLastDigits = secondCardDigits,
                     remainingLastDigits = firstCardDigits,
                 )
@@ -194,6 +195,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Assert the closed card is gone from the payment account") {
                 assertTangemPayCardClosed(
+                    closedCardName = secondCardName,
                     closedLastDigits = secondCardDigits,
                     remainingLastDigits = firstCardDigits,
                 )
