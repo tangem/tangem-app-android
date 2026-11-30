@@ -35,6 +35,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
 
     private val firstCardDigits = "4242"
     private val secondCardDigits = "5252"
+    private val secondCardName = "My Card 2"
     private val secondCardIndex = 1
 
     @AllureId("10104")
@@ -78,7 +79,11 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
             step("Assert the close card bottom sheet content") {
-                assertTangemPayCloseCardSheet(lastDigits = secondCardDigits, isFrozen = false)
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = false,
+                )
             }
         }
     }
@@ -100,7 +105,11 @@ class TangemPayCardClosureTest : BaseTestCase() {
             step("Open 'Actions' menu with an enabled 'Close' item") { openTangemPayCardActionsMenuWithClose() }
             step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
             step("Assert the close card bottom sheet content") {
-                assertTangemPayCloseCardSheet(lastDigits = secondCardDigits, isFrozen = false)
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = false,
+                )
             }
             val closeRequestsBefore = getWireMockRequestCount("POST", closeEndpointPattern)
             val orderPollsBefore = getWireMockRequestCount("GET", closeOrderEndpointPattern)
@@ -155,7 +164,11 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
             step("Assert the close card bottom sheet content") {
-                assertTangemPayCloseCardSheet(lastDigits = secondCardDigits, isFrozen = true)
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = true,
+                )
             }
             val closeRequestsBefore = getWireMockRequestCount("POST", closeEndpointPattern)
             val orderPollsBefore = getWireMockRequestCount("GET", closeOrderEndpointPattern)
