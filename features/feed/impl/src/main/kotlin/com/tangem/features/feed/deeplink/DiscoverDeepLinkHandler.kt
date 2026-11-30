@@ -1,6 +1,5 @@
 package com.tangem.features.feed.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType
@@ -47,3 +46,5 @@ internal class DiscoverDeepLinkHandler @Inject constructor(
 
 private const val SECTION_KEY = "section"
 private const val CATEGORY_KEY = "category"
+
+private const val TYPE_KEY = "type"

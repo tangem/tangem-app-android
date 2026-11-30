@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
+import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.CUSTOMER_WALLET_ID_KEY
+import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
