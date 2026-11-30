@@ -98,6 +98,7 @@ internal class MultiWalletFinalizeModelTest {
 
     private val primaryCardDto: CardDTO = mockk {
         every { cardId } returns "primary-id-aaaa"
+        every { batchId } returns NON_RING_BATCH_ID
         every { cardPublicKey } returns PRIMARY_CARD_PUBLIC_KEY
         every { backupStatus } returns CardDTO.BackupStatus.NoBackup
         every { wallets } returns emptyList()
@@ -861,9 +862,37 @@ internal class MultiWalletFinalizeModelTest {
             // Assert
             coVerifyOrder {
                 backupService.discardSavedBackup()
-                accessCodePasswordSaver.offerToSave(primaryCardId = "primary-id-aaaa", accessCode = ACCESS_CODE)
+                accessCodePasswordSaver.offerToSave(
+                    primaryCardId = "primary-id-aaaa",
+                    isRing = false,
+                    accessCode = ACCESS_CODE,
+                )
             }
         }
+
+    @Test
+    fun `GIVEN a ring primary WHEN backup finishes THEN the code is offered for a ring`() = runTest {
+        // Arrange
+        arrangeHotWalletUpgrade()
+        coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { primaryCardDto.batchId } returns RING_BATCH_ID_AC17
+        multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+            accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+        )
+
+        // Act
+        finishBackupAsUpgrade()
+
+        // Assert
+        coVerify {
+            accessCodePasswordSaver.offerToSave(
+                primaryCardId = "primary-id-aaaa",
+                isRing = true,
+                accessCode = ACCESS_CODE,
+            )
+        }
+    }
 
     @Test
     fun `GIVEN new user code flows off WHEN backup finishes THEN saving the code is not offered`() = runTest {
@@ -878,7 +907,7 @@ internal class MultiWalletFinalizeModelTest {
         finishBackupAsUpgrade()
 
         // Assert
-        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any()) }
+        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any(), any()) }
     }
 
     @Test
@@ -892,7 +921,7 @@ internal class MultiWalletFinalizeModelTest {
         finishBackupAsUpgrade()
 
         // Assert
-        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any()) }
+        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any(), any()) }
     }
 
     private fun arrangeHotWalletUpgrade() {

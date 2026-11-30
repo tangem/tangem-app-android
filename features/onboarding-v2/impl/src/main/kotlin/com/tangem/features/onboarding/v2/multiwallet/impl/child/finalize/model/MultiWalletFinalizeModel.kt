@@ -427,16 +427,20 @@ internal class MultiWalletFinalizeModel @Inject constructor(
                 hasBackupError = hasWalletBackupError,
             )
             backupServiceProvider.backupService.discardSavedBackup()
-            offerToSaveAccessCode(primaryCardId = scanResponse.card.cardId)
+            offerToSaveAccessCode(primaryCard = scanResponse.card)
             onEvent.emit(MultiWalletFinalizeComponent.Event.ThreeBackupCardsAdded)
         }
     }
 
     // after an app restart mid-finalize the code is no longer in memory, so nothing is offered
-    private suspend fun offerToSaveAccessCode(primaryCardId: String) {
+    private suspend fun offerToSaveAccessCode(primaryCard: CardDTO) {
         if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
-        accessCodePasswordSaver.offerToSave(primaryCardId = primaryCardId, accessCode = accessCode)
+        accessCodePasswordSaver.offerToSave(
+            primaryCardId = primaryCard.cardId,
+            isRing = isRing(primaryCard.batchId),
+            accessCode = accessCode,
+        )
     }
 
     private suspend fun deleteSocialBackupAfterUpgrade(walletId: UserWalletId) {

@@ -17,7 +17,7 @@ internal class AccessCodePasswordSaver(
 ) {
 
     @Suppress("TooGenericExceptionCaught")
-    suspend fun offerToSave(primaryCardId: String, accessCode: String) {
+    suspend fun offerToSave(primaryCardId: String, isRing: Boolean, accessCode: String) {
         withContext(dispatchers.main) {
             val activity = foregroundActivityProvider.foregroundActivity
             if (activity == null) {
@@ -28,7 +28,7 @@ internal class AccessCodePasswordSaver(
             try {
                 credentialManager.createCredential(
                     context = activity,
-                    request = CreatePasswordRequest(id = username(primaryCardId), password = accessCode),
+                    request = CreatePasswordRequest(id = username(primaryCardId, isRing), password = accessCode),
                 )
             } catch (e: CreateCredentialCancellationException) {
                 TangemLogger.i("The user declined saving the access code")
@@ -41,7 +41,10 @@ internal class AccessCodePasswordSaver(
         }
     }
 
-    private fun username(primaryCardId: String): String = "Tangem ••${primaryCardId.takeLast(CARD_ID_DIGITS)}"
+    private fun username(primaryCardId: String, isRing: Boolean): String {
+        val product = if (isRing) "Tangem Ring" else "Tangem"
+        return "$product ••${primaryCardId.takeLast(CARD_ID_DIGITS)}"
+    }
 
     private companion object {
         const val CARD_ID_DIGITS = 4
