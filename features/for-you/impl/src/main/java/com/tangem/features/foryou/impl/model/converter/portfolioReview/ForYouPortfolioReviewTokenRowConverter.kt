@@ -53,6 +53,7 @@ internal class ForYouPortfolioReviewTokenRowConverter(
     private val onTokenClick: (UserWalletId, CryptoCurrency) -> Unit,
     private val isBalanceHidden: Boolean = false,
     private val titleBadge: TangemBadgeUM? = null,
+    private val isTitleBadgeLoading: Boolean = false,
 ) : Converter<List<CryptoCurrencyStatus>, TangemTokenRowUM> {
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
@@ -104,6 +105,7 @@ internal class ForYouPortfolioReviewTokenRowConverter(
     private fun toRowTitle(currency: CryptoCurrency): TangemTokenRowUM.TitleUM = TangemTokenRowUM.TitleUM.Content(
         text = stringReference(currency.name),
         badge = titleBadge,
+        isBadgeLoading = isTitleBadgeLoading,
     )
 
     /**

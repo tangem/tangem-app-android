@@ -22,10 +22,11 @@ internal class FeedForYouModel @Inject constructor(
     private val feedEntryController: FeedEntryController,
 ) : Model(), ForYouComponent.ForYouModelCallbacks {
 
-    override fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency) {
+    override fun onTokenClick(userWalletId: UserWalletId, currency: CryptoCurrency, selectedPeriodId: String?) {
         router.push(
             route = FeedRoute.TokenSummary(
                 token = FeedRoute.TokenSummary.Token.Portfolio(cryptoCurrency = currency),
+                selectedTokenPeriodId = selectedPeriodId,
             ),
         )
     }

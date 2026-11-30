@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -16,6 +20,7 @@ import com.tangem.core.ui.components.SpacerH8
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.filter.TangemFilterItem
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
+import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -24,7 +29,9 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.impl.components.MarketChart
+import com.tangem.features.foryou.impl.entity.ForYouPeriodDropdownUM
 import com.tangem.features.foryou.impl.entity.PortfolioReviewUM
+import com.tangem.features.foryou.impl.entity.forYouPeriodDropdown
 import com.tangem.features.foryou.impl.entity.forYouPeriodPickerItems
 import com.tangem.features.foryou.impl.ui.components.ForYouPortfolioTokenListV2
 import com.tangem.features.foryou.impl.ui.preview.ForYouPortfolioReviewPreviewData
@@ -37,6 +44,7 @@ internal fun ForYouPortfolioReview(
     portfolioReviewUM: PortfolioReviewUM,
     portfolioFilter: TangemFilterItemUM,
     modifier: Modifier = Modifier,
+    periodDropdown: ForYouPeriodDropdownUM? = null,
 ) {
     Column(modifier = modifier) {
         Row(
@@ -49,10 +57,19 @@ internal fun ForYouPortfolioReview(
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
             )
-            TangemFilterItem(
-                state = portfolioFilter,
-                variant = TangemFilterItem.Variant.Transparent,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TangemFilterItem(
+                    state = portfolioFilter,
+                    variant = TangemFilterItem.Variant.Transparent,
+                    modifier = Modifier.widthIn(max = 140.dp),
+                )
+                if (periodDropdown != null) {
+                    PeriodDropdown(periodDropdown = periodDropdown)
+                }
+            }
         }
         SpacerH(16.dp)
 
@@ -62,18 +79,19 @@ internal fun ForYouPortfolioReview(
         )
         SpacerH(8.dp)
 
-        when (portfolioReviewUM) {
-            is PortfolioReviewUM.Content -> TangemSegmentedControl(
-                items = periodPickerUM,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            is PortfolioReviewUM.Loading -> TangemSegmentedControl(
-                state = TangemSegmentedControl.State.Loading,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (periodDropdown == null) {
+            when (portfolioReviewUM) {
+                is PortfolioReviewUM.Content -> TangemSegmentedControl(
+                    items = periodPickerUM,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                is PortfolioReviewUM.Loading -> TangemSegmentedControl(
+                    state = TangemSegmentedControl.State.Loading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            SpacerH8()
         }
-
-        SpacerH8()
         ForYouPortfolioTokenListV2(items = portfolioReviewUM.tokenList)
 
         if (portfolioReviewUM is PortfolioReviewUM.Content && portfolioReviewUM.onAddFundsClick != null) {
@@ -87,6 +105,29 @@ internal fun ForYouPortfolioReview(
         }
     }
 }
+
+@Composable
+private fun PeriodDropdown(periodDropdown: ForYouPeriodDropdownUM, modifier: Modifier = Modifier) {
+    var isExpanded by remember { mutableStateOf(value = false) }
+
+    Box(modifier = modifier) {
+        TangemFilterItem(
+            state = TangemFilterItemUM.Inactive(
+                id = PERIOD_FILTER_ID,
+                label = periodDropdown.selectedLabel,
+                onClick = { isExpanded = true },
+            ),
+            variant = TangemFilterItem.Variant.Transparent,
+        )
+        TangemMenu(
+            state = periodDropdown.menu,
+            isExpanded = isExpanded,
+            onDismissRequest = { isExpanded = false },
+        )
+    }
+}
+
+private const val PERIOD_FILTER_ID = "for_you_period"
 
 // region Preview
 @Composable
@@ -105,6 +146,7 @@ private fun ForYouPortfolioReview_Review(
                 onClick = {},
             ),
             periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = {}),
+            periodDropdown = forYouPeriodDropdown(selected = ForYouPeriod.Day, onClick = {}),
         )
     }
 }

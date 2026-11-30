@@ -28,6 +28,7 @@ import com.tangem.core.ui.ds2.badge.TangemBadge
 import com.tangem.core.ui.ds2.expandable.ExpandableRowRevealItem
 import com.tangem.core.ui.ds2.expandablerow.TangemExpandableRow
 import com.tangem.core.ui.ds2.row.*
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.ds2.tokenicon.TangemTokenIcon
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.TextReference
@@ -159,7 +160,11 @@ private fun ForYouTokenRow(row: TangemTokenRowUM, segmentColor: DonutSegmentColo
                         role = TangemRowTextRole.Title,
                         modifier = Modifier.weight(weight = 1f, fill = false),
                     )
-                    title.badge?.let { badge -> SentimentBadge(badge = badge) }
+                    if (title.isBadgeLoading) {
+                        TangemShimmer(modifier = Modifier.size(width = 56.dp, height = 16.dp))
+                    } else {
+                        title.badge?.let { badge -> SentimentBadge(badge = badge) }
+                    }
                 }
             }
         },
