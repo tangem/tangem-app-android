@@ -27,6 +27,7 @@ import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.models.analytics.analyticsAgentName
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.mcp.repository.McpSessionsLce
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.QrResultSource
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
@@ -111,7 +112,7 @@ internal class WcConnectionsModel @Inject constructor(
                 }
                 wcPairService.pair(
                     WcPairRequest(
-                        userWalletId = params.userWalletId,
+                        userWalletId = getPairingWalletId(),
                         uri = result.qrCode,
                         source = source,
                         screen = WcPairRequest.Screen.WALLET_CONNECT,
@@ -119,6 +120,15 @@ internal class WcConnectionsModel @Inject constructor(
                 )
             }
             .launchIn(modelScope)
+    }
+
+    /**
+     * A dApp is paired with the wallet whose tab is open, so it shows up where it was connected from. The wallet
+     * the screen was opened for is only a fallback for a scan that lands before the tabs are built.
+     */
+    private fun getPairingWalletId(): UserWalletId {
+        val content = uiState.value.connections as? WcConnections.Content ?: return params.userWalletId
+        return UserWalletId(content.selectedWalletId)
     }
 
     /**
@@ -150,7 +160,6 @@ internal class WcConnectionsModel @Inject constructor(
                         mcpSessions = agentSessions,
                         isAgentsReloading = isAgentsReloading,
                         isAccountMode = isAccountMode,
-                        currentWalletId = params.userWalletId,
                         selectedWalletId = selectedWalletId,
                         onWalletSelect = { walletId -> this.selectedWalletId.value = walletId },
                         onAgentsReloadClick = ::reloadAgents,
