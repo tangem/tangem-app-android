@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.fasttrading.banner
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.interactor.PolymarketSessionKeyOverview
 import com.tangem.domain.polymarket.model.PolymarketFastTradingState
@@ -26,6 +27,8 @@ import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOpe
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationStage
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.RefreshPolymarketFastTradingUseCase
+import com.tangem.domain.wallets.models.errors.GetUserWalletError
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.getEmittedValues
@@ -61,6 +64,7 @@ internal class PolymarketFastTradingBannerSourceTest {
     private val refreshFastTrading: RefreshPolymarketFastTradingUseCase = mockk()
     private val bannerStore: PolymarketFastTradingBannerStore = mockk()
     private val featureToggles: PolymarketFeatureToggles = mockk()
+    private val getUserWallet: GetUserWalletUseCase = mockk()
     private val clock = MutableClock(NOW)
 
     private val source = PolymarketFastTradingBannerSource(
@@ -68,17 +72,54 @@ internal class PolymarketFastTradingBannerSourceTest {
         refreshFastTrading = refreshFastTrading,
         bannerStore = bannerStore,
         featureToggles = featureToggles,
+        getUserWallet = getUserWallet,
         clock = clock,
     )
 
     @BeforeEach
     fun reset() {
-        clearMocks(observeFastTrading, refreshFastTrading, bannerStore, featureToggles)
+        clearMocks(observeFastTrading, refreshFastTrading, bannerStore, featureToggles, getUserWallet)
         clock.now = NOW
         every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         every { bannerStore.dismissedAt(any(), any()) } returns flowOf(null)
         coEvery { bannerStore.dismiss(any(), any(), any()) } returns Unit
         coEvery { refreshFastTrading(any()) } returns Unit
+    }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN wallet type is asked THEN it is hot`() {
+        // Arrange
+        every { getUserWallet(WALLET_ID) } returns mockk<UserWallet.Hot>().right()
+
+        // Act
+        val actual = source.isHotWallet(WALLET_ID)
+
+        // Assert
+        assertThat(actual).isTrue()
+    }
+
+    @Test
+    fun `GIVEN a cold wallet WHEN wallet type is asked THEN it is not hot`() {
+        // Arrange
+        every { getUserWallet(WALLET_ID) } returns mockk<UserWallet.Cold>().right()
+
+        // Act
+        val actual = source.isHotWallet(WALLET_ID)
+
+        // Assert
+        assertThat(actual).isFalse()
+    }
+
+    @Test
+    fun `GIVEN an unknown wallet WHEN wallet type is asked THEN it is not hot`() {
+        // Arrange
+        every { getUserWallet(WALLET_ID) } returns GetUserWalletError.UserWalletNotFound.left()
+
+        // Act
+        val actual = source.isHotWallet(WALLET_ID)
+
+        // Assert
+        assertThat(actual).isFalse()
     }
 
     @ParameterizedTest
