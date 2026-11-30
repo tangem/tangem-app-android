@@ -1,12 +1,15 @@
 package com.tangem.core.analytics.handlers.appsflyer
 
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -19,14 +22,43 @@ class TangemAFConversionListenerTest {
     private val firstHandler: AppsFlyerConversionDataHandler = mockk(relaxUnitFun = true)
     private val secondHandler: AppsFlyerConversionDataHandler = mockk(relaxUnitFun = true)
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter = mockk(relaxUnitFun = true)
+    private val responseHandler: AppsFlyerResponseHandler = mockk(relaxUnitFun = true)
     private val listener = TangemAFConversionListener(
         googleAdsConversionDataReporter = googleAdsConversionDataReporter,
         conversionDataHandlers = setOf(firstHandler, secondHandler),
+        responseHandlers = setOf(responseHandler),
     )
 
     @AfterEach
     fun tearDown() {
-        clearMocks(googleAdsConversionDataReporter, firstHandler, secondHandler)
+        clearMocks(googleAdsConversionDataReporter, firstHandler, secondHandler, responseHandler)
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN conversion data WHEN onConversionDataSuccess THEN the response is reported after the handlers`(
+        model: OnConversionDataSuccessModel,
+    ) {
+        // Act
+        listener.onConversionDataSuccess(p0 = model.params)
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
+        if (model.shouldHandle) {
+            verifyOrder {
+                firstHandler.handle(conversionData = model.params!!)
+                responseHandler.onResponded()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN conversion failure WHEN onConversionDataFail THEN the response is reported`() {
+        // Act
+        listener.onConversionDataFail(p0 = "Launch status code: 404")
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
     }
 
     @ParameterizedTest

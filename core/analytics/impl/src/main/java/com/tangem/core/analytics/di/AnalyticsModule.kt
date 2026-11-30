@@ -10,6 +10,7 @@ import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.api.AnalyticsHandler
 import com.tangem.core.analytics.api.AnalyticsUserIdHandler
 import com.tangem.core.analytics.api.AnalyticsUserPropertiesHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.core.analytics.api.ParamsInterceptor
 import com.tangem.core.analytics.api.ParamsInterceptorHolder
 import com.tangem.core.analytics.filter.AppsFlyerEventFilter
@@ -56,6 +57,9 @@ internal interface AnalyticsModule {
 
     @Multibinds
     fun trackingContextObservers(): Set<TrackingContextProxy.Observer>
+
+    @Multibinds
+    fun appsFlyerResponseHandlers(): Set<AppsFlyerResponseHandler>
 
     @Binds
     @IntoSet

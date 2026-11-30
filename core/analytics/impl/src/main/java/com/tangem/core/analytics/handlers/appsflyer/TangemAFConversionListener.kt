@@ -2,6 +2,7 @@ package com.tangem.core.analytics.handlers.appsflyer
 
 import com.appsflyer.AppsFlyerConversionListener
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink
 import com.tangem.domain.wallets.models.ReferralParamValidator
 import com.tangem.utils.logging.TangemLogger
@@ -12,21 +13,24 @@ import javax.inject.Singleton
 internal class TangemAFConversionListener @Inject constructor(
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter,
     private val conversionDataHandlers: Set<@JvmSuppressWildcards AppsFlyerConversionDataHandler>,
+    private val responseHandlers: Set<@JvmSuppressWildcards AppsFlyerResponseHandler>,
 ) : AppsFlyerConversionListener {
 
     override fun onConversionDataSuccess(p0: Map<String?, Any?>?) {
         TangemLogger.i("AppsFlyer conversion data success: ${p0.orEmpty()}")
 
-        if (p0 == null) return
+        if (p0 != null) {
+            googleAdsConversionDataReporter.handle(conversionData = p0)
 
-        googleAdsConversionDataReporter.handle(conversionData = p0)
-
-        val conversionData = p0.withTangemPayCampaignDeepLink()
-        conversionDataHandlers.forEach { it.handle(conversionData = conversionData) }
+            val conversionData = p0.withTangemPayCampaignDeepLink()
+            conversionDataHandlers.forEach { it.handle(conversionData = conversionData) }
+        }
+        responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
     override fun onConversionDataFail(p0: String?) {
         TangemLogger.e("AppsFlyer conversion data failure: ${p0.orEmpty()}")
+        responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
     override fun onAppOpenAttribution(p0: Map<String?, String?>?) {

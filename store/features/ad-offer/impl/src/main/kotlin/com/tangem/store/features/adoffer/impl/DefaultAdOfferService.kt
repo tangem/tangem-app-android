@@ -9,19 +9,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 internal sealed interface AdOfferState {
     data object Idle : AdOfferState
@@ -52,6 +58,7 @@ internal class DefaultAdOfferService @Inject constructor(
     private var hasShownOffer = false
     private val takenKeys = mutableSetOf<AdOfferKey>()
     private var loadJob: Job? = null
+    private val hasAppsFlyerResponded = MutableStateFlow(false)
 
     override fun start() {
         if (!featureToggles.isAdLinkOfferEnabled || !isStarted.compareAndSet(false, true)) return
@@ -60,8 +67,29 @@ internal class DefaultAdOfferService @Inject constructor(
         appCoroutineScope.launch { processEvents() }
     }
 
+    override suspend fun awaitStartOffer() {
+        if (!isStarted.get()) return
+
+        val waitStart = TimeSource.Monotonic.markNow()
+        val isAppsFlyerLate = flow {
+            emit(false)
+            delay(APPS_FLYER_ANSWER_TIMEOUT)
+            emit(true)
+        }
+        val outcome = withTimeoutOrNull(START_OFFER_TIMEOUT) {
+            combine(state, hasAppsFlyerResponded, isAppsFlyerLate) { current, hasResponded, isLate ->
+                startOfferOutcome(current, hasResponded, isLate)
+            }.filterNotNull().first()
+        } ?: "timed out"
+        TangemLogger.i("Ad offer start wait: $outcome in ${waitStart.elapsedNow().inWholeMilliseconds} ms")
+    }
+
     fun receive(key: AdOfferKey) {
         events.trySend(Event.KeyReceived(key))
+    }
+
+    fun onAppsFlyerResponded() {
+        events.trySend(Event.AppsFlyerResponded)
     }
 
     fun claim(key: AdOfferKey): Boolean {
@@ -73,14 +101,34 @@ internal class DefaultAdOfferService @Inject constructor(
         return isClaimed
     }
 
+    private fun startOfferOutcome(
+        state: AdOfferState,
+        hasAppsFlyerResponded: Boolean,
+        isAppsFlyerLate: Boolean,
+    ): String? = when (state) {
+        is AdOfferState.Ready, is AdOfferState.Shown -> "the offer is ready"
+        AdOfferState.Idle -> when {
+            hasAppsFlyerResponded -> "no offer"
+            isAppsFlyerLate -> "AppsFlyer has not responded"
+            else -> null
+        }
+        AdOfferState.Resolving, is AdOfferState.Loading -> null
+    }
+
     private suspend fun processEvents() = coroutineScope {
+        // AppsFlyer brings a new key only on the first launch; later launches need not wait for it
+        hasAppsFlyerResponded.value = keyStore.hasAppsFlyerResponded()
+
         val walletPresence = userWalletsListRepository.userWallets
             .filterNotNull()
             .map { wallets -> wallets.isNotEmpty() }
             .distinctUntilChanged()
 
         hasWallets = walletPresence.first()
-        val queuedKey = takeLatestQueuedKey()
+        // Only keys and the AppsFlyer response can be queued before the first wallets check
+        val queuedEvents = generateSequence { events.tryReceive().getOrNull() }.toList()
+        if (Event.AppsFlyerResponded in queuedEvents) rememberAppsFlyerResponse()
+        val queuedKey = queuedEvents.filterIsInstance<Event.KeyReceived>().lastOrNull()?.key
         when {
             hasWallets -> dropKeyForWalletOwner()
             queuedKey != null -> onKeyReceived(queuedKey)
@@ -91,19 +139,18 @@ internal class DefaultAdOfferService @Inject constructor(
             when (event) {
                 is Event.WalletPresenceChanged -> onWalletPresenceChanged(event.hasWallets)
                 is Event.KeyReceived -> onKeyReceived(event.key)
+                Event.AppsFlyerResponded -> rememberAppsFlyerResponse()
                 is Event.OfferLoaded -> onOfferLoaded(event.key, event.result)
                 is Event.OfferShown -> onOfferShown(event.key)
             }
         }
     }
 
-    // Only keys can be queued before the first wallets check; the latest one replaces the stored key
-    private fun takeLatestQueuedKey(): AdOfferKey? {
-        var key: AdOfferKey? = null
-        while (true) {
-            val event = events.tryReceive().getOrNull() ?: return key
-            if (event is Event.KeyReceived) key = event.key
-        }
+    private suspend fun rememberAppsFlyerResponse() {
+        if (hasAppsFlyerResponded.value) return
+
+        hasAppsFlyerResponded.value = true
+        keyStore.markAppsFlyerResponded()
     }
 
     private suspend fun onWalletPresenceChanged(arePresent: Boolean) {
@@ -177,9 +224,15 @@ internal class DefaultAdOfferService @Inject constructor(
         keyStore.remove(key)
     }
 
+    private companion object {
+        val APPS_FLYER_ANSWER_TIMEOUT = 1.seconds
+        val START_OFFER_TIMEOUT = 2.seconds
+    }
+
     private sealed interface Event {
         data class WalletPresenceChanged(val hasWallets: Boolean) : Event
         data class KeyReceived(val key: AdOfferKey) : Event
+        data object AppsFlyerResponded : Event
         data class OfferLoaded(val key: AdOfferKey, val result: AdOfferLoadResult) : Event
         data class OfferShown(val key: AdOfferKey) : Event
     }
