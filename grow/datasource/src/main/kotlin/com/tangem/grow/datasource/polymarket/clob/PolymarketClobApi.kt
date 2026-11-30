@@ -1,6 +1,7 @@
 package com.tangem.grow.datasource.polymarket.clob
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.grow.datasource.polymarket.clob.models.PolymarketClobMarketInfoResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketApiKeyResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketBalanceAllowanceResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketOrderResponse
@@ -62,6 +63,9 @@ interface PolymarketClobApi {
     /** Public book-side prices, keyed by token ID and side. At most 500 token/side pairs per request. */
     @POST("prices")
     suspend fun getPrices(@Body requests: List<PolymarketPriceRequest>): ApiResponse<Map<String, Map<String, String>>>
+
+    @GET("clob-markets/{conditionId}")
+    suspend fun getMarketInfo(@Path("conditionId") conditionId: String): ApiResponse<PolymarketClobMarketInfoResponse>
 
     @GET("prices-history")
     suspend fun getPriceHistory(

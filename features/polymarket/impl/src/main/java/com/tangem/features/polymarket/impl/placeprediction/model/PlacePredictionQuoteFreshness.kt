@@ -15,6 +15,7 @@ internal class PlacePredictionQuoteFreshness @Inject constructor(
 ) {
 
     fun refuseIfStale(quote: SignableQuoteUM): Boolean {
+        if (quote.isLiveBookQuote) return false
         val ageMillis = currentTimeProvider.nowMillis() - quote.receivedAtMillis
         if (ageMillis in 0..MAX_QUOTE_AGE_MILLIS) return false
 

@@ -54,6 +54,7 @@ import com.tangem.data.polymarket.converter.PolymarketCategoryConverter
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketClobMarketInfo
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
@@ -92,6 +93,7 @@ import kotlinx.serialization.SerializationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.math.BigInteger
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicReference
@@ -358,6 +360,28 @@ internal class DefaultPolymarketRepository @Inject constructor(
                 PredictionOrderStateConverter.convert(value = response).right()
             },
             onError = { it.toOrderStateError().left() },
+        )
+    }
+
+    override suspend fun getClobMarketInfo(
+        conditionId: String,
+    ): Either<PredictionOrderQuoteError, PolymarketClobMarketInfo> = withContext(dispatchers.io) {
+        safeApiCall(
+            call = {
+                val info = clobApi.getMarketInfo(conditionId).bind()
+                Either.catch {
+                    val rate = info.fees?.rate?.toClobNumber() ?: BigDecimal.ZERO
+                    val exponent = info.fees?.exponent?.toClobNumber()
+                        ?.setScale(0, RoundingMode.DOWN)?.intValueExact() ?: 1
+                    require(rate.signum() >= 0)
+                    PolymarketClobMarketInfo(
+                        info.tickSize?.toClobNumber()?.takeIf { it.signum() > 0 },
+                        rate,
+                        exponent.coerceAtLeast(0),
+                    )
+                }.mapLeft { PredictionOrderQuoteError.Unknown(null, it.message) }
+            },
+            onError = { it.toQuoteError().left() },
         )
     }
 
@@ -737,7 +761,11 @@ internal class DefaultPolymarketRepository @Inject constructor(
         return tail.startsWith(expected)
     }
 
+    private fun String.toClobNumber(): BigDecimal =
+        toBigDecimal().setScale(CLOB_NUMBER_SCALE, RoundingMode.HALF_UP).stripTrailingZeros()
+
     private companion object {
+        const val CLOB_NUMBER_SCALE = 6
         const val PRICE_BATCH_LIMIT = 500
         const val DEFAULT_LIMIT = 20
         const val WALLET_NONCE_TYPE = "WALLET"
