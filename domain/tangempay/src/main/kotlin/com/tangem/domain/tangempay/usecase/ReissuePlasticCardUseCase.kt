@@ -6,14 +6,11 @@ import arrow.core.raise.catch
 import arrow.core.raise.either
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
-import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStatus
 import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.model.PlasticCardOrder
-import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.model.TangemPayOrderInfo
 import com.tangem.domain.tangempay.order.OrderLaunch
-import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.repository.TangemPayReissueCardRepository
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
@@ -27,7 +24,6 @@ import kotlinx.coroutines.launch
 
 @Suppress("LongParameterList")
 class ReissuePlasticCardUseCase(
-    private val orderRepository: TangemPayOrderRepository,
     private val startOrderUseCase: StartOrderUseCase,
     @RemoveWithToggle(toggleName = "AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED")
     private val customerOrderRepository: CustomerOrderRepository,
@@ -71,19 +67,6 @@ class ReissuePlasticCardUseCase(
         plasticCardOrder: PlasticCardOrder,
         idempotencyKey: String,
     ) {
-        val activeOrders = orderRepository.findOrders(
-            userWalletId = userWalletId,
-            types = setOf(TangemPayOrder.Type.CARD_REISSUE_PLASTIC),
-            statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
-        ).bind()
-
-        // TODO v_rodionov: replace with backend error
-        val hasConflictingOrder = activeOrders.any { order ->
-            !order.status.isTerminal &&
-                (order.details as? OrderDetails.CardReissuePlastic)?.sourceProductInstanceId == sourceProductInstanceId
-        }
-        if (hasConflictingOrder) raise(TangemPayApiError.CardReissuePlasticActiveOrderExists)
-
         startOrderUseCase(
             userWalletId = userWalletId,
             launch = OrderLaunch.Create(
