@@ -14,9 +14,10 @@ internal data class PolymarketQuickOrderUM(
     val presets: ImmutableList<AmountPresetUM>,
     val countdown: TextReference?,
     val canGoToLiveMarket: Boolean,
+    val hasWindow: Boolean,
     val isStillProcessing: Boolean,
 ) {
 
     val isExpired: Boolean
-        get() = !order.isTradable()
+        get() = hasWindow && !order.isTradable()
 }
