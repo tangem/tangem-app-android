@@ -769,6 +769,7 @@ internal class PolymarketFastTradingSettingsModelTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
 
         val SETTLING_OVERVIEW = OVERVIEW.copy(
