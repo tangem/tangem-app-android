@@ -49,8 +49,8 @@ internal class CollectiblesInventoryConverter(
             content = content,
             isRefreshing = when (refreshTrigger) {
                 CollectiblesInventoryRefreshTrigger.PullToRefresh -> true
-                // The tab's loading already shows the progress, a pull indicator over it would repeat it
-                CollectiblesInventoryRefreshTrigger.Initial -> content !is ContentUM.Loading
+                // Only cached cards need the indicator: the skeleton and the error state show their own progress
+                CollectiblesInventoryRefreshTrigger.Initial -> content is ContentUM.Items
                 CollectiblesInventoryRefreshTrigger.Reload, null -> false
             },
             search = TangemSearch.State(

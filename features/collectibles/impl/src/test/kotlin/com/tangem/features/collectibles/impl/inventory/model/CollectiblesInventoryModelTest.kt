@@ -299,6 +299,27 @@ internal class CollectiblesInventoryModelTest {
         }
 
     @Test
+    fun `GIVEN nothing cached WHEN initial refresh fails THEN error state without pull to refresh indicator`() =
+        runTest {
+            // Arrange
+            val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
+            stubRefreshes(refresh)
+            emitInventory(buyback = null, collection = null)
+            val model = createModel()
+            advanceUntilIdle()
+            val shown = mutableListOf<CollectiblesInventoryUM>()
+            backgroundScope.launch { model.uiState.collect { shown += it } }
+
+            // Act
+            refresh.complete(refreshError.left())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Error::class.java)
+            assertThat(shown.filter { it.content is ContentUM.Error }.map { it.isRefreshing }).doesNotContain(true)
+        }
+
+    @Test
     fun `GIVEN error state WHEN reload clicked THEN reload button shows progress until cards load`() = runTest {
         // Arrange
         val reload = CompletableDeferred<Either<CollectiblesError, Unit>>()
