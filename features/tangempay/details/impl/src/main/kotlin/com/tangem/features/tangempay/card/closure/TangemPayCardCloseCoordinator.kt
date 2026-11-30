@@ -26,7 +26,9 @@ import com.tangem.domain.tangempay.usecase.CloseTangemPayCardUseCase
 import com.tangem.features.tangempay.details.impl.R
 import com.tangem.utils.coroutines.AppCoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,13 +50,21 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
     val noMailAppCards: SharedFlow<TangemPayNoMailAppCard>
         field = MutableSharedFlow(extraBufferCapacity = NO_MAIL_APP_CARDS_BUFFER)
 
-    suspend fun close(card: TangemPayClosingCard): Either<TangemPayApiError, Unit> = closeTangemPayCardUseCase(
-        userWalletId = card.userWalletId,
-        card = card.card,
-        onOrderEnded = { isCompleted -> onOrderEnded(card = card, isCompleted = isCompleted) },
-    ).onLeft { error ->
-        val result = if (error == TangemPayApiError.CardCloseLastCard) Result.LastCard else Result.Error
-        analytics.send(TangemPayAnalyticsEvents.CloseCardResult(result))
+    private val closingOrClosedCardIds = MutableStateFlow<Set<String>>(emptySet())
+
+    fun isClosingOrClosed(cardId: String): Boolean = cardId in closingOrClosedCardIds.value
+
+    suspend fun close(card: TangemPayClosingCard): Either<TangemPayApiError, Unit> {
+        closingOrClosedCardIds.update { it + card.card.id }
+        return closeTangemPayCardUseCase(
+            userWalletId = card.userWalletId,
+            card = card.card,
+            onOrderEnded = { isCompleted -> onOrderEnded(card = card, isCompleted = isCompleted) },
+        ).onLeft { error ->
+            closingOrClosedCardIds.update { it - card.card.id }
+            val result = if (error == TangemPayApiError.CardCloseLastCard) Result.LastCard else Result.Error
+            analytics.send(TangemPayAnalyticsEvents.CloseCardResult(result))
+        }
     }
 
     fun onCloseErrorDismissed() {
@@ -97,6 +107,7 @@ internal class TangemPayCardCloseCoordinator @Inject constructor(
                 SnackbarMessage(message = card.closedMessage(), startIconId = CoreUiR.drawable.ic_success_20),
             )
         } else {
+            closingOrClosedCardIds.update { it - card.card.id }
             analytics.send(TangemPayAnalyticsEvents.CloseCardResult(Result.Error))
             uiMessageSender.send(
                 ModalMessage(
