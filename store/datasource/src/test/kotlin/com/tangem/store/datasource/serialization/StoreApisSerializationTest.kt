@@ -1,6 +1,7 @@
 package com.tangem.store.datasource.serialization
 
 import com.tangem.store.datasource.addressbook.AddressBookApi
+import com.tangem.store.datasource.news.NewsApi
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertRetrofitApiSerializable
@@ -20,5 +21,6 @@ internal class StoreApisSerializationTest {
     private fun provideTestModels(): List<KClass<*>> = listOf(
         SurveySparrowApi::class,
         AddressBookApi::class,
+        NewsApi::class,
     )
 }
