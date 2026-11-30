@@ -462,7 +462,7 @@ internal class DefaultPaymentAccountStatusFetcher @Inject constructor(
             val cardInfo = cardsById[productInstance.cardId] ?: return@any false
             PlasticCardStateResolver.isAwaitingActivation(cardInfo = cardInfo, productInstance = productInstance)
         }
-        if (!hasCardAwaitingActivation) return emptySet()
+        if (!hasCardAwaitingActivation || tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) return emptySet()
 
         return customerOrderRepository.findOrders(
             userWalletId = userWalletId,
