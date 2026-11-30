@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.features.collectibles.impl.common.formatter.CollectibleCardNameFormatter
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
+import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryRefreshTrigger
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ItemUM
@@ -28,15 +29,16 @@ internal class CollectiblesInventoryContentConverter(
         tab: CollectiblesInventoryTab,
         items: InventoryItems,
         isLoadFailed: Boolean,
-        isReloading: Boolean,
+        refreshTrigger: CollectiblesInventoryRefreshTrigger?,
         now: Instant,
     ): ContentUM = when {
         items == null && isLoadFailed -> ContentUM.Error(
             message = resourceReference(R.string.collectibles_inventory_load_error),
-            isReloading = isReloading,
+            isReloading = refreshTrigger == CollectiblesInventoryRefreshTrigger.Reload,
             onReloadClick = onReloadClick,
         )
-        items == null -> ContentUM.Loading(info = convertInfo(tab))
+        items == null -> ContentUM.Loading
+        items.isEmpty() && refreshTrigger == CollectiblesInventoryRefreshTrigger.Initial -> ContentUM.Loading
         items.isEmpty() -> ContentUM.Empty(message = convertEmptyMessage(tab))
         else -> ContentUM.Items(items = convertItems(tab = tab, items = items, now = now))
     }

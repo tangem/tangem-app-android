@@ -26,7 +26,7 @@ internal data class CollectiblesInventoryUM(
     @Immutable
     sealed interface ContentUM {
 
-        data class Loading(val info: ItemUM.Info?) : ContentUM
+        data object Loading : ContentUM
 
         data class Items(val items: ImmutableList<ItemUM>) : ContentUM
 
