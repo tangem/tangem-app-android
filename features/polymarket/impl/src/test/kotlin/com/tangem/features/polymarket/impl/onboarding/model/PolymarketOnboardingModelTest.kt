@@ -1223,6 +1223,41 @@ internal class PolymarketOnboardingModelTest {
             model.onDestroy()
         }
 
+        @Test
+        fun `GIVEN Welcome with fast trading WHEN the info is tapped THEN the FAQ opens and the choice stays`() =
+            runTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+                owesOnboarding()
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().fastTrading?.onInfoClick?.invoke()
+
+                // Assert
+                assertThat(model.welcome().fastTrading?.isFaqShown).isTrue()
+                assertThat(model.welcome().fastTrading?.isEnabled).isTrue()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the FAQ is open WHEN it is dismissed THEN it closes`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.welcome().fastTrading?.onInfoClick?.invoke()
+
+            // Act
+            model.welcome().fastTrading?.onFaqDismiss?.invoke()
+
+            // Assert
+            assertThat(model.welcome().fastTrading?.isFaqShown).isFalse()
+            model.onDestroy()
+        }
+
         @ParameterizedTest
         @ValueSource(booleans = [true, false])
         fun `GIVEN the fast trading choice WHEN start is tapped THEN the run is asked for what is chosen`(
