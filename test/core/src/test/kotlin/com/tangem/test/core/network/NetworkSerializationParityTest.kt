@@ -1,3 +1,5 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.test.core.network
 
 import com.google.common.truth.Truth.assertThat
@@ -7,6 +9,7 @@ import com.tangem.core.remote.json.SerializeNullsSerializer
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.core.remote.moshi.UnknownEnumMoshiAdapter
 import com.tangem.datasource.utils.SerializeNulls
+import com.tangem.utils.annotations.RemoveWithToggle
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName

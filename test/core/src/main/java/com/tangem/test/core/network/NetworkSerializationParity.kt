@@ -1,3 +1,5 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.test.core.network
 
 import com.google.common.truth.Truth.assertWithMessage
@@ -14,7 +16,6 @@ import kotlin.reflect.typeOf
  * Use a real backend response as [payload], not one written to fit the DTO.
  */
 @OptIn(ExperimentalStdlibApi::class)
-@RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
 inline fun <reified T> assertDecodesLikeMoshi(
     payload: String,
     moshi: Moshi = legacyNetworkMoshi(),
@@ -33,7 +34,6 @@ inline fun <reified T> assertDecodesLikeMoshi(
  * regardless of key order.
  */
 @OptIn(ExperimentalStdlibApi::class)
-@RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
 inline fun <reified T> assertEncodesLikeMoshi(
     value: T,
     moshi: Moshi = legacyNetworkMoshi(),
