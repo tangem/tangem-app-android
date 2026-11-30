@@ -1,5 +1,7 @@
 package com.tangem.features.polymarket.impl.soccer.model
 
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
+import com.tangem.domain.polymarket.model.PolymarketHeldPositions
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -16,6 +18,8 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.domain.polymarket.model.PolymarketPositionId
+import com.tangem.features.polymarket.impl.positions.model.createHeldShares
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
@@ -88,6 +92,10 @@ internal class PolymarketSoccerModelTest {
     }
     private val getHistory: GetPolymarketPriceHistoryUseCase = mockk {
         coEvery { getSoccerHistory(any(), any(), any()) } returns emptyMap()
+    }
+    private val heldPositions = MutableStateFlow(PolymarketHeldPositions())
+    private val observeHeldPositions: ObservePolymarketHeldPositionsUseCase = mockk {
+        every { this@mockk(any(), any()) } returns heldPositions
     }
     private val router: Router = mockk(relaxed = true)
     private val messages: UiMessageSender = mockk(relaxed = true)
@@ -458,6 +466,116 @@ internal class PolymarketSoccerModelTest {
         assertThat(quickOrders?.configuration).isNull()
         verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child", "market", "token")) }
         model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a held outcome WHEN the match loads THEN its button is marked AND the card shows the bet`() = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel()
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        val card = content().cards.single()
+        val outcomes = (card.content as PolymarketSoccerCardUM.Content.Buttons).outcomes
+        assertThat(outcomes.map { it.hasPrediction }).containsExactly(true, false, false).inOrder()
+        assertThat(card.bets.map { it.assetId to it.isCashOutEnabled }).containsExactly("left-yes" to true)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fast orders and a held outcome WHEN cashed out THEN the quick sheet opens the sale`() = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel(fastOrders = true)
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.onCashOutClick(content().cards.single().bets.single())
+
+        // Assert
+        assertThat(quickOrders?.configuration).isEqualTo(
+            PolymarketQuickOrderConfig(
+                order = PlacePredictionComponent.Params.Sell(
+                    userWalletId = wallet,
+                    positionId = HOME_POSITION,
+                    marketId = "left",
+                ),
+                eventTitle = "Home vs Away",
+                windowEndMillis = null,
+            ),
+        )
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN fast orders off and a held outcome WHEN cashed out THEN the sale screen opens`() = runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+
+        // Act
+        model.onCashOutClick(content().cards.single().bets.single())
+
+        // Assert
+        verify { router.push(PolymarketRoute.ClosePosition(wallet, HOME_POSITION, "left")) }
+        assertThat(quickOrders?.configuration).isNull()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN an order went out from the order screen WHEN the tracker holds it pending THEN the outcome is confirming`() =
+        runTest {
+        // Arrange
+        heldOnHome()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+        val market = threeWayCard().markets.last()
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, "right-yes"))
+        model.onPause()
+
+        // Act
+        heldPositions.value = heldPositions.value.copy(
+            pendingIds = setOf(PolymarketPositionId(conditionId = "condition-right", assetId = "right-yes")),
+        )
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        val bets = content().cards.single().bets
+        assertThat(bets.map { it.assetId to it.isCashOutEnabled }).contains("right-yes" to false)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the soccer match toggle off WHEN resumed THEN positions are not read`() = runTest {
+        // Arrange
+        val model = createModel(enabled = false)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        verify(exactly = 0) { observeHeldPositions(any(), any()) }
+        model.onDestroy()
+    }
+
+    private fun heldOnHome() {
+        val card = threeWayCard().let { card ->
+            card.copy(markets = card.markets.map { it.copy(conditionId = "condition-${it.id}", volume = null) })
+        }
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
+        heldPositions.value = PolymarketHeldPositions(
+            shares = mapOf(HOME_POSITION to createHeldShares(HOME_POSITION)),
+        )
     }
 
     @Test
@@ -1021,6 +1139,7 @@ internal class PolymarketSoccerModelTest {
         getMainEvent = getMainEvent,
         getPrices = getPrices,
         observeQuotes = observeQuotes,
+        observeHeldPositions = observeHeldPositions,
         observeSports = observeSports,
         getHistory = getHistory,
         currentTimeProvider = { 1_790_000_000_000L + testScheduler.currentTime },
@@ -1044,4 +1163,8 @@ internal class PolymarketSoccerModelTest {
     private fun content() = model!!.uiState.value as PolymarketSoccerUM.Content
 
     private fun PolymarketMarket.withMatchIcon() = copy(iconUrl = iconUrl ?: "match.png")
+
+    private companion object {
+        val HOME_POSITION = PolymarketPositionId(conditionId = "condition-left", assetId = "left-yes")
+    }
 }

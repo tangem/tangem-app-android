@@ -12,6 +12,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.usecase.ObservePolymarketHeldPositionsUseCase
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
@@ -31,13 +32,14 @@ import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.resolveOutcomePresentation
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketEventPositions
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
-import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
-import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
-import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
+import com.tangem.features.polymarket.impl.quickorder.PolymarketEventOrders
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
@@ -66,6 +68,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     private val getMainEvent: GetPolymarketEventUseCase,
     getPrices: GetPredictionPricesUseCase,
     observeQuotes: ObservePolymarketLiveQuotesUseCase,
+    observeHeldPositions: ObservePolymarketHeldPositionsUseCase,
     observeSports: ObservePolymarketSportsStateUseCase,
     getHistory: GetPolymarketPriceHistoryUseCase,
     currentTimeProvider: CurrentTimeProvider,
@@ -101,6 +104,13 @@ internal class PolymarketSoccerModel @Inject constructor(
         onQuoteRecovery = ::load,
     )
 
+    private val positions = PolymarketEventPositions(
+        scope = modelScope,
+        userWalletId = params.userWalletId,
+        observeHeldPositions = observeHeldPositions,
+        observeQuotes = observeQuotes,
+    )
+
     private val chart = PolymarketEventChartController(
         scope = modelScope,
         getHistory = getHistory,
@@ -111,7 +121,16 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     val rulesNavigation = SlotNavigation<PolymarketSoccerCardUM.Rules>()
 
-    val quickOrderNavigation = SlotNavigation<PolymarketQuickOrderConfig>()
+    private val orders = PolymarketEventOrders(
+        userWalletId = params.userWalletId,
+        router = router,
+        messageSender = messageSender,
+        regionAccess = regionAccess,
+        isQuickOrderEnabled = { toggles.isPolymarketFastOrdersEnabled },
+        onOrderScreenOpened = positions::expectOrder,
+        orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory),
+    )
+    val quickOrderNavigation = orders.quickOrderNavigation
 
     val uiState: StateFlow<PolymarketSoccerUM>
         field = MutableStateFlow<PolymarketSoccerUM>(PolymarketSoccerUM.Loading)
@@ -132,6 +151,7 @@ internal class PolymarketSoccerModel @Inject constructor(
             }
         }
         modelScope.launch { prices.liveQuotes.collect { updateChart() } }
+        modelScope.launch { positions.state.collect { showContent() } }
         modelScope.launch {
             prices.state.collect { update ->
                 val content = uiState.value as? PolymarketSoccerUM.Content ?: return@collect
@@ -144,12 +164,14 @@ internal class PolymarketSoccerModel @Inject constructor(
         if (isResumed.value) return
         isResumed.value = true
         load()
+        if (toggles.isMatchScreenEnabled(params.sport)) positions.resume()
     }
 
     fun onPause() {
         isResumed.value = false
         loadingJob.cancel()
         prices.onPause()
+        positions.pause()
         chart.onPause()
         isChartResumed = false
     }
@@ -178,41 +200,29 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     fun onOutcomeClick(target: PolymarketSoccerCardUM.Target) {
-        if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
         val loaded = event
-        val market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded)
-        val outcomePresentation = loaded?.resolveOutcomePresentation(
+        orders.buy(
+            eventTitle = loaded?.title,
+            eventId = target.eventId,
             marketId = target.marketId,
             assetId = target.assetId,
-        )
-        val orderOrigin = PredictionsAnalytics.OrderOrigin.eventDetails(params.analyticsCategory)
-        if (loaded != null && toggles.isPolymarketFastOrdersEnabled) {
-            val order = PlacePredictionComponent.Params.Buy(
-                userWalletId = params.userWalletId,
-                eventId = target.eventId,
+            market = loaded?.findChildMarket(marketId = target.marketId)?.withMatchIcon(loaded),
+            outcomePresentation = loaded?.resolveOutcomePresentation(
                 marketId = target.marketId,
                 assetId = target.assetId,
-                market = market,
-                outcomePresentation = outcomePresentation,
-                orderOrigin = orderOrigin,
-            )
-            quickOrderNavigation.activate(
-                PolymarketQuickOrderConfig(order = order, eventTitle = loaded.title, windowEndMillis = null),
-            )
-            return
-        }
-        router.push(
-            PolymarketRoute.PlacePrediction(
-                userWalletId = params.userWalletId,
-                eventId = target.eventId,
-                marketId = target.marketId,
-                assetId = target.assetId,
-                market = market,
-                outcomePresentation = outcomePresentation,
-                orderOrigin = orderOrigin,
             ),
         )
     }
+
+    fun onCashOutClick(bet: PolymarketBetUM) {
+        val loaded = event ?: return
+        val position = positions.state.value.positions[bet.assetId] ?: return
+        val market = loaded.tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }
+            .firstOrNull { it.id == bet.marketId } ?: return
+        orders.cashOut(eventTitle = loaded.title, position = position, market = market)
+    }
+
+    fun onQuickOrderPlaced(placement: PolymarketQuickOrderPlacement) = positions.onOrderPlaced(placement)
 
     private fun onTabClick(tab: PolymarketSoccerTab.Key) {
         val loaded = event ?: return
@@ -314,6 +324,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     private fun onRefreshed(isRestUpdate: Boolean = true) {
         val loaded = event ?: return
         isStaleReported = false
+        positions.follow(loaded.outcomeConditionIds())
         prices.update(loaded.withGamePhase())
         prices.onResume()
         updateChart(isRestUpdate = isRestUpdate)
@@ -326,7 +337,7 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     private fun showContent() {
         val loaded = event ?: return
-        uiState.value = converter.convert(loaded, selection).copy(
+        uiState.value = converter.convert(loaded, selection, positions.state.value).copy(
             isDescriptionExpanded = isDescriptionExpanded,
             sports = loaded.sportsUM(sportsGame),
         ).withPrices(prices.state.value)
@@ -373,6 +384,13 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     private fun showStaleMessage() {
         messageSender.send(SnackbarMessage(message = resourceReference(R.string.prediction_main_data_outdated)))
+    }
+
+    private fun PolymarketSoccerEvent.outcomeConditionIds(): Map<String, String> = buildMap {
+        tabs.asSequence().flatMap { it.cards }.flatMap { it.markets }.forEach { market ->
+            val conditionId = market.conditionId ?: return@forEach
+            market.outcomes.forEach { outcome -> put(outcome.assetId, conditionId) }
+        }
     }
 
     private companion object {

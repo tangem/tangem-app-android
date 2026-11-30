@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
 import com.tangem.features.polymarket.impl.soccer.ui.PolymarketSoccerCard
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import kotlinx.collections.immutable.persistentListOf
@@ -38,7 +40,20 @@ private fun SoccerCardsPreview() {
                 rules = PolymarketSoccerCardUM.Rules(stringReference("Moneyline"), "Rules"),
                 content = PolymarketSoccerCardUM.Content.Buttons(persistentListOf(home, draw, away)),
             )
-            PolymarketSoccerCard(state = moneyline, onOutcomeClick = {}, onRulesClick = {}, onPositionChange = {})
+            PolymarketSoccerCard(
+                state = moneyline,
+                onOutcomeClick = {},
+                onRulesClick = {},
+                onPositionChange = {},
+                onCashOutClick = {},
+            )
+            PolymarketSoccerCard(
+                state = moneyline.withBet(home),
+                onOutcomeClick = {},
+                onRulesClick = {},
+                onPositionChange = {},
+                onCashOutClick = {},
+            )
             PolymarketSoccerCard(
                 state = moneyline.copy(
                     title = stringReference("Both teams to score"),
@@ -50,6 +65,7 @@ private fun SoccerCardsPreview() {
                 onOutcomeClick = {},
                 onRulesClick = {},
                 onPositionChange = {},
+                onCashOutClick = {},
             )
             PolymarketSoccerCard(
                 state = moneyline.copy(
@@ -65,10 +81,29 @@ private fun SoccerCardsPreview() {
                 onOutcomeClick = {},
                 onRulesClick = {},
                 onPositionChange = {},
+                onCashOutClick = {},
             )
         }
     }
 }
+
+private fun PolymarketSoccerCardUM.withBet(held: PolymarketSoccerCardUM.Outcome) = copy(
+    content = PolymarketSoccerCardUM.Content.Buttons(persistentListOf(held.copy(hasPrediction = true))),
+    bets = persistentListOf(
+        PolymarketBetUM(
+            marketId = id,
+            assetId = held.target.assetId,
+            outcome = held.title,
+            accent = held.appearance,
+            shares = stringReference("2.38 Shares"),
+            value = PolymarketBetUM.Value.Change(
+                TangemPriceChange.State(stringReference("$0.86 (-14.00%)"), TangemPriceChange.Direction.Down),
+            ),
+            cashOut = stringReference("Cash Out · $0.86"),
+            isCashOutEnabled = true,
+        ),
+    ),
+)
 
 private fun outcome(title: String, price: String, appearance: PolymarketOutcomeAccent) = PolymarketSoccerCardUM.Outcome(
     target = PolymarketSoccerCardUM.Target("event", title, title),
