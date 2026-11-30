@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.features.mcp.impl.R
+import com.tangem.utils.annotations.RemoveWithToggle
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 internal class McpPairDialogFactoryTest {
@@ -28,15 +30,20 @@ internal class McpPairDialogFactoryTest {
         assertThat(dialog.messageId()).isEqualTo(R.string.mcp_connection_request_no_compatible_wallet_description)
     }
 
-    @Test
-    fun `GIVEN wallet needs sync dialog WHEN created THEN has its own text and got it action`() {
-        // Act
-        val dialog = McpPairDialogFactory.walletNeedsSync()
+    @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
+    @Nested
+    inner class WalletNeedsSync {
 
-        // Assert
-        assertThat(dialog.titleId()).isEqualTo(R.string.mcp_connection_request_wallet_needs_sync_title)
-        assertThat(dialog.messageId()).isEqualTo(R.string.mcp_connection_request_wallet_needs_sync_description)
-        assertThat((dialog.firstAction.title as? TextReference.Res)?.id).isEqualTo(R.string.common_got_it)
+        @Test
+        fun `GIVEN wallet needs sync dialog WHEN created THEN has its own text and got it action`() {
+            // Act
+            val dialog = McpPairDialogFactory.walletNeedsSync()
+
+            // Assert
+            assertThat(dialog.titleId()).isEqualTo(R.string.mcp_connection_request_wallet_needs_sync_title)
+            assertThat(dialog.messageId()).isEqualTo(R.string.mcp_connection_request_wallet_needs_sync_description)
+            assertThat((dialog.firstAction.title as? TextReference.Res)?.id).isEqualTo(R.string.common_got_it)
+        }
     }
 
     private fun DialogMessage.titleId() = (title as? TextReference.Res)?.id
