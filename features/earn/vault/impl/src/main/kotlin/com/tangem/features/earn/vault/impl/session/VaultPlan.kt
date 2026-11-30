@@ -10,7 +10,7 @@ import com.tangem.features.earn.product.api.session.VerifiedPlan
 import com.tangem.features.earn.product.api.session.WithdrawMode
 import com.tangem.features.earn.vault.impl.transaction.VaultStepTransaction
 import com.tangem.features.earn.vault.impl.transaction.VerifiedVaultBatch
-import com.tangem.lib.crypto.gasLimit
+import com.tangem.lib.crypto.ethGasLimit
 import com.tangem.lib.crypto.isSameTransactionAs
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
@@ -41,7 +41,7 @@ internal data class VaultPlan(
 
     val totalGasLimit: BigInteger?
         get() = transactions.fold<VaultStepTransaction, BigInteger?>(BigInteger.ZERO) { total, step ->
-            step.transaction.gasLimit?.let { total?.add(it) }
+            step.transaction.ethGasLimit?.let { total?.add(it) }
         }
 
     fun hasSameCallsAs(other: VaultPlan, networkId: String): Boolean = transactions.size == other.transactions.size &&
