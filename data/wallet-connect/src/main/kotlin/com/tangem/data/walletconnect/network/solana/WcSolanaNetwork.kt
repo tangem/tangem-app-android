@@ -56,22 +56,22 @@ internal class WcSolanaNetwork(
         val account = session.account
         val chainId = request.chainId.orEmpty()
         suspend fun anyExistNetwork() = networksConverter.mainOrAnyWalletNetworkForRequest(chainId, account)
-        suspend fun anyAddress() = anyExistNetwork()
-            ?.let { network -> networksConverter.getAddressForWC(wallet.walletId, network).orEmpty() }
-            .orEmpty()
 
-        val accountAddress = when (method) {
+        // feePayer is dApp-supplied and untrusted (Reown legacy provider sends ""): it only selects the derivation
+        // when it matches one of the wallet's own addresses; the account address always comes from the wallet
+        val walletNetwork = when (method) {
+            is SignTransaction -> method.address
+                ?.takeIf { it.isNotBlank() }
+                ?.let { feePayer -> networksConverter.findWalletNetworkForRequest(request, session, feePayer) }
+                ?: anyExistNetwork()
             is SignAllTransaction,
             is SignMessage,
             is SignAndSendTransaction,
-            -> anyAddress()
-            is SignTransaction -> method.address ?: anyAddress()
-        }
-        val walletNetwork = networksConverter
-            .findWalletNetworkForRequest(request, session, accountAddress)
-            ?: anyExistNetwork()
-            ?: return error("Failed to find walletNetwork for accountAddress $accountAddress")
+            -> anyExistNetwork()
+        } ?: return error("Failed to find walletNetwork for chainId $chainId")
         if (!walletNetwork.isSolana()) return error("Resolved non-Solana network ${walletNetwork.rawId}")
+        val accountAddress = networksConverter.getAddressForWC(wallet.walletId, walletNetwork)
+            ?: return error("Failed to resolve wallet address for network ${walletNetwork.rawId}")
 
         val networkDerivationsCount = networksConverter.filterWalletNetworkForRequest(chainId, account).size
         val context = WcMethodUseCaseContext(
