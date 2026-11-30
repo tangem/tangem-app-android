@@ -28,6 +28,9 @@ internal val PolymarketEvent.kind: PolymarketEventKind
         }
     }
 
+internal val PolymarketEvent.isSoccerMatch: Boolean
+    get() = (kind as? PolymarketEventKind.Match)?.sport == PolymarketMatchSport.SOCCER
+
 internal fun PolymarketFeatureToggles.isMatchScreenEnabled(sport: PolymarketMatchSport): Boolean = when (sport) {
     PolymarketMatchSport.SOCCER -> isPolymarketSoccerMatchEnabled
     PolymarketMatchSport.AMERICAN_FOOTBALL -> isPolymarketAmericanFootballMatchEnabled
