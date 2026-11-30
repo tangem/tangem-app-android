@@ -2,7 +2,7 @@ package com.tangem.features.details.utils
 
 import arrow.core.Either
 import com.tangem.common.core.TangemError
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference

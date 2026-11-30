@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation
 
 import com.google.common.truth.Truth.assertThat
 import io.mockk.mockk

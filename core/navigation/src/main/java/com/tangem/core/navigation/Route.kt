@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation
 
 /**
  * Interface for a route in the application.

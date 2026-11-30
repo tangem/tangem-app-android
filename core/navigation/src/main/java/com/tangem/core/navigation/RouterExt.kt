@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation
 
 /**
  * Pops routes from the navigation stack until the specified route [R] is found.

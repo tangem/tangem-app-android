@@ -2,11 +2,11 @@ package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.popToOrReplaceCurrent
-import com.tangem.core.decompose.navigation.pushIfAbsent
-import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.popToOrReplaceCurrent
+import com.tangem.core.navigation.pushIfAbsent
+import com.tangem.core.navigation.pushOrReplaceCurrent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.every

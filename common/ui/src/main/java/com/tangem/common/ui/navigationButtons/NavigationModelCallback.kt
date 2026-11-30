@@ -1,6 +1,6 @@
 package com.tangem.common.ui.navigationButtons
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 interface NavigationModelCallback {
     fun onBackClick(currentRoute: Route)

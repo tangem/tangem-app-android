@@ -8,8 +8,8 @@ import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Com
 import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.features.tokendetails.deeplink.TokenDetailsDeepLinkHandler.Companion.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushOrReplaceCurrent
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher

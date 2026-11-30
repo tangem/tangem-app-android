@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation.inner
+package com.tangem.features.onboarding.v2.common.navigation
 
 import kotlinx.coroutines.flow.StateFlow
 
