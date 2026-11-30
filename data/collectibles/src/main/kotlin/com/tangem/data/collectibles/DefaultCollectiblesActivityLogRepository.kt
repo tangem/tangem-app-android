@@ -2,11 +2,14 @@ package com.tangem.data.collectibles
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import arrow.core.right
+import arrow.core.raise.either
+import com.tangem.blockchain.common.BlockchainError
 import com.tangem.blockchain.common.Token
 import com.tangem.blockchain.common.WalletManager
 import com.tangem.blockchain.common.pagination.Page
 import com.tangem.blockchain.transactionhistory.models.TransactionHistoryRequest
+import com.tangem.core.remote.response.ApiResponse
+import com.tangem.data.collectibles.converter.CollectibleHistoryEventConverter
 import com.tangem.data.collectibles.converter.CollectibleVaultTransferConverter
 import com.tangem.data.collectibles.pagination.CollectibleVaultTransfersBatchFetcher
 import com.tangem.data.collectibles.store.CollectiblesActivityLogStore
@@ -18,18 +21,20 @@ import com.tangem.domain.collectibles.activitylog.CollectibleVaultTransfersBatch
 import com.tangem.domain.collectibles.activitylog.CollectibleVaultTransfersListConfig
 import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogRepository
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
+import com.tangem.domain.collectibles.models.CollectibleActivityEventsPage
 import com.tangem.domain.collectibles.models.CollectibleVaultTransfersPage
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.grow.datasource.collectibles.CollectiblesApi
 import com.tangem.pagination.BatchListSource
 import com.tangem.pagination.toBatchFlow
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlinx.coroutines.withContext
 
 /**
  * The vault's transfers come from the chain's history of the vault's USDC account, read through the blockchain SDK:
@@ -40,6 +45,7 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
     private val ownerNetworkProvider: CollectiblesOwnerNetworkProvider,
     private val walletManagersFacade: WalletManagersFacade,
     private val store: CollectiblesActivityLogStore,
+    private val collectiblesApi: CollectiblesApi,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : CollectiblesActivityLogRepository {
 
@@ -58,11 +64,27 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
         ),
     ).toBatchFlow()
 
-    // TODO([REDACTED_TASK_KEY]): GET /api/v1/history
-    override suspend fun getHistoryEvents(
+    override suspend fun getHistoryEventsPage(
         userWalletId: UserWalletId,
-        from: Instant?,
-    ): Either<CollectiblesError, List<CollectibleActivityEvent>> = emptyList<CollectibleActivityEvent>().right()
+        cursor: String?,
+        limit: Int,
+    ): Either<CollectiblesError, CollectibleActivityEventsPage> = withContext(dispatchers.io) {
+        either {
+            val response = collectiblesApi.getHistory(
+                userWalletId = userWalletId.stringValue,
+                limit = limit,
+                cursor = cursor,
+            )
+
+            when (response) {
+                is ApiResponse.Success -> CollectibleActivityEventsPage(
+                    events = response.data.events.mapNotNull(CollectibleHistoryEventConverter::convert),
+                    nextCursor = response.data.nextCursor.takeIf { response.data.hasMore },
+                )
+                is ApiResponse.Error -> raise(CollectiblesError.Api(response.cause))
+            }
+        }
+    }
 
     override suspend fun getCachedEvents(userWalletId: UserWalletId): List<CollectibleActivityEvent>? =
         store.get(userWalletId)
@@ -111,7 +133,7 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
                     ),
                 ),
             ),
-        ).toEither().getOrElse { failure -> error("Collectibles vault history failed: ${failure.customMessage}") }
+        ).toEither().getOrElse { failure -> error("Collectibles vault history failed", failure) }
 
         return CollectibleVaultTransfersPage(
             transfers = history.items.mapNotNull(CollectibleVaultTransferConverter::convert),
@@ -126,6 +148,9 @@ internal class DefaultCollectiblesActivityLogRepository @Inject constructor(
             .getOrElse { failure -> error("Collectibles owner network is unavailable: $failure") }
 
         return walletManagersFacade.vaultWalletManager(userWalletId = userWalletId, network = network)
-            .getOrElse { failure -> error("Collectibles vault wallet manager failed: ${failure.customMessage}") }
+            .getOrElse { failure -> error("Collectibles vault wallet manager failed", failure) }
     }
+
+    private fun error(message: String, failure: BlockchainError): Nothing =
+        throw IllegalStateException("$message: ${failure.customMessage}", failure as? Throwable)
 }
