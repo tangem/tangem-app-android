@@ -206,10 +206,14 @@ internal object JointAccountDomainModule {
     @Singleton
     fun provideJointOperationVerifier(
         payloadCodec: JointTransferPayloadCodec,
+        batchCodec: JointBatchPayloadCodec,
+        yieldCodec: JointYieldPayloadCodec,
         safeAddressCalculator: SafeAddressCalculator,
         signatureRecoverer: JointSignatureRecoverer,
     ): JointOperationVerifier = JointOperationVerifier(
         payloadCodec = payloadCodec,
+        batchCodec = batchCodec,
+        yieldCodec = yieldCodec,
         safeAddressCalculator = safeAddressCalculator,
         signatureRecoverer = signatureRecoverer,
     )
