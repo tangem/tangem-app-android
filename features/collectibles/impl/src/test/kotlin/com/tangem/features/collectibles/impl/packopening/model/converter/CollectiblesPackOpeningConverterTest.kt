@@ -121,7 +121,12 @@ internal class CollectiblesPackOpeningConverterTest {
         val machine = createMachine()
 
         // Act
-        val visibility = listOf(OpenPackStep.NotStarted, OpenPackStep.Generating, OpenPackStep.Opening, FAILED_BEFORE_PAYMENT).map {
+        val visibility = listOf(
+            OpenPackStep.NotStarted,
+            OpenPackStep.Generating,
+            OpenPackStep.Opening,
+            FAILED_BEFORE_PAYMENT,
+        ).map {
             converter.convert(input(machine = machine, step = it)).isNavigationVisible
         }
 
@@ -162,7 +167,7 @@ internal class CollectiblesPackOpeningConverterTest {
             card = null,
             onKeepCardClick = {},
             onSellBackClick = {},
-            sellBack = CollectiblesSellBackButtonConverter.convert(BuybackState.Unavailable),
+            sellBack = CollectiblesSellBackButtonConverter(isHotWallet = false).convert(BuybackState.Unavailable),
         ),
     )
 
@@ -178,8 +183,12 @@ internal class CollectiblesPackOpeningConverterTest {
         step = step,
     )
 
-    private fun usdc(amount: String) =
-        BigDecimal(amount).format { crypto(cryptoCurrency = MockCollectibles.usdc, ignoreSymbolPosition = true).anyDecimals(minDecimals = 0) }
+    private fun usdc(amount: String) = BigDecimal(
+        amount,
+    ).format { crypto(
+        cryptoCurrency = MockCollectibles.usdc,
+        ignoreSymbolPosition = true,
+    ).anyDecimals(minDecimals = 0) }
 
     private companion object {
 
