@@ -19,9 +19,9 @@ the date the code last matched each one; move that date in the same PR as the co
   the same `category` parameter; All uses the parent id. `filter=games|props` is optional and must survive
   pagination. Missing or null lists stay compatible with old responses. Category labels may be Lokalise keys:
   preserve them as supplied.
-- **Sports** (state, the observer, metadata, the soccer match) are a rule of their own,
-  `.claude/rules/polymarket/sports.md`. It loads by itself with any Polymarket file named `*Sport*`, `*Soccer*`
-  or `*Score*`; read it before other work on scores.
+- **Sports** (state, the observer, metadata, the match detail) are a rule of their own,
+  `.claude/rules/polymarket/sports.md`. It loads by itself with any Polymarket file named `*Sport*`, `*Soccer*`,
+  `*Match*` or `*Score*`; read it before other work on scores.
 
 ## Wire-format traps (each one cost a device session)
 

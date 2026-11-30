@@ -3,10 +3,13 @@ package com.tangem.features.polymarket.impl.soccer.model
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.polymarket.PolymarketLiveScoresRepository
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketLiveScore
 import com.tangem.domain.polymarket.model.PolymarketSportsState
+import com.tangem.domain.polymarket.model.PolymarketTeam
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSportsStateUseCase
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.core.ui.extensions.stringReference
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -18,7 +21,9 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 
@@ -121,5 +126,58 @@ internal class PolymarketSoccerSportsTest {
         // Assert
         assertThat(header.isLive).isEqualTo(period == "HT")
         assertThat(header.period).isEqualTo(period)
+    }
+
+    @ParameterizedTest
+    @EnumSource(PolymarketMatchSport::class)
+    fun `GIVEN team aliases WHEN header rendered THEN american football shows aliases and soccer full names`(
+        sport: PolymarketMatchSport,
+    ) {
+        // Arrange
+        val base = soccerEvent(emptyList(), sport)
+        val event = base.copy(teams = base.teams.map { it.copy(alias = "${it.name} alias") })
+
+        // Act
+        val header = event.sportsUM(null)
+
+        // Assert
+        val suffix = if (sport == PolymarketMatchSport.AMERICAN_FOOTBALL) " alias" else ""
+        assertThat(listOf(header.home?.name, header.away?.name)).containsExactly(
+            stringReference("Home$suffix"), stringReference("Away$suffix"),
+        ).inOrder()
+    }
+
+    @Test
+    fun `GIVEN not started period WHEN header rendered THEN no period is shown`() {
+        // Arrange
+        val event = soccerEvent(emptyList(), PolymarketMatchSport.AMERICAN_FOOTBALL).copy(period = "NS", isLive = false)
+        val game = PolymarketSportsState.Game(
+            "game", null, "NS", false, false,
+            PolymarketSportsState.Team(event.teams[0], 0), PolymarketSportsState.Team(event.teams[1], 1), false,
+        )
+
+        // Act
+        val headers = listOf(event.sportsUM(null), event.sportsUM(game))
+
+        // Assert
+        assertThat(headers.map { it.period }).containsExactly(null, null)
+    }
+
+    @Test
+    fun `GIVEN college teams sharing a nickname WHEN socket score merges THEN abbreviations keep scores on their teams`() {
+        // Arrange
+        val rice = PolymarketTeam("Owls", "rice", "Rice", null, "away")
+        val temple = PolymarketTeam("Owls", "templ", "Temple", null, "home")
+        val event = soccerEvent(emptyList(), PolymarketMatchSport.AMERICAN_FOOTBALL).copy(teams = listOf(rice, temple))
+        val game = PolymarketSportsState.Game(
+            "game", PolymarketSportsState.Score(home = 3, away = 1), "Q2", true, false,
+            PolymarketSportsState.Team(temple, 0), PolymarketSportsState.Team(rice, 1), false,
+        )
+
+        // Act
+        val header = event.sportsUM(game)
+
+        // Assert
+        assertThat(listOf(header.homeScore, header.awayScore)).containsExactly("1", "3").inOrder()
     }
 }

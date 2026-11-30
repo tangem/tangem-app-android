@@ -11,6 +11,7 @@ import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
@@ -192,7 +193,10 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     private suspend fun loadSoccer() {
-        val result = withContext(dispatchers.default) { getEvent(params.userWalletId, event?.id ?: params.eventId) }
+        val eventId = event?.id ?: params.eventId
+        val result = withContext(dispatchers.default) {
+            getEvent(params.userWalletId, PolymarketMatchSport.SOCCER, eventId)
+        }
         coroutineContext.ensureActive()
         result.fold(
             ifLeft = { error ->
