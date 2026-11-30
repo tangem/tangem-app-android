@@ -390,6 +390,8 @@ internal class CollectiblesActivityLogManagerTest {
         override suspend fun getEvent(userWalletId: UserWalletId, eventId: String) = null
 
         override fun clearShownEvents(userWalletId: UserWalletId) = Unit
+
+        override suspend fun clear(userWalletIds: List<UserWalletId>) = Unit
     }
 
     private companion object {
