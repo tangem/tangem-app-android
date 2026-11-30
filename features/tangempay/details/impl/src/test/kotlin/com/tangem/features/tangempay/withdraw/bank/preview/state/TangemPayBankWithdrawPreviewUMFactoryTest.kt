@@ -10,6 +10,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.bankofframp.BankAccountType
+import com.tangem.domain.tangempay.model.bankofframp.BankOfframpQuote
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
@@ -675,10 +676,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         )
     }
 
-    @Test
-    fun `GIVEN quote off the requested amount WHEN create THEN its fees stay hidden and Send waits`() {
+    @ParameterizedTest
+    @MethodSource("provideQuotesOffTheRequest")
+    fun `GIVEN quote off the requested amount, fee or tariff WHEN create THEN its fees stay hidden and Send waits`(
+        quote: BankOfframpQuote,
+    ) {
         // Arrange
-        val quote = speiQuote().copy(sourceAmount = BigDecimal("506.00"))
         val state = PreviewState(quote = LockedQuote(quote = quote, secondsLeft = 868))
 
         // Act
@@ -742,6 +745,12 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual.transfer?.conversion).isNull()
         assertThat(actual.isSendEnabled).isTrue()
     }
+
+    private fun provideQuotesOffTheRequest() = listOf(
+        speiQuote().copy(sourceAmount = BigDecimal("506.00")),
+        speiQuote().copy(feeAmount = BigDecimal("5.58")),
+        speiQuote().copy(feeAmount = BigDecimal("5.06"), fee = speiDestination().fee.copy(fixedAmount = null)),
+    )
 
     private fun provideNoConversionModels() = listOf(
         NoConversionModel(account = MONEY_ACCOUNT, draft = savedDraft()),

@@ -28,8 +28,8 @@ internal sealed interface BankWithdrawCharge {
     }
 
     /**
-     * A quote that locked the source amount the app asked for. The backend states the fee itself, so [railFee] need not
-     * equal [sourceAmount] − [amount]; a quote without a fee keeps the app's estimate.
+     * A quote that locked the source amount the app asked for at the scheduled tariff. [railFee] is the fee the quote
+     * states, within a cent of what its tariff charges; a quote without a fee keeps the app's estimate.
      */
     class Quoted private constructor(val requested: Scheduled, val quote: BankOfframpQuote) : BankWithdrawCharge {
         override val amount: BigDecimal get() = requested.amount
@@ -38,11 +38,23 @@ internal sealed interface BankWithdrawCharge {
         val isRailFeeQuoted: Boolean get() = quote.feeAmount != null
 
         companion object {
-            fun of(requested: Scheduled, quote: BankOfframpQuote): Quoted? =
-                Quoted(requested, quote).takeIf { quote.sourceAmount.compareTo(requested.sourceAmount) == 0 }
+            fun of(requested: Scheduled, quote: BankOfframpQuote): Quoted? = Quoted(requested, quote).takeIf {
+                quote.isPricedAt(requested.sourceAmount) && quote.fee.chargesLike(requested.fee)
+            }
         }
     }
 }
+
+internal fun BankOfframpQuote.isPricedAt(requestedSourceAmount: BigDecimal): Boolean {
+    if (sourceAmount.compareTo(requestedSourceAmount) != 0) return false
+    val quotedFee = feeAmount ?: return true
+    return (quotedFee - fee.amountFor(sourceAmount)).abs() <= FEE_ROUNDING_TOLERANCE
+}
+
+internal fun OfframpFee.chargesLike(other: OfframpFee): Boolean = calculationType == other.calculationType &&
+    amount.compareTo(other.amount) == 0 &&
+    (fixedAmount ?: BigDecimal.ZERO).compareTo(other.fixedAmount ?: BigDecimal.ZERO) == 0 &&
+    currency.equals(other.currency, ignoreCase = true)
 
 internal fun BankWithdrawDraft.scheduledCharge(): BankWithdrawCharge.Scheduled? {
     val amount = amount ?: return null
@@ -71,3 +83,4 @@ internal val BankWithdrawSourceAccount.isNetworkFeeCharged: Boolean
 internal fun BigDecimal.truncatedToCents(): BigDecimal = setScale(CENTS_SCALE, RoundingMode.DOWN)
 
 private const val CENTS_SCALE = 2
+private val FEE_ROUNDING_TOLERANCE = BigDecimal("0.01")
