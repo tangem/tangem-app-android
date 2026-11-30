@@ -8,6 +8,7 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.utils.ForegroundActivityProvider
+import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -19,9 +20,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AccessCodePasswordSaverTest {
 
     private val credentialManager: CredentialManager = mockk()
@@ -49,7 +53,7 @@ internal class AccessCodePasswordSaverTest {
         // Act
         saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE)
 
-        // Assert — the last four digits of the primary card name the entry
+        // Assert
         val passwordRequest = request.captured as CreatePasswordRequest
         assertThat(passwordRequest.id).isEqualTo("Tangem ••0042")
         assertThat(passwordRequest.password).isEqualTo(ACCESS_CODE)
@@ -67,34 +71,11 @@ internal class AccessCodePasswordSaverTest {
         coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
 
-    @Test
-    fun `GIVEN the user declines WHEN offerToSave THEN it completes without an error`() = runTest {
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN the provider fails WHEN offerToSave THEN it completes without an error`(error: Exception) = runTest {
         // Arrange
-        coEvery {
-            credentialManager.createCredential(any(), any<CreateCredentialRequest>())
-        } throws CreateCredentialCancellationException()
-
-        // Act & Assert
-        assertDoesNotThrow { saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE) }
-    }
-
-    @Test
-    fun `GIVEN no credential provider WHEN offerToSave THEN it completes without an error`() = runTest {
-        // Arrange
-        coEvery {
-            credentialManager.createCredential(any(), any<CreateCredentialRequest>())
-        } throws CreateCredentialNoCreateOptionException()
-
-        // Act & Assert
-        assertDoesNotThrow { saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE) }
-    }
-
-    @Test
-    fun `GIVEN the provider fails outside the credentials contract WHEN offerToSave THEN it completes`() = runTest {
-        // Arrange
-        coEvery {
-            credentialManager.createCredential(any(), any<CreateCredentialRequest>())
-        } throws IllegalStateException("Google services are unavailable")
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } throws error
 
         // Act & Assert
         assertDoesNotThrow { saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE) }
@@ -112,6 +93,12 @@ internal class AccessCodePasswordSaverTest {
             saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE)
         }
     }
+
+    private fun provideTestModels(): List<Exception> = listOf(
+        CreateCredentialCancellationException(),
+        CreateCredentialNoCreateOptionException(),
+        IllegalStateException("Google services are unavailable"),
+    )
 
     private companion object {
         const val PRIMARY_CARD_ID = "AC01000000000042"

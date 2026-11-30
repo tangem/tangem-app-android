@@ -432,10 +432,7 @@ internal class MultiWalletFinalizeModel @Inject constructor(
         }
     }
 
-    /**
-     * Offered only once the code is on every card and the wallet is saved. After an app restart mid-finalize the
-     * code is gone from the state, and nothing is offered.
-     */
+    // after an app restart mid-finalize the code is no longer in memory, so nothing is offered
     private suspend fun offerToSaveAccessCode(primaryCardId: String) {
         if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
         val accessCode = multiWalletState.value.accessCode?.accessCode ?: return

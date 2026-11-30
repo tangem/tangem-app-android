@@ -858,7 +858,7 @@ internal class MultiWalletFinalizeModelTest {
             // Act
             finishBackupAsUpgrade()
 
-            // Assert — offered once, under the primary card, once the wallet is saved
+            // Assert
             coVerifyOrder {
                 backupService.discardSavedBackup()
                 accessCodePasswordSaver.offerToSave(primaryCardId = "primary-id-aaaa", accessCode = ACCESS_CODE)
@@ -883,7 +883,7 @@ internal class MultiWalletFinalizeModelTest {
 
     @Test
     fun `GIVEN no access code in the state WHEN backup finishes THEN saving the code is not offered`() = runTest {
-        // Arrange — the app was restarted mid-finalize, the code entered before it is gone
+        // Arrange
         arrangeHotWalletUpgrade()
         coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
         every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
