@@ -34,11 +34,13 @@ import com.tangem.domain.sociallogin.usecase.DeleteSocialBackupAfterUpgradeUseCa
 import com.tangem.domain.sociallogin.usecase.IsSocialBackupCompletedUseCase
 import io.mockk.verify
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
+import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.MultiWalletFinalizeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
+import com.tangem.features.onboarding.v2.multiwallet.impl.common.AccessCodePasswordSaver
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.operations.backup.BackupService
@@ -81,6 +83,8 @@ internal class MultiWalletFinalizeModelTest {
     private val derivationsHelper: DerivationsHelper = mockk(relaxUnitFun = true)
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase = mockk(relaxed = true)
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase = mockk()
+    private val accessCodePasswordSaver: AccessCodePasswordSaver = mockk(relaxUnitFun = true)
+    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk()
     private val paramsContainer: ParamsContainer = mockk()
 
     private val coldUserWallet: UserWallet.Cold = mockk(relaxed = true) {
@@ -94,6 +98,7 @@ internal class MultiWalletFinalizeModelTest {
 
     private val primaryCardDto: CardDTO = mockk {
         every { cardId } returns "primary-id-aaaa"
+        every { batchId } returns NON_RING_BATCH_ID
         every { cardPublicKey } returns PRIMARY_CARD_PUBLIC_KEY
         every { backupStatus } returns CardDTO.BackupStatus.NoBackup
         every { wallets } returns emptyList()
@@ -147,6 +152,8 @@ internal class MultiWalletFinalizeModelTest {
         every { backupService.currentState } returns BackupService.State.FinalizingPrimaryCard
         coEvery { onboardingRepository.saveUnfinishedFinalizeOnboarding(any()) } just Runs
         every { backupValidator.isValidBackupStatus(any()) } returns true
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns false
+        multiWalletStateFlow.value = multiWalletStateFlow.value.copy(accessCode = null)
     }
 
     @Test
@@ -838,6 +845,85 @@ internal class MultiWalletFinalizeModelTest {
             coVerify(exactly = 1) { deleteSocialBackupAfterUpgradeUseCase(UPGRADED_WALLET_ID) }
         }
 
+    @Test
+    fun `GIVEN new user code flows on AND access code set WHEN backup finishes THEN saving the code is offered`() =
+        runTest {
+            // Arrange
+            arrangeHotWalletUpgrade()
+            coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+            every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+            multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+                accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+            )
+
+            // Act
+            finishBackupAsUpgrade()
+
+            // Assert
+            coVerifyOrder {
+                backupService.discardSavedBackup()
+                accessCodePasswordSaver.offerToSave(
+                    primaryCardId = "primary-id-aaaa",
+                    isRing = false,
+                    accessCode = ACCESS_CODE,
+                )
+            }
+        }
+
+    @Test
+    fun `GIVEN a ring primary WHEN backup finishes THEN the code is offered for a ring`() = runTest {
+        // Arrange
+        arrangeHotWalletUpgrade()
+        coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+        every { primaryCardDto.batchId } returns RING_BATCH_ID_AC17
+        multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+            accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+        )
+
+        // Act
+        finishBackupAsUpgrade()
+
+        // Assert
+        coVerify {
+            accessCodePasswordSaver.offerToSave(
+                primaryCardId = "primary-id-aaaa",
+                isRing = true,
+                accessCode = ACCESS_CODE,
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN new user code flows off WHEN backup finishes THEN saving the code is not offered`() = runTest {
+        // Arrange
+        arrangeHotWalletUpgrade()
+        coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+        multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
+            accessCode = OnboardingMultiWalletState.AccessCode(ACCESS_CODE),
+        )
+
+        // Act
+        finishBackupAsUpgrade()
+
+        // Assert
+        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN no access code in the state WHEN backup finishes THEN saving the code is not offered`() = runTest {
+        // Arrange
+        arrangeHotWalletUpgrade()
+        coEvery { walletsRepository.upgradeWallet(UPGRADED_WALLET_ID) } just Runs
+        every { onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled } returns true
+
+        // Act
+        finishBackupAsUpgrade()
+
+        // Assert
+        coVerify(exactly = 0) { accessCodePasswordSaver.offerToSave(any(), any(), any()) }
+    }
+
     private fun arrangeHotWalletUpgrade() {
         multiWalletStateFlow.value = multiWalletStateFlow.value.copy(
             startFromFinalize = OnboardingMultiWalletState.FinalizeStage.ScanBackupFirstCard,
@@ -905,6 +991,8 @@ internal class MultiWalletFinalizeModelTest {
             derivationsHelper = derivationsHelper,
             deleteSocialBackupAfterUpgradeUseCase = deleteSocialBackupAfterUpgradeUseCase,
             isSocialBackupCompletedUseCase = isSocialBackupCompletedUseCase,
+            accessCodePasswordSaver = accessCodePasswordSaver,
+            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
         )
     }
 
@@ -916,6 +1004,7 @@ internal class MultiWalletFinalizeModelTest {
     )
 
     private companion object {
+        private const val ACCESS_CODE = "1234"
         private val PRIMARY_CARD_PUBLIC_KEY = byteArrayOf(0x01, 0x02)
         private val BACKUP_CARD_PUBLIC_KEY = byteArrayOf(0x0A, 0x0B)
         private const val NON_RING_BATCH_ID = "AC02"
