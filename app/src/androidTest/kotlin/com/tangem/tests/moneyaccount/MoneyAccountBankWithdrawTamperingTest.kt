@@ -60,7 +60,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
             }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
-            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
+            step("Assert 'Sending $achSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(achSendTotal)
+            }
             step("Assert one bank-offramp route is created") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -110,7 +112,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Enter access code") { enterHotWalletUnlockAccessCode(TANGEM_PAY_ACCESS_CODE) }
-            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
+            step("Assert 'Sending $achSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(achSendTotal)
+            }
             step("Assert the route is created once") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -184,7 +188,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                 }
             }
             step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
-            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
+            step("Assert 'Sending $achSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(achSendTotal)
+            }
             step("Assert $signedAchAmount USDC is signed: the cut amount plus the route fee") {
                 assertEquals(
                     listOf(polygonUsdcTransfer(depositAddress, signedAchAmount)),
@@ -215,8 +221,8 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
                 openMoneyAccountBankWithdrawPreview(JOHN, maxAmount)
             }
             step("Click on 'Send $maxSendTotal' button") { clickMoneyAccountBankWithdrawSend(maxSendTotal) }
-            step("Assert 'Sending $$maxAmount' screen is displayed") {
-                assertTangemPayBankWithdrawSendingScreen(maxAmount)
+            step("Assert 'Sending $maxSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(maxSendTotal)
             }
             step("Assert $signedMaxAmount USDC is signed to the route deposit address") {
                 assertEquals(
@@ -307,7 +313,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Double-click on 'Send $achSendTotal' button") {
                 onTangemPayBankWithdrawPreviewScreen { doubleClickSendButton(achSendTotal) }
             }
-            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
+            step("Assert 'Sending $achSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(achSendTotal)
+            }
             step("Assert one bank-offramp route is created") {
                 assertEquals(routesBefore + 1, countMoneyAccountBankWithdrawRoutes())
             }
@@ -335,7 +343,9 @@ class MoneyAccountBankWithdrawTamperingTest : BaseTestCase() {
             step("Click on 'Retry' button") {
                 onTangemPayBankWithdrawErrorScreen { retryButton.performClick() }
             }
-            step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
+            step("Assert 'Sending $achSendTotal' screen is displayed") {
+                assertMoneyAccountBankWithdrawSendingScreen(achSendTotal)
+            }
             step("Assert every route request of the retried transfer has the same idempotency key") {
                 val keys = findMoneyAccountRouteIdempotencyKeysSince(retryRoutesBefore)
                 assertTrue("Expected the lost route request and its retry, got $keys", keys.size >= 2)
