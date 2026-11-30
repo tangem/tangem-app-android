@@ -371,7 +371,7 @@ internal class PlacePredictionComponentTest : PlacePredictionModelTestBase() {
             hiltComponentBuilder = builder,
             messageSender = messageSender,
             activity = mockk(relaxed = true),
-            replaceRouter = router,
+            router = router,
         )
         PlacePredictionComponent(
             appComponentContext = context,
