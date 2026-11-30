@@ -93,18 +93,18 @@ internal class TransactionDataMatchingTest {
     inner class GasLimit {
 
         @Test
-        fun `GIVEN Ethereum fee WHEN gasLimit THEN fee gas limit`() {
+        fun `GIVEN Ethereum fee WHEN ethGasLimit THEN fee gas limit`() {
             // Act
-            val actual = createTransaction(gasLimit = 21_000).gasLimit
+            val actual = createTransaction(gasLimit = 21_000).ethGasLimit
 
             // Assert
             assertThat(actual).isEqualTo(BigInteger.valueOf(21_000))
         }
 
         @Test
-        fun `GIVEN no Ethereum fee WHEN gasLimit THEN null`() {
+        fun `GIVEN no Ethereum fee WHEN ethGasLimit THEN null`() {
             // Act
-            val actual = createTransaction(gasLimit = null).gasLimit
+            val actual = createTransaction(gasLimit = null).ethGasLimit
 
             // Assert
             assertThat(actual).isNull()
