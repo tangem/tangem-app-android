@@ -40,6 +40,22 @@ sealed interface PredictionOrderValidationError : PolymarketError {
 
     data class SignatureNotWrapped(val length: Int) : PredictionOrderValidationError
 
+    data class QuoteSideMismatch(val quoted: PredictionOrderSide, val requested: PredictionOrderSide) :
+        PredictionOrderValidationError
+
+    data class EmptyLeg(val notional: BigDecimal, val shares: BigDecimal) : PredictionOrderValidationError
+
+    data class GivesMoreThanRequested(val given: BigDecimal, val requested: BigDecimal) :
+        PredictionOrderValidationError
+
+    data class PriceAboveOne(val notional: BigDecimal, val shares: BigDecimal) : PredictionOrderValidationError
+
+    data class PriceBeyondSlippage(
+        val price: BigDecimal,
+        val averagePrice: BigDecimal,
+        val slippagePercent: BigDecimal,
+    ) : PredictionOrderValidationError
+
     /**
      * @property expected the session key that should have signed, `null` on the owner route
      * @property found the session key the envelope names, `null` if there is none

@@ -149,8 +149,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
                 request = PredictionSignRequest(
                     addresses = addresses,
                     quote = frozen.quote,
-                    assetId = frozen.assetId,
-                    side = params.side,
+                    quoteRequest = frozen.request,
                     isNegRisk = prepared.isNegRisk,
                     closesAtMillis = prepared.closesAtMillis,
                 ),

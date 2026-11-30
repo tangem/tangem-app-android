@@ -5,12 +5,13 @@ import arrow.core.raise.either
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
-import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
 import com.tangem.domain.polymarket.signing.PredictionOrderPayload
 import com.tangem.domain.polymarket.usecase.BuildPredictionOrderDraftUseCase
+import com.tangem.domain.polymarket.usecase.PredictionOrderQuoteVerifier
 import com.tangem.domain.polymarket.usecase.ValidatePredictionOrderUseCase
 import java.security.SecureRandom
 
@@ -25,11 +26,15 @@ class SignPredictionOrderInteractor(
     ): Either<PredictionOrderFailure, PredictionSignedOrder> = either {
         val addresses = request.addresses
 
+        PredictionOrderQuoteVerifier.verify(quote = request.quote, request = request.quoteRequest)
+            .mapLeft(PredictionOrderFailure::Invalid)
+            .bind()
+
         val draft = buildDraft(
             quote = request.quote,
-            assetId = request.assetId,
+            assetId = request.quoteRequest.assetId,
             isNegRisk = request.isNegRisk,
-            side = request.side,
+            side = request.quoteRequest.side,
         )
             .mapLeft(PredictionOrderFailure::Draft)
             .bind()
@@ -58,7 +63,7 @@ class SignPredictionOrderInteractor(
             signedOrder = signedOrder,
             draft = draft,
             depositWalletAddress = addresses.depositWalletAddress,
-            marketTokenId = request.assetId,
+            marketTokenId = request.quoteRequest.assetId,
             marketVersion = request.quote.version,
             isNegRisk = request.isNegRisk,
             nowMillis = System.currentTimeMillis(),
@@ -87,8 +92,7 @@ class SignPredictionOrderInteractor(
 data class PredictionSignRequest(
     val addresses: PolymarketAddresses,
     val quote: PredictionOrderQuote,
-    val assetId: String,
-    val side: PredictionOrderSide,
+    val quoteRequest: PredictionOrderQuoteRequest,
     val isNegRisk: Boolean,
     val route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner,
     val closesAtMillis: Long? = null,

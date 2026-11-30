@@ -5,6 +5,7 @@ import com.tangem.domain.polymarket.approval.PolymarketContracts
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import com.tangem.domain.polymarket.model.PredictionOrderFees
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionQuoteStatus
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountFractionUM
@@ -196,12 +197,20 @@ private fun previewQuote(status: PredictionQuoteStatus = PredictionQuoteStatus.F
     total = BigDecimal("4001.4"),
     signable = SignableQuoteUM(
         quote = previewSignableQuote(status = status),
+        request = previewQuoteRequest(side = PredictionOrderSide.BUY, amount = BigDecimal("4000")),
         receivedAtMillis = PLACED_AT,
-        assetId = PREVIEW_ASSET_ID,
     ),
 )
 
 private const val PREVIEW_ASSET_ID = "preview-asset"
+
+private fun previewQuoteRequest(side: PredictionOrderSide, amount: BigDecimal) = PredictionOrderQuoteRequest(
+    marketId = "preview-market",
+    assetId = PREVIEW_ASSET_ID,
+    side = side,
+    amount = amount,
+    slippagePercent = BigDecimal("3"),
+)
 
 private fun previewSell(): OrderSideUM.Sell = OrderSideUM.Sell(
     position = SellPositionUM.Held(available = BigDecimal("51.23")),
@@ -227,8 +236,8 @@ private fun previewSellQuote(status: PredictionQuoteStatus = PredictionQuoteStat
                 ),
                 total = BigDecimal("43.09"),
             ),
+            request = previewQuoteRequest(side = PredictionOrderSide.SELL, amount = BigDecimal("51.23")),
             receivedAtMillis = PLACED_AT,
-            assetId = PREVIEW_ASSET_ID,
         ),
     )
 
