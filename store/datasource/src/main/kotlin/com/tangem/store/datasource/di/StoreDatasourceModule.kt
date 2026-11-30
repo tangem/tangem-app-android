@@ -100,12 +100,16 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideBlockAidApi(factory: RetrofitFactory): BlockAidApi {
+    fun provideBlockAidApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): BlockAidApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = BlockAid.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
