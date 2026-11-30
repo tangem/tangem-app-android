@@ -1,8 +1,10 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pop
-import com.arkivanov.essenty.instancekeeper.InstanceKeeper
+import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.navigation.withDefaultCompletion
 import com.tangem.core.decompose.utils.stack
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -19,15 +21,12 @@ import kotlin.reflect.safeCast
  * throw, so every later navigation (even reading the stack) would crash.
  */
 internal class DefaultRouter(
-    private val navigationProvider: AppNavigationProvider,
+    private val navigation: StackNavigation<Route>,
     private val dispatchers: CoroutineDispatcherProvider,
     private val navigationFailureHandler: NavigationFailureHandler,
-) : Router, InstanceKeeper.Instance {
+) : Router {
 
     private val logger = TangemLogger.withTag("Router")
-
-    private val navigation: StackNavigation<Route>
-        get() = navigationProvider.getOrCreate()
 
     override fun push(route: Route, onComplete: (isSuccess: Boolean) -> Unit) {
         logger.i("Push $route")
