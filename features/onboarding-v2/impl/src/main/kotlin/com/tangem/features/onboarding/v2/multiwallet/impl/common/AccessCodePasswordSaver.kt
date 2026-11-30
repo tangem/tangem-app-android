@@ -9,14 +9,7 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
-/**
- * Offers to save the access code of a freshly backed up wallet to the device password manager (Google Password
- * Manager or a third-party provider) through the system Credential Manager sheet.
- *
- * The code is the same on every card of the set, so it is saved once, under the primary card: `Tangem ••0000`.
- * Saving is optional: a declined sheet, a device without a provider or a provider failure is logged and ignored.
- * The code never reaches the logs.
- */
+/** The code is the same on every card of the set, so it is saved once, under the primary card. */
 internal class AccessCodePasswordSaver(
     private val credentialManager: CredentialManager,
     private val foregroundActivityProvider: ForegroundActivityProvider,
@@ -26,7 +19,6 @@ internal class AccessCodePasswordSaver(
     @Suppress("TooGenericExceptionCaught")
     suspend fun offerToSave(primaryCardId: String, accessCode: String) {
         withContext(dispatchers.main) {
-            // read right before the call: the provider sheet needs an activity that is still alive
             val activity = foregroundActivityProvider.foregroundActivity
             if (activity == null) {
                 TangemLogger.e("Cannot offer to save the access code: no foreground activity")
@@ -43,7 +35,7 @@ internal class AccessCodePasswordSaver(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // no provider, saving turned off, a provider without Google services throwing its own type
+                // providers without Google services throw their own exception types
                 TangemLogger.e("Saving the access code to the password manager failed", e)
             }
         }
