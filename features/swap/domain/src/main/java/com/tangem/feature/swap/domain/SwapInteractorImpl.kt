@@ -1406,6 +1406,12 @@ internal class SwapInteractorImpl @Inject constructor(
 
         val exchangeDataCex =
             exchangeData.transaction as? ExpressTransactionModel.CEX ?: return SwapTransactionState.Error.UnknownError
+        val network = fromSwapCurrencyStatus.currency.network
+
+        if (exchangeDataCex.txExtraId != null && !fromSwapCurrencyStatus.canSendPayInExtraId(isTangemPayWithdrawal)) {
+            TangemLogger.e("Swap CEX pay-in extra id cannot be sent from ${network.rawId}")
+            return SwapTransactionState.Error.UnknownError
+        }
 
         if (fromSwapCurrencyStatus.account is Account.Collectibles) {
             return createCollectiblesWithdrawalData(
@@ -1461,17 +1467,17 @@ internal class SwapInteractorImpl @Inject constructor(
             memo = exchangeDataCex.txExtraId,
             destination = exchangeDataCex.txTo,
             userWalletId = fromSwapCurrencyStatus.userWalletId,
-            network = fromSwapCurrencyStatus.currency.network,
+            network = network,
         ).getOrElse { error ->
             TangemLogger.e("Failed to create swap CEX tx data", error)
             return SwapTransactionState.Error.UnknownError
         }
 
         if (txData.extras == null && exchangeDataCex.txExtraId != null) {
+            TangemLogger.e("Swap CEX pay-in extra id is not valid on ${network.rawId}")
             return SwapTransactionState.Error.UnknownError
         }
 
-        val network = fromSwapCurrencyStatus.currency.network
         val sponsoredFeeFor = if (isSolana(network.rawId)) sponsoredFeeFactory(balanceStatus, fee) else null
         val extendedFee = (fee.transactionFeeResult as? TransactionFeeResult.LoadedExtended)?.fee
         val result = if (sponsoredFeeFor != null) {
@@ -1832,6 +1838,9 @@ internal class SwapInteractorImpl @Inject constructor(
             gasLimit = gasLimit?.toBigInteger(),
         ).getOrNull() ?: error("failed to create extras")
     }
+
+    private fun SwapCurrencyStatus.canSendPayInExtraId(isTangemPayWithdrawal: Boolean): Boolean =
+        !isTangemPayWithdrawal && currency.network.transactionExtrasType.isTxExtrasSupported()
 
     private fun createCollectiblesWithdrawalData(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
