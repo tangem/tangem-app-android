@@ -2,13 +2,16 @@ package com.tangem.datasource.api.tangemTech.models.promobanners
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PromoBannerDisplaysResponse(
     @Json(name = "items")
     val items: List<PromoBannerDisplayDTO>,
 )
 
+@Serializable
 @Suppress("BooleanPropertyNaming")
 @JsonClass(generateAdapter = true)
 data class PromoBannerDisplayDTO(

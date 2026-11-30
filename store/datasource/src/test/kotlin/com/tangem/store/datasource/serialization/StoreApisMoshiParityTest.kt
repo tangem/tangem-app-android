@@ -4,6 +4,12 @@ package com.tangem.store.datasource.serialization
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
+import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
+import com.tangem.datasource.api.promotion.models.PromotionsV3Response
+import com.tangem.datasource.api.tangemTech.models.ReferralResponse
+import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
+import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
+import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.store.datasource.blockaid.models.request.EvmTransactionScanRequest
 import com.tangem.store.datasource.blockaid.models.request.RpcData
 import com.tangem.store.datasource.blockaid.models.response.TransactionMetadata
@@ -25,6 +31,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import org.joda.time.LocalDate
 import java.math.BigInteger
 
 internal class StoreApisMoshiParityTest {
@@ -182,6 +189,95 @@ internal class StoreApisMoshiParityTest {
             // Assert
             assertThat(actual.prices).containsEntry(1732964400000L, BigDecimal("0.00000123"))
         }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class TangemTech {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN campaign json WHEN decode THEN kotlinx maps blocks and unknown values as Moshi does`(payload: String) {
+            assertDecodesLikeMoshi<PromotionsV3Response>(
+                payload = payload,
+                moshi = legacyNetworkMoshi(NetworkMoshiConfigurer { it.addPromotionEnumFallbackAdapters() }),
+            )
+        }
+
+        @Test
+        fun `GIVEN accounts without a name WHEN encode THEN kotlinx writes the null name as Moshi does`() {
+            // Arrange
+            val body = SaveWalletAccountsResponse(
+                accounts = listOf(
+                    SaveWalletAccountsResponse.AccountDTO(
+                        id = "A1",
+                        name = null,
+                        derivationIndex = 0,
+                        icon = "letter",
+                        iconColor = "#FF0000",
+                        type = WalletAccountDTO.Type.CRYPTO,
+                    ),
+                ),
+            )
+
+            // Act
+            val errors = listOf(
+                runCatching { assertEncodesLikeMoshi(body) }.exceptionOrNull(),
+                runCatching { assertEncodesLikeMoshi(SaveWalletAccountsV1Request.of(body)) }.exceptionOrNull(),
+            )
+
+            // Assert
+            assertThat(errors).containsExactly(null, null)
+        }
+
+        @Test
+        fun `GIVEN award payment date WHEN decode THEN kotlinx reads the date as Moshi does`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<ReferralResponse.ExpectedAwards.AwardItem>(
+                payload = """{"currency": "USDT", "paymentDate": "2026-12-01", "amount": 10}""",
+            )
+
+            // Assert
+            assertThat(actual.paymentDate).isEqualTo(LocalDate(2026, 12, 1))
+        }
+
+        private fun provideTestModels() = listOf(
+            """
+                {"promotions":[{"id":1,"name":"example_campaign","alreadyEnrolled":false,
+                "content":{"campaignName":"Летний стейкинг-бонус",
+                "campaignDescription":"Кэшбек за стейкинг до конца лета",
+                "publicDescription":[
+                  {"type":"text","text":"Застейкайте от 100 USDT и получите кэшбек",
+                  "link":{"text":"Learn more","url":"https://tangem.com/campaigns/example_campaign"}},
+                  {"type":"block","title":"Cashback and amounts","items":[
+                    {"label":"From 10K","value":0.10,"valueType":"percent"},
+                    {"label":"Weekly bonus","value":5,"valueType":"money","currency":"USDT"}]},
+                  {"type":"table","title":"Payout breakdown","headers":["Condition","Value"],
+                  "columnTypes":["text","money"],
+                  "rows":[[{"text":"Cashback"},{"value":5,"currency":"USDT"}],
+                    [{"text":"Gas refund"},{"value":0.002,"currency":"ETH"}]]},
+                  {"type":"highlight","title":"Deadline","text":"Акция действует только до 31 августа"}],
+                "publicImage":"https://cdn.tangem.com/campaigns/example_campaign.png",
+                "tncLink":{"text":"Terms and conditions","url":"https://tangem.com/campaigns/example_campaign/terms"},
+                "actionButtonName":"Select cashback token"},
+                "properties":{"payoutNeeded":true,"payoutTokens":[
+                  {"tokenAddress":"0xdac17f958d2ee523a2206206994597c13d831ec7","networkId":"ethereum",
+                  "tokenSymbol":"USDT","tokenName":"Tether USD","tokenId":"tether","decimals":6}],
+                "matchMode":"linked_wallet"}}]}
+            """.trimIndent(),
+            """
+                {"promotions":[{"name":"example_campaign","alreadyEnrolled":false,
+                "properties":{"payoutNeeded":false,"matchMode":"all_wallets"},
+                "content":{"campaignName":"Летний стейкинг-бонус",
+                "publicDescription":[
+                  {"type":"carousel","images":["https://x/1.png"]},
+                  {"type":"block","items":[{"label":"Ratio","value":2,"valueType":"ratio"}]},
+                  {"type":"table","columnTypes":["date"],"rows":[[{"value":1}]]}],
+                "publicImage":"https://cdn.tangem.com/campaigns/example_campaign.png",
+                "tncLink":{"text":"Terms and conditions","url":"https://tangem.com/campaigns/example_campaign/terms"},
+                "actionButtonName":"Select cashback token"}}]}
+            """.trimIndent(),
+        )
     }
 
     private companion object {

@@ -2,6 +2,8 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Shop response
@@ -10,7 +12,8 @@ import com.squareup.moshi.JsonClass
  *
 [REDACTED_AUTHOR]
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ShopResponse(
-    @Json(name = "canOrder") val isOrderingAvailable: Boolean,
+    @SerialName("canOrder") @Json(name = "canOrder") val isOrderingAvailable: Boolean,
 )
