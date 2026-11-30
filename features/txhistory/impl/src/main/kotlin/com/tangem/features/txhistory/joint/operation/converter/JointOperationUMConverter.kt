@@ -146,7 +146,9 @@ internal class JointOperationUMConverter(
         add(
             TxHistoryDetailsUM.MenuItemUM(
                 icon = if (isInitiator) Icons.ic_trash_bin_24 else Icons.ic_cross_24,
-                title = resourceReference(CoreUiR.string.common_cancel),
+                title = resourceReference(
+                    if (isInitiator) CoreUiR.string.common_cancel else CoreUiR.string.common_decline,
+                ),
                 isDestructive = true,
                 action = TxHistoryDetailsUM.MenuItemUM.Action.Direct(onRefuseClick),
             ),

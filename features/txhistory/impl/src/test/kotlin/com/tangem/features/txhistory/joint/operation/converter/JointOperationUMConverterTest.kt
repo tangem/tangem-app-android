@@ -55,9 +55,20 @@ internal class JointOperationUMConverterTest {
         // Assert
         assertThat(actual.header.status).isEqualTo(TransactionItemUM.Content.Status.Confirmed)
         assertThat(actual.header.subtitle).isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending))
-        assertThat(actual.header.menu.map { it.title }).contains(resourceReference(CoreUiR.string.common_cancel))
+        assertThat(actual.header.menu.map { it.title }).contains(resourceReference(CoreUiR.string.common_decline))
         assertThat(actual.cosign).isNotNull()
         assertThat(actual.cosignAction?.isEnabled).isTrue()
+    }
+
+    @Test
+    fun `GIVEN own operation awaits signatures WHEN converted THEN the refusal in the menu is a cancel`() {
+        // Act
+        val actual = converter.convert(input(state(isSending = false, ownAnswer = Answer.CREATED, initiator = OWN)))
+
+        // Assert
+        val titles = actual.header.menu.map { it.title }
+        assertThat(titles).contains(resourceReference(CoreUiR.string.common_cancel))
+        assertThat(titles).doesNotContain(resourceReference(CoreUiR.string.common_decline))
     }
 
     @Test
@@ -93,7 +104,7 @@ internal class JointOperationUMConverterTest {
 
         // Assert
         assertThat(actual.header.subtitle).isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending))
-        assertThat(actual.header.menu.map { it.title }).doesNotContain(resourceReference(CoreUiR.string.common_cancel))
+        assertThat(actual.header.menu.map { it.title }).doesNotContain(resourceReference(CoreUiR.string.common_decline))
         assertThat(actual.cosignAction).isEqualTo(
             TxHistoryDetailsUM.CosignActionUM(
                 buttonText = resourceReference(CoreUiR.string.joint_operation_declined),
@@ -286,6 +297,7 @@ internal class JointOperationUMConverterTest {
         ownAnswer: Answer = Answer.WAITING,
         feeAmount: BigInteger = BigInteger.ZERO,
         feeCurrency: CryptoCurrency? = this.feeCurrency,
+        initiator: String = OTHER,
     ) = JointOperationState(
         account = MockAccounts.createJointAccount(),
         displayed = JointTransferIntent.Native(recipient = OTHER, amountWei = BigInteger.TEN.pow(18)),
@@ -294,12 +306,12 @@ internal class JointOperationUMConverterTest {
         threshold = 2,
         membersCount = 3,
         signers = listOf(
-            signer(address = OTHER, answer = Answer.CREATED),
+            signer(address = OTHER, answer = if (initiator == OTHER) Answer.CREATED else Answer.WAITING),
             signer(address = OWN, answer = ownAnswer),
         ),
         canSign = !isSending && ownAnswer == Answer.WAITING,
         ownAddress = OWN,
-        initiator = OTHER,
+        initiator = initiator,
         isSending = isSending,
     )
 
