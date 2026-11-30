@@ -18,6 +18,7 @@ import com.tangem.scenarios.assertTangemPayStaleState
 import com.tangem.scenarios.assertTangemPayTileShowsCachedData
 import com.tangem.scenarios.assertTangemPayTransactionRowDisplayed
 import com.tangem.scenarios.awaitMainTotalBalanceIncludingTangemPay
+import com.tangem.scenarios.clickTangemPayTileUntilPaymentAccountOpens
 import com.tangem.scenarios.openAndCloseTangemPayKycInProgressSheet
 import com.tangem.scenarios.openMainScreenWithExistingHotWallet
 import com.tangem.scenarios.openMainScreenWithTangemPayTile
@@ -130,8 +131,8 @@ class TangemPayStateCachingTest : BaseTestCase() {
             step("Set WireMock scenario '$historyScenario' to '$historyErrorState'") {
                 setWireMockScenarioState(historyScenario, historyErrorState)
             }
-            // Decompose restores its child stack from saved state, so a relaunch lands back on Payment account.
             step("Force-close and re-launch the app") { restartApp(packageName) }
+            step("Click on Tangem Pay tile") { clickTangemPayTileUntilPaymentAccountOpens() }
             step("Assert session expired banner is displayed") { assertTangemPaySessionExpiredBanner() }
             step("Assert payment account still shows its cached state") {
                 assertTangemPayStaleState(cachedBalance, cachedTransaction)
@@ -159,8 +160,8 @@ class TangemPayStateCachingTest : BaseTestCase() {
             step("Set WireMock scenario '$historyScenario' to '$historyErrorState'") {
                 setWireMockScenarioState(historyScenario, historyErrorState)
             }
-            // Decompose restores its child stack from saved state, so a relaunch lands back on Payment account.
             step("Force-close and re-launch the app") { restartApp(packageName) }
+            step("Click on Tangem Pay tile") { clickTangemPayTileUntilPaymentAccountOpens() }
             step("Assert connection issues banner is displayed") { assertTangemPayConnectionIssuesBanner() }
             step("Assert payment account still shows its cached state") {
                 assertTangemPayStaleState(cachedBalance, cachedTransaction)

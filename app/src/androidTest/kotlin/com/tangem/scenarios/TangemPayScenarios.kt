@@ -1398,8 +1398,8 @@ fun BaseTestCase.assertTangemPayCloseOnlyCardSheet() {
     }
 }
 
-fun BaseTestCase.assertTangemPayCloseCardSheet(lastDigits: String, isFrozen: Boolean) {
-    val expectedTitle = getResourceString(CoreResR.string.tangempay_close_card_sheet_title, "••$lastDigits")
+fun BaseTestCase.assertTangemPayCloseCardSheet(cardName: String, lastDigits: String, isFrozen: Boolean) {
+    val expectedTitle = getResourceString(CoreResR.string.tangempay_close_card_sheet_title, "$cardName ••$lastDigits")
     val expectedDescription = getResourceString(
         if (isFrozen) {
             CoreResR.string.tangempay_close_card_sheet_description
