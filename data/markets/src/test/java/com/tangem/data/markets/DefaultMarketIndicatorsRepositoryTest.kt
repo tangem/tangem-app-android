@@ -139,6 +139,58 @@ internal class DefaultMarketIndicatorsRepositoryTest {
     }
 
     @Test
+    fun `GIVEN symbols over the length limit WHEN fetchCoinIndicators THEN request is split into chunks within 200 chars`() =
+        runTest {
+            // Arrange — 40 four-char symbols joined by commas are 199 chars, the 41st overflows the limit
+            val symbols = (1..41).map { "S${it.toString().padStart(3, '0')}" }
+            val requested = mutableListOf<String?>()
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } answers {
+                requested += firstArg<String?>()
+                success()
+            }
+
+            // Act
+            val result = repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+            // Assert
+            assertThat(result.isRight()).isTrue()
+            assertThat(requested.map { it!!.length }.all { it <= 200 }).isTrue()
+            assertThat(requested.flatMap { it!!.split(",") }).containsExactlyElementsIn(symbols).inOrder()
+            assertThat(requested).hasSize(2)
+        }
+
+    @Test
+    fun `GIVEN symbols exactly at the limit WHEN fetchCoinIndicators THEN a single request is sent`() = runTest {
+        // Arrange — 40 four-char symbols joined by commas are 199 chars
+        val symbols = (1..40).map { "S${it.toString().padStart(3, '0')}" }
+        coEvery { marketsApi.getCoinIndicators(any(), any()) } returns success()
+
+        // Act
+        repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+        // Assert
+        coVerify(exactly = 1) { marketsApi.getCoinIndicators(symbols = symbols.joinToString(","), indicators = null) }
+    }
+
+    @Test
+    fun `GIVEN one chunk fails WHEN fetchCoinIndicators THEN other chunks are stored and Left is returned`() = runTest {
+        // Arrange
+        val symbols = (1..41).map { "S${it.toString().padStart(3, '0')}" }
+        val firstChunk = symbols.take(40).joinToString(",")
+        coEvery { marketsApi.getCoinIndicators(symbols = firstChunk, indicators = null) } returns
+            success(asset(symbol = "S001"))
+        coEvery { marketsApi.getCoinIndicators(symbols = "S041", indicators = null) } throws
+            RuntimeException("api down")
+
+        // Act
+        val result = repository.fetchCoinIndicators(symbols = symbols, indicators = null)
+
+        // Assert
+        assertThat(result.isLeft()).isTrue()
+        assertThat(store.get().value.keys).containsExactly("S001")
+    }
+
+    @Test
     fun `GIVEN a populated response WHEN getMarketIndicators THEN returns the converted indicators`() = runTest {
         // Arrange
         coEvery { marketsApi.getMarketIndicators(any(), any()) } returns ApiResponse.Success(

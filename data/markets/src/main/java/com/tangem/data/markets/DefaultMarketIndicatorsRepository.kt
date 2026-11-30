@@ -35,10 +35,23 @@ internal class DefaultMarketIndicatorsRepository(
         indicators: List<CoinIndicators.Reading.Type>?,
     ): Either<Throwable, Unit> = Either.catch {
         withContext(dispatchers.io) {
-            val fetched = marketsApi.getCoinIndicators(
-                symbols = symbols?.toRequestParam(),
-                indicators = indicators?.map(::toRequestValue)?.toRequestParam(),
-            )
+            val indicatorsParam = indicators?.map(::toRequestValue)?.toRequestParam()
+            val chunks = symbols?.takeIf { it.isNotEmpty() }?.chunkedByRequestLength() ?: listOf(null)
+
+            // A failed chunk must not discard the readings of the others, so every chunk is fetched
+            // and merged, and the first failure is reported afterwards.
+            val failure = chunks.mapNotNull { chunk ->
+                fetchAndStore(symbolsParam = chunk?.toRequestParam(), indicatorsParam = indicatorsParam)
+                    .leftOrNull()
+            }.firstOrNull()
+
+            if (failure != null) throw failure
+        }
+    }
+
+    private suspend fun fetchAndStore(symbolsParam: String?, indicatorsParam: String?): Either<Throwable, Unit> {
+        return Either.catch {
+            val fetched = marketsApi.getCoinIndicators(symbols = symbolsParam, indicators = indicatorsParam)
                 .getOrThrow()
                 .assets
                 .map(CoinIndicatorsConverter::convert)
@@ -64,6 +77,29 @@ internal class DefaultMarketIndicatorsRepository(
         return takeIf { it.isNotEmpty() }?.joinToString(separator = ",")
     }
 
+    /** Splits symbols so that each chunk's comma-joined `symbols` param stays within [MAX_SYMBOLS_PARAM_LENGTH]. */
+    private fun List<String>.chunkedByRequestLength(): List<List<String>> {
+        val chunks = mutableListOf<MutableList<String>>()
+        var currentLength = 0
+        forEach { symbol ->
+            val addedLength = if (currentLength == 0) symbol.length else symbol.length + 1
+            val last = chunks.lastOrNull()
+            if (last == null || currentLength + addedLength > MAX_SYMBOLS_PARAM_LENGTH) {
+                chunks += mutableListOf(symbol)
+                currentLength = symbol.length
+            } else {
+                last += symbol
+                currentLength += addedLength
+            }
+        }
+        return chunks
+    }
+
     /** Wire format is the lowercase enum name (e.g. `MA_CROSS` — `ma_cross`) */
     private fun toRequestValue(type: CoinIndicators.Reading.Type): String = type.name.lowercase()
+
+    private companion object {
+        /** Max length of the comma-joined `symbols` query param accepted by `/coins/indicators`. */
+        const val MAX_SYMBOLS_PARAM_LENGTH = 200
+    }
 }
