@@ -146,6 +146,9 @@ class AccountCreationTest : BaseTestCase() {
             step("Click on 'Add account' button") {
                 onWalletSettingsScreen { addAccountButton.clickWithAssertion() }
             }
+            step("Click on 'Crypto account' option") {
+                onAddAccountTypeBottomSheet { cryptoAccountButton.clickWithAssertion() }
+            }
             step("Assert 'Edit account details' dialog screen appears") {
                 onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
             }
@@ -266,6 +269,9 @@ class AccountCreationTest : BaseTestCase() {
             step("Open 'Wallet settings' screen") { openWalletSettingsScreen() }
             step("Click on 'Add account' button") {
                 onWalletSettingsScreen { addAccountButton.clickWithAssertion() }
+            }
+            step("Click on 'Crypto account' option") {
+                onAddAccountTypeBottomSheet { cryptoAccountButton.clickWithAssertion() }
             }
             step("Assert edit account details dialog screen appears") {
                 onAccountInfoEditorScreen { screenContainer.assertIsDisplayed() }
