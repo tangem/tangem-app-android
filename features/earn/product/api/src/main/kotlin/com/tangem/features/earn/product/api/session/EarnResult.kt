@@ -39,7 +39,7 @@ sealed interface EarnResultAsset {
 
 data class EarnResultButton(val text: TextReference, val exit: EarnFlowExit)
 
-enum class EarnFlowExit { Done, ToYield, ToToken }
+enum class EarnFlowExit { Done, ToYield, ToToken, Support }
 
 sealed interface EarnSessionError {
 
