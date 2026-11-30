@@ -225,11 +225,13 @@ internal object JointAccountDomainModule {
         compositionVerifier: JointAccountCompositionVerifier,
         refundReceiverProvider: JointRefundReceiverProvider,
         gasTokenResolver: JointGasTokenResolver,
+        networkReader: JointNetworkReader,
     ): JointOperationDisplayGate = JointOperationDisplayGate(
         verifier = verifier,
         compositionVerifier = compositionVerifier,
         refundReceiverProvider = refundReceiverProvider,
         gasTokenResolver = gasTokenResolver,
+        networkReader = networkReader,
     )
 
     @Provides
