@@ -112,7 +112,6 @@ dependencies {
     implementation(projects.core.pagination)
 
     /* Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

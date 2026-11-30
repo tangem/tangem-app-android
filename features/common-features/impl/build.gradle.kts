@@ -55,7 +55,6 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

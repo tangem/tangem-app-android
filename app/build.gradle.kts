@@ -186,7 +186,6 @@ dependencies {
     implementation(projects.domain.cloudBackup)
 
     implementation(projects.common)
-    implementation(projects.common.routing)
     implementation(projects.common.google)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.impl)

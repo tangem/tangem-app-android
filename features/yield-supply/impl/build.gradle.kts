@@ -39,7 +39,6 @@ dependencies {
 
     /** Common */
     implementation(projects.common.ui)
-    implementation(projects.common.routing)
 
     /** SDK */
     implementation(tangemDeps.blockchain) {

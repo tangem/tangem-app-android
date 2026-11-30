@@ -22,7 +22,6 @@ dependencies {
     implementation(projects.core.utils)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Domain */
     implementation(projects.domain.balanceHiding)

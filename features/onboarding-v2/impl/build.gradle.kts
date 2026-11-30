@@ -33,7 +33,6 @@ dependencies {
 
     /** Common */
     api(projects.common.ui)
-    implementation(projects.common.routing)
     implementation(projects.common)
 
     /** Domain */

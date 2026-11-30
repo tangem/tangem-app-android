@@ -13,7 +13,6 @@ android {
 
 dependencies {
     /** Common */
-    implementation(projects.common.routing)
 
     /** Core */
     implementation(projects.core.analytics)

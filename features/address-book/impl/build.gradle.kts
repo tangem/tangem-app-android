@@ -25,7 +25,6 @@ dependencies {
     implementation(projects.domain.qrScanning.models)
 
     /** Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core modules */

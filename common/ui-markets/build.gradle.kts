@@ -39,7 +39,6 @@ dependencies {
     // endregion
 
     // region Project - Common
-    api(projects.common.routing)
     api(projects.common.uiCharts)
     implementation(projects.common.ui)
     // endregion
