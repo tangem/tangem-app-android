@@ -55,11 +55,11 @@ internal class PolymarketBuyBookTracker {
     private fun publish(bid: BigDecimal?, ask: BigDecimal?): PolymarketBuyBook {
         val bestAsk = ask?.stripTrailingZeros()?.takeIf { it.signum() > 0 && it < BigDecimal.ONE }
         val bestBid = bid?.stripTrailingZeros()?.takeIf { it.signum() > 0 }
-        val consistent = hasDepth && bestAsk == asks.firstEntry()?.key && bestBid == bids.lastEntry()?.key &&
+        val isDepthConsistent = hasDepth && bestAsk == asks.firstEntry()?.key && bestBid == bids.lastEntry()?.key &&
             (bestAsk == null || bestBid == null || bestBid < bestAsk)
         return PolymarketBuyBook(
             bestAsk,
-            if (consistent) asks.map { PolymarketBuyBook.Level(it.key, it.value) } else null,
+            if (isDepthConsistent) asks.map { PolymarketBuyBook.Level(it.key, it.value) } else null,
         )
     }
 

@@ -51,7 +51,7 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
         val inputs = ui.map { Input(it.enteredAmount(), it.slippage.percent) }.distinctUntilChanged()
         val terms = MutableStateFlow<Terms>(cachedTerms?.let(Terms::Ready) ?: Terms.Needed)
         val books = liveQuotes.observeBuyBook(assetId).onStart { emit(null) }
-        combine(inputs, books, terms, ::Update).collect { (input, book, current) ->
+        combine(flow = inputs, flow2 = books, flow3 = terms, transform = ::Update).collect { (input, book, current) ->
             if (current != terms.value) return@collect
             if (current is Terms.Ready && shouldReload(current.value, book)) {
                 cachedTerms = null
@@ -59,13 +59,19 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
                 ui.update { waiting(it, book, input) }
             } else {
                 val request = input.amount?.let { amount ->
-                    PredictionOrderQuoteRequest(params.marketId, assetId, params.side, amount, input.slippage)
+                    PredictionOrderQuoteRequest(
+                        marketId = params.marketId,
+                        assetId = assetId,
+                        side = params.side,
+                        amount = amount,
+                        slippagePercent = input.slippage,
+                    )
                 }
                 ui.update { state ->
                     if (input != Input(state.enteredAmount(), state.slippage.percent)) {
                         state
                     } else {
-                        render(state, input, book, current, request)
+                        render(state = state, input = input, book = book, terms = current, request = request)
                     }
                 }
                 if (request != null && terms.value == Terms.Needed) {
@@ -121,8 +127,12 @@ internal class PolymarketQuickBuyPricing @Inject constructor(
                 ).recomputeGate()
             }
             val pricedState = if (quote.isPlaceable) state else waiting(state, book, input)
-            return SetQuoteResultTransformer(quote.right(), request, clock.nowMillis(), followsBook = true)
-                .transform(pricedState)
+            return SetQuoteResultTransformer(
+                result = quote.right(),
+                request = request,
+                receivedAtMillis = clock.nowMillis(),
+                isLiveBookQuote = true,
+            ).transform(pricedState)
         }
 
         val waiting = waiting(state, book, input)

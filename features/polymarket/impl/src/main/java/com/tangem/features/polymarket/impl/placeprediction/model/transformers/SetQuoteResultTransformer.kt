@@ -18,7 +18,7 @@ internal class SetQuoteResultTransformer(
     private val result: Either<PredictionOrderQuoteError, PredictionOrderQuote>,
     private val request: PredictionOrderQuoteRequest,
     private val receivedAtMillis: Long,
-    private val followsBook: Boolean = false,
+    private val isLiveBookQuote: Boolean = false,
 ) : Transformer<PlacePredictionUM> {
 
     override fun transform(prevState: PlacePredictionUM): PlacePredictionUM {
@@ -71,7 +71,12 @@ internal class SetQuoteResultTransformer(
             expected = quote.expectedExecutionAmount,
             feeTotal = quote.fees.total,
             total = quote.total,
-            signable = SignableQuoteUM(quote, request, receivedAtMillis, followsBook),
+            signable = SignableQuoteUM(
+                quote = quote,
+                request = request,
+                receivedAtMillis = receivedAtMillis,
+                isLiveBookQuote = isLiveBookQuote,
+            ),
         )
     }
 }
