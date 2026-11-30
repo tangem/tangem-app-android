@@ -297,7 +297,7 @@ class RunPolymarketOnboardingInteractor(
                         return null
                     }
                     consecutiveFailures++
-                    if (consecutiveFailures >= MAX_CONSECUTIVE_POLL_FAILURES) {
+                    if (consecutiveFailures > TOLERATED_CONSECUTIVE_POLL_FAILURES) {
                         emit(PolymarketOnboardingProgress.Failed(error, isRetryable = error.isRetryable()))
                         return null
                     }
@@ -436,7 +436,7 @@ class RunPolymarketOnboardingInteractor(
 
     private companion object {
         const val POLL_INTERVAL_MILLIS = 2_500L
-        const val MAX_CONSECUTIVE_POLL_FAILURES = 3
+        const val TOLERATED_CONSECUTIVE_POLL_FAILURES = 3
         const val MILLIS_IN_SECOND = 1000L
         const val NETWORK_IN_SESSION_TIMEOUT_MILLIS = 10_000L
     }
