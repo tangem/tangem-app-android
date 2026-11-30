@@ -17,6 +17,7 @@ import com.tangem.features.polymarket.impl.common.region.createPredictionRegionA
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.createPolymarketEvent
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFooterUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.search.PolymarketSearchComponent
 import com.tangem.features.polymarket.impl.search.ui.state.PolymarketSearchUM
@@ -273,7 +274,11 @@ internal class PolymarketSearchModelTest {
         // Assert
         verify {
             router.push(
-                PolymarketRoute.EventDetails(eventId = "event-1", userWalletId = userWalletId, isSoccerMatch = false),
+                PolymarketRoute.EventDetails(
+                    eventId = "event-1",
+                    userWalletId = userWalletId,
+                    kind = PolymarketEventKind.Event,
+                ),
                 any(),
             )
         }

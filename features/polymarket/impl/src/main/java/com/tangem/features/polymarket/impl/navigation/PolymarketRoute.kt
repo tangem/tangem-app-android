@@ -67,8 +67,8 @@ internal sealed interface PolymarketRoute : Route {
      *  different wallet than the one the feature was opened with.
      * @property marketId market preselected by the caller, e.g. by tapping an outcome on the feed card
      * @property assetId outcome preselected by the caller
-     * @property isSoccerMatch whether the caller knew the event to be a soccer match; `null` leaves it to the event
-     *  screen, which moves to the soccer screen once the loaded event turns out to be one
+     * @property kind what the caller knew of the event; `null` leaves it to the event screen, which moves to the
+     *  match screen once the loaded event turns out to be a match
      * @property isCryptoUpDown the caller already knows the event to be a crypto Up/Down one, so its own screen
      *  opens at once; otherwise the ordinary screen finds it out when the event is loaded
      */
@@ -78,7 +78,7 @@ internal sealed interface PolymarketRoute : Route {
         val marketId: String? = null,
         val assetId: String? = null,
         val categoryLabel: String? = null,
-        val isSoccerMatch: Boolean? = null,
+        val kind: PolymarketEventKind? = null,
         val isCryptoUpDown: Boolean = false,
     ) : PolymarketRoute
 

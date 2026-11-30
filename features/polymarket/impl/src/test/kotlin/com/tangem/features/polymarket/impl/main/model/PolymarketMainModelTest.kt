@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
@@ -59,6 +60,7 @@ import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFo
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedScrollPosition
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -683,7 +685,7 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
-                    isSoccerMatch = true,
+                    kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
             )
@@ -2306,7 +2308,7 @@ internal class PolymarketMainModelTest {
             router.push(
                 PolymarketRoute.EventDetails(
                     eventId = "question-event", userWalletId = USER_WALLET_ID, categoryLabel = "Sports",
-                    isSoccerMatch = false,
+                    kind = PolymarketEventKind.Event,
                 ),
             )
         }

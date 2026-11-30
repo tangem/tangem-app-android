@@ -32,6 +32,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
@@ -140,6 +141,23 @@ internal class PolymarketSoccerModelTest {
     }
 
     @Test
+    fun `GIVEN american football route WHEN loaded THEN its sport layout is requested`() = runTest {
+        // Arrange
+        val sport = PolymarketMatchSport.AMERICAN_FOOTBALL
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(twoWayCard()), sport).right()
+        val model = createModel(sport = sport)
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { getEvent(wallet, sport, "child") }
+        assertThat(model.uiState.value).isInstanceOf(PolymarketSoccerUM.Content::class.java)
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN in-flight request WHEN paused THEN request is cancelled and resume reloads`() = runTest {
         // Arrange
         val cancelled = CompletableDeferred<Unit>()
@@ -171,15 +189,16 @@ internal class PolymarketSoccerModelTest {
         val transform = slot<(List<Route>) -> List<Route>>()
         every { router.navigate(capture(transform), any()) } returns Unit
         val model = createModel()
-        val route = PolymarketRoute.EventDetails("child", wallet, categoryLabel = "Soccer", isSoccerMatch = true)
-        val otherEvent = PolymarketRoute.EventDetails("other", wallet, isSoccerMatch = true)
+        val match = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER)
+        val route = PolymarketRoute.EventDetails("child", wallet, categoryLabel = "Soccer", kind = match)
+        val otherEvent = PolymarketRoute.EventDetails("other", wallet, kind = match)
 
         // Act
         model.onResume()
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(route))).containsExactly(route.copy(isSoccerMatch = false))
+        assertThat(transform.captured(listOf(route))).containsExactly(route.copy(kind = PolymarketEventKind.Event))
         assertThat(transform.captured(listOf(otherEvent))).containsExactly(otherEvent)
         assertThat(model.uiState.value).isNotEqualTo(PolymarketSoccerUM.Error)
         model.onDestroy()
@@ -767,8 +786,9 @@ internal class PolymarketSoccerModelTest {
     private fun TestScope.createModel(
         enabled: Boolean = true,
         chartsEnabled: Boolean = true,
+        sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
     ): PolymarketSoccerModel = PolymarketSoccerModel(
-        paramsContainer = MutableParamsContainer(PolymarketSoccerComponent.Params("child", wallet)),
+        paramsContainer = MutableParamsContainer(PolymarketSoccerComponent.Params("child", wallet, sport)),
         dispatchers = createTestingCoroutineDispatcherProvider(),
         getEvent = getEvent,
         getMainEvent = getMainEvent,
@@ -782,7 +802,9 @@ internal class PolymarketSoccerModelTest {
         regionAccess = region,
         urlOpener = urls,
         toggles = mockk {
-            every { isPolymarketSoccerMatchEnabled } returns enabled
+            val isSoccer = sport == PolymarketMatchSport.SOCCER
+            every { isPolymarketSoccerMatchEnabled } returns (enabled && isSoccer)
+            every { isPolymarketAmericanFootballMatchEnabled } returns (enabled && !isSoccer)
             every { isPolymarketEventChartsEnabled } returns chartsEnabled
         },
     ).also { model = it }
