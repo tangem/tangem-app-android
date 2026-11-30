@@ -101,14 +101,23 @@ internal class FinishedJointOperationSigners @Inject constructor(
 
 internal fun TxHistoryDetailsUM.SingleAsset.withCosign(
     signatures: FinishedJointOperationSigners.Signatures,
+    isCancelled: Boolean,
     onSignersClick: () -> Unit,
 ): TxHistoryDetailsUM.SingleAsset = copy(
-    cosign = CosignRequestRowUM(
-        title = resourceReference(
-            id = R.string.joint_operation_signatures_progress,
-            formatArgs = wrappedList(signatures.collected, signatures.threshold),
-        ),
-        progress = SignatureProgressUM(collected = signatures.collected, total = signatures.threshold),
-        onInfoClick = onSignersClick,
-    ),
+    cosign = if (isCancelled) {
+        CosignRequestRowUM(
+            title = resourceReference(R.string.joint_operation_canceled_by_members),
+            progress = null,
+            onClick = onSignersClick,
+        )
+    } else {
+        CosignRequestRowUM(
+            title = resourceReference(
+                id = R.string.joint_operation_signatures_progress,
+                formatArgs = wrappedList(signatures.collected, signatures.threshold),
+            ),
+            progress = SignatureProgressUM(collected = signatures.collected, total = signatures.threshold),
+            onClick = onSignersClick,
+        )
+    },
 )
