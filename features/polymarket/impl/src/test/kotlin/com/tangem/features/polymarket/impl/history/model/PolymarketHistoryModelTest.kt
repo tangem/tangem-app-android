@@ -249,6 +249,25 @@ internal class PolymarketHistoryModelTest {
     }
 
     @Test
+    fun `GIVEN a trade of a match's child event WHEN going to the prediction THEN the match opens`() = runTest {
+        // Arrange
+        val trade = historyTrade().let { trade ->
+            trade.copy(market = trade.market?.let { it.copy(event = it.event?.copy(parentEventId = "match")) })
+        }
+        val model = createModel()
+        state.value = PolymarketActivityState(listOf(trade), status = PaginationStatus.EndOfPagination)
+        runCurrent()
+
+        // Act
+        val content = model.uiState.value.content as Content.Data
+        requireNotNull(content.groups.single().activities.single().onClick).invoke()
+        requireNotNull(requireNotNull(model.uiState.value.details).onGoToPrediction).invoke()
+
+        // Assert
+        verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", "asset")) }
+    }
+
+    @Test
     fun `GIVEN a loss without event metadata WHEN opening details THEN hides amount and navigation`() = runTest {
         // Arrange
         val model = createModel()

@@ -60,4 +60,5 @@ data class PolymarketActivityEventDto(
     @Json(name = "icon") val icon: String? = null,
     @Json(name = "image") val image: String? = null,
     @Json(name = "endDate") val endDate: String? = null,
+    @Json(name = "parentEventId") val parentEventId: String? = null,
 )

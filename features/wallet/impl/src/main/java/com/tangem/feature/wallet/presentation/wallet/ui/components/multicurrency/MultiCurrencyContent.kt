@@ -111,25 +111,11 @@ internal fun LazyListScope.tokensListItems2(
     walletTokensListUM: WalletTokensListUM,
     modifier: Modifier = Modifier,
     isBalanceHidden: Boolean,
-    isRedesignedAccountRowsEnabled: Boolean = false,
 ) {
     when (walletTokensListUM) {
         is WalletTokensListUM.Loading,
         WalletTokensListUM.Locked,
-        -> if (isRedesignedAccountRowsEnabled) {
-            accountShimmerItems(count = walletTokensListUM.tokenList.size, modifier = modifier)
-        } else {
-            walletTokensListUM.tokenList.fastForEachIndexed { index, listItem ->
-                if (listItem is TokensListItemUM2.Portfolio) {
-                    portfolioItem(
-                        listItem = listItem,
-                        index = index,
-                        isBalanceHidden = isBalanceHidden,
-                        modifier = modifier,
-                    )
-                }
-            }
-        }
+        -> accountShimmerItems(count = walletTokensListUM.tokenList.size, modifier = modifier)
         is WalletTokensListUM.Content -> contentItems2(
             tokenList = walletTokensListUM.tokenList,
             isBalanceHidden = isBalanceHidden,

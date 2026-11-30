@@ -10,7 +10,6 @@ import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
-import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -68,8 +67,8 @@ internal class DefaultWcRoutingComponent @AssistedInject constructor(
         }
     }
 
-    override fun onAppRouteChange(appRoute: FeatureEntry) {
-        model.onAppRouteChange(appRoute)
+    override fun onRootScreenChange(isRequestAllowed: Boolean) {
+        model.onRootScreenChange(isRequestAllowed)
     }
 
     private fun childFactory(config: WcInnerRoute, componentContext: ComponentContext): ComposableContentComponent {

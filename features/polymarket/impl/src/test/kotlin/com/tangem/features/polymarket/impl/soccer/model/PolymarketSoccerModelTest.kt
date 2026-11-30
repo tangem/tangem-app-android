@@ -88,7 +88,7 @@ internal class PolymarketSoccerModelTest {
     fun tearDown() { model?.onDestroy() }
 
     @Test
-    fun `GIVEN disabled D2 WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
+    fun `GIVEN the soccer match toggle off WHEN resumed and retried THEN soccer endpoint is never called`() = runTest {
         // Arrange
         val model = createModel(enabled = false)
 
@@ -303,7 +303,50 @@ internal class PolymarketSoccerModelTest {
         assertThat(picker.selectedId).isEqualTo("p1")
         assertThat(content().isDescriptionExpanded).isTrue()
         assertThat(selected.rules?.description).isEqualTo("Rules p1")
-        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child-p1", "p1", "p1-left")) }
+        val market = card.markets.first { it.id == "p1" }
+        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "child-p1", "p1", "p1-left", market)) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN market of a child event WHEN outcome tapped THEN order opens with the loaded market`() = runTest {
+        // Arrange
+        val card = soccerPickerCard()
+        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+        val market = card.markets.first()
+        val outcome = market.outcomes.first()
+
+        // Act
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
+
+        // Assert
+        verify {
+            router.push(PolymarketRoute.PlacePrediction(wallet, market.eventId, market.id, outcome.assetId, market))
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN market of the match itself WHEN outcome tapped THEN order reloads the market`() = runTest {
+        // Arrange
+        val card = threeWayCard().let {
+            it.copy(markets = it.markets.map { m -> m.copy(eventId = "main", volume = null) })
+        }
+        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        val model = createModel()
+        model.onResume()
+        runCurrent()
+        val market = card.markets.first()
+        val outcome = market.outcomes.first()
+
+        // Act
+        model.onOutcomeClick(PolymarketSoccerCardUM.Target(market.eventId, market.id, outcome.assetId))
+
+        // Assert
+        verify { router.push(PolymarketRoute.PlacePrediction(wallet, "main", market.id, outcome.assetId)) }
         model.onDestroy()
     }
 
@@ -692,7 +735,7 @@ internal class PolymarketSoccerModelTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `GIVEN D2 on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
+    fun `GIVEN the soccer match toggle on WHEN a match loads THEN the chart and its history follow the event charts toggle`(
         chartsEnabled: Boolean,
     ) = runTest {
         // Arrange
@@ -738,7 +781,7 @@ internal class PolymarketSoccerModelTest {
         regionAccess = region,
         urlOpener = urls,
         toggles = mockk {
-            every { isPolymarketPhaseTwoEnabled } returns enabled
+            every { isPolymarketSoccerMatchEnabled } returns enabled
             every { isPolymarketEventChartsEnabled } returns chartsEnabled
         },
     ).also { model = it }

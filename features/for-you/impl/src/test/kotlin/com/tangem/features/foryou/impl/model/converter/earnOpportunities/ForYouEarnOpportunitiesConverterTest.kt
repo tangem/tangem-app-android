@@ -467,13 +467,30 @@ internal class ForYouEarnOpportunitiesConverterTest {
 
         @Test
         fun `GIVEN headline without Earn products WHEN convert THEN the staking rate is kept`() {
-            // Arrange — no banner: Earn has no products for the currency (or the Earn toggle is off)
+            // Arrange — no banner: Earn has no products for the currency
             val status = createStatus(currency, createEarnStatusValue(fiatAmount = BigDecimal("100")))
             val converter = createConverter(
                 yieldStakingAvailability = stakingOnlyRate,
                 earnOverviews = mapOf(
                     MockAccounts.userWalletId to createEarnOverviews(currency, hasBanner = false),
                 ),
+            )
+
+            // Act
+            val result = converter.convert(createSelectedPortfolio(createPortfolioStatus(listOf(status))))
+
+            // Assert
+            assertThat((result as EarnOpportunitiesUM.Content).rateOfRow(currency.id.value))
+                .isEqualTo("APY " + BigDecimal("0.03").format { percent() })
+        }
+
+        @Test
+        fun `GIVEN headline with null rate WHEN convert THEN the staking rate is kept`() {
+            // Arrange
+            val status = createStatus(currency, createEarnStatusValue(fiatAmount = BigDecimal("100")))
+            val converter = createConverter(
+                yieldStakingAvailability = stakingOnlyRate,
+                earnOverviews = mapOf(MockAccounts.userWalletId to createEarnOverviews(currency, rate = null)),
             )
 
             // Act

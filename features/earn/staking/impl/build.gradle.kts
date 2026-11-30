@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.features.staking.api)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
     implementation(projects.core.res)
     implementation(projects.core.ui)
@@ -30,7 +31,6 @@ dependencies {
     implementation(projects.domain.staking.models)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Kotlin */
     implementation(deps.arrow.core)

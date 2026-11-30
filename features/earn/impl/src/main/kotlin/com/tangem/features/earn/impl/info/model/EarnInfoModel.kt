@@ -107,7 +107,7 @@ internal class EarnInfoModel @Inject constructor(
 
     private val params: EarnInfoComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
+    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, params.productId)
 
     private val product: EarnProduct? = registry.find(params.productId)
 
@@ -158,7 +158,7 @@ internal class EarnInfoModel @Inject constructor(
     val chartReloads: SharedFlow<Unit>
         field = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    private val chartRate: StateFlow<EarnProductRate> by lazy {
+    private val chartRate: StateFlow<EarnProductRate?> by lazy {
         val initial = requireNotNull(readyState.value) { "The chart is activated once the product is Ready" }.rate
 
         readyState.filterNotNull().map { it.rate }.stateIn(modelScope, SharingStarted.Eagerly, initial)
@@ -199,6 +199,7 @@ internal class EarnInfoModel @Inject constructor(
             defaultPeriod = periods.last(),
             history = { period -> product.apyHistory(productParams, period) },
             currentRate = chartRate,
+            rateType = product.rateType,
             reloads = chartReloads,
             hasCalculator = ready.projection != null,
             callback = this,
@@ -354,7 +355,7 @@ internal class EarnInfoModel @Inject constructor(
                     source = params.source,
                     positionBucket = usdValuation.bucket(params.cryptoCurrency, position.cryptoAmount),
                     earnedBucket = position.earned?.let { usdValuation.bucket(params.cryptoCurrency, it) },
-                    currentApy = ready.rate.toAnalyticsApy(),
+                    currentApy = ready.rate?.toAnalyticsApy(),
                 ),
             )
         }

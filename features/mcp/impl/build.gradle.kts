@@ -22,11 +22,11 @@ dependencies {
     implementation(projects.features.swap.api)
 
     /** Project - Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Project - Domain */
     implementation(projects.domain.account)
+    implementation(projects.domain.appCurrency.models)
     implementation(projects.domain.mcp)
     implementation(projects.domain.mcp.models)
     implementation(projects.domain.models)

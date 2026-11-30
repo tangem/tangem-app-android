@@ -5,8 +5,8 @@ import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
 data class ExchangeSentResponseBody(
-    @Json(name = "txId")
-    val txId: String,
+    @Json(name = "id")
+    val id: String,
     @Json(name = "status")
     val status: String,
 )

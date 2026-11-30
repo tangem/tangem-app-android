@@ -127,6 +127,42 @@ internal class PolymarketFastTradingSettingsModelTest {
     }
 
     @Test
+    fun `GIVEN content WHEN faq clicked and dismissed THEN faq shown toggles`() = runTest {
+        // Arrange
+        val model = createModel()
+        states.emit(createState(OVERVIEW.right()))
+        advanceUntilIdle()
+        val hiddenAtStart = content(model).isFaqShown
+
+        // Act
+        content(model).onFaqClick()
+        advanceUntilIdle()
+        val shown = content(model).isFaqShown
+        content(model).onFaqDismiss()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(hiddenAtStart).isFalse()
+        assertThat(shown).isTrue()
+        assertThat(content(model).isFaqShown).isFalse()
+    }
+
+    @Test
+    fun `GIVEN content WHEN status retry clicked THEN refresh is requested`() = runTest {
+        // Arrange
+        val model = createModel()
+        states.emit(createState(OVERVIEW.right()))
+        advanceUntilIdle()
+
+        // Act
+        content(model).onRetryClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { refreshFastTrading(USER_WALLET_ID) }
+    }
+
+    @Test
     fun `GIVEN content WHEN pull to refresh THEN refreshing until refresh completes`() = runTest {
         // Arrange
         val refreshed = CompletableDeferred<Unit>()
@@ -401,6 +437,30 @@ internal class PolymarketFastTradingSettingsModelTest {
             // Assert
             verify(exactly = 1) { startOperation(USER_WALLET_ID, REVOKE) }
         }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN content is shown THEN it is marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns HOT_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isTrue()
+    }
+
+    @Test
+    fun `GIVEN a cold wallet WHEN content is shown THEN it is not marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns COLD_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isFalse()
+    }
 
     @ParameterizedTest
     @MethodSource("provideRevokePathModels")
@@ -733,6 +793,7 @@ internal class PolymarketFastTradingSettingsModelTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
 
         val SETTLING_OVERVIEW = OVERVIEW.copy(

@@ -183,7 +183,7 @@ internal class PolymarketHistoryModel @Inject constructor(
     }
 
     private fun openDetails(activity: PolymarketActivity) {
-        val openPrediction = activity.market?.event?.eventId
+        val openPrediction = activity.market?.event?.let { it.parentEventId ?: it.eventId }
             ?.takeIf(String::isNotBlank)
             ?.let { eventId ->
                 {

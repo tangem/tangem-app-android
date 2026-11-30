@@ -27,7 +27,6 @@ import com.tangem.domain.models.account.JointAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemUM2
-import com.tangem.utils.annotations.RemoveWithToggle
 import java.math.BigDecimal
 
 /** A joint account that is not active yet, as one [TangemAccountRow] of the wallet account list */
@@ -36,11 +35,9 @@ internal class WalletJointAccountItemConverter(
     private val userWalletId: UserWalletId,
     private val onAccountClick: (UserWalletId, String) -> Unit,
     private val onCompromisedAccountClick: (UserWalletId) -> Unit,
-    @RemoveWithToggle(toggleName = "AND_18663_REDESIGNED_ACCOUNT_ROWS_ENABLED", description = "Inline true")
-    isRedesignedAccountRowsEnabled: Boolean = false,
 ) {
 
-    private val titleIcon = Icons.ic_users_16_filled.takeIf { isRedesignedAccountRowsEnabled }
+    private val titleIcon = Icons.ic_users_16_filled
 
     fun convert(value: AccountStatus.Joint): TokensListItemUM2.JointPending {
         val account = value.account

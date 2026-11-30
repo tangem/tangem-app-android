@@ -3,8 +3,6 @@ package com.tangem.feature.wallet.deeplink
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.common.routing.deeplink.DeeplinkConst
-import com.tangem.common.routing.deeplink.DeeplinkConst.PROMO_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.ui.UiMessageSender
@@ -74,8 +72,8 @@ internal class PromoDeeplinkHandler @Inject constructor(
         private val queryParams: Map<String, String>,
     ) {
 
-        private val refcode: String? = ReferralParamValidator.sanitize(queryParams[DeeplinkConst.REF_KEY])
-        private val campaign: String? = ReferralParamValidator.sanitize(queryParams[DeeplinkConst.CAMPAIGN_KEY])
+        private val refcode: String? = ReferralParamValidator.sanitize(queryParams[REF_KEY])
+        private val campaign: String? = ReferralParamValidator.sanitize(queryParams[CAMPAIGN_KEY])
         private val promoCode: String = queryParams[PROMO_CODE_KEY].orEmpty()
 
         private val linkNetworkId: String? = queryParams[PAYMENT_NETWORK_KEY]?.takeIf { it.isNotBlank() }
@@ -342,3 +340,7 @@ internal class PromoDeeplinkHandler @Inject constructor(
         private const val FETCH_TIMEOUT_SECONDS = 5
     }
 }
+
+private const val PROMO_CODE_KEY = "promo_code"
+private const val REF_KEY = "ref"
+private const val CAMPAIGN_KEY = "campaign"

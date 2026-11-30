@@ -61,4 +61,17 @@ internal class NetworkFeeUnavailableNoticeAnalyticsTest {
         // Assert
         verify(exactly = 2) { analyticsEventHandler.send(expectedEvent) }
     }
+
+    @Test
+    fun `GIVEN banner kept shown WHEN retried and notifications rebuilt THEN event sent again`() {
+        // Arrange
+        noticeAnalytics.onNotificationsUpdated(listOf(feeUnreachable))
+
+        // Act
+        noticeAnalytics.onRetry()
+        noticeAnalytics.onNotificationsUpdated(listOf(feeUnreachable))
+
+        // Assert
+        verify(exactly = 2) { analyticsEventHandler.send(expectedEvent) }
+    }
 }

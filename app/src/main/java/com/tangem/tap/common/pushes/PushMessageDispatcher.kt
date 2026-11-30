@@ -3,7 +3,6 @@ package com.tangem.tap.common.pushes
 import android.content.Context
 import androidx.core.net.toUri
 import com.google.firebase.messaging.RemoteMessage
-import com.tangem.common.routing.deeplink.DeeplinkConst
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.feature.usedesk.api.SupportChatVisibilityProvider
 import com.tangem.utils.logging.TangemLogger
@@ -30,7 +29,7 @@ internal class PushMessageDispatcher @Inject constructor(
         pushMessageHandler.onMessageReceived(message.data)
 
         if (shouldBeMuted(message)) {
-            TangemLogger.i("Push muted: type - ${message.data[DeeplinkConst.TYPE_KEY]}")
+            TangemLogger.i("Push muted: type - ${message.data[TYPE_KEY]}")
             return
         }
 
@@ -51,7 +50,7 @@ internal class PushMessageDispatcher @Inject constructor(
     }
 
     private fun shouldBeMuted(message: RemoteMessage): Boolean {
-        val type = NotificationType.getType(message.data[DeeplinkConst.TYPE_KEY])
+        val type = NotificationType.getType(message.data[TYPE_KEY])
         return type == NotificationType.SupportMessage && supportChatVisibilityProvider.isChatVisible
     }
 
@@ -90,3 +89,5 @@ internal class PushMessageDispatcher @Inject constructor(
         const val DATA_IMAGE_KEY = "image"
     }
 }
+
+private const val TYPE_KEY = "type"

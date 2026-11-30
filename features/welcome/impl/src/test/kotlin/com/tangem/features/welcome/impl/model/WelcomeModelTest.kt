@@ -1,5 +1,6 @@
 package com.tangem.features.welcome.impl.model
 
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
@@ -12,7 +13,9 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.card.ScanCardProcessor
 import com.tangem.domain.card.models.ScanConfig
 import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.common.wallets.error.UnlockWalletError
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.CanUseBiometryUseCase
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.repository.WalletsRepository
@@ -33,7 +36,9 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -127,6 +132,62 @@ internal class WelcomeModelTest {
             model.onDestroy()
         }
 
+    @Test
+    fun `GIVEN wallet unlock in progress WHEN the wallet is tapped again THEN the second tap is ignored`() =
+        runTest {
+            // Arrange
+            val unlockFinished = CompletableDeferred<Unit>()
+            every { coldWallet.walletId } returns walletId
+            every { coldWallet.isLocked } returns true
+            coEvery { nonBiometricUnlockWalletUseCase(walletId, any()) } coAnswers {
+                unlockFinished.await()
+                Either.Right(Unit)
+            }
+            val model = createModel()
+            val onWalletClick = capturedOnWalletClick()
+            sentEvents.clear()
+
+            // Act
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            unlockFinished.complete(Unit)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
+            assertThat(sentEvents.filterIsInstance<SignIn.ButtonWallet>()).hasSize(1)
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN wallet unlock finished WHEN the wallet is tapped again THEN a new unlock starts`() =
+        runTest {
+            // Arrange
+            every { coldWallet.walletId } returns walletId
+            every { coldWallet.isLocked } returns true
+            coEvery { nonBiometricUnlockWalletUseCase(walletId, any()) } returns Either.Left(UnlockWalletError.UserCancelled)
+            val model = createModel()
+            val onWalletClick = capturedOnWalletClick()
+
+            // Act
+            onWalletClick(walletId)
+            advanceUntilIdle()
+            onWalletClick(walletId)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { nonBiometricUnlockWalletUseCase(walletId, AnalyticsParam.ScreensSources.SignIn) }
+            model.onDestroy()
+        }
+
+    private fun capturedOnWalletClick(): (UserWalletId) -> Unit {
+        val onWalletClick = slot<(UserWalletId) -> Unit>()
+        verify { userWalletsFetcherFactory.create(any(), any(), any(), any(), capture(onWalletClick)) }
+        return onWalletClick.captured
+    }
+
     private fun capturedScanConfig(): ScanConfig {
         val config = slot<ScanConfig>()
         coVerify(exactly = 1) { scanCardProcessor.scan(capture(config)) }
@@ -161,7 +222,8 @@ internal class WelcomeModelTest {
     }
 
     private companion object {
+        val walletId = UserWalletId("011")
         val walletItem: UserWalletItemUM = mockk()
-        val coldWallet: UserWallet = mockk<UserWallet.Cold>()
+        val coldWallet: UserWallet.Cold = mockk()
     }
 }

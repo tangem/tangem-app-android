@@ -1,8 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.deeplink.DeeplinkConst.INTERVAL_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ORDER_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.markets.PreselectedMarketsInterval
@@ -53,19 +51,19 @@ internal class MarketsDeepLinkHandlerTest {
     private fun provideTestModels() = listOf(
         HandleModel(queryParams = emptyMap(), expectedRoute = FeedFeatureEntry.Markets()),
         HandleModel(
-            queryParams = mapOf(ORDER_KEY to "gainers", INTERVAL_KEY to "1w"),
+            queryParams = mapOf("order" to "gainers", "interval" to "1w"),
             expectedRoute = FeedFeatureEntry.Markets(
                 preselectedOrder = PreselectedMarketsOrder.Gainers,
                 preselectedInterval = PreselectedMarketsInterval.W1,
             ),
         ),
         HandleModel(
-            queryParams = mapOf(ORDER_KEY to "trending"),
+            queryParams = mapOf("order" to "trending"),
             expectedRoute = FeedFeatureEntry.Markets(preselectedOrder = PreselectedMarketsOrder.Trending),
         ),
         // Unknown values are dropped instead of failing the deep link
         HandleModel(
-            queryParams = mapOf(ORDER_KEY to "unknown", INTERVAL_KEY to "1y"),
+            queryParams = mapOf("order" to "unknown", "interval" to "1y"),
             expectedRoute = FeedFeatureEntry.Markets(),
         ),
     )

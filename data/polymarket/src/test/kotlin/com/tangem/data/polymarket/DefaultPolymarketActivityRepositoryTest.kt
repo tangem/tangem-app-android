@@ -16,6 +16,8 @@ import com.tangem.domain.polymarket.model.PolymarketActivityPage
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.grow.datasource.polymarket.PolymarketApi
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityDto
+import com.tangem.grow.datasource.polymarket.models.PolymarketActivityEventDto
+import com.tangem.grow.datasource.polymarket.models.PolymarketActivityMarketDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityPageResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityRedeemDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketDepositReconcileResponse
@@ -216,6 +218,26 @@ internal class DefaultPolymarketActivityRepositoryTest {
         activity().copy(amount = "abc"),
         activity().copy(type = "REDEEM", redeem = PolymarketActivityRedeemDto("VOID")),
     )
+
+    @Test
+    fun `GIVEN a trade of a match's child event WHEN loading THEN the event keeps its match`() = runTest {
+        // Arrange
+        val event = PolymarketActivityEventDto(eventId = "child", slug = "slug", title = "Spread", parentEventId = "match")
+        val market = PolymarketActivityMarketDto(conditionId = "condition", outcomeIndex = 0, shares = "1", event = event)
+        val response = PolymarketActivityPageResponse(
+            items = listOf(activity().copy(type = "BUY", market = market)),
+            nextCursor = null,
+        )
+        coEvery { api.getActivity(any(), any(), any(), any(), any(), any()) } returns ApiResponse.Success(response)
+
+        // Act
+        val actual = repository.getActivity(PolymarketActivityListConfig(addresses, PolymarketActivityFilter()), null, 30)
+
+        // Assert
+        val loaded = actual.getOrNull()?.items?.single()?.market?.event
+        assertThat(loaded?.eventId).isEqualTo("child")
+        assertThat(loaded?.parentEventId).isEqualTo("match")
+    }
 
     private fun activity() = PolymarketActivityDto(
         id = "operation-1", type = "DEPOSIT", occurredAt = "2026-09-28T13:00:00+03:00", amount = "10.00",

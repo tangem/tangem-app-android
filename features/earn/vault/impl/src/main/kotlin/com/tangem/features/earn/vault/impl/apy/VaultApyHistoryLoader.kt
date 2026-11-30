@@ -13,9 +13,11 @@ import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.product.EarnApyHistory
 import com.tangem.features.earn.product.api.product.EarnApyPoint
 import com.tangem.features.earn.product.api.product.EarnPeriod
+import com.tangem.features.earn.vault.impl.rate.beforeFee
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import java.math.BigDecimal
 import javax.inject.Inject
 
 internal class VaultApyHistoryLoader @Inject constructor(
@@ -26,19 +28,20 @@ internal class VaultApyHistoryLoader @Inject constructor(
     suspend fun load(
         marketId: EarnVaultMarketId,
         period: EarnPeriod,
+        performanceFee: BigDecimal,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): Either<Throwable, EarnApyHistory> = repository.getApyHistory(marketId, VaultChartPeriod.of(period).period)
-        .map { history -> history.toEarnHistory(timeZone) }
+        .map { history -> history.toEarnHistory(performanceFee, timeZone) }
         .mapLeft { IllegalStateException("Earn vault APY history: $it") }
 
-    private fun EarnVaultApyHistory.toEarnHistory(timeZone: TimeZone) = EarnApyHistory(
+    private fun EarnVaultApyHistory.toEarnHistory(performanceFee: BigDecimal, timeZone: TimeZone) = EarnApyHistory(
         points = points.map { point ->
             EarnApyPoint(
                 at = point.date.atStartOfDayIn(timeZone),
-                rate = EarnProductRate(fraction = point.apy, type = EarnRateType.APY),
+                rate = EarnProductRate(fraction = beforeFee(point.apy, performanceFee), type = EarnRateType.APY),
             )
         },
-        average = averageApy,
+        average = averageApy?.let { beforeFee(it, performanceFee) },
     )
 }
 

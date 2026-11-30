@@ -36,7 +36,6 @@ dependencies {
     implementation(projects.core.ui)
 
     /** Common */
-    api(projects.common.routing)
     runtimeOnly(projects.common.ui)
 
     /** Tangem libraries */

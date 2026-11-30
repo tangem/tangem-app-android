@@ -23,7 +23,6 @@ dependencies {
     implementation(projects.core.ui)
 
     /** Common */
-    api(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Features api */
@@ -77,6 +76,7 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
 
     /** Test */
+    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

@@ -2,7 +2,6 @@ package com.tangem.features.marketing.impl.model
 
 import android.net.Uri
 import arrow.core.getOrElse
-import com.tangem.common.routing.deeplink.DeeplinkConst
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
@@ -26,6 +25,7 @@ import com.tangem.domain.marketing.models.validateDates
 import com.tangem.domain.quotes.GetFiatUSDRateUseCase
 import com.tangem.features.marketing.api.MarketingBannerAmount
 import com.tangem.features.marketing.api.MarketingBannerComponent
+import com.tangem.features.marketing.api.MarketingDeepLinkKeys
 import com.tangem.features.marketing.api.MoneyAccountBannerAction
 import com.tangem.features.marketing.api.MarketingFeatureToggles
 import com.tangem.features.marketing.impl.ui.state.MarketingBannerListUM
@@ -110,7 +110,7 @@ internal class MarketingBannerModel @Inject constructor(
     // A link handled by the host or opened as a partner page never reaches MainActivity, which binds the uid of
     // every other link
     private fun bindMarketingUid(deeplink: String) {
-        val uid = Uri.parse(deeplink).getQueryParameters(DeeplinkConst.UID_KEY)
+        val uid = Uri.parse(deeplink).getQueryParameters(MarketingDeepLinkKeys.UID_KEY)
             .firstOrNull(String::isNotEmpty) ?: return
         appCoroutineScope.launch { marketingUidBindingRepository.bind(uid) }
     }

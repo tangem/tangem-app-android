@@ -13,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SubmitPredictionOrderInteractorTest {
@@ -59,8 +61,13 @@ internal class SubmitPredictionOrderInteractorTest {
     private val request = PredictionSignRequest(
         addresses = ADDRESSES,
         quote = quote,
-        assetId = "1",
-        side = PredictionOrderSide.BUY,
+        quoteRequest = PredictionOrderQuoteRequest(
+            marketId = "market",
+            assetId = "1",
+            side = PredictionOrderSide.BUY,
+            amount = BigDecimal.TEN,
+            slippagePercent = BigDecimal("3"),
+        ),
         isNegRisk = false,
     )
     private val ownerRequest = request.copy(route = PredictionOrderSigningRoute.Owner)
@@ -188,8 +195,48 @@ internal class SubmitPredictionOrderInteractorTest {
         PlacementModel(error = PredictionPlaceOrderError.Rejected(detail = "invalid amount")),
         PlacementModel(error = PredictionPlaceOrderError.NoLiquidity(detail = "no orders found to match")),
         PlacementModel(error = PredictionPlaceOrderError.NoConnection),
-        PlacementModel(error = PredictionPlaceOrderError.Ambiguous(detail = "timeout")),
     )
+
+    @Test
+    fun `GIVEN an owner order goes unanswered WHEN invoke THEN returns its hash to look it up on the owner route`() =
+        runTest {
+            // Arrange
+            coEvery {
+                placeOrder(ADDRESSES, ownerOrder, PolymarketMarketVersion.V1, PredictionOrderSigningRoute.Owner)
+            } returns PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
+
+            // Act
+            val actual = interactor(request = request, preference = PredictionOrderSigningPreference.OWNER_ONLY)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PredictionSubmitOrderError.Unanswered(
+                    orderHash = ORDER_HASH,
+                    route = PredictionOrderSigningRoute.Owner,
+                    detail = "timeout",
+                ).left(),
+            )
+        }
+
+    @Test
+    fun `GIVEN a session order goes unanswered WHEN invoke THEN returns its hash to look it up on the session route`() =
+        runTest {
+            // Arrange
+            coEvery { router.route(ADDRESSES) } returns SESSION_ROUTE
+            coEvery { placeOrder(ADDRESSES, sessionOrder, PolymarketMarketVersion.V1, SESSION_ROUTE) } returns
+                PredictionPlaceOrderError.Ambiguous(detail = "502", orderHash = ORDER_HASH).left()
+
+            // Act
+            val actual = interactor(request = request, preference = PredictionOrderSigningPreference.SESSION_KEY_ONLY)
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                PredictionSubmitOrderError.Unanswered(orderHash = ORDER_HASH, route = SESSION_ROUTE, detail = "502")
+                    .left(),
+            )
+            coVerify(exactly = 0) { router.reportRefused(any(), any(), any()) }
+            verify(exactly = 0) { stateService.refresh(any()) }
+        }
 
     @Test
     fun `GIVEN the session key cannot sign WHEN invoke THEN reports it and the owner key never signs`() = runTest {
@@ -344,6 +391,8 @@ internal class SubmitPredictionOrderInteractorTest {
     data class PlacementModel(val error: PredictionPlaceOrderError)
 
     private companion object {
+        const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
+
         val ADDRESSES = PolymarketAddresses(
             ownerAddress = "0x00000000000000000000000000000000000000aa",
             depositWalletAddress = "0x00000000000000000000000000000000000000bb",

@@ -1,11 +1,13 @@
 package com.tangem.store.datasource.markets
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.lib.auth.api.RequiresSessionAuth
 import com.tangem.store.datasource.markets.models.response.*
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+@RequiresSessionAuth
 interface TangemTechMarketsApi {
 
     @Suppress("LongParameterList")

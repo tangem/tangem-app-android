@@ -61,6 +61,8 @@ internal class PolymarketFastTradingSettingsModel(
     )
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
+    private val isFaqShown = MutableStateFlow(false)
+    private val isHotWallet: Boolean by lazy { getUserWallet(params.userWalletId).getOrNull()?.isHotWallet == true }
 
     val uiState: StateFlow<PolymarketFastTradingSettingsUM>
         field = MutableStateFlow<PolymarketFastTradingSettingsUM>(
@@ -69,13 +71,14 @@ internal class PolymarketFastTradingSettingsModel(
 
     init {
         combine(
-            observeFastTrading(params.userWalletId).tickingAtBoundaries(clock) { state, now ->
+            flow = observeFastTrading(params.userWalletId).tickingAtBoundaries(clock) { state, now ->
                 val sessionKeys = state.overview.getOrNull()?.wallet?.sessionKeys
                 sessionKeys?.nextPendingSettlingEnd(now)
             },
-            isRefreshing,
-            revokeConfirmation,
-        ) { (state, tickedAt), isRefreshing, pendingRevocation ->
+            flow2 = isRefreshing,
+            flow3 = revokeConfirmation,
+            flow4 = isFaqShown,
+        ) { (state, tickedAt), isRefreshing, pendingRevocation, isFaqShown ->
             state.overview.fold(
                 ifLeft = {
                     pendingRevocation?.let(::dismiss)
@@ -88,10 +91,15 @@ internal class PolymarketFastTradingSettingsModel(
                     PolymarketFastTradingSettingsUM.Content(
                         onBackClick = ::onBackClick,
                         keys = keys,
+                        isHotWallet = isHotWallet,
                         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = isRefreshing) { refresh() },
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,
+                        onRetryClick = ::refresh,
                         revokeConfirmation = stillOffered?.confirmation,
+                        isFaqShown = isFaqShown,
+                        onFaqClick = { this.isFaqShown.value = true },
+                        onFaqDismiss = { this.isFaqShown.value = false },
                     )
                 },
             )

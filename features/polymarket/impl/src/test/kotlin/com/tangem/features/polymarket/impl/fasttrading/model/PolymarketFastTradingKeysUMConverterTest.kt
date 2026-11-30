@@ -25,6 +25,7 @@ import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingActiv
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyActionUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyRowUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyStatusUM
+import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingThisDeviceNoticeUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingUnknownSignerUM
 import com.tangem.test.core.ProvideTestModels
 import kotlinx.collections.immutable.persistentListOf
@@ -119,7 +120,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 status = PolymarketSessionKeyStatus.ACTIVE,
                 missingOnExchange = setOf(OTHER_ADDRESS),
                 expected = FastTradingKeyStatusUM.ReconnectNeeded,
-                offersRevoke = false,
+                offersRevoke = true,
             ),
             StatusModel(
                 status = PolymarketSessionKeyStatus.EXPIRED,
@@ -707,7 +708,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 sessionKeys = listOf(OWN_FAILED_KEY),
                 deviceState = PolymarketSessionKeyDeviceState.Reenable(OWN_FAILED_KEY),
                 isReconciled = false,
-                expectedBanner = IDLE_BANNER,
+                expectedBanner = null,
                 expectedThisDevice = emptyList(),
             ),
             ScenarioModel(
@@ -1102,6 +1103,274 @@ internal class PolymarketFastTradingKeysUMConverterTest {
     }
 
     @Nested
+    inner class ThisDeviceNotice {
+
+        @Test
+        fun `GIVEN signers unreadable and a previous key to replace WHEN convert THEN status unavailable is shown`() {
+            // Arrange
+            val previous = createKey(address = PREVIOUS_ADDRESS, deviceId = THIS_DEVICE_ID)
+            val overview = createOverview(
+                sessionKeys = listOf(previous),
+                localKeyAddress = null,
+                isReconciled = false,
+                deviceState = PolymarketSessionKeyDeviceState.Replace.ByRevocation(previous),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.StatusUnavailable)
+            assertThat(actual.activateBanner).isNull()
+            assertThat(actual.thisDevice).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN signers unreadable and this device key failed WHEN convert THEN status unavailable is shown`() {
+            // Arrange
+            val overview = createOverview(
+                sessionKeys = listOf(OWN_FAILED_KEY),
+                isReconciled = false,
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(OWN_FAILED_KEY),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.StatusUnavailable)
+            assertThat(actual.activateBanner).isNull()
+        }
+
+        @Test
+        fun `GIVEN signers unreadable and an operation runs WHEN convert THEN status unavailable is not shown`() {
+            // Arrange
+            val previous = createKey(address = PREVIOUS_ADDRESS, deviceId = THIS_DEVICE_ID)
+            val overview = createOverview(
+                sessionKeys = listOf(previous),
+                localKeyAddress = null,
+                isReconciled = false,
+                deviceState = PolymarketSessionKeyDeviceState.Replace.ByRevocation(previous),
+            )
+            val operation = activation(PolymarketSessionKeyOperationStage.SIGNING, target = OWN_ADDRESS)
+
+            // Act
+            val actual = converter.convert(overview, operation = operation)
+
+            // Assert
+            val signingBanner = FastTradingActivateBannerUM(isLoading = true, isEnabled = false)
+            assertThat(actual.thisDeviceNotice).isNull()
+            assertThat(actual.activateBanner).isEqualTo(signingBanner)
+        }
+
+        @Test
+        fun `GIVEN signers unreadable and an expired key to reenable WHEN convert THEN activation is offered`() {
+            // Arrange
+            val expired = createKey(address = OWN_ADDRESS, status = PolymarketSessionKeyStatus.EXPIRED)
+            val overview = createOverview(
+                sessionKeys = listOf(expired),
+                isReconciled = false,
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(expired),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isNull()
+            assertThat(actual.thisDevice.single().actions).contains(FastTradingKeyActionUM.Reactivate)
+        }
+
+        @Test
+        fun `GIVEN activation offered while another key is pending WHEN convert THEN change in progress replaces it`() {
+            // Arrange
+            val overview = createOverview(
+                sessionKeys = listOf(createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                localKeyAddress = null,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+            assertThat(actual.activateBanner).isNull()
+        }
+
+        @Test
+        fun `GIVEN activation offered while another key revokes WHEN convert THEN revocation pending replaces it`() {
+            // Arrange
+            val overview = createOverview(
+                sessionKeys = listOf(createKey(status = PolymarketSessionKeyStatus.REVOKING)),
+                localKeyAddress = null,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+            assertThat(actual.activateBanner).isNull()
+        }
+
+        @Test
+        fun `GIVEN this device waits for its previous key to revoke WHEN convert THEN revocation pending is shown`() {
+            // Arrange
+            val previous = createKey(
+                address = PREVIOUS_ADDRESS,
+                status = PolymarketSessionKeyStatus.REVOKING,
+                deviceId = THIS_DEVICE_ID,
+            )
+            val overview = createOverview(
+                sessionKeys = listOf(previous),
+                localKeyAddress = null,
+                deviceState = PolymarketSessionKeyDeviceState.WaitingForPrevious(previous),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+        }
+
+        @Test
+        fun `GIVEN this device key to reactivate while another key is pending WHEN convert THEN reactivate is not offered`() {
+            // Arrange
+            val expired = createKey(address = OWN_ADDRESS, status = PolymarketSessionKeyStatus.EXPIRED)
+            val overview = createOverview(
+                sessionKeys = listOf(expired, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(expired),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.flatMap { it.actions }).doesNotContain(FastTradingKeyActionUM.Reactivate)
+            assertThat(actual.activateBanner).isNull()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
+        fun `GIVEN an operation runs and this device has nothing to show WHEN convert THEN the pending notice is shown`() {
+            // Arrange
+            val previous = createKey(
+                address = PREVIOUS_ADDRESS,
+                status = PolymarketSessionKeyStatus.REVOKING,
+                deviceId = THIS_DEVICE_ID,
+            )
+            val overview = createOverview(
+                sessionKeys = listOf(previous, createKey()),
+                localKeyAddress = null,
+                deviceState = PolymarketSessionKeyDeviceState.WaitingForPrevious(previous),
+            )
+            val operation = createOperation(
+                request = PolymarketSessionKeyOperationRequest.Revoke(OTHER_ADDRESS),
+                stage = PolymarketSessionKeyOperationStage.REVOKING,
+                targetAddress = OTHER_ADDRESS,
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = operation)
+
+            // Assert
+            assertThat(actual.thisDevice).isEmpty()
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+        }
+
+        @Test
+        fun `GIVEN this device key is active while another key revokes WHEN convert THEN no notice is shown`() {
+            // Arrange
+            val overview = createOverview(
+                sessionKeys = listOf(
+                    createKey(address = OWN_ADDRESS),
+                    createKey(status = PolymarketSessionKeyStatus.REVOKING),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isNull()
+            assertThat(actual.thisDevice).isNotEmpty()
+        }
+
+        @Test
+        fun `GIVEN activation offered and the other key pending past its window WHEN convert THEN activation is offered`() {
+            // Arrange
+            val stalePending = createKey(
+                status = PolymarketSessionKeyStatus.PENDING,
+                createdAt = NOW.minus(Duration.ofMinutes(11)),
+            )
+            val overview = createOverview(sessionKeys = listOf(stalePending), localKeyAddress = null)
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDeviceNotice).isNull()
+            assertThat(actual.activateBanner).isEqualTo(IDLE_BANNER)
+        }
+
+        @Test
+        fun `GIVEN a pending and a revoking key in either order WHEN convert THEN revocation pending is shown`() {
+            // Arrange
+            val pending = createKey(status = PolymarketSessionKeyStatus.PENDING)
+            val revoking = createKey(address = PREVIOUS_ADDRESS, status = PolymarketSessionKeyStatus.REVOKING)
+            val pendingFirst = createOverview(sessionKeys = listOf(pending, revoking), localKeyAddress = null)
+            val revokingFirst = createOverview(sessionKeys = listOf(revoking, pending), localKeyAddress = null)
+
+            // Act
+            val actualPendingFirst = converter.convert(pendingFirst, operation = null)
+            val actualRevokingFirst = converter.convert(revokingFirst, operation = null)
+
+            // Assert
+            assertThat(actualPendingFirst.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+            assertThat(actualRevokingFirst.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.RevocationPending)
+        }
+
+        @Test
+        fun `GIVEN own key to reconnect while another key pends WHEN convert THEN row and notice are shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey, createKey(status = PolymarketSessionKeyStatus.PENDING)),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                listedSigners = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.single().actions).containsExactly(OWN_REVOKE)
+            assertThat(actual.thisDeviceNotice).isEqualTo(FastTradingThisDeviceNoticeUM.ChangeInProgress)
+        }
+
+        @Test
+        fun `GIVEN this device key to reconnect and nothing settles WHEN convert THEN no notice is shown`() {
+            // Arrange
+            val ownKey = ownKey(validUntil = DEFAULT_VALID_UNTIL)
+            val overview = createOverview(
+                sessionKeys = listOf(ownKey),
+                missingOnExchange = setOf(OWN_ADDRESS),
+                listedSigners = setOf(OWN_ADDRESS),
+                deviceState = PolymarketSessionKeyDeviceState.Reenable(ownKey),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.thisDevice.single().actions).contains(FastTradingKeyActionUM.Reactivate)
+            assertThat(actual.thisDeviceNotice).isNull()
+        }
+    }
+
+    @Nested
     inner class ExchangeListing {
 
         @Test
@@ -1128,6 +1397,24 @@ internal class PolymarketFastTradingKeysUMConverterTest {
 
             // Assert
             assertThat(actual.otherDevices.single().actions).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN another device key needing reconnect the exchange does not list WHEN convert THEN it offers revoke`() {
+            // Arrange
+            val key = createKey()
+            val overview = createOverview(
+                sessionKeys = listOf(key),
+                missingOnExchange = setOf(OTHER_ADDRESS),
+                listedSigners = setOf(FOREIGN_ADDRESS),
+            )
+
+            // Act
+            val actual = converter.convert(overview, operation = null)
+
+            // Assert
+            assertThat(actual.otherDevices.single().status).isEqualTo(FastTradingKeyStatusUM.ReconnectNeeded)
+            assertThat(actual.otherDevices.single().actions).isEqualTo(revokeOf(OTHER_ADDRESS))
         }
 
         @Test
@@ -1562,6 +1849,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 nextChangeAt = null,
             ),
             isTradable = true,
+            isSignersReadFailed = false,
         )
 
         fun activation(stage: PolymarketSessionKeyOperationStage, target: String) = createOperation(

@@ -1,11 +1,13 @@
 package com.tangem.tap.common.analytics.appsflyer
 
+import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.navigation.deeplink.DeepLinkHandler
+import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.appsflyer.usecase.ClearAppsFlyerDeeplinkUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -58,14 +60,21 @@ internal class AppsFlyerDeeplinkRouterTest {
     private val clearAppsFlyerDeeplinkUseCase: ClearAppsFlyerDeeplinkUseCase = mockk(relaxed = true)
     private val rootRouter: Router = mockk(relaxed = true)
     private val tangemPayOnboardDeepLinkHandler: TangemPayOnboardDeepLinkHandler = mockk(relaxed = true)
-    private val urisByString = listOf(DIRECT_URI, UNSUPPORTED_URI).associateWith { mockk<Uri>() }
+    private val deepLinkHandlerRegistry: DeepLinkHandlerRegistry = mockk()
+    private val predictionsHandler: DeepLinkHandler = mockk(relaxed = true)
+    private val pendingPredictionsDeeplink = PendingPredictionsDeeplink()
+    private var isWalletInStack = false
+    private val urisByString = listOf(DIRECT_URI, UNSUPPORTED_URI, PREDICTIONS_URI).associateWith { mockk<Uri>() }
     private val directUri: Uri = urisByString.getValue(DIRECT_URI)
+    private val predictionsUri: Uri = urisByString.getValue(PREDICTIONS_URI)
 
     private val router = AppsFlyerDeeplinkRouter(
         appsFlyerRepository = appsFlyerRepository,
         userWalletsListRepository = userWalletsListRepository,
         clearAppsFlyerDeeplinkUseCase = clearAppsFlyerDeeplinkUseCase,
         tangemPayOnboardDeepLinkHandler = tangemPayOnboardDeepLinkHandler,
+        pendingPredictionsDeeplink = pendingPredictionsDeeplink,
+        deepLinkHandlerRegistry = deepLinkHandlerRegistry,
     )
 
     @BeforeAll
@@ -87,7 +96,13 @@ internal class AppsFlyerDeeplinkRouterTest {
             clearAppsFlyerDeeplinkUseCase,
             rootRouter,
             tangemPayOnboardDeepLinkHandler,
+            deepLinkHandlerRegistry,
+            predictionsHandler,
         )
+        pendingPredictionsDeeplink.consume()
+        isWalletInStack = false
+        coEvery { rootRouter.contains(WalletFeatureEntry) } answers { isWalletInStack }
+        every { deepLinkHandlerRegistry.find(predictionsUri) } returns predictionsHandler
         // Happy baseline: deep link pending, authorized.
         every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf("tpay_mobileonboard")
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>())
@@ -112,8 +127,8 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(FeedFeatureEntry.Markets(), expected = false),
         // Startup gates and the Tangem Pay flows the links open — must not be interrupted.
         BlockedRouteModel(currentRoute = null, expected = true),
-        BlockedRouteModel(AppRoute.Initial, expected = true),
-        BlockedRouteModel(WelcomeFeatureEntry(), expected = true),
+        BlockedRouteModel(InitialRoute, expected = true),
+        BlockedRouteModel(WelcomeFeatureEntry, expected = true),
         BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = true),
         BlockedRouteModel(PushNotificationsFeatureEntry(source = PushNotificationsFeatureEntry.Source.Main), expected = true),
         BlockedRouteModel(OnboardingFeatureEntry(scanResponse = mockk()), expected = true),
@@ -160,7 +175,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         BlockedRouteModel(IntroductionFeatureEntry(), expected = true),
         BlockedRouteModel(StoriesFeatureEntry(storyId = "id", screenSource = "src"), expected = true),
         BlockedRouteModel(WalletFeatureEntry, expected = true),
-        BlockedRouteModel(AppRoute.Initial, expected = false),
+        BlockedRouteModel(InitialRoute, expected = false),
         BlockedRouteModel(DisclaimerFeatureEntry(isTosAccepted = true), expected = false),
         BlockedRouteModel(
             CreateWalletStartFeatureEntry,
@@ -485,7 +500,7 @@ internal class AppsFlyerDeeplinkRouterTest {
         runTest(UnconfinedTestDispatcher()) {
             // Arrange
             every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(DIRECT_URI)
-            val currentRoute = MutableStateFlow<FeatureEntry?>(AppRoute.Initial)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(InitialRoute)
 
             // Act
             router.observe(backgroundScope, currentRoute, rootRouter)
@@ -548,9 +563,144 @@ internal class AppsFlyerDeeplinkRouterTest {
 
     // endregion
 
+    // region predictions
+
+    @Test
+    fun `GIVEN pending predictions WHEN fresh install goes Introduction to CreateWalletStart to Wallet THEN dispatched once`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            val currentRoute = MutableStateFlow<FeatureEntry?>(IntroductionFeatureEntry())
+            pendingPredictionsDeeplink.set()
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            currentRoute.value = CreateWalletStartFeatureEntry
+            advanceUntilIdle()
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            isWalletInStack = true
+            currentRoute.value = WalletFeatureEntry
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                predictionsHandler.handle(
+                    match {
+                        it.uri == predictionsUri && it.router === rootRouter && !it.isFromOnNewIntent &&
+                            it.queryParams.isEmpty()
+                    },
+                )
+            }
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+        }
+
+    @Test
+    fun `GIVEN pending predictions WHEN installed app is on another screen with Wallet in stack THEN dispatched immediately`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            isWalletInStack = true
+            val currentRoute = MutableStateFlow<FeatureEntry?>(DetailsFeatureEntry(userWalletId = WALLET_ID))
+            pendingPredictionsDeeplink.set()
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { predictionsHandler.handle(match { it.uri == predictionsUri }) }
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+        }
+
+    @ParameterizedTest
+    @MethodSource("blockedPredictionsRoutes")
+    fun `GIVEN pending predictions WHEN Wallet in stack but top is blocked THEN waits until routable`(
+        blockedRoute: FeatureEntry,
+    ) = runTest(UnconfinedTestDispatcher()) {
+        // Arrange
+        every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+        isWalletInStack = true
+        val currentRoute = MutableStateFlow<FeatureEntry?>(blockedRoute)
+        pendingPredictionsDeeplink.set()
+
+        // Act
+        router.observe(backgroundScope, currentRoute, rootRouter)
+        advanceUntilIdle()
+        verify(exactly = 0) { predictionsHandler.handle(any()) }
+        assertThat(pendingPredictionsDeeplink.isPending.value).isTrue()
+        currentRoute.value = WalletFeatureEntry
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { predictionsHandler.handle(any()) }
+    }
+
+    private fun blockedPredictionsRoutes(): List<FeatureEntry> = listOf(
+        WelcomeFeatureEntry,
+        OnboardingFeatureEntry(scanResponse = mockk()),
+        KycFeatureEntry(userWalletId = WALLET_ID),
+    )
+
+    @Test
+    fun `GIVEN predictions dispatched WHEN route re-emits THEN not dispatched twice`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            isWalletInStack = true
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
+            pendingPredictionsDeeplink.set()
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            currentRoute.value = DetailsFeatureEntry(userWalletId = WALLET_ID)
+            currentRoute.value = WalletFeatureEntry
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { predictionsHandler.handle(any()) }
+        }
+
+    @Test
+    fun `GIVEN pending predictions WHEN registry has no handler THEN consumed without crash`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf(null)
+            every { deepLinkHandlerRegistry.find(predictionsUri) } returns null
+            isWalletInStack = true
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
+            pendingPredictionsDeeplink.set()
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+            assertThat(pendingPredictionsDeeplink.isPending.value).isFalse()
+        }
+
+    @Test
+    fun `GIVEN stale persisted predictions value WHEN observe THEN stored value cleared`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Arrange
+            every { appsFlyerRepository.observeNavigationDeeplink() } returns flowOf("predictions")
+            val currentRoute = MutableStateFlow<FeatureEntry?>(WalletFeatureEntry)
+
+            // Act
+            router.observe(backgroundScope, currentRoute, rootRouter)
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { clearAppsFlyerDeeplinkUseCase() }
+            verify(exactly = 0) { predictionsHandler.handle(any()) }
+        }
+
+    // endregion
+
     private companion object {
         const val CAMPAIGN_VALUE = "tpay_for_oxford"
         const val DIRECT_URI = "tangem://onboard-visa"
+        const val PREDICTIONS_URI = "tangem://predictions"
         const val UNSUPPORTED_URI = "https://tangem.com/pay-app"
         val WALLET_ID = UserWalletId("0011")
     }

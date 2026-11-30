@@ -15,6 +15,7 @@ import com.tangem.core.ui.res.generated.icons.ic_cards_star_20
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ActivityItemUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ContentUM
+import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.NextPageUM
 import kotlinx.collections.immutable.persistentListOf
 
 internal object CollectiblesActivityLogPreviewData {
@@ -66,13 +67,30 @@ internal object CollectiblesActivityLogPreviewData {
                     amount = "+$23.52",
                 ),
             ),
+            nextPage = NextPageUM.Idle,
         ),
+        isBalanceHidden = false,
+        isRefreshing = false,
+        onRefresh = {},
+        onLoadMore = {},
         onCloseClick = {},
+    )
+
+    val balanceHidden = content.copy(isBalanceHidden = true)
+
+    val nextPageLoading = content.copy(
+        content = (content.content as ContentUM.Content).copy(nextPage = NextPageUM.Loading),
+    )
+
+    val nextPageError = content.copy(
+        content = (content.content as ContentUM.Content).copy(nextPage = NextPageUM.Error(onRetryClick = {})),
     )
 
     val loading = content.copy(content = ContentUM.Loading)
 
     val error = content.copy(content = ContentUM.Error(onReloadClick = {}))
+
+    val empty = content.copy(content = ContentUM.Empty)
 
     private fun addressEvent(id: String, isIncoming: Boolean, amount: String) = ActivityItemUM.Event(
         row = TangemTransactionRow.State.Content(

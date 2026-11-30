@@ -19,7 +19,6 @@ dependencies {
     api(projects.core.ui)
 
     /** Common */
-    api(projects.common.routing)
 
     /** Tests */
     testImplementation(projects.test.core)

@@ -16,6 +16,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.approval.PolymarketContracts
@@ -97,6 +98,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     protected val getEventUseCase: GetPolymarketEventUseCase = mockk()
+    protected val getSoccerEventUseCase: GetPolymarketSoccerEventUseCase = mockk()
     protected val deriveAddressesUseCase: DerivePolymarketAddressesUseCase = mockk()
     protected val getBalanceInteractor: GetPolymarketBalanceInteractor = mockk()
     protected val getQuoteUseCase: GetPredictionOrderQuoteUseCase = mockk()
@@ -136,6 +138,7 @@ internal abstract class PlacePredictionModelTestBase {
             urlOpener,
             messageSender,
             getEventUseCase,
+            getSoccerEventUseCase,
             deriveAddressesUseCase,
             getBalanceInteractor,
             getQuoteUseCase,
@@ -218,6 +221,7 @@ internal abstract class PlacePredictionModelTestBase {
                 messageSender = messageSender,
                 dispatchers = dispatchers,
                 getPolymarketEventUseCase = getEventUseCase,
+                getPolymarketSoccerEventUseCase = getSoccerEventUseCase,
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
                 derivePolymarketAddressesUseCase = deriveAddressesUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,
@@ -520,6 +524,7 @@ internal abstract class PlacePredictionModelTestBase {
         )
 
         const val ORDER_ID = "0x6b2e"
+        const val ORDER_HASH = "0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a"
 
         const val DEPOSIT_ADDRESS = "0xdeposit"
         const val REQUISITES_ADDRESS = "0xbridge"

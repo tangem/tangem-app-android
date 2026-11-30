@@ -1,15 +1,12 @@
 package com.tangem.feature.wallet.presentation.wallet.state.transformers.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.accountrow.TangemAccountRow
 import com.tangem.core.ui.ds2.avatar.TangemAvatar
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
-import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.appcurrency.model.AppCurrency
@@ -40,7 +37,6 @@ import com.tangem.feature.wallet.presentation.wallet.state.model.TokensListItemU
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTokensListUM
 import com.tangem.features.earn.api.overview.EarnOverviews
 import com.tangem.test.mock.MockAccounts
-import com.tangem.utils.StringsSigns
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -84,8 +80,6 @@ internal class WalletTokensListUMConverterTest {
         selectedWallet: UserWallet,
         clickIntents: WalletClickIntents = mockk(relaxed = true),
         isAccountsModeEnabled: Boolean = false,
-        isRedesignedAccountRowsEnabled: Boolean = false,
-        isRedesignedTokenRowsEnabled: Boolean = false,
         jointPendingOperations: List<JointPendingOperation> = emptyList(),
         earnOverviews: EarnOverviews = EarnOverviews.Empty,
     ): WalletTokensListUMConverter = WalletTokensListUMConverter(
@@ -98,8 +92,6 @@ internal class WalletTokensListUMConverterTest {
         earnOverviews = earnOverviews,
         shouldShowMainPromo = false,
         jointPendingOperations = jointPendingOperations,
-        isRedesignedAccountRowsEnabled = isRedesignedAccountRowsEnabled,
-        isRedesignedTokenRowsEnabled = isRedesignedTokenRowsEnabled,
     )
 
     private fun mockColdWallet(isSingleCurrency: Boolean, isSingleWalletWithToken: Boolean): UserWallet.Cold {
@@ -129,9 +121,9 @@ internal class WalletTokensListUMConverterTest {
         val result = converter.convert(accountListOf(personalStatus(tokenList)))
 
         // Assert
-        val row = (result as WalletTokensListUM.Content).tokenList.single() as TokensListItemUM2.Token
-        val title = row.tokenRowUM.titleUM as TangemTokenRowUM.TitleUM.Content
-        assertThat(title.badge?.text).isEqualTo(TEST_EARN_BADGE_TEXT)
+        val row = (result as WalletTokensListUM.Content).tokenList.single() as TokensListItemUM2.TokenV2
+        val state = row.state as TangemTokenRow.State.Content
+        assertThat(state.badge?.text).isEqualTo(TEST_EARN_BADGE_TEXT)
     }
 
     @Test
@@ -150,38 +142,6 @@ internal class WalletTokensListUMConverterTest {
     }
 
     @Test
-    fun `GIVEN personal and active joint accounts WHEN convert THEN rows follow the domain order`() {
-        // Arrange
-        val converter = createConverter(selectedWallet = mockColdWallet(false, false), isAccountsModeEnabled = true)
-        val personal = AccountStatus.Personal(
-            account = createMainAccount(userWalletId),
-            tokenList = ungroupedTokenList(),
-            priceChangeLce = Unit.lceError(),
-        )
-        val accountList = accountListOf(personal, activeJointStatus())
-
-        // Act
-        val result = converter.convert(accountList)
-
-        // Assert
-        val content = result as WalletTokensListUM.Content
-        assertThat(content.tokenList).hasSize(2)
-        val jointRow = content.tokenList[1] as TokensListItemUM2.Portfolio
-        assertThat(jointRow.isCollapsable).isTrue()
-        assertThat(jointRow.tokenList).hasSize(1)
-        val subtitle = (jointRow.tokenRowUM as TangemTokenRowUM.Content).subtitleUM
-        assertThat(subtitle).isEqualTo(
-            TangemTokenRowUM.SubtitleUM.Content(
-                text = combinedReference(
-                    pluralReference(R.plurals.common_tokens_count, 1, wrappedList(1)),
-                    stringReference(" ${StringsSigns.DOT} "),
-                    pluralReference(R.plurals.joint_account_members_count, 3, wrappedList(3)),
-                ),
-            ),
-        )
-    }
-
-    @Test
     fun `GIVEN a collectibles account between portfolios WHEN convert THEN its row keeps the domain position`() {
         // Arrange
         val converter = createConverter(selectedWallet = mockColdWallet(false, false), isAccountsModeEnabled = true)
@@ -193,9 +153,9 @@ internal class WalletTokensListUMConverterTest {
         // Assert
         val content = result as WalletTokensListUM.Content
         assertThat(content.tokenList.map { it::class }).containsExactly(
-            TokensListItemUM2.Portfolio::class,
+            TokensListItemUM2.AccountV2::class,
             TokensListItemUM2.Collectibles::class,
-            TokensListItemUM2.Portfolio::class,
+            TokensListItemUM2.AccountV2::class,
         ).inOrder()
     }
 
@@ -213,7 +173,7 @@ internal class WalletTokensListUMConverterTest {
 
         // Assert
         val content = result as WalletTokensListUM.Content
-        assertThat(content.tokenList.map { it::class }).containsExactly(TokensListItemUM2.Portfolio::class)
+        assertThat(content.tokenList.map { it::class }).containsExactly(TokensListItemUM2.AccountV2::class)
     }
 
     @Test
@@ -232,7 +192,7 @@ internal class WalletTokensListUMConverterTest {
         val content = result as WalletTokensListUM.Content
         assertThat(content.tokenList.map { it::class }).containsExactly(
             TokensListItemUM2.Collectibles::class,
-            TokensListItemUM2.Portfolio::class,
+            TokensListItemUM2.AccountV2::class,
         ).inOrder()
     }
 
@@ -253,12 +213,11 @@ internal class WalletTokensListUMConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned account rows enabled WHEN convert THEN accounts and their tokens use DS3 items`() {
+    fun `GIVEN accounts mode on WHEN convert THEN accounts and their tokens use DS3 items`() {
         // Arrange
         val converter = createConverter(
             selectedWallet = mockColdWallet(false, false),
             isAccountsModeEnabled = true,
-            isRedesignedAccountRowsEnabled = true,
         )
         val personal = AccountStatus.Personal(
             account = createMainAccount(userWalletId),
@@ -290,7 +249,6 @@ internal class WalletTokensListUMConverterTest {
         val converter = createConverter(
             selectedWallet = mockColdWallet(false, false),
             isAccountsModeEnabled = true,
-            isRedesignedAccountRowsEnabled = true,
             jointPendingOperations = listOf(operation),
         )
         val personal = AccountStatus.Personal(
@@ -310,28 +268,9 @@ internal class WalletTokensListUMConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned account rows enabled AND accounts mode off WHEN convert THEN legacy token rows are kept`() {
+    fun `GIVEN accounts mode off WHEN convert ungrouped THEN DS3 token rows`() {
         // Arrange
-        val converter = createConverter(
-            selectedWallet = mockColdWallet(false, false),
-            isRedesignedAccountRowsEnabled = true,
-        )
-
-        // Act
-        val result = converter.convert(nonEmptyAccountList())
-
-        // Assert
-        val content = result as WalletTokensListUM.Content
-        assertThat(content.tokenList.single()).isInstanceOf(TokensListItemUM2.Token::class.java)
-    }
-
-    @Test
-    fun `GIVEN redesigned token rows enabled AND accounts mode off WHEN convert ungrouped THEN DS3 token rows`() {
-        // Arrange
-        val converter = createConverter(
-            selectedWallet = mockColdWallet(false, false),
-            isRedesignedTokenRowsEnabled = true,
-        )
+        val converter = createConverter(selectedWallet = mockColdWallet(false, false))
 
         // Act
         val result = converter.convert(nonEmptyAccountList())
@@ -343,12 +282,9 @@ internal class WalletTokensListUMConverterTest {
     }
 
     @Test
-    fun `GIVEN redesigned token rows enabled AND accounts mode off WHEN convert grouped THEN section precedes tokens`() {
+    fun `GIVEN accounts mode off WHEN convert grouped THEN section precedes tokens`() {
         // Arrange
-        val converter = createConverter(
-            selectedWallet = mockColdWallet(false, false),
-            isRedesignedTokenRowsEnabled = true,
-        )
+        val converter = createConverter(selectedWallet = mockColdWallet(false, false))
         val token = createToken()
         val personal = AccountStatus.Personal(
             account = createMainAccount(userWalletId),

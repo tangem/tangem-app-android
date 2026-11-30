@@ -63,6 +63,7 @@ internal class PolymarketCategoryModel @Inject constructor(
 
     private val params = paramsContainer.require<PolymarketCategoryComponent.Params>()
     private val isPhaseTwoEnabled = featureToggles.isPolymarketPhaseTwoEnabled
+    private val isSportsEnabled = featureToggles.isPolymarketSportsEnabled
     private val isCryptoUpDownEnabled = featureToggles.isPolymarketCryptoUpDownEnabled
     private val hasAllTab = !params.category.isBrowsedBySubcategories(isCryptoUpDownEnabled)
     private var selectedSubcategoryId: Int? = initialSubcategoryId()
@@ -89,11 +90,12 @@ internal class PolymarketCategoryModel @Inject constructor(
         getEvents = getEvents,
         observeSports = observeSports,
         observeQuotes = observeQuotes,
-        isPhaseTwoEnabled = isPhaseTwoEnabled,
+        isSportsEnabled = isSportsEnabled,
         eventConverter = PolymarketEventUMConverter(
             onEventClick = ::openEvent,
             onOutcomeClick = ::openOutcome,
             isPhaseTwoEnabled = isPhaseTwoEnabled,
+            isSportsEnabled = isSportsEnabled,
             cryptoWindowClock = serverClock.takeIf { isCryptoUpDownEnabled },
         ),
         onStaleData = staleReporter::report,

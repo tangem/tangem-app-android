@@ -1097,9 +1097,9 @@
   <string name="joint_account_activation_title">Sta attivando un account condiviso</string>
   <string name="joint_account_coming_soon_description">Questa azione non è ancora supportata per i conti congiunti. Ci stiamo lavorando</string>
   <string name="joint_account_coming_soon_title">Prossimamente per i conti congiunti</string>
-  <string name="joint_account_compromised_message">L\'indirizzo dell\'account sul dispositivo non corrisponde a quello dei nostri server.</string>
+  <string name="joint_account_compromised_message">Non siamo riusciti a confermare che i dati di questo conto siano corretti, quindi lo abbiamo sospeso per proteggere i Suoi fondi</string>
   <string name="joint_account_compromised_message_v2">Non siamo riusciti a confermare che i dati di questo conto siano corretti, quindi lo abbiamo sospeso per proteggere i Suoi fondi.</string>
-  <string name="joint_account_compromised_title">Impossibile verificare questo account</string>
+  <string name="joint_account_compromised_title">Conto sospeso per sicurezza</string>
   <string name="joint_account_compromised_title_v2">Conto sospeso per sicurezza</string>
   <string name="joint_account_confirm_account_subtitle">Prima di utilizzare il conto condiviso, assicurarsi che ogni membro visualizzi esattamente lo stesso indirizzo.</string>
   <string name="joint_account_confirm_account_title">Conferma il conto</string>
@@ -1124,6 +1124,7 @@
   <string name="joint_account_invite_member_title">Invita membro</string>
   <string name="joint_account_invite_member_verifies_subtitle">Diventa attivo una volta che tutti lo verificano.</string>
   <string name="joint_account_invite_member_verifies_title">Poi ognuno verifica</string>
+  <string name="joint_account_invite_members_about_approvals_title">Informazioni sulle approvazioni</string>
   <string name="joint_account_invite_members_about_signatures_description">Ogni transazione da questo conto richiede l\'approvazione di %1$s su %2$s membri. Ogni membro firma con il proprio portafoglio. La transazione viene inviata solo dopo aver raccolto un numero sufficiente di firme.</string>
   <string name="joint_account_invite_members_about_signatures_title">Informazioni sulle firme</string>
   <string name="joint_account_invite_members_approvals_value">Qualsiasi %1$s di %2$s</string>
@@ -2110,7 +2111,7 @@
   <string name="receive_bottom_sheet_warning_title">Inviare solo %1$s sulla rete %2$s</string>
   <string name="receive_helper_binance_network_description">Tocchi Select Network e scelga %1$s. Cambi la rete se l’exchange ne ha scelta un’altra.\n\nSu un’altra rete, i fondi potrebbero non comparire in Tangem.</string>
   <string name="receive_helper_binance_network_title">Controlli la rete: %1$s</string>
-  <string name="receive_helper_binance_open_description">Apra l’app Binance, vada in Assets → Overview → Invia → Withdraw Asset e scelga %1$s.</string>
+  <string name="receive_helper_binance_open_description">Apra l’app Binance, vada in Assets → Overview → Send → Withdraw Asset e scelga %1$s.</string>
   <string name="receive_helper_binance_open_title">Apra la schermata di prelievo</string>
   <string name="receive_helper_binance_paste_description">Nella schermata Enter address, incolli l’indirizzo.\n\nNon scelga Send to Binance users: questo trasferimento resta all’interno di Binance.</string>
   <string name="receive_helper_binance_paste_title">Incolli l’indirizzo</string>
@@ -2147,11 +2148,11 @@
   <string name="receive_helper_cryptocom_intro">L’indirizzo viene prima aggiunto alla whitelist, poi può prelevare su di esso.</string>
   <string name="receive_helper_cryptocom_network_description">Nella pagina Wallet Address Details, selezioni la rete. Cambi la rete se l’exchange ne ha scelta un’altra.\n\nSu un’altra rete, i fondi potrebbero non comparire in Tangem.</string>
   <string name="receive_helper_cryptocom_network_title">Controlli la rete: %1$s</string>
-  <string name="receive_helper_cryptocom_open_description">Apra l’app Crypto.com, vada in Accounts → Token Wallet → Trasferisci → Prelievo e scelga Wallet esterno.</string>
+  <string name="receive_helper_cryptocom_open_description">Apra l’app Crypto.com, vada in Conti → Crypto Wallet → Trasferisci → Prelievo e scelga Wallet esterno.</string>
   <string name="receive_helper_cryptocom_open_title">Apra la schermata di prelievo</string>
-  <string name="receive_helper_cryptocom_paste_description">Tocchi + Aggiungi indirizzo wallet → Wallet Address, selezioni %1$s, incolli l’indirizzo e dia un nome al wallet.\n\nSe le viene chiesto il tipo di wallet, scelga Non-custodial.</string>
+  <string name="receive_helper_cryptocom_paste_description">Tocchi + Aggiungi indirizzo wallet → Indirizzo wallet, selezioni %1$s, incolli l’indirizzo e dia un nome al wallet.\n\nSe le viene chiesto il tipo di wallet, scelga Non-custodial.</string>
   <string name="receive_helper_cryptocom_paste_title">Incolli l’indirizzo</string>
-  <string name="receive_helper_cryptocom_send_description">Tocchi Continua e confermi l’indirizzo con il suo passcode (oppure passkey, oppure passcode e codice dell’app di autenticazione su un nuovo dispositivo). Poi selezioni l’indirizzo dalla whitelist, inserisca l’importo, controlli i dettagli e tocchi Conferma.\n\nSe 24h Withdrawal Lock è attivo, un nuovo indirizzo può essere usato solo dopo 24 ore.</string>
+  <string name="receive_helper_cryptocom_send_description">Tocchi Continua e confermi l’indirizzo con il suo passcode (oppure passkey, oppure passcode e codice dell’app di autenticazione su un nuovo dispositivo). Poi selezioni l’indirizzo dalla whitelist, inserisca l’importo, controlli i dettagli e tocchi Conferma.\n\nSe Blocco prelievi di 24 ore è attivo, un nuovo indirizzo può essere usato solo dopo 24 ore.</string>
   <string name="receive_helper_cryptocom_send_title">Inserisca l’importo e invii</string>
   <string name="receive_helper_how_to_receive_row">Come ricevere da un altro wallet o exchange?</string>
   <string name="receive_helper_instruction_title">Ricevi da %s</string>
@@ -2159,7 +2160,7 @@
   <string name="receive_helper_kraken_network_title">Controlli la rete: %1$s</string>
   <string name="receive_helper_kraken_open_description">Apra l’app Kraken, selezioni %1$s nel suo saldo, tocchi Preleva e inserisca l’importo.</string>
   <string name="receive_helper_kraken_open_title">Apra la schermata di prelievo</string>
-  <string name="receive_helper_kraken_paste_description">In Preleva su, tocchi Inserisci un indirizzo. Selezioni la rete, inserisca una descrizione, incolli l’indirizzo e tocchi Aggiungi indirizzo di prelievo.\n\nSe Kraken le invia un link di conferma via e-mail, lo apra entro 1 ora. Se richiesto, scelga Private Wallet.</string>
+  <string name="receive_helper_kraken_paste_description">In Preleva su, tocchi Inserisci un indirizzo. Selezioni la rete, inserisca una descrizione, incolli l’indirizzo e tocchi Aggiungi indirizzo di prelievo.\n\nSe Kraken le invia un link di conferma via e-mail, lo apra entro 1 ora. Se richiesto, scelga Wallet privato.</string>
   <string name="receive_helper_kraken_paste_title">Incolli l’indirizzo</string>
   <string name="receive_helper_kraken_send_description">Tocchi Conferma e inserisca il codice 2FA, se è attivo.</string>
   <string name="receive_helper_kraken_send_title">Confermi e invii</string>
@@ -2175,9 +2176,9 @@
   <string name="receive_helper_need_help_button">Serve aiuto</string>
   <string name="receive_helper_okx_network_description">Apra la selezione della rete e scelga %1$s. Cambi la rete se l’exchange ne ha scelta un’altra.\n\nSu un’altra rete, i fondi potrebbero non comparire in Tangem.</string>
   <string name="receive_helper_okx_network_title">Controlli la rete: %1$s</string>
-  <string name="receive_helper_okx_open_description">Apra l’app OKX, vada in Asset → Preleva e scelga %1$s.</string>
+  <string name="receive_helper_okx_open_description">Apra l’app OKX, vada in Assets → Withdraw e scelga %1$s.</string>
   <string name="receive_helper_okx_open_title">Apra la schermata di prelievo</string>
-  <string name="receive_helper_okx_paste_description">In Select destination, scelga Unhosted wallets (Prelievo on-chain) e incolli l’indirizzo.\n\nNon scelga Exchanges o OKX users: questo trasferimento resta all’interno di OKX.</string>
+  <string name="receive_helper_okx_paste_description">In Select destination, scelga Unhosted wallets (On-chain withdrawal) e incolli l’indirizzo.\n\nNon scelga Exchanges o OKX users: questo trasferimento resta all’interno di OKX.</string>
   <string name="receive_helper_okx_paste_title">Incolli l’indirizzo</string>
   <string name="receive_helper_okx_send_description">Inserisca l’importo, selezioni il conto (Funding o Trading) e tocchi Invia. Superi la 2FA e tocchi Conferma.\n\nAl primo prelievo verso un nuovo indirizzo, scelga Private wallet in Withdrawal verification.</string>
   <string name="receive_helper_okx_send_title">Inserisca l’importo e invii</string>

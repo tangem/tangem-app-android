@@ -2,13 +2,15 @@ package com.tangem.features.earn.vault.impl.transaction
 
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
 import com.tangem.blockchain.common.Amount
+import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.domain.earn.vault.models.EarnVaultBatch
+import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStep
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
-import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
+import com.tangem.test.mock.earn.MockEarnVault
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -62,7 +64,7 @@ internal object VaultBatchTestFactory {
         contractAddress: String? = null,
         decimals: Int = 18,
     ): EarnVaultMarket {
-        val market = VaultTestFactory.createMarket(contractAddress = contractAddress, isWrapNative = isWrapNative)
+        val market = MockEarnVault.createMarket(contractAddress = contractAddress, isWrapNative = isWrapNative)
         return market.copy(
             token = market.token.copy(decimals = decimals),
             vaultAddress = VAULT,
@@ -71,4 +73,15 @@ internal object VaultBatchTestFactory {
             unwrapGasLimit = BigInteger.valueOf(45_000),
         )
     }
+
+    fun createVerifiedDeposit(
+        owner: String,
+        market: EarnVaultMarket = createMarket(),
+        preparation: EarnVaultDepositPreparation = EarnVaultDepositPreparation(createBatch(emptyList()), BigDecimal.ONE),
+    ) = VerifiedVaultBatch.Deposit(
+        preparation = preparation,
+        market = market,
+        blockchain = Blockchain.Ethereum,
+        owner = owner,
+    )
 }

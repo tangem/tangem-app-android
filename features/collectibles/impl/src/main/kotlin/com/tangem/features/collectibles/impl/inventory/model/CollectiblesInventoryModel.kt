@@ -110,7 +110,7 @@ internal class CollectiblesInventoryModel @Inject constructor(
     )
 
     init {
-        onRefresh()
+        refresh(trigger = CollectiblesInventoryRefreshTrigger.Initial)
     }
 
     fun onRefresh() {

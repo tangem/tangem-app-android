@@ -111,6 +111,18 @@ internal class PolymarketOrderDigestTest {
     )
 
     @Test
+    fun `GIVEN a deposit wallet order WHEN its order hash is taken THEN it is the SDK digest as lower-case hex`() {
+        // Act
+        val actual = PolymarketOrderTypedDataBuilder.orderHash(
+            order = createOrder(signer = DEPOSIT_WALLET),
+            domain = PolymarketExchangeDomain.CTF,
+        )
+
+        // Assert
+        assertThat(actual).isEqualTo("0xa7fea8aa10e918a92ce2cc90c2c02715659dd5e75514be976d33b86fb434955a")
+    }
+
+    @Test
     /** The expected digest comes from a separate implementation (Python, pycryptodome), not from this code. */
     fun `GIVEN an order on a standard market WHEN hashed THEN it matches the independent digest`() {
         // Act

@@ -5,15 +5,24 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 ## Toggles
 
-- `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` (`isPolymarketPhaseTwoEnabled`) gates D2: sports cards and scores, the
-  soccer screen, abbreviated outcome labels, live quotes. Gate the data subscriptions as well as the UI: a hidden
-  component must not leave its socket or polling running. With D2 off the D1 REST presentation and the outcome
-  click targets stay. Test both values at each integration boundary; reusable data and socket code may stay
-  flag-independent and cold. Scores and the soccer match have their own rules:
-  `.claude/rules/polymarket/sports.md`.
+- `TWI_1700_POLYMARKET_PHASE_TWO_ENABLED` (`isPolymarketPhaseTwoEnabled`) gates the rest of D2: abbreviated
+  outcome labels on the feed cards and the generic event screen, Games/Questions filters and See all on Main,
+  the price animation, the network choice on Add funds. A category browsed by subcategories (crypto with
+  Up/Down on) opens its screen without it.
+- `TWI_1880_POLYMARKET_SPORTS_ENABLED` (`isPolymarketSportsEnabled`) alone switches live sports on the feed and
+  the category screen: the scores socket, the score cards and live quotes of live events. Search has no live
+  data. `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED` (`isPolymarketSoccerMatchEnabled`) alone switches the soccer
+  match screen, which shows the BFF's own labels. Neither needs phase two or the other, as on iOS: with the
+  match toggle off a score card opens the generic event screen. Scores and the soccer match have their own
+  rules: `.claude/rules/polymarket/sports.md`.
+- Whatever the toggle, gate the data subscriptions as well as the UI: a hidden component must not leave its
+  socket or polling running. With a toggle off its part keeps the D1 REST presentation and the outcome click
+  targets. Test both values at each integration boundary; reusable data and socket code may stay
+  flag-independent and cold.
 - `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` alone switches the probability chart and its price-history requests
-  on the event and soccer screens, with D2 off too, as on iOS. The soccer screen itself stays under phase two.
-- `TWI_1882_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
+  on the event and soccer screens, with D2 off too, as on iOS. The soccer screen itself stays under its own
+  toggle.
+- `TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
   stream and quotes, as on iOS. An event is Up/Down by its `cryptoWindow`, never by `eventType`, which is
   `crypto` for every crypto event.
 - `TWI_1881_POLYMARKET_FAST_ORDERS_ENABLED` (`isPolymarketFastOrdersEnabled`) picks the order flow and gates
@@ -23,7 +32,7 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 
 ## Across the feature
 
-- Add funds and Withdraw live in `features/swap/impl`: `AppRoute.Swap` with `AccountFlow.PredictionTopUp` /
+- Add funds and Withdraw live in `features/swap/impl`: `SwapFeatureEntry` with `AccountFlow.PredictionTopUp` /
   `PredictionWithdraw`.
 - Routes carry `userWalletId`: the entry step may settle a different wallet than the one the feature was opened
   with. Children read the wallet from their route, never from the feature params.
@@ -37,9 +46,10 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - Main repeats the link check on open and closes the feature on refusal. Inside the feature only a user action
   the BFF refuses with 403 `WALLET_NOT_AUTHORIZED` asks again, once, via `PolymarketWalletLinkRetry`; background
   work never asks.
-- A retry never signs twice: a 403 after the signature is retried only by resending the signed payload (the
-  withdrawal, through `PolymarketWalletRelinker` from swap). Session key operations and onboarding are not
-  retried.
+- A retry never signs twice: a 403 after the signature is retried only by resending the signed payload — the
+  withdrawal (from swap, through `PolymarketWalletRelinker` in domain), the claim, the onboarding approvals and the
+  session key operations the user started (a resume or the onboarding handover never asks). Orders go to the CLOB,
+  which never answers `WALLET_NOT_AUTHORIZED`.
 - `Undetermined` is not "no account": a wallet onboarded on another device lands on Welcome too, and Start finds
   its account. No copy that says "create".
 - `READ_ONLY` is a region restriction and nothing else (domain invariant 6): such users still reach Main, browse
@@ -80,6 +90,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   like an accepted order whose fill cannot be read, ends as "still processing" in every presentation. A refusal
   is only an answer saying the exchange did not take the order (a `4xx`, a trading pause) or a device known to
   be offline before the send. The mapping is in `data/polymarket/CLAUDE.md`.
+- An unanswered order is read back by its hash like a delayed one and ends in a result or "still processing",
+  never back at an idle button.
 - `/positions/outcome` answers `null` for several seconds after a fill, even for an outcome already held.
 - A `TangemModal` sizes itself by intrinsic height: `BoxWithConstraints` (the amount field) and lazy lists crash
   it unless they sit under a fixed height, and a text without `maxLines` in the content slot of its top

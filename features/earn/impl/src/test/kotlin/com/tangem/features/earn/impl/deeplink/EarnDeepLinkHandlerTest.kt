@@ -3,9 +3,6 @@ package com.tangem.features.earn.impl.deeplink
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
-import com.tangem.common.routing.deeplink.DeeplinkConst.EARN_PRODUCT_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
@@ -103,7 +100,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN known product WHEN handle THEN opens Earn entry with Info start`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "lending"))
+        handle(params = ethParams() + ("product" to "lending"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Info(LENDING)))
@@ -112,7 +109,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN capitalised product WHEN handle THEN product id is lowercased`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Lending"))
+        handle(params = ethParams() + ("product" to "Lending"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Info(LENDING)))
@@ -122,7 +119,7 @@ internal class EarnDeepLinkHandlerTest {
     fun `GIVEN plain id of a product with variants WHEN handle THEN opens Earn entry with Picker preselected`() =
         runTest {
             // Act
-            handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi"))
+            handle(params = ethParams() + ("product" to "Multi"))
 
             // Assert
             assertThat(stack).containsExactly(
@@ -133,7 +130,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN variant id WHEN handle THEN opens Info with the key lowercased and the variant kept`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:GtEth"))
+        handle(params = ethParams() + ("product" to "Multi:GtEth"))
 
         // Assert
         assertThat(stack).containsExactly(
@@ -144,7 +141,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN id with an empty variant WHEN handle THEN opens Earn entry with Picker preselected`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "Multi:"))
+        handle(params = ethParams() + ("product" to "Multi:"))
 
         // Assert
         assertThat(stack).containsExactly(
@@ -155,7 +152,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN unknown product WHEN handle THEN opens Earn entry with Auto start`() = runTest {
         // Act
-        handle(params = ethParams() + (EARN_PRODUCT_KEY to "bogus"))
+        handle(params = ethParams() + ("product" to "bogus"))
 
         // Assert
         assertThat(stack).containsExactly(entry(start = EarnFeatureEntry.Start.Auto))
@@ -165,8 +162,8 @@ internal class EarnDeepLinkHandlerTest {
     fun `GIVEN params in another case WHEN handle THEN currency is still found`() = runTest {
         // Arrange
         val params = mapOf(
-            TOKEN_ID_KEY to eth.id.rawCurrencyId!!.value.uppercase(),
-            NETWORK_ID_KEY to eth.network.rawId.uppercase(),
+            "token_id" to eth.id.rawCurrencyId!!.value.uppercase(),
+            "network_id" to eth.network.rawId.uppercase(),
         )
 
         // Act
@@ -257,7 +254,7 @@ internal class EarnDeepLinkHandlerTest {
     @Test
     fun `GIVEN blank token_id WHEN handle THEN account list is not loaded`() = runTest {
         // Act
-        handle(params = ethParams() + (TOKEN_ID_KEY to " "))
+        handle(params = ethParams() + ("token_id" to " "))
 
         // Assert
         coVerify(exactly = 0) {
@@ -285,12 +282,12 @@ internal class EarnDeepLinkHandlerTest {
     }
 
     private fun provideTestModels() = listOf(
-        FallbackModel(description = "token_id missing", params = ethParams() - TOKEN_ID_KEY),
-        FallbackModel(description = "network_id missing", params = ethParams() - NETWORK_ID_KEY),
-        FallbackModel(description = "token_id blank", params = ethParams() + (TOKEN_ID_KEY to "")),
+        FallbackModel(description = "token_id missing", params = ethParams() - "token_id"),
+        FallbackModel(description = "network_id missing", params = ethParams() - "network_id"),
+        FallbackModel(description = "token_id blank", params = ethParams() + ("token_id" to "")),
         FallbackModel(description = "no selected wallet", selectedWallet = null),
         FallbackModel(description = "account list unavailable", accountList = null),
-        FallbackModel(description = "token not in wallet", params = ethParams() + (TOKEN_ID_KEY to "tether")),
+        FallbackModel(description = "token not in wallet", params = ethParams() + ("token_id" to "tether")),
         FallbackModel(description = "Earn unavailable", isEarnAvailable = false),
     )
 
@@ -337,8 +334,8 @@ internal class EarnDeepLinkHandlerTest {
         val wallet: UserWallet = mockk { every { walletId } returns WALLET_ID }
 
         fun ethParams(): Map<String, String> = mapOf(
-            TOKEN_ID_KEY to eth.id.rawCurrencyId!!.value,
-            NETWORK_ID_KEY to eth.network.rawId,
+            "token_id" to eth.id.rawCurrencyId!!.value,
+            "network_id" to eth.network.rawId,
         )
 
         fun accountList(

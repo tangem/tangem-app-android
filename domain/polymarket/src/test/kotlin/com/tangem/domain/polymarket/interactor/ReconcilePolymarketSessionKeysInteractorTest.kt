@@ -106,6 +106,7 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
                 deviceId = DEVICE_ID,
                 assessment = expectedAssessment,
                 isTradable = false,
+                isSignersReadFailed = false,
             ).right(),
         )
         verify(exactly = 1) { tradingStore.setReconciliation(USER_WALLET_ID, expectedAssessment.reconciliation) }
@@ -320,6 +321,32 @@ internal class ReconcilePolymarketSessionKeysInteractorTest {
                 tradingStore.setReconciliation(USER_WALLET_ID, PolymarketSessionKeyReconciliation.Unavailable)
             }
         }
+
+    @Test
+    fun `GIVEN the signers read fails WHEN reconcile THEN the failed read is reported`() = runTest {
+        // Arrange
+        givenWallet(emptyList())
+        coEvery { sessionKeyRepository.getSessionSigners(OWNER_IDENTITY) } returns PolymarketAuthError.Network.left()
+
+        // Act
+        val actual = interactor(USER_WALLET_ID)
+
+        // Assert
+        assertThat(actual.getOrNull()?.isSignersReadFailed).isTrue()
+    }
+
+    @Test
+    fun `GIVEN no owner credentials WHEN reconcile THEN no failed read is reported`() = runTest {
+        // Arrange
+        givenWallet(emptyList())
+        coEvery { getApiCredentials(USER_WALLET_ID) } returns null
+
+        // Act
+        val actual = interactor(USER_WALLET_ID)
+
+        // Assert
+        assertThat(actual.getOrNull()?.isSignersReadFailed).isFalse()
+    }
 
     @Test
     fun `GIVEN the own key is listed and ready WHEN reconcile THEN it is tradable`() = runTest {

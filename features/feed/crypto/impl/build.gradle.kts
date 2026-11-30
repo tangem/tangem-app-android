@@ -41,7 +41,6 @@ dependencies {
     implementation(projects.core.utils)
 
     /* Project - Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
     implementation(projects.common.uiMarkets)

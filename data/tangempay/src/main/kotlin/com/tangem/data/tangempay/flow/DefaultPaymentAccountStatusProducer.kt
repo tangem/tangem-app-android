@@ -12,7 +12,6 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.account.PaymentAccountStatusValue
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusProducer
 import com.tangem.domain.tangempay.usecase.order.ApplyActiveOrdersUseCase
-import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import dagger.assisted.Assisted
@@ -31,7 +30,6 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
     override val flowProducerTools: FlowProducerTools,
     private val paymentAccountStatusesStore: PaymentAccountStatusesStore,
     private val applyActiveOrdersUseCase: ApplyActiveOrdersUseCase,
-    private val tangemPayFeatureToggles: TangemPayFeatureToggles,
     private val networkConnectionManager: NetworkConnectionManager,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PaymentAccountStatusProducer {
@@ -62,11 +60,7 @@ internal class DefaultPaymentAccountStatusProducer @AssistedInject constructor(
     }
 
     private fun Flow<AccountStatus.Payment>.withActiveOrders(): Flow<AccountStatus.Payment> {
-        return if (tangemPayFeatureToggles.isOrderFrameworkEnabled) {
-            applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = this)
-        } else {
-            this
-        }
+        return applyActiveOrdersUseCase(userWalletId = params.userWalletId, statuses = this)
     }
 
     @AssistedFactory

@@ -4,12 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
-import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.subscribe
 import com.arkivanov.essenty.lifecycle.subscribe
-import com.tangem.common.routing.AppRoute
-import com.tangem.common.routing.entity.InitScreenLaunchMode
+import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
@@ -23,6 +21,7 @@ import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.ui.UiDependencies
+import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessageAction
@@ -34,7 +33,10 @@ import com.tangem.domain.wallets.usecase.IsWalletBackedUpUseCase
 import com.tangem.domain.models.wallet.isImported
 import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.onboarding.repository.OnboardingRepository
+import com.tangem.features.allservices.api.AllServicesFeatureToggles
+import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.commonfeatures.api.portfolioselector.GlobalPortfolioSelectorComponent
+import com.tangem.features.disclaimer.api.components.DisclaimerFeatureEntry
 import com.tangem.features.hotwallet.HotAccessCodeRequestComponent
 import com.tangem.features.hotwallet.accesscoderequest.proxy.HotWalletPasswordRequesterProxy
 import com.tangem.features.introduction.IntroductionFeatureEntry
@@ -53,12 +55,13 @@ import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
 import com.tangem.tap.features.scanfails.ScanFailsComponent
 import com.tangem.tap.features.scanfails.ScanFailsRequesterProxy
+import com.tangem.tap.routing.InitialRoute
 import com.tangem.tap.routing.RootContent
 import com.tangem.tap.routing.component.RoutingComponent
-import com.tangem.tap.routing.component.RoutingComponent.Child
 import com.tangem.tap.routing.startup.AppStartupGateComponent
 import com.tangem.tap.routing.utils.ChildFactory
 import com.tangem.tap.routing.utils.PromoPageRouter
+import com.tangem.tap.routing.utils.recoverStack
 import com.tangem.tap.routing.utils.RootDeepLinkDispatcher
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.wallet.R
@@ -98,6 +101,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val backupServiceProvider: BackupServiceProvider,
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
+    private val allServicesFeatureToggles: AllServicesFeatureToggles,
 ) : RoutingComponent,
     AppComponentContext by context {
 
@@ -141,9 +145,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
 
-    private val stack: Value<ChildStack<FeatureEntry, Child>> = childStack(
+    private val stack: Value<ChildStack<FeatureEntry, ComposableContentComponent>> = childStack(
         source = navigation,
-        initialStack = { listOf(AppRoute.Initial) },
+        initialStack = { listOf(InitialRoute) },
         serializer = null, // never restored: a restored stack would skip unlocking the wallets
         handleBackButton = true,
         childFactory = { route, childContext ->
@@ -154,23 +158,28 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
                 analyticsExceptionHandler.sendException(
                     ExceptionAnalyticsEvent(exception = e, params = mapOf("Category" to "App Routing")),
                 )
-                Child.DummyComponent
+                EmptyChild
             }
         },
     )
 
     private val currentRoute = MutableStateFlow<FeatureEntry?>(null)
 
+    private var lastShownStack: List<FeatureEntry> = listOf(InitialRoute)
+
     init {
         stack.subscribe(lifecycle) { stack ->
-            // Handle DummyComponent by popping it immediately
-            if (stack.active.instance is Child.DummyComponent) {
-                navigation.pop()
+            val routes = stack.items.map { it.configuration }
+            val failedRoutes = stack.items.filter { it.instance === EmptyChild }.map { it.configuration }.toSet()
+            if (failedRoutes.isNotEmpty()) {
+                recoverStack(routes, failedRoutes, lastShownStack)
+                    ?.let { recoveredStack -> router.navigate(transformer = { recoveredStack }) }
                 return@subscribe
             }
 
+            lastShownStack = routes
             currentRoute.value = stack.active.configuration
-            wcRoutingComponent.onAppRouteChange(stack.active.configuration)
+            wcRoutingComponent.onRootScreenChange(isWalletConnectRequestAllowed(stack.active.configuration))
         }
 
         configureProxies()
@@ -181,6 +190,16 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
         lockUserWalletsTimer.observe(scope = componentScope, router = router)
     }
 
+    /** Startup screens come before the user is in a wallet, where a WalletConnect request has nothing to act on. */
+    private fun isWalletConnectRequestAllowed(route: FeatureEntry): Boolean = when (route) {
+        InitialRoute,
+        is WelcomeFeatureEntry,
+        is DisclaimerFeatureEntry,
+        is StoriesFeatureEntry,
+        -> false
+        else -> true
+    }
+
     private suspend fun resolveAndNavigate() {
         appStartupGateComponent.await()
         navigateToStartRoute()
@@ -188,6 +207,8 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
     private suspend fun navigateToStartRoute() {
         val initialRoute = resolveStartRoute()
+        // Behind the splash: the main screen reads the All Services A/B variant synchronously on its first build
+        allServicesFeatureToggles.fetchAllServicesVariant()
         onInitialRouteResolved(initialRoute)
         router.replaceAll(initialRoute)
     }
@@ -197,7 +218,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
 
         return when {
             userWallets.isEmpty() -> navigateForEmptyWallets()
-            userWallets.any { it.isLocked } -> WelcomeFeatureEntry(launchMode = launchMode)
+            userWallets.any { it.isLocked } -> WelcomeFeatureEntry
             else -> WalletFeatureEntry
         }
     }
@@ -244,6 +265,9 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
             },
         )
     }
+
+    /** Stands in for a screen whose component failed to be created, and is dropped from the stack right away. */
+    private object EmptyChild : ComposableContentComponent by ComposableContentComponent.EMPTY
 
     @AssistedFactory
     interface Factory : RoutingComponent.Factory {

@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.features.yieldSupply.api)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.decompose)
 
     /** Domain */
@@ -26,7 +27,6 @@ dependencies {
     implementation(projects.domain.yieldSupply)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Libs */
     implementation(projects.libs.crypto)
