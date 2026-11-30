@@ -4,17 +4,13 @@ import arrow.core.Either
 import arrow.core.raise.catch
 import arrow.core.raise.either
 import com.tangem.blockchain.blockchains.ethereum.EthereumTransactionExtras
-import com.tangem.blockchain.blockchains.ethereum.EthereumUtils
 import com.tangem.blockchain.blockchains.ethereum.gasless.EthereumGaslessDataProvider
-import com.tangem.blockchain.blockchains.ethereum.models.EIP7702AuthorizationData
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.ApprovalERC20TokenCallData
 import com.tangem.blockchain.common.*
 import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.extensions.Result
-import com.tangem.blockchain.extensions.formatHex
-import com.tangem.blockchain.extensions.normalizeByteArray
 import com.tangem.blockchain.yieldsupply.providers.ethereum.factory.EthereumYieldSupplyDeployCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyExitCallData
@@ -28,10 +24,6 @@ import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldS
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyWithdrawNativeCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.MerklClaimCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.unwrapYieldModuleUpgrade
-import com.tangem.common.CompletionResult
-import com.tangem.common.core.TangemSdkError
-import com.tangem.common.extensions.toDecompressedPublicKey
-import com.tangem.common.extensions.toHexString
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesProvider
 import com.tangem.domain.account.status.utils.CryptoCurrencyOperations.getCryptoCurrency
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
@@ -39,17 +31,25 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.isBurnAddress
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.transaction.GaslessTransactionRepository
+import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.error.mapToGaslessSendError
-import com.tangem.domain.transaction.models.Eip7702Authorization
+import com.tangem.domain.transaction.error.mapToGaslessSendFailure
 import com.tangem.domain.transaction.models.GaslessApproval
 import com.tangem.domain.transaction.models.GaslessBatchTransactionData
 import com.tangem.domain.transaction.models.GaslessFeePlan
+import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.domain.transaction.models.GaslessYieldWithdraw
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.TransactionSignerProvider
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.utils.coroutines.runSuspendCatching
+import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.math.BigInteger
 
 class CreateAndSendEvmGaslessTransactionUseCase(
@@ -57,8 +57,10 @@ class CreateAndSendEvmGaslessTransactionUseCase(
     private val singleAccountListSupplier: SingleAccountListSupplier,
     private val nonPortfolioCurrenciesProvider: NonPortfolioCurrenciesProvider,
     private val gaslessTransactionRepository: GaslessTransactionRepository,
-    private val signerProvider: TransactionSignerProvider,
+    signerProvider: TransactionSignerProvider,
 ) {
+
+    private val messageSigner = EvmGaslessMessageSigner(signerProvider)
 
     suspend operator fun invoke(
         userWallet: UserWallet,
@@ -80,19 +82,84 @@ class CreateAndSendEvmGaslessTransactionUseCase(
                 val uncompiledTxDataList = validateTransactionData(transactionDataList)
                 val context = prepareGaslessContext(userWallet, uncompiledTxDataList, fee)
                 val signedData = signGaslessTransactionByUser(userWallet, context)
-                signAndSendTransactionOnBackend(context, signedData).also {
-                    if (uncompiledTxDataList.upgradesYieldModule() || fee.gaslessFeePlan.upgradesYieldModule()) {
-                        walletManagersFacade.resetYieldSendUpgradeDecision(
-                            userWalletId = userWallet.walletId,
-                            network = context.currency.network,
-                        )
-                    }
-                }
+                val txHash = requestSignedTransaction(context, signedData, isSingleDelivery = false)
+                recordSentTransaction(
+                    userWallet = userWallet,
+                    context = context,
+                    transactionDataList = uncompiledTxDataList,
+                    fee = fee,
+                    txHash = txHash,
+                )
+                txHash
             },
             catch = {
                 raise(it.mapToGaslessSendError())
             },
         )
+    }
+
+    suspend fun sendTracked(
+        userWallet: UserWallet,
+        transactionData: TransactionData,
+        fee: TransactionFeeExtended,
+        executorNonce: BigInteger?,
+        onSigned: suspend (GaslessSignedMessage) -> Unit,
+    ): Either<GaslessSendFailure, String> {
+        var isRequestStarted = false
+        return either {
+            catch(
+                block = {
+                    val uncompiledTxDataList = validateTransactionData(listOf(transactionData))
+                    val context = prepareGaslessContext(userWallet, uncompiledTxDataList, fee) { provider, address ->
+                        executorNonce ?: provider.readGaslessExecutorNonce(address)
+                    }
+                    val signedData = signGaslessTransactionByUser(userWallet, context)
+                    currentCoroutineContext().ensureActive()
+                    withContext(NonCancellable) {
+                        onSigned(
+                            GaslessSignedMessage(
+                                executorNonce = context.executorNonce,
+                                eip712Hash = signedData.eip712Hash,
+                                sourceAddress = context.sourceAddress,
+                            ),
+                        )
+                        isRequestStarted = true
+                        val txHash = requestSignedTransaction(context, signedData, isSingleDelivery = true)
+                        runSuspendCatching {
+                            recordSentTransaction(
+                                userWallet = userWallet,
+                                context = context,
+                                transactionDataList = uncompiledTxDataList,
+                                fee = fee,
+                                txHash = txHash,
+                            )
+                        }.onFailure {
+                            TangemLogger.e("Gasless transaction $txHash is sent but not recorded locally", it)
+                        }
+                        txHash
+                    }
+                },
+                catch = {
+                    raise(it.mapToGaslessSendFailure(isRequestStarted))
+                },
+            )
+        }
+    }
+
+    private suspend fun recordSentTransaction(
+        userWallet: UserWallet,
+        context: GaslessContext,
+        transactionDataList: List<TransactionData.Uncompiled>,
+        fee: TransactionFeeExtended,
+        txHash: String,
+    ) {
+        addPendingTransaction(context, txHash)
+        if (transactionDataList.upgradesYieldModule() || fee.gaslessFeePlan.upgradesYieldModule()) {
+            walletManagersFacade.resetYieldSendUpgradeDecision(
+                userWalletId = userWallet.walletId,
+                network = context.currency.network,
+            )
+        }
     }
 
     private fun validateTransactionData(transactionDataList: List<TransactionData>): List<TransactionData.Uncompiled> {
@@ -117,6 +184,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         userWallet: UserWallet,
         transactionDataList: List<TransactionData.Uncompiled>,
         fee: TransactionFeeExtended,
+        resolveExecutorNonce: suspend (EthereumGaslessDataProvider, String) -> BigInteger = ::getContractNonce,
     ): GaslessContext {
         val currency = singleAccountListSupplier.getSyncOrNull(userWalletId = userWallet.walletId)
             .getCryptoCurrency(currencyId = fee.feeTokenId, network = null)
@@ -142,7 +210,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         }
 
         val sourceAddress = transactionDataList.first().sourceAddress
-        val gaslessContractNonce = getContractNonce(gaslessDataProvider, sourceAddress)
+        val gaslessContractNonce = resolveExecutorNonce(gaslessDataProvider, sourceAddress)
 
         val callGasLimits = requireNotNull(fee.callGasLimits) {
             "Call gas limits are required for a gasless (token-fee) transaction"
@@ -172,6 +240,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
             chainId = chainId,
             sourceAddress = sourceAddress,
             lastTransactionData = transactionDataList.last(),
+            executorNonce = gaslessContractNonce,
         )
     }
 
@@ -190,7 +259,6 @@ class CreateAndSendEvmGaslessTransactionUseCase(
 
     /**
      * Signs gasless transaction and EIP-7702 authorization.
-     * Returns prepared signatures and authorization data.
      *
      * EIP-712 typed data is constructed from the payload:
      * - [GaslessPayload.Single] → [Eip712TypedDataBuilder.build] (single-transaction schema)
@@ -200,7 +268,7 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         userWallet: UserWallet,
         context: GaslessContext,
     ): SignedGaslessData {
-        val eip712Data = when (val payload = context.payload) {
+        val typedData = when (val payload = context.payload) {
             is GaslessPayload.Single -> Eip712TypedDataBuilder.build(
                 gaslessTransaction = payload.data,
                 chainId = context.chainId,
@@ -214,47 +282,12 @@ class CreateAndSendEvmGaslessTransactionUseCase(
                 includeGasLimit = true,
             )
         }
-
-        val eip712HashToSign = EthereumUtils.makeTypedDataHash(eip712Data)
-        val eip7702Data = getEIP7702DataForGasless(context.gaslessDataProvider)
-
-        val signedHashes = signHashes(
+        return messageSigner.sign(
             userWallet = userWallet,
             walletManager = context.walletManager,
-            hashesToOperate = HashesToOperate(
-                eip712Hash = eip712HashToSign,
-                eip7702Hash = eip7702Data.data,
-            ),
-        )
-
-        val decompressedPublicKey = context.walletManager
-            .wallet.publicKey.blockchainKey
-            .toDecompressedPublicKey()
-
-        val preparedEip712Hash = UnmarshalHelper.unmarshalSignatureExtended(
-            signature = signedHashes.eip712Hash,
-            hash = eip712HashToSign,
-            publicKey = decompressedPublicKey,
-        ).asRSVLegacyEVM().toHexString().formatHex().lowercase()
-
-        val extendedEip7702Data = UnmarshalHelper.unmarshalSignatureExtended(
-            signature = signedHashes.eip7702Hash,
-            hash = eip7702Data.data,
-            publicKey = decompressedPublicKey,
-        )
-
-        val eip7702Auth = Eip7702Authorization(
+            gaslessDataProvider = context.gaslessDataProvider,
+            typedData = typedData,
             chainId = context.chainId,
-            address = eip7702Data.executorAddress,
-            nonce = eip7702Data.nonce,
-            yParity = extendedEip7702Data.recId,
-            r = extendedEip7702Data.r.toFormattedHex(bytes = 32),
-            s = extendedEip7702Data.s.toFormattedHex(bytes = 32),
-        )
-
-        return SignedGaslessData(
-            eip712Signature = preparedEip712Hash,
-            eip7702Auth = eip7702Auth,
         )
     }
 
@@ -264,21 +297,20 @@ class CreateAndSendEvmGaslessTransactionUseCase(
      * Routes to the appropriate repository call based on payload type:
      * - [GaslessPayload.Single] → [GaslessTransactionRepository.signGaslessTransaction]
      * - [GaslessPayload.Batch]  → [GaslessTransactionRepository.signGaslessBatchTransaction]
-     *
-     * Pending-transaction tracking is keyed on the last user call — the one carrying the user's intent
-     * (send, swap, yield enter/exit); preceding calls only prepare it.
      */
-    private suspend fun signAndSendTransactionOnBackend(
+    private suspend fun requestSignedTransaction(
         context: GaslessContext,
         signedData: SignedGaslessData,
+        isSingleDelivery: Boolean,
     ): String {
-        val txHash = when (val payload = context.payload) {
+        return when (val payload = context.payload) {
             is GaslessPayload.Single -> gaslessTransactionRepository.signGaslessTransaction(
                 network = context.currency.network,
                 gaslessTransactionData = payload.data,
                 signature = signedData.eip712Signature,
                 userAddress = context.sourceAddress,
                 eip7702Auth = signedData.eip7702Auth,
+                isSingleDelivery = isSingleDelivery,
             ).txHash
             is GaslessPayload.Batch -> gaslessTransactionRepository.signGaslessBatchTransaction(
                 network = context.currency.network,
@@ -286,40 +318,20 @@ class CreateAndSendEvmGaslessTransactionUseCase(
                 signature = signedData.eip712Signature,
                 userAddress = context.sourceAddress,
                 eip7702Auth = signedData.eip7702Auth,
+                isSingleDelivery = isSingleDelivery,
             ).txHash
         }
+    }
 
+    /**
+     * Pending-transaction tracking is keyed on the last user call — the one carrying the user's intent
+     * (send, swap, yield enter/exit); preceding calls only prepare it.
+     */
+    private suspend fun addPendingTransaction(context: GaslessContext, txHash: String) {
         (context.walletManager as? PendingTransactionHandler)?.addPendingGaslessTransaction(
             transactionData = context.lastTransactionData,
             txHash = txHash,
         )
-
-        return txHash
-    }
-
-    private suspend fun signHashes(
-        userWallet: UserWallet,
-        walletManager: WalletManager,
-        hashesToOperate: HashesToOperate,
-    ): HashesToOperate {
-        val signer = signerProvider(userWallet)
-        val hashesToSign = listOf(hashesToOperate.eip712Hash, hashesToOperate.eip7702Hash)
-
-        return when (val signerResult = signer.sign(hashesToSign, walletManager.wallet.publicKey)) {
-            is CompletionResult.Failure -> {
-                val signerError = signerResult.error
-                if (signerError is TangemSdkError.UserCancelled) throw signerError
-                error("Signing failed: ${signerError.message ?: "sdk error"}")
-            }
-            is CompletionResult.Success -> {
-                val signatures = signerResult.data
-                require(signatures.size == 2) { "Expected 2 signatures, got ${signatures.size}" }
-                HashesToOperate(
-                    eip712Hash = signatures[0],
-                    eip7702Hash = signatures[1],
-                )
-            }
-        }
     }
 
     private fun buildTransaction(
@@ -361,15 +373,6 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         )
     }
 
-    private suspend fun getEIP7702DataForGasless(
-        gaslessDataProvider: EthereumGaslessDataProvider,
-    ): EIP7702AuthorizationData {
-        return when (val dataResult = gaslessDataProvider.prepareEIP7702AuthorizationData(isV2 = true)) {
-            is Result.Failure -> throw dataResult.error
-            is Result.Success -> dataResult.data
-        }
-    }
-
     /**
      * Discriminated union of the gasless transaction payload to sign and send.
      *
@@ -393,38 +396,8 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         val chainId: Int,
         val sourceAddress: String,
         val lastTransactionData: TransactionData.Uncompiled,
+        val executorNonce: BigInteger,
     )
-
-    /**
-     * Signed data ready for submission.
-     */
-    private data class SignedGaslessData(
-        val eip712Signature: String,
-        val eip7702Auth: Eip7702Authorization,
-    )
-
-    private data class HashesToOperate(
-        val eip712Hash: ByteArray,
-        val eip7702Hash: ByteArray,
-    ) {
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (javaClass != other?.javaClass) return false
-
-            other as HashesToOperate
-
-            if (!eip712Hash.contentEquals(other.eip712Hash)) return false
-            if (!eip7702Hash.contentEquals(other.eip7702Hash)) return false
-
-            return true
-        }
-
-        override fun hashCode(): Int {
-            var result = eip712Hash.contentHashCode()
-            result = 31 * result + eip7702Hash.contentHashCode()
-            return result
-        }
-    }
 
     internal companion object {
 
@@ -503,10 +476,6 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         private fun List<TransactionData.Uncompiled>.upgradesYieldModule(): Boolean = any { transactionData ->
             val callData = (transactionData.extras as? EthereumTransactionExtras)?.callData
             callData is EthereumYieldSupplyUpgradeToAndCallCallData
-        }
-
-        fun BigInteger.toFormattedHex(bytes: Int): String {
-            return toByteArray().normalizeByteArray(bytes).toHexString().formatHex()
         }
 
         /**
