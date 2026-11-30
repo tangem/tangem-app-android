@@ -1,5 +1,6 @@
 package com.tangem.store.datasource.serialization
 
+import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.store.datasource.addressbook.AddressBookApi
 import com.tangem.store.datasource.blockaid.BlockAidApi
 import com.tangem.store.datasource.jointaccount.JointAccountApi
@@ -28,5 +29,6 @@ internal class StoreApisSerializationTest {
         BlockAidApi::class,
         JointAccountApi::class,
         TangemTechMarketsApi::class,
+        TangemTechApi::class,
     )
 }

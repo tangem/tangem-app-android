@@ -40,6 +40,9 @@ internal object StoreDatasourceModule {
 
     private const val TIMEOUT_60_SECONDS = 60L
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @IntoMap
     @StringKey(TangemGatewayApiConfig.TANGEM_TECH_KEY)
@@ -57,12 +60,13 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideTangemTechApi(factory: RetrofitFactory): TangemTechApi {
+    fun provideTangemTechApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TangemTechApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -100,10 +104,7 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideBlockAidApi(
-        factory: RetrofitFactory,
-        networkFeatureToggles: NetworkFeatureToggles,
-    ): BlockAidApi {
+    fun provideBlockAidApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): BlockAidApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = BlockAid.ID,
@@ -129,10 +130,7 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideNewsApi(
-        factory: RetrofitFactory,
-        networkFeatureToggles: NetworkFeatureToggles,
-    ): NewsApi {
+    fun provideNewsApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): NewsApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = News.ID,
@@ -145,10 +143,7 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideAddressBookApi(
-        factory: RetrofitFactory,
-        networkFeatureToggles: NetworkFeatureToggles,
-    ): AddressBookApi {
+    fun provideAddressBookApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): AddressBookApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
@@ -202,7 +197,4 @@ internal object StoreDatasourceModule {
     fun provideCoinIndicatorsEnumFallbackConfigurer(): NetworkMoshiConfigurer {
         return NetworkMoshiConfigurer { it.addCoinIndicatorsEnumFallbackAdapters() }
     }
-
-    private val NetworkFeatureToggles.serialization: ApiSerialization
-        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
 }
