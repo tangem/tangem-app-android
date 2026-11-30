@@ -4,6 +4,7 @@ import coil.request.Disposable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
+import com.tangem.common.ui.blockaid.BlockaidSheetUM
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -22,6 +23,7 @@ import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetc
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
+import com.tangem.domain.collectibles.models.PreparedBuyback
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
 import com.tangem.domain.collectibles.models.OpenPackRequest
 import com.tangem.domain.collectibles.models.OpenPackStep
@@ -35,9 +37,11 @@ import com.tangem.domain.common.wallets.getSyncOrNull
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
+import com.tangem.features.collectibles.impl.common.buyback.buybackBlockaidSheetUM
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.packopening.CollectiblesConfirmOrderBottomSheetConfig
 import com.tangem.features.collectibles.impl.packopening.CollectiblesPackOpeningComponent
@@ -102,6 +106,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         )
 
     val bottomSheetNavigation = SlotNavigation<CollectiblesConfirmOrderBottomSheetConfig>()
+    val buybackBlockaidNavigation = SlotNavigation<Unit>()
+    val buybackBlockaidSheetUM: BlockaidSheetUM = buybackBlockaidSheetUM(
+        onCancel = ::onPendingBuybackCancel,
+        onContinue = ::onPendingBuybackContinue,
+    )
+
+    private var flaggedBuyback: PendingBuyback? = null
 
     private val openPackStep = MutableStateFlow<OpenPackStep>(OpenPackStep.NotStarted)
     private val reveal = MutableStateFlow(RevealState())
@@ -491,23 +502,65 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             val userWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)
                 ?: return@launch onBuybackFailed(BuybackError.Unexpected, offer, pack)
 
-            buybackCollectibleUseCase(userWallet, pack.nftAddress).fold(
+            buybackCollectibleUseCase.prepare(userWallet, pack.nftAddress).fold(
                 ifLeft = { error -> onBuybackFailed(error, offer, pack) },
-                ifRight = {
-                    messageSender.send(
-                        TangemToastMessage(
-                            label = resourceReference(
-                                id = R.string.collectibles_open_pack_sell_back_success,
-                                formatArgs = wrappedList(offer.amount.formatUsd()),
-                            ),
-                            appearance = TangemToast.Appearance.Success,
-                            isClosable = false,
-                        ),
+                ifRight = { prepared ->
+                    val pending = PendingBuyback(
+                        userWallet = userWallet,
+                        prepared = prepared,
+                        offer = offer,
+                        pack = pack,
                     )
-                    router.pop()
+                    if (prepared.isFlagged) showBuybackBlockaidSheet(pending) else confirmBuyback(pending)
                 },
             )
         }
+    }
+
+    /** The slot is not saved, so a recreated component asks for the sheet the user has not answered yet. */
+    fun restoreBuybackBlockaidSheet() {
+        if (flaggedBuyback != null) buybackBlockaidNavigation.activate(Unit)
+    }
+
+    private fun showBuybackBlockaidSheet(flagged: PendingBuyback) {
+        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet shown event once its name is in Amplitude
+        flaggedBuyback = flagged
+        buybackBlockaidNavigation.activate(Unit)
+    }
+
+    private fun onPendingBuybackCancel() {
+        val flagged = flaggedBuyback ?: return
+        flaggedBuyback = null
+        buybackBlockaidNavigation.dismiss()
+        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet Cancel event once its name is in Amplitude
+        buyback.value = BuybackState.Available(flagged.offer)
+    }
+
+    private fun onPendingBuybackContinue() {
+        val flagged = flaggedBuyback ?: return
+        flaggedBuyback = null
+        buybackBlockaidNavigation.dismiss()
+        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet Continue anyway event once its name is in Amplitude
+        modelScope.launch { confirmBuyback(flagged) }
+    }
+
+    private suspend fun confirmBuyback(pending: PendingBuyback) {
+        buybackCollectibleUseCase.confirm(pending.userWallet, pending.prepared).fold(
+            ifLeft = { error -> onBuybackFailed(error, pending.offer, pending.pack) },
+            ifRight = {
+                messageSender.send(
+                    TangemToastMessage(
+                        label = resourceReference(
+                            id = R.string.collectibles_open_pack_sell_back_success,
+                            formatArgs = wrappedList(pending.offer.amount.formatUsd()),
+                        ),
+                        appearance = TangemToast.Appearance.Success,
+                        isClosable = false,
+                    ),
+                )
+                router.pop()
+            },
+        )
     }
 
     private fun onBuybackFailed(error: BuybackError, offer: CollectibleBuybackOffer, pack: OpenedCollectiblePack) {
@@ -554,6 +607,13 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
     }
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
+
+    private data class PendingBuyback(
+        val userWallet: UserWallet,
+        val prepared: PreparedBuyback,
+        val offer: CollectibleBuybackOffer,
+        val pack: OpenedCollectiblePack,
+    )
 
     private data class RevealState(
         val stage: Stage = Stage.Order,

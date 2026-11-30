@@ -406,6 +406,7 @@
   </plurals>
   <string name="common_decline">拒否</string>
   <string name="common_delete">削除</string>
+  <string name="common_depositing">入金中</string>
   <string name="common_disable">無効にする</string>
   <string name="common_disabled">無効</string>
   <string name="common_disabling">無効化中</string>
@@ -603,6 +604,7 @@
   <string name="common_warning">警告</string>
   <string name="common_week">週</string>
   <string name="common_with">で</string>
+  <string name="common_withdrawal">出金</string>
   <string name="common_withdrawing">引き出し中</string>
   <string name="common_yes">はい</string>
   <string name="common_yield_mode">利息モード</string>
@@ -741,6 +743,7 @@
   <string name="earn_how_it_works_watch_it_grow_title">自動で増える資産</string>
   <string name="earn_mostly_used">人気</string>
   <string name="earn_no_results">該当する結果はありません</string>
+  <string name="earn_product_asset_lending">%s の貸し出し</string>
   <string name="earn_product_details_audits">監査</string>
   <string name="earn_product_details_lending_no_lockups_title">ロックアップ期間なし。</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Aaveは豊富な流動性を備えているため、プロトコルの流動性に応じて、必要なときにETHを引き出せます。</string>
@@ -1456,6 +1459,7 @@
   <string name="manage_tokens_wallet_support_only_one_network_title">ウォレットは複数のネットワークをサポートしていません。</string>
   <string name="market_categories">カテゴリー</string>
   <string name="market_chart_bubble_no_amount">トークンなし\n/資産価値</string>
+  <string name="market_chart_bubble_no_data">データがありません</string>
   <string name="market_chart_bubble_total_value">合計評価額</string>
   <string name="market_chart_no_amount">トークンがないか、評価額が不明です</string>
   <string name="market_chart_top_holding">トップ資産比率%s</string>
@@ -3489,7 +3493,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">%1$sを送金します（%2$s手数料%3$sを含む）</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d / %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">%sを送金中</string>
+  <string name="tangempay_withdraw_bank_success_title">%sを送金中です</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">ご自身の口座</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">第三者の口座</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">送金の種類</string>
@@ -3576,10 +3580,16 @@
   <string name="transaction_history_awaiting_signatures">署名待ち</string>
   <string name="transaction_history_claiming_reward">報酬受け取り中</string>
   <string name="transaction_history_contract_address">コントラクト: %s</string>
+  <string name="transaction_history_deposited">入金済み</string>
   <string name="transaction_history_disabling_yield_mode">利息モードを無効化中</string>
   <string name="transaction_history_earned_from_stake">ステーキングで獲得した金額</string>
   <string name="transaction_history_empty_transactions">まだ取引はありません</string>
   <string name="transaction_history_error_failed_to_load">取引履歴の読み込みに失敗しました。\n情報を更新するには、リロードボタンをクリックしてください。</string>
+  <string name="transaction_history_expected_by">%sまでに完了予定</string>
+  <string name="transaction_history_fee_for_sending">送信手数料</string>
+  <string name="transaction_history_fee_for_yield_mode_deployment">Yieldモードのデプロイ手数料</string>
+  <string name="transaction_history_fee_for_yield_mode_initialization">Yieldモードの初期化手数料</string>
+  <string name="transaction_history_fee_for_yield_mode_reactivation">Yieldモードの再有効化手数料</string>
   <string name="transaction_history_from_inline_address">%%image%% %s から</string>
   <string name="transaction_history_lending_provider">Aaveでレンディング</string>
   <string name="transaction_history_multiple_addresses">複数のアドレス</string>
@@ -3587,16 +3597,21 @@
   <string name="transaction_history_operation">処理</string>
   <string name="transaction_history_pending">保留中</string>
   <string name="transaction_history_pending_send">保留中の送信</string>
+  <string name="transaction_history_returned">返却済み</string>
   <string name="transaction_history_rewards_restaked">報酬を再ステーキングしました</string>
   <string name="transaction_history_rewards_restaking">報酬の再ステーキング</string>
   <string name="transaction_history_staking_reward">ステーキング報酬</string>
+  <string name="transaction_history_status_deposit_failed">入金に失敗しました</string>
   <string name="transaction_history_status_send_cancelled">送信キャンセル済み</string>
   <string name="transaction_history_status_transfer_cancelled">送金キャンセル済み</string>
+  <string name="transaction_history_status_withdraw_failed">出金に失敗しました</string>
   <string name="transaction_history_to_inline_address">%%image%% %s へ</string>
   <string name="transaction_history_transaction_for_address">対象：%s</string>
   <string name="transaction_history_transaction_from_address">送金元: %s</string>
   <string name="transaction_history_transaction_to_address">送金先: %s</string>
   <string name="transaction_history_transaction_validator">バリデーター: %s</string>
+  <string name="transaction_history_unwrapped">%sをアンラップしました</string>
+  <string name="transaction_history_withdrawal_in_progress">出金処理中</string>
   <string name="transaction_history_withdrawn">出金済み</string>
   <string name="transaction_notifications_warning_description">通知は有効になっていますが、デバイスの設定で通知を許可するまでは機能しません。</string>
   <string name="transaction_notifications_warning_title">取引通知</string>
@@ -4115,6 +4130,7 @@
   <string name="yield_module_balance_info_sheet_subtitle">あなたの資金は現在Aaveプロトコルに預けられていますが、いつでも自由に管理できます。</string>
   <string name="yield_module_balance_info_sheet_title">%sはAaveに供給されています</string>
   <string name="yield_module_chart_loading_error">チャートを読み込めません・・</string>
+  <string name="yield_module_claim_go_to_yield_button">利回りへ移動</string>
   <string name="yield_module_deposit_error_notification_title">%1$s %2$sをAaveに供給しています。</string>
   <string name="yield_module_disable_button">利回りモードを無効にする</string>
   <string name="yield_module_earn_badge">年利%1$s%%</string>
@@ -4142,6 +4158,7 @@
   <string name="yield_module_high_network_fees_notification_description">市場が非常に活発なため、現在の手数料は通常よりも高くなっています。今すぐ続行するか、手数料が下がるのを待って後で再確認することもできます。</string>
   <string name="yield_module_high_network_fees_notification_title">ネットワーク手数料が高額です</string>
   <string name="yield_module_historical_returns">過去のリターン</string>
+  <string name="yield_module_incentive_chart_average_apy">平均APY</string>
   <string name="yield_module_main_promo_button">利息モードを試す</string>
   <string name="yield_module_main_promo_subtitle">眠っている資産を活用。ロックなし、いつでも引き出し可能。</string>
   <string name="yield_module_main_promo_title">暗号資産で最大%1$s%% APYを獲得</string>

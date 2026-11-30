@@ -8,6 +8,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.slot.childSlot
 import com.arkivanov.essenty.backhandler.BackCallback
+import com.tangem.common.ui.blockaid.BlockaidBottomSheetComponent
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
@@ -37,15 +38,25 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         childFactory = ::bottomSheetChild,
     )
 
+    private val buybackBlockaidSlot = childSlot(
+        source = model.buybackBlockaidNavigation,
+        serializer = null,
+        key = "buybackBlockaid",
+        handleBackButton = false,
+        childFactory = { _, _ -> BlockaidBottomSheetComponent(state = model.buybackBlockaidSheetUM) },
+    )
+
     init {
         // Takes the system back too: leaving mid-sale would cancel it before the tx hash reaches the backend
         backHandler.register(BackCallback { model.onBackClick() })
+        model.restoreBuybackBlockaidSheet()
     }
 
     @Composable
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val bottomSheet by bottomSheetSlot.subscribeAsState()
+        val buybackBlockaidSheet by buybackBlockaidSlot.subscribeAsState()
 
         CollectiblesNftDetailsScreen(
             state = state,
@@ -56,6 +67,7 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
         )
 
         bottomSheet.child?.instance?.BottomSheet()
+        buybackBlockaidSheet.child?.instance?.BottomSheet()
     }
 
     private fun bottomSheetChild(
