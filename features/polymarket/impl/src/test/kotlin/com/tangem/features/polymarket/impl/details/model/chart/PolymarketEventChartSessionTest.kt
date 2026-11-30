@@ -33,8 +33,54 @@ internal class PolymarketEventChartSessionTest {
         session.apply(loading.request!!, null, NOW)
 
         // Assert
-        assertThat(loading.chart).isEqualTo(PolymarketProbabilityChart.State.Loading)
         assertThat(session.state.value).isEqualTo(before.copy(hasFailure = true))
+    }
+
+    @Test
+    fun `GIVEN loaded Max WHEN an unloaded period is selected THEN the previous graph stays as loading content`() {
+        // Arrange
+        val session = loaded()
+        val before = session.state.value.chart as PolymarketProbabilityChart.State.Content
+
+        // Act
+        session.selectPeriod(PolymarketChartPeriod.Hour, NOW)
+
+        // Assert
+        assertThat(session.state.value.chart).isEqualTo(before.copy(isLoading = true))
+        assertThat(session.state.value.selectedPeriod).isEqualTo(PolymarketChartPeriod.Hour)
+        assertThat(session.state.value.displayedPeriod).isEqualTo(PolymarketChartPeriod.Max)
+    }
+
+    @Test
+    fun `GIVEN a period without data WHEN an unloaded period is selected THEN the skeleton is shown`() {
+        // Arrange
+        val session = PolymarketEventChartSession(content).apply {
+            reload(NOW)
+            apply(state.value.request!!, history.copy(points = persistentMapOf(key to persistentListOf())), NOW)
+        }
+
+        // Act
+        session.selectPeriod(PolymarketChartPeriod.Hour, NOW)
+
+        // Assert
+        assertThat(session.state.value.chart).isEqualTo(PolymarketProbabilityChart.State.Loading)
+    }
+
+    @Test
+    fun `GIVEN live event showing Max WHEN Live is selected for the first time THEN the Max graph stays still`() {
+        // Arrange
+        val live = PolymarketChartContent.create(createPolymarketEvent(isLive = true), NOW)
+        val session = PolymarketEventChartSession(live)
+        session.selectPeriod(PolymarketChartPeriod.Max, NOW)
+        session.apply(session.state.value.request!!, history, NOW)
+        val max = session.state.value.chart as PolymarketProbabilityChart.State.Content
+
+        // Act
+        session.selectPeriod(PolymarketChartPeriod.Hour, NOW)
+
+        // Assert
+        assertThat(max.latestMarker).isEqualTo(PolymarketProbabilityChart.LatestMarker.Still)
+        assertThat(session.state.value.chart).isEqualTo(max.copy(isLoading = true))
     }
 
     @Test
@@ -46,16 +92,20 @@ internal class PolymarketEventChartSessionTest {
         session.selectPeriod(PolymarketChartPeriod.Day, NOW)
         session.selectPeriod(PolymarketChartPeriod.Hour, NOW)
         val latest = session.state.value
+        val hourPoints = persistentListOf(Point(NOW - 90_000, 0.6), Point(NOW - 30_000, 0.7))
+        val hourHistory = history.copy(points = persistentMapOf(key to hourPoints))
 
         // Act
-        session.apply(first, history, NOW)
+        session.apply(first, hourHistory, NOW)
 
         // Assert
         assertThat(session.state.value).isEqualTo(latest)
-        session.apply(latest.request!!, history, NOW)
+        session.apply(latest.request!!, hourHistory, NOW)
+        val chart = session.state.value.chart as PolymarketProbabilityChart.State.Content
         assertThat(session.state.value.selectedPeriod).isEqualTo(PolymarketChartPeriod.Hour)
         assertThat(session.state.value.request).isNull()
-        assertThat(session.state.value.chart).isInstanceOf(PolymarketProbabilityChart.State.Content::class.java)
+        assertThat(chart.isLoading).isFalse()
+        assertThat(chart.series.single().points).containsExactlyElementsIn(hourPoints).inOrder()
     }
 
     @Test
