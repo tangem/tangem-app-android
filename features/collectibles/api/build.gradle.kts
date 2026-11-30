@@ -15,7 +15,6 @@ dependencies {
     implementation(deps.compose.runtime)
 
     /** Project - Common */
-    api(projects.common.routing)
 
     /** Project - Core */
     implementation(projects.core.decompose)

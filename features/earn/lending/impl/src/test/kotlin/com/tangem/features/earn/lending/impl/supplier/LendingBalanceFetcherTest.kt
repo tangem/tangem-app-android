@@ -6,12 +6,8 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.lending.impl.provider.FakeLendingProvider
 import com.tangem.features.earn.lending.impl.provider.LendingAsset
-import io.mockk.clearMocks
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -34,14 +30,11 @@ internal class LendingBalanceFetcherTest {
     )
     private val assets = mapOf(eth.id to ethAsset, arbitrumEth.id to arbitrumAsset)
 
-    private val earnFeatureToggles: EarnFeatureToggles = mockk()
     private lateinit var provider: FakeLendingProvider
     private lateinit var fetcher: LendingBalanceFetcher
 
     @BeforeEach
     fun setUp() {
-        clearMocks(earnFeatureToggles)
-        every { earnFeatureToggles.isEarnEnabled } returns true
         createFetcher(FakeLendingProvider(assets = assets))
     }
 
@@ -66,19 +59,6 @@ internal class LendingBalanceFetcherTest {
 
         // Assert
         assertThat(provider.refreshPositionCalls).containsExactly(userWalletId to ethAsset)
-    }
-
-    @Test
-    fun `GIVEN earn toggle disabled WHEN fetch THEN nothing refreshed`() = runTest {
-        // Arrange
-        every { earnFeatureToggles.isEarnEnabled } returns false
-
-        // Act
-        val actual = fetcher.fetch(userWalletId, listOf(eth))
-
-        // Assert
-        assertThat(actual).isEqualTo(Unit.right())
-        assertThat(provider.refreshPositionCalls).isEmpty()
     }
 
     @Test
@@ -109,6 +89,6 @@ internal class LendingBalanceFetcherTest {
 
     private fun createFetcher(fakeProvider: FakeLendingProvider) {
         provider = fakeProvider
-        fetcher = LendingBalanceFetcher(provider = provider, earnFeatureToggles = earnFeatureToggles)
+        fetcher = LendingBalanceFetcher(provider = provider)
     }
 }

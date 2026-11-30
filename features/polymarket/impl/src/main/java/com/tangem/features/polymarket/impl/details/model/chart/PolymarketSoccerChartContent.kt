@@ -58,7 +58,7 @@ internal object PolymarketSoccerChartContent {
             lifetime = lifetime,
             isComplementaryPair = false,
             candidateKeys = outcomes.map { it.key }.toSet(),
-            moneylineConditions = null,
+            isMoneyline = true,
             localizedTitles = mapOf(outcomes.last().key.seriesId to resourceReference(R.string.prediction_sports_draw)),
         )
     }

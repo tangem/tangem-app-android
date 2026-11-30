@@ -89,8 +89,8 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         onState: (CompletionState) -> Unit,
     ) {
         TangemLogger.withTag(TAG).e(
-            "SPEI transfer ${transfer.transferId} asks for ${transfer.sourceAmount}, quote ${quote.quoteId} " +
-                "for ${quote.sourceAmount}; nothing sent",
+            "SPEI transfer ${transfer.transferId} pays ${transfer.destinationAmount} for ${transfer.sourceAmount}, " +
+                "quote ${quote.quoteId} ${quote.destinationAmount} for ${quote.sourceAmount}; nothing sent",
         )
         attempt = null
         onState(CompletionState.Failed(PreviewFailure.General))
@@ -247,7 +247,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         this is BankOfframpError.Unknown && errorCode in UNANSWERED_ERROR_CODES
 
     private fun BankOfframpTransfer.matches(quote: BankOfframpQuote): Boolean =
-        sourceAmount.compareTo(quote.sourceAmount) == 0
+        sourceAmount.compareTo(quote.sourceAmount) == 0 && destinationAmount.compareTo(quote.destinationAmount) == 0
 
     private data class QuoteRequest(val charge: BankWithdrawCharge.Scheduled, val recipient: BankOfframpRecipient)
 

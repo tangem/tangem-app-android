@@ -241,7 +241,9 @@ internal class PolymarketFeedControllerTest {
         // Arrange
         val controller = controller(
             shouldCache = false,
-            converter = PolymarketEventUMConverter({}, { _, _, _ -> }, isPhaseTwoEnabled = false),
+            converter = PolymarketEventUMConverter(
+                {}, { _, _, _ -> }, isPhaseTwoEnabled = false, isSportsEnabled = false,
+            ),
         )
         controller.select(games)
         controller.resume()
@@ -267,6 +269,7 @@ internal class PolymarketFeedControllerTest {
                 onEventClick = {},
                 onOutcomeClick = { _, _, _ -> },
                 isPhaseTwoEnabled = false,
+                isSportsEnabled = false,
                 cryptoWindowClock = { duringCryptoWindow(index = 1) + currentTime },
             ),
         )
@@ -304,7 +307,7 @@ internal class PolymarketFeedControllerTest {
             getEvents = getEvents,
             observeSports = mockk(),
             observeQuotes = ObservePolymarketLiveQuotesUseCase(quotesRepository),
-            isPhaseTwoEnabled = false,
+            isSportsEnabled = false,
             eventConverter = converter,
             onStaleData = {},
             shouldCacheFeeds = shouldCache,

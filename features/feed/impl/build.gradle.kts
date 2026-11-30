@@ -17,7 +17,6 @@ android {
     }
 }
 dependencies {
-    implementation(projects.core.abTests)
     implementation(projects.core.remote)
     /* Project - API */
     implementation(projects.features.allServices.api)
@@ -28,6 +27,7 @@ dependencies {
     api(projects.features.marketing.api)
     implementation(projects.features.collectibles.api)
     implementation(projects.features.earn.api)
+    implementation(projects.features.earn.product.api)
     implementation(projects.features.jointAccount.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.account.api)
@@ -112,7 +112,6 @@ dependencies {
     implementation(projects.core.pagination)
 
     /* Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)
@@ -127,6 +126,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.wallets.models)
 }

@@ -161,6 +161,7 @@ internal class PolymarketMainModelTest {
     private val fastTradingRechecks = slot<Flow<Unit>>()
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
         every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
+        every { isHotWallet(any()) } returns false
         coEvery { refresh(any()) } just Runs
         coEvery { dismiss(any(), any()) } just Runs
     }
@@ -884,6 +885,26 @@ internal class PolymarketMainModelTest {
         // Assert
         assertThat((model.uiState.value.fastTradingBanner as PolymarketFastTradingBannerUM.Extend).daysLeft)
             .isEqualTo(7)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
+        // Arrange
+        every { fastTradingBannerSource.isHotWallet(USER_WALLET_ID) } returns true
+        val model = createModel(testScope = this)
+
+        // Act
+        fastTradingBanner.value = PolymarketFastTradingBanner.Activate
+        advanceUntilIdle()
+        val activate = model.uiState.value.fastTradingBanner
+        fastTradingBanner.value = PolymarketFastTradingBanner.Extend(daysLeft = 7)
+        advanceUntilIdle()
+        val extend = model.uiState.value.fastTradingBanner
+
+        // Assert
+        assertThat((activate as PolymarketFastTradingBannerUM.Activate).isHotWallet).isTrue()
+        assertThat((extend as PolymarketFastTradingBannerUM.Extend).isHotWallet).isTrue()
         model.onDestroy()
     }
 
@@ -2117,6 +2138,42 @@ internal class PolymarketMainModelTest {
         verify(exactly = 1) { observeSports(any(), any()) }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN phase two in the opposite state WHEN a live event is on screen THEN scores and quotes follow sports alone`(
+        isSportsEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        val event = createPolymarketEvent(isLive = true)
+        val outcome = event.markets.single().outcomes.single()
+        batchState.value = BatchListState(
+            data = listOf(Batch(0, PolymarketEventsBatch(listOf(event), requestCursor = null))),
+            status = PaginationStatus.EndOfPagination,
+        )
+        val model = createModel(this, isPhaseTwoEnabled = !isSportsEnabled, isSportsEnabled = isSportsEnabled)
+        runCurrent()
+        model.onVisibleEventsChange(setOf(event.id))
+        model.onResume()
+        runCurrent()
+
+        // Act
+        liveQuotes.value = mapOf(outcome.assetId to PolymarketLiveQuote(
+            assetId = outcome.assetId, bestAsk = BigDecimal("0.55"), status = PolymarketLiveQuote.Status.LIVE,
+        ))
+        advanceTimeBy(300)
+        runCurrent()
+        val content = model.uiState.value.content as PolymarketFeedContentUM.Content
+        val quoteSubscriptions = liveQuotes.subscriptionCount.value
+        model.onPause()
+        runCurrent()
+
+        // Assert
+        val isLivePriceShown = content.events.single().rows.single().outcomes.single().price == stringReference("55¢")
+        assertThat(isLivePriceShown).isEqualTo(isSportsEnabled)
+        assertThat(quoteSubscriptions).isEqualTo(if (isSportsEnabled) 1 else 0)
+        verify(exactly = if (isSportsEnabled) 1 else 0) { observeSports(any(), any()) }
+    }
+
     private fun positions(amount: String) = PredictionPositionsValue.Known(amount = BigDecimal(amount), source = StatusSource.ACTUAL)
 
     private fun activeStatus(
@@ -2151,6 +2208,23 @@ internal class PolymarketMainModelTest {
         assertThat(dispatchedActions).containsExactly(
             BatchAction.Reload(requestParams = PolymarketEventsListConfig(6, PolymarketCategoryFilter.Props)),
         )
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `GIVEN sports in the opposite state WHEN Sports is loaded THEN its filters and See all follow phase two alone`(
+        isPhaseTwoEnabled: Boolean,
+    ) = runTest {
+        // Arrange
+        coEvery { getCategoriesUseCase(any()) } returns sportsCategories().right()
+
+        // Act
+        val model = createModel(this, isPhaseTwoEnabled = isPhaseTwoEnabled, isSportsEnabled = !isPhaseTwoEnabled)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(model.uiState.value.filters.isNotEmpty()).isEqualTo(isPhaseTwoEnabled)
+        assertThat(model.uiState.value.onSeeAllClick != null).isEqualTo(isPhaseTwoEnabled)
     }
 
     @Test
@@ -2538,11 +2612,13 @@ internal class PolymarketMainModelTest {
     private fun createModel(
         testScope: TestScope,
         isPhaseTwoEnabled: Boolean = false,
+        isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
+            every { isPolymarketSportsEnabled } returns isSportsEnabled
             every { isPolymarketFastOrdersEnabled } returns isFastOrdersEnabled
             every { this@mockk.isPolymarketCryptoUpDownEnabled } returns isCryptoUpDownEnabled
         }

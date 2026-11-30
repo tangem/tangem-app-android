@@ -16,7 +16,6 @@ import com.tangem.domain.models.earn.EarnTokenWithCurrency
 import com.tangem.domain.models.earn.EarnTopToken
 import com.tangem.domain.models.earn.EarnType
 import com.tangem.domain.models.earn.PreselectedEarnType
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.feed.earn.*
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.features.feed.earn.components.EarnBottomSheetRoute
@@ -42,7 +41,6 @@ internal class EarnTypeModelTest {
     private val fetchTopEarnTokensUseCase: FetchTopEarnTokensUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
-    private val earnFeatureToggles: EarnFeatureToggles = mockk(relaxed = true)
 
     private val networksFlow = MutableStateFlow<EarnNetworks?>(null)
     private val topTokensFlow = MutableStateFlow<EarnTopToken?>(null)
@@ -189,7 +187,7 @@ internal class EarnTypeModelTest {
         type = type,
         networks = networks,
         isForEarn = false,
-        isVaultsIncluded = false,
+        isVaultsIncluded = true,
     )
 
     private fun createModel(testScope: TestScope, type: PreselectedEarnType): EarnTypeModel {
@@ -229,7 +227,6 @@ internal class EarnTypeModelTest {
             analyticsEventHandler = analyticsEventHandler,
             addToPortfolioManagerFactory = mockk(relaxed = true),
             portfolioSelectorBridgeFactory = mockk(relaxed = true),
-            earnFeatureToggles = earnFeatureToggles,
             getStakingAvailabilityUseCase = mockk(),
             yieldSupplyGetAvailabilityUseCase = mockk(),
         ).also { model = it }

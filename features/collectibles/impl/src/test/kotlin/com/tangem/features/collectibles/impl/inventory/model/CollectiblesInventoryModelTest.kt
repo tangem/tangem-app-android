@@ -108,12 +108,12 @@ internal class CollectiblesInventoryModelTest {
     }
 
     @Test
-    fun `GIVEN inventory not loaded yet WHEN model created THEN buyback tab shows loading with its info`() = runTest {
+    fun `GIVEN inventory not loaded yet WHEN model created THEN buyback tab shows loading`() = runTest {
         // Act
         val state = createModel().uiState.value
 
         // Assert
-        assertThat(state.content).isEqualTo(ContentUM.Loading(info = buybackInfo))
+        assertThat(state.content).isEqualTo(ContentUM.Loading)
         assertThat(state.tabs.toSnapshots()).containsExactly(
             TabSnapshot(id = "Buyback", counter = null, isSelected = true),
             TabSnapshot(id = "Collection", counter = null, isSelected = false),
@@ -235,11 +235,11 @@ internal class CollectiblesInventoryModelTest {
     }
 
     @Test
-    fun `GIVEN model created WHEN initial refresh runs THEN pull to refresh indicator shows until it ends`() = runTest {
+    fun `GIVEN cards on tab WHEN initial refresh runs THEN pull to refresh indicator shows until it ends`() = runTest {
         // Arrange
         val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
         stubRefreshes(refresh)
-        emitInventory(buyback = emptyList())
+        emitInventory(buyback = listOf(createItem(nftAddress = "nft_1", hasBuyback = true)))
 
         // Act
         val model = createModel()
@@ -253,6 +253,71 @@ internal class CollectiblesInventoryModelTest {
         assertThat(model.uiState.value.isRefreshing).isFalse()
         coVerify(exactly = 1) { refreshInventoryUseCase(WALLET_ID) }
     }
+
+    @Test
+    fun `GIVEN no cards on tab WHEN initial refresh runs THEN tab shows loading without pull to refresh indicator`() = runTest {
+        // Arrange
+        val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
+        stubRefreshes(refresh)
+        emitInventory(buyback = emptyList(), collection = listOf(createItem(nftAddress = "nft_2")))
+
+        // Act
+        val model = createModel()
+        advanceUntilIdle()
+        val stateDuringRefresh = model.uiState.value
+        refresh.complete(Unit.right())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(stateDuringRefresh.content).isEqualTo(ContentUM.Loading)
+        assertThat(stateDuringRefresh.isRefreshing).isFalse()
+        assertThat(model.uiState.value.content).isEqualTo(
+            ContentUM.Empty(message = resourceReference(R.string.collectibles_inventory_buyback_empty)),
+        )
+    }
+
+    @Test
+    fun `GIVEN no cards on tab WHEN pull to refresh THEN pull to refresh indicator shows over empty message`() =
+        runTest {
+            // Arrange
+            val pull = CompletableDeferred<Either<CollectiblesError, Unit>>()
+            stubRefreshes(CompletableDeferred(Unit.right()), pull)
+            emitInventory(buyback = emptyList())
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Act
+            model.onRefresh()
+            advanceUntilIdle()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.isRefreshing).isTrue()
+            assertThat(state.content).isEqualTo(
+                ContentUM.Empty(message = resourceReference(R.string.collectibles_inventory_buyback_empty)),
+            )
+        }
+
+    @Test
+    fun `GIVEN nothing cached WHEN initial refresh fails THEN error state without pull to refresh indicator`() =
+        runTest {
+            // Arrange
+            val refresh = CompletableDeferred<Either<CollectiblesError, Unit>>()
+            stubRefreshes(refresh)
+            emitInventory(buyback = null, collection = null)
+            val model = createModel()
+            advanceUntilIdle()
+            val shown = mutableListOf<CollectiblesInventoryUM>()
+            backgroundScope.launch { model.uiState.collect { shown += it } }
+
+            // Act
+            refresh.complete(refreshError.left())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.content).isInstanceOf(ContentUM.Error::class.java)
+            assertThat(shown.filter { it.content is ContentUM.Error }.map { it.isRefreshing }).doesNotContain(true)
+        }
 
     @Test
     fun `GIVEN error state WHEN reload clicked THEN reload button shows progress until cards load`() = runTest {
@@ -557,7 +622,7 @@ internal class CollectiblesInventoryModelTest {
 
         // Assert
         assertThat(shown).isNotEmpty()
-        assertThat(shown.map { it.content }).doesNotContain(ContentUM.Loading(info = buybackInfo))
+        assertThat(shown.map { it.content }).doesNotContain(ContentUM.Loading)
         assertThat(shown.last().cards().map { it.id }).containsExactly("nft_1")
     }
 

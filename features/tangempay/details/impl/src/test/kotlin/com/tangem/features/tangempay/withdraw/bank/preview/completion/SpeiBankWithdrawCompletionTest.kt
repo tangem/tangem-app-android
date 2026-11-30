@@ -156,11 +156,13 @@ internal class SpeiBankWithdrawCompletionTest {
         assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
     }
 
-    @Test
-    fun `GIVEN transfer off the quoted amount WHEN complete THEN general failure and nothing sent`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideTransfersOffTheQuote")
+    fun `GIVEN transfer off the quoted amounts WHEN complete THEN general failure and nothing sent`(
+        offQuoteTransfer: BankOfframpTransfer,
+    ) = runTest {
         // Arrange
-        coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = BigDecimal("505.50")).right()
+        coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns offQuoteTransfer.right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -260,10 +262,10 @@ internal class SpeiBankWithdrawCompletionTest {
     private fun provideLateQuoteExpiries() = listOf(NOW.minusMinutes(5), NOW.plusSeconds(60))
 
     @Test
-    fun `GIVEN transfer amount equal to the quote in another scale WHEN complete THEN it is sent`() = runTest {
+    fun `GIVEN transfer amounts equal to the quote in another scale WHEN complete THEN it is sent`() = runTest {
         // Arrange
         coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, QUOTE_ID) } returns
-            transfer(sourceAmount = BigDecimal("505.560")).right()
+            transfer(sourceAmount = BigDecimal("505.560"), destinationAmount = BigDecimal("8530.130")).right()
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         states.clear()
@@ -743,11 +745,19 @@ internal class SpeiBankWithdrawCompletionTest {
             expiresAt = expiresAt,
         )
 
-    private fun transfer(sourceAmount: BigDecimal = BigDecimal("505.56")) = bankOfframpTransfer(
+    private fun transfer(
+        sourceAmount: BigDecimal = BigDecimal("505.56"),
+        destinationAmount: BigDecimal = BigDecimal("8530.13"),
+    ) = bankOfframpTransfer(
         depositAddress = TRANSFER_ADDRESS,
         sourceAmount = sourceAmount,
-        destinationAmount = BigDecimal("8530.13"),
+        destinationAmount = destinationAmount,
         expiresAt = NOW.plusMinutes(30),
+    )
+
+    private fun provideTransfersOffTheQuote() = listOf(
+        transfer(sourceAmount = BigDecimal("505.50")),
+        transfer(destinationAmount = BigDecimal("8530.12")),
     )
 
     private companion object {

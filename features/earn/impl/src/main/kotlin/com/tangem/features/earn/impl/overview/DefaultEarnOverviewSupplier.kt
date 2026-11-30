@@ -1,7 +1,6 @@
 package com.tangem.features.earn.impl.overview
 
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnOverview
 import com.tangem.features.earn.api.overview.EarnOverviewSupplier
@@ -22,7 +21,6 @@ import javax.inject.Inject
 internal class DefaultEarnOverviewSupplier @Inject constructor(
     private val summarySupplier: EarnProductSummarySupplier,
     private val availability: EarnAvailability,
-    private val toggles: EarnFeatureToggles,
     private val registry: EarnProductsRegistry,
     private val selector: EarnHeadlineSelector,
     private val dispatchers: CoroutineDispatcherProvider,
@@ -58,19 +56,17 @@ internal class DefaultEarnOverviewSupplier @Inject constructor(
 
     /**
      * The banner counts every registered product, pooled staking included, and shows the best rate among them; rate
-     * sources stay out of it. It is Earn UI, so the Earn toggle switches it off, while the headline does not depend on
-     * the toggle: the Staking and Yield Mode badges stay. When every product is closed for deposits and holds no
-     * position, there is nothing to enable, so there is no banner.
+     * sources stay out of it. When every product is closed for deposits and holds no position, there is nothing to
+     * enable, so there is no banner. The banner shows the best known rate: when the winner has none yet, the best live
+     * product with a rate gives it, and [EarnBannerOverview.bestProductId] follows.
      */
     private fun bannerOf(products: List<EarnProductSummary>): EarnBannerOverview? {
-        if (!toggles.isEarnEnabled) return null
-
         val counted = products.filter { registry.find(it.productId) != null }
         val positions = counted.mapNotNull { it.position }
         if (positions.isEmpty() && counted.none { it.availability == ProductAvailability.Available }) return null
 
         val amounts = positions.mapNotNull { it.cryptoAmount }
-        val best = selector.winnerOf(counted)
+        val best = selector.winnerOf(counted.filter { it.rate != null }) ?: selector.winnerOf(counted)
 
         return EarnBannerOverview(
             rate = best?.rate,

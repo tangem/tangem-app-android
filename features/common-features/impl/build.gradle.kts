@@ -37,6 +37,7 @@ dependencies {
     implementation(projects.domain.jointAccount)
     implementation(projects.domain.onramp)
     implementation(projects.domain.onramp.models)
+    implementation(projects.domain.manageTokens.models)
     api(projects.domain.markets.models)
     api(projects.domain.models)
     api(projects.domain.transaction)
@@ -54,7 +55,6 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

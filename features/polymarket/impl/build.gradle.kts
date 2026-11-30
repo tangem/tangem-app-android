@@ -24,12 +24,12 @@ dependencies {
     /** Common */
     implementation(projects.common.ui)
     implementation(projects.common.uiCharts)
-    implementation(projects.common.routing)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
 
     /** Core */
     api(projects.core.analytics)
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)

@@ -32,10 +32,6 @@ dependencies {
     api(projects.domain.tangempay)
     // endregion
 
-    // region Feature api
-    implementation(projects.features.tangempay.details.api)
-    // endregion
-
     // region Domain models
     api(projects.domain.models)
     api(projects.domain.moneyAccount.models)
@@ -48,6 +44,7 @@ dependencies {
     testImplementation(deps.test.mockk)
     testImplementation(deps.test.truth)
     testImplementation(tangemDeps.card.core)
+    testImplementation(projects.domain.common)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     // endregion

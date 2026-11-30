@@ -13,7 +13,6 @@ android {
 
 dependencies {
     /** Common */
-    implementation(projects.common.routing)
 
     /** Core */
     implementation(projects.core.analytics)
@@ -24,6 +23,7 @@ dependencies {
     implementation(projects.core.utils)
 
     /** Domain */
+    implementation(projects.domain.account)
     implementation(projects.domain.account.status)
     implementation(projects.domain.feedback)
     implementation(projects.domain.feedback.models)
@@ -60,4 +60,5 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(deps.kotlin.immutable.collections)
 }

@@ -10,6 +10,7 @@ internal sealed interface PolymarketFastTradingBannerUM {
     data class UnknownSigners(override val onActionClick: () -> Unit) : PolymarketFastTradingBannerUM
 
     data class Activate(
+        val isHotWallet: Boolean,
         override val onActionClick: () -> Unit,
         val onCloseClick: () -> Unit,
     ) : PolymarketFastTradingBannerUM
@@ -21,6 +22,7 @@ internal sealed interface PolymarketFastTradingBannerUM {
 
     data class Extend(
         val daysLeft: Int,
+        val isHotWallet: Boolean,
         override val onActionClick: () -> Unit,
         val onCloseClick: () -> Unit,
     ) : PolymarketFastTradingBannerUM

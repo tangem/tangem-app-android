@@ -5,6 +5,7 @@ import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.StatusSource
@@ -12,7 +13,6 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
 import com.tangem.features.earn.api.overview.EarnBannerOverview
 import com.tangem.features.earn.api.overview.EarnHeadline
@@ -53,7 +53,6 @@ internal class DefaultEarnOverviewSupplierTest {
 
     private val summarySupplier: EarnProductSummarySupplier = mockk()
     private val userWalletsListRepository: UserWalletsListRepository = mockk()
-    private val toggles: EarnFeatureToggles = mockk()
 
     private val walletsFlow = MutableStateFlow<List<UserWallet>?>(value = null)
     private val summaryFeed = SummaryFeed()
@@ -75,7 +74,6 @@ internal class DefaultEarnOverviewSupplierTest {
     )
 
     private val availability = EarnAvailability(
-        toggles = toggles,
         userWalletsListRepository = userWalletsListRepository,
     )
 
@@ -89,8 +87,7 @@ internal class DefaultEarnOverviewSupplierTest {
 
     @BeforeEach
     fun resetState() {
-        clearMocks(summarySupplier, userWalletsListRepository, toggles)
-        every { toggles.isEarnEnabled } returns true
+        clearMocks(summarySupplier, userWalletsListRepository)
         every { userWalletsListRepository.userWallets } returns walletsFlow
         every { summarySupplier.invoke(USER_WALLET_ID) } returns summaryFeed.flow
         walletsFlow.value = listOf(createColdWallet())
@@ -480,70 +477,6 @@ internal class DefaultEarnOverviewSupplierTest {
             }
 
         @Test
-        fun `GIVEN toggle off and suitable wallet WHEN invoke THEN banner is absent and headline stays`() = runTest {
-            // Arrange
-            val rate = createRate(fraction = "0.05")
-            val lending = createSummary(
-                productId = lendingId,
-                rate = rate,
-                position = EarnPositionSummary(cryptoAmount = BigDecimal("2")),
-            )
-            val expected = overviewsOf(
-                EarnOverview(
-                    headline = headlineOf(rate = rate, isActive = true, badge = apyBadge("5.00"), route = null),
-                    banner = null,
-                ),
-            )
-            summaryFeed.emit(productSummaries(lending))
-            every { toggles.isEarnEnabled } returns false
-
-            // Act
-            val actual = getEmittedValues(createSupplier().invoke(USER_WALLET_ID))
-            runCurrent()
-
-            // Assert
-            assertThat(actual).containsExactly(expected)
-            assertThat(summaryFeed.starts).isEqualTo(1)
-        }
-
-        @Test
-        fun `GIVEN supplier collected with toggle off WHEN toggle is turned on and invoke again THEN banner is set`() =
-            runTest {
-                // Arrange
-                val rate = createRate(fraction = "0.05")
-                val lending = createSummary(
-                    productId = lendingId,
-                    rate = rate,
-                    position = EarnPositionSummary(cryptoAmount = BigDecimal("2")),
-                )
-                val expected = overviewsOf(
-                    EarnOverview(
-                        headline = headlineOf(rate = rate, isActive = true, badge = apyBadge("5.00"), route = null),
-                        banner = EarnBannerOverview(
-                            rate = rate,
-                            bestProductId = lendingId,
-                            activeCount = 1,
-                            totalPosition = BigDecimal("2"),
-                            productCount = 1,
-                        ),
-                    ),
-                )
-                summaryFeed.emit(productSummaries(lending))
-                val supplier = createSupplier()
-                every { toggles.isEarnEnabled } returns false
-                getEmittedValues(supplier.invoke(USER_WALLET_ID))
-                runCurrent()
-
-                // Act
-                every { toggles.isEarnEnabled } returns true
-                val actual = getEmittedValues(supplier.invoke(USER_WALLET_ID))
-                runCurrent()
-
-                // Assert
-                assertThat(actual).containsExactly(expected)
-            }
-
-        @Test
         fun `GIVEN open staking and closed lending WHEN invoke THEN headline and banner take staking`() = runTest {
             // Arrange
             val stakingRate = createRate(fraction = "0.0239", type = EarnRateType.APR)
@@ -775,6 +708,43 @@ internal class DefaultEarnOverviewSupplierTest {
             // Assert
             assertThat(actual).containsExactly(expected)
         }
+
+        @Test
+        fun `GIVEN active offer without a rate and open lending WHEN invoke THEN banner takes the lending rate`() =
+            runTest {
+                // Arrange
+                val lendingRate = createRate(fraction = "0.03")
+                val lending = createSummary(productId = lendingId, rate = lendingRate)
+                val vault = createSummary(
+                    productId = vaultId,
+                    rate = null,
+                    position = EarnPositionSummary(cryptoAmount = BigDecimal("2")),
+                )
+                val expected = overviewsOf(
+                    EarnOverview(
+                        headline = EarnHeadline(
+                            rate = null,
+                            isActive = true,
+                            badge = stringReference("rate"),
+                            badgeAccent = EarnBadgeAccent.Success,
+                            route = null,
+                        ),
+                        banner = EarnBannerOverview(
+                            rate = lendingRate,
+                            bestProductId = lendingId,
+                            activeCount = 1,
+                            totalPosition = BigDecimal("2"),
+                            productCount = 2,
+                        ),
+                    ),
+                )
+
+                // Act
+                val actual = collectOverviews(productSummaries(vault, lending))
+
+                // Assert
+                assertThat(actual).containsExactly(expected)
+            }
 
         private fun provideTestModels() = listOf(
             ProductOrderModel(
@@ -1041,7 +1011,6 @@ internal class DefaultEarnOverviewSupplierTest {
     private fun TestScope.createSupplier() = DefaultEarnOverviewSupplier(
         summarySupplier = summarySupplier,
         availability = availability,
-        toggles = toggles,
         registry = registry,
         selector = selector,
         dispatchers = createTestingCoroutineDispatcherProvider(),

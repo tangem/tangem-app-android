@@ -619,7 +619,7 @@ internal class PlacePredictionNotificationsFactoryTest {
         expected = expected,
         feeTotal = feeTotal,
         total = total,
-        signable = SignableQuoteUM(quote = mockk(relaxed = true), receivedAtMillis = 0, assetId = "asset-1"),
+        signable = SignableQuoteUM(quote = mockk(relaxed = true), request = mockk(), receivedAtMillis = 0),
     )
 
     private companion object {

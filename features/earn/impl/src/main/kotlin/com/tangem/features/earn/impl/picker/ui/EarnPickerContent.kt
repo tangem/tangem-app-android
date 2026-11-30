@@ -83,7 +83,6 @@ import com.tangem.features.earn.impl.ui.EarnDetailRow
 import com.tangem.features.earn.impl.ui.EarnIncentiveBadge
 import com.tangem.features.earn.impl.ui.EarnIncentiveUM
 import com.tangem.features.earn.product.api.product.EarnBlock
-import com.tangem.features.earn.product.api.product.EarnProduct
 import com.tangem.features.earn.product.api.product.EarnRowInfo
 import com.tangem.features.earn.product.api.product.EarnRowKind
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -549,10 +548,10 @@ private object PreviewData {
     )
     private val intents = object : EarnPickerClickIntents {
         override fun onProductClick(id: EarnProductId) = Unit
-        override fun onActionClick(product: EarnProduct, action: EarnAction) = Unit
+        override fun onActionClick(offerId: EarnProductId, action: EarnAction) = Unit
         override fun onBlockedClick(block: EarnBlock) = Unit
         override fun onAddFundsClick() = Unit
-        override fun onRetryClick(product: EarnProduct) = Unit
+        override fun onRetryClick(offerId: EarnProductId) = Unit
         override fun onOverviewRetryClick() = Unit
         override fun onIncentiveClick() = Unit
         override fun onTabClick(tab: EarnPickerTab) = Unit

@@ -1,8 +1,6 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.common.routing.deeplink.DeeplinkConst.CATEGORY_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NEWS_ID_KEY
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.feed.entry.FeedInnerRoute
@@ -35,35 +33,35 @@ class NewsDeepLinkHandlerTest {
 
     @Test
     fun `valid categoryId opens news list with that category`() {
-        handler.handle(createRequest(queryParams = mapOf(CATEGORY_ID_KEY to "5")))
+        handler.handle(createRequest(queryParams = mapOf("category_id" to "5")))
 
         verify { router.push(FeedInnerRoute.News(categoryId = 5), any()) }
     }
 
     @Test
     fun `unknown categoryId is forwarded — sanitized in NewsListModel against loaded chips`() {
-        handler.handle(createRequest(queryParams = mapOf(CATEGORY_ID_KEY to "42")))
+        handler.handle(createRequest(queryParams = mapOf("category_id" to "42")))
 
         verify { router.push(FeedInnerRoute.News(categoryId = 42), any()) }
     }
 
     @Test
     fun `non-integer categoryId is silently dropped`() {
-        handler.handle(createRequest(queryParams = mapOf(CATEGORY_ID_KEY to "not-a-number")))
+        handler.handle(createRequest(queryParams = mapOf("category_id" to "not-a-number")))
 
         verify { router.push(FeedInnerRoute.News(categoryId = null), any()) }
     }
 
     @Test
     fun `newsId opens news details`() {
-        handler.handle(createRequest(queryParams = mapOf(NEWS_ID_KEY to "20533")))
+        handler.handle(createRequest(queryParams = mapOf("news_id" to "20533")))
 
         verify { router.push(FeedInnerRoute.NewsDetails(newsId = 20533), any()) }
     }
 
     @Test
     fun `newsId takes priority over categoryId`() {
-        handler.handle(createRequest(queryParams = mapOf(NEWS_ID_KEY to "20533", CATEGORY_ID_KEY to "5")))
+        handler.handle(createRequest(queryParams = mapOf("news_id" to "20533", "category_id" to "5")))
 
         verify { router.push(FeedInnerRoute.NewsDetails(newsId = 20533), any()) }
     }

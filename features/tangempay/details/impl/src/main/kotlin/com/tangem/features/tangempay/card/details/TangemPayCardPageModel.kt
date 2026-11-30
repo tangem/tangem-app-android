@@ -146,7 +146,6 @@ internal class TangemPayCardPageModel @Inject constructor(
     private val addFundsJobHolder = JobHolder()
     private val reloadLimitsJobHolder = JobHolder()
     private val viewPinAuthJobHolder = JobHolder()
-    private val frozenStateJobHolder = JobHolder()
     private val deliveryEmailJobHolder = JobHolder()
 
     private val currentStatus = MutableStateFlow(params.initialStatus)
@@ -160,7 +159,7 @@ internal class TangemPayCardPageModel @Inject constructor(
 
     private var isCloseUnavailableShownSent = false
 
-    private var removedSelectedCardId: String? = null
+    private var closingCardIds: Set<String> = emptySet()
 
     private var isPendingActivationOpen = params.shouldOpenActivation &&
         params.initialStatus.ifLoadedOrNull { it.findCardWithId(params.cardId) } == null
@@ -312,6 +311,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         val cards = status.cards
         val newIds = cards.mapTo(mutableSetOf()) { it.id }
 
+        if (isSelectedCardClosed(newIds)) {
+            router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
+            return
+        }
+        closingCardIds = cards.filter { it.state == TangemPayCardState.Closing }.mapTo(mutableSetOf()) { it.id }
+
         cardControllers.keys.filterNot { it in newIds }.toList().forEach { removedId ->
             cardControllers.remove(removedId)?.let { controller ->
                 controller.dispose()
@@ -338,9 +343,14 @@ internal class TangemPayCardPageModel @Inject constructor(
         cardControllersState.update { ordered.values.toPersistentList() }
 
         if (selectedCardId.value !in newIds) {
-            removedSelectedCardId = selectedCardId.value
             ordered.keys.firstOrNull()?.let { selectedCardId.value = it }
         }
+    }
+
+    private fun isSelectedCardClosed(cardIds: Set<String>): Boolean {
+        val selectedId = selectedCardId.value
+        if (!tangemPayFeatureToggles.isCardActionsEnabled || selectedId in cardIds) return false
+        return selectedId in closingCardIds || closeCoordinator.isClosingOrClosed(selectedId)
     }
 
     private fun updateSelectedCardUi(
@@ -383,8 +393,6 @@ internal class TangemPayCardPageModel @Inject constructor(
             googleWalletController.selectCard(null)
             uiState.update { it.copy(dailyLimitState = buildDailyLimitState(state)) }
         }
-
-        if (!tangemPayFeatureToggles.isOrderFrameworkEnabled) subscribeToCardFrozenState(selectedId)
     }
 
     private fun buildDeliveryState(card: TangemPayCard, email: String?): TangemPayCardDeliveryUM? {
@@ -449,26 +457,6 @@ internal class TangemPayCardPageModel @Inject constructor(
         combine(cardDetailsEventListener.event, selectedCardId) { event, selectedId ->
             event is CardDetailsEvent.Show && event.cardId == selectedId
         }.collect { isShown -> isDetailsShown.value = isShown }
-    }
-
-    private fun subscribeToCardFrozenState(cardId: String) {
-        cardDetailsRepository.cardFrozenState(cardId)
-            .onEach { cardFrozenState ->
-                googleWalletController.updateFrozenState(cardFrozenState)
-                uiState.update { state ->
-                    val status = currentStatus.value.value as? PaymentAccountStatusValue.Loaded
-                    val settings = status?.buildSettings(
-                        frozenState = cardFrozenState,
-                        isDetailsShown = isDetailsShown.value,
-                    )
-                    val actionsMenu = status?.findCardWithId(selectedCardId.value)?.let { card ->
-                        status.buildActionsMenu(card = card, frozenState = cardFrozenState)
-                    }
-                    state.copy(settings = settings ?: persistentListOf(), actionsMenu = actionsMenu)
-                }
-            }
-            .launchIn(modelScope)
-            .saveIn(frozenStateJobHolder)
     }
 
     private fun updateAddToWalletBlocks(entry: GoogleWalletEntry, shouldShowBanner: Boolean) {
@@ -823,7 +811,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     }
 
     private fun onCardClosed(cardId: String) {
-        if (selectedCardId.value == cardId || removedSelectedCardId == cardId) {
+        if (selectedCardId.value == cardId) {
             router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
         }
     }

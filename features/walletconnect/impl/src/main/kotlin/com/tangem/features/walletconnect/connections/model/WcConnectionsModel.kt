@@ -4,7 +4,6 @@ import android.net.Uri
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.arkivanov.decompose.router.slot.dismiss
@@ -40,6 +39,7 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
 import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
+import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler.Companion.USER_CODE_KEY
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent

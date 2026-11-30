@@ -53,9 +53,11 @@ import com.tangem.features.earn.product.api.session.EarnAmount
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnFlowExit
 import com.tangem.features.earn.product.api.session.EarnPlan
+import com.tangem.features.earn.product.api.session.EarnResult
 import com.tangem.features.earn.product.api.session.EarnSession
 import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
+import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxRef
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.product.api.session.EarnTxTracker
@@ -589,21 +591,36 @@ internal class EarnFlowModel @Inject constructor(
                 result = done.result,
                 resultTimestamp = System.currentTimeMillis(),
                 txStatus = EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed),
-                explorerUrl = if (done.result.isExplorerShown) {
-                    links.explorerUrl(done.ref, params.product.currency)
-                } else {
-                    null
-                },
+                explorerUrl = explorerUrlOf(done.result, done.ref),
+                sentRef = done.ref,
             )
         }
         moveTo(EarnFlowStep.Result)
         sendSuccessScreenOpened()
 
         session.track(done.ref)
-            .onEach { txStatus -> state.update { it.copy(txStatus = txStatus) } }
+            .onEach { txStatus -> applyTxStatus(txStatus, done.ref) }
             .catch { error -> TangemLogger.e("Earn flow: tracking ${done.ref.id} failed", error) }
             .launchIn(modelScope)
     }
+
+    private fun applyTxStatus(txStatus: EarnTxStatus, ref: EarnTxRef) {
+        val trackedResult = txStatus.result
+        state.update { current ->
+            if (trackedResult == null) {
+                current.copy(txStatus = txStatus)
+            } else {
+                current.copy(
+                    txStatus = txStatus,
+                    result = trackedResult,
+                    explorerUrl = explorerUrlOf(trackedResult, ref),
+                )
+            }
+        }
+    }
+
+    private fun explorerUrlOf(result: EarnResult, ref: EarnTxRef): String? =
+        if (result.isExplorerShown) links.explorerUrl(ref, params.product.currency) else null
 
     private fun onSigningFailed(error: SendTransactionError) {
         state.update { it.copy(signing = EarnSigningState.Idle) }
@@ -644,7 +661,24 @@ internal class EarnFlowModel @Inject constructor(
         exit.toResultDestination()?.let { destination ->
             sendFlowEvent { category, _ -> EarnFlowAnalyticsEvent.ResultAction(category, destination) }
         }
-        finish(exit)
+        if (exit == EarnFlowExit.Support) {
+            sendFailedTxEmail()
+        } else {
+            finish(exit)
+        }
+    }
+
+    private fun sendFailedTxEmail() {
+        val current = state.value
+        val ref = current.sentRef ?: return
+        val code = (current.txStatus?.detail as? EarnStatusDetail.ErrorCode)?.code
+        modelScope.launch {
+            support.sendFailedTxEmail(
+                product = params.product,
+                errorMessage = "Earn transaction ${ref.id} failed: ${code ?: "UNKNOWN"}",
+                state = current,
+            )
+        }
     }
 
     private fun sendAmountScreenOpened() {

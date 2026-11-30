@@ -10,13 +10,7 @@ internal class ExpressApiSessionAuthTest {
 
     @ParameterizedTest
     @ValueSource(classes = [TangemExpressApi::class, OnrampApi::class])
-    fun `GIVEN express api WHEN read endpoints THEN every endpoint requires session auth`(api: Class<*>) {
-        // Act
-        val unauthorized = api.declaredMethods
-            .filterNot { it.isSynthetic || it.isAnnotationPresent(RequiresSessionAuth::class.java) }
-            .map { it.name }
-
-        // Assert
-        assertThat(unauthorized).isEmpty()
+    fun `GIVEN express api WHEN read annotations THEN the whole interface requires session auth`(api: Class<*>) {
+        assertThat(api.isAnnotationPresent(RequiresSessionAuth::class.java)).isTrue()
     }
 }

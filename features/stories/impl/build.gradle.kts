@@ -18,7 +18,6 @@ dependencies {
     implementation(projects.domain.stories.models)
 
     /** Project - Common */
-    implementation(projects.common.routing)
 
     /** Project - Core */
     implementation(projects.core.decompose)

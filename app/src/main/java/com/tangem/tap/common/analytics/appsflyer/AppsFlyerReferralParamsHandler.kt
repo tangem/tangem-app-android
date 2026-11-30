@@ -3,8 +3,10 @@ package com.tangem.tap.common.analytics.appsflyer
 import com.tangem.core.analytics.api.AppsFlyerConversionDataHandler
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
-import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
+import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
+import com.tangem.domain.appsflyer.AppsFlyerDeeplink
 import com.tangem.domain.appsflyer.AppsFlyerDeeplinkTarget
+import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.domain.marketing.MarketingUidBindingRepository
 import com.tangem.domain.wallets.models.AppsFlyerConversionData
 import com.tangem.domain.wallets.models.ReferralParamValidator
@@ -20,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Suppress("LongParameterList")
 @Singleton
 class AppsFlyerReferralParamsHandler @Inject constructor(
     private val appsFlyerRepository: AppsFlyerRepository,
@@ -27,9 +30,12 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
     private val shopPromoCodesRepository: ShopPromoCodesRepository,
     private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles,
     private val coroutineScope: AppCoroutineScope,
+    private val deepLinkValueHandlers: Set<@JvmSuppressWildcards AppsFlyerDeepLinkValueHandler>,
+    private val pendingPredictionsDeeplink: PendingPredictionsDeeplink,
 ) : AppsFlyerConversionDataHandler, AppsFlyerDeepLinkHandler {
 
     private val isDeferredDeepLinkHandled = AtomicBoolean(false)
+    private val isDeferredPredictionsDelivered = AtomicBoolean(false)
 
     // A deferred click arrives both as UDL and as conversion data, in either order
     private val boundMarketingUids = ConcurrentHashMap.newKeySet<String>()
@@ -44,7 +50,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         bindMarketingUid(uid = uid)
 
         if (isDeferredDeepLinkHandled.get()) {
-            TangemLogger.i("Skipping AppsFlyer conversion data: the deferred deep link is already handled by UDL")
+            storeReferralParams(
+                refcode = conversionData[DEEP_LINK_SUB_1] as? String,
+                campaign = conversionData[DEEP_LINK_SUB_2] as? String,
+            )
+            TangemLogger.i("Skipping AppsFlyer conversion data deep link: it is already handled by UDL")
             return
         }
 
@@ -102,6 +112,7 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         return when {
             storeTarget(deepLinkValue, isDeferredDelivery) -> true
             storeTarget(afDp, isDeferredDelivery) -> true
+            deepLinkValue != null && deepLinkValueHandlers.any { it.handle(deepLinkValue) } -> true
             else -> {
                 @Suppress("NullableToStringCall")
                 TangemLogger.i("Ignoring deep link with value: ${deepLinkValue ?: afDp ?: "null"}")
@@ -115,7 +126,11 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
 
         return when (val target = AppsFlyerDeeplinkTarget.from(validValue)) {
             is AppsFlyerDeeplinkTarget.Known -> {
-                storeNavigationDeeplink(target.deeplink.deepLinkValue)
+                if (target.deeplink == AppsFlyerDeeplink.Predictions) {
+                    setPendingPredictions(isDeferredDelivery)
+                } else {
+                    storeNavigationDeeplink(target.deeplink.deepLinkValue)
+                }
                 true
             }
             is AppsFlyerDeeplinkTarget.TangemPayCampaign -> {
@@ -177,6 +192,15 @@ class AppsFlyerReferralParamsHandler @Inject constructor(
         if (!boundMarketingUids.add(validUid)) return
 
         coroutineScope.launch { marketingUidBindingRepository.bind(validUid) }
+    }
+
+    private fun setPendingPredictions(isDeferredDelivery: Boolean) {
+        if (isDeferredDelivery && !isDeferredPredictionsDelivered.compareAndSet(false, true)) {
+            TangemLogger.i("Skipping AppsFlyer predictions deep link: the deferred click is already delivered")
+            return
+        }
+        pendingPredictionsDeeplink.set()
+        TangemLogger.i("AppsFlyer predictions deep link pending")
     }
 
     private fun storeNavigationDeeplink(deepLinkValue: String) {

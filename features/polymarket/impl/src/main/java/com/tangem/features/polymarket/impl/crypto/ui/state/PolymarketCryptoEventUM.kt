@@ -114,6 +114,7 @@ internal data class PolymarketCryptoFooterUM(
 /**
  * @property price share price of the outcome, e.g. "53¢", or a dash when unknown
  * @property isEnabled the outcome has something to offer and its menu is not open
+ * @property hasPrediction the user holds shares of the outcome, or an order for it is being confirmed
  * @property quickBet what the menu of the outcome offers; present while the menu is open
  */
 @Immutable
@@ -123,6 +124,7 @@ internal data class PolymarketCryptoOutcomeUM(
     val price: TextReference,
     val accent: PolymarketOutcomeAccent,
     val isEnabled: Boolean,
+    val hasPrediction: Boolean = false,
     val quickBet: ImmutableList<PolymarketCryptoQuickBetUM>? = null,
 )
 

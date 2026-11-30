@@ -1,7 +1,7 @@
 package com.tangem.tap.routing.utils
 
 import android.net.Uri
-import com.tangem.common.routing.AppRoute
+import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.ExternalUrlValidator
 import com.tangem.core.decompose.navigation.Router
@@ -117,7 +117,7 @@ internal class RootDeepLinkDispatcher @Inject constructor(
     }
 
     private fun isReadyToRoute(appRoute: FeatureEntry): Boolean = when (appRoute) {
-        AppRoute.Initial,
+        InitialRoute,
         is IntroductionFeatureEntry,
         is WelcomeFeatureEntry,
         is PushNotificationsFeatureEntry,

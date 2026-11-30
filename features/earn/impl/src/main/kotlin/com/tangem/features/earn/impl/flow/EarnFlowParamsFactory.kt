@@ -20,9 +20,13 @@ internal class EarnFlowParamsFactory @Inject constructor(
         val product = registry.find(route.productId) ?: return null
 
         return EarnFlowComponent.Params(
-            product = EarnProduct.Params(userWalletId = entry.userWalletId, currency = entry.cryptoCurrency),
+            product = EarnProduct.Params(
+                userWalletId = entry.userWalletId,
+                currency = entry.cryptoCurrency,
+                productId = route.productId,
+            ),
             flowProduct = EarnFlowProduct(
-                productId = product.id,
+                productId = route.productId,
                 title = product.title,
                 provider = product.provider,
                 analytics = product.analytics,

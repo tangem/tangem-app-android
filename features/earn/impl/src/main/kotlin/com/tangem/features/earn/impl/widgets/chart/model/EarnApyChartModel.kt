@@ -39,7 +39,11 @@ internal class EarnApyChartModel @Inject constructor(
     init {
         requestHistory(params.defaultPeriod)
         params.currentRate
-            .onEach { rate -> uiState.update { state -> converter.updateRate(state = state, rate = rate) } }
+            .onEach { rate ->
+                uiState.update { state ->
+                    converter.updateRate(state = state, rate = rate, rateType = params.rateType)
+                }
+            }
             .launchIn(modelScope)
         params.reloads
             .onEach { reloadHistory() }

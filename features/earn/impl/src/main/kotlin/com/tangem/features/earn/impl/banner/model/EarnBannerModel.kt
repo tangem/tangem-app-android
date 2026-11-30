@@ -53,8 +53,6 @@ internal class EarnBannerModel @Inject constructor(
 
     private val params: EarnBannerComponent.Params = paramsContainer.require()
 
-    private val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency)
-
     private val navigator = HostEarnNavigator(
         router = router,
         userWalletId = params.userWalletId,
@@ -131,6 +129,7 @@ internal class EarnBannerModel @Inject constructor(
                 sheetNavigation.activate(EarnYieldSheetConfig)
             } else {
                 val (product, summary) = single
+                val productParams = EarnProduct.Params(params.userWalletId, params.cryptoCurrency, summary.productId)
                 product.actionHandler(productParams, navigator).onActionClick(summary.onClickAction)
             }
         }

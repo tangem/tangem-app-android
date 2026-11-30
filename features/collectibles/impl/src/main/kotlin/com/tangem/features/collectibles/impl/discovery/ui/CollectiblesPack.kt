@@ -42,6 +42,7 @@ internal fun CollectiblesPackCard(state: CollectiblesDiscoveryUM.PackUM, modifie
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = PACK_CARD_RADIUS, topEnd = PACK_CARD_RADIUS))
             .clickableSingle(
                 onClick = {
                     keyboardController?.hide()
@@ -78,7 +79,7 @@ internal fun CollectiblesPackCard(state: CollectiblesDiscoveryUM.PackUM, modifie
 
 @Composable
 private fun PackImage(imageUrl: String, modifier: Modifier = Modifier) {
-    var isImageLoading by remember(imageUrl) { mutableStateOf(true) }
+    var isImageLoading by remember(imageUrl) { mutableStateOf(false) }
 
     Box(
         modifier = modifier

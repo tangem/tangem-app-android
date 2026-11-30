@@ -147,6 +147,25 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN a match without a screen of its own WHEN it is shown THEN its chart is shown`() = runTest {
+        // Arrange
+        val match = createEvent().copy(eventType = "basketball", gameId = "game-1", teams = createSoccerMatchTeams())
+        coEvery { getEventUseCase(any(), eventId = "event-1") } returns match.right()
+        coEvery { getPriceHistoryUseCase(any(), any(), any()) } returns emptyMap()
+        val model = createModel(this, eventChartsEnabled = true)
+
+        // Act
+        model.onResume()
+        runCurrent()
+        val isChartShown = model.chartState.value != null
+        model.onDestroy()
+
+        // Assert
+        assertThat(isChartShown).isTrue()
+        coVerify(exactly = 1) { getPriceHistoryUseCase(match, any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a source category WHEN event details refresh THEN its label remains in the header`() = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), eventId = "event-1") } returnsMany listOf(
@@ -544,7 +563,7 @@ internal class PolymarketEventDetailsModelTest {
     fun `GIVEN unknown soccer match WHEN loaded while paused THEN redirect waits for resume and preserves route context`() = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
-        val model = createModel(this, phaseTwoEnabled = true)
+        val model = createModel(this, soccerMatchEnabled = true)
         runCurrent()
         verify(exactly = 0) { router.navigate(any(), any()) }
         val transform = slot<(List<Route>) -> List<Route>>()
@@ -569,7 +588,7 @@ internal class PolymarketEventDetailsModelTest {
         coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
         val transform = slot<(List<Route>) -> List<Route>>()
         every { router.navigate(capture(transform), any()) } returns Unit
-        val model = createModel(this, phaseTwoEnabled = true)
+        val model = createModel(this, soccerMatchEnabled = true)
         model.onResume()
         runCurrent()
         val order = PolymarketRoute.PlacePrediction(UserWalletId("011"), "event-1", "market", "token")
@@ -584,10 +603,10 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @Test
-    fun `GIVEN disabled D2 WHEN soccer match is loaded THEN generic content is retained`() = runTest {
+    fun `GIVEN the soccer match toggle off and phase two on WHEN a match is loaded THEN generic content is retained`() = runTest {
         // Arrange
         coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
-        val model = createModel(this, phaseTwoEnabled = false)
+        val model = createModel(this, phaseTwoEnabled = true, soccerMatchEnabled = false)
 
         // Act
         model.onResume()
@@ -608,7 +627,7 @@ internal class PolymarketEventDetailsModelTest {
         // Arrange
         val event = createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams().takeIf { hasTeams })
         coEvery { getEventUseCase(any(), any()) } returns event.right()
-        val model = createModel(this, phaseTwoEnabled = true, isSoccerMatch = routeIsSoccerMatch)
+        val model = createModel(this, soccerMatchEnabled = true, isSoccerMatch = routeIsSoccerMatch)
 
         // Act
         model.onResume()
@@ -647,7 +666,7 @@ internal class PolymarketEventDetailsModelTest {
         coEvery { getEventUseCase(any(), any()) } returns createSoccerMatch().right()
         val transform = slot<(List<Route>) -> List<Route>>()
         every { router.navigate(capture(transform), any()) } returns Unit
-        val model = createModel(this, phaseTwoEnabled = true, cryptoUpDownEnabled = true)
+        val model = createModel(this, soccerMatchEnabled = true, cryptoUpDownEnabled = true)
         val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"))
 
         // Act
@@ -681,6 +700,7 @@ internal class PolymarketEventDetailsModelTest {
         categoryLabel: String? = null,
         eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
+        soccerMatchEnabled: Boolean = phaseTwoEnabled,
         isSoccerMatch: Boolean? = null,
         cryptoUpDownEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
@@ -702,6 +722,7 @@ internal class PolymarketEventDetailsModelTest {
             urlOpener = urlOpener,
             polymarketFeatureToggles = mockk {
                 every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
+                every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
                 every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
             },

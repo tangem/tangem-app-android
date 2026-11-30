@@ -25,4 +25,8 @@ dependencies {
     // region DI
     implementation(deps.hilt.core)
     // endregion
+
+    // region Tests
+    testImplementation(projects.test.core)
+    // endregion
 }

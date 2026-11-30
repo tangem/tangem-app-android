@@ -140,6 +140,8 @@ internal class CollectiblesDiscoveryPreviewComponent(
 
     override fun onRefresh() { /* no-op */ }
 
+    override fun closeSearch(): Boolean = false
+
     override fun LazyListScope.content(uiState: CollectiblesDiscoveryUM, modifier: Modifier) {
         collectiblesDiscoveryList(state = uiState, tabScrollState = tabScrollState)
     }

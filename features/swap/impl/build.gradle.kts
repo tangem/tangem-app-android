@@ -19,7 +19,6 @@ dependencies {
     api(projects.features.swap.domain)
     implementation(projects.features.marketing.api)
     implementation(projects.features.onramp.api)
-    implementation(projects.features.polymarket.api)
     implementation(projects.features.send.impl)
     implementation(projects.features.tangempay.details.api)
     implementation(projects.features.txhistory.api)
@@ -37,7 +36,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.error)
     implementation(projects.core.remote)
-    api(projects.common.routing)
     api(projects.common.ui)
 
     /** Data modules */

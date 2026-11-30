@@ -27,10 +27,10 @@ import com.tangem.domain.quotes.single.SingleQuoteStatusSupplier
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.vault.impl.supplier.FakeEarnVaultRepository.PositionsUpdate
-import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory.createMarket
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory.createPosition
 import com.tangem.test.core.TestFlowProducerTools
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -80,7 +80,6 @@ internal class DefaultVaultProducerTest {
         ethStatus.value = verified(eth.network, ADDRESS, StatusSource.ACTUAL)
         polStatus.value = verified(pol.network, OTHER_ADDRESS, StatusSource.ACTUAL)
 
-        every { toggles.isEarnEnabled } returns true
         every { toggles.isGauntletVaultEnabled } returns true
         every { getUserWallet.invokeFlow(userWalletId) } returns flowOf(mockk<UserWallet.Hot>().right())
         every { accountListSupplier(userWalletId) } returns accountLists()

@@ -83,7 +83,6 @@ internal class PolymarketFastTradingActivationModelTest {
 
         // Assert
         assertThat(model.uiState.value.isActivating).isFalse()
-        assertThat(model.uiState.value.isFaqShown).isFalse()
     }
 
     @Test
@@ -376,23 +375,6 @@ internal class PolymarketFastTradingActivationModelTest {
         // Assert
         verify(exactly = 0) { router.pop() }
         assertThat(model.uiState.value.isActivating).isTrue()
-    }
-
-    @Test
-    fun `GIVEN faq hidden WHEN faq clicked and dismissed THEN faq shown toggles`() = runTest {
-        // Arrange
-        val model = createModel()
-        advanceUntilIdle()
-
-        // Act
-        model.uiState.value.onFaqClick()
-        val shown = model.uiState.value.isFaqShown
-        model.uiState.value.onFaqDismiss()
-        val hidden = model.uiState.value.isFaqShown
-
-        // Assert
-        assertThat(shown).isTrue()
-        assertThat(hidden).isFalse()
     }
 
     @Test

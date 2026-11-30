@@ -121,6 +121,24 @@ class DpopAuthorizationInterceptorTest {
     }
 
     @Test
+    fun `GIVEN session auth interface WHEN unannotated method called THEN DPoP headers added`() {
+        // Arrange
+        coEvery { refresher.ensureSession() } returns storedTokens.right()
+        coEvery { proofFactory.create(any(), any(), "old-access") } returns Some("proof-jwt")
+
+        val proceeded = slot<Request>()
+        val chain = chain(protectedInterfaceRequest(), proceeded)
+
+        // Act
+        interceptor.intercept(chain)
+
+        // Assert
+        assertThat(proceeded.captured.header("Authorization")).isEqualTo("DPoP old-access")
+        assertThat(proceeded.captured.header("DPoP")).isEqualTo("proof-jwt")
+        coVerify(exactly = 0) { store.get() }
+    }
+
+    @Test
     fun `@RequiresSessionRefresh-only method does NOT get DPoP headers`() {
         val proceeded = slot<Request>()
         val chain = chain(request(sessionRefresh = true), proceeded)
@@ -247,11 +265,20 @@ class DpopAuthorizationInterceptorTest {
         return builder.build()
     }
 
+    private fun protectedInterfaceRequest(): Request {
+        val method = InterceptorProtectedApi::class.java.getMethod("foo")
+        return Request.Builder()
+            .url("https://example.com/api/v1/foo")
+            .tag(Invocation::class.java, Invocation.of(method, emptyList<Any>()))
+            .build()
+    }
+
     private fun invocationWith(dpop: Boolean, sessionRefresh: Boolean, sessionAuth: Boolean): Invocation {
         val method = mockk<Method>()
         every { method.isAnnotationPresent(RequiresDpopProof::class.java) } returns dpop
         every { method.isAnnotationPresent(RequiresSessionRefresh::class.java) } returns sessionRefresh
         every { method.isAnnotationPresent(RequiresSessionAuth::class.java) } returns sessionAuth
+        every { method.declaringClass } returns Any::class.java
         val invocation = mockk<Invocation>()
         every { invocation.method() } returns method
         return invocation
@@ -269,4 +296,9 @@ class DpopAuthorizationInterceptorTest {
         every { chain.proceed(capture(captureSlot)) } returns response
         return chain
     }
+}
+
+@RequiresSessionAuth
+private interface InterceptorProtectedApi {
+    fun foo()
 }

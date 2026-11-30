@@ -13,7 +13,6 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.features.send.feeselector.component.token.entity.FeeTokenItemState
 import com.tangem.features.send.impl.R
 import com.tangem.utils.Provider
-import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.converter.Converter
 import com.tangem.utils.extensions.isZero
 
@@ -22,8 +21,6 @@ internal class FeeTokenForListConverter(
     private val canPayFee: Boolean,
     private val onTokenClick: () -> Unit,
     private val isSponsoredFee: Boolean = false,
-    @RemoveWithToggle(toggleName = "AND_18671_REDESIGNED_TOKEN_ROWS_ENABLED", description = "Inline true")
-    private val isRedesignedTokenRowsEnabled: Boolean = false,
 ) : Converter<CryptoCurrencyStatus, FeeTokenItemState> {
 
     override fun convert(value: CryptoCurrencyStatus): FeeTokenItemState {
@@ -33,11 +30,7 @@ internal class FeeTokenForListConverter(
         if (!isShown) {
             return FeeTokenItemState(
                 state = TokenItemState.Loading(id = value.currency.id.value).withSponsoredFee(value),
-                tokenRow = if (isRedesignedTokenRowsEnabled) {
-                    TangemTokenRow.State.Shimmer(id = value.currency.id.value).withSponsoredFee(value)
-                } else {
-                    null
-                },
+                tokenRow = TangemTokenRow.State.Shimmer(id = value.currency.id.value).withSponsoredFee(value),
             )
         }
 
@@ -79,11 +72,7 @@ internal class FeeTokenForListConverter(
         return FeeTokenItemState(
             state = updatedState.withSponsoredFee(value),
             isAvailable = isSelectable,
-            tokenRow = if (isRedesignedTokenRowsEnabled) {
-                tokenRow(value = value, appCurrency = appCurrency, isSelectable = isSelectable)
-            } else {
-                null
-            },
+            tokenRow = tokenRow(value = value, appCurrency = appCurrency, isSelectable = isSelectable),
         )
     }
 

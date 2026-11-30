@@ -123,11 +123,7 @@ internal class DefaultGoogleWalletProvisioner @Inject constructor(
             onAddResult(lastFourDigits = lastFourDigits, result = result)
         }
 
-    private fun isPushProvisioningSupported(): Boolean = sdk.isOsSupported && isWalletAvailable() && isSdkReady
-
-    private fun isWalletAvailable(): Boolean = runCatching(sdk::isWalletAvailable)
-        .onFailure { logger.e("Wallet availability check failed: ${it.describe()}") }
-        .getOrDefault(false)
+    private fun isPushProvisioningSupported(): Boolean = sdk.isOsSupported && isSdkReady
 
     private fun initializeSdk(): Boolean = runCatching(sdk::initialize)
         .onFailure { logger.e("SDK initialization failed: ${it.describe()}") }

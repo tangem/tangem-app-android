@@ -10,6 +10,8 @@ android {
 }
 
 dependencies {
+    /* Project - Common */
+
     /* Project - Core */
     api(projects.core.decompose)
     api(projects.core.navigation)

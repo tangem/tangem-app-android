@@ -1,11 +1,10 @@
 package com.tangem.data.earn.vault.converter
 
-import com.tangem.domain.earn.vault.models.EarnVaultCurator
-import com.tangem.domain.earn.vault.models.EarnVaultMarket
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
 import com.tangem.domain.earn.vault.models.EarnVaultPosition
-import com.tangem.domain.earn.vault.models.EarnVaultRisk
-import com.tangem.domain.earn.vault.models.EarnVaultToken
+import com.tangem.domain.earn.vault.models.EarnVaultRegistration
+import com.tangem.domain.earn.vault.models.EarnVaultSignedStep
+import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.grow.datasource.earnvault.models.EarnVaultChainFamilyDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultCuratorDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultMarketDto
@@ -17,45 +16,14 @@ import com.tangem.grow.datasource.earnvault.models.EarnVaultRiskDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultStepTypeDto
 import com.tangem.grow.datasource.earnvault.models.EarnVaultTokenDto
+import com.tangem.grow.datasource.earnvault.models.EarnVaultTransactionDto
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
-import kotlin.time.Duration
+import java.math.BigInteger
 
 internal object EarnVaultTestFactory {
 
     const val AS_OF = "2026-11-23T10:00:00Z"
-
-    fun createMarket(
-        vaultId: String = "gteth",
-        networkId: String = "ethereum",
-        contractAddress: String? = null,
-        decimals: Int = 18,
-    ) = EarnVaultMarket(
-        id = EarnVaultMarketId(vaultId = vaultId, networkId = networkId),
-        name = vaultId,
-        risk = EarnVaultRisk.LOW,
-        token = EarnVaultToken(symbol = "ETH", contractAddress = contractAddress, decimals = decimals),
-        vaultAddress = "0xvault",
-        isWrapNative = contractAddress == null,
-        wrappedTokenAddress = null,
-        wrapGasLimit = null,
-        unwrapGasLimit = null,
-        isGaslessDeposits = false,
-        isApprovalResetRequired = false,
-        currentApy = BigDecimal("0.05"),
-        projectionApy = BigDecimal("0.05"),
-        performanceFee = BigDecimal.ZERO,
-        managementFee = BigDecimal.ZERO,
-        curator = EarnVaultCurator(name = "Curator", url = "https://curator"),
-        description = "",
-        auditReportUrl = "",
-        withdrawalPeriod = Duration.ZERO,
-        unitLock = Duration.ZERO,
-        isDepositsEnabled = true,
-        isWithdrawalsEnabled = true,
-        asOf = Instant.parse(AS_OF),
-        isStale = false,
-    )
 
     @Suppress("LongParameterList")
     fun createPositionDto(
@@ -157,4 +125,41 @@ internal object EarnVaultTestFactory {
     )
 
     private fun money(amount: String) = EarnVaultMoneyDto(amount = amount, usd = "0")
+
+    fun createSignedStep(
+        type: EarnVaultStepType = EarnVaultStepType.DEPOSIT,
+        txHash: String = "0x02",
+        rawTransaction: String = "0xa2",
+        nonce: BigInteger = BigInteger.valueOf(5),
+    ) = EarnVaultSignedStep(type = type, txHash = txHash, rawTransaction = rawTransaction, nonce = nonce)
+
+    fun createRegistration(
+        transactions: List<EarnVaultSignedStep> = listOf(
+            createSignedStep(
+                type = EarnVaultStepType.APPROVE,
+                txHash = "0x01",
+                rawTransaction = "0xa1",
+                nonce = BigInteger.valueOf(4),
+            ),
+            createSignedStep(),
+        ),
+    ) = EarnVaultRegistration(
+        marketId = EarnVaultMarketId(vaultId = "gteth", networkId = "ethereum"),
+        address = VALID_ADDRESS,
+        batchId = "batch-1",
+        transactions = transactions,
+    )
+
+    fun createTransactionDto() = EarnVaultTransactionDto(
+        id = "tx-1",
+        vaultId = "gteth",
+        network = "ethereum",
+        amount = "1",
+        receivedAmount = null,
+        txHash = "0x02",
+        submittedAt = AS_OF,
+        confirmedAt = null,
+        completedAt = null,
+        expectedBy = null,
+    )
 }
