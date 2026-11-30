@@ -89,12 +89,14 @@ internal object TransactionDataModule {
         gaslessTxServiceApi: GaslessTxServiceApi,
         gaslessTxServiceApiV2: GaslessTxServiceApiV2,
         coroutineDispatcherProvider: CoroutineDispatcherProvider,
+        @NetworkMoshi moshi: Moshi,
     ): GaslessTransactionRepository {
         return DefaultGaslessTransactionRepository(
             gaslessTxServiceApi = gaslessTxServiceApi,
             gaslessTxServiceApiV2 = gaslessTxServiceApiV2,
             coroutineDispatcherProvider = coroutineDispatcherProvider,
             responseCryptoCurrenciesFactory = responseCryptoCurrenciesFactory,
+            moshi = moshi,
         )
     }
 

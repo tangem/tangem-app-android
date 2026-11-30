@@ -18,4 +18,14 @@ interface GaslessTxServiceApiV2 {
     suspend fun signGaslessBatchTransaction(
         @Body transaction: GaslessBatchTransactionRequest,
     ): ApiResponse<GaslessServiceResponse<GaslessSignedTransactionResultDTO>>
+
+    @POST("api/v2/transaction/sign")
+    suspend fun signGaslessTransactionOnce(
+        @Body transaction: SingleDeliveryJsonBody,
+    ): ApiResponse<GaslessServiceResponse<GaslessSignedTransactionResultDTO>>
+
+    @POST("api/v2/transaction/batch-sign")
+    suspend fun signGaslessBatchTransactionOnce(
+        @Body transaction: SingleDeliveryJsonBody,
+    ): ApiResponse<GaslessServiceResponse<GaslessSignedTransactionResultDTO>>
 }
