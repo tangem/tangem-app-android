@@ -44,7 +44,7 @@ internal class JointAccountEntryModel @Inject constructor(
         analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.JointAccount)
         val source = JointAccountFeatureEntry.JointAccountCreation.Source.AllServices
         analyticsEventHandler.send(JointAccountAnalyticsEvent.ButtonCreateJointAccount(source = source))
-        router.push(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
+        router.openService(JointAccountFeatureEntry.JointAccountCreation(userWalletId = null, source = source))
     }
 
     private fun isOfferable(wallets: List<UserWallet>?): Boolean =
