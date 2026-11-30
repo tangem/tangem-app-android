@@ -54,6 +54,7 @@ import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfi
 import com.tangem.features.polymarket.impl.main.ui.state.PolymarketMainUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.kind
+import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -107,6 +108,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val receiveSheetFactory: PolymarketReceiveSheetFactory,
     private val walletLinkGate: PolymarketWalletLinkGate,
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource,
+    private val remoteOnboardingStory: PolymarketRemoteOnboardingStory,
     observePolymarketSportsStateUseCase: ObservePolymarketSportsStateUseCase,
     observePolymarketLiveQuotesUseCase: ObservePolymarketLiveQuotesUseCase,
     polymarketFeatureToggles: PolymarketFeatureToggles,
@@ -254,6 +256,9 @@ internal class PolymarketMainModel @Inject constructor(
         fastTradingBanner.banner.onEach { banner -> uiState.update { it.copy(fastTradingBanner = banner) } }
             .launchIn(modelScope)
         modelScope.launch { regionAccess.refresh() }
+        modelScope.launch {
+            if (remoteOnboardingStory.load()) uiState.update { it.copy(isHowItWorksAvailable = true) }
+        }
         loadCategoriesOnceLinked()
     }
 
@@ -267,6 +272,13 @@ internal class PolymarketMainModel @Inject constructor(
 
     fun onHistoryClick() {
         router.push(PolymarketRoute.History(userWalletId = params.userWalletId))
+    }
+
+    fun onHowItWorksClick() {
+        modelScope.launch {
+            remoteOnboardingStory.markLegacyStoryShown()
+            router.push(PolymarketRoute.OnboardingStory)
+        }
     }
 
     fun onFastTradingSettingsClick() {

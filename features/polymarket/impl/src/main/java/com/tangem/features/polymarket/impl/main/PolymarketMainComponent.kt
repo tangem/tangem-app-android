@@ -69,6 +69,7 @@ internal class PolymarketMainComponent(
             positions = { positionsModifier -> positionsPreview.Content(modifier = positionsModifier) },
             onBackClick = model::onBackClick,
             onSearchClick = model::onSearchClick,
+            onHowItWorksClick = model::onHowItWorksClick,
             onHistoryClick = model::onHistoryClick,
             onSupportChatClick = model::onSupportChatClick,
             onFastTradingSettingsClick = model::onFastTradingSettingsClick,
