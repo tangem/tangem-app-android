@@ -31,7 +31,7 @@ import com.tangem.features.polymarket.impl.common.feed.model.converter.Polymarke
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerController
 import com.tangem.features.polymarket.impl.fasttrading.banner.PolymarketFastTradingBannerSource
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
-import com.tangem.features.polymarket.impl.navigation.isSoccerMatch
+import com.tangem.features.polymarket.impl.navigation.kind
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
 import com.tangem.utils.coroutines.saveIn
@@ -212,7 +212,7 @@ internal class PolymarketCategoryModel @Inject constructor(
         router.push(
             PolymarketRoute.EventDetails(
                 eventId = event.id,
-                isSoccerMatch = event.isSoccerMatch,
+                kind = event.kind,
                 isCryptoUpDown = event.cryptoWindow != null,
                 userWalletId = params.userWalletId,
                 categoryLabel = selectedCategory().label,
