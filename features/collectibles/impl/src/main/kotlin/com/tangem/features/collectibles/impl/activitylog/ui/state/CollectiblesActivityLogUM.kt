@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.ImmutableList
 internal data class CollectiblesActivityLogUM(
     val content: ContentUM,
     val isBalanceHidden: Boolean,
+    val onLoadMore: () -> Unit,
     val onCloseClick: () -> Unit,
 ) {
 
@@ -16,9 +17,20 @@ internal data class CollectiblesActivityLogUM(
 
         data object Loading : ContentUM
 
-        data class Content(val items: ImmutableList<ActivityItemUM>) : ContentUM
+        /** @property nextPage footer of the list: the next page on its way, or the one that failed to load */
+        data class Content(val items: ImmutableList<ActivityItemUM>, val nextPage: NextPageUM) : ContentUM
 
         data class Error(val onReloadClick: () -> Unit) : ContentUM
+    }
+
+    @Immutable
+    sealed interface NextPageUM {
+
+        data object Idle : NextPageUM
+
+        data object Loading : NextPageUM
+
+        data class Error(val onRetryClick: () -> Unit) : NextPageUM
     }
 
     @Immutable
