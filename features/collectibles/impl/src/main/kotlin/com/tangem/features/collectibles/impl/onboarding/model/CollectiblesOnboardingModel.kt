@@ -151,7 +151,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
     }
 
     private fun onCollectiblesTermsClick() {
-        // No-op: the service has not supplied its terms URL yet.
+        urlOpener.openUrl(COLLECTOR_CRYPT_TERMS_URL)
     }
 
     private fun onTangemTermsClick() {
@@ -164,6 +164,7 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     private companion object {
 
+        const val COLLECTOR_CRYPT_TERMS_URL = "https://collectorcrypt.com/terms-of-service"
         const val TANGEM_TERMS_URL = "https://tangem.com/tangem_tos.html"
         const val PRIVACY_NOTICE_URL = "https://tangem.com/privacy-policy.html"
     }

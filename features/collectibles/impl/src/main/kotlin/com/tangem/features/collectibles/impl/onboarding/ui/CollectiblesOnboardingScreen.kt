@@ -23,13 +23,13 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.collectibles.impl.onboarding.model.converter.CollectiblesOnboardingUMConverter
 import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
 
-private val FOOTER_CLEARANCE = 54.dp
+private val FOOTER_CLEARANCE = 24.dp
 
 /**
  * Onboarding screen of the Collectibles feature: scrolling body under an overlaid top navigation, with a
  * pinned footer carrying the legal line and the CTA.
  *
- * [Figma](https://www.figma.com/design/HfAxhwUUpSE0y1wSAC2Tua/%F0%9F%90%B1-Gacha?node-id=531-43088)
+ * [Figma](https://www.figma.com/design/HfAxhwUUpSE0y1wSAC2Tua/%F0%9F%90%B1-Packs?node-id=1679-41439)
  *
  * The footer's measured height is fed back into the body as trailing scroll space, so the last FAQ
  * answer can clear it instead of resting underneath.
