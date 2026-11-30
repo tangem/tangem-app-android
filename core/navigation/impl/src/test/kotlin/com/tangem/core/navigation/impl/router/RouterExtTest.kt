@@ -1,7 +1,12 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.navigation.popToOrReplaceCurrent
+import com.tangem.core.decompose.navigation.pushIfAbsent
+import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.every
@@ -26,10 +31,7 @@ internal class RouterExtTest {
             stack = transformer(oldStack)
             callback(stack, oldStack)
         }
-        val navigationProvider: AppNavigationProvider = mockk {
-            every { getOrCreate() } returns navigation
-        }
-        val router = DefaultRouter(navigationProvider, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None)
+        val router = DefaultRouter(navigation, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None)
 
         // Act
         router.popToOrReplaceCurrent(TokenDetails)
@@ -51,10 +53,7 @@ internal class RouterExtTest {
             stack = transformer(oldStack)
             callback(stack, oldStack)
         }
-        val navigationProvider: AppNavigationProvider = mockk {
-            every { getOrCreate() } returns navigation
-        }
-        val router = DefaultRouter(navigationProvider, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None)
+        val router = DefaultRouter(navigation, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None)
 
         // Act
         router.popToOrReplaceCurrent(Details(id = 1)) { it.id == 1 }
@@ -93,10 +92,7 @@ internal class RouterExtTest {
             stack = transformer(oldStack)
             callback(stack, oldStack)
         }
-        val navigationProvider: AppNavigationProvider = mockk {
-            every { getOrCreate() } returns navigation
-        }
-        DefaultRouter(navigationProvider, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None).action()
+        DefaultRouter(navigation, TestingCoroutineDispatcherProvider(), NavigationFailureHandler.None).action()
         return stack
     }
 

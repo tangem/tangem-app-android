@@ -3,7 +3,7 @@ package com.tangem.tap.routing
 import com.tangem.core.analytics.api.AnalyticsExceptionHandler
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
 import com.tangem.core.decompose.di.GlobalUiMessageSender
-import com.tangem.core.decompose.navigation.NavigationFailureHandler
+import com.tangem.core.navigation.impl.router.NavigationFailureHandler
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage

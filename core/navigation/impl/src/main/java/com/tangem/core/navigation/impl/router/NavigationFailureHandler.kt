@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation.impl.router
 
 /** Reports a root navigation operation that failed while its caller passed no completion callback. */
 fun interface NavigationFailureHandler {
