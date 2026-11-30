@@ -1,11 +1,13 @@
 package com.tangem.store.datasource.di
 
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.Timeouts
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.TangemGatewayApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.header.CardAuthHeaderProvider
 import com.tangem.core.remote.header.TangemApiKeyHeaderProvider
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
@@ -74,13 +76,17 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideSurveySparrowApi(factory: RetrofitFactory): SurveySparrowApi {
+    fun provideSurveySparrowApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): SurveySparrowApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = SurveySparrow.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
                 isLoggable = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -176,4 +182,7 @@ internal object StoreDatasourceModule {
     fun provideCoinIndicatorsEnumFallbackConfigurer(): NetworkMoshiConfigurer {
         return NetworkMoshiConfigurer { it.addCoinIndicatorsEnumFallbackAdapters() }
     }
+
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
 }
