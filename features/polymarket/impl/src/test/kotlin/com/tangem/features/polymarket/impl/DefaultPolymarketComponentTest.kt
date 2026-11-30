@@ -106,7 +106,7 @@ internal class DefaultPolymarketComponentTest {
             hiltComponentBuilder = hiltComponentBuilder,
             messageSender = mockk(relaxed = true),
             activity = mockk(relaxed = true),
-            replaceRouter = parentRouter,
+            router = parentRouter,
         )
     }
 }

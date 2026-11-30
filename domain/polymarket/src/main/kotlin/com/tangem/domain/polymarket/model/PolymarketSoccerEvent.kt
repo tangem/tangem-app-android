@@ -4,9 +4,10 @@ import com.tangem.domain.polymarket.sports.PolymarketScoreParser
 import java.math.BigDecimal
 import java.time.Instant
 
-/** Soccer match returned for either the main event ID or any child event ID. */
+/** Match returned for either the main event ID or any child event ID. */
 data class PolymarketSoccerEvent(
     val id: String,
+    val sport: PolymarketMatchSport,
     val slug: String,
     val title: String,
     val description: String,

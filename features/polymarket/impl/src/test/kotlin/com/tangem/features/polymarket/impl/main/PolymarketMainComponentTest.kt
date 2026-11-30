@@ -146,7 +146,7 @@ internal class PolymarketMainComponentTest {
             hiltComponentBuilder = hiltComponentBuilder,
             messageSender = messageSender,
             activity = mockk(relaxed = true),
-            replaceRouter = router,
+            router = router,
         )
     }
 

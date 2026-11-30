@@ -9,7 +9,7 @@ class GenerateBuyTangemCardLinkUseCase(
     private val tangemSiteUrlBuilder: TangemSiteUrlBuilder,
 ) {
 
-    suspend operator fun invoke(source: Source): String {
+    suspend operator fun invoke(source: TangemShopOpener.Source): String {
         return invoke(source.utmCampaign)
     }
 
@@ -19,14 +19,5 @@ class GenerateBuyTangemCardLinkUseCase(
         val langCode = SupportedLanguages.getCurrentSupportedLanguageCode()
         val utmTags = tangemSiteUrlBuilder.getUtmTags(utmCampaign)
         return "https://buy.tangem.com/$langCode?$utmTags&$refCodeTag"
-    }
-
-    enum class Source(val utmCampaign: String) {
-        Creation("prospect"),
-        Settings("users"),
-        AllServices("users"),
-        Backup("backup"),
-        Upgrade("upgrade"),
-        Welcome("welcome"),
     }
 }

@@ -13,6 +13,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.model.PolymarketEventError
@@ -99,7 +100,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { getEvent(any(), any()) }
+        coVerify(exactly = 0) { getEvent(any(), any(), any()) }
         coVerify(exactly = 0) { getMainEvent(any(), any()) }
         coVerify(exactly = 0) { getPrices(any(), any()) }
         coVerify(exactly = 0) { getHistory.getSoccerHistory(any(), any(), any()) }
@@ -111,28 +112,28 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN active screen WHEN paused and resumed THEN polling stops and refreshes once immediately`() = runTest {
         // Arrange
-        coEvery { getEvent(wallet, "child") } returns soccerEvent(emptyList()).right()
+        coEvery { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") } returns soccerEvent(emptyList()).right()
         val model = createModel()
-        coVerify(exactly = 0) { getEvent(any(), any()) }
+        coVerify(exactly = 0) { getEvent(any(), any(), any()) }
         model.onResume()
         model.onResume()
         runCurrent()
         advanceTimeBy(10_000)
         runCurrent()
-        coVerify(exactly = 1) { getEvent(wallet, "child") }
+        coVerify(exactly = 1) { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") }
         coVerify(exactly = 1) { getMainEvent(wallet, "main") }
 
         // Act
         model.onPause()
         advanceTimeBy(30_000)
         runCurrent()
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
         coVerify(exactly = 1) { getMainEvent(any(), any()) }
         model.onResume()
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { getEvent(wallet, "child") }
+        coVerify(exactly = 1) { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") }
         coVerify(exactly = 2) { getMainEvent(wallet, "main") }
         assertThat(model.uiState.value).isInstanceOf(PolymarketSoccerUM.Content::class.java)
         model.onDestroy()
@@ -142,7 +143,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN in-flight request WHEN paused THEN request is cancelled and resume reloads`() = runTest {
         // Arrange
         val cancelled = CompletableDeferred<Unit>()
-        coEvery { getEvent(any(), any()) } coAnswers {
+        coEvery { getEvent(any(), any(), any()) } coAnswers {
             try { awaitCancellation() } finally { cancelled.complete(Unit) }
         }
         val model = createModel()
@@ -152,21 +153,21 @@ internal class PolymarketSoccerModelTest {
         // Act
         model.onPause()
         runCurrent()
-        coEvery { getEvent(any(), any()) } returns soccerEvent(emptyList()).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(emptyList()).right()
         model.onResume()
         runCurrent()
 
         // Assert
         assertThat(cancelled.isCompleted).isTrue()
         assertThat(model.uiState.value).isInstanceOf(PolymarketSoccerUM.Content::class.java)
-        coVerify(exactly = 2) { getEvent(any(), any()) }
+        coVerify(exactly = 2) { getEvent(any(), any(), any()) }
         model.onDestroy()
     }
 
     @Test
     fun `GIVEN not a match WHEN first loaded THEN the event is reopened on the event screen`() = runTest {
         // Arrange
-        coEvery { getEvent(any(), any()) } returns PolymarketEventError.NotFound.left()
+        coEvery { getEvent(any(), any(), any()) } returns PolymarketEventError.NotFound.left()
         val transform = slot<(List<Route>) -> List<Route>>()
         every { router.navigate(capture(transform), any()) } returns Unit
         val model = createModel()
@@ -187,7 +188,7 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN loaded match WHEN refresh answers not found THEN content is kept on the soccer screen`() = runTest {
         // Arrange
-        coEvery { getEvent(any(), any()) } returns soccerEvent(emptyList()).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(emptyList()).right()
         coEvery { getMainEvent(any(), any()) } returns PolymarketEventError.NotFound.left()
         val model = createModel()
         model.onResume()
@@ -206,7 +207,7 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN network failure WHEN retry succeeds THEN error is replaced with content`() = runTest {
         // Arrange
-        coEvery { getEvent(any(), any()) } returnsMany listOf(
+        coEvery { getEvent(any(), any(), any()) } returnsMany listOf(
             PolymarketEventError.Network.left(), soccerEvent(emptyList()).right(),
         )
         val model = createModel()
@@ -214,7 +215,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
         assertThat(model.uiState.value).isEqualTo(PolymarketSoccerUM.Error)
         advanceTimeBy(30_000)
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
 
         // Act
         model.onRetry()
@@ -222,7 +223,7 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         assertThat(model.uiState.value).isInstanceOf(PolymarketSoccerUM.Content::class.java)
-        coVerify(exactly = 2) { getEvent(any(), any()) }
+        coVerify(exactly = 2) { getEvent(any(), any(), any()) }
         model.onDestroy()
     }
 
@@ -230,7 +231,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN content WHEN refresh fails repeatedly THEN retain content and respect notification cooldown`() = runTest {
         // Arrange
         val event = soccerEvent(emptyList())
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         coEvery { getMainEvent(any(), any()) } returnsMany listOf(
             PolymarketEventError.Network.left(), PolymarketEventError.Network.left(),
             event.mainEvent().right(), PolymarketEventError.Network.left(),
@@ -258,7 +259,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN ended match WHEN light REST refreshes THEN family is not repeatedly downloaded`() = runTest {
         // Arrange
         val event = soccerEvent(emptyList()).copy(isEnded = true)
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         coEvery { getMainEvent(any(), any()) } returns event.mainEvent().right()
         val model = createModel()
         model.onResume()
@@ -269,7 +270,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
         coVerify(exactly = 3) { getMainEvent(wallet, "main") }
         coVerify(exactly = 0) { getPrices(any(), any()) }
         model.onDestroy()
@@ -282,7 +283,7 @@ internal class PolymarketSoccerModelTest {
         val event = soccerEvent(listOf(card)).let {
             it.copy(tabs = it.tabs + PolymarketSoccerTab(PolymarketSoccerTab.Key.FIRST_HALF, listOf(card)))
         }
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -312,7 +313,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN market of a child event WHEN outcome tapped THEN order opens with the loaded market`() = runTest {
         // Arrange
         val card = soccerPickerCard()
-        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -335,7 +336,7 @@ internal class PolymarketSoccerModelTest {
         val card = threeWayCard().let {
             it.copy(markets = it.markets.map { m -> m.copy(eventId = "main", volume = null) })
         }
-        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -372,7 +373,7 @@ internal class PolymarketSoccerModelTest {
         val event = soccerEvent(listOf(card)).let {
             it.copy(tabs = it.tabs + PolymarketSoccerTab(PolymarketSoccerTab.Key.FIRST_HALF, listOf(card)))
         }
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         coEvery { getPrices(any(), any()) } returns mapOf("p1-left" to BigDecimal("0.61")).right()
         val model = createModel()
         model.onResume()
@@ -397,7 +398,7 @@ internal class PolymarketSoccerModelTest {
         // Arrange
         val card = soccerPickerCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
         val event = soccerEvent(listOf(card))
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -412,7 +413,7 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         coVerify(exactly = 1) { getPrices(any(), any()) }
-        coEvery { getEvent(any(), any()) } returns event.copy(isEnded = true).right()
+        coEvery { getEvent(any(), any(), any()) } returns event.copy(isEnded = true).right()
         response.complete(event.mainEvent().copy(isEnded = true))
         runCurrent()
         advanceTimeBy(10_000)
@@ -425,7 +426,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN REST and batch failures WHEN both report stale data THEN one shared notification is shown`() = runTest {
         // Arrange
         val card = soccerPickerCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
-        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
         coEvery { getMainEvent(any(), any()) } returns PolymarketEventError.Network.left()
         coEvery { getPrices(any(), any()) } returns PredictionPriceError.Network.left()
         val model = createModel()
@@ -448,7 +449,7 @@ internal class PolymarketSoccerModelTest {
         // Arrange
         val card = soccerPickerCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
         val event = soccerEvent(listOf(card))
-        coEvery { getEvent(any(), any()) } returnsMany listOf(
+        coEvery { getEvent(any(), any(), any()) } returnsMany listOf(
             event.right(), PolymarketEventError.Network.left(), event.right(), event.copy(isEnded = true).right(),
         )
         coEvery { getPrices(any(), any()) } returns mapOf("p2-left" to BigDecimal("0.61")).right()
@@ -468,7 +469,7 @@ internal class PolymarketSoccerModelTest {
         assertThat(content().tabs).isSameInstanceAs(originalTabs)
         repeat(2) { advanceTimeBy(10_000); runCurrent() }
         coVerify(exactly = 1) { getPrices(any(), any()) }
-        coVerify(exactly = 4) { getEvent(any(), any()) }
+        coVerify(exactly = 4) { getEvent(any(), any(), any()) }
         val picker = content().cards.single().content as PolymarketSoccerCardUM.Content.Picker
         assertThat(picker.outcomes.first().price).isEqualTo(stringReference("—"))
         model.onDestroy()
@@ -477,7 +478,7 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN reconnect revision WHEN it changes THEN refresh once without needing a score change`() = runTest {
         // Arrange
-        coEvery { getEvent(any(), any()) } returns soccerEvent(emptyList()).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(emptyList()).right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -489,7 +490,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
         coVerify(exactly = 1) { getMainEvent(wallet, "main") }
         model.onDestroy()
     }
@@ -499,7 +500,7 @@ internal class PolymarketSoccerModelTest {
         // Arrange
         val card = soccerPickerCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
         val event = soccerEvent(listOf(card))
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -528,7 +529,7 @@ internal class PolymarketSoccerModelTest {
         val event = soccerEvent(listOf(card))
         val quotes = MutableStateFlow(emptyMap<String, PolymarketLiveQuote>())
         every { observeQuotes(any()) } returns quotes
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         coEvery { getMainEvent(any(), any()) } returns event.mainEvent().right()
         val model = createModel()
         model.onResume()
@@ -568,7 +569,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN loaded chart WHEN structural refresh fails THEN keep history visible`() = runTest {
         // Arrange
         val card = threeWayCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
-        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
         coEvery { getMainEvent(any(), any()) } returns PolymarketEventError.Network.left()
         coEvery { getHistory.getSoccerHistory(any(), any(), any()) } coAnswers {
             secondArg<Set<PolymarketHistoryToken>>().associateWith { listOf(
@@ -594,7 +595,7 @@ internal class PolymarketSoccerModelTest {
     @Test
     fun `GIVEN open soccer screen WHEN ten minutes pass THEN poll main without downloading family`() = runTest {
         // Arrange
-        coEvery { getEvent(wallet, "child") } returns soccerEvent(emptyList()).right()
+        coEvery { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") } returns soccerEvent(emptyList()).right()
         val model = createModel()
         model.onResume()
         runCurrent()
@@ -604,7 +605,7 @@ internal class PolymarketSoccerModelTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { getEvent(wallet, "child") }
+        coVerify(exactly = 1) { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") }
         coVerify(exactly = 60) { getMainEvent(wallet, "main") }
         model.onDestroy()
     }
@@ -618,7 +619,7 @@ internal class PolymarketSoccerModelTest {
             outcomes = market.outcomes.map { it.copy(probability = BigDecimal("0.75")) },
         ) })
         val finalEvent = soccerEvent(listOf(finalCard)).copy(isEnded = true, dataFetchedAt = Instant.ofEpochSecond(21))
-        coEvery { getEvent(any(), any()) } returnsMany listOf(
+        coEvery { getEvent(any(), any(), any()) } returnsMany listOf(
             event.right(), event.copy(isEnded = true, dataFetchedAt = Instant.ofEpochSecond(19)).right(), finalEvent.right(),
         )
         coEvery { getMainEvent(wallet, "main") } returns event.mainEvent().copy(
@@ -642,8 +643,8 @@ internal class PolymarketSoccerModelTest {
         assertThat(beforeFinal).isEqualTo(stringReference("61¢"))
         val afterFinal = (content().cards.single().content as PolymarketSoccerCardUM.Content.Picker).outcomes.first().price
         assertThat(afterFinal).isEqualTo(stringReference("75¢"))
-        coVerify(exactly = 1) { getEvent(wallet, "child") }
-        coVerify(exactly = 2) { getEvent(wallet, "main") }
+        coVerify(exactly = 1) { getEvent(wallet, PolymarketMatchSport.SOCCER, "child") }
+        coVerify(exactly = 2) { getEvent(wallet, PolymarketMatchSport.SOCCER, "main") }
         coVerify(atMost = 2) { getPrices(any(), any()) }
         model.onDestroy()
     }
@@ -652,7 +653,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN light refresh in flight WHEN paused THEN cancel it and resume with main event only`() = runTest {
         // Arrange
         val event = soccerEvent(emptyList())
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         val cancelled = CompletableDeferred<Unit>()
         coEvery { getMainEvent(any(), any()) } coAnswers {
             try { awaitCancellation() } finally { cancelled.complete(Unit) }
@@ -671,7 +672,7 @@ internal class PolymarketSoccerModelTest {
 
         // Assert
         assertThat(cancelled.isCompleted).isTrue()
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
         coVerify(exactly = 2) { getMainEvent(wallet, "main") }
         model.onDestroy()
     }
@@ -681,7 +682,7 @@ internal class PolymarketSoccerModelTest {
     fun `GIVEN a loaded match WHEN main response is invalid THEN retain prices and report stale data`(kind: String) = runTest {
         // Arrange
         val event = soccerEvent(emptyList()).copy(dataFetchedAt = Instant.ofEpochSecond(10))
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         val update = when (kind) {
             "older" -> event.mainEvent().copy(dataFetchedAt = Instant.ofEpochSecond(9))
             "timestamp missing" -> event.mainEvent().copy(dataFetchedAt = null)
@@ -702,7 +703,7 @@ internal class PolymarketSoccerModelTest {
         // Assert
         assertThat(model.uiState.value).isSameInstanceAs(initial)
         verify(exactly = 1) { messages.send(any()) }
-        coVerify(exactly = 1) { getEvent(any(), any()) }
+        coVerify(exactly = 1) { getEvent(any(), any(), any()) }
         model.onDestroy()
     }
 
@@ -711,7 +712,7 @@ internal class PolymarketSoccerModelTest {
         // Arrange
         val card = threeWayCard().let { it.copy(markets = it.markets.map { m -> m.copy(eventId = "main", volume = null) }) }
         val event = soccerEvent(listOf(card))
-        coEvery { getEvent(any(), any()) } returns event.right()
+        coEvery { getEvent(any(), any(), any()) } returns event.right()
         coEvery { getMainEvent(any(), any()) } returnsMany listOf(
             event.mainEvent().copy(markets = card.markets.drop(1)).right(), event.mainEvent().right(),
         )
@@ -740,7 +741,7 @@ internal class PolymarketSoccerModelTest {
     ) = runTest {
         // Arrange
         val card = threeWayCard().let { it.copy(markets = it.markets.map { m -> m.copy(volume = null) }) }
-        coEvery { getEvent(any(), any()) } returns soccerEvent(listOf(card)).right()
+        coEvery { getEvent(any(), any(), any()) } returns soccerEvent(listOf(card)).right()
         val model = createModel(chartsEnabled = chartsEnabled)
 
         // Act

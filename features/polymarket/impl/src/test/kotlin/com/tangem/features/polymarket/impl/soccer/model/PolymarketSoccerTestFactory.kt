@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.soccer.model
 
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
@@ -10,8 +11,11 @@ import com.tangem.features.polymarket.impl.createPolymarketMarket
 import com.tangem.features.polymarket.impl.createPolymarketOutcome
 import java.math.BigDecimal
 
-internal fun soccerEvent(cards: List<PolymarketSoccerCard>): PolymarketSoccerEvent = PolymarketSoccerEvent(
-    id = "main", slug = "match", title = "Home vs Away", description = "Match description", rulesUrl = "https://example.com",
+internal fun soccerEvent(
+    cards: List<PolymarketSoccerCard>,
+    sport: PolymarketMatchSport = PolymarketMatchSport.SOCCER,
+): PolymarketSoccerEvent = PolymarketSoccerEvent(
+    id = "main", sport = sport, slug = "match", title = "Home vs Away", description = "Match description", rulesUrl = "https://example.com",
     imageUrl = null, iconUrl = "match.png", status = PolymarketStatus.ACTIVE, isLive = true, startTime = null,
     startDate = null, endDate = null, volume = null, volume24h = null, liquidity = null, isNegRisk = true,
     gameId = "game", score = "1-0", period = "1H", elapsed = "30", isEnded = false, dataFetchedAt = null,

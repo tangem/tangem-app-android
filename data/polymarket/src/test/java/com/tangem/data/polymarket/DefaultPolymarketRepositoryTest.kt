@@ -64,6 +64,7 @@ import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
@@ -371,25 +372,46 @@ internal class DefaultPolymarketRepositoryTest {
         fun `GIVEN child id WHEN soccer fetched THEN wallet header is forwarded and main match returned`() = runTest {
             // Arrange
             val dto = SoccerFixtures.event()
-            coEvery { api.getSoccerEvent(walletId = WALLET_ID, eventId = "child") } returns
+            coEvery { api.getSoccerEvent(walletId = WALLET_ID, sport = "soccer", eventId = "child") } returns
                 ApiResponse.Success(PolymarketSoccerEventResponse(dto))
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "child")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "child")
 
             // Assert
-            assertThat(result).isEqualTo(PolymarketSoccerEventConverter.convert(dto).right())
-            coVerify(exactly = 1) { api.getSoccerEvent(walletId = WALLET_ID, eventId = "child") }
+            assertThat(result).isEqualTo(
+                PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).right(),
+            )
+            coVerify(exactly = 1) { api.getSoccerEvent(walletId = WALLET_ID, sport = "soccer", eventId = "child") }
             coVerify(exactly = 0) { api.getEvent(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN american football WHEN match fetched THEN its sport path is requested`() = runTest {
+            // Arrange
+            val dto = SoccerFixtures.event()
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns
+                ApiResponse.Success(PolymarketSoccerEventResponse(dto))
+
+            // Act
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.AMERICAN_FOOTBALL, "main")
+
+            // Assert
+            assertThat(result).isEqualTo(
+                PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.AMERICAN_FOOTBALL).right(),
+            )
+            coVerify(exactly = 1) {
+                api.getSoccerEvent(walletId = WALLET_ID, sport = "american_football", eventId = "main")
+            }
         }
 
         @Test
         fun `GIVEN NOT_A_MATCH WHEN soccer fetched THEN returns not found without generic fallback`() = runTest {
             // Arrange
-            coEvery { api.getSoccerEvent(any(), any()) } returns httpError(Code.NOT_FOUND, "NOT_A_MATCH")
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns httpError(Code.NOT_FOUND, "NOT_A_MATCH")
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "child")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "child")
 
             // Assert
             assertThat(result).isEqualTo(PolymarketEventError.NotFound.left())
@@ -399,10 +421,10 @@ internal class DefaultPolymarketRepositoryTest {
         @Test
         fun `GIVEN timeout WHEN soccer fetched THEN network error is returned`() = runTest {
             // Arrange
-            coEvery { api.getSoccerEvent(any(), any()) } returns timeoutError()
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns timeoutError()
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "main")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main")
 
             // Assert
             assertThat(result).isEqualTo(PolymarketEventError.Network.left())
@@ -414,10 +436,10 @@ internal class DefaultPolymarketRepositoryTest {
             // Arrange
             val dto = if (field == "startTime") SoccerFixtures.event().copy(startTime = "invalid")
             else SoccerFixtures.event().copy(dataFetchedAt = "invalid")
-            coEvery { api.getSoccerEvent(any(), any()) } returns ApiResponse.Success(PolymarketSoccerEventResponse(dto))
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns ApiResponse.Success(PolymarketSoccerEventResponse(dto))
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "main")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main")
 
             // Assert
             assertThat(result.leftOrNull()).isInstanceOf(PolymarketEventError.Unknown::class.java)
@@ -427,10 +449,10 @@ internal class DefaultPolymarketRepositoryTest {
         fun `GIVEN cancelled request WHEN soccer fetched THEN cancellation propagates`() = runTest {
             // Arrange
             val cancellation = CancellationException("screen closed")
-            coEvery { api.getSoccerEvent(any(), any()) } throws cancellation
+            coEvery { api.getSoccerEvent(any(), any(), any()) } throws cancellation
 
             // Act
-            val result = runCatching { repository.getSoccerEvent(userWalletId, "main") }
+            val result = runCatching { repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main") }
 
             // Assert
             assertThat(result.exceptionOrNull()).isSameInstanceAs(cancellation)
