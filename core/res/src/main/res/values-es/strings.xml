@@ -368,6 +368,7 @@
   </plurals>
   <string name="common_decline">Rechazar</string>
   <string name="common_delete">Suprimir</string>
+  <string name="common_depositing">Depositando</string>
   <string name="common_disable">Desactivar</string>
   <string name="common_disabled">Desactivado</string>
   <string name="common_disabling">Deshabilitando</string>
@@ -545,6 +546,7 @@
     <item quantity="other">%d tokens</item>
   </plurals>
   <string name="common_transaction_failed">Transacción fallida</string>
+  <string name="common_transaction_id">ID de transacción</string>
   <string name="common_transaction_status">Estado de la transacción</string>
   <string name="common_transactions">Transacciones</string>
   <string name="common_transfer">Transferencia</string>
@@ -568,6 +570,7 @@
   <string name="common_warning">Alerta</string>
   <string name="common_week">semana</string>
   <string name="common_with">con</string>
+  <string name="common_withdrawal">Retiro</string>
   <string name="common_withdrawing">Retirada</string>
   <string name="common_yes">Sí</string>
   <string name="common_yield_mode">Modo de Rendimiento</string>
@@ -708,6 +711,7 @@
   <string name="earn_how_it_works_watch_it_grow_title">Mira cómo crece</string>
   <string name="earn_mostly_used">Popular</string>
   <string name="earn_no_results">Sin resultados</string>
+  <string name="earn_product_asset_lending">%s Préstamo</string>
   <string name="earn_product_details_audits">Auditorías</string>
   <string name="earn_product_details_lending_no_lockups_title">Sin períodos de bloqueo.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">La amplia liquidez de Aave permite disponer de tu ETH bajo demanda, sujeto a la liquidez del protocolo.</string>
@@ -3506,7 +3510,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">Vas a enviar %1$s, incluida una comisión de %3$s por %2$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d de %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">Enviando %s</string>
+  <string name="tangempay_withdraw_bank_success_title">%s está en camino</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Tu cuenta</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">Cuenta de un tercero</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Tipo de transferencia</string>
@@ -3595,10 +3599,16 @@
   <string name="transaction_history_awaiting_signatures">Esperando firmas</string>
   <string name="transaction_history_claiming_reward">Reclamar recompensa</string>
   <string name="transaction_history_contract_address">contrato: %s</string>
+  <string name="transaction_history_deposited">Depositado</string>
   <string name="transaction_history_disabling_yield_mode">Desactivar el modo Rendimiento</string>
   <string name="transaction_history_earned_from_stake">Obtenido por staking</string>
   <string name="transaction_history_empty_transactions">Aún no tiene ninguna transacción</string>
   <string name="transaction_history_error_failed_to_load">Error al cargar el historial de transacciones.\nHaga clic en el botón de recarga para actualizar la información.</string>
+  <string name="transaction_history_expected_by">Previsto para %s</string>
+  <string name="transaction_history_fee_for_sending">Por envío</string>
+  <string name="transaction_history_fee_for_yield_mode_deployment">Por implementación del modo Yield</string>
+  <string name="transaction_history_fee_for_yield_mode_initialization">Por inicialización del modo Yield</string>
+  <string name="transaction_history_fee_for_yield_mode_reactivation">Por reactivación del modo Yield</string>
   <string name="transaction_history_from_inline_address">de: %%image%% %s</string>
   <string name="transaction_history_lending_provider">Préstamos en Aave</string>
   <string name="transaction_history_multiple_addresses">Múltiples direcciones</string>
@@ -3606,16 +3616,22 @@
   <string name="transaction_history_operation">Operación</string>
   <string name="transaction_history_pending">Pendiente</string>
   <string name="transaction_history_pending_send">Envío pendiente</string>
+  <string name="transaction_history_returned">Devuelto</string>
   <string name="transaction_history_rewards_restaked">Recompensas reinvertidas</string>
   <string name="transaction_history_rewards_restaking">Reinversión de recompensas</string>
   <string name="transaction_history_staking_reward">Recompensa por staking</string>
+  <string name="transaction_history_status_deposit_failed">El depósito falló</string>
   <string name="transaction_history_status_send_cancelled">Envío cancelado</string>
   <string name="transaction_history_status_transfer_cancelled">Transferencia cancelada</string>
+  <string name="transaction_history_status_withdraw_failed">Retiro fallido</string>
   <string name="transaction_history_to_inline_address">para: %%image%% %s</string>
   <string name="transaction_history_transaction_for_address">para: %s</string>
   <string name="transaction_history_transaction_from_address">desde: %s</string>
   <string name="transaction_history_transaction_to_address">a: %s</string>
   <string name="transaction_history_transaction_validator">validador: %s</string>
+  <string name="transaction_history_unwrapped">Desenvuelto %s</string>
+  <string name="transaction_history_withdrawal_in_progress">Retiro en curso</string>
+  <string name="transaction_history_withdrawn">Retirado</string>
   <string name="transaction_notifications_warning_description">Las notificaciones están activadas, pero no funcionarán hasta que permita las notificaciones en la configuración de su dispositivo.</string>
   <string name="transaction_notifications_warning_title">Notificaciones de transacciones</string>
   <string name="transfer_in_progress_title">Transferencia en curso</string>
@@ -4133,6 +4149,7 @@
   <string name="yield_module_balance_info_sheet_subtitle">Sus fondos se suministran actualmente al protocolo Aave, pero puede gestionarlos en cualquier momento.</string>
   <string name="yield_module_balance_info_sheet_title">Su %s está depositado en Aave</string>
   <string name="yield_module_chart_loading_error">No se puede cargar el gráfico...</string>
+  <string name="yield_module_claim_go_to_yield_button">Ir al rendimiento</string>
   <string name="yield_module_deposit_error_notification_title">El suministro de %1$s %2$s a Aave está pendiente.</string>
   <string name="yield_module_disable_button">Desactivar el modo de rendimiento</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
@@ -4160,6 +4177,7 @@
   <string name="yield_module_high_network_fees_notification_description">Las comisiones son más altas de lo habitual debido a la alta actividad del mercado. Puede continuar ahora o volver a consultar más tarde cuando las comisiones sean más bajas.</string>
   <string name="yield_module_high_network_fees_notification_title">Tarifas de red elevadas</string>
   <string name="yield_module_historical_returns">Rendimientos históricos</string>
+  <string name="yield_module_incentive_chart_average_apy">APY promedio</string>
   <string name="yield_module_main_promo_button">Pruebe el Modo Rendimiento</string>
   <string name="yield_module_main_promo_subtitle">Saque partido a las monedas que no utiliza. Sin plazos mínimos de bloqueo, retírelas cuando quiera.</string>
   <string name="yield_module_main_promo_title">Gana con tu cripto hasta un %1$s%% APY</string>

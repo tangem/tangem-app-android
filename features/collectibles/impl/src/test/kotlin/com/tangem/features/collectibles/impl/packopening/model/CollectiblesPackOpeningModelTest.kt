@@ -24,6 +24,9 @@ import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.TangemToastMessage
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusSupplier
+import com.tangem.domain.collectibles.models.BuybackBlockaidVerdict
+import com.tangem.domain.collectibles.models.CollectibleBuybackTx
+import com.tangem.domain.collectibles.models.PreparedBuyback
 import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleGachaMachine
@@ -1292,6 +1295,7 @@ internal class CollectiblesPackOpeningModelTest {
         @BeforeEach
         fun setUpBuyback() {
             coEvery { getBuybackOfferUseCase(USER_WALLET_ID, PACK.nftAddress) } returns OFFER.right()
+            coEvery { buybackCollectibleUseCase.prepare(userWallet, PACK.nftAddress) } returns PREPARED.right()
             videoLoadState.value = VideoLoadState.Failed
         }
 
@@ -1369,7 +1373,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN the sale completes WHEN sell back tapped THEN machine details opens with a success toast`() =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
+                coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
                 val model = openPack()
 
                 // Act
@@ -1395,7 +1399,7 @@ internal class CollectiblesPackOpeningModelTest {
         @Test
         fun `GIVEN a sale in progress WHEN back, close or keep card tapped THEN the screen stays`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(any(), any()) } coAnswers { awaitCancellation() }
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
             val model = openPack()
 
             // Act
@@ -1432,7 +1436,7 @@ internal class CollectiblesPackOpeningModelTest {
                 assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
                 assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
-                coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
+                coVerify(exactly = 0) { buybackCollectibleUseCase.prepare(any(), any()) }
                 verify(exactly = 0) { router.pop() }
             }
 
@@ -1440,7 +1444,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN the region check fails WHEN sell back tapped THEN the sale starts`() = runTest {
             // Arrange
             coEvery { getRegionStatusUseCase(USER_WALLET_ID, any()) } returns CollectiblesRegionStatus.Unknown
-            coEvery { buybackCollectibleUseCase(userWallet, PACK.nftAddress) } returns Unit.right()
+            coEvery { buybackCollectibleUseCase.confirm(userWallet, PREPARED) } returns Unit.right()
             val model = openPack()
 
             // Act
@@ -1448,13 +1452,13 @@ internal class CollectiblesPackOpeningModelTest {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { buybackCollectibleUseCase(userWallet, PACK.nftAddress) }
+            coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, PREPARED) }
         }
 
         @Test
         fun `GIVEN a sale in progress WHEN sell back tapped again THEN no second sale starts`() = runTest {
             // Arrange
-            coEvery { buybackCollectibleUseCase(any(), any()) } coAnswers { awaitCancellation() }
+            coEvery { buybackCollectibleUseCase.prepare(any(), any()) } coAnswers { awaitCancellation() }
             val model = openPack()
 
             // Act
@@ -1464,15 +1468,35 @@ internal class CollectiblesPackOpeningModelTest {
             runCurrent()
 
             // Assert
-            coVerify(exactly = 1) { buybackCollectibleUseCase(any(), any()) }
+            coVerify(exactly = 1) { buybackCollectibleUseCase.prepare(any(), any()) }
         }
+
+        @Test
+        fun `GIVEN the transaction cannot be prepared WHEN sell back tapped THEN the user stays on the card`() =
+            runTest {
+                // Arrange
+                coEvery { buybackCollectibleUseCase.prepare(any(), any()) } returns BuybackError.Unexpected.left()
+                val model = openPack()
+
+                // Act
+                model.reveal().onSellBackClick()
+                runCurrent()
+
+                // Assert
+                assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
+                verify(exactly = 1) {
+                    messageSender.send(errorToast(resourceReference(R.string.unexpected_error_description)))
+                }
+                verify(exactly = 0) { router.pop() }
+                coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+            }
 
         @ParameterizedTest
         @ProvideTestModels
         fun `GIVEN a failed sale WHEN sell back tapped THEN the user stays on the card`(model: FailedSaleModel) =
             runTest {
                 // Arrange
-                coEvery { buybackCollectibleUseCase(any(), any()) } returns model.failure.left()
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns model.failure.left()
                 val packOpening = openPack()
 
                 // Act
@@ -1512,7 +1536,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN the sale is not confirmed WHEN no offer comes back THEN it is not asked again`() = runTest {
             // Arrange
             coEvery { getBuybackOfferUseCase(any(), any()) } returnsMany listOf(OFFER.right(), null.right())
-            coEvery { buybackCollectibleUseCase(any(), any()) } returns BuybackError.NotConfirmed.left()
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns BuybackError.NotConfirmed.left()
             val model = openPack()
 
             // Act
@@ -1533,7 +1557,7 @@ internal class CollectiblesPackOpeningModelTest {
         fun `GIVEN the sale is not confirmed WHEN the offer comes back THEN sell back is available again`() = runTest {
             // Arrange
             coEvery { getBuybackOfferUseCase(any(), any()) } returns OFFER.right()
-            coEvery { buybackCollectibleUseCase(any(), any()) } returns BuybackError.NotConfirmed.left()
+            coEvery { buybackCollectibleUseCase.confirm(any(), any()) } returns BuybackError.NotConfirmed.left()
             val model = openPack()
 
             // Act
@@ -1561,6 +1585,158 @@ internal class CollectiblesPackOpeningModelTest {
                 router.pop()
             }
             model.onDestroy()
+        }
+
+        @Nested
+        @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+        inner class BuybackBlockaid {
+
+            @ParameterizedTest
+            @MethodSource("flaggedVerdicts")
+            fun `GIVEN a flagged transaction WHEN sell back tapped THEN the warning is shown and nothing is signed`(
+                verdict: BuybackBlockaidVerdict,
+            ) = runTest {
+                // Arrange
+                stubPrepared(verdict)
+                val model = openPack()
+                val isSheetShown = model.observeBuybackBlockaidSheet()
+
+                // Act
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isSheetShown()).isTrue()
+                coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+            }
+
+            @ParameterizedTest
+            @MethodSource("unflaggedVerdicts")
+            fun `GIVEN an unflagged transaction WHEN sell back tapped THEN it is signed without the warning`(
+                verdict: BuybackBlockaidVerdict,
+            ) = runTest {
+                // Arrange
+                val prepared = stubPrepared(verdict)
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+                val model = openPack()
+                val isSheetShown = model.observeBuybackBlockaidSheet()
+
+                // Act
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isSheetShown()).isFalse()
+                coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, prepared) }
+            }
+
+            @Test
+            fun `GIVEN the warning WHEN cancel tapped THEN the sale stops and the offer is back`() = runTest {
+                // Arrange
+                stubPrepared(BuybackBlockaidVerdict.Warning)
+                val model = openPack()
+                val isSheetShown = model.observeBuybackBlockaidSheet()
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+
+                // Act
+                model.buybackBlockaidSheetUM.secondaryButton!!.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isSheetShown()).isFalse()
+                assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
+                coVerify(exactly = 0) { buybackCollectibleUseCase.confirm(any(), any()) }
+            }
+
+            @Test
+            fun `GIVEN the warning WHEN continue anyway tapped THEN the flagged transaction is signed`() = runTest {
+                // Arrange
+                val prepared = stubPrepared(BuybackBlockaidVerdict.Malicious)
+                coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+                val model = openPack()
+                val isSheetShown = model.observeBuybackBlockaidSheet()
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+
+                // Act
+                model.buybackBlockaidSheetUM.primaryButton.onClick()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(isSheetShown()).isFalse()
+                coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(userWallet, prepared) }
+            }
+
+            @Test
+            fun `GIVEN continue anyway tapped WHEN the sheet reports its dismissal late THEN the sale goes on`() =
+                runTest {
+                    // Arrange
+                    stubPrepared(BuybackBlockaidVerdict.Warning)
+                    coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
+                    val model = openPack()
+                    model.reveal().onSellBackClick()
+                    advanceUntilIdle()
+                    val sheet = model.buybackBlockaidSheetUM
+
+                    // Act
+                    sheet.primaryButton.onClick()
+                    sheet.onClose()
+                    advanceUntilIdle()
+
+                    // Assert
+                    assertThat(model.reveal().sellBack).isEqualTo(IN_PROGRESS_BUTTON)
+                    coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(any(), any()) }
+                }
+
+            @Test
+            fun `GIVEN an unanswered warning WHEN the component is recreated THEN the sheet is restored`() = runTest {
+                // Arrange
+                stubPrepared(BuybackBlockaidVerdict.Warning)
+                val model = openPack()
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+                val isRestoredSheetShown = model.observeBuybackBlockaidSheet()
+
+                // Act
+                model.restoreBuybackBlockaidSheet()
+
+                // Assert
+                assertThat(isRestoredSheetShown()).isTrue()
+            }
+
+            @Test
+            fun `GIVEN an answered warning WHEN the component is recreated THEN nothing is restored`() = runTest {
+                // Arrange
+                stubPrepared(BuybackBlockaidVerdict.Warning)
+                val model = openPack()
+                model.reveal().onSellBackClick()
+                advanceUntilIdle()
+                model.buybackBlockaidSheetUM.secondaryButton!!.onClick()
+                val isRestoredSheetShown = model.observeBuybackBlockaidSheet()
+
+                // Act
+                model.restoreBuybackBlockaidSheet()
+
+                // Assert
+                assertThat(isRestoredSheetShown()).isFalse()
+            }
+
+            private fun stubPrepared(verdict: BuybackBlockaidVerdict): PreparedBuyback {
+                val prepared = PREPARED.copy(verdict = verdict)
+                coEvery { buybackCollectibleUseCase.prepare(any(), any()) } returns prepared.right()
+                return prepared
+            }
+
+            private fun CollectiblesPackOpeningModel.observeBuybackBlockaidSheet(): () -> Boolean {
+                var shown: Unit? = null
+                buybackBlockaidNavigation.subscribe { event -> shown = event.transformer(shown) }
+                return { shown != null }
+            }
+
+            private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Warning, BuybackBlockaidVerdict.Malicious)
+
+            private fun unflaggedVerdicts() = listOf(BuybackBlockaidVerdict.Safe, BuybackBlockaidVerdict.Unchecked)
         }
 
         /**
@@ -1672,6 +1848,15 @@ internal class CollectiblesPackOpeningModelTest {
         const val BUYBACK_POLLING_DELAY_MS = 5_000L
         val AMOUNT = BigDecimal("42.50")
         val OFFER = CollectibleBuybackOffer(amount = AMOUNT, expiresAt = null)
+        val PREPARED = PreparedBuyback(
+            tx = CollectibleBuybackTx(
+                buybackId = "buyback-id",
+                memo = "memo",
+                amount = BigDecimal("42.5"),
+                transaction = "AQID",
+            ),
+            verdict = BuybackBlockaidVerdict.Safe,
+        )
 
         val AVAILABLE_BUTTON = SellBackButtonUM(
             textRef = resourceReference(R.string.collectibles_open_pack_sell_back_button, wrappedList("$42.50")),

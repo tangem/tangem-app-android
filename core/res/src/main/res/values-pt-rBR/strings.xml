@@ -4048,7 +4048,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">Você está enviando %1$s, incluindo uma taxa de %3$s pela rede %2$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d de %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">Enviando %s</string>
+  <string name="tangempay_withdraw_bank_success_title">%s está a caminho</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Sua conta</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">Conta de terceiros</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Tipo de transferência</string>
@@ -4153,6 +4153,7 @@
   <string name="transaction_history_empty_transactions">Você ainda não possui nenhuma transação.</string>
   <string name="transaction_history_enabling_yield_mode">Ativando o modo de rendimento</string>
   <string name="transaction_history_error_failed_to_load">Falha ao carregar o histórico de transações.\nClique no botão de recarregar para atualizar as informações.</string>
+  <string name="transaction_history_expected_by">Previsto para %s</string>
   <string name="transaction_history_fee_for_operation">Para a operação</string>
   <string name="transaction_history_fee_for_operation_name">Para %s</string>
   <string name="transaction_history_fee_for_sending">Para envio</string>
@@ -4171,6 +4172,7 @@
   <string name="transaction_history_operation">Operação</string>
   <string name="transaction_history_pending">Pendente</string>
   <string name="transaction_history_pending_send">Envio pendente</string>
+  <string name="transaction_history_returned">Devolvido</string>
   <string name="transaction_history_rewards_restaked">Recompensas redefinidas</string>
   <string name="transaction_history_rewards_restaking">Recompensas por reconfiguração</string>
   <string name="transaction_history_staking_reward">Recompensa de staking</string>
@@ -4208,6 +4210,8 @@
   <string name="transaction_history_transaction_validator">validador: %s</string>
   <string name="transaction_history_unlimited">Ilimitado</string>
   <string name="transaction_history_unlimited_amount">Ilimitado %s</string>
+  <string name="transaction_history_unwrapped">%s desembrulhado</string>
+  <string name="transaction_history_withdrawal_in_progress">Saque em andamento</string>
   <string name="transaction_history_withdrawn">Saque realizado</string>
   <string name="transaction_notifications_warning_description">As notificações estão ativadas, mas não funcionarão até que você as permita nas configurações do seu dispositivo.</string>
   <string name="transaction_notifications_warning_title">Notificações de transação</string>

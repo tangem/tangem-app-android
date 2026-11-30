@@ -355,6 +355,9 @@
   <string name="collectibles_auto_buyback_message">Your common card was bought back instantly. %s is in your balance</string>
   <string name="collectibles_auto_buyback_open_again_button">Open again for %s</string>
   <string name="collectibles_auto_buyback_title">Buyback complete</string>
+  <string name="collectibles_buyback_warning_continue_button">Continue anyway</string>
+  <string name="collectibles_buyback_warning_description">An address in this transaction was flagged by our security check.</string>
+  <string name="collectibles_buyback_warning_title">Proceed with caution</string>
   <string name="collectibles_card_details_accept_buyback_button">Accept buyback for %s</string>
   <string name="collectibles_card_details_buyback_available_hours">Buyback is available for %1$dh %2$dm</string>
   <string name="collectibles_card_details_buyback_available_minutes">Buyback is available for %dm</string>
@@ -1135,6 +1138,9 @@
   <string name="for_you_earn_opportunities_no_available_tokens">Get up to %1$s annually</string>
   <string name="for_you_earn_opportunities_tokens_rewards">Max potential rewards %1$s</string>
   <string name="for_you_earn_per_year">%1$s/year</string>
+  <string name="for_you_period_24_hours">24 hours</string>
+  <string name="for_you_period_month">Month</string>
+  <string name="for_you_period_week">Week</string>
   <string name="for_you_portfolio_review_title">Portfolio review</string>
   <string name="for_you_title">For You</string>
   <string name="force_update_action">Update now</string>
@@ -2399,6 +2405,7 @@
   <string name="prediction_main_empty_positions_title">You don’t have active predictions</string>
   <string name="prediction_main_events_load_error">Failed to load events.\nTap to reload</string>
   <string name="prediction_main_explore_events">Explore Events</string>
+  <string name="prediction_main_menu_how_it_works">How it works</string>
   <string name="prediction_main_subtitle">US Dollars</string>
   <string name="prediction_main_title">Predictions</string>
   <string name="prediction_main_total_balance">Total Balance</string>
@@ -2440,6 +2447,8 @@
   <string name="prediction_match_card_totals">Totals</string>
   <string name="prediction_match_card_two_point_conversions">Total two-point conversions</string>
   <string name="prediction_match_my_bets_title">My bets</string>
+  <string name="prediction_match_my_positions_title">My positions</string>
+  <string name="prediction_match_my_predictions_title">My predictions</string>
   <string name="prediction_match_next_line">Next line</string>
   <string name="prediction_match_over_short">O</string>
   <string name="prediction_match_previous_line">Previous line</string>
@@ -2447,6 +2456,14 @@
   <plurals name="prediction_match_see_my_bets">
     <item quantity="one">See my %d bet</item>
     <item quantity="other">See my %d bets</item>
+  </plurals>
+  <plurals name="prediction_match_see_my_positions">
+    <item quantity="one">See my %d position</item>
+    <item quantity="other">See my %d positions</item>
+  </plurals>
+  <plurals name="prediction_match_see_my_predictions">
+    <item quantity="one">See my %d prediction</item>
+    <item quantity="other">See my %d predictions</item>
   </plurals>
   <string name="prediction_match_tab_exact_margin">Exact margin</string>
   <string name="prediction_match_tab_exact_score">Exact score</string>
@@ -4053,7 +4070,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">You are sending %1$s including a %2$s fee of %3$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d of %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">Sending %s</string>
+  <string name="tangempay_withdraw_bank_success_title">%s is on its way</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Your account</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">3rd-party account</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Type of transfer</string>
@@ -4114,16 +4131,21 @@
   <string name="token_details_yield_enabled_title">Yield enabled</string>
   <string name="token_market_metrics_no_data">N/A</string>
   <string name="token_receive_show_qr_code_title">Show QR code</string>
+  <string name="token_summary_can_not_load_data_of_token">Can\'t load data of the token</string>
   <string name="token_summary_can_not_load_token">Can’t load the token data</string>
   <string name="token_summary_galaxy_score_description">Galaxy Score™ combines asset performance, sentiment and social activity into a single 0 to 100 score that reflects overall asset health.\n\nA higher Galaxy Score™ suggests that the asset is experiencing strong engagement and positive sentiment.\n\nInterpretation logic:\nPositive ≧70\nNeutral 31–69\nNegative ≦30\n\nSource: lunarcrush.com\nFor reference only. Not investment advice.</string>
   <string name="token_summary_go_to_swap_button">Go to swap</string>
+  <string name="token_summary_go_to_token_summary_button">Go to token summary</string>
   <string name="token_summary_last_update_subtitle">Last update: %1$s</string>
   <string name="token_summary_ma_cross_description">MA Cross (Moving Average Cross) is a technical analysis indicator comparing the 50-day and 200-day simple moving averages of the asset price. It shows whether the asset trades above or below its long-term trend.\n\nInterpretation logic:\nPositive: 50 SMA &gt; 200 SMA by more than 0.5%\nNeutral: within 0.5% of each other\nNegative: 50 SMA &lt; 200 SMA by more than 0.5%\n\nPlease note:\nIndicator calculated on the USD price feed.\n1-day periods are used regardless of the timeframe.\nThe percentage by which the 50 SMA is above or below the 200 SMA is displayed.\n\nSource: taapi.io\nFor reference only. Not investment advice.</string>
   <string name="token_summary_macd_description">MACD (Moving Average Convergence Divergence) is a technical analysis indicator aiming to show whether an asset\'s momentum is strengthening or weakening.\n\nThe MACD Histogram is the MACD Line minus the Signal Line. The MACD Line is the difference between the 12-period and 26-period exponential moving averages of the price. The Signal Line is the 9-period exponential moving average.\n\nInterpretation logic:\nPositive: histogram &gt; 0 and rising, or just crossed above 0\nNegative: histogram &lt; 0 and falling, or just crossed below 0\nNeutral: any other state\n\nCalculation notes:\nIndicator calculated on the USD price feed.\nPeriods used: day — 1h, week — 4h, month — 1d.\nThe latest MACD Histogram value is displayed.\n\nSource: taapi.io\nFor reference only. Not investment advice.</string>
   <string name="token_summary_negative_outlook_title">Negative outlook</string>
   <string name="token_summary_neutral_outlook_title">Neutral outlook</string>
+  <string name="token_summary_not_enough_indicators">Not enough indicators to calculate token outlook</string>
+  <string name="token_summary_outlook_info_description">This outlook sums up the 5 indicators below for the selected period. Each Positive indicator moves the marker one step right, each Negative one moves it one step left, and Neutral ones don\'t move it. Tap \"Info\" next to an indicator to see how it\'s calculated. For information only. Not financial advice.</string>
   <string name="token_summary_outlook_is_not_available">Outlook is not available for this token</string>
   <string name="token_summary_positive_outlook_title">Positive outlook</string>
+  <string name="token_summary_price_period_format">%1$s – Now</string>
   <string name="token_summary_rsi_description">RSI (Relative Strength Index) is a technical analysis indicator measuring the speed and magnitude of recent price changes. It may suggest whether an asset has been bought or sold too heavily over the last 14 periods, flagging potential overbought or oversold conditions. A lower RSI means higher upside potential.\n\nInterpretation logic:\nPositive ≦30\nNeutral 30–70\nNegative ≧70\n\nCalculation notes:\nIndicator calculated on the USD price feed.\nPeriods used: day — 1h, week — 4h, month — 1d.\n\nSource: taapi.io\nFor reference only. Not investment advice.</string>
   <string name="token_summary_sentiment_description">Sentiment scores the tone of social media posts about the asset on a 0 to 100 scale, weighted by engagement, where higher means more positive discussion.\n\nInterpretation logic:\nPositive ≧70\nNeutral 31–69\nNegative ≦30\n\nSource: lunarcrush.com\nFor reference only. Not investment advice.</string>
   <string name="token_summary_title">Market indicators • beta</string>
@@ -4805,6 +4827,7 @@
   <string name="yield_module_incentive_chart_powered_by_title">Powered by Merkl</string>
   <string name="yield_module_incentive_chart_sheet_title">Incentivized yield</string>
   <string name="yield_module_incentives_provider">Merkl</string>
+  <string name="yield_module_joint_signatures_description">Yield mode will be enabled automatically once %1$s of %2$s members approve it</string>
   <string name="yield_module_main_promo_button">Try Yield Mode</string>
   <string name="yield_module_main_promo_subtitle">Put idle coins to work. No lockups, withdraw anytime.</string>
   <string name="yield_module_main_promo_title">Earn with your crypto up to %1$s%% APY</string>
