@@ -15,6 +15,8 @@ import com.tangem.data.collectibles.converter.CollectibleNftConverter
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsFetcher
 import com.tangem.data.collectibles.flow.DefaultCollectiblesActiveTxsProducer
 import com.tangem.data.collectibles.DefaultCollectiblesInventoryRepository
+import com.tangem.data.collectibles.DefaultCollectiblesActivityLogRepository
+import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogRepository
 import com.tangem.data.collectibles.store.CollectiblesInventoryDTO
 import com.tangem.data.collectibles.store.CollectiblesInventoryStore
 import com.tangem.data.collectibles.store.CollectiblesActiveTxsStore
@@ -98,6 +100,12 @@ internal interface CollectiblesDataModule {
     @Binds
     @Singleton
     fun bindGachaVaultRepository(impl: DefaultGachaVaultRepository): GachaVaultRepository
+
+    @Binds
+    @Singleton
+    fun bindCollectiblesActivityLogRepository(
+        impl: DefaultCollectiblesActivityLogRepository,
+    ): CollectiblesActivityLogRepository
 
     @Binds
     @Singleton

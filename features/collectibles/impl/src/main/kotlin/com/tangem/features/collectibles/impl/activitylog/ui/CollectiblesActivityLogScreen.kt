@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.loader.TangemLoader
+import com.tangem.core.ui.ds2.loader.TangemLoaderSize
 import com.tangem.core.ui.ds2.scaffold.TangemTopBarScaffold
 import com.tangem.core.ui.ds2.shimmers.ProvideTangemShimmer
 import com.tangem.core.ui.ds2.shimmers.TangemShimmer
@@ -46,8 +49,9 @@ import com.tangem.features.collectibles.impl.activitylog.ui.preview.Collectibles
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ActivityItemUM
 import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.ContentUM
+import com.tangem.features.collectibles.impl.activitylog.ui.state.CollectiblesActivityLogUM.NextPageUM
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesStatus
-import kotlinx.collections.immutable.ImmutableList
 
 @Composable
 internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, modifier: Modifier = Modifier) {
@@ -81,12 +85,14 @@ internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, mod
         when (content) {
             ContentUM.Loading -> ActivityLogSkeleton(contentPadding = contentPadding)
             is ContentUM.Content -> ActivityLogList(
-                items = content.items,
+                content = content,
                 isBalanceHidden = state.isBalanceHidden,
                 listState = listState,
                 contentPadding = contentPadding,
+                onLoadMore = state.onLoadMore,
             )
-            is ContentUM.Error -> ActivityLogError(
+            is ContentUM.Error -> ActivityLogStatus(
+                message = resourceReference(R.string.common_something_went_wrong),
                 onReloadClick = content.onReloadClick,
                 contentPadding = contentPadding,
             )
@@ -96,11 +102,14 @@ internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, mod
 
 @Composable
 private fun ActivityLogList(
-    items: ImmutableList<ActivityItemUM>,
+    content: ContentUM.Content,
     isBalanceHidden: Boolean,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onLoadMore: () -> Unit,
 ) {
+    CollectiblesLoadMoreEffect(listState = listState, isEnabled = true, onLoadMore = onLoadMore)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -109,7 +118,7 @@ private fun ActivityLogList(
             bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
     ) {
-        items(items = items, key = ActivityItemUM::key, contentType = { item -> item::class }) { item ->
+        items(items = content.items, key = ActivityItemUM::key, contentType = { item -> item::class }) { item ->
             when (item) {
                 is ActivityItemUM.Gap -> Spacer(modifier = Modifier.height(DAY_SPACING))
                 is ActivityItemUM.DayHeader -> DayHeading(
@@ -124,6 +133,30 @@ private fun ActivityLogList(
                 )
                 is ActivityItemUM.Event -> TangemTransactionRow(state = item.row, isBalanceHidden = isBalanceHidden)
             }
+        }
+        nextPageItem(nextPage = content.nextPage)
+    }
+}
+
+private fun LazyListScope.nextPageItem(nextPage: NextPageUM) {
+    when (nextPage) {
+        NextPageUM.Idle -> Unit
+        NextPageUM.Loading -> item(key = NEXT_PAGE_KEY, contentType = NEXT_PAGE_KEY) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TangemLoader(color = TangemTheme.colors3.icon.primary, size = TangemLoaderSize.X24)
+            }
+        }
+        is NextPageUM.Error -> item(key = NEXT_PAGE_ERROR_KEY, contentType = NEXT_PAGE_ERROR_KEY) {
+            CollectiblesStatus(
+                message = resourceReference(R.string.common_unable_to_load),
+                onReloadClick = nextPage.onRetryClick,
+                modifier = Modifier.padding(vertical = 16.dp),
+            )
         }
     }
 }
@@ -181,7 +214,7 @@ private fun DayHeadingSkeleton(topSpacing: Dp) {
 }
 
 @Composable
-private fun ActivityLogError(onReloadClick: () -> Unit, contentPadding: PaddingValues) {
+private fun ActivityLogStatus(message: TextReference, onReloadClick: (() -> Unit)?, contentPadding: PaddingValues) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -192,7 +225,7 @@ private fun ActivityLogError(onReloadClick: () -> Unit, contentPadding: PaddingV
             contentAlignment = Alignment.Center,
         ) {
             CollectiblesStatus(
-                message = resourceReference(R.string.common_something_went_wrong),
+                message = message,
                 onReloadClick = onReloadClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -203,6 +236,8 @@ private fun ActivityLogError(onReloadClick: () -> Unit, contentPadding: PaddingV
 private val DAY_SPACING = 32.dp
 private const val SKELETON_DAYS = 2
 private const val SKELETON_EVENTS_PER_DAY = 4
+private const val NEXT_PAGE_KEY = "nextPage"
+private const val NEXT_PAGE_ERROR_KEY = "nextPageError"
 
 /**
  * Whether the heading has entered the band under the top bar, where the pinned day overlay draws it sharp over the
@@ -237,6 +272,8 @@ private class CollectiblesActivityLogStateProvider : PreviewParameterProvider<Co
     override val values = sequenceOf(
         CollectiblesActivityLogPreviewData.content,
         CollectiblesActivityLogPreviewData.balanceHidden,
+        CollectiblesActivityLogPreviewData.nextPageLoading,
+        CollectiblesActivityLogPreviewData.nextPageError,
         CollectiblesActivityLogPreviewData.loading,
         CollectiblesActivityLogPreviewData.error,
     )

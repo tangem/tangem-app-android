@@ -63,15 +63,7 @@ internal class CollectiblesActivityDetailsModel @Inject constructor(
 
     private fun loadDetails() {
         modelScope.launch {
-            val event = getActivityEventUseCase(userWalletId = params.userWalletId, eventId = params.eventId).fold(
-                ifLeft = { error ->
-                    TangemLogger.e("Collectibles: activity event failed to load", error.cause)
-                    params.callback.onDetailsDismissRequest()
-                    return@launch
-                },
-                ifRight = { event -> event },
-            )
-
+            val event = getActivityEventUseCase(userWalletId = params.userWalletId, eventId = params.eventId)
             if (event == null) {
                 TangemLogger.e("Collectibles: no activity event ${params.eventId}")
                 params.callback.onDetailsDismissRequest()
