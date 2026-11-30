@@ -70,6 +70,8 @@ internal object CollectiblesActivityLogPreviewData {
             nextPage = NextPageUM.Idle,
         ),
         isBalanceHidden = false,
+        isRefreshing = false,
+        onRefresh = {},
         onLoadMore = {},
         onCloseClick = {},
     )
@@ -87,6 +89,8 @@ internal object CollectiblesActivityLogPreviewData {
     val loading = content.copy(content = ContentUM.Loading)
 
     val error = content.copy(content = ContentUM.Error(onReloadClick = {}))
+
+    val empty = content.copy(content = ContentUM.Empty)
 
     private fun addressEvent(id: String, isIncoming: Boolean, amount: String) = ActivityItemUM.Event(
         row = TangemTransactionRow.State.Content(

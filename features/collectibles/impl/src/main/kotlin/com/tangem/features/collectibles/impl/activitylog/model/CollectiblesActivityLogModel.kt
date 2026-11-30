@@ -7,6 +7,10 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
 import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogManager
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
@@ -23,14 +27,21 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 @ModelScoped
 internal class CollectiblesActivityLogModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val router: Router,
+    private val messageSender: UiMessageSender,
     activityLogManagerFactory: CollectiblesActivityLogManager.Factory,
     private val clearShownActivityEventsUseCase: ClearShownCollectibleActivityEventsUseCase,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
@@ -38,25 +49,35 @@ internal class CollectiblesActivityLogModel @Inject constructor(
 ) : Model(), CollectiblesActivityDetailsComponent.ModelCallback {
 
     private val params = paramsContainer.require<CollectiblesActivityLogComponent.Params>()
-
     private val itemsConverter = CollectiblesActivityItemsConverter(onEventClick = ::onEventClick)
-
     private val activityLog = activityLogManagerFactory.create(userWalletId = params.userWalletId, scope = modelScope)
 
+    private val logState: StateFlow<CollectiblesActivityLogState> = activityLog.state
+        .stateIn(
+            scope = modelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = CollectiblesActivityLogState.Loading,
+        )
+
     val uiState: StateFlow<CollectiblesActivityLogUM> = combine(
-        flow = activityLog.state,
+        flow = logState,
         flow2 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
     ) { state, isBalanceHidden ->
-        createUiState(content = toContentUM(state), isBalanceHidden = isBalanceHidden)
+        createUiState(
+            content = toContentUM(state),
+            isBalanceHidden = isBalanceHidden,
+            isRefreshing = state is CollectiblesActivityLogState.Content && state.isRefreshing,
+        )
     }.stateIn(
         scope = modelScope,
         started = SharingStarted.Eagerly,
-        initialValue = createUiState(content = ContentUM.Loading, isBalanceHidden = false),
+        initialValue = createUiState(content = ContentUM.Loading, isBalanceHidden = false, isRefreshing = false),
     )
 
     val bottomSheetNavigation = SlotNavigation<CollectiblesActivityLogBottomSheetConfig>()
 
     init {
+        notifyRefreshFailures()
         refresh()
     }
 
@@ -77,12 +98,31 @@ internal class CollectiblesActivityLogModel @Inject constructor(
         modelScope.launch { activityLog.loadMore() }
     }
 
+    private fun notifyRefreshFailures() {
+        logState
+            .map { state -> state is CollectiblesActivityLogState.Content && state.isRefreshFailed }
+            .distinctUntilChanged()
+            .filter { isRefreshFailed -> isRefreshFailed }
+            .onEach {
+                messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+            }
+            .launchIn(modelScope)
+    }
+
     private fun toContentUM(state: CollectiblesActivityLogState): ContentUM = when (state) {
         CollectiblesActivityLogState.Loading -> ContentUM.Loading
         is CollectiblesActivityLogState.Error -> ContentUM.Error(onReloadClick = ::refresh)
-        is CollectiblesActivityLogState.Content -> ContentUM.Content(
+        is CollectiblesActivityLogState.Content -> toContentUM(state)
+    }
+
+    private fun toContentUM(state: CollectiblesActivityLogState.Content): ContentUM {
+        if (state.events.isEmpty()) return ContentUM.Empty
+        return ContentUM.Content(
             items = itemsConverter.convert(state.events),
-            nextPage = toNextPageUM(state.nextPage),
+            nextPage = when {
+                state.isRefreshing -> NextPageUM.Loading
+                else -> toNextPageUM(state.nextPage)
+            },
         )
     }
 
@@ -92,12 +132,15 @@ internal class CollectiblesActivityLogModel @Inject constructor(
         NextPage.Failed -> NextPageUM.Error(onRetryClick = ::loadMore)
     }
 
-    private fun createUiState(content: ContentUM, isBalanceHidden: Boolean) = CollectiblesActivityLogUM(
-        content = content,
-        isBalanceHidden = isBalanceHidden,
-        onLoadMore = ::loadMore,
-        onCloseClick = ::onCloseClick,
-    )
+    private fun createUiState(content: ContentUM, isBalanceHidden: Boolean, isRefreshing: Boolean) =
+        CollectiblesActivityLogUM(
+            content = content,
+            isBalanceHidden = isBalanceHidden,
+            isRefreshing = isRefreshing,
+            onRefresh = ::refresh,
+            onLoadMore = ::loadMore,
+            onCloseClick = ::onCloseClick,
+        )
 
     private fun onEventClick(event: CollectibleActivityEvent) {
         bottomSheetNavigation.activate(CollectiblesActivityLogBottomSheetConfig.Details(eventId = event.id))
