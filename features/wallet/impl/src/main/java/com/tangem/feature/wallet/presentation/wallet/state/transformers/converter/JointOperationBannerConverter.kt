@@ -48,17 +48,17 @@ internal class JointOperationBannerConverter(
     }
 
     private fun title(operation: JointPendingOperation): TextReference {
-        val currencyName = operation.transfer.currency.name
+        val currencySymbol = operation.transfer.currency.symbol
 
         return if (operation.isOwn) {
             resourceReference(
                 id = CoreUiR.string.joint_operation_banner_title_own,
-                formatArgs = wrappedList(currencyName),
+                formatArgs = wrappedList(currencySymbol),
             )
         } else {
             resourceReference(
                 id = CoreUiR.string.joint_operation_banner_title,
-                formatArgs = wrappedList(initiatorOf(operation), currencyName),
+                formatArgs = wrappedList(initiatorOf(operation), currencySymbol),
             )
         }
     }
