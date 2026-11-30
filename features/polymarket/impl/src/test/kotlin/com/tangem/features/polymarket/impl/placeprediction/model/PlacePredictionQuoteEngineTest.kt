@@ -13,6 +13,8 @@ import com.tangem.features.polymarket.impl.placeprediction.entity.OrderSideUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SellPositionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isReadyToPlace
+import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
+import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -409,6 +411,26 @@ internal class PlacePredictionQuoteEngineTest : PlacePredictionModelTestBase() {
             // Assert
             assertThat(uiState.value.market.title).isEqualTo("Spread -1.5")
             assertThat(uiState.value.market.outcomeTitle).isEqualTo("Yes")
+            coVerify(exactly = 0) { getEventUseCase(any(), eventId = any()) }
+        }
+
+    @Test
+    fun `GIVEN a position of a match's child event WHEN sale starts THEN resolution date is read off the match`() =
+        runTest {
+            // Arrange
+            val end = Instant.parse("2026-12-01T20:00:00Z")
+            val market = createEvent().markets.single().copy(endDate = end.toString())
+            coEvery { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) } returns
+                createPosition().copy(parentEventId = "match").right()
+            coEvery { getSoccerEventUseCase(USER_WALLET_ID, "match") } returns
+                soccerEvent(listOf(threeWayCard().copy(markets = listOf(market)))).right()
+
+            // Act
+            val (_, uiState) = createEngine(params = SELL_PARAMS)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(uiState.value.market.resolutionDateMillis).isEqualTo(end.toEpochMilli())
             coVerify(exactly = 0) { getEventUseCase(any(), eventId = any()) }
         }
 

@@ -42,6 +42,7 @@ data class PolymarketActivity(
         val tradeCount: Int,
     )
 
+    /** @property parentEventId the match a child event belongs to; a child event cannot be read by [eventId] */
     data class Event(
         val eventId: String,
         val slug: String,
@@ -49,6 +50,7 @@ data class PolymarketActivity(
         val icon: String?,
         val image: String?,
         val endDate: Instant?,
+        val parentEventId: String? = null,
     )
 }
 
