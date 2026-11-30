@@ -20,6 +20,8 @@ dependencies {
     api(deps.androidx.fragment)
     implementation(deps.androidx.datastore)
     implementation(deps.moshi)
+    implementation(deps.okHttp)
+    implementation(deps.retrofit)
     kapt(deps.moshi.kotlin.codegen)
     // endregion
 
@@ -37,6 +39,8 @@ dependencies {
 
     // region Core modules
     implementation(projects.core.local)
+    implementation(projects.core.remote)
+    implementation(projects.libs.auth)
     implementation(projects.store.datasource)
     implementation(projects.core.utils)
     // endregion
