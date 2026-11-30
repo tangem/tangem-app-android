@@ -180,7 +180,11 @@ internal class PolymarketSessionKeyRenewal(
         block: suspend SessionKeyOperationScope.() -> T,
     ): T {
         val result = either {
-            SessionKeyOperationScope(raise = this, collector = this@endingPendingWhenSettled).block()
+            SessionKeyOperationScope(
+                raise = this,
+                collector = this@endingPendingWhenSettled,
+                walletLink = this@endingPendingWhenSettled.walletLink,
+            ).block()
         }
         val isSettled = result.fold(
             ifLeft = { it.provesPairUnusable() && !pending.mayStillLand(clock.millis()) },
