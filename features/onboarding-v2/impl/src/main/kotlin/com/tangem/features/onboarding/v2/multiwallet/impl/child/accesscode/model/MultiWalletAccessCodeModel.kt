@@ -68,6 +68,7 @@ internal class MultiWalletAccessCodeModel @Inject constructor(
                     state.copy(
                         step = MultiWalletAccessCodeUM.Step.AccessCode,
                         accessCodeSecond = TextFieldValue(""),
+                        hasCodesNotMatchError = false,
                     )
                 }
             }

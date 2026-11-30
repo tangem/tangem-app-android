@@ -241,7 +241,7 @@ private fun EnterContent(state: MultiWalletAccessCodeUM, isReEnter: Boolean) {
             value = if (isReEnter) state.accessCodeSecond else state.accessCodeFirst,
             onValueChange = if (isReEnter) state.onAccessCodeSecondChange else state.onAccessCodeFirstChange,
             label = stringResourceSafe(id = R.string.onboarding_wallet_info_title_third),
-            isError = state.hasCodesNotMatchError || state.hasAtLeast4CharError,
+            isError = if (isReEnter) state.hasCodesNotMatchError else state.hasAtLeast4CharError,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             caption = when {
