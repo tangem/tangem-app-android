@@ -952,6 +952,22 @@ internal class TangemPayBankWithdrawAmountModelTest : TangemPayModelTestBase() {
         }
 
         @Test
+        fun `GIVEN draft destination at a newer tariff WHEN continue clicked THEN that destination is passed on`() {
+            // Arrange
+            val offered = twoSourceOptions.destinations.first { it.rail == BankRail.ACH }
+            val moved = offered.copy(fee = offered.fee.copy(amount = offered.fee.amount + BigDecimal.ONE))
+            val model = createModel(draft = BankWithdrawDraft(entry = BankWithdrawEntry.NewPersonal, destination = moved))
+            model.content().amount.onValueChange("500")
+
+            // Act
+            model.content().onContinueClick()
+
+            // Assert
+            assertThat(confirmed.single().destination).isEqualTo(moved)
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN invalid amount WHEN continue clicked THEN nothing passed`() {
             // Arrange
             val model = createModel()
