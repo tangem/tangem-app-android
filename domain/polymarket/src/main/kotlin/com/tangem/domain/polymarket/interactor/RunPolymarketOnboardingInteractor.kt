@@ -31,6 +31,7 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
 import com.tangem.domain.polymarket.usecase.isRetryable
+import com.tangem.domain.polymarket.usecase.isTransientPollFailure
 import com.tangem.domain.polymarket.usecase.toOnboardingError
 import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.utils.logging.TangemLogger
@@ -291,7 +292,7 @@ class RunPolymarketOnboardingInteractor(
         while (true) {
             val state = getWalletStatus(addresses).fold(
                 ifLeft = { error ->
-                    if (error != PolymarketOnboardingError.Network) {
+                    if (!error.isTransientPollFailure()) {
                         emit(PolymarketOnboardingProgress.Failed(error, isRetryable = error.isRetryable()))
                         return null
                     }

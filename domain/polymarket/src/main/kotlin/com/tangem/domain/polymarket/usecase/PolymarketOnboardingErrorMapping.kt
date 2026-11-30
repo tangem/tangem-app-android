@@ -46,3 +46,15 @@ internal fun PolymarketOnboardingError.isRetryable(): Boolean = when (this) {
     PolymarketOnboardingError.Unknown,
     -> true
 }
+
+internal fun PolymarketOnboardingError.isTransientPollFailure(): Boolean = when (this) {
+    PolymarketOnboardingError.Network -> true
+    is PolymarketOnboardingError.Wallet -> when (cause) {
+        PolymarketWalletError.RelayerUnavailable -> true
+        is PolymarketWalletError.Unexpected -> cause.httpCode in SERVER_ERROR_CODES
+        else -> false
+    }
+    else -> false
+}
+
+private val SERVER_ERROR_CODES = 500..599
