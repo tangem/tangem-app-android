@@ -9,4 +9,7 @@ internal class DefaultOnboardingV2FeatureToggles @Inject constructor(
 ) : OnboardingV2FeatureToggles {
     override val isAddressSyncEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.ADDRESS_SYNC_ENABLED)
+
+    override val isNewUserCodeFlowsEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1814_NEW_USER_CODE_FLOWS_ENABLED)
 }
