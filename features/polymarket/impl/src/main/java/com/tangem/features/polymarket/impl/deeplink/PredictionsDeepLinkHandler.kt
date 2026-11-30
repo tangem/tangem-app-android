@@ -43,7 +43,7 @@ internal class PredictionsDeepLinkHandler @Inject constructor(
 
     private suspend fun isAccessible(wallets: List<UserWallet>): Boolean {
         return wallets.any { polymarketOnboardedStore.isOnboardedSync(it.walletId) } ||
-            predictionsAvailability.isAvailable()
+            predictionsAvailability.isAvailableForSelectedWallet()
     }
 
     companion object {
