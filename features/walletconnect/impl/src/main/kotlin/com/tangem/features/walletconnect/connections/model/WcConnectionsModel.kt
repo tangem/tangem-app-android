@@ -81,7 +81,7 @@ internal class WcConnectionsModel @Inject constructor(
         field = MutableStateFlow<WcConnectionsState>(getInitialState())
     val bottomSheetNavigation: SlotNavigation<WcConnectionsBottomSheetConfig> = SlotNavigation()
 
-    private val selectedWalletId = MutableStateFlow<String?>(value = null)
+    private val selectedWalletId = MutableStateFlow<String?>(value = params.userWalletId.stringValue)
 
     /** The owner's retry, which keeps the failed section in place and spins its button while it runs. */
     private val isAgentsReloading = MutableStateFlow(value = false)

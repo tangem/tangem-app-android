@@ -1,6 +1,7 @@
 package com.tangem.features.walletconnect.connections.model
 
 import arrow.core.right
+import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.decompose.navigation.Router
@@ -103,6 +104,21 @@ internal class WcConnectionsModelTest {
 
         // Assert
         verify(exactly = 1) { wcPairService.pair(match { it.userWalletId == UserWalletId(OTHER_WALLET_ID) }) }
+        connectionsModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN screen opened from a non-first wallet WHEN tabs built THEN that wallet's tab is selected`() = runTest {
+        // Arrange
+        givenUnlockedWallets(wallet(id = OTHER_WALLET_ID), wallet(id = OPENER_WALLET_ID))
+
+        // Act
+        val connectionsModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        val content = connectionsModel.uiState.value.connections as WcConnections.Content
+        assertThat(content.selectedWalletId).isEqualTo(OPENER_WALLET_ID)
         connectionsModel.onDestroy()
     }
 

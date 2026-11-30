@@ -5,6 +5,7 @@ import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.repository.McpSessionsLce
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isLocked
+import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.walletconnect.model.WcSession
 import com.tangem.features.walletconnect.connections.entity.*
 import com.tangem.utils.transformer.Transformer
@@ -14,10 +15,11 @@ import kotlinx.collections.immutable.toPersistentList
 /**
  * Lays the connections out per wallet, which is what the tab row is built from.
  *
- * Every unlocked wallet gets a tab, whether or not it has connections: a wallet without any shows the empty
- * state inside its tab, and while the agents are still loading its tab shows the loading state. A locked
- * wallet has no tab — its sessions are not readable, so there would be nothing behind it. With no unlocked
- * wallet at all the screen is [WcConnections.Empty].
+ * Every unlocked multi-currency wallet gets a tab, whether or not it has connections: a wallet without any shows
+ * the empty state inside its tab, and while the agents are still loading its tab shows the loading state. A locked
+ * wallet has no tab — its sessions are not readable, so there would be nothing behind it. Neither has a
+ * single-currency wallet: WalletConnect pairing works only with multi-currency ones. With no such wallet at all
+ * the screen is [WcConnections.Empty].
  */
 @Suppress("LongParameterList")
 internal class WcConnectionsTransformer(
@@ -36,7 +38,7 @@ internal class WcConnectionsTransformer(
 
     override fun transform(prevState: WcConnectionsState): WcConnectionsState {
         val walletConnections = wallets
-            .filterNot { it.isLocked }
+            .filter { !it.isLocked && it.isMultiCurrency }
             .map(::createWallet)
             .toPersistentList()
 
