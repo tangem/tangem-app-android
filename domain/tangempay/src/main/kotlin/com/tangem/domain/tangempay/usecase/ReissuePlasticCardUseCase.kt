@@ -5,17 +5,13 @@ import arrow.core.raise.Raise
 import arrow.core.raise.catch
 import arrow.core.raise.either
 import com.tangem.domain.models.wallet.UserWalletId
-import com.tangem.domain.tangempay.model.CustomerOrderRequest
-import com.tangem.domain.tangempay.model.OrderStatus
-import com.tangem.domain.tangempay.model.OrderType
-import com.tangem.domain.tangempay.model.PlasticCardOrder
-import com.tangem.domain.tangempay.model.TangemPayOrderInfo
+import com.tangem.domain.tangempay.error.TangemPayApiError
+import com.tangem.domain.tangempay.model.*
 import com.tangem.domain.tangempay.order.OrderLaunch
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.repository.TangemPayReissueCardRepository
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
 import com.tangem.domain.tangempay.util.OrderResolver
-import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.features.tangempay.TangemPayFeatureToggles
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -44,12 +40,16 @@ class ReissuePlasticCardUseCase(
         idempotencyKey: String,
     ): Either<TangemPayApiError, Unit> = either {
         if (tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled) {
-            reissueViaOrderFramework(
+            startOrderUseCase(
                 userWalletId = userWalletId,
-                sourceProductInstanceId = sourceProductInstanceId,
-                plasticCardOrder = plasticCardOrder,
-                idempotencyKey = idempotencyKey,
-            )
+                launch = OrderLaunch.Create(
+                    request = CustomerOrderRequest.PlasticCardReissue(
+                        sourceProductInstanceId = sourceProductInstanceId,
+                        order = plasticCardOrder,
+                    ),
+                    idempotencyKey = idempotencyKey,
+                ),
+            ).bind()
         } else {
             reissueViaLegacyPolling(
                 userWalletId = userWalletId,
@@ -59,24 +59,6 @@ class ReissuePlasticCardUseCase(
                 idempotencyKey = idempotencyKey,
             )
         }
-    }
-
-    private suspend fun Raise<TangemPayApiError>.reissueViaOrderFramework(
-        userWalletId: UserWalletId,
-        sourceProductInstanceId: String,
-        plasticCardOrder: PlasticCardOrder,
-        idempotencyKey: String,
-    ) {
-        startOrderUseCase(
-            userWalletId = userWalletId,
-            launch = OrderLaunch.Create(
-                request = CustomerOrderRequest.PlasticCardReissue(
-                    sourceProductInstanceId = sourceProductInstanceId,
-                    order = plasticCardOrder,
-                ),
-                idempotencyKey = idempotencyKey,
-            ),
-        ).bind()
     }
 
     @RemoveWithToggle(toggleName = "AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED")
