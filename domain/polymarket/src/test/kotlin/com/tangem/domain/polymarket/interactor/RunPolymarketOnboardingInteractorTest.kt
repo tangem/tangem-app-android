@@ -707,12 +707,14 @@ internal class RunPolymarketOnboardingInteractorTest {
 
     @ParameterizedTest
     @MethodSource("transientPollFailures")
-    fun `GIVEN one poll fails transiently WHEN collected THEN the run continues`(
+    fun `GIVEN three polls fail transiently in a row WHEN collected THEN the run continues`(
         failure: PolymarketOnboardingError,
     ) = runTest {
         // Arrange
         coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
             walletState(PolymarketWalletStatus.DEPLOYED).right(),
+            failure.left(),
+            failure.left(),
             failure.left(),
             walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
         )
@@ -730,7 +732,7 @@ internal class RunPolymarketOnboardingInteractorTest {
 
     @ParameterizedTest
     @MethodSource("transientPollFailures")
-    fun `GIVEN three polls fail transiently in a row WHEN collected THEN fails with the last failure`(
+    fun `GIVEN four polls fail transiently in a row WHEN collected THEN fails with the last failure`(
         failure: PolymarketOnboardingError,
     ) = runTest {
         // Arrange
@@ -739,6 +741,8 @@ internal class RunPolymarketOnboardingInteractorTest {
             failure.left(),
             failure.left(),
             failure.left(),
+            failure.left(),
+            walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
         )
 
         // Act & Assert
@@ -752,7 +756,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             )
             awaitComplete()
         }
-        coVerify(exactly = 4) { getWalletStatus(ADDRESSES) }
+        coVerify(exactly = 5) { getWalletStatus(ADDRESSES) }
     }
 
     @ParameterizedTest
