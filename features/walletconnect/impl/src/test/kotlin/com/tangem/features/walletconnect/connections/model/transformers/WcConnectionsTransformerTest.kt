@@ -125,6 +125,20 @@ internal class WcConnectionsTransformerTest {
         assertThat((actual.connections as WcConnections.Content).selectedWalletId).isEqualTo("01")
     }
 
+    @Test
+    fun `GIVEN single-currency wallet WHEN transform THEN it has no tab`() {
+        // Arrange
+        val multiCurrency = wallet(id = "01")
+        val singleCurrency = coldWallet(id = "02", isMultiCurrency = false)
+
+        // Act
+        val actual = transform(wallets = listOf(multiCurrency, singleCurrency), mcpSessions = Lce.Content(emptyList()))
+
+        // Assert
+        val content = actual.connections as WcConnections.Content
+        assertThat(content.wallets.map { it.userWalletId }).containsExactly("01")
+    }
+
     private fun transform(
         wallets: List<UserWallet>,
         mcpSessions: McpSessionsLce,
@@ -149,5 +163,14 @@ internal class WcConnectionsTransformerTest {
         every { hot.name } returns name
         every { hot.isLocked } returns isLocked
         return hot
+    }
+
+    private fun coldWallet(id: String, isMultiCurrency: Boolean): UserWallet {
+        val cold: UserWallet.Cold = mockk()
+        every { cold.walletId } returns UserWalletId(id)
+        every { cold.name } returns "Wallet $id"
+        every { cold.isLocked } returns false
+        every { cold.isMultiCurrency } returns isMultiCurrency
+        return cold
     }
 }
