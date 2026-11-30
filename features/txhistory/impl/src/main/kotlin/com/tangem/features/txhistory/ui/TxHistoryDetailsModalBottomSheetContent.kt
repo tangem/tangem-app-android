@@ -290,13 +290,13 @@ private fun previewCosignSigned(): TxHistoryDetailsUM.SingleAsset {
     val base = previewSingleAsset()
     return base.copy(
         header = base.header.copy(
-            subtitle = stringReference("Pending"),
-            subtitleStyle = TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Warning,
+            subtitle = stringReference("Awaiting signatures"),
+            statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
         ),
         cosign = CosignRequestRowUM(
             title = stringReference("Signatures 2 of 5"),
             progress = SignatureProgressUM(collected = 2, total = 5),
-            onInfoClick = {},
+            onClick = {},
         ),
         cosignAction = TxHistoryDetailsUM.CosignActionUM(
             buttonText = stringReference("Sign"),

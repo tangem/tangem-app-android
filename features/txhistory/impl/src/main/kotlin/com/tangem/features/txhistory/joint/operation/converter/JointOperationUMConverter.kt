@@ -87,10 +87,7 @@ internal class JointOperationUMConverter(
         )
     }
 
-    /**
-     * While signatures are collected the icon and title stay neutral by design, the warning-coloured subtitle alone
-     * says the operation is pending; once sent it reads like any unconfirmed transaction.
-     */
+    /** Amber while signatures are collected; once sent it reads like any unconfirmed transaction */
     private fun header(
         state: JointOperationState,
         menu: ImmutableList<TxHistoryDetailsUM.MenuItemUM>,
@@ -107,9 +104,9 @@ internal class JointOperationUMConverter(
             TxHistoryDetailsUM.HeaderUM(
                 icon = TxIcon.Vector(Icons.ic_arrow_up_20),
                 status = TransactionItemUM.Content.Status.Confirmed,
-                title = resourceReference(R.string.common_send),
-                subtitle = resourceReference(CoreUiR.string.transaction_history_pending),
-                subtitleStyle = TxHistoryDetailsUM.HeaderUM.SubtitleStyle.Warning,
+                title = resourceReference(CoreUiR.string.transaction_history_pending_send),
+                subtitle = resourceReference(CoreUiR.string.transaction_history_awaiting_signatures),
+                statusStyle = TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning,
                 menu = menu,
             )
         }
@@ -121,7 +118,7 @@ internal class JointOperationUMConverter(
             formatArgs = wrappedList(state.collected, state.threshold),
         ),
         progress = SignatureProgressUM(collected = state.collected, total = state.threshold),
-        onInfoClick = onSignersClick,
+        onClick = onSignersClick,
     )
 
     private fun menu(state: JointOperationState, canCreateContact: Boolean, canRefuse: Boolean) = buildList {

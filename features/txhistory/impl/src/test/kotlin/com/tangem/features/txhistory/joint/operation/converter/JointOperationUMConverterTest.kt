@@ -54,7 +54,11 @@ internal class JointOperationUMConverterTest {
 
         // Assert
         assertThat(actual.header.status).isEqualTo(TransactionItemUM.Content.Status.Confirmed)
-        assertThat(actual.header.subtitle).isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending))
+        assertThat(actual.header.statusStyle).isEqualTo(TxHistoryDetailsUM.HeaderUM.StatusStyle.Warning)
+        assertThat(actual.header.title)
+            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending_send))
+        assertThat(actual.header.subtitle)
+            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
         assertThat(actual.header.menu.map { it.title }).contains(resourceReference(CoreUiR.string.common_decline))
         assertThat(actual.cosign).isNotNull()
         assertThat(actual.cosignAction?.isEnabled).isTrue()
@@ -103,7 +107,8 @@ internal class JointOperationUMConverterTest {
         val actual = converter.convert(input(state(isSending = false, ownAnswer = Answer.DECLINED)))
 
         // Assert
-        assertThat(actual.header.subtitle).isEqualTo(resourceReference(CoreUiR.string.transaction_history_pending))
+        assertThat(actual.header.subtitle)
+            .isEqualTo(resourceReference(CoreUiR.string.transaction_history_awaiting_signatures))
         assertThat(actual.header.menu.map { it.title }).doesNotContain(resourceReference(CoreUiR.string.common_decline))
         assertThat(actual.cosignAction).isEqualTo(
             TxHistoryDetailsUM.CosignActionUM(
@@ -157,6 +162,26 @@ internal class JointOperationUMConverterTest {
             resourceReference(CoreUiR.string.joint_operation_signatures_progress, wrappedList(1, 2)),
         )
         assertThat(row.progress).isEqualTo(SignatureProgressUM(collected = 1, total = 2))
+    }
+
+    @Test
+    fun `GIVEN operation awaits signatures WHEN the signatures row is tapped THEN the signers are opened`() {
+        // Arrange
+        var signersOpened = 0
+        val converter = JointOperationUMConverter(
+            currency = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum),
+            onSignClick = {},
+            onSignersClick = { signersOpened++ },
+            onCopyRecipientClick = {},
+            onCreateContactClick = {},
+            onRefuseClick = {},
+        )
+
+        // Act
+        converter.convert(input(state(isSending = false))).cosign!!.onClick!!.invoke()
+
+        // Assert
+        assertThat(signersOpened).isEqualTo(1)
     }
 
     @Test

@@ -362,11 +362,8 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
      * the three visual states (in-progress / confirmed / failed) — recoloring the icon circle and the title.
      *
      * [statusStyle] overrides those colors where the bucket alone reads wrong — a deal paused by the provider is
-     * in flight, but must alert in amber rather than look like ordinary progress.
-     *
-     * [subtitle] is normally the transaction date; [subtitleStyle] recolors it independently of [status] — e.g. a
-     * joint-account transaction awaiting member signatures shows "Pending" there instead of a date, in
-     * [SubtitleStyle.Warning], regardless of the on-chain [status].
+     * in flight, but must alert in amber rather than look like ordinary progress; so does a joint-account
+     * transaction awaiting member signatures.
      *
      * [menu] is the header's overflow context-menu content; empty leaves the trailing menu button inert.
      */
@@ -376,7 +373,6 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
         val title: TextReference,
         val subtitle: TextReference,
         val statusStyle: StatusStyle = StatusStyle.Default,
-        val subtitleStyle: SubtitleStyle = SubtitleStyle.Default,
         val menu: ImmutableList<MenuItemUM> = persistentListOf(),
         val debugModel: TxHistoryInfo? = null,
     ) {
@@ -386,9 +382,6 @@ internal sealed interface TxHistoryDetailsUM : TangemBottomSheetConfigContent {
          * [Default] takes the colors of the [HeaderUM.status] bucket; [Warning] paints all three amber.
          */
         enum class StatusStyle { Default, Warning }
-
-        /** Visual identity of [HeaderUM.subtitle], independent of the on-chain [HeaderUM.status]. */
-        enum class SubtitleStyle { Default, Warning }
     }
 
     /**

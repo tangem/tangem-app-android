@@ -260,7 +260,10 @@ private fun TangemTransactionRow.Status.titleColor(): Color {
 private fun TangemTransactionRow.Status.amountColor(): Color {
     val text = TangemTheme.colors3.text
     return when (this) {
-        TangemTransactionRow.Status.Finished, TangemTransactionRow.Status.Failed -> text.primary
-        TangemTransactionRow.Status.Progress, TangemTransactionRow.Status.Pending -> text.secondary
+        TangemTransactionRow.Status.Finished -> text.primary
+        TangemTransactionRow.Status.Progress,
+        TangemTransactionRow.Status.Pending,
+        TangemTransactionRow.Status.Failed,
+        -> text.secondary
     }
 }

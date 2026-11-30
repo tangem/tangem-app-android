@@ -12,6 +12,7 @@ import com.tangem.core.ui.clipboard.ClipboardManager
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.domain.jointaccount.model.JointOperationSignError
@@ -477,7 +478,11 @@ private fun JointOperationSnapshot.Finished.toContent(
         fiatConversion = FiatConversion(rate = fiat.rate, appCurrency = fiat.appCurrency),
     )
         .convert(tx)
-        .withCosign(signatures = signatures, onSignersClick = onSignersClick),
+        .withCosign(
+            signatures = signatures,
+            isCancelled = tx.operation.status == FinishedJointOperation.Status.CANCELLED,
+            onSignersClick = onSignersClick,
+        ),
     signers = signatures.signers,
 )
 

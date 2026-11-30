@@ -3,6 +3,7 @@ package com.tangem.features.jointaccount.main.model
 import androidx.compose.runtime.Stable
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
@@ -307,6 +308,7 @@ internal class JointAccountMembersModel @Inject constructor(
     // region Clicks
     fun onShareInviteClick(message: String) {
         inviteSharing.share(message = message)
+        bottomSheetNavigation.dismiss()
     }
 
     fun onCopyAddressClick(address: String) {
