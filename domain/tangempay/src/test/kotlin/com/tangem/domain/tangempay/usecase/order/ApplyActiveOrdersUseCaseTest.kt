@@ -40,7 +40,7 @@ internal class ApplyActiveOrdersUseCaseTest {
         val useCase = ApplyActiveOrdersUseCase(activeOrdersRegistry = registry)
 
         // Act
-        val actual = useCase(USER_WALLET_ID, flowOf(paymentStatus(FIRST_CARD, SECOND_CARD))).first()
+        val actual = useCase(USER_WALLET_ID, flowOf(paymentStatus(*model.cards.toTypedArray()))).first()
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
@@ -161,11 +161,54 @@ internal class ApplyActiveOrdersUseCaseTest {
             ),
             expected = paymentStatus(FIRST_CARD, SECOND_CARD),
         ),
+        OverlayModel(
+            orders = listOf(
+                order(
+                    OrderDetails.CardReissuePlastic(
+                        sourceProductInstanceId = FIRST_CARD.productInstanceId,
+                        productInstanceId = SECOND_CARD.productInstanceId,
+                        embossName = null,
+                    ),
+                ),
+            ),
+            expected = paymentStatus(FIRST_CARD.withState(TangemPayCardState.Reissuing), SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(
+                order(OrderDetails.CardActivationPlastic(productInstanceId = FIRST_CARD.productInstanceId)),
+            ),
+            expected = paymentStatus(
+                FIRST_CARD.withState(TangemPayCardState.Activating),
+                SECOND_CARD,
+            ),
+            cards = listOf(FIRST_CARD.withState(TangemPayCardState.Delivering), SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(
+                order(OrderDetails.CardActivationPlastic(productInstanceId = FIRST_CARD.productInstanceId)),
+            ),
+            expected = paymentStatus(FIRST_CARD, SECOND_CARD),
+        ),
+        OverlayModel(
+            orders = listOf(
+                order(OrderDetails.CardActivationPlastic(productInstanceId = "pi-other")),
+                order(
+                    OrderDetails.CardReissuePlastic(
+                        sourceProductInstanceId = "pi-other",
+                        productInstanceId = FIRST_CARD.productInstanceId,
+                        embossName = null,
+                    ),
+                ),
+            ),
+            expected = paymentStatus(FIRST_CARD.withState(TangemPayCardState.Delivering), SECOND_CARD),
+            cards = listOf(FIRST_CARD.withState(TangemPayCardState.Delivering), SECOND_CARD),
+        ),
     )
 
     internal data class OverlayModel(
         val orders: List<TangemPayOrder>,
         val expected: AccountStatus.Payment,
+        val cards: List<TangemPayCard> = listOf(FIRST_CARD, SECOND_CARD),
     )
 
     private fun paymentStatus(vararg cards: TangemPayCard): AccountStatus.Payment {

@@ -260,6 +260,7 @@ internal class DefaultPaymentAccountStatusFetcherTest {
             TangemPayApiError.Unspecified.left()
         coEvery { resolvePaymentAccountStatusFromSummaryUseCase(userWalletId, unresolvedSummary) } returns null
         every { tangemPayFeatureToggles.isCardCloseReissueOrderFrameworkEnabled } returns false
+        every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns false
     }
 
     /**
@@ -1292,6 +1293,44 @@ internal class DefaultPaymentAccountStatusFetcherTest {
                 coVerify(exactly = 0) { closeCardRepository.getCloseOrderId(any(), any()) }
                 coVerify(exactly = 0) { reissueCardRepository.getReissueOrderId(any(), any()) }
                 coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
+            }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class PlasticWithOrderFramework {
+
+        @BeforeEach
+        fun enablePlasticOrderFramework() {
+            every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns true
+        }
+
+        @Test
+        fun `GIVEN a delivered card with an active activation order WHEN fetched THEN the card is Delivering and orders are not requested`() =
+            runTest {
+                // Arrange
+                val customerInfo = buildCustomerInfo(
+                    productInstances = listOf(cardProductInstance),
+                    cards = listOf(
+                        createCardInfo(
+                            cardStatus = TangemPayCard.Status.INACTIVE,
+                            cardType = TangemPayCardType.PHYSICAL,
+                        ),
+                    ),
+                )
+                stubHappyPath(customerInfo)
+                coEvery {
+                    customerOrderRepository.findOrders(any(), any(), any())
+                } returns Either.Right(listOf(activationOrder(productInstanceId = cardProductInstance.id)))
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state)
+                    .isEqualTo(TangemPayCardState.Delivering)
+                coVerify(exactly = 0) { customerOrderRepository.findOrders(any(), any(), any()) }
             }
     }
 

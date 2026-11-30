@@ -42,10 +42,20 @@ class ApplyActiveOrdersUseCase(
             }
         }
         val closingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
-            (order.details as? OrderDetails.CardClose)?.productInstanceId
+            when (order.details) {
+                is OrderDetails.CardClose -> order.details.productInstanceId
+                else -> null
+            }
         }
         val reissuingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
-            (order.details as? OrderDetails.CardReissueVirtual)?.productInstanceId
+            when (order.details) {
+                is OrderDetails.CardReissueVirtual -> order.details.productInstanceId
+                is OrderDetails.CardReissuePlastic -> order.details.sourceProductInstanceId
+                else -> null
+            }
+        }
+        val activatingProductInstanceIds = activeOrders.mapNotNullTo(mutableSetOf()) { order ->
+            (order.details as? OrderDetails.CardActivationPlastic)?.productInstanceId
         }
         return map { card ->
             card.copy(
@@ -54,9 +64,11 @@ class ApplyActiveOrdersUseCase(
                 } else {
                     card.frozenState
                 },
-                state = when (card.productInstanceId) {
-                    in closingProductInstanceIds -> TangemPayCardState.Closing
-                    in reissuingProductInstanceIds -> TangemPayCardState.Reissuing
+                state = when {
+                    card.productInstanceId in closingProductInstanceIds -> TangemPayCardState.Closing
+                    card.productInstanceId in reissuingProductInstanceIds -> TangemPayCardState.Reissuing
+                    card.productInstanceId in activatingProductInstanceIds &&
+                        card.state == TangemPayCardState.Delivering -> TangemPayCardState.Activating
                     else -> card.state
                 },
             )
