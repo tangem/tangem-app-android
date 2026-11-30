@@ -137,12 +137,16 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideAddressBookApi(factory: RetrofitFactory): AddressBookApi {
+    fun provideAddressBookApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): AddressBookApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
