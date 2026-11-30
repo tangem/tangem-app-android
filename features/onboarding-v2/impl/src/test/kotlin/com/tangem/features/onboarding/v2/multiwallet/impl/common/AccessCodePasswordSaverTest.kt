@@ -24,6 +24,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AccessCodePasswordSaverTest {
@@ -44,18 +45,21 @@ internal class AccessCodePasswordSaverTest {
         every { foregroundActivityProvider.foregroundActivity } returns activity
     }
 
-    @Test
-    fun `GIVEN a foreground activity WHEN offerToSave THEN the code is offered under the primary card`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideUsernameModels")
+    fun `GIVEN a foreground activity WHEN offerToSave THEN the code is offered under the primary card`(
+        model: UsernameModel,
+    ) = runTest {
         // Arrange
         val request = slot<CreateCredentialRequest>()
         coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
 
         // Act
-        saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE)
+        saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, isRing = model.isRing, accessCode = ACCESS_CODE)
 
         // Assert
         val passwordRequest = request.captured as CreatePasswordRequest
-        assertThat(passwordRequest.id).isEqualTo("Tangem ••0042")
+        assertThat(passwordRequest.id).isEqualTo(model.expectedUsername)
         assertThat(passwordRequest.password).isEqualTo(ACCESS_CODE)
     }
 
@@ -65,7 +69,7 @@ internal class AccessCodePasswordSaverTest {
         every { foregroundActivityProvider.foregroundActivity } returns null
 
         // Act
-        saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE)
+        saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, isRing = false, accessCode = ACCESS_CODE)
 
         // Assert
         coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
@@ -78,7 +82,9 @@ internal class AccessCodePasswordSaverTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } throws error
 
         // Act & Assert
-        assertDoesNotThrow { saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE) }
+        assertDoesNotThrow {
+            saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, isRing = false, accessCode = ACCESS_CODE)
+        }
     }
 
     @Test
@@ -90,7 +96,7 @@ internal class AccessCodePasswordSaverTest {
 
         // Act & Assert
         assertThrows<CancellationException> {
-            saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, accessCode = ACCESS_CODE)
+            saver.offerToSave(primaryCardId = PRIMARY_CARD_ID, isRing = false, accessCode = ACCESS_CODE)
         }
     }
 
@@ -99,6 +105,13 @@ internal class AccessCodePasswordSaverTest {
         CreateCredentialNoCreateOptionException(),
         IllegalStateException("Google services are unavailable"),
     )
+
+    private fun provideUsernameModels() = listOf(
+        UsernameModel(isRing = false, expectedUsername = "Tangem ••0042"),
+        UsernameModel(isRing = true, expectedUsername = "Tangem Ring ••0042"),
+    )
+
+    data class UsernameModel(val isRing: Boolean, val expectedUsername: String)
 
     private companion object {
         const val PRIMARY_CARD_ID = "AC01000000000042"
