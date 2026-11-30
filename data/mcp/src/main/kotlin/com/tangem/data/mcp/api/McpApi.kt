@@ -23,6 +23,7 @@ import retrofit2.http.Query
  * refresh-on-401 retry — but the surface is this module's own, so it lives here rather than beside
  * the authentication endpoints.
  */
+@RequiresSessionAuth
 internal interface McpApi {
 
     /**
@@ -32,7 +33,6 @@ internal interface McpApi {
      * the app never picks them itself.
      */
     @GET("api/authentication/v1/mcp/device_verification")
-    @RequiresSessionAuth
     suspend fun getDeviceVerification(@Query("user_code") userCode: String): ApiResponse<McpDeviceVerificationResponse>
 
     /**
@@ -42,7 +42,6 @@ internal interface McpApi {
      * @param state from the matching [getDeviceVerification] response.
      */
     @POST("api/authentication/v1/mcp/device_verification")
-    @RequiresSessionAuth
     suspend fun approveDeviceVerification(
         @Query("user_code") userCode: String,
         @Query("state") state: String,
@@ -57,7 +56,6 @@ internal interface McpApi {
      * @param state from the matching [getDeviceVerification] response.
      */
     @DELETE("api/authentication/v1/mcp/device_verification")
-    @RequiresSessionAuth
     suspend fun rejectDeviceVerification(
         @Query("user_code") userCode: String,
         @Query("state") state: String,
@@ -68,12 +66,10 @@ internal interface McpApi {
      * the authenticated principal.
      */
     @GET("api/authentication/v1/mcp/sessions")
-    @RequiresSessionAuth
     suspend fun getSessions(): ApiResponse<List<McpSessionResponse>>
 
     /** Deletes the authorization [sessionId], revoking the client's access and refresh tokens. */
     @DELETE("api/authentication/v1/mcp/sessions/{id}")
-    @RequiresSessionAuth
     suspend fun revokeSession(@Path("id") sessionId: String): ApiResponse<Unit>
 
     /**
@@ -84,7 +80,6 @@ internal interface McpApi {
      * its metadata document.
      */
     @GET("api/authentication/v1/mcp/client")
-    @RequiresSessionAuth
     suspend fun getClient(@Query("client_id") clientId: String): ApiResponse<McpClientResponse>
 
     /**
@@ -97,7 +92,6 @@ internal interface McpApi {
      * @param sessionId the agent session whose intents are listed.
      */
     @GET("api/notifications/v1/intent-history")
-    @RequiresSessionAuth
     suspend fun getIntentHistory(
         @Query("walletId") walletId: String,
         @Query("sessionId") sessionId: String,

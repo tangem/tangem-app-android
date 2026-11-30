@@ -42,18 +42,14 @@ internal class GaslessApiSessionAuthTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN gasless api WHEN read endpoints THEN session auth matches the network rollout`(
+        fun `GIVEN gasless api WHEN read annotations THEN session auth matches the network rollout`(
             model: EndpointsModel,
         ) {
-            // Arrange
-            val endpoints = model.api.declaredMethods.filterNot { it.isSynthetic }
-
             // Act
-            val withSessionAuth = endpoints.filter { it.isAnnotationPresent(RequiresSessionAuth::class.java) }
+            val isSessionAuthRequired = model.api.isAnnotationPresent(RequiresSessionAuth::class.java)
 
             // Assert
-            val expected = if (model.isSessionAuthRequired) endpoints else emptyList()
-            assertThat(withSessionAuth.map { it.name }).containsExactlyElementsIn(expected.map { it.name })
+            assertThat(isSessionAuthRequired).isEqualTo(model.isSessionAuthRequired)
         }
 
         private fun provideTestModels() = listOf(

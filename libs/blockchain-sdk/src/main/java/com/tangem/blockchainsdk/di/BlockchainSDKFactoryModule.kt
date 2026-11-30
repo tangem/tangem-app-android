@@ -64,7 +64,7 @@ internal object BlockchainSDKFactoryModule {
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = true,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
             ),
         )
     }

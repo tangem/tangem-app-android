@@ -124,7 +124,7 @@ internal object StoreDatasourceModule {
             RetrofitApiSpec(
                 apiConfigId = News.ID,
                 shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
             ),
         )
     }
@@ -136,7 +136,7 @@ internal object StoreDatasourceModule {
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
             ),
         )
     }
@@ -160,7 +160,7 @@ internal object StoreDatasourceModule {
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
                 timeouts = Timeouts(
                     callTimeoutSeconds = TIMEOUT_60_SECONDS,
                     connectTimeoutSeconds = TIMEOUT_60_SECONDS,

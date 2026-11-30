@@ -17,14 +17,13 @@ import java.util.concurrent.TimeUnit
  * [RequiresSessionAuth] takes effect only when the client is built with session auth; without a session
  * the request falls back to the static Bearer token from [com.tangem.grow.datasource.config.GaslessTxService].
  */
+@RequiresSessionAuth
 interface SolanaGaslessApi {
 
-    @RequiresSessionAuth
     @GET("api/v1/solana/config/fee-payer")
     suspend fun getFeePayer(): ApiResponse<GaslessServiceResponse<SolanaFeePayerResponse>>
 
     /** 40s: the backend route completes within 26s, plus margin. */
-    @RequiresSessionAuth
     @ReadTimeout(duration = 40, unit = TimeUnit.SECONDS)
     @POST("api/v1/solana/transaction/submit")
     suspend fun submit(
