@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.drawText
@@ -28,6 +30,7 @@ import kotlinx.collections.immutable.toImmutableList
  * Touching a line reads all available series at that time; releasing restores their latest values.
  * Updates animate between snapshots; while inspecting, incoming snapshots wait until release.
  * Changing the period or the set of series starts a fresh chart without an entrance animation.
+ * While another period loads, the previous one stays dimmed and ignores touches.
  * Histories with fewer than two distinct timestamps use the empty state. Errors are mapped to
  * [PolymarketProbabilityChart.State.NoData] by the caller until an error design is available.
  *
@@ -36,6 +39,7 @@ import kotlinx.collections.immutable.toImmutableList
  * @param onPeriodChange Requests another period without changing the supplied histories.
  * @param formatTime Localized date/time readout appropriate to the selected period.
  * @param legendLineCount Number of legend rows in the loading skeleton; loaded content wraps to its actual height.
+ * @param displayedPeriodId Period of the supplied histories; differs from the selection while another period loads.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -49,13 +53,16 @@ fun PolymarketProbabilityChart(
     emptyDescription: TextReference,
     modifier: Modifier = Modifier,
     legendLineCount: Int = 2,
+    displayedPeriodId: String? = selectedPeriodId,
 ) {
     val incoming = state as? PolymarketProbabilityChart.State.Content
     val seriesIds = incoming?.series?.map { it.id to it.points.isEmpty() }
-    var selectedTime by remember(selectedPeriodId, seriesIds) { mutableStateOf<Long?>(null) }
+    val isStale = incoming?.isLoading == true
+    var selectedTime by remember(displayedPeriodId, seriesIds, isStale) { mutableStateOf<Long?>(null) }
     var heldContent by remember(
-        selectedPeriodId,
+        displayedPeriodId,
         seriesIds,
+        isStale,
     ) { mutableStateOf<PolymarketProbabilityChart.State.Content?>(null) }
     val content = heldContent ?: incoming
     val scale = remember(content) { content?.let { ProbabilityChartScale.from(it.series) } }
@@ -67,7 +74,7 @@ fun PolymarketProbabilityChart(
             lineCount = legendLineCount,
             selectedTime = selectedTime,
         )
-        key(selectedPeriodId, seriesIds) {
+        key(displayedPeriodId, seriesIds) {
             ProbabilityPlot(
                 content = content?.takeIf { scale != null },
                 scale = scale ?: ProbabilityChartScale.Placeholder,
@@ -110,6 +117,7 @@ object PolymarketProbabilityChart {
         data class Content(
             val series: ImmutableList<Series>,
             val latestMarker: LatestMarker = LatestMarker.Still,
+            val isLoading: Boolean = false,
         ) : State {
             init {
                 require(series.map { it.id }.distinct().size == series.size)
@@ -166,7 +174,8 @@ private fun ProbabilityPlot(
     val axisWidth = with(density) { labels.maxOf { it.size.width }.toDp() }
     val height = maxOf(124.dp, labelHeight * 6)
     val gridColor = TangemTheme.colors3.border.primary
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val isStale = content?.isLoading == true
+    Column(Modifier.alpha(if (isStale) 0.4f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = height).height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,6 +203,7 @@ private fun ProbabilityPlot(
                             onSelectTime = onSelectTime,
                             modifier = Modifier.matchParentSize().padding(vertical = labelHeight / 2),
                         )
+                        if (isStale) Box(Modifier.matchParentSize().pointerInput(Unit) {})
                     }
                     else -> ProbabilityChartEmpty(emptyTitle, emptyDescription)
                 }
