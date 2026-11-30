@@ -423,18 +423,29 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
         @ParameterizedTest
         @MethodSource("provideTransactionClickCases")
-        fun `GIVEN status WHEN transaction clicked THEN opens details only when customerId present`(
+        fun `GIVEN status WHEN transaction clicked THEN details opened with current status customer id`(
             case: TransactionClickCase,
         ) = runTest {
             // Arrange
-            val model = createModel(testScope = this, statusValue = case.status)
+            val statuses = (listOf(case.initial) + case.emissions).map(::paymentStatus).asFlow()
+            val model = createModel(testScope = this, statusValue = case.initial, statusFlow = statuses)
+            val openedSheets = model.bottomSheetNavigation.trackSlot()
+            val payment = mockk<TangemPayTxHistoryItem.Payment>(relaxed = true)
             advanceUntilIdle()
 
             // Act
-            model.onTransactionClick(mockk<TangemPayTxHistoryItem.Payment>(relaxed = true))
+            model.onTransactionClick(payment)
 
             // Assert
-            verify(exactly = if (case.expectedOpened) 1 else 0) {
+            assertThat(openedSheets.filterIsInstance<TangemPayDetailsNavigation.TransactionDetails>()).containsExactly(
+                TangemPayDetailsNavigation.TransactionDetails(
+                    transaction = payment,
+                    isBalanceHidden = false,
+                    userWalletId = userWalletId,
+                    customerId = case.expectedCustomerId,
+                ),
+            )
+            verify(exactly = 1) {
                 analytics.send(
                     TangemPayAnalyticsEvents.TransactionInListClicked(
                         product = TangemPayAnalyticsEvents.Product.CARD,
@@ -551,24 +562,25 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
         private fun provideTransactionClickCases() = listOf(
             TransactionClickCase(
-                name = "deactivated account (has customerId) -> opens",
-                status = deactivatedStatus(id = "customer-id"),
-                expectedOpened = true,
+                name = "loaded",
+                initial = loadedStatus(customerId = "a"),
+                expectedCustomerId = "a",
             ),
             TransactionClickCase(
-                name = "loaded account (has customerId) -> opens",
-                status = null,
-                expectedOpened = true,
+                name = "deactivated",
+                initial = deactivatedStatus(id = "d"),
+                expectedCustomerId = "d",
             ),
             TransactionClickCase(
-                name = "loading status (no customerId) -> ignored",
-                status = PaymentAccountStatusValue.Loading,
-                expectedOpened = false,
+                name = "degraded to not synced -> sheet looks the id up itself",
+                initial = loadedStatus(customerId = "a"),
+                emissions = listOf(PaymentAccountStatusValue.Error.NotSynced),
+                expectedCustomerId = null,
             ),
             TransactionClickCase(
-                name = "not created status (no customerId) -> ignored",
-                status = PaymentAccountStatusValue.NotCreated,
-                expectedOpened = false,
+                name = "status without id",
+                initial = PaymentAccountStatusValue.Error.NotSynced,
+                expectedCustomerId = null,
             ),
         )
     }
@@ -1557,13 +1569,14 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
         isKycAdditionalInfoRequired: Boolean = false,
         isPaymentAccountIssuing: Boolean = false,
         isCardPlaceholder: Boolean = false,
+        customerId: String = "customer-id",
     ): PaymentAccountStatusValue.Loaded = mockk(relaxed = true) {
         if (planState != null) every { tariffPlan } returns planState
         every { this@mockk.isKycAdditionalInfoRequired } returns isKycAdditionalInfoRequired
         every { this@mockk.isPaymentAccountIssuing } returns isPaymentAccountIssuing
         every { source } returns statusSource
         every { error } returns accountError
-        every { customerId } returns "customer-id"
+        every { this@mockk.customerId } returns customerId
         every { paymentAccountAddress } returns "address"
         every { networks } returns statusNetworks
         every { this@mockk.availableForWithdrawal } returns availableForWithdrawal
@@ -1601,8 +1614,9 @@ internal class TangemPayDetailsModelTest : TangemPayModelTestBase() {
 
     internal data class TransactionClickCase(
         val name: String,
-        val status: PaymentAccountStatusValue?,
-        val expectedOpened: Boolean,
+        val initial: PaymentAccountStatusValue,
+        val expectedCustomerId: String?,
+        val emissions: List<PaymentAccountStatusValue> = emptyList(),
     ) {
         override fun toString(): String = name
     }
