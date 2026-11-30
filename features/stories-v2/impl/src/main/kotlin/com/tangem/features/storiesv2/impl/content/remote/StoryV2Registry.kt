@@ -10,15 +10,13 @@ internal object StoryV2Registry {
 
     private val remoteSlugs: Map<StoryV2Type, String> = mapOf(
         StoryV2Type.HARDWARE_UPGRADE to "hardware_upgrade",
+        StoryV2Type.PREDICTIONS_ONBOARDING to "predictions_onboarding",
     )
 
-    /** Requested together in one call, sorted so the saved response can be matched against the next request. */
-    val slugs: List<String> = remoteSlugs.values.distinct().sorted()
-
-    val placements: Set<String> = setOf("main_upgrade", "wallet_settings_upgrade")
+    val placements: Set<String> = setOf("main_upgrade", "wallet_settings_upgrade", "polymarket")
 
     /** `tangem://` hosts the app routes. An action pointing anywhere else is hidden rather than shown dead. */
-    val deeplinkHosts: Set<String> = setOf("hardware_wallet")
+    val deeplinkHosts: Set<String> = setOf("hardware_wallet", "predictions")
 
     /** HTTPS hosts an action may open in the webview, straight from the contract's allowlist. */
     val webHosts: Set<String> = setOf(

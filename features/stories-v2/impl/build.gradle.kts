@@ -18,6 +18,7 @@ dependencies {
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
+    implementation(projects.core.configToggles)
     implementation(projects.core.local)
     implementation(projects.core.remote)
     implementation(projects.core.res)
