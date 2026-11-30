@@ -15,7 +15,6 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
 import com.tangem.core.media.LoopingVideoState
 import com.tangem.core.media.VideoFrameSize
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfig
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.dialog.Dialogs.hotWalletCreationNotSupportedDialog
@@ -26,7 +25,7 @@ import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.cloudbackup.usecase.ResolveCloudRestoreBackupsUseCase
 import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.sociallogin.models.SocialLoginProvider
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.features.hotwallet.HotWalletFeatureToggles
 import com.tangem.features.introduction.IntroductionComponent
 import com.tangem.features.introduction.impl.R
@@ -59,7 +58,6 @@ internal class IntroductionModel @Inject constructor(
     override val dispatchers: CoroutineDispatcherProvider,
     paramsContainer: ParamsContainer,
     videoFactory: LoopingVideoController.Factory,
-    private val urlOpener: UrlOpener,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val entryReasonTracker: IntroductionEntryReasonTracker,
     private val router: Router,
@@ -72,7 +70,7 @@ internal class IntroductionModel @Inject constructor(
     private val mobileWalletCreator: IntroductionMobileWalletCreator,
     private val referral: IntroductionReferral,
     private val legalLinks: IntroductionLegalLinks,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val tangemShopOpener: TangemShopOpener,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
 ) : Model(), HaveWalletSheetController.Host, IntroductionStories.Host {
 
@@ -111,15 +109,13 @@ internal class IntroductionModel @Inject constructor(
         host = this,
         scope = modelScope,
         analyticsEventHandler = analyticsEventHandler,
-        urlOpener = urlOpener,
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
     )
 
     private val store = IntroductionStore(
         scope = modelScope,
         analyticsEventHandler = analyticsEventHandler,
-        urlOpener = urlOpener,
-        generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
+        tangemShopOpener = tangemShopOpener,
     )
 
     val storiesNavigation: SlotNavigation<Unit> get() = stories.navigation

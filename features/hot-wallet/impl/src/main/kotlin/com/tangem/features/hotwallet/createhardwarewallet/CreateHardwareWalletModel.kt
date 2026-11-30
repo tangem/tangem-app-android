@@ -10,7 +10,6 @@ import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.dialog.Dialogs
@@ -25,7 +24,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.analytics.WalletSettingsAnalyticEvents
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.hotwallet.CreateHardwareWalletComponent
 import com.tangem.features.hotwallet.createhardwarewallet.entity.CreateHardwareWalletUM
@@ -47,8 +46,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
     paramsContainer: ParamsContainer,
     override val dispatchers: CoroutineDispatcherProvider,
     private val router: Router,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
-    private val urlOpener: UrlOpener,
+    private val tangemShopOpener: TangemShopOpener,
     private val settingsRepository: SettingsRepository,
     private val cardSdkConfigRepository: CardSdkConfigRepository,
     private val uiMessageSender: UiMessageSender,
@@ -83,10 +81,7 @@ internal class CreateHardwareWalletModel @Inject constructor(
 
     private fun onBuyTangemWalletClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = params.source))
-        modelScope.launch {
-            generateBuyTangemCardLinkUseCase
-                .invoke(GenerateBuyTangemCardLinkUseCase.Source.Upgrade).let { urlOpener.openUrl(it) }
-        }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Upgrade) }
     }
 
     private fun onScanDeviceClick() {
