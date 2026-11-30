@@ -286,6 +286,7 @@ internal data class SignableQuoteUM(
     val quote: PredictionOrderQuote,
     val request: PredictionOrderQuoteRequest,
     val receivedAtMillis: Long,
+    val followsBook: Boolean = false,
 ) {
 
     val assetId: String

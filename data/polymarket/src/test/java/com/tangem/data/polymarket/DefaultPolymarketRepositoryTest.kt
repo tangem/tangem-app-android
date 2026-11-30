@@ -34,6 +34,7 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.grow.datasource.polymarket.PolymarketApi
 import com.tangem.grow.datasource.polymarket.clob.PolymarketClobApi
+import com.tangem.grow.datasource.polymarket.clob.models.PolymarketClobMarketInfoResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketApiKeyResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketBalanceAllowanceResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketOrderResponse
@@ -154,6 +155,19 @@ internal class DefaultPolymarketRepositoryTest {
         networkConnectionManager = networkConnectionManager,
         dispatchers = dispatchers,
     )
+
+    @Test
+    fun `GIVEN numeric CLOB fee details WHEN loading terms THEN prices use six decimal precision`() = runTest {
+        val adapter = Moshi.Builder().build().adapter(PolymarketClobMarketInfoResponse::class.java)
+        val json = """{"mts":0.00999999,"fd":{"r":0.06999999,"e":1.9}}"""
+        coEvery { clobApi.getMarketInfo("condition") } returns ApiResponse.Success(requireNotNull(adapter.fromJson(json)))
+
+        val info = requireNotNull(repository.getClobMarketInfo("condition").getOrNull())
+
+        assertThat(info.tickSize).isEqualTo(BigDecimal("0.01"))
+        assertThat(info.feeRate).isEqualTo(BigDecimal("0.07"))
+        assertThat(info.feeExponent).isEqualTo(1)
+    }
 
     @Nested
     inner class GetBuilderCode {
