@@ -54,7 +54,16 @@ class PolymarketLiveBuyTerms private constructor(
         val expected = stake.divide(average, scale, RoundingMode.DOWN)
         val fee = (expected * market.feeRate * average * (BigDecimal.ONE - average)).setScale(scale, RoundingMode.UP)
         val builderFee = (stake * builderRate).setScale(scale, RoundingMode.UP)
-        return assemble(stake, average, cap, expected, fee, builderFee, scale, left.signum() > 0)
+        return assemble(
+            stake = stake,
+            average = average,
+            cap = cap,
+            expected = expected,
+            marketFee = fee,
+            builderFee = builderFee,
+            scale = scale,
+            partial = left.signum() > 0,
+        )
     }
 
     private fun topQuote(ask: BigDecimal, stake: BigDecimal, tolerated: BigDecimal): PredictionOrderQuote? {
@@ -69,14 +78,14 @@ class PolymarketLiveBuyTerms private constructor(
         }
         val fee = expected * market.feeRate * curve
         return assemble(
-            stake,
-            ask,
-            cap,
-            expected,
-            roundedFee(fee),
-            roundedFee(stake * builderRate),
-            tickSize.scale() + SIZE_SCALE,
-            false,
+            stake = stake,
+            average = ask,
+            cap = cap,
+            expected = expected,
+            marketFee = roundedFee(fee),
+            builderFee = roundedFee(stake * builderRate),
+            scale = tickSize.scale() + SIZE_SCALE,
+            partial = false,
         )
     }
 

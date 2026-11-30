@@ -567,7 +567,13 @@ internal class PlacePredictionQuoteEngine @AssistedInject constructor(
         if (!quoteJobHolder.isActive) {
             uiState.update { SetAmountTransformer(it.amountValue, it.isAmountFromFraction).transform(it) }
             scope.launch {
-                live.follow(buy, tradedAssetId, market, uiState, ::relinkWallet)
+                live.follow(
+                    params = buy,
+                    assetId = tradedAssetId,
+                    market = market,
+                    ui = uiState,
+                    onUnauthorized = ::relinkWallet,
+                )
             }.saveIn(quoteJobHolder)
         }
         return true
