@@ -17,7 +17,7 @@ import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.yield.supply.models.YieldModulePreparation
 import com.tangem.features.earn.lending.impl.provider.LendingTxError
 import com.tangem.features.earn.lending.impl.provider.LendingTxExpectation
-import com.tangem.lib.crypto.callData
+import com.tangem.lib.crypto.ethCallData
 import com.tangem.lib.crypto.isSameAddressAs
 import com.tangem.lib.crypto.isSameCallAs
 import com.tangem.lib.crypto.isSentTo
@@ -117,7 +117,7 @@ internal class AaveTransactionVerifier @Inject constructor() {
 
         if (preparation == YieldModulePreparation.Deploy) {
             val deploy = CallDataFactory.getNativeDeployCallData(owner, token, blockchain)
-            ensure(tx.callData.isSameCallAs(deploy)) { unverified("Unexpected preparation call") }
+            ensure(tx.ethCallData.isSameCallAs(deploy)) { unverified("Unexpected preparation call") }
             ensure(tx.isSentTo(addresses.factoryAddress, addresses.networkId)) {
                 unverified("Deploy goes to another address")
             }
@@ -183,7 +183,7 @@ internal class AaveTransactionVerifier @Inject constructor() {
         networkId: String,
         isUpgradeExpected: Boolean,
     ): SmartContractCallData {
-        val call = ensureNotNull(tx.callData) { unverified("Transaction has no call data") }
+        val call = ensureNotNull(tx.ethCallData) { unverified("Transaction has no call data") }
         if (call !is EthereumYieldSupplyUpgradeToAndCallCallData) {
             ensure(!isUpgradeExpected) { unverified("Module upgrade is missing") }
             return call

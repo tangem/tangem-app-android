@@ -6,10 +6,10 @@ import com.tangem.blockchain.common.smartcontract.SmartContractCallData
 import com.tangem.blockchain.common.transaction.Fee
 import java.math.BigInteger
 
-val TransactionData.Uncompiled.callData: SmartContractCallData?
+val TransactionData.Uncompiled.ethCallData: SmartContractCallData?
     get() = (extras as? EthereumTransactionExtras)?.callData
 
-val TransactionData.Uncompiled.gasLimit: BigInteger?
+val TransactionData.Uncompiled.ethGasLimit: BigInteger?
     get() = (fee as? Fee.Ethereum)?.gasLimit
 
 fun SmartContractCallData?.isSameCallAs(other: SmartContractCallData?): Boolean =
@@ -26,5 +26,5 @@ fun TransactionData.Uncompiled.isSameTransactionAs(other: TransactionData.Uncomp
     val value = amount.value
     val otherValue = other.amount.value
     val isSameValue = if (value != null && otherValue != null) value.compareTo(otherValue) == 0 else value == otherValue
-    return isSentTo(other.destinationAddress, networkId) && isSameValue && callData.isSameCallAs(other.callData)
+    return isSentTo(other.destinationAddress, networkId) && isSameValue && ethCallData.isSameCallAs(other.ethCallData)
 }
