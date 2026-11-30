@@ -8,13 +8,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** Receives deep links and keeps the last one until [RootDeepLinkDispatcher] takes it. */
 @ActivityScoped
-internal class DeepLinkFactory @Inject constructor() {
+internal class DeepLinkFactory(private val timeSource: TimeSource) {
+
+    private var lastReceived: Pair<Uri, TimeMark>? = null
 
     val parkedDeepLink: StateFlow<ParkedDeepLink?>
         field = MutableStateFlow<ParkedDeepLink?>(null)
+
+    @Inject
+    constructor() : this(timeSource = TimeSource.Monotonic)
 
     /**
      * Parks [deeplinkUri] in place of the previously parked one.
@@ -33,6 +41,11 @@ internal class DeepLinkFactory @Inject constructor() {
             return
         }
 
+        if (isRepeatedDelivery(deeplinkUri)) {
+            TangemLogger.i("Deep link is delivered again right after the same one, ignoring: $deeplinkUri")
+            return
+        }
+
         TangemLogger.i(
             """
                 Received deep link intent
@@ -48,8 +61,25 @@ internal class DeepLinkFactory @Inject constructor() {
         )
     }
 
+    /**
+     * Some apps open one link with two intents in a row (Telegram: a plain one and a Custom Tabs one), which must
+     * not route it twice.
+     */
+    private fun isRepeatedDelivery(deeplinkUri: Uri): Boolean {
+        val isRepeated = lastReceived?.let { (uri, receivedAt) ->
+            uri == deeplinkUri && receivedAt.elapsedNow() < REPEATED_DELIVERY_WINDOW
+        } == true
+        lastReceived = deeplinkUri to timeSource.markNow()
+
+        return isRepeated
+    }
+
     /** Takes [deepLink] out of the box. Returns `false` when it has already been taken or replaced. */
     fun consume(deepLink: ParkedDeepLink): Boolean = parkedDeepLink.compareAndSet(expect = deepLink, update = null)
+
+    private companion object {
+        val REPEATED_DELIVERY_WINDOW = 1.seconds
+    }
 }
 
 /** A deep link waiting for the app to become routable, and where it came from. */

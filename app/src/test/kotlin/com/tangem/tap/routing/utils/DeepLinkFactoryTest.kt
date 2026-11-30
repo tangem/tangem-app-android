@@ -6,11 +6,14 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 internal class DeepLinkFactoryTest {
 
     private val scope = mockk<CoroutineScope>()
-    private val deepLinkFactory = DeepLinkFactory()
+    private val timeSource = TestTimeSource()
+    private val deepLinkFactory = DeepLinkFactory(timeSource)
 
     @Test
     fun `GIVEN deep link WHEN handleDeeplink THEN it is parked with its source and scope`() {
@@ -69,6 +72,37 @@ internal class DeepLinkFactoryTest {
         // Assert
         assertThat(isConsumed).isFalse()
         assertThat(deepLinkFactory.parkedDeepLink.value).isSameInstanceAs(parked)
+    }
+
+    @Test
+    fun `GIVEN deep link WHEN the same link is delivered right after THEN the repeat is ignored`() {
+        // Arrange
+        val uri = tangemUri(host = "main")
+        deepLinkFactory.handleDeeplink(uri, scope, isFromOnNewIntent = false)
+        val parked = requireNotNull(deepLinkFactory.parkedDeepLink.value)
+        deepLinkFactory.consume(parked)
+        timeSource += 0.5.seconds
+
+        // Act
+        deepLinkFactory.handleDeeplink(uri, scope, isFromOnNewIntent = false)
+
+        // Assert
+        assertThat(deepLinkFactory.parkedDeepLink.value).isNull()
+    }
+
+    @Test
+    fun `GIVEN deep link WHEN the same link is delivered later THEN it is parked again`() {
+        // Arrange
+        val uri = tangemUri(host = "main")
+        deepLinkFactory.handleDeeplink(uri, scope, isFromOnNewIntent = false)
+        deepLinkFactory.consume(requireNotNull(deepLinkFactory.parkedDeepLink.value))
+        timeSource += 2.seconds
+
+        // Act
+        deepLinkFactory.handleDeeplink(uri, scope, isFromOnNewIntent = false)
+
+        // Assert
+        assertThat(deepLinkFactory.parkedDeepLink.value?.uri).isSameInstanceAs(uri)
     }
 
     private fun tangemUri(host: String): Uri = mockk(relaxed = true) {

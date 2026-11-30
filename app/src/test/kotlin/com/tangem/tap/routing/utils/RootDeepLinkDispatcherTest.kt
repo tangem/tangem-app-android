@@ -2,6 +2,7 @@ package com.tangem.tap.routing.utils
 
 import com.tangem.tap.routing.InitialRoute
 import android.net.Uri
+import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -114,6 +115,32 @@ internal class RootDeepLinkDispatcherTest {
 
         // Assert
         verify(exactly = 1) { registeredWalletHandler.handle(any()) }
+    }
+
+    @Test
+    fun `GIVEN same link delivered twice in a row WHEN route changes later THEN it is not routed again`() = runTest {
+        // Arrange
+        every { mockedUri.scheme } returns "tangem"
+        every { mockedUri.host } returns "main"
+        every { mockedUri.queryParameterNames } returns emptySet()
+        currentRoute.value = WalletFeatureEntry
+        dispatcher.observe(backgroundScope, currentRoute, router)
+        runCurrent()
+        // The system delivers the second intent before the dispatcher sees the first link taken
+        val routesOnHandle = mutableListOf<FeatureEntry?>()
+        every { registeredWalletHandler.handle(any()) } answers {
+            if (routesOnHandle.isEmpty()) deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent)
+            routesOnHandle += currentRoute.value
+        }
+
+        // Act
+        deepLinkFactory.handleDeeplink(mockedUri, requestScope, isFromOnNewIntent)
+        runCurrent()
+        currentRoute.value = AppSettingsFeatureEntry
+        runCurrent()
+
+        // Assert
+        assertThat(routesOnHandle).containsExactly(WalletFeatureEntry)
     }
 
     @Test
