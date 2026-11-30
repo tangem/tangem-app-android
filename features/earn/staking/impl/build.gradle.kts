@@ -31,7 +31,6 @@ dependencies {
     implementation(projects.domain.staking.models)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Kotlin */
     implementation(deps.arrow.core)

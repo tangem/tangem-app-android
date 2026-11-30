@@ -10,7 +10,6 @@ android {
 }
 
 dependencies {
-    api(projects.common.routing)
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.ui)

@@ -18,7 +18,7 @@ internal sealed class AddressBookRoute {
      * if [contactId] is not null we should fetch existing contact.
      *
      * [predefinedAddress], [predefinedNetworkId] and [predefinedMemo] are set only when the feature is opened in
-     * [com.tangem.common.routing.entity.AddressBookOpenMode.WithContactCreation] mode — the address and its
+     * [AddressBookOpenMode.WithContactCreation] mode — the address and its
      * network are already known, so the new contact is opened with that address already attached. [predefinedMemo]
      * stays null when the network has no transaction extras or no memo was entered. [creationSource] carries that
      * entry point into the editor's own analytics; it is null for the editor opened from the contacts list.

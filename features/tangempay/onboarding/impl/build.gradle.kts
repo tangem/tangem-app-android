@@ -23,7 +23,6 @@ dependencies {
     implementation(projects.core.ui)
 
     /** Common */
-    api(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Features api */

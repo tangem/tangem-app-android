@@ -23,7 +23,6 @@ dependencies {
     api(projects.core.decompose)
     api(projects.core.navigation)
     api(projects.core.utils)
-    api(projects.common.routing)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.common.ui)

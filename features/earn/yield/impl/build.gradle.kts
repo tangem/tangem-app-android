@@ -27,7 +27,6 @@ dependencies {
     implementation(projects.domain.yieldSupply)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Libs */
     implementation(projects.libs.crypto)

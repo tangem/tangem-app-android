@@ -17,5 +17,4 @@ dependencies {
 
     /* Compose */
     api(deps.kotlin.immutable.collections)
-    api(projects.common.routing)
 }

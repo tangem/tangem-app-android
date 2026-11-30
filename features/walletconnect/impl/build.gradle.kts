@@ -19,7 +19,6 @@ dependencies {
     implementation(projects.features.qrScanning.api)
 
     /** Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core */
