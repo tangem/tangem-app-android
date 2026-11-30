@@ -1181,6 +1181,7 @@
   <string name="joint_account_invite_member_title">Invitar a un miembro</string>
   <string name="joint_account_invite_member_verifies_subtitle">Empieza a funcionar cuando todos la verifican.</string>
   <string name="joint_account_invite_member_verifies_title">Después, cada uno lo verifica</string>
+  <string name="joint_account_invite_members_about_approvals_title">Acerca de las aprobaciones</string>
   <string name="joint_account_invite_members_about_signatures_description">Cada transacción de esta cuenta necesita la aprobación de %1$s de %2$s miembros. Cada miembro firma con su propia billetera. La transacción solo se envía cuando reúne suficientes firmas.</string>
   <string name="joint_account_invite_members_about_signatures_title">Acerca de las firmas</string>
   <string name="joint_account_invite_members_approvals_value">Cualesquiera %1$s de %2$s</string>

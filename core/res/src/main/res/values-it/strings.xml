@@ -1124,6 +1124,7 @@
   <string name="joint_account_invite_member_title">Invita membro</string>
   <string name="joint_account_invite_member_verifies_subtitle">Diventa attivo una volta che tutti lo verificano.</string>
   <string name="joint_account_invite_member_verifies_title">Poi ognuno verifica</string>
+  <string name="joint_account_invite_members_about_approvals_title">Informazioni sulle approvazioni</string>
   <string name="joint_account_invite_members_about_signatures_description">Ogni transazione da questo conto richiede l\'approvazione di %1$s su %2$s membri. Ogni membro firma con il proprio portafoglio. La transazione viene inviata solo dopo aver raccolto un numero sufficiente di firme.</string>
   <string name="joint_account_invite_members_about_signatures_title">Informazioni sulle firme</string>
   <string name="joint_account_invite_members_approvals_value">Qualsiasi %1$s di %2$s</string>

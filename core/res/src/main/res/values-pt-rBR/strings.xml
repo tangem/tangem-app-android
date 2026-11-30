@@ -340,6 +340,18 @@
   <string name="collectibles_account_collection_row_title">Ver cartões</string>
   <string name="collectibles_account_reconnect_subtitle">Reconectar a conta do Packs</string>
   <string name="collectibles_account_withdraw">Saque</string>
+  <string name="collectibles_activity_log_completed">Concluída</string>
+  <string name="collectibles_activity_log_empty">Você ainda não tem nenhuma operação</string>
+  <string name="collectibles_activity_log_load_error">Não foi possível carregar os dados...</string>
+  <string name="collectibles_activity_log_machine">Máquina</string>
+  <string name="collectibles_activity_log_manual_buyback">Recompra manual</string>
+  <string name="collectibles_activity_log_purchase_pack">Compra de pacote</string>
+  <string name="collectibles_activity_log_received_nft">NFT Recebido</string>
+  <string name="collectibles_activity_log_refund_subtitle">Compensação pelo nosso parceiro</string>
+  <string name="collectibles_activity_log_refunded_message">Esta compra foi reembolsada</string>
+  <string name="collectibles_activity_log_refunded_pack">Pacote reembolsado</string>
+  <string name="collectibles_add_funds_receive_description">Envie USDC pela Solana para o endereço da sua conta</string>
+  <string name="collectibles_add_funds_swap_description">Use criptomoedas da sua carteira para adicionar fundos à sua conta Packs</string>
   <string name="collectibles_card_details_accept_buyback_button">Aceitar recompra por %s</string>
   <string name="collectibles_card_details_buyback_available_hours">Recompra disponível por %1$dh %2$dmin</string>
   <string name="collectibles_card_details_buyback_available_minutes">Recompra disponível por %dmin</string>
@@ -348,6 +360,7 @@
   <string name="collectibles_card_details_grading_company">Empresa avaliadora</string>
   <string name="collectibles_card_details_grading_id">ID da certificação de avaliação</string>
   <string name="collectibles_card_details_insured_value">Valor segurado</string>
+  <string name="collectibles_card_details_physical_delivery_button">Solicitar entrega física</string>
   <string name="collectibles_card_details_rarity">Raridade</string>
   <string name="collectibles_card_details_title">Cartão</string>
   <string name="collectibles_confirm_order_approve_button">Aprovar</string>
@@ -385,6 +398,7 @@
   <string name="collectibles_machine_powered_by">Desenvolvido por %s</string>
   <string name="collectibles_machine_prize_pool_load_error">Falha ao carregar o conjunto de prêmios.\nToque para recarregar</string>
   <string name="collectibles_machine_prize_pool_section">No conjunto de prêmios</string>
+  <string name="collectibles_machine_relink_button">Vincule novamente a conta para usar</string>
   <string name="collectibles_machine_tier_common">Comum</string>
   <string name="collectibles_machine_tier_epic">Épico</string>
   <string name="collectibles_machine_tier_rare">Raro</string>
@@ -428,8 +442,11 @@
   <string name="collectibles_payment_in_progress_banner_title">Seu pagamento está em andamento</string>
   <string name="collectibles_payment_in_progress_sheet_subtitle">Percebemos que você fechou a tela enquanto o pagamento estava em andamento. Por favor, aguarde um pouco para que o pagamento seja processado</string>
   <string name="collectibles_payment_in_progress_sheet_title">Pagamento em andamento</string>
+  <string name="collectibles_physical_delivery_coming_soon_description">A entrega física pelo aplicativo estará disponível em breve. Enquanto isso, você pode solicitar a entrega física pela %s.</string>
+  <string name="collectibles_physical_delivery_coming_soon_title">A entrega estará disponível em breve</string>
   <string name="collectibles_refund_on_the_way_subtitle">Nosso parceiro já deve ter emitido o reembolso pelo pacote que você não abriu. Se você não receber o reembolso em até um dia, entre em contato com o suporte, por favor.</string>
   <string name="collectibles_refund_on_the_way_title">Seu reembolso está a caminho</string>
+  <string name="collectibles_region_restrictions_description_region">O Tangem Packs não está disponível na sua região: %s</string>
   <string name="collectibles_region_restrictions_subtitle">O Tangem Packs não é compatível com sua região. Você ainda pode visualizar os eventos</string>
   <string name="collectibles_region_restrictions_title">Restrições regionais</string>
   <string name="collectibles_stories_browse_packs_button">Explorar pacotes</string>
@@ -470,6 +487,8 @@
   <string name="collectibles_welcome_legal_disclaimer">Ao continuar, você confirma que leu e concorda com os %1$s, %2$s e %3$s</string>
   <string name="collectibles_welcome_legal_privacy_notice">Aviso de Privacidade</string>
   <string name="collectibles_welcome_legal_tangem_terms">Tangem - Termos e condições</string>
+  <string name="collectibles_welcome_reconnect_button">Reconectar</string>
+  <string name="collectibles_welcome_reconnection_title">Reconecte sua conta Tangem Packs</string>
   <string name="collectibles_welcome_title">Crie sua conta do Tangem Packs</string>
   <string name="collectibles_withdraw_transfer_error_expired">A transação expirou antes de ser enviada. Por favor, tente novamente.</string>
   <string name="collectibles_withdraw_transfer_error_frozen_account">A conta USDC desta carteira está congelada e, por isso, não pode receber USDC. Por favor, escolha outra carteira.</string>
@@ -919,6 +938,7 @@
   <string name="earn_incentive_sheet_service_fee">O APY exibido inclui os rendimentos de incentivos após o desconto da taxa de serviço de %s%% da Tangem.</string>
   <string name="earn_mostly_used">Utilizado principalmente</string>
   <string name="earn_no_results">Nenhum resultado</string>
+  <string name="earn_product_asset_lending">%s em Lending</string>
   <string name="earn_product_details_audits">Auditorias</string>
   <string name="earn_product_details_lending_no_lockups_title">Não há períodos de bloqueio.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">A alta liquidez da Aave permite que seu ETH esteja disponível sempre que você precisar, sujeito à liquidez do protocolo</string>
@@ -2132,6 +2152,12 @@
   <string name="onboarding_subtitle_scan_ring">Prepare o Anel e pressione o botão de digitalização abaixo.</string>
   <string name="onboarding_subtitle_success_tangem_wallet_onboarding">Sua carteira está configurada e pronta para uso.</string>
   <string name="onboarding_subtitle_two_backup_cards">Número máximo de dispositivos adicionados. Finalizar o processo de backup.</string>
+  <string name="onboarding_sync_wallet_assets_description">Todos os seus ativos são sincronizados</string>
+  <string name="onboarding_sync_wallet_assets_title">Sincronização de ativos</string>
+  <string name="onboarding_sync_wallet_authorization_description">Sua carteira é autorizada em todos os serviços</string>
+  <string name="onboarding_sync_wallet_authorization_title">Autorização da carteira</string>
+  <string name="onboarding_sync_wallet_button">Sincronizar carteira</string>
+  <string name="onboarding_sync_wallet_title">Sincronize sua carteira</string>
   <string name="onboarding_title">Ativando a carteira</string>
   <string name="onboarding_title_backup_card">Cartão de backup</string>
   <string name="onboarding_title_backup_card_format">Cartão de backup #%d</string>
@@ -2301,6 +2327,7 @@
   <string name="prediction_crypto_target">Preço-alvo: %s</string>
   <string name="prediction_crypto_time_left">Tempo restante: %s</string>
   <string name="prediction_crypto_win_amount">Ganhe %s</string>
+  <string name="prediction_crypto_your_prediction">Sua previsão</string>
   <string name="prediction_details_24h_change">Variação em 24h:</string>
   <string name="prediction_details_closed_markets">Mercados encerrados</string>
   <string name="prediction_details_event_unavailable">Este evento não está mais disponível</string>
@@ -2401,15 +2428,21 @@
   <string name="prediction_match_card_second_half_spreads">Handicap no 2H</string>
   <string name="prediction_match_card_second_half_team_totals">Totais do %s no 2H</string>
   <string name="prediction_match_card_second_half_totals">Total de pontos no 2H</string>
+  <string name="prediction_match_card_shares">%s cotas</string>
   <string name="prediction_match_card_spreads">Handicap</string>
   <string name="prediction_match_card_team_offensive_yards">Jardas ofensivas totais de %s</string>
   <string name="prediction_match_card_team_totals">Totais de %s</string>
   <string name="prediction_match_card_totals">Total de gols</string>
   <string name="prediction_match_card_two_point_conversions">Total de conversões de dois pontos</string>
+  <string name="prediction_match_my_bets_title">Minhas apostas</string>
   <string name="prediction_match_next_line">Próxima opção</string>
   <string name="prediction_match_over_short">O</string>
   <string name="prediction_match_previous_line">Opção anterior</string>
   <string name="prediction_match_rules">Regras</string>
+  <plurals name="prediction_match_see_my_bets">
+    <item quantity="one">Ver minha %d aposta</item>
+    <item quantity="other">Ver minhas %d apostas</item>
+  </plurals>
   <string name="prediction_match_tab_exact_margin">Margem exata de vitória</string>
   <string name="prediction_match_tab_exact_score">Placar exato</string>
   <string name="prediction_match_tab_first_half">Primeiro tempo</string>
@@ -2594,8 +2627,8 @@
   <string name="prediction_session_key_active_until">Válida até %s</string>
   <string name="prediction_session_key_badge_expires_soon">Expira em breve</string>
   <string name="prediction_session_key_banner_activate_text">A chave é protegida, e você pode realizar operações de trading rapidamente, sem precisar aproximar seu cartão. Ela é válida por até 180 dias.</string>
-  <string name="prediction_session_key_banner_activate_text_hot">É seguro e permite fazer apostas rapidamente, sem precisar confirmar cada uma delas com seu código de acesso. A validade é de até 180 dias.</string>
-  <string name="prediction_session_key_banner_activate_title">Ative o trading rápido no seu dispositivo</string>
+  <string name="prediction_session_key_banner_activate_text_hot">A chave é protegida, e você pode realizar operações de trading rapidamente, sem precisar aproximar seu cartão. Ela é válida por até 180 dias.</string>
+  <string name="prediction_session_key_banner_activate_title">Faça apostas instantaneamente, sem precisar confirmar cada uma delas</string>
   <string name="prediction_session_key_banner_extend_button">Prorrogar</string>
   <string name="prediction_session_key_banner_extend_text">Prorrogue a validade por mais 180 dias com uma única aproximação do cartão e continue fazendo apostas rapidamente, sem precisar aproximá-lo a cada aposta</string>
   <string name="prediction_session_key_banner_extend_text_hot">Prorrogue a validade por mais 180 dias com seu código de acesso para continuar fazendo apostas instantaneamente</string>
@@ -4101,6 +4134,10 @@
     <item quantity="one">%d principal ativo</item>
     <item quantity="other">%d principais ativos</item>
   </plurals>
+  <string name="transaction_history_account_activated">Conta ativada</string>
+  <string name="transaction_history_account_activated_subtitle">para reserva da rede</string>
+  <string name="transaction_history_account_activation_explanation_description">Sua conta de %1$s está ativa. %2$s é mantido como reserva obrigatória da rede.</string>
+  <string name="transaction_history_account_activation_explanation_title">O que isso significa?</string>
   <string name="transaction_history_approve_high_risk_subtitle">Você está conectado. Seus fundos podem estar em risco. Considere revogar o acesso.</string>
   <string name="transaction_history_approve_high_risk_title">Alto Risco</string>
   <string name="transaction_history_approved_amount">Valor Aprovado</string>
@@ -4597,6 +4634,7 @@
   <string name="wc_connections_no_walletconnect_wallets">Nenhuma das suas carteiras é compatível com o WalletConnect</string>
   <string name="wc_connections_qr_scan_hint">Abra o dApp ou agente de IA e escaneie o QR code de conexão.</string>
   <string name="wc_connections_subtitle">Conectar-se a dApps ou MCP</string>
+  <string name="wc_connections_unlock_wallets_toast">Desbloqueie suas carteiras para visualizar as conexões</string>
   <string name="wc_contents">Conteúdo</string>
   <string name="wc_copy_data_button_text">Copiar dados</string>
   <string name="wc_custom_allowance_title">Permissão personalizada</string>

@@ -1139,6 +1139,7 @@
   <string name="joint_account_invite_member_title">邀請成員</string>
   <string name="joint_account_invite_member_verifies_subtitle">待所有人驗證後即可開始使用。</string>
   <string name="joint_account_invite_member_verifies_title">接著每位成員各自驗證</string>
+  <string name="joint_account_invite_members_about_approvals_title">關於批准</string>
   <string name="joint_account_invite_members_about_signatures_description">此帳戶的每筆交易均需 %1$s 位（共 %2$s 位）成員批准。每位成員以自己的錢包簽署，交易在收集到足夠簽名後才會送出。</string>
   <string name="joint_account_invite_members_about_signatures_title">關於簽名</string>
   <string name="joint_account_invite_members_approvals_value">%1$s / %2$s 位任意成員</string>

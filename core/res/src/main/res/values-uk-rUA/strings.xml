@@ -949,6 +949,7 @@
   <string name="force_update_warning_message">Будь ласка, оновіть Tangem до останньої версії, щоб продовжити користуватися застосунком.</string>
   <string name="force_update_warning_title">Потрібне оновлення</string>
   <string name="gasless_not_enough_funds_to_cover_token_fee">Недостатньо коштів</string>
+  <string name="gasless_solana_error_expired">Строк дії транзакції сплив до надсилання. Почніть обмін знову.</string>
   <string name="gasless_transaction_fee">Комісія за транзакцію</string>
   <string name="gasless_tron_activation_attempts_limit">Ви зробили кілька спроб. Будь ласка, спробуйте пізніше.</string>
   <string name="gasless_tron_activation_min_balance_description">Ваш баланс має перевищувати %s.</string>
@@ -1222,6 +1223,7 @@
   <string name="joint_account_invite_member_title">Запросити учасника</string>
   <string name="joint_account_invite_member_verifies_subtitle">Акаунт запрацює, коли всі його перевірять.</string>
   <string name="joint_account_invite_member_verifies_title">Потім кожен із вас перевіряє акаунт</string>
+  <string name="joint_account_invite_members_about_approvals_title">Про схвалення</string>
   <string name="joint_account_invite_members_about_signatures_description">Кожну транзакцію з цього акаунта мають схвалити %1$s із %2$s учасників. Кожен учасник підписує її своїм гаманцем. Транзакцію буде надіслано лише після того, як збереться достатньо підписів.</string>
   <string name="joint_account_invite_members_about_signatures_title">Про підписи</string>
   <string name="joint_account_invite_members_approvals_value">Будь-які %1$s із %2$s</string>
