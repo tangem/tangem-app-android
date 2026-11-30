@@ -1442,8 +1442,12 @@ fun BaseTestCase.confirmTangemPayCardClose() {
     }
 }
 
-fun BaseTestCase.assertTangemPayCardClosed(closedLastDigits: String, remainingLastDigits: String) {
-    val closedToast = getResourceString(CoreResR.string.tangempay_card_closed_toast, closedLastDigits)
+fun BaseTestCase.assertTangemPayCardClosed(
+    closedCardName: String,
+    closedLastDigits: String,
+    remainingLastDigits: String,
+) {
+    val closedToast = getResourceString(CoreResR.string.tangempay_card_closed_toast_named, closedCardName)
     step("Assert '$closedToast' toast is displayed") {
         assertSnackbarWithText(closedToast, timeoutMs = WAIT_UNTIL_TIMEOUT_VERY_LONG)
     }
