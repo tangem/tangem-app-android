@@ -57,7 +57,6 @@ internal class DefaultGoogleWalletProvisionerTest {
         nowMillis = 0L
         every { sdk.isOsSupported } returns true
         every { sdk.isProdSdk } returns false
-        every { sdk.isWalletAvailable() } returns true
         justRun { sdk.initialize() }
         every { sdk.hasEligibleTokenizationTarget(LAST_FOUR_DIGITS, any()) } answers {
             secondArg<GooglePayHasEligibleTokenizationTargetListener>().onSuccess(true)
@@ -349,33 +348,22 @@ internal class DefaultGoogleWalletProvisionerTest {
     }
 
     @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class DeviceSupport {
 
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN device cannot provision WHEN getCardStatus THEN unsupported without SDK calls`(model: DeviceCase) =
-            runTest {
-                // Arrange
-                model.arrange()
-                val provisioner = createProvisioner()
+        @Test
+        fun `GIVEN OS below Android 9 WHEN getCardStatus THEN unsupported without SDK calls`() = runTest {
+            // Arrange
+            every { sdk.isOsSupported } returns false
+            val provisioner = createProvisioner()
 
-                // Act
-                val actual = provisioner.getCardStatus(LAST_FOUR_DIGITS)
+            // Act
+            val actual = provisioner.getCardStatus(LAST_FOUR_DIGITS)
 
-                // Assert
-                assertThat(actual).isEqualTo(CardStatus.Unsupported)
-                verify(exactly = 0) { sdk.initialize() }
-                verify(exactly = 0) { sdk.checkWalletForCardSuffix(any(), any()) }
-            }
-
-        private fun provideTestModels() = listOf(
-            DeviceCase(description = "OS below Android 9") { every { sdk.isOsSupported } returns false },
-            DeviceCase(description = "Google Wallet not installed") { every { sdk.isWalletAvailable() } returns false },
-            DeviceCase(description = "Google Wallet check throws") {
-                every { sdk.isWalletAvailable() } throws IllegalStateException("Package manager died")
-            },
-        )
+            // Assert
+            assertThat(actual).isEqualTo(CardStatus.Unsupported)
+            verify(exactly = 0) { sdk.initialize() }
+            verify(exactly = 0) { sdk.checkWalletForCardSuffix(any(), any()) }
+        }
 
         @Test
         fun `GIVEN SDK initialized WHEN getCardStatus twice THEN SDK initialized once`() = runTest {
@@ -1035,7 +1023,7 @@ internal class DefaultGoogleWalletProvisionerTest {
 
         private fun provideTestModels(): List<PreconditionCase> {
             val detachActivity: () -> Unit = { activityBridge.detach(activity) }
-            val uninstallWallet: () -> Unit = { every { sdk.isWalletAvailable() } returns false }
+            val downgradeOs: () -> Unit = { every { sdk.isOsSupported } returns false }
             val addCard: suspend (DefaultGoogleWalletProvisioner) -> AddResult = { it.addCard(CARD) }
             val resume: suspend (DefaultGoogleWalletProvisioner) -> AddResult = {
                 it.resumeAddingCard(lastFourDigits = LAST_FOUR_DIGITS, displayName = DISPLAY_NAME)
@@ -1052,8 +1040,8 @@ internal class DefaultGoogleWalletProvisionerTest {
             return listOf(
                 PreconditionCase("no activity, add", detachActivity, addCard, noActivity),
                 PreconditionCase("no activity, resume", detachActivity, resume, noActivity),
-                PreconditionCase("no Google Wallet, add", uninstallWallet, addCard, unsupported),
-                PreconditionCase("no Google Wallet, resume", uninstallWallet, resume, unsupported),
+                PreconditionCase("unsupported OS, add", downgradeOs, addCard, unsupported),
+                PreconditionCase("unsupported OS, resume", downgradeOs, resume, unsupported),
             )
         }
     }
@@ -1239,9 +1227,9 @@ internal class DefaultGoogleWalletProvisionerTest {
         }
 
         @Test
-        fun `GIVEN no Google Wallet WHEN wallet changes collected THEN listener not registered`() = runTest {
+        fun `GIVEN unsupported OS WHEN wallet changes collected THEN listener not registered`() = runTest {
             // Arrange
-            every { sdk.isWalletAvailable() } returns false
+            every { sdk.isOsSupported } returns false
             val provisioner = createProvisioner()
 
             // Act
@@ -1274,10 +1262,6 @@ internal class DefaultGoogleWalletProvisionerTest {
     }
 
     internal class SdkCase<L, E>(private val description: String, val answer: (L) -> Unit, val expected: E) {
-        override fun toString(): String = description
-    }
-
-    internal class DeviceCase(private val description: String, val arrange: () -> Unit) {
         override fun toString(): String = description
     }
 
