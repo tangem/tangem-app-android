@@ -1181,10 +1181,13 @@ internal class PolymarketOnboardingModelTest {
                 flowOf(PolymarketOnboardingProgress.Ready(isNewAccount = true))
         }
 
-        @Test
-        fun `GIVEN only the remote story is available WHEN run reports ready THEN it is shown`() = runTest {
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN the remote story is ready WHEN run reports ready THEN it is shown instead of the legacy one`(
+            isLegacyStoryAvailable: Boolean,
+        ) = runTest {
             // Arrange
-            storyWasSeen()
+            if (isLegacyStoryAvailable) storyIsUnseen() else storyWasSeen()
             coEvery { storiesV2Prefetcher.awaitPrefetch(StoryV2Type.PREDICTIONS_ONBOARDING) } returns true
             val model = createModel(testScope = this)
             advanceUntilIdle()
