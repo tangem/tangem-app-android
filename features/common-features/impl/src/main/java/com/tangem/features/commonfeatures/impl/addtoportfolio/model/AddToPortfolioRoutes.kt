@@ -1,7 +1,7 @@
 package com.tangem.features.commonfeatures.impl.addtoportfolio.model
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.features.commonfeatures.api.addtoportfolio.SelectedPortfolio
 import kotlinx.serialization.Serializable
 

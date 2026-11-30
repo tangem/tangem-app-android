@@ -2,7 +2,7 @@ package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.tangem.features.tangempay.components.TangemPayOnboardingFeatureEntry

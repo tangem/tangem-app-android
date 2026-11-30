@@ -3,7 +3,7 @@ package com.tangem.core.decompose.context
 import androidx.appcompat.app.AppCompatActivity
 import com.arkivanov.decompose.ComponentContext
 import com.tangem.core.decompose.di.ModelComponent
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.decompose.utils.ComponentCoroutineScope
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider

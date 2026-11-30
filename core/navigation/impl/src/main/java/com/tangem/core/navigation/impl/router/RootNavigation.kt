@@ -1,9 +1,9 @@
 package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
