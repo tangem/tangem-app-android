@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Request body for `POST /v1/wallets/{walletId}/joint-accounts/join`.
@@ -10,6 +11,7 @@ import com.squareup.moshi.JsonClass
  * `0x` + 130 hex chars (65 bytes R‖S‖V, v ∈ {27, 28}); the recovered address must equal
  * [JointAccountParticipantDto.address] of the member.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JoinJointAccountRequest(
     @Json(name = "payload") val payload: Payload,
@@ -23,6 +25,7 @@ data class JoinJointAccountRequest(
      * @property config   verbatim from [JointAccountInvitePreviewDto.config]; must match what the account holds
      * @property member   the joiner's identity, bound to the signature
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Payload(
         @Json(name = "inviteId") val inviteId: String,
