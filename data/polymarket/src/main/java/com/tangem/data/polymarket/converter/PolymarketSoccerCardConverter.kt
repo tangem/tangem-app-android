@@ -13,7 +13,8 @@ import java.math.BigDecimal
 
 internal object PolymarketSoccerCardConverter {
 
-    private val SUPPORTED_TEMPLATES = setOf("three_way", "yes_no", "list", "side_picker", "over_under_picker")
+    private val SUPPORTED_TEMPLATES =
+        setOf("three_way", "two_way", "yes_no", "list", "side_picker", "over_under_picker")
     private val THREE_WAY_SIDES = listOf(ButtonSide.LEFT, ButtonSide.MIDDLE, ButtonSide.RIGHT)
     private val YES_NO_SIDES = listOf(ButtonSide.YES, ButtonSide.NO)
     private val TEAM_SIDES = listOf(ButtonSide.LEFT, ButtonSide.RIGHT)
@@ -27,6 +28,9 @@ internal object PolymarketSoccerCardConverter {
         if (marketsById.size != markets.size) return null
         val content = when (dto.template) {
             "three_way" -> buttons(dto.buttons, marketsById, THREE_WAY_SIDES)?.let(Content::ThreeWay)
+            "two_way" -> buttons(dto.buttons, marketsById, TEAM_SIDES)
+                ?.takeIf { buttons -> buttons.distinctBy { it.assetId }.size == buttons.size }
+                ?.let(Content::TwoWay)
             "yes_no" -> buttons(dto.buttons, marketsById, YES_NO_SIDES)?.let(Content::YesNo)
             "list" -> buttons(dto.rows, marketsById)?.takeIf { rows -> rows.all { it.side == ButtonSide.YES } }
                 ?.let(Content::Rows)
@@ -53,7 +57,7 @@ internal object PolymarketSoccerCardConverter {
             null -> null
             else -> return null
         }
-        if (key == PolymarketSoccerCard.Key.TEAM_TOTALS && teamSide == null) return null
+        if (key.isTeamScoped && teamSide == null) return null
         return positions(dto.positions, markets, OVER_UNDER_SIDES)?.let { Content.OverUnderPicker(it, teamSide) }
     }
 
