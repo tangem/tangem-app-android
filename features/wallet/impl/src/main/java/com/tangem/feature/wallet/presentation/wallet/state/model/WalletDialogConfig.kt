@@ -77,7 +77,7 @@ internal sealed interface WalletDialogConfig {
         val isBalanceHidden: Boolean,
         val transaction: TangemPayTxHistoryItem,
         val walletId: UserWalletId,
-        val customerId: String,
+        val customerId: String?,
     ) : WalletDialogConfig
 
     @Serializable

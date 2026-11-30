@@ -89,12 +89,14 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
                         )
                         is TangemPayPushAction.TransactionSpend -> {
                             walletDeepLinkActionTrigger.showTangemPayTransaction(
+                                userWalletId = userWalletId,
                                 transaction = pushAction.transaction,
                                 customerId = pushAction.customerId,
                             )
                         }
                         is TangemPayPushAction.CollateralTransaction -> {
                             walletDeepLinkActionTrigger.showTangemPayTransaction(
+                                userWalletId = userWalletId,
                                 transaction = pushAction.transaction,
                                 customerId = pushAction.customerId,
                             )
@@ -115,7 +117,7 @@ internal class DefaultTangemPayMainDeepLinkHandler @Inject constructor(
         type: TangemPayPushNotificationType,
         payload: Map<String, String>,
     ): TangemPayPushAction? {
-        val customerId = payload[CUSTOMER_ID_KEY].orEmpty()
+        val customerId = payload[CUSTOMER_ID_KEY]?.takeIf(String::isNotBlank)
 
         return when (type.action()) {
             TangemPayPushNotificationType.Action.CARD_DETAILS -> TangemPayPushAction.CardReady

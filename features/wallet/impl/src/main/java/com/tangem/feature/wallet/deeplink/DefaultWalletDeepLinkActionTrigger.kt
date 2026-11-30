@@ -33,8 +33,18 @@ internal class DefaultWalletDeepLinkActionTrigger @Inject constructor() :
         _selectWalletFlow.trySend(userWalletId)
     }
 
-    override fun showTangemPayTransaction(transaction: TangemPayTxHistoryItem, customerId: String) {
-        _showTangemPayTransactionFlow.trySend(TangemPayTransactionDeepLinkData(transaction, customerId))
+    override fun showTangemPayTransaction(
+        userWalletId: UserWalletId,
+        transaction: TangemPayTxHistoryItem,
+        customerId: String?,
+    ) {
+        _showTangemPayTransactionFlow.trySend(
+            TangemPayTransactionDeepLinkData(
+                userWalletId = userWalletId,
+                transaction = transaction,
+                customerId = customerId,
+            ),
+        )
     }
 
     override fun onOpenedByLinkOrPush() {

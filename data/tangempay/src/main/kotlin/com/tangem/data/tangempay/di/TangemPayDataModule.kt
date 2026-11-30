@@ -33,6 +33,7 @@ import com.tangem.domain.tangempay.TangemPayCurrencyFactory
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
 import com.tangem.domain.tangempay.datasource.TangemPayAuthDataSource
 import com.tangem.domain.tangempay.datasource.TangemPayRemoteDataSource
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusCache
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusFetcher
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusProducer
 import com.tangem.domain.tangempay.flow.PaymentAccountStatusSupplier
@@ -77,6 +78,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface TangemPayDataModule {
+
+    @Binds
+    @Singleton
+    fun bindPaymentAccountStatusCache(store: PaymentAccountStatusesStore): PaymentAccountStatusCache
 
     @Binds
     @Singleton
