@@ -43,6 +43,7 @@ internal fun PolymarketSoccerEvent.buttonPrices(): Map<String, BigDecimal?> = bu
 
 private fun PolymarketSoccerCard.buttons(): List<PolymarketSoccerCard.Button> = when (val content = content) {
     is PolymarketSoccerCard.Content.ThreeWay -> content.buttons
+    is PolymarketSoccerCard.Content.TwoWay -> content.buttons
     is PolymarketSoccerCard.Content.YesNo -> content.buttons
     is PolymarketSoccerCard.Content.Rows -> content.rows
     is PolymarketSoccerCard.Content.SidePicker -> content.positions.flatMap { it.buttons }

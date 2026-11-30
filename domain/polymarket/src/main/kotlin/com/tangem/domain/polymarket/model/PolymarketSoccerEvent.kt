@@ -49,5 +49,6 @@ data class PolymarketSoccerEvent(
 data class PolymarketSoccerTab(val key: Key, val cards: List<PolymarketSoccerCard>) {
     enum class Key(val value: String) {
         GAME_LINES("game_lines"), EXACT_SCORE("exact_score"), FIRST_HALF("first_half"), SECOND_HALF("second_half"),
+        TEAM_TOTALS("team_totals"), EXACT_MARGIN("exact_margin"), GAME_PROPS("game_props"),
     }
 }

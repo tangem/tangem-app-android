@@ -2,7 +2,6 @@ package com.tangem.features.polymarket.impl.soccer.model
 
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.combinedReference
-import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -14,6 +13,7 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 
@@ -27,6 +27,7 @@ internal object PolymarketSoccerCardConverter {
         val position = card.selectedPosition(selectedMarketId)
         val buttons = when (val content = card.content) {
             is PolymarketSoccerCard.Content.ThreeWay -> content.buttons
+            is PolymarketSoccerCard.Content.TwoWay -> content.buttons
             is PolymarketSoccerCard.Content.YesNo -> content.buttons
             is PolymarketSoccerCard.Content.Rows -> content.rows
             is PolymarketSoccerCard.Content.SidePicker, is PolymarketSoccerCard.Content.OverUnderPicker ->
@@ -50,17 +51,26 @@ internal object PolymarketSoccerCardConverter {
             ),
             rules = rulesMarket?.description?.takeIf(String::isNotBlank)
                 ?.let { PolymarketSoccerCardUM.Rules(title, it) },
-            content = when {
-                position != null -> PolymarketSoccerCardUM.Content.Picker(
-                    items = card.pickerPositions().orEmpty()
-                        .map { PolymarketCounter.Item(it.marketId, it.pickerLabel) }.toImmutableList(),
-                    selectedId = position.marketId,
-                    outcomes = outcomes,
-                )
-                card.content is PolymarketSoccerCard.Content.Rows -> PolymarketSoccerCardUM.Content.Rows(outcomes)
-                else -> PolymarketSoccerCardUM.Content.Buttons(outcomes)
-            },
+            content = content(card, position, outcomes),
         )
+    }
+
+    /** A picker with a single line has nothing to pick: only its buttons are shown. */
+    private fun content(
+        card: PolymarketSoccerCard,
+        position: PolymarketSoccerCard.Position?,
+        outcomes: ImmutableList<PolymarketSoccerCardUM.Outcome>,
+    ): PolymarketSoccerCardUM.Content {
+        val pickerPositions = card.pickerPositions().orEmpty()
+        return when {
+            position != null && pickerPositions.size > 1 -> PolymarketSoccerCardUM.Content.Picker(
+                items = pickerPositions.map { PolymarketCounter.Item(it.marketId, it.pickerLabel) }.toImmutableList(),
+                selectedId = position.marketId,
+                outcomes = outcomes,
+            )
+            card.content is PolymarketSoccerCard.Content.Rows -> PolymarketSoccerCardUM.Content.Rows(outcomes)
+            else -> PolymarketSoccerCardUM.Content.Buttons(outcomes)
+        }
     }
 
     private fun outcome(
@@ -123,24 +133,11 @@ internal object PolymarketSoccerCardConverter {
         }
     }
 
-    private fun title(event: PolymarketSoccerEvent, card: PolymarketSoccerCard): TextReference? = when (card.key) {
-        PolymarketSoccerCard.Key.MONEYLINE -> resourceReference(R.string.prediction_match_card_moneyline)
-        PolymarketSoccerCard.Key.RESULT -> resourceReference(R.string.prediction_match_card_result)
-        PolymarketSoccerCard.Key.FIRST_TO_SCORE -> resourceReference(R.string.prediction_match_card_first_to_score)
-        PolymarketSoccerCard.Key.BOTH_TEAMS_TO_SCORE -> resourceReference(
-            R.string.prediction_match_card_both_teams_to_score,
+    private fun title(event: PolymarketSoccerEvent, card: PolymarketSoccerCard): TextReference? {
+        val teamSide = (card.content as? PolymarketSoccerCard.Content.OverUnderPicker)?.teamSide
+        return PolymarketMatchTitles.card(
+            key = card.key,
+            teamName = teamSide?.let(event::team)?.let(event::displayName),
         )
-        PolymarketSoccerCard.Key.EXACT_SCORE -> resourceReference(R.string.prediction_match_card_exact_score)
-        PolymarketSoccerCard.Key.SPREADS -> resourceReference(R.string.prediction_match_card_spreads)
-        PolymarketSoccerCard.Key.TOTALS -> resourceReference(R.string.prediction_match_card_totals)
-        PolymarketSoccerCard.Key.TEAM_TOTALS -> {
-            val side = (card.content as? PolymarketSoccerCard.Content.OverUnderPicker)?.teamSide
-            val team = when (side) {
-                PolymarketSoccerCard.TeamSide.LEFT -> event.teams.getOrNull(0)
-                PolymarketSoccerCard.TeamSide.RIGHT -> event.teams.getOrNull(1)
-                null -> null
-            }
-            team?.let { resourceReference(R.string.prediction_match_card_team_totals, wrappedList(it.name)) }
-        }
     }
 }

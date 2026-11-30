@@ -46,6 +46,24 @@ internal fun threeWayCard(key: PolymarketSoccerCard.Key = PolymarketSoccerCard.K
     )
 }
 
+internal fun twoWayCard(key: PolymarketSoccerCard.Key = PolymarketSoccerCard.Key.MONEYLINE): PolymarketSoccerCard =
+    PolymarketSoccerCard(
+        key = key, sportsMarketType = "moneyline",
+        markets = listOf(
+            createPolymarketMarket(
+                id = "moneyline", eventId = "main", description = "Rules moneyline", volume = null,
+                outcomes = listOf(
+                    createPolymarketOutcome("left-asset", "Home", BigDecimal("0.6")),
+                    createPolymarketOutcome("right-asset", "Away", BigDecimal("0.4")),
+                ),
+            ),
+        ),
+        content = PolymarketSoccerCard.Content.TwoWay(listOf(
+            PolymarketSoccerCard.Button(PolymarketSoccerCard.ButtonSide.LEFT, "HOM", "moneyline", "left-asset"),
+            PolymarketSoccerCard.Button(PolymarketSoccerCard.ButtonSide.RIGHT, "AWY", "moneyline", "right-asset"),
+        )),
+    )
+
 internal fun soccerPickerCard(
     key: PolymarketSoccerCard.Key = PolymarketSoccerCard.Key.SPREADS,
     teamSide: PolymarketSoccerCard.TeamSide? = null,
