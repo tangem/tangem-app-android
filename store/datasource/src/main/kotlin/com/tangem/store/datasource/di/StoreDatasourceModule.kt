@@ -161,12 +161,16 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideJointAccountApi(factory: RetrofitFactory): JointAccountApi {
+    fun provideJointAccountApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): JointAccountApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

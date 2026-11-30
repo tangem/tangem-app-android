@@ -2,9 +2,12 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import com.tangem.core.remote.json.SkipMalformedElementsSerializer
 import com.tangem.core.remote.moshi.SkipMalformedElements
+import kotlinx.serialization.Serializable
 
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class JointAccountDto(
     @Json(name = "cryptoAccountId") val cryptoAccountId: String,
@@ -15,7 +18,8 @@ data class JointAccountDto(
     @Json(name = "members") val members: List<Member>,
     @Json(name = "invites") val invites: List<Invite>? = null,
     @SkipMalformedElements
-    @Json(name = "operations") val operations: List<JointOperationDto>? = null,
+    @Json(name = "operations")
+    val operations: @Serializable(with = SkipMalformedElementsSerializer::class) List<JointOperationDto>? = null,
 ) {
 
     /**
@@ -30,6 +34,7 @@ data class JointAccountDto(
      * @property signature the member's `/confirm` signature; `null` until the member confirms, absent in pre-v1.5
      * responses
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Member(
         @Json(name = "name") val name: String,
@@ -42,6 +47,7 @@ data class JointAccountDto(
     /**
      * @property expiresAt ISO 8601 by the server clock; an expired invite stays listed until the slot is reissued
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Invite(
         @Json(name = "slot") val slot: Int,
