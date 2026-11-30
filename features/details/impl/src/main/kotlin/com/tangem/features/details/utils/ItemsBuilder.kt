@@ -42,6 +42,26 @@ internal class ItemsBuilder @Inject constructor(
         add(buildSupportBlock(onSupportClick = onSupportClick))
     }.toImmutableList()
 
+    fun updateConnectionsAvailability(
+        items: ImmutableList<DetailsItemUM>,
+        isDisabled: Boolean,
+        onDisabledClick: () -> Unit,
+    ): ImmutableList<DetailsItemUM> = items.map { block ->
+        if (block is DetailsItemUM.WalletActionBlock) {
+            block.copy(
+                items = block.items.map { item ->
+                    if (item is DetailsItemUM.WalletActionBlock.Item.WalletConnect) {
+                        item.copy(isDisabled = isDisabled, onDisabledClick = onDisabledClick)
+                    } else {
+                        item
+                    }
+                }.toImmutableList(),
+            )
+        } else {
+            block
+        }
+    }.toImmutableList()
+
     fun addTangemPayItem(items: ImmutableList<DetailsItemUM>, onClick: () -> Unit): ImmutableList<DetailsItemUM> {
         return removeTangemPayItem(items).map { block ->
             if (block.id == "shop" && block is DetailsItemUM.Basic) {
