@@ -1,7 +1,9 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation.impl.router
 
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.decompose.navigation.Router
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import com.tangem.utils.logging.Severity
@@ -23,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class DefaultRouterTest {
 
     private val navigation: StackNavigation<Route> = mockk()
-    private val navigationProvider: AppNavigationProvider = mockk()
     private val navigationFailureHandler: NavigationFailureHandler = mockk(relaxed = true)
 
     /**
@@ -36,7 +37,7 @@ internal class DefaultRouterTest {
     private val results = mutableListOf<Boolean>()
     private val onComplete: (Boolean) -> Unit = { results += it }
 
-    private val router = DefaultRouter(navigationProvider, TestingCoroutineDispatcherProvider(), navigationFailureHandler)
+    private val router = DefaultRouter(navigation, TestingCoroutineDispatcherProvider(), navigationFailureHandler)
 
     private val logs = mutableListOf<String>()
     private val logWriter = object : TangemLogger.LogWriter {
@@ -53,14 +54,13 @@ internal class DefaultRouterTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(navigation, navigationProvider, navigationFailureHandler)
+        clearMocks(navigation, navigationFailureHandler)
         results.clear()
         logs.clear()
         TangemLogger.setLogWriters(listOf(logWriter))
         stack = listOf(RouteA)
         hasFailed = false
 
-        every { navigationProvider.getOrCreate() } returns navigation
         every { navigation.navigate(any(), any()) } answers {
             val transformer = firstArg<(List<Route>) -> List<Route>>()
             val callback = secondArg<(List<Route>, List<Route>) -> Unit>()
@@ -247,7 +247,7 @@ internal class DefaultRouterTest {
         // Arrange
         val mainDispatcher = StandardTestDispatcher(testScheduler)
         val router = DefaultRouter(
-            navigationProvider = navigationProvider,
+            navigation = navigation,
             dispatchers = TestingCoroutineDispatcherProvider(main = mainDispatcher, mainImmediate = mainDispatcher),
             navigationFailureHandler = navigationFailureHandler,
         )

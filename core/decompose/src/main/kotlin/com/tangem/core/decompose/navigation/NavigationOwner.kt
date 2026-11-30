@@ -9,9 +9,4 @@ interface NavigationOwner {
      * The [Router] instance.
      */
     val router: Router
-
-    /**
-     * The [AppNavigationProvider] instance.
-     */
-    val navigationProvider: AppNavigationProvider
 }
