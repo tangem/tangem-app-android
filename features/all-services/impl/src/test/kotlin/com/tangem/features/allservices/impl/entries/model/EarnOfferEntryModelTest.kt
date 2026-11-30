@@ -99,7 +99,7 @@ internal class EarnOfferEntryModelTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(model.item)) }
         verify(exactly = 1) {
-            router.push(
+            router.replaceCurrent(
                 FeedFeatureEntry.Earn(
                     preselectedEarnType = model.preselectedType,
                     isTypeLocked = true,

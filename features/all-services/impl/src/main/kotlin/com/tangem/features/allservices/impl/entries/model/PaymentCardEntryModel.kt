@@ -19,7 +19,7 @@ internal class PaymentCardEntryModel @Inject constructor(
 
     fun onClick() {
         analyticsSender.itemClicked(AllServicesAnalyticsEvent.Item.PaymentAccount)
-        router.push(
+        router.openService(
             TangemPayOnboardingFeatureEntry.TangemPayOnboarding(
                 mode = TangemPayOnboardingFeatureEntry.TangemPayOnboarding.Mode.FromAllServices,
             ),
