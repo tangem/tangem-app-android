@@ -83,7 +83,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
-- A quote older than 30 s at the tap is refused, as on iOS.
+- REST quotes expire 30 s after receipt. Crypto quick buys price the entered amount from the Market WebSocket
+  book or best ask, using the CLOB fee schedule and signing terms from a reference BFF quote. Disconnecting
+  clears the live quote. Cash Out uses the regular sell quote loop.
 - A sell can take the whole position at on-chain precision (6 decimals), not floored to the 2-decimal grid: the
   BFF quotes a full close at the position's own precision, so 100 % reaches the last fraction.
 - An order that may be live is never resubmitted and never shown as failed. A transport or inconclusive error,

@@ -11,9 +11,10 @@ the date the code last matched each one; move that date in the same PR as the co
 
 ## What the contracts leave to the client
 
-- **Live quotes.** The repository overlays prices only; callers keep BFF polling for metadata and for quotes
+- **Live quotes.** Feed subscriptions overlay prices only; callers keep BFF polling for metadata and for quotes
   whose status is not LIVE. After 60 s without a book update it asks for a fresh subscription snapshot and waits
   5 s before marking the quote STALE. The 5 s are a client policy; the spec fixes only the 60 s.
+  The quick-buy subscription also tracks depth from snapshots and size changes for its one asset.
 - **Categories** (v1, checked on `api.tangem.org`) come with nested `subcategories` and `filters`, as iOS #7571
   reads them; the older MB-691 description of a flat v2 list does not match. A subcategory is requested through
   the same `category` parameter; All uses the parent id. `filter=games|props` is optional and must survive
