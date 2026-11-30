@@ -44,12 +44,14 @@ internal class PolymarketOrderSigningRouterTest {
     private val sessionKeyStore: PolymarketSessionKeyStore = mockk()
     private val tradingStore: PolymarketSessionKeyTradingStore = mockk(relaxUnitFun = true)
     private val sessionCredentialsProvider: PolymarketSessionCredentialsProvider = mockk()
+    private var isOperationInFlight = false
 
     private val router = PolymarketOrderSigningRouter(
         polymarketRepository = repository,
         sessionKeyStore = sessionKeyStore,
         tradingStore = tradingStore,
         sessionCredentialsProvider = sessionCredentialsProvider,
+        operationsInFlight = { isOperationInFlight },
         clock = Clock.fixed(NOW, ZoneOffset.UTC),
     )
 
@@ -61,6 +63,7 @@ internal class PolymarketOrderSigningRouterTest {
             tradingStore,
             sessionCredentialsProvider,
         )
+        isOperationInFlight = false
     }
 
     @Nested
@@ -100,6 +103,19 @@ internal class PolymarketOrderSigningRouterTest {
                 coVerify(exactly = 0) { repository.getWalletStatusByWalletId(any()) }
                 coVerify(exactly = 0) { sessionCredentialsProvider.get(any()) }
             }
+
+        @Test
+        fun `GIVEN an own session key operation is in progress WHEN route THEN signs with the owner key`() = runTest {
+            // Arrange
+            isOperationInFlight = true
+
+            // Act
+            val actual = router.route(addresses = ADDRESSES)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
+            coVerify(exactly = 0) { sessionCredentialsProvider.get(any()) }
+        }
 
         @Test
         fun `GIVEN the exchange refused the key WHEN route THEN signs with the owner key`() = runTest {
@@ -315,6 +331,9 @@ internal class PolymarketOrderSigningRouterTest {
             },
             PeekModel(case = "the exchange refused the key", expected = null) {
                 every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns true
+            },
+            PeekModel(case = "an own session key operation is in progress", expected = null) {
+                isOperationInFlight = true
             },
             PeekModel(case = "the key is gone from Polymarket", expected = null) {
                 every { tradingStore.isMissingOnExchange(USER_WALLET_ID, SESSION_KEY) } returns true
