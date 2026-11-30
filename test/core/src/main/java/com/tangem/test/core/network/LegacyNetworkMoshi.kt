@@ -1,3 +1,5 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.test.core.network
 
 import com.squareup.moshi.FromJson
@@ -23,7 +25,6 @@ import java.math.BigInteger
  * Moshi configured as the app's `@NetworkMoshi`; pass the stream's [configurers] (enum fallbacks, polymorphic
  * adapters) so parity tests compare kotlinx with exactly what the Moshi converter does today.
  */
-@RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
 fun legacyNetworkMoshi(vararg configurers: NetworkMoshiConfigurer): Moshi {
     val builder = Moshi.Builder()
         .add(SerializeNullsAdapterFactory)

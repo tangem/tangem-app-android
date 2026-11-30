@@ -46,15 +46,19 @@ internal class SerializeNullsSerializerTest {
     private fun provideTestModels() = listOf(
         EncodeModel(
             value = Account(id = "1", name = "main", nested = Nested(note = "n"), items = listOf(Nested(note = "i"))),
-            expected = """{"id":"1","name":"main","nested":{"note":"n"},"items":[{"note":"i"}]}""",
+            expected = """{"id":"1","name":"main","nested":{"note":"n"},"items":[{"note":"i"}],"byKey":null}""",
         ),
         EncodeModel(
             value = Account(id = "1", name = null, nested = Nested(note = null), items = listOf(Nested(note = null))),
-            expected = """{"id":"1","name":null,"nested":{"note":null},"items":[{"note":null}]}""",
+            expected = """{"id":"1","name":null,"nested":{"note":null},"items":[{"note":null}],"byKey":null}""",
         ),
         EncodeModel(
             value = Account(id = "1", name = null, nested = null, items = null),
-            expected = """{"id":"1","name":null,"nested":null,"items":null}""",
+            expected = """{"id":"1","name":null,"nested":null,"items":null,"byKey":null}""",
+        ),
+        EncodeModel(
+            value = Account(id = "1", name = null, nested = null, byKey = mapOf("a" to Nested(note = null), "b" to null)),
+            expected = """{"id":"1","name":null,"nested":null,"items":null,"byKey":{"a":{"note":null},"b":null}}""",
         ),
     )
 
@@ -70,6 +74,7 @@ internal class SerializeNullsSerializerTest {
         @SerialName("name") @Json(name = "name") val name: String?,
         @SerialName("nested") @Json(name = "nested") val nested: Nested?,
         @SerialName("items") @Json(name = "items") val items: List<Nested>? = null,
+        @SerialName("byKey") @Json(name = "byKey") val byKey: Map<String, Nested?>? = null,
     ) {
 
         object Serializer : SerializeNullsSerializer<Account>(generatedSerializer())

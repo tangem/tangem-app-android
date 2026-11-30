@@ -12,8 +12,8 @@ import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.buildJsonObject
 
 /**
- * Writes `null` for the null properties of the value and of the objects nested in it, which `explicitNulls = false`
- * would omit. Attach it to the class over its kept generated serializer:
+ * Writes `null` for the null properties of the value and of the objects nested in it (list elements and map values
+ * included), which `explicitNulls = false` would omit. Attach it to the class over its kept generated serializer:
  * ```
  * @KeepGeneratedSerializer
  * @Serializable(with = AccountDTO.Serializer::class)
@@ -33,6 +33,10 @@ private fun JsonElement.withNulls(descriptor: SerialDescriptor): JsonElement = w
     this is JsonArray && descriptor.kind == StructureKind.LIST -> {
         val elementDescriptor = descriptor.getElementDescriptor(0)
         JsonArray(map { it.withNulls(elementDescriptor) })
+    }
+    this is JsonObject && descriptor.kind == StructureKind.MAP -> {
+        val valueDescriptor = descriptor.getElementDescriptor(1)
+        JsonObject(mapValues { (_, value) -> value.withNulls(valueDescriptor) })
     }
     else -> this
 }
