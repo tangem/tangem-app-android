@@ -31,6 +31,7 @@ import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.domain.polymarket.usecase.DelayedPredictionOrderOutcome
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceActionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
@@ -175,6 +176,39 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
             assertThat(state.isExpired to state.canGoToLiveMarket).isEqualTo(true to true)
             assertThat(state.countdown).isNull()
         }
+
+    @Test
+    fun `GIVEN an order with no window WHEN time passes THEN the sheet shows no time left AND keeps taking the order`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
+            val model = openSheet(order = BUY_PARAMS.copy(amount = BigDecimal(10)), windowEndMillis = null)
+
+            // Act
+            advanceTimeBy(delayTimeMillis = WINDOW_LEFT_MILLIS)
+            runCurrent()
+
+            // Assert
+            val state = model.uiState.value
+            assertThat(state.countdown).isNull()
+            assertThat(state.hasWindow to state.isExpired).isEqualTo(false to false)
+            assertThat(state.order.placeAction).isEqualTo(PlaceActionUM.Ready)
+        }
+
+    @Test
+    fun `GIVEN an order with no window WHEN its market is closed THEN the sheet is not expired`() = runSheetTest {
+        // Arrange
+        coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns
+            createEvent(isAcceptingOrders = false, conditionId = CONDITION_ID).right()
+
+        // Act
+        val model = openSheet(order = BUY_PARAMS.copy(amount = BigDecimal(10)), windowEndMillis = null)
+
+        // Assert
+        val state = model.uiState.value
+        assertThat(state.order.isTradable()).isFalse()
+        assertThat(state.isExpired).isFalse()
+    }
 
     @Test
     fun `GIVEN an event read without its window WHEN the window ends while the order is signed THEN nothing is sent`() =
@@ -811,7 +845,10 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         assertThat(model.uiState.value.presets).isEmpty()
     }
 
-    private fun TestScope.openSheet(order: PlacePredictionComponent.Params = BUY_ORDER): PolymarketQuickOrderModel {
+    private fun TestScope.openSheet(
+        order: PlacePredictionComponent.Params = BUY_ORDER,
+        windowEndMillis: Long? = WINDOW_END_MILLIS,
+    ): PolymarketQuickOrderModel {
         val startMillis = WINDOW_END_MILLIS - WINDOW_LEFT_MILLIS
         serverNowMillis = { startMillis + testScheduler.currentTime + clockJumpMillis }
         val dispatchers = createTestingCoroutineDispatcherProvider()
@@ -821,7 +858,7 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
                     config = PolymarketQuickOrderConfig(
                         order = order,
                         eventTitle = EVENT_TITLE,
-                        windowEndMillis = WINDOW_END_MILLIS,
+                        windowEndMillis = windowEndMillis,
                     ),
                     onDismiss = { dismissals++ },
                     hasLiveMarket = { hasLiveMarket },

@@ -127,7 +127,14 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
             verticalArrangement = Arrangement.spacedBy(space = 8.dp),
         ) {
             PolymarketQuickOrderAmount(state = state, isAdjustable = isAdjustable, intents = intents)
-            if (!state.isExpired) OrderDetails(order = order, isAdjustable = isAdjustable, intents = intents)
+            if (!state.isExpired) {
+                OrderDetails(
+                    order = order,
+                    hidesMarketClosed = state.hasWindow,
+                    isAdjustable = isAdjustable,
+                    intents = intents,
+                )
+            }
         }
         if (state.isExpired && isIdle) {
             ExpiredFooter(state = state, intents = intents)
@@ -138,9 +145,18 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
 }
 
 @Composable
-private fun OrderDetails(order: PlacePredictionUM, isAdjustable: Boolean, intents: PolymarketQuickOrderIntents) {
-    val notifications = remember(order.notifications) {
-        order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+private fun OrderDetails(
+    order: PlacePredictionUM,
+    hidesMarketClosed: Boolean,
+    isAdjustable: Boolean,
+    intents: PolymarketQuickOrderIntents,
+) {
+    val notifications = remember(order.notifications, hidesMarketClosed) {
+        if (hidesMarketClosed) {
+            order.notifications.filterNot { it is PredictionNotificationUM.MarketClosed }.toImmutableList()
+        } else {
+            order.notifications
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
@@ -274,6 +290,7 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         presets = PreviewAmountPresets,
         countdown = stringReference("Left: 4:33"),
         canGoToLiveMarket = false,
+        hasWindow = true,
         isStillProcessing = false,
     )
 
@@ -282,6 +299,8 @@ private class PolymarketQuickOrderPreviewProvider : PreviewParameterProvider<Pol
         live.copy(order = expired, countdown = null, canGoToLiveMarket = true),
         live.copy(order = expired, countdown = null),
         live.copy(countdown = null, isStillProcessing = true),
+        live.copy(eventTitle = "Arsenal vs Chelsea", countdown = null, hasWindow = false),
+        live.copy(eventTitle = "Arsenal vs Chelsea", order = expired, countdown = null, hasWindow = false),
     )
 }
 
