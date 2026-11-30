@@ -125,12 +125,16 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideNewsApi(factory: RetrofitFactory): NewsApi {
+    fun provideNewsApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): NewsApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = News.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
