@@ -9,10 +9,12 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChild
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM.Step
 import com.tangem.features.onboarding.v2.multiwallet.impl.model.OnboardingMultiWalletState
 import com.tangem.sdk.api.BackupServiceProvider
-import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
+import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
 internal class MultiWalletAccessCodeModelTest {
@@ -40,17 +42,10 @@ internal class MultiWalletAccessCodeModelTest {
         every { isNewUserCodeFlowsEnabled } returns true
     }
 
-    private val model = MultiWalletAccessCodeModel(
-        paramsContainer = paramsContainer,
-        dispatchers = TestingCoroutineDispatcherProvider(),
-        backupServiceProvider = mockk<BackupServiceProvider>(),
-        analyticsHandler = mockk<AnalyticsEventHandler>(relaxUnitFun = true),
-        onboardingV2FeatureToggles = onboardingV2FeatureToggles,
-    )
-
     @Test
-    fun `GIVEN codes do not match WHEN going back from re-enter THEN the mismatch error is cleared`() {
+    fun `GIVEN codes do not match WHEN going back from re-enter THEN the mismatch error is cleared`() = runTest {
         // Arrange
+        val model = createModel()
         val state = model.uiState.value
         state.onContinue()
         state.onAccessCodeFirstChange(TextFieldValue(FIRST_CODE))
@@ -69,6 +64,14 @@ internal class MultiWalletAccessCodeModelTest {
         assertThat(result.accessCodeSecond.text).isEmpty()
         assertThat(result.accessCodeFirst.text).isEqualTo(FIRST_CODE)
     }
+
+    private fun TestScope.createModel() = MultiWalletAccessCodeModel(
+        paramsContainer = paramsContainer,
+        dispatchers = createTestingCoroutineDispatcherProvider(),
+        backupServiceProvider = mockk<BackupServiceProvider>(),
+        analyticsHandler = mockk<AnalyticsEventHandler>(relaxUnitFun = true),
+        onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+    )
 
     private companion object {
         const val FIRST_CODE = "1234"

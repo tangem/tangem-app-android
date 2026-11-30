@@ -55,12 +55,7 @@ import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.st
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.state.MultiWalletAccessCodeUM.Step
 import kotlinx.coroutines.delay
 
-/**
- * Create Access Code sheet on the redesigned design system, shown under the TWI-1814 feature toggle.
- * Replaces [MultiWalletAccessCodeBS].
- *
- * [Figma](https://www.figma.com/design/Qqm0dNTOnqtxLYEcmgc32C/Store?node-id=35807-97432)
- */
+/** [Figma](https://www.figma.com/design/Qqm0dNTOnqtxLYEcmgc32C/Store?node-id=35807-97432) */
 @Composable
 internal fun MultiWalletAccessCodeModal(
     config: TangemBottomSheetConfig,
@@ -97,10 +92,7 @@ internal fun MultiWalletAccessCodeModal(
     }
 }
 
-/**
- * Without buttons the bar shrinks to its title, so the 44dp toolbar and the 16dp gap below it from the design
- * are kept here. The Intro step keeps the band empty.
- */
+// without buttons TopNavigation shrinks to its title, so the design's 44dp bar is enforced here
 @Composable
 private fun Header(step: Step) {
     Box(
