@@ -33,6 +33,7 @@ import retrofit2.http.*
 [REDACTED_AUTHOR]
  */
 @Suppress("TooManyFunctions")
+@RequiresSessionAuth
 interface TangemTechApi {
 
     @GET("v1/coins")
@@ -147,7 +148,6 @@ interface TangemTechApi {
         @Header("Cache-Control") cacheControl: String = "max-age=600",
     ): ApiResponse<PromotionsResponse>
 
-    @RequiresSessionAuth
     @GET("/api/referral/v1/promotion")
     suspend fun getPromotionsV3(
         @Query("walletId") walletId: String,
@@ -160,7 +160,6 @@ interface TangemTechApi {
     @GET("/v2/promotion/yield-apr-boost/status")
     suspend fun getYieldBoostStatus(@Query("walletId") walletId: String): ApiResponse<YieldBoostStatusResponse>
 
-    @RequiresSessionAuth
     @POST("/api/referral/v1/promotion/{id}/registrations")
     suspend fun createPromotionRegistrations(
         @Path("id") promotionId: Int,
@@ -330,7 +329,6 @@ interface TangemTechApi {
     // endregion
 
     // region survey
-    @RequiresSessionAuth
     @POST("api/v1/wallets/{walletId}/survey-completions")
     suspend fun submitSurveyCompletion(
         @Path("walletId") walletId: String,
@@ -338,7 +336,6 @@ interface TangemTechApi {
     ): ApiResponse<SurveyCompletionResponse>
 
     /** A wallet that has not completed the survey gets 200 with `completed: false`, not 404 */
-    @RequiresSessionAuth
     @GET("api/v1/wallets/{walletId}/survey-completions/{surveyId}")
     suspend fun getSurveyCompletionStatus(
         @Path("walletId") walletId: String,
