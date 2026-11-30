@@ -1239,7 +1239,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(status.captured).isEqualTo(expectedRoute)
                 coVerify(exactly = 1) {
                     signOrderInteractor(
-                        request = match { it.side == PredictionOrderSide.SELL && it.assetId == ASSET_ID },
+                        request = match { it.quoteRequest.side == PredictionOrderSide.SELL && it.quoteRequest.assetId == ASSET_ID },
                     )
                 }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
