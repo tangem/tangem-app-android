@@ -22,6 +22,9 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
+    /* Project - Domain */
+    implementation(projects.domain.common)
+
     /* Project - Data */
     implementation(projects.store.datasource)
 
@@ -36,5 +39,6 @@ dependencies {
     kapt(deps.hilt.kapt)
 
     /* Test */
+    testImplementation(projects.domain.models)
     testImplementation(projects.test.core)
 }
