@@ -215,6 +215,10 @@ internal class PolymarketOnboardingModel @Inject constructor(
         }
     }
 
+    private fun setFastTradingFaqShown(isShown: Boolean) {
+        updateWelcome { welcome -> welcome.copy(fastTrading = welcome.fastTrading?.copy(isFaqShown = isShown)) }
+    }
+
     private fun render(progress: PolymarketOnboardingProgress) {
         when (progress) {
             PolymarketOnboardingProgress.AwaitingSignature,
@@ -288,8 +292,13 @@ internal class PolymarketOnboardingModel @Inject constructor(
         onTangemTermsClick = onTangemTermsClick,
         isRegionRestrictionsShown = isRegionRestrictionsShown,
         onRegionRestrictionsDismiss = ::dismissRegionRestrictions,
-        fastTrading = PolymarketOnboardingUM.FastTrading(isEnabled = true, onToggle = ::toggleFastTrading)
-            .takeIf { featureToggles.isPolymarketFastOrdersEnabled },
+        fastTrading = PolymarketOnboardingUM.FastTrading(
+            isEnabled = true,
+            onToggle = ::toggleFastTrading,
+            isFaqShown = false,
+            onInfoClick = { setFastTradingFaqShown(isShown = true) },
+            onFaqDismiss = { setFastTradingFaqShown(isShown = false) },
+        ).takeIf { featureToggles.isPolymarketFastOrdersEnabled },
     )
 
     private fun reconnect() = PolymarketOnboardingUM.Reconnect(
