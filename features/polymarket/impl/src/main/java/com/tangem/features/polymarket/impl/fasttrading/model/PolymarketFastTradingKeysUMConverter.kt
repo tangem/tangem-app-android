@@ -8,6 +8,7 @@ import com.tangem.domain.polymarket.model.PolymarketSessionKey
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyStatus
 import com.tangem.domain.polymarket.model.PolymarketSessionSigner
 import com.tangem.domain.polymarket.model.hasSettlingChange
+import com.tangem.domain.polymarket.model.isSettlingAt
 import com.tangem.domain.polymarket.model.newestPerAddress
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
@@ -15,7 +16,6 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliatio
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperation
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationStage
-import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingActivateBannerUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyActionUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyRowUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyStatusUM
@@ -57,6 +57,8 @@ internal class PolymarketFastTradingKeysUMConverter(
         val deviceState = overview.assessment.deviceState
         val submittedOperation = operation?.takeIf { it.stage != PolymarketSessionKeyOperationStage.SIGNING }
         val rowOperation = operation?.takeIf { it.request.isStartedFromRow } ?: submittedOperation
+        val settlingKey = overview.wallet.sessionKeys.representativeSettlingKeyAt(now)
+        val isActivationBlocked = operation == null && settlingKey != null
         val context = RowContext(
             now = now,
             submittedOperation = submittedOperation,
@@ -64,7 +66,9 @@ internal class PolymarketFastTradingKeysUMConverter(
             operationTarget = rowOperation?.targetAddress?.lowercase(),
             localKeyAddress = localKeyAddress,
             reactivatedAddress = (deviceState as? PolymarketSessionKeyDeviceState.Reenable)
-                ?.sessionKey?.address?.lowercase(),
+                ?.sessionKey?.address?.lowercase()
+                ?.takeUnless { isActivationBlocked },
+            settlingKey = settlingKey,
             missingOnExchange = reconciliation?.missingOnExchange.orEmpty(),
             listedSigners = reconciliation?.listedSigners.orEmpty(),
             foreignAddresses = foreignSigners.mapTo(mutableSetOf()) { it.address.lowercase() },
@@ -74,13 +78,19 @@ internal class PolymarketFastTradingKeysUMConverter(
             .filter { it.status != PolymarketSessionKeyStatus.REVOKED }
             .map { key -> keyRowOf(key, context) }
         val ownRow = rows.firstOrNull { it.isThisDevice }?.takeIf { it.isShownOnThisDevice }
-        val isActivationInBanner = deviceState.isActivationOffered() && ownRow?.isReactivationInRow != true
+        val thisDevice = thisDeviceSectionOf(
+            overview = overview,
+            operation = operation,
+            ownRow = ownRow,
+            context = context,
+        )
 
         return FastTradingKeysUM(
             isUnknownSignersWarningShown = foreignSigners.isNotEmpty(),
             unknownSigners = unknownSignersOf(foreignSigners, rows.mapTo(mutableSetOf()) { it.address }, context),
-            thisDevice = thisDeviceRowsOf(listOfNotNull(ownRow), context).toImmutableList(),
-            activateBanner = activateBannerOf(isActivationInBanner, operation),
+            thisDevice = thisDevice.rows.toImmutableList(),
+            activateBanner = thisDevice.activateBanner,
+            thisDeviceNotice = thisDevice.notice,
             otherDevices = rows.filterNot { it.isThisDevice }.map { it.row }.toImmutableList(),
             areActionsEnabled = operation == null,
             isRevokeEnabled = operation == null && !overview.wallet.sessionKeys.hasSettlingChange(now),
@@ -161,33 +171,28 @@ internal class PolymarketFastTradingKeysUMConverter(
             operationTarget != localKeyAddress
     }
 
-    private fun activateBannerOf(
-        isActivationOffered: Boolean,
+    private fun thisDeviceSectionOf(
+        overview: PolymarketSessionKeyOverview,
         operation: PolymarketSessionKeyOperation?,
-    ): FastTradingActivateBannerUM? = when {
-        !isActivationOffered -> null
-        operation == null -> FastTradingActivateBannerUM(isLoading = false, isEnabled = true)
-        operation.request.isStartedFromRow -> null
-        !operation.request.isActivation -> FastTradingActivateBannerUM(isLoading = false, isEnabled = false)
-        operation.stage == PolymarketSessionKeyOperationStage.SIGNING -> {
-            FastTradingActivateBannerUM(isLoading = true, isEnabled = false)
+        ownRow: KeyRow?,
+        context: RowContext,
+    ): FastTradingThisDeviceSection {
+        val settlingKey = context.settlingKey
+        if (operation == null && settlingKey == null && overview.isExchangeUnreadable()) {
+            return FastTradingThisDeviceSection.STATUS_UNAVAILABLE
         }
-        else -> null
-    }
-
-    private fun PolymarketSessionKeyDeviceState.isActivationOffered(): Boolean = when (this) {
-        PolymarketSessionKeyDeviceState.OfferEnable,
-        is PolymarketSessionKeyDeviceState.Reenable,
-        is PolymarketSessionKeyDeviceState.RepairByRenewal,
-        is PolymarketSessionKeyDeviceState.Replace,
-        -> true
-        is PolymarketSessionKeyDeviceState.Enabling,
-        is PolymarketSessionKeyDeviceState.Revoking,
-        is PolymarketSessionKeyDeviceState.Active,
-        is PolymarketSessionKeyDeviceState.Disabled,
-        is PolymarketSessionKeyDeviceState.RenewalRequired,
-        is PolymarketSessionKeyDeviceState.WaitingForPrevious,
-        -> false
+        val deviceState = overview.assessment.deviceState
+        val isActivationInBanner = deviceState.isActivationOffered() &&
+            ownRow?.isReactivationInRow != true &&
+            (operation != null || settlingKey == null)
+        val rows = thisDeviceRowsOf(listOfNotNull(ownRow), context)
+        val activateBanner = activateBannerOf(isActivationInBanner, operation)
+        val isNoticeShown = rows.isEmpty() && activateBanner == null || deviceState.isHeldBack(operation, settlingKey)
+        return FastTradingThisDeviceSection(
+            rows = rows,
+            activateBanner = activateBanner,
+            notice = if (isNoticeShown) pendingChangeNoticeOf(settlingKey, deviceState) else null,
+        )
     }
 
     private fun revokeOf(address: String, subject: FastTradingKeyActionUM.RevokeSubject) =
@@ -347,6 +352,7 @@ internal class PolymarketFastTradingKeysUMConverter(
         val operationTarget: String?,
         val localKeyAddress: String?,
         val reactivatedAddress: String?,
+        val settlingKey: PolymarketSessionKey?,
         val missingOnExchange: Set<String>,
         val listedSigners: Set<String>,
         val foreignAddresses: Set<String>,
@@ -367,11 +373,17 @@ internal class PolymarketFastTradingKeysUMConverter(
     }
 }
 
-private val PolymarketSessionKeyOperationRequest.isStartedFromRow: Boolean
+internal val PolymarketSessionKeyOperationRequest.isStartedFromRow: Boolean
     get() = this == PolymarketSessionKeyOperationRequest.Extend ||
         this == PolymarketSessionKeyOperationRequest.Reactivate
 
-private val PolymarketSessionKeyOperationRequest.isActivation: Boolean
+internal val PolymarketSessionKeyOperationRequest.isActivation: Boolean
     get() = this == PolymarketSessionKeyOperationRequest.Activate ||
         this is PolymarketSessionKeyOperationRequest.ActivateSigned ||
         this == PolymarketSessionKeyOperationRequest.Reactivate
+
+private fun List<PolymarketSessionKey>.representativeSettlingKeyAt(now: Instant): PolymarketSessionKey? {
+    val settlingKeys = newestPerAddress().filter { it.isSettlingAt(now) }
+    return settlingKeys.firstOrNull { it.status == PolymarketSessionKeyStatus.REVOKING }
+        ?: settlingKeys.firstOrNull()
+}
