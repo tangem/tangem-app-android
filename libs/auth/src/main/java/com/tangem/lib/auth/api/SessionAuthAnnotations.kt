@@ -48,9 +48,9 @@ annotation class RequiresSessionRefresh
  * when you need exactly one of the behaviours — typically `@RequiresDpopProof` on endpoints inside
  * the refresh flow itself (`/auth/refresh`) to prevent recursion.
  *
- * Mirrors the per-operation `security` blocks in the backend OpenAPI contract; follows the same
- * on-method annotation pattern as `@ReadTimeout` / `@ConnectTimeout`.
+ * Put it on the Retrofit interface to protect every method it declares, or on single methods when the
+ * interface mixes public and protected endpoints.
  */
-@Target(AnnotationTarget.FUNCTION)
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class RequiresSessionAuth
