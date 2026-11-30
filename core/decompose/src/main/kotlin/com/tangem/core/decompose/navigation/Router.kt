@@ -2,7 +2,7 @@ package com.tangem.core.decompose.navigation
 
 import kotlin.reflect.KClass
 
-// TODO: The Router contract (Route, Router, RouterExt, NavigationFailureHandler, DummyRouter) does not depend on
+// TODO: The Router contract (Route, Router, RouterExt, DummyRouter, ZoomTransitions) does not depend on
 //  Decompose. Move it to core:navigation and drop the core:navigation -> core:decompose dependency.
 /**
  * Interface for a router in the application.

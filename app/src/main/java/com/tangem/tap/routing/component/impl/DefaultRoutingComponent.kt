@@ -18,8 +18,8 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
-import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.navigation.impl.router.RootNavigation
 import com.tangem.core.ui.UiDependencies
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
@@ -77,6 +77,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted val launchMode: InitScreenLaunchMode,
     private val childFactory: ChildFactory,
+    rootNavigation: RootNavigation,
     private val uiDependencies: UiDependencies,
     private val wcRoutingComponentFactory: WcRoutingComponent.Factory,
     private val campaignsComponentFactory: CampaignsComponent.Factory,
@@ -143,7 +144,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val globalPortfolioSelectorComponent: GlobalPortfolioSelectorComponent =
         globalPortfolioSelectorComponentFactory.create(child("globalPortfolioSelectorComponent"), Unit)
 
-    private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
+    private val navigation = rootNavigation.stackNavigation
 
     private val stack: Value<ChildStack<FeatureEntry, ComposableContentComponent>> = childStack(
         source = navigation,
