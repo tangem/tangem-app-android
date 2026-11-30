@@ -12,6 +12,7 @@ import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketClobAsset
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchFlow
@@ -77,6 +78,7 @@ interface PolymarketRepository {
     /** A child event ID returns the main match; NOT_A_MATCH is NotFound without a generic-event fallback. */
     suspend fun getSoccerEvent(
         userWalletId: UserWalletId,
+        sport: PolymarketMatchSport,
         eventId: String,
     ): Either<PolymarketEventError, PolymarketSoccerEvent>
 

@@ -1,6 +1,7 @@
 package com.tangem.data.polymarket.converter
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard.Button
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard.ButtonSide
@@ -23,7 +24,7 @@ internal class PolymarketSoccerEventConverterTest {
         // Arrange
         val dto = SoccerFixtures.event(emptyList())
         val expected = PolymarketSoccerEvent(
-            id = "main", slug = "main-slug", title = "Match", description = "Event rules",
+            id = "main", sport = PolymarketMatchSport.SOCCER, slug = "main-slug", title = "Match", description = "Event rules",
             rulesUrl = "https://polymarket.com", imageUrl = null, iconUrl = null, status = PolymarketStatus.ACTIVE,
             isLive = false, startTime = Instant.parse("2026-11-12T20:00:00Z"), startDate = "2026-10-01T00:00:00Z",
             endDate = null, volume = BigDecimal("123.5"), volume24h = null, liquidity = null, isNegRisk = true,
@@ -37,7 +38,7 @@ internal class PolymarketSoccerEventConverterTest {
         )
 
         // Act
-        val result = PolymarketSoccerEventConverter.convert(dto)
+        val result = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER)
 
         // Assert
         assertThat(result).isEqualTo(expected)
@@ -49,7 +50,7 @@ internal class PolymarketSoccerEventConverterTest {
         val dto = SoccerFixtures.event()
 
         // Act
-        val card = PolymarketSoccerEventConverter.convert(dto).tabs.single().cards.single()
+        val card = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).tabs.single().cards.single()
 
         // Assert
         assertThat(card.content).isEqualTo(
@@ -99,7 +100,7 @@ internal class PolymarketSoccerEventConverterTest {
         ))
 
         // Act
-        val tabs = PolymarketSoccerEventConverter.convert(dto).tabs
+        val tabs = PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).tabs
 
         // Assert
         assertThat(tabs.map { it.key }).containsExactly(
@@ -136,7 +137,7 @@ internal class PolymarketSoccerEventConverterTest {
         }
 
         // Act
-        val tabs = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(listOf(malformed))).tabs
+        val tabs = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(listOf(malformed)), PolymarketMatchSport.SOCCER).tabs
 
         // Assert
         assertThat(tabs).isEmpty()
@@ -168,7 +169,7 @@ internal class PolymarketSoccerEventConverterTest {
         )
 
         // Act
-        val result = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(cards)).tabs.single().cards
+        val result = PolymarketSoccerEventConverter.convert(SoccerFixtures.event(cards), PolymarketMatchSport.SOCCER).tabs.single().cards
 
         // Assert
         assertThat(result.map { it.content }).containsExactly(

@@ -54,6 +54,7 @@ import com.tangem.data.polymarket.converter.PolymarketCategoryConverter
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketBalanceAllowance
 import com.tangem.domain.polymarket.model.PolymarketEvent
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
 import com.tangem.domain.polymarket.model.PolymarketEventsBatchFlow
@@ -252,17 +253,19 @@ internal class DefaultPolymarketRepository @Inject constructor(
 
     override suspend fun getSoccerEvent(
         userWalletId: UserWalletId,
+        sport: PolymarketMatchSport,
         eventId: String,
     ): Either<PolymarketEventError, PolymarketSoccerEvent> = withContext(dispatchers.io) {
         safeApiCall(
             call = {
                 val response = polymarketApi.getSoccerEvent(
                     walletId = userWalletId.stringValue,
+                    sport = sport.value,
                     eventId = eventId,
                 ).bind()
-                Either.catch { PolymarketSoccerEventConverter.convert(response.event) }
+                Either.catch { PolymarketSoccerEventConverter.convert(response.event, sport) }
                     .mapLeft { error ->
-                        TangemLogger.e("Unable to convert soccer event", error)
+                        TangemLogger.e("Unable to convert ${sport.value} match", error)
                         PolymarketEventError.Unknown(httpCode = null, detail = error.message)
                     }
             },
