@@ -68,8 +68,6 @@ internal class SubmitPredictionOrderInteractorTest {
             amount = BigDecimal.TEN,
             slippagePercent = BigDecimal("3"),
         ),
-        assetId = "1",
-        side = PredictionOrderSide.BUY,
         isNegRisk = false,
     )
     private val ownerRequest = request.copy(route = PredictionOrderSigningRoute.Owner)

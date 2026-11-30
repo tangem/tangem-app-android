@@ -735,7 +735,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
 
             // Assert
             assertThat(request.captured.quote).isEqualTo(createQuote())
-            assertThat(request.captured.assetId).isEqualTo(ASSET_ID)
+            assertThat(request.captured.quoteRequest.assetId).isEqualTo(ASSET_ID)
             assertThat(request.captured.isNegRisk).isFalse()
             assertThat(request.captured.quoteRequest).isEqualTo(
                 PredictionOrderQuoteRequest(
@@ -1098,7 +1098,7 @@ internal class PlacePredictionSummaryModelTest : PlacePredictionModelTestBase() 
                 // Assert
                 coVerify(exactly = 1) { positionsRepository.getPosition(addresses = ADDRESSES, id = POSITION_ID) }
                 coVerify(exactly = 0) { getBalanceInteractor(addresses = any()) }
-                assertThat(request.captured.side).isEqualTo(PredictionOrderSide.SELL)
+                assertThat(request.captured.quoteRequest.side).isEqualTo(PredictionOrderSide.SELL)
                 assertThat(request.captured.quote).isEqualTo(createSellQuote())
                 verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
 

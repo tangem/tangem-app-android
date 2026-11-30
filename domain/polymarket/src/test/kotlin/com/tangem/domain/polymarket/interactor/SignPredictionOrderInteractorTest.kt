@@ -98,6 +98,25 @@ internal class SignPredictionOrderInteractorTest {
     }
 
     @Test
+    fun `GIVEN a quote request WHEN signed THEN the order names the asset and side that request was quoted for`() =
+        runTest {
+            // Arrange
+            val quotedAssetId = "42"
+            val request = createRequest().copy(quoteRequest = QUOTE_REQUEST.copy(assetId = quotedAssetId))
+
+            // Act
+            interactor(request = request)
+
+            // Assert
+            verify(exactly = 1) {
+                buildDraft(quote = QUOTE, assetId = quotedAssetId, isNegRisk = false, side = PredictionOrderSide.BUY)
+            }
+            verify(exactly = 1) {
+                validateOrder(any(), any(), any(), quotedAssetId, any(), any(), any(), any())
+            }
+        }
+
+    @Test
     fun `GIVEN the session route WHEN signed THEN the session key signs and the checks expect its envelope`() =
         runTest {
             // Arrange
@@ -277,17 +296,14 @@ internal class SignPredictionOrderInteractorTest {
         assertThat(isNegRisk.captured).isFalse()
     }
 
-    private fun createRequest(
-        route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner,
-    ) = PredictionSignRequest(
-        addresses = ADDRESSES,
-        quote = QUOTE,
-        quoteRequest = QUOTE_REQUEST,
-        assetId = ASSET_ID,
-        side = PredictionOrderSide.BUY,
-        isNegRisk = false,
-        route = route,
-    )
+    private fun createRequest(route: PredictionOrderSigningRoute = PredictionOrderSigningRoute.Owner) =
+        PredictionSignRequest(
+            addresses = ADDRESSES,
+            quote = QUOTE,
+            quoteRequest = QUOTE_REQUEST,
+            isNegRisk = false,
+            route = route,
+        )
 
     private fun createPlaceableQuote(
         version: PolymarketMarketVersion,
