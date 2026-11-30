@@ -557,7 +557,6 @@ internal interface TangemPayDataModule {
         @Provides
         @Suppress("LongParameterList")
         fun provideReissuePlasticCardUseCase(
-            orderRepository: TangemPayOrderRepository,
             startOrderUseCase: StartOrderUseCase,
             customerOrderRepository: CustomerOrderRepository,
             reissueCardRepository: TangemPayReissueCardRepository,
@@ -566,7 +565,6 @@ internal interface TangemPayDataModule {
             appCoroutineScope: AppCoroutineScope,
         ): ReissuePlasticCardUseCase {
             return ReissuePlasticCardUseCase(
-                orderRepository = orderRepository,
                 startOrderUseCase = startOrderUseCase,
                 customerOrderRepository = customerOrderRepository,
                 reissueCardRepository = reissueCardRepository,

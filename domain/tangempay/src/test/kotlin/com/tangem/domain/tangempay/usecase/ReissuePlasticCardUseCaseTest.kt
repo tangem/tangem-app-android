@@ -6,19 +6,16 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.model.CustomerOrderRequest
 import com.tangem.domain.tangempay.model.Order
-import com.tangem.domain.tangempay.model.OrderDetails
 import com.tangem.domain.tangempay.model.OrderStatus
 import com.tangem.domain.tangempay.model.OrderStep
 import com.tangem.domain.tangempay.model.OrderType
 import com.tangem.domain.tangempay.model.PlasticCardOrder
 import com.tangem.domain.tangempay.model.ShippingAddress
-import com.tangem.domain.tangempay.model.TangemPayOrder
 import com.tangem.domain.tangempay.model.TangemPayOrderInfo
 import com.tangem.domain.tangempay.order.OrderLaunch
 import com.tangem.domain.tangempay.order.OrderPollingState
 import com.tangem.domain.tangempay.order.OrderRef
 import com.tangem.domain.tangempay.order.RunningOrder
-import com.tangem.domain.tangempay.order.TangemPayOrderRepository
 import com.tangem.domain.tangempay.repository.CustomerOrderRepository
 import com.tangem.domain.tangempay.repository.TangemPayReissueCardRepository
 import com.tangem.domain.tangempay.usecase.order.StartOrderUseCase
@@ -36,17 +33,17 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 internal class ReissuePlasticCardUseCaseTest {
 
-    private val orderRepository: TangemPayOrderRepository = mockk()
     private val startOrderUseCase: StartOrderUseCase = mockk()
     private val customerOrderRepository: CustomerOrderRepository = mockk()
     private val reissueCardRepository: TangemPayReissueCardRepository = mockk(relaxed = true)
     private val startTangemPayOrderPollingUseCase: StartTangemPayOrderPollingUseCase = mockk(relaxed = true)
     private val tangemPayFeatureToggles: TangemPayFeatureToggles = mockk()
     private val useCase = ReissuePlasticCardUseCase(
-        orderRepository = orderRepository,
         startOrderUseCase = startOrderUseCase,
         customerOrderRepository = customerOrderRepository,
         reissueCardRepository = reissueCardRepository,
@@ -58,7 +55,6 @@ internal class ReissuePlasticCardUseCaseTest {
     @BeforeEach
     fun resetMocks() {
         clearMocks(
-            orderRepository,
             startOrderUseCase,
             customerOrderRepository,
             reissueCardRepository,
@@ -305,74 +301,8 @@ internal class ReissuePlasticCardUseCaseTest {
         }
 
         @Test
-        fun `GIVEN no active reissue order WHEN invoked THEN starts a reissue order instead of legacy polling`() =
-            runTest {
-                // Arrange
-                givenNoActiveFrameworkOrders()
-                coEvery { startOrderUseCase(USER_WALLET_ID, reissueLaunch) } returns RUNNING_ORDER.right()
-
-                // Act
-                val result = invokeUseCase()
-
-                // Assert
-                assertThat(result).isEqualTo(Unit.right())
-                coVerify(exactly = 1) { startOrderUseCase(USER_WALLET_ID, reissueLaunch) }
-                coVerify(exactly = 0) { customerOrderRepository.createOrder(any(), any(), any()) }
-                coVerify(exactly = 0) { reissueCardRepository.storeReissueOrderId(any(), any()) }
-                coVerify(exactly = 0) { startTangemPayOrderPollingUseCase(any(), any(), any(), any()) }
-            }
-
-        @Test
-        fun `GIVEN a reissue order is started WHEN invoked THEN active orders are looked up by the plastic reissue type`() =
-            runTest {
-                // Arrange
-                givenNoActiveFrameworkOrders()
-                coEvery { startOrderUseCase(any(), any()) } returns RUNNING_ORDER.right()
-
-                // Act
-                invokeUseCase()
-
-                // Assert
-                coVerify(exactly = 1) {
-                    orderRepository.findOrders(
-                        userWalletId = USER_WALLET_ID,
-                        types = setOf(TangemPayOrder.Type.CARD_REISSUE_PLASTIC),
-                        statuses = setOf(TangemPayOrder.Status.NEW, TangemPayOrder.Status.PROCESSING),
-                    )
-                }
-            }
-
-        @Test
-        fun `GIVEN an active reissue order for the same card WHEN invoked THEN raises CardReissuePlasticActiveOrderExists`() =
-            runTest {
-                // Arrange
-                coEvery { orderRepository.findOrders(USER_WALLET_ID, any(), any()) } returns
-                    listOf(
-                        frameworkOrder(
-                            status = TangemPayOrder.Status.PROCESSING,
-                            sourceProductInstanceId = SOURCE_PRODUCT_INSTANCE_ID,
-                        ),
-                    ).right()
-
-                // Act
-                val result = invokeUseCase()
-
-                // Assert
-                assertThat(result).isEqualTo(TangemPayApiError.CardReissuePlasticActiveOrderExists.left())
-                coVerify(exactly = 0) { startOrderUseCase(any(), any()) }
-            }
-
-        @Test
-        fun `GIVEN an active reissue order for another card WHEN invoked THEN the order is still started`() = runTest {
+        fun `GIVEN a reissue request WHEN invoked THEN starts a reissue order instead of legacy polling`() = runTest {
             // Arrange
-            coEvery { orderRepository.findOrders(USER_WALLET_ID, any(), any()) } returns
-                listOf(
-                    frameworkOrder(
-                        status = TangemPayOrder.Status.PROCESSING,
-                        sourceProductInstanceId = "pi_other_0002",
-                        productInstanceId = SOURCE_PRODUCT_INSTANCE_ID,
-                    ),
-                ).right()
             coEvery { startOrderUseCase(USER_WALLET_ID, reissueLaunch) } returns RUNNING_ORDER.right()
 
             // Act
@@ -381,56 +311,32 @@ internal class ReissuePlasticCardUseCaseTest {
             // Assert
             assertThat(result).isEqualTo(Unit.right())
             coVerify(exactly = 1) { startOrderUseCase(USER_WALLET_ID, reissueLaunch) }
+            coVerify(exactly = 0) { customerOrderRepository.findOrders(any(), any(), any()) }
+            coVerify(exactly = 0) { customerOrderRepository.createOrder(any(), any(), any()) }
+            coVerify(exactly = 0) { reissueCardRepository.storeReissueOrderId(any(), any()) }
+            coVerify(exactly = 0) { startTangemPayOrderPollingUseCase(any(), any(), any(), any()) }
         }
 
-        @Test
-        fun `GIVEN a terminal reissue order for the same card WHEN invoked THEN the order is still started`() =
-            runTest {
-                // Arrange
-                coEvery { orderRepository.findOrders(USER_WALLET_ID, any(), any()) } returns
-                    listOf(
-                        frameworkOrder(
-                            status = TangemPayOrder.Status.COMPLETED,
-                            sourceProductInstanceId = SOURCE_PRODUCT_INSTANCE_ID,
-                        ),
-                    ).right()
-                coEvery { startOrderUseCase(USER_WALLET_ID, reissueLaunch) } returns RUNNING_ORDER.right()
-
-                // Act
-                val result = invokeUseCase()
-
-                // Assert
-                assertThat(result).isEqualTo(Unit.right())
-            }
-
-        @Test
-        fun `GIVEN findOrders fails WHEN invoked THEN the typed error is propagated`() = runTest {
+        @ParameterizedTest
+        @MethodSource("backendErrors")
+        fun `GIVEN the backend rejects the order WHEN invoked THEN the error is propagated`(
+            error: TangemPayApiError,
+        ) = runTest {
             // Arrange
-            coEvery { orderRepository.findOrders(USER_WALLET_ID, any(), any()) } returns
-                TangemPayApiError.ServerUnavailable.left()
+            coEvery { startOrderUseCase(USER_WALLET_ID, reissueLaunch) } returns error.left()
 
             // Act
             val result = invokeUseCase()
 
             // Assert
-            assertThat(result).isEqualTo(TangemPayApiError.ServerUnavailable.left())
-            coVerify(exactly = 0) { startOrderUseCase(any(), any()) }
+            assertThat(result).isEqualTo(error.left())
         }
 
-        @Test
-        fun `GIVEN the backend rejects the order WHEN invoked THEN the error is propagated`() = runTest {
-            // Arrange
-            givenNoActiveFrameworkOrders()
-            coEvery {
-                startOrderUseCase(USER_WALLET_ID, reissueLaunch)
-            } returns TangemPayApiError.CardReissuePlasticInsufficientBalance.left()
-
-            // Act
-            val result = invokeUseCase()
-
-            // Assert
-            assertThat(result).isEqualTo(TangemPayApiError.CardReissuePlasticInsufficientBalance.left())
-        }
+        private fun backendErrors() = listOf(
+            TangemPayApiError.CardReissuePlasticActiveOrderExists,
+            TangemPayApiError.CardReissuePlasticInsufficientBalance,
+            TangemPayApiError.ServerUnavailable,
+        )
     }
 
     private suspend fun invokeUseCase() = useCase(
@@ -444,27 +350,6 @@ internal class ReissuePlasticCardUseCaseTest {
     private fun givenNoActiveOrders() {
         coEvery { customerOrderRepository.findOrders(USER_WALLET_ID, any(), any()) } returns emptyList<Order>().right()
     }
-
-    private fun givenNoActiveFrameworkOrders() {
-        coEvery {
-            orderRepository.findOrders(USER_WALLET_ID, any(), any())
-        } returns emptyList<TangemPayOrder>().right()
-    }
-
-    private fun frameworkOrder(
-        status: TangemPayOrder.Status,
-        sourceProductInstanceId: String,
-        productInstanceId: String? = null,
-    ) = TangemPayOrder(
-        id = "existing",
-        status = status,
-        step = OrderStep.UNKNOWN,
-        details = OrderDetails.CardReissuePlastic(
-            sourceProductInstanceId = sourceProductInstanceId,
-            productInstanceId = productInstanceId,
-            embossName = null,
-        ),
-    )
 
     private fun plasticCardOrder() = PlasticCardOrder(
         embossName = "JOHNNY SILVERHAND",
