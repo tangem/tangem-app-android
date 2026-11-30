@@ -292,6 +292,18 @@ internal class PolymarketSessionKeyOperationRunnerTest {
             }
 
         @Test
+        fun `GIVEN a kept renewal pair past both deadlines WHEN asked THEN nothing is in flight`() = runTest {
+            // Arrange
+            pendingAuthorizations.store(USER_WALLET_ID, createPendingAuthorization(deadline = EXPIRED_DEADLINE))
+
+            // Act
+            val actual = runner().isInFlight(USER_WALLET_ID)
+
+            // Assert
+            assertThat(actual).isFalse()
+        }
+
+        @Test
         fun `GIVEN the kept renewal pair is unreadable WHEN asked THEN it is in flight`() = runTest {
             // Arrange
             pendingAuthorizations.readFailure = PolymarketSessionKeyError.Failure(IllegalStateException("Keystore"))
