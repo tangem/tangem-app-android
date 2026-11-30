@@ -1,6 +1,10 @@
 package com.tangem.features.collectibles.impl.activitylog.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,6 +36,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
+import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
+import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.loader.TangemLoader
 import com.tangem.core.ui.ds2.loader.TangemLoaderSize
@@ -84,15 +91,35 @@ internal fun CollectiblesActivityLogScreen(state: CollectiblesActivityLogUM, mod
     ) { contentPadding ->
         when (content) {
             ContentUM.Loading -> ActivityLogSkeleton(contentPadding = contentPadding)
-            is ContentUM.Content -> ActivityLogList(
-                content = content,
-                isBalanceHidden = state.isBalanceHidden,
-                listState = listState,
-                contentPadding = contentPadding,
-                onLoadMore = state.onLoadMore,
-            )
+            is ContentUM.Content,
+            ContentUM.Empty,
+            -> {
+                val pullToRefresh = remember(state.isRefreshing, state.onRefresh) {
+                    PullToRefreshConfig(isRefreshing = state.isRefreshing, onRefresh = { state.onRefresh() })
+                }
+                TangemPullToRefreshSlidingContainer(
+                    config = pullToRefresh,
+                    indicatorOffset = contentPadding.calculateTopPadding(),
+                ) {
+                    if (content is ContentUM.Content) {
+                        ActivityLogList(
+                            content = content,
+                            isBalanceHidden = state.isBalanceHidden,
+                            listState = listState,
+                            contentPadding = contentPadding,
+                            onLoadMore = state.onLoadMore,
+                        )
+                    } else {
+                        ActivityLogStatus(
+                            message = resourceReference(R.string.collectibles_activity_log_empty),
+                            onReloadClick = null,
+                            contentPadding = contentPadding,
+                        )
+                    }
+                }
+            }
             is ContentUM.Error -> ActivityLogStatus(
-                message = resourceReference(R.string.common_something_went_wrong),
+                message = resourceReference(R.string.collectibles_activity_log_load_error),
                 onReloadClick = content.onReloadClick,
                 contentPadding = contentPadding,
             )
@@ -108,7 +135,12 @@ private fun ActivityLogList(
     contentPadding: PaddingValues,
     onLoadMore: () -> Unit,
 ) {
-    CollectiblesLoadMoreEffect(listState = listState, isEnabled = true, onLoadMore = onLoadMore)
+    CollectiblesLoadMoreEffect(
+        listState = listState,
+        isEnabled = true,
+        onLoadMore = onLoadMore,
+        threshold = LOAD_MORE_THRESHOLD,
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -139,9 +171,12 @@ private fun ActivityLogList(
 }
 
 private fun LazyListScope.nextPageItem(nextPage: NextPageUM) {
-    when (nextPage) {
-        NextPageUM.Idle -> Unit
-        NextPageUM.Loading -> item(key = NEXT_PAGE_KEY, contentType = NEXT_PAGE_KEY) {
+    item(key = NEXT_PAGE_KEY, contentType = NEXT_PAGE_KEY) {
+        AnimatedVisibility(
+            visible = nextPage == NextPageUM.Loading,
+            enter = EnterTransition.None,
+            exit = fadeOut() + shrinkVertically(),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -151,6 +186,11 @@ private fun LazyListScope.nextPageItem(nextPage: NextPageUM) {
                 TangemLoader(color = TangemTheme.colors3.icon.primary, size = TangemLoaderSize.X24)
             }
         }
+    }
+    when (nextPage) {
+        NextPageUM.Idle,
+        NextPageUM.Loading,
+        -> Unit
         is NextPageUM.Error -> item(key = NEXT_PAGE_ERROR_KEY, contentType = NEXT_PAGE_ERROR_KEY) {
             CollectiblesStatus(
                 message = resourceReference(R.string.common_unable_to_load),
@@ -236,6 +276,7 @@ private fun ActivityLogStatus(message: TextReference, onReloadClick: (() -> Unit
 private val DAY_SPACING = 32.dp
 private const val SKELETON_DAYS = 2
 private const val SKELETON_EVENTS_PER_DAY = 4
+private const val LOAD_MORE_THRESHOLD = 20
 private const val NEXT_PAGE_KEY = "nextPage"
 private const val NEXT_PAGE_ERROR_KEY = "nextPageError"
 
@@ -276,5 +317,6 @@ private class CollectiblesActivityLogStateProvider : PreviewParameterProvider<Co
         CollectiblesActivityLogPreviewData.nextPageError,
         CollectiblesActivityLogPreviewData.loading,
         CollectiblesActivityLogPreviewData.error,
+        CollectiblesActivityLogPreviewData.empty,
     )
 }
