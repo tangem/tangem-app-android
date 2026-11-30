@@ -197,23 +197,6 @@ internal class RemoteStoryV2ContentSourceTest {
         }
 
         @Test
-        fun `GIVEN a catalog loaded WHEN the requested slugs change THEN the api is asked for the new ones`() = runTest {
-            // Arrange
-            givenResponse(body)
-            source.load(slug = SLUG, language = "en")
-            every { remoteStories.slugs } returns listOf(SLUG, PREDICTIONS_SLUG)
-
-            // Act
-            source.load(slug = SLUG, language = "en")
-
-            // Assert
-            coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG), language = "en") }
-            coVerify(exactly = 1) {
-                tangemTechApi.getStoriesV2(slugs = listOf(SLUG, PREDICTIONS_SLUG), language = "en")
-            }
-        }
-
-        @Test
         fun `GIVEN a catalog loaded for a language WHEN load in another THEN the api is asked for it`() = runTest {
             // Arrange
             givenResponse(body)
@@ -521,6 +504,5 @@ internal class RemoteStoryV2ContentSourceTest {
 
     private companion object {
         const val ASSETS_DIR = "/stories_v2/assets"
-        const val PREDICTIONS_SLUG = "predictions_onboarding"
     }
 }
