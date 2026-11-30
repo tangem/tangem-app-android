@@ -1210,6 +1210,7 @@
   <string name="joint_account_invite_member_title">邀请成员</string>
   <string name="joint_account_invite_member_verifies_subtitle">所有人验证后，账户即可开始使用。</string>
   <string name="joint_account_invite_member_verifies_title">然后，每个人分别验证</string>
+  <string name="joint_account_invite_members_about_approvals_title">关于批准</string>
   <string name="joint_account_invite_members_about_signatures_description">此账户的每笔交易都需要 %2$s 名成员中的 %1$s 名批准。每位成员使用自己的钱包签名。收集到足够的签名后，交易才会发送。</string>
   <string name="joint_account_invite_members_about_signatures_title">关于签名</string>
   <string name="joint_account_invite_members_approvals_value">%2$s 人中任意 %1$s 人</string>

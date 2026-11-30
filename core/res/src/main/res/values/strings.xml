@@ -2439,10 +2439,15 @@
   <string name="prediction_match_card_team_totals">%s totals</string>
   <string name="prediction_match_card_totals">Totals</string>
   <string name="prediction_match_card_two_point_conversions">Total two-point conversions</string>
+  <string name="prediction_match_my_bets_title">My bets</string>
   <string name="prediction_match_next_line">Next line</string>
   <string name="prediction_match_over_short">O</string>
   <string name="prediction_match_previous_line">Previous line</string>
   <string name="prediction_match_rules">Rules</string>
+  <plurals name="prediction_match_see_my_bets">
+    <item quantity="one">See my %d bet</item>
+    <item quantity="other">See my %d bets</item>
+  </plurals>
   <string name="prediction_match_tab_exact_margin">Exact margin</string>
   <string name="prediction_match_tab_exact_score">Exact score</string>
   <string name="prediction_match_tab_first_half">First half</string>
@@ -2627,8 +2632,8 @@
   <string name="prediction_session_key_active_until">Active until %s</string>
   <string name="prediction_session_key_badge_expires_soon">Expires soon</string>
   <string name="prediction_session_key_banner_activate_text">It\'s secured and you can use fast bets without tapping your card. It lasts up to 180 days.</string>
-  <string name="prediction_session_key_banner_activate_text_hot">It’s secured and you can use fast bets without confirming each one with your access code. It lasts up to 180 days.</string>
-  <string name="prediction_session_key_banner_activate_title">Activate fast trading for your device</string>
+  <string name="prediction_session_key_banner_activate_text_hot">It\'s secured and you can use fast bets without entering your access code each time. It lasts up to 180 days.</string>
+  <string name="prediction_session_key_banner_activate_title">Place bets instantly, without confirming each one</string>
   <string name="prediction_session_key_banner_extend_button">Extend</string>
   <string name="prediction_session_key_banner_extend_text">Extend it by 180 days with one card tap to keep placing fast bets without tapping your card</string>
   <string name="prediction_session_key_banner_extend_text_hot">Extend it by 180 days with your access code to keep placing fast bets instantly</string>
@@ -4153,6 +4158,7 @@
   <string name="transaction_history_empty_transactions">You don\'t have any transactions yet</string>
   <string name="transaction_history_enabling_yield_mode">Enabling Yield mode</string>
   <string name="transaction_history_error_failed_to_load">Failed to load transaction history.\nTap the reload button to update the information.</string>
+  <string name="transaction_history_expected_by">Expected by %s</string>
   <string name="transaction_history_fee_for_operation">For operation</string>
   <string name="transaction_history_fee_for_operation_name">For %s</string>
   <string name="transaction_history_fee_for_sending">For sending</string>
@@ -4171,6 +4177,7 @@
   <string name="transaction_history_operation">Operation</string>
   <string name="transaction_history_pending">Pending</string>
   <string name="transaction_history_pending_send">Pending send</string>
+  <string name="transaction_history_returned">Returned</string>
   <string name="transaction_history_rewards_restaked">Rewards restaked</string>
   <string name="transaction_history_rewards_restaking">Rewards restaking</string>
   <string name="transaction_history_staking_reward">Staking reward</string>
@@ -4208,6 +4215,8 @@
   <string name="transaction_history_transaction_validator">validator: %s</string>
   <string name="transaction_history_unlimited">Unlimited</string>
   <string name="transaction_history_unlimited_amount">Unlimited %s</string>
+  <string name="transaction_history_unwrapped">Unwrapped %s</string>
+  <string name="transaction_history_withdrawal_in_progress">Withdrawal in progress</string>
   <string name="transaction_history_withdrawn">Withdrawn</string>
   <string name="transaction_notifications_warning_description">Notifications are enabled but won\'t work until you allow notifications in your device settings.</string>
   <string name="transaction_notifications_warning_title">Transaction Notifications</string>

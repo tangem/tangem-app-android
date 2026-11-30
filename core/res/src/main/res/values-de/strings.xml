@@ -2618,7 +2618,7 @@
   <string name="prediction_session_key_badge_expires_soon">Läuft bald ab</string>
   <string name="prediction_session_key_banner_activate_text">Die Zahlung ist gesichert, und Sie können „Fast Bets“ nutzen, ohne Ihre Karte anzutippen. Verlängerung um 180 Tage</string>
   <string name="prediction_session_key_banner_activate_text_hot">Es ist sicher, und Sie können Schnellwetten nutzen, ohne jede einzelne mit Ihrem Zugangscode bestätigen zu müssen. Die Gültigkeit beträgt bis zu 180 Tage.</string>
-  <string name="prediction_session_key_banner_activate_title">Schnellhandel für Ihr Gerät aktivieren</string>
+  <string name="prediction_session_key_banner_activate_title">Wetten sofort platzieren, ohne jede einzelne bestätigen zu müssen</string>
   <string name="prediction_session_key_banner_extend_button">Verlängern</string>
   <string name="prediction_session_key_banner_extend_text">Verlängern Sie die Gültigkeit mit einem einzigen Kartentipp um 180 Tage, um weiterhin schnell Wetten platzieren zu können, ohne Ihre Karte erneut anzutippen</string>
   <string name="prediction_session_key_banner_extend_text_hot">Verlängern Sie die Laufzeit mit Ihrem Zugangscode um 180 Tage, um weiterhin sofort schnelle Wetten platzieren zu können</string>

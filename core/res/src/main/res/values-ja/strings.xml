@@ -1208,6 +1208,7 @@
   <string name="joint_account_invite_member_title">メンバーを招待</string>
   <string name="joint_account_invite_member_verifies_subtitle">全員が確認すると利用できるようになります。</string>
   <string name="joint_account_invite_member_verifies_title">その後、各自が確認</string>
+  <string name="joint_account_invite_members_about_approvals_title">承認について</string>
   <string name="joint_account_invite_members_about_signatures_description">このアカウントからの取引には、%2$s人中%1$s人のメンバーの承認が必要です。各メンバーは自分のウォレットで署名します。必要な署名が集まった時点で取引が送信されます。</string>
   <string name="joint_account_invite_members_about_signatures_title">署名について</string>
   <string name="joint_account_invite_members_approvals_value">%2$s人中任意の%1$s人</string>
