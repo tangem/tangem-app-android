@@ -51,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
@@ -674,6 +675,23 @@ internal class TangemPayBankWithdrawPreviewUMFactoryTest {
         assertThat(actual.sendText).isEqualTo(
             resourceReference(R.string.money_account_send_send_button, wrappedList("$505.59")),
         )
+    }
+
+    @ParameterizedTest
+    @CsvSource("505.58, false", "505.59, true")
+    fun `GIVEN locked quote WHEN create THEN Send is enabled only while the balance covers the quoted total`(
+        balance: BigDecimal,
+        isSendEnabled: Boolean,
+    ) {
+        // Arrange
+        val draft = speiDraft().copy(source = bankWithdrawSource(fiatBalance = balance))
+        val state = PreviewState(quote = LockedQuote(quote = speiQuote(), secondsLeft = 868))
+
+        // Act
+        val actual = moneyAccountFactory().create(draft = draft, state = state) as Summary
+
+        // Assert
+        assertThat(actual.isSendEnabled).isEqualTo(isSendEnabled)
     }
 
     @ParameterizedTest
