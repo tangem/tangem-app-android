@@ -3,6 +3,7 @@ package com.tangem.features.polymarket.impl.navigation
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.model.PolymarketMarket
 import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketPosition
 import com.tangem.domain.polymarket.model.PolymarketPositionsTab
@@ -86,12 +87,16 @@ internal sealed interface PolymarketRoute : Route {
      *
      * Carries no access mode: a route cannot know whether trading is allowed — the region is the only
      * producer of that answer, and the flow reads it itself before it lets an order be placed.
+     *
+     * @property market the market as the opening screen has loaded it; the flow then requests no event. A match
+     *  hands over the markets of its child events only, which cannot be read by [eventId]
      */
     data class PlacePrediction(
         val userWalletId: UserWalletId,
         val eventId: String,
         val marketId: String,
         val assetId: String,
+        val market: PolymarketMarket? = null,
     ) : PolymarketRoute
 
     /**
