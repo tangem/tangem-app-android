@@ -72,17 +72,8 @@ internal fun PolymarketWelcomeContent(
             OnboardingHeadline(
                 title = resourceReference(R.string.prediction_onboarding_title),
                 subtitle = resourceReference(R.string.prediction_onboarding_subtitle),
-                accessory = state.fastTrading?.let { fastTrading ->
-                    {
-                        PolymarketOnboardingFastTradingCard(
-                            modifier = Modifier.padding(vertical = 16.dp),
-                            state = fastTrading,
-                            isLocked = state.isInProgress,
-                        )
-                    }
-                },
             )
-            WelcomeBenefits()
+            WelcomeBenefits(fastTrading = state.fastTrading, isFastTradingLocked = state.isInProgress)
             WelcomeFaq()
         }
         Spacer(modifier = Modifier.height(trailingSpace))
@@ -90,7 +81,11 @@ internal fun PolymarketWelcomeContent(
 }
 
 @Composable
-private fun WelcomeBenefits(modifier: Modifier = Modifier) {
+private fun WelcomeBenefits(
+    fastTrading: PolymarketOnboardingUM.FastTrading?,
+    isFastTradingLocked: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier.padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,6 +123,9 @@ private fun WelcomeBenefits(modifier: Modifier = Modifier) {
                 title = resourceReference(R.string.prediction_onboarding_benefit_payout_title),
                 subtitle = resourceReference(R.string.prediction_onboarding_benefit_payout_subtitle),
             )
+        }
+        if (fastTrading != null) {
+            PolymarketOnboardingFastTradingCard(state = fastTrading, isLocked = isFastTradingLocked)
         }
     }
 }
