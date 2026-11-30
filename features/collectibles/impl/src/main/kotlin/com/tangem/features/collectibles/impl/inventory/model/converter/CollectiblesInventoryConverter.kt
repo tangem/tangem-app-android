@@ -8,6 +8,7 @@ import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInvento
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventorySearch
 import com.tangem.features.collectibles.impl.inventory.model.CollectiblesInventoryTab
 import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM
+import com.tangem.features.collectibles.impl.inventory.ui.state.CollectiblesInventoryUM.ContentUM
 import java.time.Instant
 
 /** `null` until the inventory is loaded once */
@@ -31,21 +32,27 @@ internal class CollectiblesInventoryConverter(
         searchItems: List<CollectibleInventoryItem>,
         now: Instant,
     ): CollectiblesInventoryUM {
+        val content = if (search.isSearchMode) {
+            contentConverter.convertSearch(items = searchItems, now = now)
+        } else {
+            contentConverter.convert(
+                tab = selectedTab,
+                items = itemsByTab[selectedTab],
+                isLoadFailed = isLoadFailed,
+                refreshTrigger = refreshTrigger,
+                now = now,
+            )
+        }
         return CollectiblesInventoryUM(
             tabs = tabsConverter.convert(selectedTab = selectedTab, itemsByTab = itemsByTab),
             contentKey = if (search.isSearchMode) "search" else selectedTab.name,
-            content = if (search.isSearchMode) {
-                contentConverter.convertSearch(items = searchItems, now = now)
-            } else {
-                contentConverter.convert(
-                    tab = selectedTab,
-                    items = itemsByTab[selectedTab],
-                    isLoadFailed = isLoadFailed,
-                    isReloading = refreshTrigger == CollectiblesInventoryRefreshTrigger.Reload,
-                    now = now,
-                )
+            content = content,
+            isRefreshing = when (refreshTrigger) {
+                CollectiblesInventoryRefreshTrigger.PullToRefresh -> true
+                // The tab's loading already shows the progress, a pull indicator over it would repeat it
+                CollectiblesInventoryRefreshTrigger.Initial -> content !is ContentUM.Loading
+                CollectiblesInventoryRefreshTrigger.Reload, null -> false
             },
-            isRefreshing = refreshTrigger == CollectiblesInventoryRefreshTrigger.PullToRefresh,
             search = TangemSearch.State(
                 placeholderText = resourceReference(R.string.common_search),
                 query = search.query,
