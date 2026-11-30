@@ -59,6 +59,8 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
  * @param size height preset, see [PolymarketOutcomeButton.Size]
  * @param price share price shown after the title, e.g. "25¢"; `null` shows the title alone
  * @param isEnabled `false` fades the button and ignores taps
+ * @param horizontalPadding side padding instead of the one of [size]; a row of more than two buttons narrows it to
+ *  leave the titles their room
  */
 @Composable
 internal fun PolymarketOutcomeButton(
@@ -69,6 +71,7 @@ internal fun PolymarketOutcomeButton(
     modifier: Modifier = Modifier,
     price: TextReference? = null,
     isEnabled: Boolean = true,
+    horizontalPadding: Dp? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -95,7 +98,7 @@ internal fun PolymarketOutcomeButton(
                 modifier = Modifier
                     .heightIn(min = dimensions.height)
                     .widthIn(min = dimensions.minWidth)
-                    .padding(horizontal = dimensions.horizontalPadding),
+                    .padding(horizontal = horizontalPadding ?: dimensions.horizontalPadding),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
