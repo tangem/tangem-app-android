@@ -4,11 +4,13 @@ import com.appsflyer.deeplink.DeepLink
 import com.appsflyer.deeplink.DeepLinkResult
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -17,12 +19,16 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class TangemAFDeepLinkListenerTest {
 
     private val deepLinkHandler: AppsFlyerDeepLinkHandler = mockk(relaxUnitFun = true)
+    private val responseHandler: AppsFlyerResponseHandler = mockk(relaxUnitFun = true)
 
-    private val listener = TangemAFDeepLinkListener(deepLinkHandler = deepLinkHandler)
+    private val listener = TangemAFDeepLinkListener(
+        deepLinkHandler = deepLinkHandler,
+        responseHandlers = setOf(responseHandler),
+    )
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(deepLinkHandler)
+        clearMocks(deepLinkHandler, responseHandler)
     }
 
     @ParameterizedTest
@@ -36,6 +42,24 @@ internal class TangemAFDeepLinkListenerTest {
             verify(exactly = 1) { deepLinkHandler.handle(deepLink = model.expected) }
         } else {
             verify(inverse = true) { deepLinkHandler.handle(deepLink = any()) }
+        }
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN deep link result WHEN onDeepLinking THEN the response is reported after the link is handled`(
+        model: OnDeepLinkingModel,
+    ) {
+        // Act
+        listener.onDeepLinking(p0 = model.deepLinkResult)
+
+        // Assert
+        verify(exactly = 1) { responseHandler.onResponded() }
+        if (model.expected != null) {
+            verifyOrder {
+                deepLinkHandler.handle(deepLink = model.expected)
+                responseHandler.onResponded()
+            }
         }
     }
 

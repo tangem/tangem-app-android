@@ -5,11 +5,13 @@ import com.appsflyer.deeplink.DeepLinkListener
 import com.appsflyer.deeplink.DeepLinkResult
 import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkHandler
+import com.tangem.core.analytics.api.AppsFlyerResponseHandler
 import com.tangem.utils.logging.TangemLogger
 import javax.inject.Inject
 
 internal class TangemAFDeepLinkListener @Inject constructor(
     private val deepLinkHandler: AppsFlyerDeepLinkHandler,
+    private val responseHandlers: Set<@JvmSuppressWildcards AppsFlyerResponseHandler>,
 ) : DeepLinkListener {
 
     override fun onDeepLinking(p0: DeepLinkResult) {
@@ -25,6 +27,7 @@ internal class TangemAFDeepLinkListener @Inject constructor(
             DeepLinkResult.Status.NOT_FOUND -> TangemLogger.i("No deep link found")
             DeepLinkResult.Status.ERROR -> TangemLogger.e("Deep link error: ${p0.error}")
         }
+        responseHandlers.forEach(AppsFlyerResponseHandler::onResponded)
     }
 
     private fun DeepLink.toAppsFlyerDeepLink(): AppsFlyerDeepLink = AppsFlyerDeepLink(
