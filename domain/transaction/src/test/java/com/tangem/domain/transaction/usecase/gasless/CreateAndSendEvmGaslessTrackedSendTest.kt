@@ -395,18 +395,18 @@ internal class CreateAndSendEvmGaslessTrackedSendTest {
     }
 
     @Test
-    fun `GIVEN nonce read fails WHEN invoke THEN zero nonce signed and sent as before`() = runTest {
+    fun `GIVEN nonce read fails WHEN invoke THEN nothing signed and a data error`() = runTest {
         // Arrange
-        coEvery { gaslessDataProvider.getGaslessContractNonce(SOURCE_ADDRESS) } returns
-            Result.Failure(BlockchainSdkError.CustomError("rpc is down"))
+        val error = BlockchainSdkError.CustomError("rpc is down")
+        coEvery { gaslessDataProvider.getGaslessContractNonce(SOURCE_ADDRESS) } returns Result.Failure(error)
 
         // Act
         val actual = sut(userWallet = userWallet, transactionData = transactionData, fee = fee)
 
         // Assert
-        assertThat(actual).isEqualTo(TX_HASH.right())
-        assertThat(requestedTransactions.map(GaslessTransactionData::nonce)).containsExactly(BigInteger.ZERO)
-        assertThat(requestedDeliveries).containsExactly(false)
+        assertThat(actual).isEqualTo(SendTransactionError.DataError(error.message).left())
+        coVerify(exactly = 0) { signer.sign(any<List<ByteArray>>(), any()) }
+        assertThat(requestedTransactions).isEmpty()
     }
 
     @Test
@@ -474,7 +474,7 @@ internal class CreateAndSendEvmGaslessTrackedSendTest {
         }
 
     @Test
-    fun `GIVEN sent transaction cannot be recorded locally WHEN invoke THEN data error as before`() = runTest {
+    fun `GIVEN sent transaction cannot be recorded locally WHEN invoke THEN its hash is still returned`() = runTest {
         // Arrange
         coEvery { pendingTransactionHandler.addPendingGaslessTransaction(any(), any()) } throws
             IllegalStateException("no wallet")
@@ -483,7 +483,7 @@ internal class CreateAndSendEvmGaslessTrackedSendTest {
         val actual = sut(userWallet = userWallet, transactionData = transactionData, fee = fee)
 
         // Assert
-        assertThat(actual).isEqualTo(SendTransactionError.DataError("no wallet").left())
+        assertThat(actual).isEqualTo(TX_HASH.right())
     }
 
     private suspend fun sendTracked(executorNonce: BigInteger?) = sut.sendTracked(
