@@ -177,7 +177,10 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideTangemTechMarketsApi(factory: RetrofitFactory): TangemTechMarketsApi {
+    fun provideTangemTechMarketsApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): TangemTechMarketsApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
@@ -189,6 +192,7 @@ internal object StoreDatasourceModule {
                     readTimeoutSeconds = TIMEOUT_60_SECONDS,
                 ),
                 shouldSaveLogs = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
