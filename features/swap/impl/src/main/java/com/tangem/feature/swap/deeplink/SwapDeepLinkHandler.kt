@@ -1,7 +1,6 @@
 package com.tangem.feature.swap.deeplink
 
 import arrow.core.Either
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
@@ -416,3 +415,5 @@ private const val FROM_USER_WALLET_ID_KEY = "from_user_wallet_id"
 private const val FROM_USER_ACCOUNT_ID_KEY = "from_user_account_id"
 private const val TO_USER_WALLET_ID_KEY = "to_user_wallet_id"
 private const val TO_USER_ACCOUNT_ID_KEY = "to_user_account_id"
+
+private const val WALLET_ID_KEY = "user_wallet_id"

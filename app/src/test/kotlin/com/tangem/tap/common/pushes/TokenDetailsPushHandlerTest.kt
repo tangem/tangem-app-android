@@ -1,10 +1,6 @@
 package com.tangem.tap.common.pushes
 
 import arrow.core.Either
-import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
@@ -77,7 +73,7 @@ class TokenDetailsPushHandlerTest {
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Right(multiCurrencyWallet())
         coEvery { singleAccountListSupplier.getSyncOrNull(userWalletId) } returns accountList(currencies = emptyList())
 
-        handler.refreshPortfolioIfTokenMissing(defaultData() - WALLET_ID_KEY)
+        handler.refreshPortfolioIfTokenMissing(defaultData() - "user_wallet_id")
 
         coVerify { singleAccountListFetcher.invoke(SingleAccountListFetcher.Params(userWalletId)) }
     }
@@ -86,7 +82,7 @@ class TokenDetailsPushHandlerTest {
     fun `GIVEN no wallet id and no selected wallet WHEN handle push THEN do not refresh`() = runTest {
         every { getSelectedWalletSyncUseCase.invoke() } returns Either.Left(GetUserWalletError.UserWalletNotFound)
 
-        handler.refreshPortfolioIfTokenMissing(defaultData() - WALLET_ID_KEY)
+        handler.refreshPortfolioIfTokenMissing(defaultData() - "user_wallet_id")
 
         coVerify(exactly = 0) { singleAccountListFetcher.invoke(any()) }
     }
@@ -128,10 +124,10 @@ class TokenDetailsPushHandlerTest {
     }
 
     private fun defaultData() = mapOf(
-        WALLET_ID_KEY to "011",
-        NETWORK_ID_KEY to "123",
-        TOKEN_ID_KEY to "321",
-        DERIVATION_PATH_KEY to "777",
+        "user_wallet_id" to "011",
+        "network_id" to "123",
+        "token_id" to "321",
+        "derivation_path" to "777",
     )
 
     private fun multiCurrencyWallet(): UserWallet = mockk {

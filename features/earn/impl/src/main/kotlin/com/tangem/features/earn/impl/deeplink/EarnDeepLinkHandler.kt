@@ -1,7 +1,5 @@
 package com.tangem.features.earn.impl.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
 import com.tangem.core.decompose.navigation.Route
 import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
@@ -113,3 +111,6 @@ internal class EarnDeepLinkHandler @Inject constructor(
 }
 
 private const val EARN_PRODUCT_KEY = "product"
+
+private const val NETWORK_ID_KEY = "network_id"
+private const val TOKEN_ID_KEY = "token_id"
