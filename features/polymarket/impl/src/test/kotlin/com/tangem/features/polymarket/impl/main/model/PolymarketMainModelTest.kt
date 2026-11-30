@@ -161,6 +161,7 @@ internal class PolymarketMainModelTest {
     private val fastTradingRechecks = slot<Flow<Unit>>()
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
         every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
+        every { isHotWallet(any()) } returns false
         coEvery { refresh(any()) } just Runs
         coEvery { dismiss(any(), any()) } just Runs
     }
@@ -884,6 +885,26 @@ internal class PolymarketMainModelTest {
         // Assert
         assertThat((model.uiState.value.fastTradingBanner as PolymarketFastTradingBannerUM.Extend).daysLeft)
             .isEqualTo(7)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
+        // Arrange
+        every { fastTradingBannerSource.isHotWallet(USER_WALLET_ID) } returns true
+        val model = createModel(testScope = this)
+
+        // Act
+        fastTradingBanner.value = PolymarketFastTradingBanner.Activate
+        advanceUntilIdle()
+        val activate = model.uiState.value.fastTradingBanner
+        fastTradingBanner.value = PolymarketFastTradingBanner.Extend(daysLeft = 7)
+        advanceUntilIdle()
+        val extend = model.uiState.value.fastTradingBanner
+
+        // Assert
+        assertThat((activate as PolymarketFastTradingBannerUM.Activate).isHotWallet).isTrue()
+        assertThat((extend as PolymarketFastTradingBannerUM.Extend).isHotWallet).isTrue()
         model.onDestroy()
     }
 

@@ -20,6 +20,7 @@ internal sealed interface PolymarketFastTradingSettingsUM {
     data class Content(
         override val onBackClick: () -> Unit,
         val keys: FastTradingKeysUM,
+        val isHotWallet: Boolean,
         val pullToRefreshConfig: PullToRefreshConfig,
         val onActionClick: (FastTradingKeyActionUM) -> Unit,
         val onActivateClick: () -> Unit,
