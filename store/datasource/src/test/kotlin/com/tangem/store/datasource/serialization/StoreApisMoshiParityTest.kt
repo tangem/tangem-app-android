@@ -3,21 +3,28 @@
 package com.tangem.store.datasource.serialization
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.store.datasource.blockaid.models.request.EvmTransactionScanRequest
 import com.tangem.store.datasource.blockaid.models.request.RpcData
 import com.tangem.store.datasource.blockaid.models.response.TransactionMetadata
 import com.tangem.store.datasource.jointaccount.models.JointAccountDto
+import com.tangem.store.datasource.markets.addCoinIndicatorsEnumFallbackAdapters
+import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResponse
+import com.tangem.store.datasource.markets.models.response.GetCoinIndicatorsResponse.Asset.Indicator
+import com.tangem.store.datasource.markets.models.response.TokenMarketChartResponse
 import com.tangem.store.datasource.surveysparrow.models.SurveySparrowGetAnswerDto
 import com.tangem.store.datasource.surveysparrow.models.SurveySparrowResponseDto
 import com.tangem.store.datasource.surveysparrow.models.SurveySparrowResponsesDto
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertDecodesLikeMoshi
 import com.tangem.test.core.network.assertEncodesLikeMoshi
+import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import java.math.BigDecimal
 import java.math.BigInteger
 
 internal class StoreApisMoshiParityTest {
@@ -136,6 +143,45 @@ internal class StoreApisMoshiParityTest {
               "votes": $votes
             }
         """.trimIndent()
+    }
+
+    @Nested
+    inner class Markets {
+
+        @Test
+        fun `GIVEN indicators with values unknown to the app WHEN decode THEN kotlinx falls back as Moshi does`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<GetCoinIndicatorsResponse>(
+                payload = """
+                    {"assets": [{"symbol": "BTC", "indicators": [
+                        {"type": "rsi", "name": "RSI", "timeframe": "24h", "value": 61.25,
+                         "label": "positive", "updatedAt": "2026-11-30T10:15:00.000Z"},
+                        {"type": "bollinger", "name": "Bollinger", "timeframe": "4h", "value": null,
+                         "label": "overbought", "updatedAt": null}
+                    ]}]}
+                """.trimIndent(),
+                moshi = legacyNetworkMoshi(NetworkMoshiConfigurer { it.addCoinIndicatorsEnumFallbackAdapters() }),
+            )
+
+            // Assert
+            val unknown = actual.assets.single().indicators.last()
+            assertThat(listOf(unknown.type, unknown.timeframe, unknown.label))
+                .containsExactly(Indicator.Type.UNKNOWN, Indicator.Timeframe.UNKNOWN, Indicator.Signal.UNKNOWN)
+                .inOrder()
+        }
+
+        @Test
+        fun `GIVEN chart prices keyed by timestamp WHEN decode THEN kotlinx reads them as Moshi does`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<TokenMarketChartResponse>(
+                payload = """
+                    {"prices": {"1732960800000": 97250.5, "1732964400000": "0.00000123", "1732968000000": null}}
+                """.trimIndent(),
+            )
+
+            // Assert
+            assertThat(actual.prices).containsEntry(1732964400000L, BigDecimal("0.00000123"))
+        }
     }
 
     private companion object {

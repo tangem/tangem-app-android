@@ -3,6 +3,7 @@ package com.tangem.store.datasource.serialization
 import com.tangem.store.datasource.addressbook.AddressBookApi
 import com.tangem.store.datasource.blockaid.BlockAidApi
 import com.tangem.store.datasource.jointaccount.JointAccountApi
+import com.tangem.store.datasource.markets.TangemTechMarketsApi
 import com.tangem.store.datasource.news.NewsApi
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
 import com.tangem.test.core.ProvideTestModels
@@ -26,5 +27,6 @@ internal class StoreApisSerializationTest {
         NewsApi::class,
         BlockAidApi::class,
         JointAccountApi::class,
+        TangemTechMarketsApi::class,
     )
 }
