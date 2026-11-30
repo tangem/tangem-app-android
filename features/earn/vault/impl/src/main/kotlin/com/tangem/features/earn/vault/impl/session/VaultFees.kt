@@ -10,7 +10,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.usecase.GetEthSpecificFeeUseCase
 import com.tangem.features.earn.vault.impl.transaction.VaultStepTransaction
-import com.tangem.lib.crypto.gasLimit
+import com.tangem.lib.crypto.ethGasLimit
 import java.math.BigInteger
 import javax.inject.Inject
 
@@ -26,7 +26,7 @@ internal class VaultFees @Inject constructor(
     ): Either<GetFeeError, TransactionFee> = either {
         ensure(steps.isNotEmpty()) { GetFeeError.UnknownError }
         val gasLimit = steps.fold(BigInteger.ZERO) { total, step ->
-            total + ensureNotNull(step.transaction.gasLimit) { GetFeeError.UnknownError }
+            total + ensureNotNull(step.transaction.ethGasLimit) { GetFeeError.UnknownError }
         }
         getEthSpecificFee(
             userWallet = userWallet,
