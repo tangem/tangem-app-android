@@ -109,6 +109,7 @@ internal class ObservePolymarketFastTradingUseCaseTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
     }
 }
