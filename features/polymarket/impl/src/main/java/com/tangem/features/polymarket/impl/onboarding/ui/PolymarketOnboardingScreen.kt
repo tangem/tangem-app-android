@@ -31,6 +31,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.test.PredictionTestTags
 import com.tangem.features.polymarket.impl.onboarding.ui.state.PolymarketOnboardingUM
+import com.tangem.features.polymarket.impl.fasttrading.ui.PolymarketFastTradingFaqSheet
 import com.tangem.features.polymarket.impl.regionrestrictions.ui.RegionRestrictionsBottomSheet
 
 @Composable
@@ -127,6 +128,9 @@ private fun WelcomeScreen(
         isShown = state.isRegionRestrictionsShown,
         onDismiss = state.onRegionRestrictionsDismiss,
     )
+    state.fastTrading?.let { fastTrading ->
+        PolymarketFastTradingFaqSheet(isShown = fastTrading.isFaqShown, onDismiss = fastTrading.onFaqDismiss)
+    }
 }
 
 @Composable
@@ -214,7 +218,13 @@ private fun previewState(isInProgress: Boolean) = PolymarketOnboardingUM.Welcome
     onTangemTermsClick = {},
     isRegionRestrictionsShown = false,
     onRegionRestrictionsDismiss = {},
-    fastTrading = PolymarketOnboardingUM.FastTrading(isEnabled = true, onToggle = {}),
+    fastTrading = PolymarketOnboardingUM.FastTrading(
+        isEnabled = true,
+        onToggle = {},
+        isFaqShown = false,
+        onInfoClick = {},
+        onFaqDismiss = {},
+    ),
 )
 
 private fun previewReconnectState() = PolymarketOnboardingUM.Reconnect(
