@@ -1,12 +1,9 @@
 package com.tangem.features.introduction.impl.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.domain.card.analytics.Shop
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
-import com.tangem.utils.coroutines.runSuspendCatching
-import com.tangem.utils.logging.TangemLogger
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -15,8 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class IntroductionStore(
     private val scope: CoroutineScope,
     private val analyticsEventHandler: AnalyticsEventHandler,
-    private val urlOpener: UrlOpener,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
+    private val tangemShopOpener: TangemShopOpener,
 ) {
 
     /**
@@ -31,13 +27,7 @@ internal class IntroductionStore(
         analyticsEventHandler.send(IntroductionProcess.ButtonBuyTangem())
         analyticsEventHandler.send(Shop.ScreenOpened())
         scope.launch {
-            val link = runSuspendCatching {
-                generateBuyTangemCardLinkUseCase(GenerateBuyTangemCardLinkUseCase.Source.Welcome)
-            }.onFailure { error ->
-                TangemLogger.e("Failed to build the Buy Tangem link", error)
-            }.getOrNull()
-            if (link != null) {
-                urlOpener.openUrl(link)
+            if (tangemShopOpener.open(TangemShopOpener.Source.Welcome)) {
                 // In split screen or with no browser nothing pauses this screen, so no resume would release it.
                 delay(BROWSER_COVER_TIMEOUT)
             }
