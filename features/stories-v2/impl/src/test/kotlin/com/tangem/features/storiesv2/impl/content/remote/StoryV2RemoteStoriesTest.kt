@@ -1,8 +1,7 @@
 package com.tangem.features.storiesv2.impl.content.remote
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.configtoggle.FeatureToggles
-import com.tangem.core.configtoggle.feature.FeatureTogglesManager
+import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.storiesv2.StoryV2Type
 import io.mockk.every
 import io.mockk.mockk
@@ -10,8 +9,8 @@ import org.junit.jupiter.api.Test
 
 internal class StoryV2RemoteStoriesTest {
 
-    private val featureTogglesManager: FeatureTogglesManager = mockk()
-    private val remoteStories = StoryV2RemoteStories(featureTogglesManager)
+    private val polymarketFeatureToggles: PolymarketFeatureToggles = mockk()
+    private val remoteStories = StoryV2RemoteStories(polymarketFeatureToggles)
 
     @Test
     fun `GIVEN phase two is on WHEN slugs read THEN the predictions story is requested`() {
@@ -41,8 +40,6 @@ internal class StoryV2RemoteStoriesTest {
     }
 
     private fun givenPhaseTwo(isEnabled: Boolean) {
-        every {
-            featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1700_POLYMARKET_PHASE_TWO_ENABLED)
-        } returns isEnabled
+        every { polymarketFeatureToggles.isPolymarketPhaseTwoEnabled } returns isEnabled
     }
 }
