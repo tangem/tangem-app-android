@@ -187,7 +187,7 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         onState: (CompletionState) -> Unit,
     ) {
         when {
-            newQuote.fee.chargesLike(request.charge.fee) -> hold(newQuote)
+            newQuote.fee.chargesLike(request.charge.fee) -> hold(request = request, newQuote = newQuote)
             isTariffAdopted -> {
                 attempt = null
                 val refusal = quoteRefusal(
@@ -207,8 +207,9 @@ internal class SpeiBankWithdrawCompletion @AssistedInject constructor(
         }
     }
 
-    private fun hold(newQuote: BankOfframpQuote) {
-        attempt = attempt?.copy(
+    private fun hold(request: QuoteRequest, newQuote: BankOfframpQuote) {
+        val current = attempt?.takeIf { it.request == request } ?: return
+        attempt = current.copy(
             quote = newQuote,
             isLockTrusted = newQuote.isLockTrusted(currentTimeProvider.nowMillis()),
         )
