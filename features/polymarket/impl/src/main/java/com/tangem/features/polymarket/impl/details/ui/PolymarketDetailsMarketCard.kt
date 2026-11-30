@@ -26,27 +26,38 @@ import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBets
 import com.tangem.features.polymarket.impl.common.ui.PolymarketCardShape
 import com.tangem.features.polymarket.impl.common.ui.PolymarketOutcomeButton
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketDetailsMarketUM
+import com.tangem.features.polymarket.impl.details.ui.state.PolymarketDetailsOutcomeUM
 import kotlinx.collections.immutable.ImmutableList
 
 private val ChipShape = RoundedCornerShape(50.dp)
 
 /** One card per market, in the order the backend serves them. */
-internal fun LazyListScope.marketCards(markets: ImmutableList<PolymarketDetailsMarketUM>) {
+internal fun LazyListScope.marketCards(
+    markets: ImmutableList<PolymarketDetailsMarketUM>,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
+) {
     items(items = markets, key = { it.id }) { market ->
         MarketCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             state = market,
+            onCashOutClick = onCashOutClick,
         )
     }
 }
 
 @Composable
-private fun MarketCard(state: PolymarketDetailsMarketUM, modifier: Modifier = Modifier) {
+private fun MarketCard(
+    state: PolymarketDetailsMarketUM,
+    onCashOutClick: (PolymarketBetUM) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     TangemSurface(
         modifier = modifier.fillMaxWidth(),
         color = TangemTheme.colors3.bg.secondary,
@@ -96,25 +107,35 @@ private fun MarketCard(state: PolymarketDetailsMarketUM, modifier: Modifier = Mo
 
             if (state.outcomes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // The first outcome carries the info appearance, the second the error one — driven by
-                    // position, not by label, since upstream labels aren't always "Yes"/"No".
-                    state.outcomes.forEachIndexed { index, outcome ->
-                        PolymarketOutcomeButton(
-                            modifier = Modifier.weight(1f),
-                            title = outcome.title,
-                            price = outcome.price,
-                            appearance = if (index == 0) {
-                                PolymarketOutcomeButton.Appearance.Info
-                            } else {
-                                PolymarketOutcomeButton.Appearance.Error
-                            },
-                            size = PolymarketOutcomeButton.Size.X11,
-                            onClick = outcome.onClick,
-                        )
-                    }
-                }
+                OutcomeButtons(outcomes = state.outcomes)
             }
+            if (state.bets.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PolymarketBets(bets = state.bets, onCashOutClick = onCashOutClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutcomeButtons(outcomes: ImmutableList<PolymarketDetailsOutcomeUM>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The first outcome carries the info appearance, the second the error one — driven by
+        // position, not by label, since upstream labels aren't always "Yes"/"No".
+        outcomes.forEachIndexed { index, outcome ->
+            PolymarketOutcomeButton(
+                modifier = Modifier.weight(1f),
+                title = outcome.title,
+                price = outcome.price,
+                appearance = if (index == 0) {
+                    PolymarketOutcomeButton.Appearance.Info
+                } else {
+                    PolymarketOutcomeButton.Appearance.Error
+                },
+                size = PolymarketOutcomeButton.Size.X11,
+                onClick = outcome.onClick,
+                hasPrediction = outcome.hasPrediction,
+            )
         }
     }
 }

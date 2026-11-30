@@ -11,6 +11,10 @@ import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.form
 import com.tangem.features.polymarket.impl.common.PolymarketEventFormatting.transformChange24h
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeButtonTitle
 import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
+import com.tangem.features.polymarket.impl.common.polymarketOutcomeAccent
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetConverter
+import com.tangem.features.polymarket.impl.common.positions.PolymarketBetUM
+import com.tangem.features.polymarket.impl.common.positions.PolymarketHeldOutcomes
 import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.common.toResolutionSourceUM
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketDetailsMarketUM
@@ -44,6 +48,8 @@ internal class PolymarketEventDetailsContentTransformer(
     private val onResolutionSourceClick: (String) -> Unit = {},
     private val categoryLabel: String? = null,
     private val isTeamAbbreviationEnabled: Boolean = false,
+    private val held: PolymarketHeldOutcomes = PolymarketHeldOutcomes(),
+    private val onCashOutClick: (PolymarketBetUM) -> Unit = {},
 ) : Transformer<PolymarketEventDetailsUM> {
 
     override fun transform(prevState: PolymarketEventDetailsUM): PolymarketEventDetailsUM {
@@ -75,6 +81,7 @@ internal class PolymarketEventDetailsContentTransformer(
             onShareClick = { onShareClick(event.slug) },
             onClosedMarketsClick = onClosedMarketsClick,
             onReadMoreClick = onReadMoreClick,
+            onCashOutClick = onCashOutClick,
         )
     }
 
@@ -98,6 +105,15 @@ internal class PolymarketEventDetailsContentTransformer(
             } else {
                 persistentListOf()
             },
+            bets = market.outcomes.mapIndexedNotNull { index, outcome ->
+                PolymarketBetConverter.convert(
+                    market = market,
+                    assetId = outcome.assetId,
+                    outcome = stringReference(titles[index]),
+                    accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
+                    held = held,
+                )
+            }.toImmutableList(),
         )
     }
 
@@ -122,6 +138,7 @@ internal class PolymarketEventDetailsContentTransformer(
             title = stringReference(title),
             price = stringReference(outcome.probability.formatPolymarketPrice()),
             onClick = { onOutcomeClick(market.id, outcome.assetId) },
+            hasPrediction = held.hasPrediction(outcome.assetId),
         )
     }
 }
