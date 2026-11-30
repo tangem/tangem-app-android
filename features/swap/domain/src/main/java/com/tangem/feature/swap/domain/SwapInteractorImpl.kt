@@ -1840,7 +1840,9 @@ internal class SwapInteractorImpl @Inject constructor(
     }
 
     private fun SwapCurrencyStatus.canSendPayInExtraId(isTangemPayWithdrawal: Boolean): Boolean =
-        !isTangemPayWithdrawal && currency.network.transactionExtrasType.isTxExtrasSupported()
+        !isTangemPayWithdrawal &&
+            account !is Account.Collectibles &&
+            currency.network.transactionExtrasType.isTxExtrasSupported()
 
     private fun createCollectiblesWithdrawalData(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
