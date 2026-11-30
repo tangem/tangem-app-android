@@ -30,9 +30,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
     private val plusState = "Plus"
     private val amount = "1"
     private val achRoute = TangemPayBankRoutes.ACH.copy(fee = "$1.51")
-    private val achPayTotal = "$2.51"
+    private val achSendTotal = "$2.51"
     private val plusAchRoute = TangemPayBankRoutes.ACH.copy(fee = "$0.01")
-    private val plusAchPayTotal = "$1.01"
+    private val plusAchSendTotal = "$1.01"
 
     @AllureId("13362")
     @DisplayName("Money account: Pay creates a bank-offramp route and transfers the account USDC to its address")
@@ -69,10 +69,10 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Assert '$feesFooter' footer is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(feesFooter).assertIsDisplayed() }
             }
-            step("Assert no bank-offramp route is created before 'Pay'") {
+            step("Assert no bank-offramp route is created before 'Send'") {
                 assertEquals(routesBefore, countMoneyAccountBankWithdrawRoutes())
             }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert today's date is displayed") { assertTangemPayBankWithdrawSendingDateToday() }
             step("Assert '$recipientLabel' row is displayed") {
@@ -101,7 +101,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert the second USDC transfer is signed") {
                 assertEquals(signsBefore + 2, countMoneyAccountTransferSignRequests())
@@ -117,7 +117,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
         val signScenario = "gasless_transaction_sign"
         val signTimeoutState = "Timeout"
         val higherFeeRoute = TangemPayBankRoutes.ACH.copy(fee = "$3.01")
-        val higherFeePayTotal = "$4.01"
+        val higherFeeSendTotal = "$4.01"
 
         setupHooks().run {
             step("Set WireMock scenarios for a Money account bank transfer") { setMoneyAccountBankWithdrawScenarios() }
@@ -133,19 +133,19 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert '${higherFeeRoute.title}' route with the new fee '${higherFeeRoute.fee}' is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) {
                     onTangemPayBankWithdrawPreviewScreen { routeRow(higherFeeRoute).assertIsDisplayed() }
                 }
             }
-            step("Assert 'Pay $higherFeePayTotal' button is enabled") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(higherFeePayTotal).assertIsEnabled() } }
+            step("Assert 'Send $higherFeeSendTotal' button is enabled") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendButton(higherFeeSendTotal).assertIsEnabled() } }
             }
             step("Assert no USDC transfer is signed") {
                 assertEquals(signsBefore, countMoneyAccountTransferSignRequests())
             }
-            step("Click on 'Pay $higherFeePayTotal' button") { clickMoneyAccountBankWithdrawPay(higherFeePayTotal) }
+            step("Click on 'Send $higherFeeSendTotal' button") { clickMoneyAccountBankWithdrawSend(higherFeeSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Assert one USDC transfer is signed") {
                 assertEquals(signsBefore + 1, countMoneyAccountTransferSignRequests())
@@ -161,7 +161,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Unable to perform the operation' screen is displayed after the sign request times out") {
                 flakySafely(SIGN_TIMEOUT_MILLIS) { onTangemPayBankWithdrawErrorScreen { title.assertIsDisplayed() } }
             }
@@ -198,7 +198,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Assert '${achRoute.title}' route with fee '${achRoute.fee}' is displayed on 'Confirm transfer'") {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(achRoute).assertIsDisplayed() } }
             }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Unable to perform the operation' screen is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { onTangemPayBankWithdrawErrorScreen { title.assertIsDisplayed() } }
             }
@@ -270,9 +270,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Assert '$zeroFee' is not displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(zeroFee).assertDoesNotExist() }
             }
-            step("Click on 'Pay $plusAchPayTotal' button") { clickMoneyAccountBankWithdrawPay(plusAchPayTotal) }
+            step("Click on 'Send $plusAchSendTotal' button") { clickMoneyAccountBankWithdrawSend(plusAchSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
-            step("Assert the USDC transfer is signed on the first 'Pay'") {
+            step("Assert the USDC transfer is signed on the first 'Send'") {
                 assertEquals(signsBefore + 1, countMoneyAccountTransferSignRequests())
             }
         }
@@ -283,7 +283,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
     @Test
     fun plusWireChargesFeeAtCostTest() {
         val plusWireRoute = TangemPayBankRoutes.WIRE.copy(fee = "$7.01")
-        val plusWirePayTotal = "$8.01"
+        val plusWireSendTotal = "$8.01"
         val feesFooter = getResourceString(CoreResR.string.money_account_send_fees_footer, plusWireRoute.title)
 
         setupHooks().run {
@@ -311,9 +311,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Assert '$feesFooter' footer is displayed") {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { detailValue(feesFooter).assertIsDisplayed() } }
             }
-            step("Click on 'Pay $plusWirePayTotal' button") { clickMoneyAccountBankWithdrawPay(plusWirePayTotal) }
+            step("Click on 'Send $plusWireSendTotal' button") { clickMoneyAccountBankWithdrawSend(plusWireSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
-            step("Assert the USDC transfer is signed on the first 'Pay'") {
+            step("Assert the USDC transfer is signed on the first 'Send'") {
                 assertEquals(signsBefore + 1, countMoneyAccountTransferSignRequests())
             }
         }
@@ -334,7 +334,7 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             step("Open recent recipient '${JOHN.shortName}'") { openTangemPayRecentRecipient(JOHN) }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Click on 'Pay $achPayTotal' button") { clickMoneyAccountBankWithdrawPay(achPayTotal) }
+            step("Click on 'Send $achSendTotal' button") { clickMoneyAccountBankWithdrawSend(achSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
             step("Close 'Sending' screen") { closeMoneyAccountBankWithdrawSuccess() }
             step("Set WireMock scenario '$optionsScenario' to '$plusState'") {
@@ -352,9 +352,9 @@ class MoneyAccountBankWithdrawSendTest : BaseTestCase() {
             }
             step("Enter amount '$amount'") { enterTangemPayBankWithdrawAmount(amount) }
             step("Click on 'Continue' button") { clickTangemPayBankWithdrawAmountContinue() }
-            step("Click on 'Pay $plusAchPayTotal' button") { clickMoneyAccountBankWithdrawPay(plusAchPayTotal) }
+            step("Click on 'Send $plusAchSendTotal' button") { clickMoneyAccountBankWithdrawSend(plusAchSendTotal) }
             step("Assert 'Sending $$amount' screen is displayed") { assertTangemPayBankWithdrawSendingScreen(amount) }
-            step("Assert the Plus transfer is signed on the first 'Pay'") {
+            step("Assert the Plus transfer is signed on the first 'Send'") {
                 assertEquals(signsBefore + 2, countMoneyAccountTransferSignRequests())
             }
             step("Close 'Sending' screen") { closeMoneyAccountBankWithdrawSuccess() }
