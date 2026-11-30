@@ -41,12 +41,14 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.domain.wallets.usecase.SyncWalletWithRemoteUseCase
 import com.tangem.domain.wallets.usecase.UpdateWalletUseCase
+import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
 import com.tangem.features.onboarding.v2.common.ui.CantLeaveBackupDialog
 import com.tangem.features.onboarding.v2.impl.R
 import com.tangem.features.onboarding.v2.multiwallet.api.OnboardingMultiWalletComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.MultiWalletFinalizeComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.finalize.ui.state.MultiWalletFinalizeUM
+import com.tangem.features.onboarding.v2.multiwallet.impl.common.AccessCodePasswordSaver
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.WalletCardsBackupReporter
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.usedSeedPhrase
 import com.tangem.features.onboarding.v2.multiwallet.impl.common.ui.resetCardDialog
@@ -96,6 +98,8 @@ internal class MultiWalletFinalizeModel @Inject constructor(
     private val walletCardsBackupReporter: WalletCardsBackupReporter,
     private val deleteSocialBackupAfterUpgradeUseCase: DeleteSocialBackupAfterUpgradeUseCase,
     private val isSocialBackupCompletedUseCase: IsSocialBackupCompletedUseCase,
+    private val accessCodePasswordSaver: AccessCodePasswordSaver,
+    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
 ) : Model() {
 
     private val params = paramsContainer.require<MultiWalletChildParams>()
@@ -423,8 +427,19 @@ internal class MultiWalletFinalizeModel @Inject constructor(
                 hasBackupError = hasWalletBackupError,
             )
             backupServiceProvider.backupService.discardSavedBackup()
+            offerToSaveAccessCode(primaryCardId = scanResponse.card.cardId)
             onEvent.emit(MultiWalletFinalizeComponent.Event.ThreeBackupCardsAdded)
         }
+    }
+
+    /**
+     * Offered only once the code is on every card and the wallet is saved. After an app restart mid-finalize the
+     * code is gone from the state, and nothing is offered.
+     */
+    private suspend fun offerToSaveAccessCode(primaryCardId: String) {
+        if (!onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled) return
+        val accessCode = multiWalletState.value.accessCode?.accessCode ?: return
+        accessCodePasswordSaver.offerToSave(primaryCardId = primaryCardId, accessCode = accessCode)
     }
 
     private suspend fun deleteSocialBackupAfterUpgrade(walletId: UserWalletId) {
