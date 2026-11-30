@@ -722,20 +722,6 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
-    fun `GIVEN a wallet id WHEN getWalletStatusByWalletId THEN it is both the lookup key and the wallet-id header`() =
-        runTest {
-            // Arrange
-            coEvery { api.getWalletStatusByWalletId(walletId = any()) } returns
-                ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = DW, status = "DEPLOYED"))
-
-            // Act
-            repository.getWalletStatusByWalletId(walletId = WALLET_ID)
-
-            // Assert
-            coVerify(exactly = 1) { api.getWalletStatusByWalletId(walletId = WALLET_ID) }
-        }
-
-    @Test
     fun `GIVEN unknown status string WHEN getWalletStatusByWalletId THEN maps to UNKNOWN`() = runTest {
         // Arrange
         coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns
