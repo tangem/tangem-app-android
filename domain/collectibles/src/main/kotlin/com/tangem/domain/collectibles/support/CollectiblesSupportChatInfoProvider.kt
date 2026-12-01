@@ -13,7 +13,7 @@ import javax.inject.Inject
 /**
  * The Packs block of the support chat logs. Ids go in full: support looks the purchase up by its backend `txId`.
  *
- * The `subject` is the `txId` of the failed purchase the chat was opened from, written as is.
+ * The `subject` is the id of the operation the chat was opened from, written as is.
  */
 class CollectiblesSupportChatInfoProvider @Inject constructor(
     private val accountStatusSupplier: CollectiblesAccountStatusSupplier,
@@ -28,7 +28,7 @@ class CollectiblesSupportChatInfoProvider @Inject constructor(
             add("Packs account state" to describeState(status))
             add("Packs vault address" to (status?.balance?.vaultAddress ?: NOT_LOADED))
             add("Packs vault USDC account" to (status?.balance?.ataAddress ?: NOT_LOADED))
-            subject?.let { add("Packs failed pack opening" to it) }
+            subject?.let { add("Packs failed operation" to it) }
             when {
                 purchases == null -> add(UNFINISHED_PURCHASE to NOT_LOADED)
                 purchases.isEmpty() -> add(UNFINISHED_PURCHASE to NONE)

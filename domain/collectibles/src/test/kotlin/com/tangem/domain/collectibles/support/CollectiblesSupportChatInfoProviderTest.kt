@@ -67,7 +67,7 @@ internal class CollectiblesSupportChatInfoProviderTest {
             Packs account state: ready
             Packs vault address: $VAULT_ADDRESS
             Packs vault USDC account: $ATA_ADDRESS
-            Packs failed pack opening: $FAILED_TX_ID
+            Packs failed operation: $FAILED_TX_ID
             Packs unfinished purchase: tx $FAILED_TX_ID, machine pokemon-151, status PACK_OPENING_ERROR
             Packs unfinished purchase: tx $WAITING_TX_ID, machine one-piece-op05, status WAITING_FOR_PAYMENT
             """.trimIndent(),

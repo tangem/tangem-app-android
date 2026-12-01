@@ -27,7 +27,13 @@ internal class CollectibleActivityEventConverterTest {
     @Test
     fun `GIVEN a record without what its type needs WHEN read THEN it is dropped`() {
         // Arrange
-        val dto = EventDTO(type = Type.FUNDS_ADDED, id = "id", occurredAt = OCCURRED_AT.toString(), txId = "tx")
+        val dto = EventDTO(
+            type = Type.FUNDS_ADDED,
+            id = "id",
+            occurredAt = OCCURRED_AT.toString(),
+            txId = "tx",
+            txHash = "hash",
+        )
 
         // Act
         val actual = CollectibleActivityEventConverter.convert(dto)
@@ -44,6 +50,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "id",
             occurredAt = "yesterday",
             txId = "tx",
+            txHash = "hash",
             amount = "10",
             address = "sender",
         )
@@ -60,6 +67,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "funds",
             occurredAt = OCCURRED_AT,
             txId = "tx1",
+            txHash = "hash1",
             amount = BigDecimal("500.25"),
             fromAddress = "sender",
         ),
@@ -67,6 +75,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "withdrawn",
             occurredAt = OCCURRED_AT,
             txId = "tx2",
+            txHash = "hash2",
             amount = BigDecimal("250"),
             toAddress = "recipient",
         ),
@@ -74,6 +83,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "purchased",
             occurredAt = OCCURRED_AT,
             txId = "tx3",
+            txHash = "hash3",
             amount = BigDecimal("52"),
             machineName = "Pokemon 150",
         ),
@@ -81,6 +91,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "refunded",
             occurredAt = OCCURRED_AT,
             txId = "tx4",
+            txHash = "hash4",
             amount = BigDecimal("50"),
             machineName = "Pokemon 150",
         ),
@@ -88,6 +99,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "instant",
             occurredAt = OCCURRED_AT,
             txId = "tx5",
+            txHash = "hash5",
             amount = BigDecimal("23.52"),
             card = CARD,
         ),
@@ -95,6 +107,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "manual",
             occurredAt = OCCURRED_AT,
             txId = "tx6",
+            txHash = "hash6",
             amount = BigDecimal("41.10"),
             card = CARD,
         ),
@@ -102,6 +115,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "nft",
             occurredAt = OCCURRED_AT,
             txId = "tx7",
+            txHash = "hash7",
             card = CollectibleActivityEvent.Card(year = null, serialNumber = null, cardName = "Pikachu"),
             insuredValue = BigDecimal("48"),
         ),
@@ -109,6 +123,7 @@ internal class CollectibleActivityEventConverterTest {
             id = "nft_uninsured",
             occurredAt = OCCURRED_AT,
             txId = "tx8",
+            txHash = "hash8",
             card = CARD,
             insuredValue = null,
         ),

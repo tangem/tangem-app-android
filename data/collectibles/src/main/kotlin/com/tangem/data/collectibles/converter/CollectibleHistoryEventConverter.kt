@@ -10,8 +10,8 @@ import java.time.Instant
 
 /**
  * The event has no id of its own, so it is keyed by its type and its operation: one Collectibles transaction gives a
- * purchase and then an NFT or a refund. Its `txId` is the on-chain hash, which lets it claim the vault transfer it paid
- * or received; an event the backend has no hash for yet is skipped until it has one.
+ * purchase and then an NFT or a refund. Its `txHash` lets it claim the vault transfer it paid or received; an event the
+ * backend has no hash for yet is skipped until it has one.
  */
 internal object CollectibleHistoryEventConverter : Converter<EventDTO, CollectibleActivityEvent?> {
 
@@ -26,7 +26,8 @@ internal object CollectibleHistoryEventConverter : Converter<EventDTO, Collectib
                 CollectibleActivityEvent.PackPurchased(
                     id = "pack-purchased:$txId",
                     occurredAt = occurredAt,
-                    txId = value.purchaseTxHash ?: return null,
+                    txId = txId,
+                    txHash = value.purchaseTxHash ?: return null,
                     amount = amount ?: return null,
                     machineName = value.machine?.name ?: return null,
                 )
@@ -36,7 +37,8 @@ internal object CollectibleHistoryEventConverter : Converter<EventDTO, Collectib
                 CollectibleActivityEvent.PackRefunded(
                     id = "refunded:$txId",
                     occurredAt = occurredAt,
-                    txId = value.refundedTxHash ?: return null,
+                    txId = txId,
+                    txHash = value.refundedTxHash ?: return null,
                     amount = amount ?: return null,
                     machineName = value.machine?.name ?: return null,
                 )
@@ -47,7 +49,8 @@ internal object CollectibleHistoryEventConverter : Converter<EventDTO, Collectib
                 CollectibleActivityEvent.NftReceived(
                     id = "nft-received:$txId:${card.nftAddress}",
                     occurredAt = occurredAt,
-                    txId = value.nftSentTxHash ?: return null,
+                    txId = txId,
+                    txHash = value.nftSentTxHash ?: return null,
                     card = card.toDomain(),
                     insuredValue = card.insuredValue?.movePointLeft(CENTS_SCALE),
                 )
@@ -57,7 +60,8 @@ internal object CollectibleHistoryEventConverter : Converter<EventDTO, Collectib
                 CollectibleActivityEvent.InstantBuyback(
                     id = "buyback-instant:$buybackId",
                     occurredAt = occurredAt,
-                    txId = value.buybackTxHash ?: return null,
+                    txId = buybackId,
+                    txHash = value.buybackTxHash ?: return null,
                     amount = amount ?: return null,
                     card = value.card?.toDomain() ?: return null,
                 )
@@ -67,7 +71,8 @@ internal object CollectibleHistoryEventConverter : Converter<EventDTO, Collectib
                 CollectibleActivityEvent.ManualBuyback(
                     id = "buyback-manual:$buybackId",
                     occurredAt = occurredAt,
-                    txId = value.buybackTxHash ?: return null,
+                    txId = buybackId,
+                    txHash = value.buybackTxHash ?: return null,
                     amount = amount ?: return null,
                     card = value.card?.toDomain() ?: return null,
                 )

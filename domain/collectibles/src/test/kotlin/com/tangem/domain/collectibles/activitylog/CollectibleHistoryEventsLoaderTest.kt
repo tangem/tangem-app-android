@@ -170,6 +170,7 @@ internal class CollectibleHistoryEventsLoaderTest {
         id = id,
         occurredAt = hoursAgo(hoursAgo),
         txId = id,
+        txHash = id,
         amount = BigDecimal("51"),
         machineName = "Machine",
     )
