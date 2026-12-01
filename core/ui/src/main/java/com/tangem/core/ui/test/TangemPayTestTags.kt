@@ -56,6 +56,7 @@ object TangemPayTestTags {
 
     // Card page top bar more-actions menu (redesign)
     const val CARD_PAGE_MORE_BUTTON = "TANGEM_PAY_CARD_PAGE_MORE_BUTTON"
+    const val CARD_ACTIONS_BUTTON = "TANGEM_PAY_CARD_ACTIONS_BUTTON"
 
     // 'Close your card?' confirmation bottom sheet
     const val CLOSE_CARD_SHEET_ICON = "TANGEM_PAY_CLOSE_CARD_SHEET_ICON"
