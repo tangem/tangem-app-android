@@ -54,6 +54,7 @@ internal fun ForYouPortfolioReview(
         ) {
             Text(
                 text = stringResourceSafe(R.string.for_you_portfolio_review_title),
+                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
                 style = TangemTheme.typography3.heading.small,
                 color = TangemTheme.colors3.text.primary,
             )
