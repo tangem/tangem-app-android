@@ -1,5 +1,6 @@
 package com.tangem.scenarios
 
+import android.os.SystemClock
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -441,6 +442,14 @@ private fun BaseTestCase.refreshMoneyAccountUntil(isChanged: () -> Boolean) {
     }
 }
 
+// The SDK debounces wallet updates for 10 s, so a pull right after the Main load keeps the old balance.
+fun BaseTestCase.waitForWalletUpdateDebounce() {
+    val readyAt = SystemClock.elapsedRealtime() + WALLET_UPDATE_DEBOUNCE_MILLIS
+    composeTestRule.waitUntil(timeoutMillis = WALLET_UPDATE_DEBOUNCE_MILLIS * 2) {
+        SystemClock.elapsedRealtime() >= readyAt
+    }
+}
+
 fun BaseTestCase.waitForMoneyAccountRowWithText(text: String, timeoutMillis: Long = WAIT_UNTIL_TIMEOUT_LONG) {
     var rowWithText: SemanticsMatcher? = null
     onMoneyAccountScreen { rowWithText = mainRowWithTextMatcher(text) }
@@ -517,6 +526,7 @@ fun BaseTestCase.assertMoneyAccountMenuHasTermsAndSupportOnly(termsTitle: String
 
 private const val DETAILS_OPEN_TIMEOUT_MILLIS = 3_000L
 private const val BALANCE_RELOAD_TIMEOUT_MILLIS = 5_000L
+private const val WALLET_UPDATE_DEBOUNCE_MILLIS = 10_000L
 private const val CUSTOMER_SUMMARY_PATH = "/bff-v2/v1/customer/summary"
 
 private const val BANK_OFFRAMP_ROUTE_ENDPOINT = "/bff-v2/v1/account/bank-offramp/route"

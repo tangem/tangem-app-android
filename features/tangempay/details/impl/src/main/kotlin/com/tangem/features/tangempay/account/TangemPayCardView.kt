@@ -82,17 +82,17 @@ internal fun TangemPayCardView(
                 cardType != TangemPayCardType.PHYSICAL -> Icons.ic_cloud_12_filled
                 else -> null
             }
-            val frozenIconTag = if (isFrozen) {
-                Modifier.testTag(TangemPayTestTags.PAYMENT_ACCOUNT_CARD_FROZEN_ICON)
-            } else {
-                Modifier
+            val statusIconTag = when {
+                isFrozen -> Modifier.testTag(TangemPayTestTags.PAYMENT_ACCOUNT_CARD_FROZEN_ICON)
+                isIssueInProgress -> Modifier.testTag(TangemPayTestTags.PAYMENT_ACCOUNT_CARD_IN_PROGRESS_ICON)
+                else -> Modifier
             }
             statusIcon?.let { icon ->
                 Icon(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .size(12.dp)
-                        .then(frozenIconTag),
+                        .then(statusIconTag),
                     imageVector = icon,
                     tint = TangemTheme.colors3.icon.staticDark,
                     contentDescription = null,

@@ -7,13 +7,16 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.isDisplayedSafely
+import com.tangem.common.utils.findWireMockRequestBodiesNewestFirst
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.resetWireMockScenarioState
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
+import com.tangem.screens.onPopUpMenu
 import com.tangem.screens.tangempay.*
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.Allure.step
+import org.json.JSONObject
 import org.junit.Assert
 
 private const val PLAN_SCENARIO = "tangem_pay_tariff_plan"
@@ -44,6 +47,7 @@ private const val CARD_ISSUE_ORDER_COMPLETED_STATE = "Completed"
 private const val ORDER_STARTED_STATE = "Started"
 private const val ORDER_AWAITING_DEPOSIT_STATE = "AwaitingDeposit"
 private const val ORDER_COMPLETED_STATE = "Completed"
+private const val ORDER_CANCELED_STATE = "Canceled"
 private const val BASIC_ORDER_PROCESSING_STATE = "Processing"
 private const val BASIC_ORDER_COMPLETED_STATE = "Completed"
 private const val HISTORY_AFTER_PLAN_FEE_STATE = "AfterPlanFee"
@@ -61,6 +65,7 @@ private const val KYC_APPROVED_NOT_STARTED_STATE = "KycApprovedNotStarted"
 private const val PAYMENT_ACCOUNT_AWAITING_DEPOSIT_STATE = "PaymentAccountAwaitingDeposit"
 private const val PAYMENT_ACCOUNT_ISSUING_STATE = "PaymentAccountIssuing"
 private const val SUMMARY_ENDPOINT = "/bff-v2/v1/customer/summary"
+private const val ONBOARDING_ORDER_TYPE = "ONBOARDING_RAIN"
 private const val CANCEL_PENDING_TRANSITION_ENDPOINT = "/bff-v2/v1/customer/tariff-plan/pending-transition/cancel"
 
 /**
@@ -218,19 +223,21 @@ fun BaseTestCase.openTangemPaySelectPlanFromOnboarding() {
 
 /** Opens 'Current plan' from the top bar menu; [assertMenuItems] also checks the items it offers. */
 fun BaseTestCase.openTangemPayCurrentPlan(assertMenuItems: Boolean = false) {
+    val changePlan = getResourceString(CoreResR.string.tangempay_current_plan_change)
+    val support = getResourceString(CoreResR.string.tangempay_pay_support)
     step("Click on 'More' button") {
         awaitSuccess { onTangemPayMainScreen { moreActionsButton.assertIsDisplayed() } }
         onTangemPayMainScreen { moreActionsButton.performClick() }
     }
     if (assertMenuItems) {
-        step("Assert the more-actions menu offers 'Current plan' and 'Support'") {
-            awaitSuccess { onTangemPayMainScreen { currentPlanMenuItem.assertIsDisplayed() } }
-            onTangemPayMainScreen { paySupportMenuItem.assertIsDisplayed() }
+        step("Assert the more-actions menu offers '$changePlan' and '$support'") {
+            awaitSuccess { onPopUpMenu { button(changePlan).assertIsDisplayed() } }
+            onPopUpMenu { button(support).assertIsDisplayed() }
         }
     }
-    step("Click on 'Current plan' menu item") {
-        awaitSuccess { onTangemPayMainScreen { currentPlanMenuItem.assertIsDisplayed() } }
-        onTangemPayMainScreen { currentPlanMenuItem.performClick() }
+    step("Click on '$changePlan' menu item") {
+        awaitSuccess { onPopUpMenu { button(changePlan).assertIsDisplayed() } }
+        onPopUpMenu { button(changePlan).performClick() }
     }
     step("Assert 'Current plan' screen is displayed") {
         awaitSuccess { onTangemPayCurrentPlanScreen { screen.assertIsDisplayed() } }
@@ -427,4 +434,40 @@ fun BaseTestCase.closeTangemPayOnboardingSuccessToPaymentAccount() {
         }
         clickTangemPayTileUntilPaymentAccountOpens()
     }
+}
+
+fun settleTangemPayCancelledOnboardingPlanOrder() {
+    step("Switch WireMock scenario '$ORDER_SCENARIO' to '$ORDER_CANCELED_STATE'") {
+        setWireMockScenarioState(ORDER_SCENARIO, ORDER_CANCELED_STATE)
+    }
+    drainTangemPayPlanOrders()
+    stageTangemPayPlanState(PLAN_SELECT_NEEDED_STATE)
+}
+
+fun BaseTestCase.assertTangemPaySummaryPolled(requestsBefore: Int, times: Int) {
+    awaitAssert(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
+        val polled = getTangemPaySummaryRequestCount() - requestsBefore
+        if (polled < times) throw AssertionError("customer/summary should be polled $times times, was $polled")
+    }
+}
+
+fun assertTangemPayOrderNotSent(ordersBefore: Int) {
+    Assert.assertEquals("No order request should be sent", 0, getTangemPayPlanOrderRequestCount() - ordersBefore)
+}
+
+fun BaseTestCase.assertTangemPayOnboardingOrderSent(ordersBefore: Int, planId: String?, withUsdAccount: Boolean) {
+    assertTangemPayTariffRequestSentOnce("onboarding order", ordersBefore, ::getTangemPayPlanOrderRequestCount)
+    val data = JSONObject(findWireMockRequestBodiesNewestFirst("POST", PLACE_ORDER_ENDPOINT).first())
+        .getJSONObject("data")
+    Assert.assertEquals("Order type", ONBOARDING_ORDER_TYPE, data.getString("type"))
+    Assert.assertEquals(
+        "Order plan",
+        planId,
+        data.optJSONObject("tariff_plan_transition")?.getString("target_tariff_plan_id"),
+    )
+    Assert.assertEquals(
+        "Order carries the USD account block",
+        withUsdAccount,
+        data.optJSONObject("account_issue_banking") != null,
+    )
 }
