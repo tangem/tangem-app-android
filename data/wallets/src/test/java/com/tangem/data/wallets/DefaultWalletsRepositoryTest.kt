@@ -62,7 +62,7 @@ class DefaultWalletsRepositoryTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletServerBinder = walletServerBinder,
         walletRegistrar = walletRegistrar,
-        moshi = mockk(),
+        errorBodyDecoder = mockk(),
     )
 
     private val testWalletId = UserWalletId("1234567890abcdef")
