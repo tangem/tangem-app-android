@@ -193,8 +193,8 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideOnrampApi(factory: RetrofitFactory): OnrampApi {
-        return factory.build(expressApiSpec())
+    fun provideOnrampApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): OnrampApi {
+        return factory.build(expressApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     private fun expressApiSpec() = RetrofitApiSpec(
