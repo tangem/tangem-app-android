@@ -63,6 +63,7 @@ internal class ForYouPortfolioReviewConverter(
     private val coinIndicators: Map<String, CoinIndicators>,
     private val timeframe: CoinIndicators.Reading.Timeframe,
     private val isBalanceHidden: Boolean = false,
+    private val isOutlookStatesEnabled: Boolean = false,
 ) : Converter<ForYouSelectedPortfolio, PortfolioReviewUM> {
 
     private val iconConverter = CryptoCurrencyToIconStateConverter()
@@ -181,6 +182,7 @@ internal class ForYouPortfolioReviewConverter(
             forYouSentimentBadge(
                 coinIndicators = coinIndicators[indicatorSymbol.uppercase()],
                 timeframe = timeframe,
+                isOutlookStatesEnabled = isOutlookStatesEnabled,
             )
         } else {
             null
