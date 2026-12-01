@@ -53,7 +53,8 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   the BFF refuses with 403 `WALLET_NOT_AUTHORIZED` asks again, once, via `PolymarketWalletLinkRetry`; background
   work never asks.
 - A retry never signs twice: a 403 after the signature is retried only by resending the signed payload — the
-  withdrawal (from swap, through `PolymarketWalletRelinker` in domain), the claim, the onboarding approvals and the
+  withdrawal (from swap — the one just signed or an unsent one still in flight — through
+  `PolymarketWalletRelinker` in domain), the claim, the onboarding approvals and the
   session key operations the user started (a resume or the onboarding handover never asks). Orders go to the CLOB,
   which never answers `WALLET_NOT_AUTHORIZED`.
 - `Undetermined` is not "no account": a wallet onboarded on another device lands on Welcome too, and Start finds
