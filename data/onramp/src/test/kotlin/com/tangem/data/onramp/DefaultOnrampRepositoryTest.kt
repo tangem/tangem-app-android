@@ -51,8 +51,8 @@ import com.tangem.grow.datasource.onramp.models.response.model.PaymentMethodDTO
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.network.createNetworkJsonCodec
+import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -98,7 +98,7 @@ internal class DefaultOnrampRepositoryTest {
         expressApi = expressApi,
         dispatchers = dispatchers,
         appPreferencesStore = createAppPreferencesStore(
-            legacyDataStoreMoshi, dispatchers, MockStateDataStore(emptyPreferences()),
+            legacyNetworkMoshi(), dispatchers, MockStateDataStore(emptyPreferences()),
         ),
         growPreferencesKeys = GrowPreferencesKeys(),
         expressUtils = expressUtils,
@@ -112,7 +112,7 @@ internal class DefaultOnrampRepositoryTest {
         dataSignatureVerifier = mockk(),
         expressHistoryDao = mockk(relaxed = true),
         expressHistoryRepository = history,
-        moshi = legacyDataStoreMoshi,
+        moshi = legacyNetworkMoshi(),
         jsonDecoder = createNetworkJsonCodec(),
     )
     private val currency = OnrampCurrency("Dollar", "USD", null, 2, "USD")
