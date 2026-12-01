@@ -6,12 +6,13 @@ import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
 import com.tangem.common.getTotalFiatAmount
 import com.tangem.common.ui.tokens.getUnavailabilityReasonText
 import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.formatStyled
@@ -34,6 +35,7 @@ import com.tangem.features.feed.components.market.details.portfolioblock.Portfol
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
 import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
 import com.tangem.features.feed.impl.R
+import com.tangem.features.feed.model.market.details.analytics.MarketDetailsAnalyticsEvent
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,7 +59,9 @@ internal class PortfolioBlockModel @Inject constructor(
     private val swapSourceResolver: PortfolioSwapSourceResolver,
     private val router: Router,
     private val messageSender: UiMessageSender,
+    private val analyticsEventHandler: AnalyticsEventHandler,
     feedFeatureToggles: FeedFeatureToggles,
+    getMarketsAddFundsButtonVariant: GetMarketsAddFundsButtonVariantUseCase,
 ) : Model() {
 
     val state: StateFlow<PortfolioBlockUM>
@@ -69,7 +73,9 @@ internal class PortfolioBlockModel @Inject constructor(
     private val params = paramsContainer.require<PortfolioBlockComponent.PortfolioBlockModelParams>()
     private val currencyRawId: CryptoCurrency.RawID = params.token.id
     private val parentRouter: PortfolioBlockParentClickIntents? = params.parentRouter
-    private val isGetAndSwapEnabled = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled
+    private val isGetAndSwapEnabled = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled &&
+        getMarketsAddFundsButtonVariant() == MarketsAddFundsButtonVariant.TREATMENT
+    private val analyticsEventBuilder = MarketDetailsAnalyticsEvent.EventBuilder(token = params.token)
 
     private val tokenIcon: CurrencyIconState = CurrencyIconState.CoinIcon(
         url = params.token.imageUrl,
@@ -228,6 +234,8 @@ internal class PortfolioBlockModel @Inject constructor(
     }
 
     private fun onSwapClick(portfolios: List<WalletPortfolio>) {
+        analyticsEventHandler.send(analyticsEventBuilder.portfolioSwapClicked())
+
         val holdings = portfolios.flatMap { portfolio ->
             portfolio.currencies.map { PortfolioHolding(userWallet = portfolio.userWallet, status = it) }
         }
