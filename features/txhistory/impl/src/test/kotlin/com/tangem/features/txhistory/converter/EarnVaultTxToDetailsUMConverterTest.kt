@@ -236,6 +236,25 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
     }
 
     @Test
+    fun `GIVEN a sibling row without a fee listed first WHEN convert THEN the known fee of that hash is used`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.DEPOSIT,
+            status = EarnVaultOperation.Status.COMPLETED,
+            legs = listOf(
+                leg(hash = TX_HASH, fee = null, type = TransactionType.UnknownOperation),
+                leg(hash = TX_HASH, fee = BigDecimal("0.001")),
+            ),
+        )
+
+        // Act
+        val rows = converter.convert(vaultTx).rows
+
+        // Assert
+        assertThat(rows).containsExactly(feeRow("0.001 ETH"))
+    }
+
+    @Test
     fun `GIVEN legs whose fees sum to zero WHEN convert THEN no fee row`() {
         // Arrange
         val vaultTx = vaultTx(

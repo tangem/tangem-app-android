@@ -66,8 +66,9 @@ internal class EarnVaultTxToDetailsUMConverter(
     /** One on-chain transaction can surface as several legs (sibling events of one hash), so each hash pays once. */
     private fun EarnVaultTx.feeRow(): TxHistoryDetailsUM.InfoRowUM? {
         val fees = legs
+            .filter { it.txInfo.fee?.value != null }
             .distinctBy { it.txInfo.txHash.lowercase() }
-            .mapNotNull { leg -> leg.txInfo.fee?.takeIf { it.value != null } }
+            .mapNotNull { it.txInfo.fee }
         val feeAmount: SdkAmount = fees.firstOrNull() ?: return null
         val total = feeAmount.copy(value = fees.sumOf { requireNotNull(it.value) })
         return nativeFeeRow(fee = total, approximateMark = legs.first().txInfo.approximateMark())
