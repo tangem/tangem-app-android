@@ -1,7 +1,9 @@
 package com.tangem.domain.transaction.usecase.gasless
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
+import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessSignedTransaction
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.extensions.Result
 import com.tangem.domain.models.network.Network
@@ -15,6 +17,9 @@ import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.SendTransactionUseCase
 import com.tangem.domain.transaction.usecase.TransactionSignerProvider
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.utils.logging.TangemLogger
 
 /**
@@ -25,6 +30,9 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
     private val solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
     private val signerProvider: TransactionSignerProvider,
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository,
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
+    private val getUserWalletUseCase: GetUserWalletUseCase,
 ) {
 
     /** @param fee must carry [GaslessProtocolData.Solana], which names the sponsor and the signing network. */
@@ -51,11 +59,7 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
             null -> raise(SendTransactionError.UnknownError())
         }
 
-        val signature = solanaGaslessTransactionRepository.submit(
-            userWalletId = userWallet.walletId,
-            transaction = signed.transaction,
-            lastValidBlockHeight = signed.lastValidBlockHeight,
-        )
+        val signature = submit(userWallet, signed)
             .onLeft { error ->
                 if (error is SolanaGaslessError.MaybeSent) {
                     refreshNetworkStatus(userWalletId = userWallet.walletId, network = network)
@@ -66,6 +70,41 @@ class CreateAndSendSolanaGaslessTransactionUseCase(
 
         refreshNetworkStatus(userWalletId = userWallet.walletId, network = network)
         signature
+    }
+
+    private suspend fun submit(
+        userWallet: UserWallet,
+        signed: SolanaGaslessSignedTransaction,
+    ): Either<SolanaGaslessError, String> {
+        val result = submitOnce(userWallet.walletId, signed)
+        if (result.leftOrNull() != SolanaGaslessError.WalletNotLinked || !relink(userWallet)) return result
+
+        // The service refuses a wallet before broadcasting anything, so the same bytes are safe to resubmit
+        return submitOnce(userWallet.walletId, signed)
+    }
+
+    private suspend fun submitOnce(
+        userWalletId: UserWalletId,
+        signed: SolanaGaslessSignedTransaction,
+    ): Either<SolanaGaslessError, String> = solanaGaslessTransactionRepository.submit(
+        userWalletId = userWalletId,
+        transaction = signed.transaction,
+        lastValidBlockHeight = signed.lastValidBlockHeight,
+    )
+
+    /**
+     * The local link marker may outlive the server-side binding (the wallet was unlinked elsewhere), so it is dropped
+     * first, and the user is asked to link the wallet again. The wallet is read again: the caller's copy may predate an
+     * unlock, and a locked hot wallet is not offered for linking.
+     */
+    private suspend fun relink(userWallet: UserWallet): Boolean {
+        TangemLogger.i("Solana gasless submit: wallet is not linked to this device, asking to link it")
+        val currentWallet = getUserWalletUseCase(userWallet.walletId).getOrElse { error ->
+            TangemLogger.e("Solana gasless submit: wallet ${userWallet.walletId} not found ($error)")
+            return false
+        }
+        walletDeviceLinkRepository.forgetLink(currentWallet).getOrElse { return false }
+        return ensureWalletLinkedUseCase.requestIfNeeded(currentWallet) == EnsureWalletLinkedUseCase.Result.Linked
     }
 
     /**

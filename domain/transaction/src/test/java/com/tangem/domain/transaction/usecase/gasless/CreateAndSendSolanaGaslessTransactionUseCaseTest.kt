@@ -23,10 +23,17 @@ import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.transaction.models.GaslessProtocolData
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.TransactionSignerProvider
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.registration.WalletLinkError
+import com.tangem.domain.wallets.models.errors.GetUserWalletError
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
 
@@ -34,10 +41,16 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
     private val singleNetworkStatusFetcher: SingleNetworkStatusFetcher = mockk()
     private val hotSigner: TransactionSigner = mockk()
     private val signerProvider: TransactionSignerProvider = mockk { every { this@mockk(any()) } returns hotSigner }
+    private val walletDeviceLinkRepository: WalletDeviceLinkRepository = mockk()
+    private val ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase = mockk()
+    private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     private val useCase = CreateAndSendSolanaGaslessTransactionUseCase(
         solanaGaslessTransactionRepository = repository,
         singleNetworkStatusFetcher = singleNetworkStatusFetcher,
         signerProvider = signerProvider,
+        walletDeviceLinkRepository = walletDeviceLinkRepository,
+        ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
+        getUserWalletUseCase = getUserWalletUseCase,
     )
 
     private val walletId = UserWalletId("011")
@@ -60,8 +73,169 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(repository, singleNetworkStatusFetcher)
+        clearMocks(
+            repository,
+            singleNetworkStatusFetcher,
+            walletDeviceLinkRepository,
+            ensureWalletLinkedUseCase,
+            getUserWalletUseCase,
+        )
         coEvery { singleNetworkStatusFetcher(any()) } returns Unit.right()
+        every { getUserWalletUseCase(walletId) } returns userWallet.right()
+        coEvery { walletDeviceLinkRepository.forgetLink(userWallet) } returns Unit.right()
+    }
+
+    @Test
+    fun `GIVEN wallet not linked and user links it WHEN invoke THEN resubmits the same bytes`() = runTest {
+        // Arrange
+        coEvery { repository.sign(any(), any(), any(), any(), any(), any()) } returns
+            Result.Success(SolanaGaslessSignedTransaction(signedBytes, lastValidBlockHeight = 9))
+        coEvery { repository.submit(walletId, signedBytes, 9) } returnsMany listOf(
+            SolanaGaslessError.WalletNotLinked.left(),
+            "sig".right(),
+        )
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo("sig".right())
+        coVerifyOrder {
+            walletDeviceLinkRepository.forgetLink(userWallet)
+            ensureWalletLinkedUseCase.requestIfNeeded(userWallet)
+        }
+        coVerify(exactly = 2) { repository.submit(walletId, signedBytes, 9) }
+        coVerify(exactly = 1) { repository.sign(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EnsureWalletLinkedUseCase.Result::class, names = ["Linked"], mode = EnumSource.Mode.EXCLUDE)
+    fun `GIVEN wallet not linked and not linked again WHEN invoke THEN returns WalletNotLinked without resubmit`(
+        linkResult: EnsureWalletLinkedUseCase.Result,
+    ) = runTest {
+        // Arrange
+        givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns linkResult
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.WalletNotLinked).left())
+        coVerify(exactly = 1) { repository.submit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN link marker not dropped WHEN invoke THEN user not asked and nothing resubmitted`() =
+        runTest {
+            // Arrange
+            givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
+            coEvery { walletDeviceLinkRepository.forgetLink(userWallet) } returns
+                WalletLinkError.Failed(stage = WalletLinkError.Failed.Stage.Forget, reason = "io").left()
+
+            // Act
+            val actual = useCase(userWallet, txData, fee)
+
+            // Assert
+            assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.WalletNotLinked).left())
+            coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+            coVerify(exactly = 1) { repository.submit(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN linked again but still refused WHEN invoke THEN returns WalletNotLinked after one resubmit`() = runTest {
+        // Arrange
+        givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.WalletNotLinked).left())
+        coVerify(exactly = 2) { repository.submit(any(), any(), any()) }
+        coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+    }
+
+    @Test
+    fun `GIVEN wallet changed since the send started WHEN relinking THEN current wallet is linked`() = runTest {
+        // Arrange
+        val currentWallet: UserWallet.Hot = mockk {
+            every { walletId } returns this@CreateAndSendSolanaGaslessTransactionUseCaseTest.walletId
+        }
+        every { getUserWalletUseCase(walletId) } returns currentWallet.right()
+        coEvery { walletDeviceLinkRepository.forgetLink(currentWallet) } returns Unit.right()
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(currentWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+        coEvery { repository.sign(any(), any(), any(), any(), any(), any()) } returns
+            Result.Success(SolanaGaslessSignedTransaction(signedBytes, lastValidBlockHeight = 9))
+        coEvery { repository.submit(any(), any(), any()) } returnsMany listOf(
+            SolanaGaslessError.WalletNotLinked.left(),
+            "sig".right(),
+        )
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo("sig".right())
+        coVerify(exactly = 1) { ensureWalletLinkedUseCase.requestIfNeeded(currentWallet) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) }
+    }
+
+    @Test
+    fun `GIVEN wallet no longer exists WHEN wallet not linked THEN user not asked and nothing resubmitted`() = runTest {
+        // Arrange
+        givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
+        every { getUserWalletUseCase(walletId) } returns GetUserWalletError.UserWalletNotFound.left()
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.WalletNotLinked).left())
+        coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
+        coVerify(exactly = 1) { repository.submit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN resubmit after linking may have been sent WHEN invoke THEN refreshes network status`() = runTest {
+        // Arrange
+        coEvery { repository.sign(any(), any(), any(), any(), any(), any()) } returns
+            Result.Success(SolanaGaslessSignedTransaction(signedBytes, lastValidBlockHeight = 9))
+        coEvery { repository.submit(any(), any(), any()) } returnsMany listOf(
+            SolanaGaslessError.WalletNotLinked.left(),
+            SolanaGaslessError.MaybeSent(signature = "sig").left(),
+        )
+        coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+            EnsureWalletLinkedUseCase.Result.Linked
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.MaybeSent("sig")).left())
+        coVerify(exactly = 1) {
+            singleNetworkStatusFetcher(SingleNetworkStatusFetcher.Params(userWalletId = walletId, network = network))
+        }
+    }
+
+    @Test
+    fun `GIVEN service unauthorized WHEN invoke THEN user not asked to link the wallet`() = runTest {
+        // Arrange
+        givenSignedAndRejected(error = SolanaGaslessError.Unauthorized)
+
+        // Act
+        val actual = useCase(userWallet, txData, fee)
+
+        // Assert
+        assertThat(actual).isEqualTo(SendTransactionError.SolanaGasless(SolanaGaslessError.Unauthorized).left())
+        coVerify(exactly = 0) { walletDeviceLinkRepository.forgetLink(any()) }
+        coVerify(exactly = 0) { ensureWalletLinkedUseCase.requestIfNeeded(any()) }
     }
 
     @Test

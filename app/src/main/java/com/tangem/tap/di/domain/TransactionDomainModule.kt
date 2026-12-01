@@ -23,6 +23,9 @@ import com.tangem.domain.transaction.*
 import com.tangem.domain.transaction.usecase.*
 import com.tangem.domain.transaction.usecase.gasless.*
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.domain.wallets.registration.WalletDeviceLinkRepository
+import com.tangem.domain.wallets.usecase.EnsureWalletLinkedUseCase
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.tap.domain.transaction.DefaultTransactionFeatureToggles
 import com.tangem.utils.coroutines.AppCoroutineScope
 import dagger.Module
@@ -454,11 +457,17 @@ internal object TransactionDomainModule {
         solanaGaslessTransactionRepository: SolanaGaslessTransactionRepository,
         singleNetworkStatusFetcher: SingleNetworkStatusFetcher,
         signerProvider: TransactionSignerProvider,
+        walletDeviceLinkRepository: WalletDeviceLinkRepository,
+        ensureWalletLinkedUseCase: EnsureWalletLinkedUseCase,
+        getUserWalletUseCase: GetUserWalletUseCase,
     ): CreateAndSendSolanaGaslessTransactionUseCase {
         return CreateAndSendSolanaGaslessTransactionUseCase(
             solanaGaslessTransactionRepository = solanaGaslessTransactionRepository,
             singleNetworkStatusFetcher = singleNetworkStatusFetcher,
             signerProvider = signerProvider,
+            walletDeviceLinkRepository = walletDeviceLinkRepository,
+            ensureWalletLinkedUseCase = ensureWalletLinkedUseCase,
+            getUserWalletUseCase = getUserWalletUseCase,
         )
     }
 

@@ -45,6 +45,7 @@ dependencies {
     api(projects.domain.notifications)
     api(projects.domain.tokens)
     api(projects.domain.walletManager)
+    implementation(projects.domain.wallets)
     implementation(projects.domain.core)
     implementation(projects.domain.dynamicAddresses.models)
     implementation(projects.domain.legacy)
