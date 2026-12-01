@@ -27,6 +27,7 @@ import com.tangem.features.earn.product.api.session.EarnResultButton
 import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.vault.impl.product.VaultTexts
+import com.tangem.features.earn.vault.impl.product.VaultUnwrapTexts
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
@@ -55,6 +56,18 @@ internal fun vaultWithdrawingResult(
     subtitle = null,
     chip = null,
     rows = withdrawalRows(period = periodValue(mode, expectedBy), fee = fee),
+    primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+    secondary = null,
+    isExplorerShown = true,
+)
+
+internal fun vaultUnwrappingResult(amount: BigDecimal, currency: CryptoCurrency): EarnResult = EarnResult(
+    title = VaultUnwrapTexts.unwrapping(
+        amount.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) },
+    ),
+    subtitle = VaultUnwrapTexts.inProgressSubtitle(currency.symbol),
+    chip = null,
+    rows = emptyList(),
     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
     secondary = null,
     isExplorerShown = true,
