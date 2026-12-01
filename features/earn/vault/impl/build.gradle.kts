@@ -17,8 +17,10 @@ dependencies {
 
     /** Libs */
     implementation(projects.libs.blockchainSdk)
+    implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
