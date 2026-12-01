@@ -9,6 +9,7 @@ import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.PreparedSwapConfigState
 import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
+import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
 import com.tangem.feature.swap.domain.models.ui.PriceImpact
@@ -55,6 +56,7 @@ internal fun createQuotesLoadedState(
     to: SwapCurrencyStatus = createSwapCurrencyStatus(currency = createToken()),
     balanceStatus: SwapBalanceStatus = SwapBalanceStatus.Sufficient,
     permissionState: PermissionDataState = PermissionDataState.Empty,
+    swapDataModel: SwapDataModel? = null,
 ): SwapState.QuotesLoadedState = SwapState.QuotesLoadedState(
     fromTokenInfo = createTokenSwapInfo(amount = fromAmount, status = from),
     toTokenInfo = createTokenSwapInfo(amount = "0.5", status = to),
@@ -62,5 +64,6 @@ internal fun createQuotesLoadedState(
     priceImpact = PriceImpact.Empty,
     preparedSwapConfigState = PreparedSwapConfigState(balanceStatus = balanceStatus, hasOutgoingTransaction = false),
     permissionState = permissionState,
+    swapDataModel = swapDataModel,
     minAdaValue = null,
 )
