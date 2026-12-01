@@ -72,3 +72,9 @@ sealed interface CollectibleActivityEvent {
         val cardName: String?,
     )
 }
+
+/** The backend's events, newest first. @property nextCursor where the next, older page starts; `null` on the last page */
+data class CollectibleActivityEventsPage(
+    val events: List<CollectibleActivityEvent>,
+    val nextCursor: String?,
+)
