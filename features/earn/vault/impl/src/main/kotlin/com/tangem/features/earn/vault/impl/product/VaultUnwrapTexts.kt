@@ -12,6 +12,8 @@ internal object VaultUnwrapTexts {
 
     val rate: TextReference = stringReference("Rate")
 
+    val failedTitle: TextReference = stringReference("Unwrap failed")
+
     fun title(wrappedSymbol: String): TextReference = stringReference("Unwrap $wrappedSymbol")
 
     fun noticeTitle(coinSymbol: String): TextReference = stringReference("You have wrapped $coinSymbol to unwrap")
@@ -25,6 +27,11 @@ internal object VaultUnwrapTexts {
         stringReference("1 $wrappedSymbol = 1 $coinSymbol")
 
     fun unwrapping(amount: String): TextReference = stringReference("Unwrapping $amount")
+
+    fun unwrapped(amount: String): TextReference = stringReference("Unwrapped $amount")
+
+    fun failedSubtitle(wrappedSymbol: String): TextReference =
+        stringReference("Your $wrappedSymbol is still in your wallet. Please try again later.")
 
     fun inProgressSubtitle(coinSymbol: String): TextReference =
         stringReference("Your $coinSymbol will arrive in a few minutes")
