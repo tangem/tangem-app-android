@@ -4,9 +4,12 @@ import arrow.core.Either
 import arrow.core.left
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
+import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.models.TransactionFeeExtended
+import java.math.BigInteger
 
 /**
  * Sends a transaction whose fee a relayer fronts. Mirrors the fee side, where [GetFeeForGaslessUseCase]
@@ -45,5 +48,25 @@ class CreateAndSendGaslessTransactionUseCase(
                 fee = fee,
             )
         }
+    }
+
+    suspend fun sendTracked(
+        userWallet: UserWallet,
+        transactionData: TransactionData,
+        fee: TransactionFeeExtended,
+        executorNonce: BigInteger?,
+        onSigned: suspend (GaslessSignedMessage) -> Unit,
+    ): Either<GaslessSendFailure, String> {
+        if (fee.gaslessProtocolData != GaslessProtocolData.Evm) {
+            val error = SendTransactionError.DataError("Tracked gasless send supports the EVM protocol only")
+            return GaslessSendFailure.NotSent(error).left()
+        }
+        return createAndSendEvmGaslessTransactionUseCase.sendTracked(
+            userWallet = userWallet,
+            transactionData = transactionData.unwrapYieldSendUpgrade(),
+            fee = fee,
+            executorNonce = executorNonce,
+            onSigned = onSigned,
+        )
     }
 }
