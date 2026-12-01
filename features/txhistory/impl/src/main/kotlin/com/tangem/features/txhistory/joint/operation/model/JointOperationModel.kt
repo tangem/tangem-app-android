@@ -347,7 +347,7 @@ internal class JointOperationModel @Inject constructor(
         clipboardManager.setText(text = address, isSensitive = false)
     }
 
-    private fun finishedMenu(tx: JointOperationTx, recipient: JointOperationRecipient) = menuActions.menu(
+    private fun finishedMenu(tx: JointOperationTx.Transfer, recipient: JointOperationRecipient) = menuActions.menu(
         txInfo = tx,
         currency = params.currency,
         onAddContact = { createContact(tx.transfer.intent.recipient) }.takeIf { recipient.canCreateContact },
