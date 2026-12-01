@@ -1,5 +1,6 @@
 package com.tangem.grow.datasource.serialization
 
+import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
 import com.tangem.grow.datasource.gasless.SolanaGaslessApi
@@ -26,5 +27,6 @@ internal class GrowApisSerializationTest {
         GaslessTxServiceApiV2::class,
         TronGaslessApi::class,
         SolanaGaslessApi::class,
+        TangemExpressApi::class,
     )
 }
