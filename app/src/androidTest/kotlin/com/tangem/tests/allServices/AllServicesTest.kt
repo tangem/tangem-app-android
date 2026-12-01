@@ -416,6 +416,44 @@ class AllServicesTest : BaseTestCase() {
     }
 
     @Test
+    @AllureId("15063")
+    @DisplayName("All Services: 'Added' label is displayed on Choose wallet modal")
+    fun addedLabelOnWalletWithPaymentAccountTest() {
+        val payWalletName = "Wallet"
+        val cardWalletName = "Wallet 2"
+        val hotWalletCustomerOnlyState = "HotWalletCustomerOnly"
+        val addedBadge = getResourceString(R.string.common_added)
+
+        setupAllServicesHooks(
+            additionalBeforeSection = {
+                setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, hotWalletCustomerOnlyState)
+            },
+        ).run {
+            step("Open 'Main' screen with existing hot wallet '$payWalletName' with Payment account") {
+                openMainScreenWithExistingHotWallet(SVS_SEED_PHRASE_12)
+            }
+            step("Add card wallet '$cardWalletName'") {
+                addNewCardWalletWithoutSync(Wallet2WithDerivationsMockContent)
+            }
+            openAllServicesScreen()
+            step("Click on 'Payments' entry") {
+                onAllServicesScreen { paymentCardEntry.clickWithAssertion() }
+            }
+            step("Assert Tangem Pay onboarding screen is displayed") {
+                flakySafely { onTangemPayOnboardingScreen { title.assertIsDisplayed() } }
+            }
+            step("Click on 'Get started' button") {
+                clickGetCardOnTangemPayOnboarding()
+            }
+            step("Assert wallet '$payWalletName' is marked '$addedBadge' on 'Choose wallet' sheet") {
+                flakySafely {
+                    onPortfolioSelectorSheet { walletItemWithBadge(payWalletName, addedBadge).assertIsDisplayed() }
+                }
+            }
+        }
+    }
+
+    @Test
     @AllureId("14798")
     @DisplayName("All Services: Navigation to Staking screen")
     fun stakingScreenOpensFromAllServicesTest() {
