@@ -18,6 +18,7 @@ import com.tangem.data.tangempay.flow.DefaultPaymentAccountStatusProducer
 import com.tangem.data.tangempay.repository.*
 import com.tangem.data.tangempay.store.CashbackSummaryStore
 import com.tangem.data.tangempay.store.DefaultAccountRecentsStore
+import com.tangem.data.tangempay.store.DefaultBankWithdrawAttemptStore
 import com.tangem.data.tangempay.store.DefaultKycAdditionalInfoPopupStore
 import com.tangem.data.tangempay.store.PaymentAccountStatusesStore
 import com.tangem.data.tangempay.store.TangemPayStorage
@@ -301,6 +302,20 @@ internal interface TangemPayDataModule {
             @NetworkJson json: Json,
         ): OrdersStore {
             return DefaultOrdersStore(prefs = prefs, spendPreferencesKeys = spendPreferencesKeys, json = json)
+        }
+
+        @Provides
+        @Singleton
+        fun provideBankWithdrawAttemptStore(
+            prefs: AppPreferencesStore,
+            spendPreferencesKeys: SpendPreferencesKeys,
+            @NetworkJson json: Json,
+        ): BankWithdrawAttemptStore {
+            return DefaultBankWithdrawAttemptStore(
+                prefs = prefs,
+                spendPreferencesKeys = spendPreferencesKeys,
+                json = json,
+            )
         }
 
         @Provides

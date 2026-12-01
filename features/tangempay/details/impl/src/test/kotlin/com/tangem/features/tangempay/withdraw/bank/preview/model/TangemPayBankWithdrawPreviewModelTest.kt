@@ -122,6 +122,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         every { getUserWalletUseCase(userWalletId) } returns mockk<UserWallet.Cold>().right()
         every { completionFactory.create(any(), any(), any()) } returns completion
         coEvery { completion.prepare(any(), any()) } returns Unit
+        coEvery { completion.acknowledgeOutcome() } returns Unit
         quote.value = null
         every { completion.quote } returns quote
         completionInFlight()
@@ -323,6 +324,44 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             coVerify(exactly = 2) { completion.complete(any(), any()) }
             model.onDestroy()
         }
+
+        @ParameterizedTest
+        @MethodSource("provideAcknowledgeModels")
+        fun `GIVEN send outcome WHEN shown THEN acknowledged only while the preview is visible`(
+            model: AcknowledgeModel,
+        ) {
+            // Arrange
+            completionReports(CompletionState.Sending, model.outcome)
+            val previewModel = createModel()
+            previewModel.onScreenVisibilityChanged(isVisible = model.isVisible)
+
+            // Act
+            summary(previewModel).onSendClick()
+
+            // Assert
+            coVerify(exactly = model.expectedAcknowledgements) { completion.acknowledgeOutcome() }
+            previewModel.onDestroy()
+        }
+
+        private fun provideAcknowledgeModels() = listOf(
+            AcknowledgeModel(outcome = CompletionState.Completed, isVisible = true, expectedAcknowledgements = 1),
+            AcknowledgeModel(outcome = CompletionState.Completed, isVisible = false, expectedAcknowledgements = 0),
+            AcknowledgeModel(
+                outcome = CompletionState.WithdrawalInProgress,
+                isVisible = true,
+                expectedAcknowledgements = 1,
+            ),
+            AcknowledgeModel(
+                outcome = CompletionState.WithdrawalInProgress,
+                isVisible = false,
+                expectedAcknowledgements = 0,
+            ),
+            AcknowledgeModel(
+                outcome = CompletionState.Failed(PreviewFailure.General),
+                isVisible = true,
+                expectedAcknowledgements = 0,
+            ),
+        )
 
         @Test
         fun `GIVEN completion completed WHEN send THEN completion reported and sending ends`() {
@@ -1324,6 +1363,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
             remaining.removeFirst().forEach(secondArg<(CompletionState) -> Unit>())
         }
     }
+
+    data class AcknowledgeModel(
+        val outcome: CompletionState,
+        val isVisible: Boolean,
+        val expectedAcknowledgements: Int,
+    )
 
     data class SendAttemptModel(
         val name: String,
