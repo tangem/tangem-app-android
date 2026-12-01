@@ -15,13 +15,16 @@ import kotlin.reflect.typeOf
 class NetworkErrorBodyDecoder(
     private val moshi: Moshi,
     private val json: Json,
-    private val networkFeatureToggles: NetworkFeatureToggles,
+    networkFeatureToggles: NetworkFeatureToggles,
 ) {
+
+    // Read once, as each API reads it when it is created, so a switch before a restart cannot split the two
+    private val isKotlinxSerializationEnabled = networkFeatureToggles.isKotlinxSerializationEnabled
 
     /** Returns `null` for a body that does not match [type]. */
     @OptIn(ExperimentalStdlibApi::class)
     fun <T> decode(body: String, type: KType): T? = runCatching {
-        if (networkFeatureToggles.isKotlinxSerializationEnabled) {
+        if (isKotlinxSerializationEnabled) {
             @Suppress("UNCHECKED_CAST")
             json.decodeFromString(json.serializersModule.serializer(type), body) as? T
         } else {

@@ -8,6 +8,7 @@ import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
 import com.tangem.datasource.api.promotion.models.PromotionsV3Response
 import com.tangem.datasource.api.tangemTech.models.ReferralResponse
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
+import com.tangem.datasource.api.tangemTech.models.storiesv2.StoriesV2Response
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
 import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
@@ -237,6 +238,23 @@ internal class StoreApisMoshiParityTest {
             assertFailsToDecodeLikeMoshi<UserTokensResponse>(
                 payload = """{"group":"none","sort":"manual","tokens":[],"type":"watch_only"}""",
             )
+        }
+
+        @Test
+        fun `GIVEN dev stories with numeric slide ids WHEN decode THEN kotlinx reads them as strings as Moshi does`() {
+            // Act
+            val actual = assertDecodesLikeMoshi<StoriesV2Response>(
+                payload = """
+                    {"main_upgrade":[{"slug":"hardware_upgrade","priority":100,"displayPolicy":"always",
+                    "endBehaviour":"loop","language":"en","slides":[{"id":2,"title":"One tap to control crypto",
+                    "subtitle":"Confirm every action with your Tangem","assetType":"video","contentMode":"contain",
+                    "durationMs":10000,"hapticAtMs":[600,1050,1450,1560],"source":{"url":"https://s3.eu-central-1.amazonaws.com/tangem.api.dev/stories/assets/2-noaudio-1789394130917-01864701f474.mp4",
+                    "mimetype":"video/mp4","codec":"h264","sizeBytes":2513699}}]}]}
+                """.trimIndent(),
+            )
+
+            // Assert
+            assertThat(actual.getValue("main_upgrade")?.single()?.slides?.single()?.id).isEqualTo("2")
         }
 
         @Test

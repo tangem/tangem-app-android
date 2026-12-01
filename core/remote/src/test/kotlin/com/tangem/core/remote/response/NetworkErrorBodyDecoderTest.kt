@@ -8,6 +8,7 @@ import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.json.NetworkJsonFactory
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -19,13 +20,7 @@ internal class NetworkErrorBodyDecoderTest {
     @MethodSource("provideTestModels")
     fun `GIVEN error body WHEN decode with either library THEN returns the DTO or null`(model: DecodeModel) {
         // Arrange
-        val decoder = NetworkErrorBodyDecoder(
-            moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build(),
-            json = NetworkJsonFactory.create(),
-            networkFeatureToggles = object : NetworkFeatureToggles {
-                override val isKotlinxSerializationEnabled: Boolean = model.isKotlinx
-            },
-        )
+        val decoder = createDecoder(Toggles(isKotlinxSerializationEnabled = model.isKotlinx))
 
         // Act
         val actual = decoder.decode<ErrorDto>(model.body)
@@ -33,6 +28,26 @@ internal class NetworkErrorBodyDecoderTest {
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
+
+    @Test
+    fun `GIVEN toggle switched after creation WHEN decode THEN keeps the library it was created with`() {
+        // Arrange
+        val toggles = Toggles(isKotlinxSerializationEnabled = true)
+        val decoder = createDecoder(toggles)
+        toggles.isKotlinxSerializationEnabled = false
+
+        // Act
+        val actual = decoder.decode<ErrorDto>(body = """{"code":WALLET_NOT_AUTHORIZED}""")
+
+        // Assert
+        assertThat(actual).isEqualTo(ErrorDto(code = "WALLET_NOT_AUTHORIZED"))
+    }
+
+    private fun createDecoder(toggles: NetworkFeatureToggles) = NetworkErrorBodyDecoder(
+        moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build(),
+        json = NetworkJsonFactory.create(),
+        networkFeatureToggles = toggles,
+    )
 
     private fun provideTestModels() = listOf(true, false).flatMap { isKotlinx ->
         listOf(
@@ -42,6 +57,8 @@ internal class NetworkErrorBodyDecoderTest {
             DecodeModel(isKotlinx, "", expected = null),
         )
     }
+
+    private class Toggles(override var isKotlinxSerializationEnabled: Boolean) : NetworkFeatureToggles
 
     data class DecodeModel(val isKotlinx: Boolean, val body: String, val expected: ErrorDto?)
 
