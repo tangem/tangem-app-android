@@ -26,6 +26,7 @@ import org.joda.time.DateTimeZone
 import org.joda.time.format.DateTimeFormat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -76,7 +77,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val content = actual as TokenSentimentUM.Content
@@ -112,7 +113,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val content = TokenSentimentConverter(timeframe = Timeframe.DAY)
+        val content = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
             .convert(coinIndicators) as TokenSentimentUM.Content
 
         // Assert — 4 loaded indicators (SENTIMENT excluded); score unchanged (2 positive - 1 negative).
@@ -134,7 +135,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.WEEK).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.WEEK, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val content = actual as TokenSentimentUM.Content
@@ -156,7 +157,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val content = actual as TokenSentimentUM.Content
@@ -203,7 +204,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val row = (actual as TokenSentimentUM.Content).row(IndicatorType.RSI)
@@ -228,7 +229,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val row = (actual as TokenSentimentUM.Content).row(IndicatorType.RSI) as TokenIndicatorUM.Content
@@ -244,7 +245,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         val row = (actual as TokenSentimentUM.Content).row(IndicatorType.MA_CROSS) as TokenIndicatorUM.Content
@@ -268,7 +269,7 @@ internal class TokenSentimentConverterTest {
         val coinIndicators = createCoinIndicators(readings = emptyList())
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert — no readings means no names, so there is nothing to render besides the NoOutlook message
         assertThat(actual).isInstanceOf(TokenSentimentUM.Empty.NoOutlook::class.java)
@@ -291,7 +292,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert — the names did arrive, so the rows survive in indicator type order
         assertThat(actual).isInstanceOf(TokenSentimentUM.Empty.NoOutlook::class.java)
@@ -318,7 +319,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert — a present-but-value-less reading collapses to NoData (keeping its name), not a Content row
         val content = actual as TokenSentimentUM.Content
@@ -335,7 +336,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert — a row is named by its reading, so a type without one is not rendered at all
         val content = actual as TokenSentimentUM.Content
@@ -362,7 +363,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         assertThat((actual as TokenSentimentUM.Content).lastUpdate)
@@ -377,7 +378,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY).convert(coinIndicators)
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false).convert(coinIndicators)
 
         // Assert
         assertThat((actual as TokenSentimentUM.Content).lastUpdate).isEqualTo(TextReference.EMPTY)
@@ -391,7 +392,7 @@ internal class TokenSentimentConverterTest {
         )
 
         // Act
-        val content = TokenSentimentConverter(timeframe = Timeframe.DAY)
+        val content = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
             .convert(coinIndicators) as TokenSentimentUM.Content
 
         // Assert
@@ -408,6 +409,164 @@ internal class TokenSentimentConverterTest {
 
     private fun TokenSentimentUM.Content.rowSentimentText(indicatorType: IndicatorType): TextReference {
         return (row(indicatorType) as TokenIndicatorUM.Content).sentimentBadgeText
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class OutlookStatesEnabled {
+
+        private val converter = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = true)
+
+        @Test
+        fun `GIVEN five loaded indicators with score three WHEN convert THEN positive content with info`() {
+            // Arrange
+            val coinIndicators = createCoinIndicators(
+                readings = listOf(
+                    createReading(type = Type.GALAXY_SCORE, signal = Signal.POSITIVE),
+                    createReading(type = Type.SENTIMENT, signal = Signal.POSITIVE),
+                    createReading(type = Type.RSI, signal = Signal.POSITIVE),
+                    createReading(type = Type.MACD, signal = Signal.NEUTRAL),
+                    createReading(type = Type.MA_CROSS, signal = Signal.NEUTRAL),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(coinIndicators)
+
+            // Assert
+            val content = actual as TokenSentimentUM.Content
+            assertThat(content.sentiment).isEqualTo(resourceReference(R.string.token_summary_positive_outlook_title))
+            assertThat(content.totalScore).isEqualTo(3)
+            assertThat(content.isOutlookInfoVisible).isTrue()
+        }
+
+        @Test
+        fun `GIVEN two loaded indicators WHEN convert THEN not enough state keeps two labels and three none rows`() {
+            // Arrange
+            val coinIndicators = createCoinIndicators(
+                readings = listOf(
+                    createReading(type = Type.GALAXY_SCORE, signal = Signal.POSITIVE),
+                    createReading(type = Type.SENTIMENT, signal = Signal.NEGATIVE),
+                    createReading(type = Type.RSI, value = null, signal = Signal.INSUFFICIENT_DATA),
+                    createReading(type = Type.MACD, value = null, signal = Signal.NOT_AVAILABLE),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(coinIndicators)
+
+            // Assert
+            val notEnough = actual as TokenSentimentUM.Empty.NotEnoughIndicators
+            assertThat(notEnough.message)
+                .isEqualTo(stringReference("Not enough indicators to calculate token outlook"))
+            assertThat(notEnough.hasScale).isFalse()
+            assertThat(notEnough.indicators.map { it is TokenIndicatorUM.Content })
+                .containsExactly(true, true, false, false, false)
+                .inOrder()
+            assertThat(notEnough.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
+        }
+
+        @Test
+        fun `GIVEN two loaded indicators on day and five on month WHEN timeframe switches THEN state is recalculated`() {
+            // Arrange
+            val dayReadings = listOf(
+                createReading(type = Type.GALAXY_SCORE, signal = Signal.POSITIVE),
+                createReading(type = Type.SENTIMENT, signal = Signal.POSITIVE),
+            )
+            val monthReadings = Type.entries.map { createReading(type = it, timeframe = Timeframe.MONTH) }
+            val coinIndicators = createCoinIndicators(readings = dayReadings + monthReadings)
+
+            // Act
+            val day = converter.convert(coinIndicators)
+            val month = TokenSentimentConverter(timeframe = Timeframe.MONTH, isOutlookStatesEnabled = true)
+                .convert(coinIndicators)
+
+            // Assert
+            assertThat(day).isInstanceOf(TokenSentimentUM.Empty.NotEnoughIndicators::class.java)
+            assertThat((month as TokenSentimentUM.Content).sentiment)
+                .isEqualTo(resourceReference(R.string.token_summary_positive_outlook_title))
+        }
+
+        @Test
+        fun `GIVEN no response WHEN convertNoResponse THEN cant load state with all five none rows`() {
+            // Act
+            val actual = converter.convertNoResponse()
+
+            // Assert
+            val cantLoad = actual as TokenSentimentUM.Empty.CantLoadData
+            assertThat(cantLoad.message).isEqualTo(stringReference("Can't load data of the token"))
+            assertThat(cantLoad.hasScale).isFalse()
+            assertThat(cantLoad.indicators.map { it.indicatorType }).containsExactlyElementsIn(IndicatorType.entries)
+            assertThat(cantLoad.indicators.all { it is TokenIndicatorUM.NoData }).isTrue()
+        }
+
+        @Test
+        fun `GIVEN positive negative and neutral WHEN convert THEN score is zero and outlook is neutral`() {
+            // Arrange
+            val coinIndicators = createCoinIndicators(
+                readings = listOf(
+                    createReading(type = Type.RSI, signal = Signal.POSITIVE),
+                    createReading(type = Type.MACD, signal = Signal.NEGATIVE),
+                    createReading(type = Type.SENTIMENT, signal = Signal.NEUTRAL),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(coinIndicators)
+
+            // Assert
+            val content = actual as TokenSentimentUM.Content
+            assertThat(content.totalScore).isEqualTo(0)
+            assertThat(content.sentiment).isEqualTo(resourceReference(R.string.token_summary_neutral_outlook_title))
+        }
+
+        @Test
+        fun `GIVEN four loaded indicators with score two WHEN convert THEN neutral inside the wide band`() {
+            // Arrange
+            val coinIndicators = createCoinIndicators(
+                readings = listOf(
+                    createReading(type = Type.RSI, signal = Signal.POSITIVE),
+                    createReading(type = Type.MACD, signal = Signal.POSITIVE),
+                    createReading(type = Type.SENTIMENT, signal = Signal.NEUTRAL),
+                    createReading(type = Type.GALAXY_SCORE, signal = Signal.NEUTRAL),
+                ),
+            )
+
+            // Act
+            val actual = converter.convert(coinIndicators)
+
+            // Assert
+            val content = actual as TokenSentimentUM.Content
+            assertThat(content.sentiment).isEqualTo(resourceReference(R.string.token_summary_neutral_outlook_title))
+        }
+    }
+
+    @Test
+    fun `GIVEN two loaded indicators and states disabled WHEN convert THEN legacy content without info`() {
+        // Arrange
+        val coinIndicators = createCoinIndicators(
+            readings = listOf(
+                createReading(type = Type.RSI, signal = Signal.POSITIVE),
+                createReading(type = Type.MACD, signal = Signal.POSITIVE),
+            ),
+        )
+
+        // Act
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
+            .convert(coinIndicators)
+
+        // Assert
+        assertThat((actual as TokenSentimentUM.Content).isOutlookInfoVisible).isFalse()
+    }
+
+    @Test
+    fun `GIVEN no response and states disabled WHEN convertNoResponse THEN legacy no response`() {
+        // Act
+        val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
+            .convertNoResponse()
+
+        // Assert
+        assertThat(actual).isEqualTo(TokenSentimentUM.Empty.NoResponse)
     }
 
     private fun TokenSentimentUM.Content.rowSentimentStatus(indicatorType: IndicatorType): TangemBadge.Status {

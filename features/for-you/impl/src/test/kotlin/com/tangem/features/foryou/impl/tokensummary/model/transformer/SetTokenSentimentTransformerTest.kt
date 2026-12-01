@@ -70,7 +70,11 @@ internal class SetTokenSentimentTransformerTest {
     }
 
     private fun transform(coinIndicators: CoinIndicators?, prevPeriodPicker: PeriodPickerUM): TokenSummaryUm {
-        return SetTokenSentimentTransformer(coinIndicators = coinIndicators, periodId = null)
+        return SetTokenSentimentTransformer(
+            coinIndicators = coinIndicators,
+            periodId = null,
+            isOutlookStatesEnabled = false,
+        )
             .transform(createState(periodPicker = prevPeriodPicker))
     }
 
