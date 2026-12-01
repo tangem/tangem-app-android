@@ -44,7 +44,6 @@ internal class EvmGaslessSignErrorMapper(private val errorAdapter: JsonAdapter<G
             "DEVICE_RISK_TIER_NOT_ALLOWED",
             "FORBIDDEN",
             "RATE_LIMIT_EXCEEDED",
-            "CONFLICT",
         )
     }
 }
