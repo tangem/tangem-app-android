@@ -11,8 +11,9 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.jsonArray
 
 /**
- * Decodes a list without the elements that fail to decode, instead of failing the whole list:
- * `@Serializable(with = SkipMalformedElementsSerializer::class) val items: List<ItemDTO>`.
+ * Decodes a list without the elements that fail to decode, instead of failing the whole list. Annotate the type,
+ * not the property, since kapt stubs reject a generic serializer class on a property:
+ * `val items: @Serializable(with = SkipMalformedElementsSerializer::class) List<ItemDTO>`.
  */
 class SkipMalformedElementsSerializer<T>(
     private val elementSerializer: KSerializer<T>,

@@ -2,7 +2,9 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class CreateJointOperationRequest(
     @Json(name = "safeAddress") val safeAddress: String,

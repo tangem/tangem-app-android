@@ -1,10 +1,9 @@
 package com.tangem.data.promo.di
 
-import com.squareup.moshi.Moshi
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.data.promo.DefaultPromoRepository
 import com.tangem.datasource.api.tangemTech.TangemTechApi
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.response.NetworkErrorBodyDecoder
 import com.tangem.domain.promo.PromoRepository
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Module
@@ -21,12 +20,12 @@ object PromoDataModule {
     @Singleton
     fun providePromoRepository(
         tangemApi: TangemTechApi,
-        @NetworkMoshi moshi: Moshi,
+        errorBodyDecoder: NetworkErrorBodyDecoder,
         dispatchers: CoroutineDispatcherProvider,
     ): PromoRepository {
         return DefaultPromoRepository(
             tangemApi = tangemApi,
-            moshi = moshi,
+            errorBodyDecoder = errorBodyDecoder,
             campaignsStore = RuntimeSharedStore(),
             dispatchers = dispatchers,
         )
