@@ -25,12 +25,9 @@ internal class IntroductionAdOffer(
             params.entryReason == IntroductionFeatureEntry.EntryReason.Launch
     }
 
-    private var isClaimPending = offer != null
-
     // The offer counts as shown only in the foreground; the event goes after Screen Opened even if the screen is left
     fun onScreenResumed() {
-        val offerKey = offer?.key?.takeIf { isClaimPending } ?: return
-        isClaimPending = false
+        val offerKey = offer?.key ?: return
         if (!adOfferService.claimStartScreenOffer(offerKey)) return
 
         scope.launch {

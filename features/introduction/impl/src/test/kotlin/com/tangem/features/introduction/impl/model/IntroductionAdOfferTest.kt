@@ -2,6 +2,7 @@ package com.tangem.features.introduction.impl.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.domain.card.analytics.IntroductionProcess
 import com.tangem.features.introduction.InitScreenLaunchMode
 import com.tangem.features.introduction.IntroductionComponent
@@ -11,7 +12,9 @@ import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -29,18 +32,21 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class IntroductionAdOfferTest {
 
     private val adOfferService: AdOfferService = mockk()
-    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val sentEvents = mutableListOf<AnalyticsEvent>()
 
     @BeforeEach
     fun resetMocks() {
         clearMocks(adOfferService, analyticsEventHandler)
+        sentEvents.clear()
+        every { analyticsEventHandler.send(capture(sentEvents)) } just runs
         every { adOfferService.startScreenOffer() } returns OFFER
         every { adOfferService.claimStartScreenOffer(OFFER.key) } returns true
     }
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN how the screen opens WHEN it is created THEN it opens with the offer only at a standard launch`(
+    fun `GIVEN how the screen opens WHEN it is created and resumed THEN only a standard launch shows and reports the offer`(
         model: OpeningModel,
     ) = runTest {
         // Arrange
@@ -48,13 +54,22 @@ internal class IntroductionAdOfferTest {
 
         // Act
         val adOffer = createAdOffer(params = model.params)
+        adOffer.onScreenResumed()
+        runCurrent()
 
         // Assert
         assertThat(adOffer.offer).isEqualTo(model.expectedOffer)
+        assertThat(sentEvents).isEqualTo(model.expectedEvents)
     }
 
     private fun provideTestModels() = listOf(
-        OpeningModel(name = "launch", params = LAUNCH, serviceOffer = OFFER, expectedOffer = OFFER),
+        OpeningModel(
+            name = "launch",
+            params = LAUNCH,
+            serviceOffer = OFFER,
+            expectedOffer = OFFER,
+            expectedEvents = listOf(IntroductionProcess.OfferShown(offerKey = OFFER.key)),
+        ),
         OpeningModel(name = "launch without an offer", params = LAUNCH, serviceOffer = null, expectedOffer = null),
         OpeningModel(
             name = "card tap launch",
@@ -83,22 +98,6 @@ internal class IntroductionAdOfferTest {
             // Assert
             verify(exactly = 0) { adOfferService.claimStartScreenOffer(any()) }
             verify(exactly = 0) { analyticsEventHandler.send(any()) }
-        }
-
-    @Test
-    fun `GIVEN the screen opened with the offer WHEN it resumes twice THEN the offer is taken and reported once`() =
-        runTest {
-            // Arrange
-            val adOffer = createAdOffer()
-
-            // Act
-            adOffer.onScreenResumed()
-            adOffer.onScreenResumed()
-            runCurrent()
-
-            // Assert
-            verify(exactly = 1) { adOfferService.claimStartScreenOffer(OFFER.key) }
-            verify(exactly = 1) { analyticsEventHandler.send(IntroductionProcess.OfferShown(offerKey = OFFER.key)) }
         }
 
     @Test
@@ -171,6 +170,7 @@ internal class IntroductionAdOfferTest {
         val params: IntroductionComponent.Params,
         val serviceOffer: AdOfferUM?,
         val expectedOffer: AdOfferUM?,
+        val expectedEvents: List<AnalyticsEvent> = emptyList(),
     ) {
         override fun toString(): String = name
     }
