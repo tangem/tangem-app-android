@@ -1,7 +1,7 @@
 package com.tangem.features.allservices.impl.entries.model
 
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 
 /**
  * A service opened from All services takes its place in the stack, so leaving the service — or the screens it

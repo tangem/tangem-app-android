@@ -1,5 +1,7 @@
 package com.tangem.core.decompose.navigation
 
+import com.tangem.core.navigation.Router
+
 /**
  * Interface for owning navigation-related properties.
  */

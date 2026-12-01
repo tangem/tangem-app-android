@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl.overview
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference

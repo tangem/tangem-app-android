@@ -2,7 +2,7 @@ package com.tangem.features.polymarket.impl.search.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.ModalMessage

@@ -24,7 +24,7 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandler
 import com.tangem.core.navigation.FeatureEntry
-import com.tangem.core.decompose.navigation.ZoomTransitions
+import com.tangem.core.navigation.ZoomTransitions
 import androidx.compose.runtime.CompositionLocalProvider
 import com.tangem.core.decompose.ui.stack.ChildStack
 import com.tangem.core.decompose.ui.stack.animation.PredictiveBackParams

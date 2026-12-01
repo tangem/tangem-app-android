@@ -1,6 +1,6 @@
 package com.tangem.features.earn.impl.fake
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 
 class FakeEarnNavigator : EarnNavigator {

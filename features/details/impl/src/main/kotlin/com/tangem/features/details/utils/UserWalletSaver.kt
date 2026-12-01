@@ -8,8 +8,8 @@ import arrow.core.raise.recover
 import com.tangem.common.core.TangemError
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.popTo
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.popTo
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.isNullOrEmpty

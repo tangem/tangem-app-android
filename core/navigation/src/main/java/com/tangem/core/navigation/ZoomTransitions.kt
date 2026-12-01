@@ -1,4 +1,4 @@
-package com.tangem.core.decompose.navigation
+package com.tangem.core.navigation
 
 /**
  * Routes pushed with [pushZooming], waiting for the stack that shows them to claim their zoom source.
