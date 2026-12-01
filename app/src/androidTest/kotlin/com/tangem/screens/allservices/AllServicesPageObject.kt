@@ -1,18 +1,13 @@
 package com.tangem.screens.allservices
 
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.performScrollToNode
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.AllServicesTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
-import androidx.compose.ui.test.hasTestTag as withTestTag
 
-class AllServicesPageObject(private val semanticsProvider: SemanticsNodeInteractionsProvider) :
+class AllServicesPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<AllServicesPageObject>(semanticsProvider = semanticsProvider) {
 
     val screenContainer: KNode = child {
@@ -45,16 +40,6 @@ class AllServicesPageObject(private val semanticsProvider: SemanticsNodeInteract
 
     val yieldModeEntry: KNode = child {
         hasTestTag(AllServicesTestTags.entry(YIELD_MODE_ENTRY_KEY))
-    }
-
-    fun scrollToStakingEntry() = scrollToEntry(STAKING_ENTRY_KEY)
-
-    fun scrollToYieldModeEntry() = scrollToEntry(YIELD_MODE_ENTRY_KEY)
-
-    @OptIn(ExperimentalTestApi::class)
-    private fun scrollToEntry(key: String) {
-        semanticsProvider.onNode(hasScrollToNodeAction() and hasAnyAncestor(withTestTag(AllServicesTestTags.SCREEN)))
-            .performScrollToNode(withTestTag(AllServicesTestTags.entry(key)))
     }
 
     val accountSectionTitle: KNode = child {

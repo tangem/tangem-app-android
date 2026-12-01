@@ -434,10 +434,7 @@ class AllServicesTest : BaseTestCase() {
             }
             openAllServicesScreen()
             step("Click on 'Staking' entry") {
-                onAllServicesScreen {
-                    scrollToStakingEntry()
-                    stakingEntry.clickWithAssertion()
-                }
+                onAllServicesScreen { stakingEntry.clickWithAssertion() }
             }
             step("Assert 'Staking' onboarding screen is displayed") {
                 flakySafely { onEarnTypeScreen { stakingIntroSubtitle.assertIsDisplayed() } }
@@ -468,10 +465,7 @@ class AllServicesTest : BaseTestCase() {
             }
             openAllServicesScreen()
             step("Click on 'Yield Mode' entry") {
-                onAllServicesScreen {
-                    scrollToYieldModeEntry()
-                    yieldModeEntry.clickWithAssertion()
-                }
+                onAllServicesScreen { yieldModeEntry.clickWithAssertion() }
             }
             step("Assert 'Yield Mode' onboarding screen is displayed") {
                 flakySafely { onEarnTypeScreen { yieldModeIntroSubtitle.assertIsDisplayed() } }
@@ -492,7 +486,7 @@ class AllServicesTest : BaseTestCase() {
 
     @Test
     @AllureId("14800")
-    @DisplayName("All Services: Add wallet modal is opens")
+    @DisplayName("All Services: Add wallet modal opens")
     fun addWalletOpensWalletOptionsSheetTest() {
         setupAllServicesHooks().run {
             step("Open 'Main' screen with existing hot wallet") {
