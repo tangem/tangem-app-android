@@ -1,19 +1,17 @@
 package com.tangem.screens.tangempay
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.performSemanticsAction
 import com.tangem.common.BaseTestCase
 import com.tangem.core.ui.test.BaseActionButtonsBlockTestTags
 import com.tangem.core.ui.test.BaseButtonTestTags
-import com.tangem.core.ui.test.ContextMenuItemIconResKey
 import com.tangem.core.ui.test.EmptyTransactionBlockTestTags
 import com.tangem.core.ui.test.NotificationTestTags
+import com.tangem.core.ui.test.PopUpMenuTestTags
 import com.tangem.core.ui.test.TangemPayTestTags
 import com.tangem.core.ui.test.TokenDetailsTopBarTestTags
 import com.tangem.core.res.R as CoreResR
@@ -165,26 +163,20 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
         useUnmergedTree = true
     }
 
-    val removeAccountMenuItem: KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangempay_remove_account)))
-        useUnmergedTree = true
+    val removeAccountMenuItem: KNode = menuItem(CoreResR.string.tangempay_remove_account)
+
+    val changePlanMenuItem: KNode = menuItem(CoreResR.string.tangempay_current_plan_change)
+
+    fun changePlanMenuItemWithCurrentPlan(planName: String): KNode = child {
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(CoreResR.string.tangempay_current_plan_change))
+        hasText(getResourceString(CoreResR.string.tangempay_plan_menu_subtitle, planName))
     }
 
-    val currentPlanMenuItem: KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangempay_current_plan_title)))
-        useUnmergedTree = true
-    }
-
-    fun currentPlanMenuItemIcon(@DrawableRes iconRes: Int): KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM_ICON)
-        addSemanticsMatcher(SemanticsMatcher.expectValue(ContextMenuItemIconResKey, iconRes))
-        hasAnyAncestor(
-            withTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM) and
-                withAnyDescendant(withText(getResourceString(CoreResR.string.tangempay_current_plan_title))),
-        )
-        useUnmergedTree = true
+    val changePlanMenuItemWhileChanging: KNode = child {
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(CoreResR.string.tangempay_current_plan_change))
+        hasText(getResourceString(CoreResR.string.tangempay_changing_plan))
     }
 
     val inactiveBadge: KNode = child {
@@ -193,11 +185,7 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
         useUnmergedTree = true
     }
 
-    val paySupportMenuItem: KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangempay_pay_support)))
-        useUnmergedTree = true
-    }
+    val paySupportMenuItem: KNode = menuItem(CoreResR.string.tangempay_pay_support)
 
     fun cashbackWidgetWithTitle(title: String): KNode = child {
         hasTestTag(TangemPayTestTags.CASHBACK_WIDGET)
@@ -211,11 +199,13 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
     }
 
     fun cashbackMenuItem(month: String): KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM)
-        hasAnyDescendant(
-            withText(getResourceString(CoreResR.string.tangempay_cashback_menu_item_title, month)),
-        )
-        useUnmergedTree = true
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(CoreResR.string.tangempay_cashback_menu_item_title, month))
+    }
+
+    private fun menuItem(@StringRes label: Int): KNode = child {
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(label))
     }
 
     val cashbackDeactivatedBannerTitle: KNode = child {
@@ -367,7 +357,7 @@ class TangemPayMainPageObject(semanticsProvider: SemanticsNodeInteractionsProvid
 
     val deliveryBannerActivateButton: KNode = child {
         hasAnyAncestor(withTestTag(TangemPayTestTags.DELIVERY_BANNER))
-        hasText(getResourceString(CoreResR.string.tangempay_card_details_activate))
+        hasText(getResourceString(CoreResR.string.tangempay_card_delivery_got_card_button))
         useUnmergedTree = true
     }
 
