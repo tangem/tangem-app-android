@@ -84,11 +84,11 @@ internal class RemoteStoryV2ContentSource @Inject constructor(
     }
 
     private suspend fun catalog(language: String): List<RemoteStoryV2>? = catalogLock.withLock {
-        catalog?.takeIf { it.language == language }?.let { return@withLock it.stories }
-
         val slugs = remoteStories.slugs
+        catalog?.takeIf { it.language == language && it.slugs == slugs }?.let { return@withLock it.stories }
+
         val fetched = fetch(slugs = slugs, language = language)
-        if (fetched != null) catalog = Catalog(language = language, stories = fetched)
+        if (fetched != null) catalog = Catalog(language = language, slugs = slugs, stories = fetched)
 
         (fetched ?: savedStories(slugs = slugs, language = language))
             ?.also { stories -> stories.forEach { displayPolicies[it.slug] = it.displayPolicy } }
@@ -216,7 +216,7 @@ internal class RemoteStoryV2ContentSource @Inject constructor(
         )
     }
 
-    private data class Catalog(val language: String, val stories: List<RemoteStoryV2>)
+    private data class Catalog(val language: String, val slugs: List<String>, val stories: List<RemoteStoryV2>)
 }
 
 private fun ApiResponseError.toErrorReason(): Pair<StoryV2ErrorReason, Int?> = when (this) {
