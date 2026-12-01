@@ -23,6 +23,7 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketClosedPositionsRes
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -44,7 +45,7 @@ internal class DefaultPolymarketPositionsRepositoryTest {
     private val repository = DefaultPolymarketPositionsRepository(
         api = api,
         dataApi = dataApi,
-        problemDetailParser = ProblemDetailParser(moshi),
+        problemDetailParser = ProblemDetailParser(createNetworkJsonDecoder()),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
     private val addresses: PolymarketAddresses = mockk {

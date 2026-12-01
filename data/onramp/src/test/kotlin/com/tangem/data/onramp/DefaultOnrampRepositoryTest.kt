@@ -52,6 +52,7 @@ import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -112,6 +113,7 @@ internal class DefaultOnrampRepositoryTest {
         expressHistoryDao = mockk(relaxed = true),
         expressHistoryRepository = history,
         moshi = legacyDataStoreMoshi,
+        jsonDecoder = createNetworkJsonDecoder(),
     )
     private val currency = OnrampCurrency("Dollar", "USD", null, 2, "USD")
     private val country = OnrampCountry("USA-US", "US", "US", "", "USA", "NA", currency, true)

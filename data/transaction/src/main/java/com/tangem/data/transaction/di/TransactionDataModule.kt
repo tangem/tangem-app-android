@@ -1,5 +1,6 @@
 package com.tangem.data.transaction.di
 
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.transaction.*
 import com.tangem.data.transaction.error.DefaultFeeErrorResolver
@@ -8,9 +9,6 @@ import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
 import com.tangem.grow.datasource.gasless.SolanaGaslessApi
 import com.tangem.grow.datasource.gasless.TronGaslessApi
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
-import com.squareup.moshi.Moshi
-import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.domain.demo.models.DemoConfig
 import com.tangem.domain.transaction.*
@@ -105,13 +103,13 @@ internal object TransactionDataModule {
     fun provideTronGaslessTransactionRepository(
         tronGaslessApi: TronGaslessApi,
         walletManagersFacade: WalletManagersFacade,
-        @NetworkMoshi moshi: Moshi,
+        errorBodyDecoder: NetworkJsonDecoder,
         coroutineDispatcherProvider: CoroutineDispatcherProvider,
     ): TronGaslessTransactionRepository {
         return DefaultTronGaslessTransactionRepository(
             api = tronGaslessApi,
             walletManagersFacade = walletManagersFacade,
-            errorAdapter = moshi.adapter(GaslessErrorResponse::class.java),
+            errorBodyDecoder = errorBodyDecoder,
             dispatchers = coroutineDispatcherProvider,
         )
     }
@@ -121,13 +119,13 @@ internal object TransactionDataModule {
     fun provideSolanaGaslessTransactionRepository(
         solanaGaslessApi: SolanaGaslessApi,
         walletManagersFacade: WalletManagersFacade,
-        @NetworkMoshi moshi: Moshi,
+        errorBodyDecoder: NetworkJsonDecoder,
         coroutineDispatcherProvider: CoroutineDispatcherProvider,
     ): SolanaGaslessTransactionRepository {
         return DefaultSolanaGaslessTransactionRepository(
             api = solanaGaslessApi,
             walletManagersFacade = walletManagersFacade,
-            errorAdapter = moshi.adapter(GaslessErrorResponse::class.java),
+            errorBodyDecoder = errorBodyDecoder,
             dispatchers = coroutineDispatcherProvider,
         )
     }

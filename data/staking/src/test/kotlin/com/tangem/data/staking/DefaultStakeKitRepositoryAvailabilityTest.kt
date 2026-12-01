@@ -14,6 +14,7 @@ import com.tangem.grow.datasource.stakekit.StakeKitApi
 import com.tangem.grow.datasource.stakekit.models.response.model.NetworkTypeDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.YieldDTO
 import com.tangem.store.datasource.txhistory.db.dao.StakingValidatorDao
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.test.mock.staking.MockStaking
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -44,6 +45,7 @@ internal class DefaultStakeKitRepositoryAvailabilityTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletManagersFacade = walletManagersFacade,
         moshi = StakeKitRepositoryFixtures.moshi,
+        jsonDecoder = createNetworkJsonDecoder(),
     )
 
     @BeforeEach

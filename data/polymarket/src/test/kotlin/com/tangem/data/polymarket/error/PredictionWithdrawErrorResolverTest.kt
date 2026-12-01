@@ -1,18 +1,18 @@
 package com.tangem.data.polymarket.error
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.polymarket.model.PredictionWithdrawError
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PredictionWithdrawErrorResolverTest {
 
-    private val resolver = PredictionWithdrawErrorResolver(ProblemDetailParser(moshi = Moshi.Builder().build()))
+    private val resolver = PredictionWithdrawErrorResolver(ProblemDetailParser(errorBodyDecoder = createNetworkJsonDecoder()))
 
     @ParameterizedTest
     @ProvideTestModels

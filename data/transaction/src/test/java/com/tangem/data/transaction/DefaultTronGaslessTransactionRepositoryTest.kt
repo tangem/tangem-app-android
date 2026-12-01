@@ -1,7 +1,6 @@
 package com.tangem.data.transaction
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.blockchain.blockchains.tron.gasless.TronGaslessTransactionSigner
 import com.tangem.blockchain.common.BlockchainSdkError
 import com.tangem.blockchain.common.TransactionData
@@ -13,7 +12,6 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.gasless.TronGaslessApi
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 import com.tangem.grow.datasource.gasless.models.GaslessServiceResponse
 import com.tangem.grow.datasource.gasless.models.tron.TronApproveRequest
 import com.tangem.grow.datasource.gasless.models.tron.TronEstimateBreakdown
@@ -29,6 +27,7 @@ import com.tangem.domain.transaction.models.tron.TronGaslessApprove
 import com.tangem.domain.transaction.models.tron.TronGaslessApproveEstimateParams
 import com.tangem.domain.transaction.models.tron.TronGaslessEstimateParams
 import com.tangem.domain.walletmanager.WalletManagersFacade
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -49,7 +48,7 @@ internal class DefaultTronGaslessTransactionRepositoryTest {
     private val repository = DefaultTronGaslessTransactionRepository(
         api = api,
         walletManagersFacade = walletManagersFacade,
-        errorAdapter = Moshi.Builder().build().adapter(GaslessErrorResponse::class.java),
+        errorBodyDecoder = createNetworkJsonDecoder(),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 

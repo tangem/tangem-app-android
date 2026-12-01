@@ -1,6 +1,6 @@
 package com.tangem.data.express.di
 
-import com.squareup.moshi.Moshi
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.data.express.DefaultExpressExchangeSentRepository
 import com.tangem.data.express.DefaultExpressFeatureToggles
 import com.tangem.data.express.DefaultExpressRepository
@@ -8,8 +8,6 @@ import com.tangem.data.express.DefaultExpressServiceFetcher
 import com.tangem.data.express.converter.ExpressErrorConverter
 import com.tangem.data.express.error.DefaultExpressErrorResolver
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
-import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.store.datasource.txhistory.db.dao.ExpressHistoryDao
 import com.tangem.domain.express.ExpressErrorResolver
@@ -30,10 +28,9 @@ internal object ExpressDataModule {
 
     @Provides
     @Singleton
-    fun provideExpressErrorResolver(@NetworkMoshi moshi: Moshi): ExpressErrorResolver {
-        val jsonAdapter = moshi.adapter(ExpressErrorResponse::class.java)
+    fun provideExpressErrorResolver(errorBodyDecoder: NetworkJsonDecoder): ExpressErrorResolver {
         return DefaultExpressErrorResolver(
-            ExpressErrorConverter(jsonAdapter),
+            ExpressErrorConverter(errorBodyDecoder),
         )
     }
 

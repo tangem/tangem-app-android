@@ -1,6 +1,6 @@
 package com.tangem.data.swap.di
 
-import com.squareup.moshi.Moshi
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.data.express.converter.ExpressErrorConverter
@@ -12,10 +12,8 @@ import com.tangem.data.swap.converter.ExchangeIntentConverter
 import com.tangem.data.swap.converter.ExpressRateTypeConverter
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.grow.datasource.crypto.DataSignatureVerifier
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
-import com.tangem.core.remote.moshi.NetworkMoshi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.domain.account.supplier.MultiAccountListSupplier
 import com.tangem.domain.express.ExpressErrorResolver
@@ -41,10 +39,9 @@ internal object SwapDataModule {
 
     @Provides
     @Singleton
-    fun provideSwapErrorResolver(@NetworkMoshi moshi: Moshi): SwapErrorResolver {
-        val jsonAdapter = moshi.adapter(ExpressErrorResponse::class.java)
+    fun provideSwapErrorResolver(errorBodyDecoder: NetworkJsonDecoder): SwapErrorResolver {
         return DefaultSwapErrorResolver(
-            ExpressErrorConverter(jsonAdapter),
+            ExpressErrorConverter(errorBodyDecoder),
         )
     }
 
@@ -60,7 +57,7 @@ internal object SwapDataModule {
         singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
         singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
         walletManagersFacade: WalletManagersFacade,
-        @NetworkMoshi moshi: Moshi,
+        jsonDecoder: NetworkJsonDecoder,
     ): SwapRepositoryV2 {
         return DefaultSwapRepositoryV2(
             tangemExpressApi = tangemExpressApi,
@@ -69,7 +66,7 @@ internal object SwapDataModule {
             coroutineDispatcher = coroutineDispatcher,
             expressUtils = expressUtils,
             dataSignatureVerifier = dataSignatureVerifier,
-            moshi = moshi,
+            jsonDecoder = jsonDecoder,
             singleQuoteStatusSupplier = singleQuoteStatusSupplier,
             singleQuoteStatusFetcher = singleQuoteStatusFetcher,
             walletManagersFacade = walletManagersFacade,

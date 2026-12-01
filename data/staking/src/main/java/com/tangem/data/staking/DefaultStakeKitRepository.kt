@@ -11,6 +11,8 @@ import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toCompressedPublicKey
+import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.decode
 import com.tangem.data.staking.converters.StakingValidatorEntityConverter
 import com.tangem.data.staking.converters.YieldConverter
 import com.tangem.data.staking.converters.action.ActionStatusConverter
@@ -66,6 +68,7 @@ internal class DefaultStakeKitRepository(
     private val dispatchers: CoroutineDispatcherProvider,
     private val walletManagersFacade: WalletManagersFacade,
     moshi: Moshi,
+    private val jsonDecoder: NetworkJsonDecoder,
 ) : StakeKitRepository {
 
     private val transactionStatusConverter = StakingTransactionStatusConverter()
@@ -81,7 +84,6 @@ internal class DefaultStakeKitRepository(
         transactionConverter = transactionConverter,
     )
 
-    private val tronStakeKitTransactionAdapter by lazy { moshi.adapter(TronStakeKitTransaction::class.java) }
     private val networkTypeAdapter by lazy { moshi.adapter(NetworkTypeDTO::class.java) }
     private val stakingActionStatusAdapter by lazy { moshi.adapter(StakingActionStatusDTO::class.java) }
 
@@ -349,7 +351,7 @@ internal class DefaultStakeKitRepository(
             Blockchain.Cardano,
             -> TransactionData.Compiled.Data.RawString(unsignedTransaction)
             Blockchain.Tron -> {
-                val tronStakeKitTransaction = tronStakeKitTransactionAdapter.fromJson(unsignedTransaction)
+                val tronStakeKitTransaction = jsonDecoder.decode<TronStakeKitTransaction>(unsignedTransaction)
                     ?: error("Failed to parse Tron StakeKit transaction")
                 TransactionData.Compiled.Data.RawString(tronStakeKitTransaction.rawDataHex)
             }

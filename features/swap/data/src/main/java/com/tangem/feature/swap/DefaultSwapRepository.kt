@@ -8,6 +8,8 @@ import arrow.core.right
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.decode
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.express.models.response.TxDetails
@@ -37,7 +39,6 @@ import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.math.BigDecimal
 import java.util.UUID
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo as NetworkLeastTokenInfo
@@ -54,13 +55,13 @@ internal class DefaultSwapRepository(
     private val expressHistoryRepository: ExpressHistoryRepository,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     moshi: Moshi,
+    private val jsonDecoder: NetworkJsonDecoder,
 ) : SwapRepository {
 
     private val expressDataConverter = ExpressDataConverter()
     private val leastTokenInfoConverter = LeastTokenInfoConverter()
     private val swapPairInfoConverter = SwapPairInfoConverter()
     private val exchangeStatusConverter = ExchangeStatusConverter(moshi)
-    private val txDetailsMoshiAdapter = moshi.adapter(TxDetails::class.java)
 
     override suspend fun getPairs(
         userWallet: UserWallet,
@@ -305,12 +306,9 @@ internal class DefaultSwapRepository(
     }
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
-        return try {
-            txDetailsMoshiAdapter.fromJson(txDetailsJson)
-        } catch (e: IOException) {
-            TangemLogger.e("error parsing txDetailsJson", e)
-            null
-        }
+        val txDetails = jsonDecoder.decode<TxDetails>(txDetailsJson)
+        if (txDetails == null) TangemLogger.e("error parsing txDetailsJson")
+        return txDetails
     }
 
     private fun getDataError(ex: Exception): ExpressDataError {

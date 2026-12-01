@@ -1,6 +1,7 @@
 package com.tangem.feature.swap.converters
 
-import com.squareup.moshi.JsonAdapter
+import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.express.models.response.ExpressError
 import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.feature.swap.domain.models.ExpressDataError
@@ -8,13 +9,14 @@ import com.tangem.feature.swap.domain.models.createFromAmountWithOffset
 import com.tangem.utils.converter.Converter
 
 internal class ErrorsDataConverter(
-    private val jsonAdapter: JsonAdapter<ExpressErrorResponse>,
+    private val errorBodyDecoder: NetworkJsonDecoder,
 ) : Converter<String, ExpressDataError> {
 
     @Suppress("MagicNumber", "CyclomaticComplexMethod")
     override fun convert(value: String): ExpressDataError {
         try {
-            val error = jsonAdapter.fromJson(value)?.error ?: return ExpressDataError.UnknownError()
+            val error = errorBodyDecoder.decode<ExpressErrorResponse>(value)?.error
+                ?: return ExpressDataError.UnknownError()
 
             return when (error.code) {
                 2010 -> ExpressDataError.BadRequest(code = error.code)

@@ -2,15 +2,14 @@ package com.tangem.data.onramp.converters.error
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.onramp.model.error.OnrampError
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
 internal class OnrampErrorConverterTest {
 
     private val converter = OnrampErrorConverter(
-        legacyDataStoreMoshi.adapter(ExpressErrorResponse::class.java),
+        createNetworkJsonDecoder(),
     )
 
     @Test
