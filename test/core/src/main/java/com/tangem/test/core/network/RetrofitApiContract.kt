@@ -36,20 +36,20 @@ fun assertRetrofitApiSerializable(api: KClass<*>, json: Json = NetworkJsonFactor
 
 private val RESPONSE_WRAPPERS = setOf(ApiResponse::class.java, Response::class.java, Call::class.java)
 
-private val RAW_BODIES = setOf(
-    Unit::class.java,
-    Void::class.java,
-    Void.TYPE,
-    RequestBody::class.java,
-    ResponseBody::class.java,
-)
+private val RAW_BODIES = setOf(Unit::class.java, Void::class.java, Void.TYPE, ResponseBody::class.java)
 
 private fun Method.serializedTypes(): List<Type> {
     val bodies = genericParameterTypes.filterIndexed { index, _ ->
         parameterAnnotations[index].any { it is Body }
     }
 
-    return (bodies + responseType().unwrapResponse()).filterNot { it.rawClass() in RAW_BODIES }
+    return (bodies + responseType().unwrapResponse()).filterNot { it.isRawBody() }
+}
+
+// Retrofit sends a RequestBody, a subclass included, as it is, without a converter
+private fun Type.isRawBody(): Boolean {
+    val rawClass = rawClass() ?: return false
+    return rawClass in RAW_BODIES || RequestBody::class.java.isAssignableFrom(rawClass)
 }
 
 private fun Method.responseType(): Type {
