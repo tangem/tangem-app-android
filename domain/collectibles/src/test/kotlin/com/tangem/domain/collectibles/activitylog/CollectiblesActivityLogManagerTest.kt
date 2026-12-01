@@ -431,6 +431,7 @@ internal class CollectiblesActivityLogManagerTest {
         id = id,
         occurredAt = NOW,
         txId = id,
+        txHash = id,
         amount = BigDecimal("10"),
         fromAddress = "sender",
     )
@@ -442,6 +443,7 @@ internal class CollectiblesActivityLogManagerTest {
         id = id,
         occurredAt = NOW.minus(Duration.ofMinutes(minutesAgo)),
         txId = id,
+        txHash = id,
         amount = BigDecimal("51"),
         machineName = "Machine",
     )
