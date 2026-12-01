@@ -188,10 +188,10 @@ fun countMoneyAccountBankWithdrawRoutes(): Int = getWireMockRequestCount("POST",
 
 fun countMoneyAccountTransferSignRequests(): Int = getWireMockRequestCount("POST", GASLESS_SIGN_ENDPOINT_PATTERN)
 
-fun BaseTestCase.clickMoneyAccountBankWithdrawPay(total: String) {
-    step("Click on 'Pay $total' button") {
-        awaitSuccess { onTangemPayBankWithdrawPreviewScreen { payButton(total).assertIsEnabled() } }
-        onTangemPayBankWithdrawPreviewScreen { payButton(total).performClick() }
+fun BaseTestCase.clickMoneyAccountBankWithdrawSend(total: String) {
+    step("Click on 'Send $total' button") {
+        awaitSuccess { onTangemPayBankWithdrawPreviewScreen { sendButton(total).assertIsEnabled() } }
+        onTangemPayBankWithdrawPreviewScreen { sendButton(total).performClick() }
     }
 }
 

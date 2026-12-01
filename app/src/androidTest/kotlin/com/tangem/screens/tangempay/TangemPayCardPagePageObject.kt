@@ -1,11 +1,12 @@
 package com.tangem.screens.tangempay
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasTestTag as withTestTag
-import androidx.compose.ui.test.hasText as withText
 import com.tangem.common.BaseTestCase
 import com.tangem.core.res.R as CoreResR
 import com.tangem.core.ui.test.NotificationTestTags
+import com.tangem.core.ui.test.PopUpMenuTestTags
 import com.tangem.core.ui.test.TangemPayTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
@@ -24,21 +25,36 @@ class TangemPayCardPagePageObject(semanticsProvider: SemanticsNodeInteractionsPr
         hasTestTag(TangemPayTestTags.CARD_NAME_EDIT_BUTTON)
     }
 
-    val replaceCardMenuItem: KNode = child {
-        hasText(getResourceString(CoreResR.string.tangempay_card_details_reissue_card))
+    val actionsButton: KNode = child {
+        hasTestTag(TangemPayTestTags.CARD_ACTIONS_BUTTON)
         useUnmergedTree = true
     }
 
-    val closeCardMenuItem: KNode = child {
-        hasTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangem_pay_close_card_popup_primary_button_title)))
-        useUnmergedTree = true
+    val actionsMenu: KNode = child {
+        hasTestTag(PopUpMenuTestTags.CONTAINER)
     }
+
+    val freezeMenuItem: KNode = actionsMenuItem(CoreResR.string.tangem_pay_freeze_card_freeze)
+
+    val unfreezeMenuItem: KNode = actionsMenuItem(CoreResR.string.tangem_pay_freeze_card_unfreeze)
+
+    val replaceCardMenuItem: KNode = actionsMenuItem(CoreResR.string.tangempay_card_replace)
+
+    val closeCardMenuItem: KNode = actionsMenuItem(CoreResR.string.tangempay_card_close)
 
     val closeCardMenuItemLastCardHint: KNode = child {
-        hasAnyAncestor(withTestTag(TangemPayTestTags.CONTEXT_MENU_ITEM))
-        hasText(getResourceString(CoreResR.string.tangem_pay_close_card_disabled_last_card))
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(CoreResR.string.tangempay_card_close_last_card_disabled))
+    }
+
+    val onItsWayTitle: KNode = child {
+        hasText(getResourceString(CoreResR.string.tangempay_card_delivery_banner_title))
         useUnmergedTree = true
+    }
+
+    private fun actionsMenuItem(@StringRes label: Int): KNode = child {
+        hasTestTag(PopUpMenuTestTags.BUTTON)
+        hasText(getResourceString(label))
     }
 
     // Title and description are one combinedReference text node, so the title only matches as a substring.
@@ -97,11 +113,6 @@ class TangemPayCardPagePageObject(semanticsProvider: SemanticsNodeInteractionsPr
         useUnmergedTree = true
     }
 
-    fun deliveryDescription(email: String): KNode = child {
-        hasText(getResourceString(CoreResR.string.tangempay_card_details_delivery_description, email))
-        useUnmergedTree = true
-    }
-
     val changePinRow: KNode = child {
         hasTestTag(TangemPayTestTags.CHANGE_PIN_ROW)
         useUnmergedTree = true
@@ -111,26 +122,8 @@ class TangemPayCardPagePageObject(semanticsProvider: SemanticsNodeInteractionsPr
 
     val changePinControl: KNode = settingControl(TangemPayTestTags.CHANGE_PIN_ROW)
 
-    val freezeCardRow: KNode = child {
-        hasTestTag(TangemPayTestTags.FREEZE_CARD_ROW)
-        useUnmergedTree = true
-    }
-
-    // Single FREEZE_CARD_ROW toggles its title Freeze<->Unfreeze by state; text pins the card as active vs frozen.
-    val freezeCardRowActive: KNode = child {
-        hasTestTag(TangemPayTestTags.FREEZE_CARD_ROW)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangem_pay_freeze_card_freeze)))
-        useUnmergedTree = true
-    }
-
-    val unfreezeCardRow: KNode = child {
-        hasTestTag(TangemPayTestTags.FREEZE_CARD_ROW)
-        hasAnyDescendant(withText(getResourceString(CoreResR.string.tangem_pay_freeze_card_unfreeze)))
-        useUnmergedTree = true
-    }
-
     // CARD_FROZEN_BADGE is the Pending-state spinner (TangemPayCardDetailsBlock) — a settled Frozen card
-    // renders no badge at all, so assert [unfreezeCardRow] for that instead.
+    // renders no badge at all, so check the Freeze/Unfreeze item of the Actions menu instead.
     val cardPendingFreezeSpinner: KNode = child {
         hasTestTag(TangemPayTestTags.CARD_FROZEN_BADGE)
         useUnmergedTree = true

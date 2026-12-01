@@ -2,7 +2,6 @@ package com.tangem.tests.tangempay
 
 import com.tangem.common.BaseTestCase
 import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_SCENARIO
-import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.setWireMockScenarioState
@@ -36,31 +35,30 @@ class TangemPayCardClosureTest : BaseTestCase() {
 
     private val firstCardDigits = "4242"
     private val secondCardDigits = "5252"
+    private val secondCardName = "My Card 2"
     private val secondCardIndex = 1
 
     @AllureId("10104")
-    @DisplayName("Tangem Pay: 'Close card' is inactive for the last card of the payment account")
+    @DisplayName("Tangem Pay: 'Close' is active for the only card and opens 'Close your only card?'")
     @Test
-    fun closeCardIsInactiveForTheLastCardTest() {
+    fun closeOnlyCardOpensWarningSheetTest() {
         setupHooks(
             additionalBeforeSection = {
                 setWireMockScenarioState(TANGEM_PAY_ELIGIBILITY_SCENARIO, eligibilityState)
             },
         ).run {
             step("Open Tangem Pay card page") { openTangemPayCardPage() }
-            step("Open the card more-actions menu") { openTangemPayCardMenu() }
-            // The menu item has no disabled semantics — an inactive one simply carries no click action.
-            step("Assert 'Close card' menu item is not clickable") {
-                onTangemPayCardPageScreen { closeCardMenuItem.assertHasNoClickAction() }
+            step("Open 'Actions' menu with an enabled 'Close' item") { openTangemPayCardActionsMenuWithClose() }
+            step("Assert the last-card hint is not displayed under 'Close'") {
+                onTangemPayCardPageScreen { closeCardMenuItemLastCardHint.assertDoesNotExist() }
             }
-            step("Assert the last-card hint is displayed under 'Close card'") {
-                onTangemPayCardPageScreen { closeCardMenuItemLastCardHint.assertIsDisplayed() }
-            }
+            step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Assert the 'Close your only card?' bottom sheet content") { assertTangemPayCloseOnlyCardSheet() }
         }
     }
 
     @AllureId("10106")
-    @DisplayName("Tangem Pay: 'Close card' opens the 'Close your card?' bottom sheet")
+    @DisplayName("Tangem Pay: 'Close' in 'Actions' opens the 'Close {name} ••{last4}?' bottom sheet")
     @Test
     fun closeCardOpensConfirmationSheetTest() {
         setupHooks(
@@ -72,15 +70,26 @@ class TangemPayCardClosureTest : BaseTestCase() {
             step("Open the card page of the card ending with '$secondCardDigits'") {
                 openTangemPayCardPageAt(index = secondCardIndex, expectedLastDigits = secondCardDigits)
             }
-            step("Open the 'Close your card?' bottom sheet") { openTangemPayCloseCardSheet() }
-            step("Assert the 'Close your card?' bottom sheet content") {
-                assertTangemPayCloseCardSheetContent()
+            step("Open 'Actions' menu with an enabled 'Close' item") { openTangemPayCardActionsMenuWithClose() }
+            step("Assert 'Freeze' and 'Replace' items are displayed in 'Actions' menu") {
+                onTangemPayCardPageScreen {
+                    freezeMenuItem.assertIsDisplayed()
+                    replaceCardMenuItem.assertIsDisplayed()
+                }
+            }
+            step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Assert the close card bottom sheet content") {
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = false,
+                )
             }
         }
     }
 
     @AllureId("10102")
-    @DisplayName("Tangem Pay: closing an active card returns to the previous one and drops it from the account")
+    @DisplayName("Tangem Pay: closing an active card returns to the payment account and drops it from the account")
     @Test
     fun closeActiveCardTest() {
         setupHooks(
@@ -93,7 +102,15 @@ class TangemPayCardClosureTest : BaseTestCase() {
             step("Open the card page of the card ending with '$secondCardDigits'") {
                 openTangemPayCardPageAt(index = secondCardIndex, expectedLastDigits = secondCardDigits)
             }
-            step("Open the 'Close your card?' bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Open 'Actions' menu with an enabled 'Close' item") { openTangemPayCardActionsMenuWithClose() }
+            step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Assert the close card bottom sheet content") {
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = false,
+                )
+            }
             val closeRequestsBefore = getWireMockRequestCount("POST", closeEndpointPattern)
             val orderPollsBefore = getWireMockRequestCount("GET", closeOrderEndpointPattern)
             step("Click on 'Close card' button") { confirmTangemPayCardClose() }
@@ -120,6 +137,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Assert the closed card is gone from the payment account") {
                 assertTangemPayCardClosed(
+                    closedCardName = secondCardName,
                     closedLastDigits = secondCardDigits,
                     remainingLastDigits = firstCardDigits,
                 )
@@ -128,7 +146,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
     }
 
     @AllureId("10103")
-    @DisplayName("Tangem Pay: a frozen card is closed and the account falls back to the previous card")
+    @DisplayName("Tangem Pay: a frozen card is closed and dropped from the payment account")
     @Test
     fun closeFrozenCardTest() {
         setupHooks(
@@ -141,12 +159,18 @@ class TangemPayCardClosureTest : BaseTestCase() {
             step("Open the card page of the frozen card ending with '$secondCardDigits'") {
                 openTangemPayCardPageAt(index = secondCardIndex, expectedLastDigits = secondCardDigits)
             }
-            step("Assert the opened card is frozen") {
-                flakySafely(WAIT_UNTIL_TIMEOUT) {
-                    onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() }
-                }
+            step("Open 'Actions' menu with an enabled 'Close' item") { openTangemPayCardActionsMenuWithClose() }
+            step("Assert 'Unfreeze' item is displayed in 'Actions' menu") {
+                onTangemPayCardPageScreen { unfreezeMenuItem.assertIsDisplayed() }
             }
-            step("Open the 'Close your card?' bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Open the close card bottom sheet") { openTangemPayCloseCardSheet() }
+            step("Assert the close card bottom sheet content") {
+                assertTangemPayCloseCardSheet(
+                    cardName = secondCardName,
+                    lastDigits = secondCardDigits,
+                    isFrozen = true,
+                )
+            }
             val closeRequestsBefore = getWireMockRequestCount("POST", closeEndpointPattern)
             val orderPollsBefore = getWireMockRequestCount("GET", closeOrderEndpointPattern)
             step("Click on 'Close card' button") { confirmTangemPayCardClose() }
@@ -171,6 +195,7 @@ class TangemPayCardClosureTest : BaseTestCase() {
             }
             step("Assert the closed card is gone from the payment account") {
                 assertTangemPayCardClosed(
+                    closedCardName = secondCardName,
                     closedLastDigits = secondCardDigits,
                     remainingLastDigits = firstCardDigits,
                 )

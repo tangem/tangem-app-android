@@ -536,6 +536,7 @@ internal class TangemPayCardPageModel @Inject constructor(
             onClick = ::onActionsMenuOpened,
             iconRes = CoreUiR.drawable.ic_gear_24,
             iconVector = Icons.ic_gear_24,
+            testTag = TangemPayTestTags.CARD_ACTIONS_BUTTON,
             isLoading = frozenState == TangemPayCardFrozenState.Pending,
         ),
     )
