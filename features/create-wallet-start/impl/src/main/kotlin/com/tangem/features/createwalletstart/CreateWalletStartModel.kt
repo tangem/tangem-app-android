@@ -32,7 +32,7 @@ import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -64,7 +64,7 @@ internal class CreateWalletStartModel @Inject constructor(
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val appsFlyerRepository: AppsFlyerRepository,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val addressSyncAvailability: AddressSyncAvailability,
 ) : Model() {
 
     internal val uiState: StateFlow<CreateWalletStartUM>
@@ -211,7 +211,7 @@ internal class CreateWalletStartModel @Inject constructor(
             },
             ifRight = {
                 setLoading(false)
-                val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
+                val route = if (addressSyncAvailability.isAvailable(scanResponse)) {
                     OnboardingFeatureEntry(
                         scanResponse = scanResponse,
                         mode = OnboardingFeatureEntry.Mode.AddressSync(
