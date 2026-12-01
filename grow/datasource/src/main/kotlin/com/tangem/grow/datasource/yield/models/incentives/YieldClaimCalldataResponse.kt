@@ -2,8 +2,11 @@ package com.tangem.grow.datasource.yield.models.incentives
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class YieldClaimCalldataResponse(
     @Json(name = "chainId") val chainId: Int? = null,
@@ -14,6 +17,6 @@ data class YieldClaimCalldataResponse(
     @Json(name = "data") val data: String? = null,
     @Json(name = "rewardTokens") val rewardTokens: List<String>? = null,
     @Json(name = "cumulativeAmounts") val cumulativeAmounts: List<String>? = null,
-    @Json(name = "totalEstimatedServiceFeeUsd") val totalEstimatedServiceFeeUsd: BigDecimal? = null,
-    @Json(name = "claimRecommended") val isClaimRecommended: Boolean? = null,
+    @Json(name = "totalEstimatedServiceFeeUsd") val totalEstimatedServiceFeeUsd: SerializedBigDecimal? = null,
+    @SerialName("claimRecommended") @Json(name = "claimRecommended") val isClaimRecommended: Boolean? = null,
 )
