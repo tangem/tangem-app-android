@@ -37,7 +37,8 @@ internal class CollectibleHistoryEventConverterTest {
             expected = CollectibleActivityEvent.PackPurchased(
                 id = "pack-purchased:spin",
                 occurredAt = OCCURRED_AT,
-                txId = "purchaseHash",
+                txId = "spin",
+                txHash = "purchaseHash",
                 amount = BigDecimal("51.00"),
                 machineName = "Elite Pokémon Gacha Pack",
             ),
@@ -53,7 +54,8 @@ internal class CollectibleHistoryEventConverterTest {
             expected = CollectibleActivityEvent.PackRefunded(
                 id = "refunded:spin",
                 occurredAt = OCCURRED_AT,
-                txId = "refundHash",
+                txId = "spin",
+                txHash = "refundHash",
                 amount = BigDecimal("50.00"),
                 machineName = "Elite Pokémon Gacha Pack",
             ),
@@ -68,7 +70,8 @@ internal class CollectibleHistoryEventConverterTest {
             expected = CollectibleActivityEvent.NftReceived(
                 id = "nft-received:spin:nftAddress",
                 occurredAt = OCCURRED_AT,
-                txId = "nftHash",
+                txId = "spin",
+                txHash = "nftHash",
                 card = EXPECTED_CARD,
                 insuredValue = BigDecimal("35.00"),
             ),
@@ -84,7 +87,8 @@ internal class CollectibleHistoryEventConverterTest {
             expected = CollectibleActivityEvent.InstantBuyback(
                 id = "buyback-instant:buyback",
                 occurredAt = OCCURRED_AT,
-                txId = "buybackHash",
+                txId = "buyback",
+                txHash = "buybackHash",
                 amount = BigDecimal("42.50"),
                 card = EXPECTED_CARD,
             ),
@@ -100,7 +104,8 @@ internal class CollectibleHistoryEventConverterTest {
             expected = CollectibleActivityEvent.ManualBuyback(
                 id = "buyback-manual:buyback",
                 occurredAt = OCCURRED_AT,
-                txId = "buybackHash",
+                txId = "buyback",
+                txHash = "buybackHash",
                 amount = BigDecimal("42.50"),
                 card = EXPECTED_CARD,
             ),
