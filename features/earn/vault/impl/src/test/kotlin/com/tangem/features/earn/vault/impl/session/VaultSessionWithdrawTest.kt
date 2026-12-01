@@ -195,6 +195,70 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         coVerify(exactly = 2) { transactions.prepareWithdraw(any(), any(), amount) }
     }
 
+    @Test
+    fun `GIVEN fresh quote expects less WHEN verify THEN changed`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull() as VaultPlan
+        val lower = BigDecimal("0.99")
+        val newBatch = verifiedWithdrawal(batchId = "withdraw-2", expectedAmount = lower)
+        coEvery { transactions.prepareWithdraw(userWallet, any(), any()) } returns Either.Right(newBatch)
+        every { transactions.build(newBatch, any()) } returns Either.Right(withdrawSteps)
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expectedPlan = plan.copy(
+            expectedAmount = lower,
+            batch = newBatch,
+            preparedAt = plan.preparedAt + 61.seconds,
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Changed(expectedPlan))
+    }
+
+    @Test
+    fun `GIVEN fresh quote expects more WHEN verify THEN verified with new batch`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull() as VaultPlan
+        val higher = BigDecimal("1.01")
+        val newBatch = verifiedWithdrawal(batchId = "withdraw-2", expectedAmount = higher)
+        coEvery { transactions.prepareWithdraw(userWallet, any(), any()) } returns Either.Right(newBatch)
+        every { transactions.build(newBatch, any()) } returns Either.Right(withdrawSteps)
+        advanceClock(61.seconds)
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        val expectedPlan = plan.copy(
+            expectedAmount = higher,
+            batch = newBatch,
+            preparedAt = plan.preparedAt + 61.seconds,
+        )
+        assertThat(actual).isEqualTo(EarnVerification.Verified(VaultVerifiedPlan(expectedPlan)))
+    }
+
+    @Test
+    fun `GIVEN position shrank below planned amount WHEN verify THEN rejected`() = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull()!!
+        givenState(
+            withdrawState.copy(
+                position = VaultPositionState.Loaded(VaultTestFactory.createPosition(balance = BigDecimal("0.5"))),
+            ),
+        )
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(EarnSessionError.Failed()))
+    }
+
     @ParameterizedTest
     @MethodSource("provideLockedPositions")
     fun `GIVEN units locked in last known position WHEN prepare THEN rejected with product lock text`(
