@@ -110,26 +110,35 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideGaslessTxServiceApi(factory: RetrofitFactory): GaslessTxServiceApi {
-        return factory.build(evmGaslessApiSpec())
+    fun provideGaslessTxServiceApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): GaslessTxServiceApi {
+        return factory.build(evmGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideGaslessTxServiceApiV2(factory: RetrofitFactory): GaslessTxServiceApiV2 {
-        return factory.build(evmGaslessApiSpec())
+    fun provideGaslessTxServiceApiV2(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): GaslessTxServiceApiV2 {
+        return factory.build(evmGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideTronGaslessApi(factory: RetrofitFactory): TronGaslessApi {
-        return factory.build(tronGaslessApiSpec())
+    fun provideTronGaslessApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TronGaslessApi {
+        return factory.build(tronGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideSolanaGaslessApi(factory: RetrofitFactory): SolanaGaslessApi {
-        return factory.build(solanaGaslessApiSpec())
+    fun provideSolanaGaslessApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): SolanaGaslessApi {
+        return factory.build(solanaGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @VisibleForTesting

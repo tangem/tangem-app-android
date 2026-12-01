@@ -1,6 +1,9 @@
 package com.tangem.grow.datasource.serialization
 
+import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
+import com.tangem.grow.datasource.gasless.SolanaGaslessApi
+import com.tangem.grow.datasource.gasless.TronGaslessApi
 import com.tangem.grow.datasource.moonpay.MoonPayApi
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertRetrofitApiSerializable
@@ -19,6 +22,9 @@ internal class GrowApisSerializationTest {
 
     private fun provideTestModels(): List<KClass<*>> = listOf(
         MoonPayApi::class,
+        GaslessTxServiceApi::class,
         GaslessTxServiceApiV2::class,
+        TronGaslessApi::class,
+        SolanaGaslessApi::class,
     )
 }
