@@ -215,6 +215,15 @@ internal class VaultEarnProductTest {
             assertEitherRight(actual)
             coVerify(exactly = 0) { vaultFetcher(any()) }
         }
+
+        @Test
+        fun `GIVEN toggle off WHEN flowAction for unwrap THEN null`() {
+            // Act
+            val actual = product.flowAction(VaultUnwrap.id)
+
+            // Assert
+            assertThat(actual).isNull()
+        }
     }
 
     @Nested

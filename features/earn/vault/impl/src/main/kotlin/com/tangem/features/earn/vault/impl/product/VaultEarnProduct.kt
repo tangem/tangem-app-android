@@ -87,7 +87,7 @@ internal class VaultEarnProduct @Inject constructor(
     private val isOffered: Boolean
         get() = toggles.isGauntletVaultEnabled
 
-    override fun flowAction(id: String): EarnFlowAction? = VaultUnwrap.takeIf { id == it.id }
+    override fun flowAction(id: String): EarnFlowAction? = VaultUnwrap.takeIf { isOffered && id == it.id }
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         if (!isOffered) return flowOf(EarnSummaries(byCurrency = emptyMap()))
