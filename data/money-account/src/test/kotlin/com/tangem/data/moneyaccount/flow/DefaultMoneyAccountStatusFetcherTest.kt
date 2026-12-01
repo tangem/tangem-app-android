@@ -34,6 +34,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -556,6 +560,67 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         assertThat(actual.isLeft()).isTrue()
     }
 
+    @Test
+    fun `GIVEN fetch in flight WHEN invoke for the same wallet THEN it waits for that fetch without starting another`() =
+        runTest {
+            // Arrange
+            val gate = CompletableDeferred<Unit>()
+            coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } coAnswers {
+                gate.await()
+                false.right()
+            }
+            val params = MoneyAccountStatusFetcher.Params(USER_WALLET_ID)
+
+            // Act
+            val first = async { fetcher.invoke(params) }
+            val second = async { fetcher.invoke(params) }
+            runCurrent()
+            val isSecondCompletedBeforeFetchEnds = second.isCompleted
+            gate.complete(Unit)
+            val actual = awaitAll(first, second)
+
+            // Assert
+            assertThat(isSecondCompletedBeforeFetchEnds).isFalse()
+            assertThat(actual).containsExactly(Unit.right(), Unit.right())
+            coVerify(exactly = 1) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
+            verifyStored(MoneyAccountStatusValue.Empty)
+        }
+
+    @Test
+    fun `GIVEN fetch in flight WHEN invoke for another wallet THEN both fetches run in parallel`() = runTest {
+        // Arrange
+        val gate = CompletableDeferred<Unit>()
+        coEvery { onboardingRepository.hasTangemPayInWallet(any()) } coAnswers {
+            gate.await()
+            false.right()
+        }
+
+        // Act
+        val first = async { fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID)) }
+        val second = async { fetcher.invoke(MoneyAccountStatusFetcher.Params(OTHER_USER_WALLET_ID)) }
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
+        coVerify(exactly = 1) { onboardingRepository.hasTangemPayInWallet(OTHER_USER_WALLET_ID) }
+        gate.complete(Unit)
+        awaitAll(first, second)
+    }
+
+    @Test
+    fun `GIVEN previous fetch finished WHEN invoke for the same wallet THEN a new fetch starts`() = runTest {
+        // Arrange
+        coEvery { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) } returns false.right()
+        val params = MoneyAccountStatusFetcher.Params(USER_WALLET_ID)
+
+        // Act
+        fetcher.invoke(params)
+        fetcher.invoke(params)
+
+        // Assert
+        coVerify(exactly = 2) { onboardingRepository.hasTangemPayInWallet(USER_WALLET_ID) }
+    }
+
     private suspend fun verifyStored(value: MoneyAccountStatusValue) {
         coVerify(exactly = 1) {
             moneyAccountStatusesStore.store(
@@ -723,6 +788,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
 
     private companion object {
         val USER_WALLET_ID = UserWalletId("011")
+        val OTHER_USER_WALLET_ID = UserWalletId("022")
         const val CUSTOMER_ID = "customer-1"
         const val PRODUCT_INSTANCE_ID = "pi-1"
     }
