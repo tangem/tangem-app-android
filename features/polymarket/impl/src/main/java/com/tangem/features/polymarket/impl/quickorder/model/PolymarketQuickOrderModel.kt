@@ -173,7 +173,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     override fun onFeeClick() {
-        feeSheet.onFeeClick()
+        if (!isLocked()) feeSheet.onFeeClick()
     }
 
     override fun onQuoteRetryClick() {
