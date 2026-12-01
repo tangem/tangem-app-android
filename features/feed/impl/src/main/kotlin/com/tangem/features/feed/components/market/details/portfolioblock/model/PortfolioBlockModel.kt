@@ -28,6 +28,7 @@ import com.tangem.domain.models.account.filterCryptoPortfolio
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
@@ -140,16 +141,16 @@ internal class PortfolioBlockModel @Inject constructor(
             flow = portfolioDataFlow,
             flow2 = getSelectedAppCurrencyUseCase.invokeOrDefault(),
             flow3 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
-            flow4 = isGetAndSwapEnabledFlow(),
-        ) { portfolios, appCurrency, isBalanceHidden, isGetAndSwapEnabled ->
+            flow4 = isEligibleForGetAndSwapFlow(),
+        ) { portfolios, appCurrency, isBalanceHidden, isEligibleForGetAndSwap ->
             PortfolioSnapshot(
                 portfolios = portfolios,
                 appCurrency = appCurrency,
                 isBalanceHidden = isBalanceHidden,
-                isGetAndSwapEnabled = isGetAndSwapEnabled,
+                isEligibleForGetAndSwap = isEligibleForGetAndSwap,
             )
         }.flatMapLatest { snapshot ->
-            if (snapshot.isGetAndSwapEnabled) {
+            if (snapshot.isEligibleForGetAndSwap && snapshot.isBlockShown && isTreatment) {
                 getAndSwapStateFlow(snapshot)
             } else {
                 flowOf(buildState(snapshot.portfolios, snapshot.appCurrency, snapshot.isBalanceHidden))
@@ -157,13 +158,12 @@ internal class PortfolioBlockModel @Inject constructor(
         }.distinctUntilChanged()
     }
 
-    private fun isGetAndSwapEnabledFlow(): Flow<Boolean> {
+    private fun isEligibleForGetAndSwapFlow(): Flow<Boolean> {
         if (!isGetAndSwapToggleOn) return flowOf(false)
 
         return getWalletsUseCase()
             .map { wallets -> wallets.all { it.isMultiCurrency } }
             .distinctUntilChanged()
-            .map { hasSwapInEveryWallet -> hasSwapInEveryWallet && isTreatment }
     }
 
     private fun AccountStatusList.filterByRawId(): List<CryptoCurrencyStatus> {
@@ -230,7 +230,9 @@ internal class PortfolioBlockModel @Inject constructor(
 
         cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
 
-        return when (allCurrencies.resolveFunding()) {
+        val unlockedPortfolios = portfolios.filterNot { it.userWallet.isLocked }
+
+        return when (unlockedPortfolios.flatMap { it.currencies }.resolveFunding()) {
             PortfolioFunding.UNKNOWN -> flowOf(PortfolioBlockUM.Hidden)
             PortfolioFunding.UNFUNDED -> flowOf(
                 PortfolioBlockUM.GetToken(
@@ -238,7 +240,7 @@ internal class PortfolioBlockModel @Inject constructor(
                     onClick = { parentRouter?.openAddFunds(currencyRawId) },
                 ),
             )
-            PortfolioFunding.FUNDED -> swapSupportResolver.observe(portfolios.toHoldings()).map { swapSupport ->
+            PortfolioFunding.FUNDED -> swapSupportResolver.observe(unlockedPortfolios.toHoldings()).map { swapSupport ->
                 buildFundedState(snapshot = snapshot, currencies = allCurrencies, swapSupport = swapSupport)
             }
         }
@@ -311,8 +313,11 @@ private data class PortfolioSnapshot(
     val portfolios: List<WalletPortfolio>,
     val appCurrency: AppCurrency,
     val isBalanceHidden: Boolean,
-    val isGetAndSwapEnabled: Boolean,
-)
+    val isEligibleForGetAndSwap: Boolean,
+) {
+    val isBlockShown: Boolean
+        get() = portfolios.any { it.userWallet.isMultiCurrency } || portfolios.any { it.currencies.isNotEmpty() }
+}
 
 private fun List<WalletPortfolio>.toHoldings(): List<PortfolioHolding> = flatMap { portfolio ->
     portfolio.currencies.map { PortfolioHolding(userWallet = portfolio.userWallet, status = it) }
