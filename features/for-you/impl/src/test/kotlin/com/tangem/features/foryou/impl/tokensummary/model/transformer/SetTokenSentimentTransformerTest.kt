@@ -133,6 +133,7 @@ internal class SetTokenSentimentTransformerTest {
         tokenSentiment = TokenSentimentUM.Loading,
         bottomButton = BottomButtonUM.Loading,
         onInfoClick = {},
+        onOutlookInfoClick = {},
         onCloseClick = {},
     )
 

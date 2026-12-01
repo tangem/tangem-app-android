@@ -154,6 +154,7 @@ internal class TokenSummaryModel @Inject constructor(
             aiInsight = AiInsightUM.Hide,
             bottomButton = BottomButtonUM.Loading,
             onInfoClick = ::onInfoClick,
+            onOutlookInfoClick = ::onOutlookInfoClick,
             onCloseClick = params.callbacks::onDismiss,
         )
     }
@@ -286,6 +287,10 @@ internal class TokenSummaryModel @Inject constructor(
                 screenSource = AnalyticsParam.ScreensSources.ForYou.value,
             ),
         )
+    }
+
+    private fun onOutlookInfoClick() {
+        bottomSheetNavigation.activate(TokenSummaryBottomSheetConfig.OutlookInfo)
     }
 
     private fun onInfoClick(indicator: TokenIndicatorUM.Loaded) {
