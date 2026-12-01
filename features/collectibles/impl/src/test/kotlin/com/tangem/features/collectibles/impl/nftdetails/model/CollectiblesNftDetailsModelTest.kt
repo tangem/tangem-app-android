@@ -36,6 +36,7 @@ import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseC
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.createImages
@@ -693,6 +694,7 @@ internal class CollectiblesNftDetailsModelTest {
             imagePreloader = imagePreloader,
             clock = clock,
             dispatchers = createTestingCoroutineDispatcherProvider(),
+            blockaid = BuybackBlockaidDelegate(),
         ).also { this@CollectiblesNftDetailsModelTest.model = it }
 
         backgroundScope.launch { model.uiState.collect() }

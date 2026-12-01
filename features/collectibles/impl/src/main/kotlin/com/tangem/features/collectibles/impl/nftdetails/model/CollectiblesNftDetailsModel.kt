@@ -5,7 +5,6 @@ import coil.request.SuccessResult
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
-import com.tangem.common.ui.blockaid.BlockaidSheetUM
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
@@ -21,7 +20,6 @@ import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
-import com.tangem.domain.collectibles.models.PreparedBuyback
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
@@ -29,10 +27,11 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
-import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
+import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidHost
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
-import com.tangem.features.collectibles.impl.common.buyback.buybackBlockaidSheetUM
+import com.tangem.features.collectibles.impl.common.buyback.PendingBuyback
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
@@ -68,7 +67,8 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private val imagePreloader: ImagePreloader,
     private val clock: CollectiblesClock,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model() {
+    private val blockaid: BuybackBlockaidDelegate,
+) : Model(), BuybackBlockaidHost by blockaid {
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
@@ -90,15 +90,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     )
 
     val bottomSheetNavigation = SlotNavigation<CollectiblesNftDetailsBottomSheetConfig>()
-    val buybackBlockaidNavigation = SlotNavigation<Unit>()
-    val buybackBlockaidSheetUM: BlockaidSheetUM = buybackBlockaidSheetUM(
-        onCancel = ::onPendingBuybackCancel,
-        onContinue = ::onPendingBuybackContinue,
-    )
-
-    private var flaggedBuyback: PendingBuyback? = null
 
     init {
+        blockaid.bind(onCancel = ::onBuybackBlockaidCancel, onContinue = ::onBuybackBlockaidContinue)
         loadCard()
     }
 
@@ -143,55 +137,30 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
             buybackCollectibleUseCase.prepare(userWallet, params.nftAddress).fold(
                 ifLeft = { error -> onBuybackFailed(error, offer) },
                 ifRight = { prepared ->
-                    if (prepared.isFlagged) {
-                        showBuybackBlockaidSheet(
-                            PendingBuyback(userWallet = userWallet, prepared = prepared, offer = offer),
-                        )
-                    } else {
-                        confirmBuyback(userWallet = userWallet, prepared = prepared, offer = offer)
-                    }
+                    val pending = PendingBuyback(
+                        userWallet = userWallet,
+                        prepared = prepared,
+                        offer = offer,
+                        nftAddress = params.nftAddress,
+                    )
+                    if (prepared.isFlagged) blockaid.show(pending) else confirmBuyback(pending)
                 },
             )
         }
     }
 
-    /** The slot is not saved, so a recreated component asks for the sheet the user has not answered yet. */
-    fun restoreBuybackBlockaidSheet() {
-        if (flaggedBuyback != null) buybackBlockaidNavigation.activate(Unit)
+    private fun onBuybackBlockaidCancel(pending: PendingBuyback) {
+        buyback.value = BuybackState.Available(pending.offer)
     }
 
-    private fun showBuybackBlockaidSheet(flagged: PendingBuyback) {
-        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet shown event once its name is in Amplitude
-        flaggedBuyback = flagged
-        buybackBlockaidNavigation.activate(Unit)
+    private fun onBuybackBlockaidContinue(pending: PendingBuyback) {
+        modelScope.launch { confirmBuyback(pending) }
     }
 
-    private fun onPendingBuybackCancel() {
-        val flagged = flaggedBuyback ?: return
-        flaggedBuyback = null
-        buybackBlockaidNavigation.dismiss()
-        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet Cancel event once its name is in Amplitude
-        buyback.value = BuybackState.Available(flagged.offer)
-    }
-
-    private fun onPendingBuybackContinue() {
-        val flagged = flaggedBuyback ?: return
-        flaggedBuyback = null
-        buybackBlockaidNavigation.dismiss()
-        // TODO [REDACTED_TASK_KEY]: send the Blockaid sheet Continue anyway event once its name is in Amplitude
-        modelScope.launch {
-            confirmBuyback(userWallet = flagged.userWallet, prepared = flagged.prepared, offer = flagged.offer)
-        }
-    }
-
-    private suspend fun confirmBuyback(
-        userWallet: UserWallet,
-        prepared: PreparedBuyback,
-        offer: CollectibleBuybackOffer,
-    ) {
-        buybackCollectibleUseCase.confirm(userWallet, prepared).fold(
-            ifLeft = { error -> onBuybackFailed(error, offer) },
-            ifRight = { onBuybackSucceeded(offer) },
+    private suspend fun confirmBuyback(pending: PendingBuyback) {
+        buybackCollectibleUseCase.confirm(pending.userWallet, pending.prepared).fold(
+            ifLeft = { error -> onBuybackFailed(error, pending.offer) },
+            ifRight = { onBuybackSucceeded(pending.offer) },
         )
     }
 
@@ -251,12 +220,6 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     }
 
     private fun isBuybackRunning(): Boolean = buyback.value is BuybackState.InProgress
-
-    private data class PendingBuyback(
-        val userWallet: UserWallet,
-        val prepared: PreparedBuyback,
-        val offer: CollectibleBuybackOffer,
-    )
 
     private fun closeWithError() {
         showSnackbar(resourceReference(R.string.common_something_went_wrong))

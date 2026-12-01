@@ -42,6 +42,7 @@ import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
+import com.tangem.features.collectibles.impl.common.buyback.BuybackBlockaidDelegate
 import com.tangem.features.collectibles.impl.createMachine
 import com.tangem.features.collectibles.impl.createOpenedPack
 import com.tangem.features.collectibles.impl.packopening.model.converter.CollectiblesRewardCardConverter
@@ -1808,6 +1809,7 @@ internal class CollectiblesPackOpeningModelTest {
             router = router,
             imagePreloader = imagePreloader,
             playerFactory = playerFactory,
+            blockaid = BuybackBlockaidDelegate(),
             paramsContainer = MutableParamsContainer(
                 CollectiblesPackOpeningComponent.Params(
                     userWalletId = USER_WALLET_ID,
