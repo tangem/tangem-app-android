@@ -62,8 +62,8 @@ internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
             .distinctUntilChanged()
             .drop(if (target.isHeldOutcomeShown) 0 else 1)
             .filterNotNull()
-        val isUnlocked = userWalletsListRepository.selectedUserWallet
-            .map { wallet -> wallet?.isLocked != true }
+        val isUnlocked = userWalletsListRepository.userWallets
+            .map { wallets -> wallets?.firstOrNull { it.walletId == target.userWalletId }?.isLocked == false }
             .distinctUntilChanged()
         return combine(outcomes, isUnlocked) { outcome, unlocked -> outcome.takeIf { unlocked } }
             .filterNotNull()
