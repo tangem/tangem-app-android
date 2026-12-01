@@ -10,4 +10,10 @@ interface AdOfferService {
      * process, since recreating the activity is not a new launch. The load itself goes on after a timeout.
      */
     suspend fun awaitStartOffer()
+
+    /**
+     * The offer the start screen opens with instead of its video, or null when there is none or the feature is off.
+
+     */
+    fun takeStartScreenOffer(): StartScreenAdOffer?
 }

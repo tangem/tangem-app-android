@@ -49,6 +49,9 @@ import com.tangem.features.introduction.impl.ui.state.WalletOptionUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.store.features.adoffer.api.AdOfferService
+import com.tangem.store.features.adoffer.api.AdOfferUM
+import com.tangem.store.features.adoffer.api.StartScreenAdOffer
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -101,6 +104,7 @@ internal class IntroductionModelTest {
     private var entryReasonTracker = IntroductionEntryReasonTracker(oneTimeEventStore, analyticsEventHandler)
     private val tangemShopOpener: TangemShopOpener = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
+    private val adOfferService: AdOfferService = mockk()
 
     private val sentEvents = mutableListOf<AnalyticsEvent>()
 
@@ -123,6 +127,7 @@ internal class IntroductionModelTest {
             oneTimeEventStore,
             tangemShopOpener,
             uiMessageSender,
+            adOfferService,
         )
         coEvery { appsFlyerRepository.getConversionData() } returns null
         coEvery { oneTimeEventStore.markSent(any()) } returns true
@@ -133,6 +138,7 @@ internal class IntroductionModelTest {
             createWalletSocialOption(isEnabled = firstArg(), isLoading = secondArg(), onPicked = thirdArg())
         }
         every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns true
+        every { adOfferService.takeStartScreenOffer() } returns null
         sentEvents.clear()
         onVideoFailed = null
         every { videoFactory.create(any(), any(), any(), any(), any()) } answers {
@@ -380,6 +386,38 @@ internal class IntroductionModelTest {
             RunningModel(isRunning = true),
             RunningModel(isRunning = false),
         )
+    }
+
+    @Nested
+    inner class AdOffer {
+
+        @Test
+        fun `GIVEN an offer for the start screen WHEN created THEN the screen opens with it`() {
+            // Arrange
+            every { adOfferService.takeStartScreenOffer() } returns StartScreenAdOffer(AD_OFFER, isFirstShow = true)
+
+            // Act
+            val model = createModel()
+
+            // Assert
+            assertThat(model.uiState.value.adOffer).isEqualTo(AD_OFFER)
+        }
+
+        @Test
+        fun `GIVEN the screen opened with an offer WHEN it resumes THEN the video stays off and Offer Shown follows`() {
+            // Arrange
+            every { adOfferService.takeStartScreenOffer() } returns StartScreenAdOffer(AD_OFFER, isFirstShow = true)
+            val model = createModel()
+
+            // Act
+            model.setVideoRunning(isRunning = true)
+
+            // Assert
+            verify(exactly = 0) { video.setRunning(isRunning = true) }
+            assertThat(sentEvents)
+                .containsExactly(SCREEN_OPENED, IntroductionProcess.OfferShown(offerKey = AD_OFFER.key))
+                .inOrder()
+        }
     }
 
     @Nested
@@ -2357,6 +2395,7 @@ internal class IntroductionModelTest {
         legalLinks = IntroductionLegalLinks(urlOpener, analyticsEventHandler),
         tangemShopOpener = tangemShopOpener,
         uiMessageSender = uiMessageSender,
+        adOfferService = adOfferService,
     )
 
     private fun createWalletSocialOption(
@@ -2378,6 +2417,14 @@ internal class IntroductionModelTest {
 
     private companion object {
         val PLAYBACK_ERROR = IllegalStateException("decoder failed")
+
+        val AD_OFFER = AdOfferUM(
+            key = "offer_tron_swap",
+            title = "Send USDT without TRX",
+            subtitle = "The Tron fee is taken from your USDT",
+            disclaimer = null,
+            image = mockk(),
+        )
 
         val SCREEN_OPENED = IntroductionProcess.ScreenOpened(IntroductionProcess.ScreenOpened.EntryReason.NoWallets)
 
