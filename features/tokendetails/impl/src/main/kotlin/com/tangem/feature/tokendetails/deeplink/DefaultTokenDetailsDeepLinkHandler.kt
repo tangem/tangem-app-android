@@ -145,8 +145,14 @@ internal class DefaultTokenDetailsDeepLinkHandler @Inject constructor(
         }
     }
 
+    /**
+     * A push about a joint operation opens its sheet whether the operation is still collecting signatures or has
+     * already finished: the sheet shows a finished one as its history record.
+     */
     private fun navigationActionFor(type: NotificationType, transactionId: String?): NavigationAction? {
-        if (transactionId == null || type != NotificationType.JointTx) return null
+        val isJointOperationPush = type == NotificationType.JointTx || type == NotificationType.JointTxSent
+        if (transactionId == null || !isJointOperationPush) return null
+
         return NavigationAction.JointOperation(operationId = transactionId)
     }
 
