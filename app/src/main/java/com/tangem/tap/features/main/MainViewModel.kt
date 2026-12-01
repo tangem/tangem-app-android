@@ -41,6 +41,7 @@ import com.tangem.domain.wallets.usecase.GetSavedWalletsCountUseCase
 import com.tangem.domain.wallets.usecase.ReportSavedWalletsBackupUseCase
 import com.tangem.domain.wallets.usecase.UpdateRemoteWalletsInfoUseCase
 import com.tangem.feature.swap.analytics.StoriesEvents
+import com.tangem.features.polymarket.api.PolymarketFastTradingOutcomeToasts
 import com.tangem.security.DeviceSecurityInfoProvider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
@@ -81,6 +82,7 @@ internal class MainViewModel @Inject constructor(
     private val deviceSecurityInfoProvider: DeviceSecurityInfoProvider,
     private val reportSavedWalletsBackupUseCase: ReportSavedWalletsBackupUseCase,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
+    private val polymarketFastTradingOutcomeToasts: PolymarketFastTradingOutcomeToasts,
     getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
 ) : ViewModel() {
 
@@ -117,6 +119,7 @@ internal class MainViewModel @Inject constructor(
         observeFlips()
         displayBalancesHidingStatusToast()
         displayHiddenBalancesModalNotification()
+        displayPolymarketFastTradingOutcomes()
 
         deleteDeprecatedLogsUseCase()
 
@@ -218,6 +221,12 @@ internal class MainViewModel @Inject constructor(
                     messageSender.send(message)
                 }
             }
+            .launchIn(viewModelScope)
+    }
+
+    private fun displayPolymarketFastTradingOutcomes() {
+        polymarketFastTradingOutcomeToasts.observe()
+            .onEach(messageSender::send)
             .launchIn(viewModelScope)
     }
 

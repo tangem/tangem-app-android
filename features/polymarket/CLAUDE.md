@@ -39,6 +39,11 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   with. Children read the wallet from their route, never from the feature params.
 - Quotes and prices are decimal strings: `BigDecimal`, `compareTo`, never `==`. Market end dates are Eastern time.
 - Analytics names are the analysts' contract: never invent one, wait for the spec.
+- Outcome toasts of session key operations reach the user anywhere in the app: the shown Predictions host toasts its
+  own wallet, otherwise `PolymarketFastTradingOutcomeToasts` does for the wallet Predictions are open for, else the
+  selected one; an outcome that finishes while its wallet is locked is toasted once it is unlocked. An outcome of any
+  other wallet is held, unacknowledged, until Predictions open for its wallet; selecting the wallet does not release
+  it, as on iOS. Only the caller that acknowledges an outcome toasts it.
 
 ## Entry gate
 
