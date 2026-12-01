@@ -20,7 +20,10 @@ dependencies {
     implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.common.ui)
     implementation(projects.core.analytics.models)
+    implementation(projects.core.decompose)
+    implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
@@ -28,6 +31,9 @@ dependencies {
     /** Domain */
     implementation(projects.domain.account)
     implementation(projects.domain.account.status)
+    implementation(projects.domain.appCurrency)
+    implementation(projects.domain.appCurrency.models)
+    implementation(projects.domain.balanceHiding)
     implementation(projects.domain.core)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
@@ -46,6 +52,12 @@ dependencies {
     implementation(deps.arrow.core)
     implementation(deps.kotlin.coroutines)
     implementation(deps.kotlin.datetime)
+
+    /** Compose */
+    implementation(deps.compose.runtime)
+    implementation(deps.compose.ui)
+    implementation(deps.compose.ui.tooling)
+    implementation(deps.lifecycle.compose)
 
     /** DI */
     implementation(deps.hilt.android)
