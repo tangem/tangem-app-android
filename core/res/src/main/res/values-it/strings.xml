@@ -389,7 +389,6 @@
   <string name="common_decline">Rifiuta</string>
   <string name="common_default">Predefinito</string>
   <string name="common_delete">Rimuovere</string>
-  <string name="common_depositing">Deposito in corso</string>
   <string name="common_disable">Disabilita</string>
   <string name="common_disabled">Disabilitato</string>
   <string name="common_disabling">Disabilitazione</string>
@@ -555,7 +554,6 @@
   <string name="common_transferred">Trasferito</string>
   <string name="common_try_again_later">Riprovare più tardi.</string>
   <string name="common_type">Tipo</string>
-  <string name="common_unable_to_load">Impossibile caricare i dati…</string>
   <string name="common_understand">Ho capito</string>
   <string name="common_understand_continue">Ho capito, continua</string>
   <string name="common_unknown_error">Si è verificato un errore. Riprovare.</string>
@@ -699,7 +697,6 @@
   <string name="earn_how_it_works_title">Come funziona</string>
   <string name="earn_how_it_works_watch_it_grow_title">Guardalo crescere</string>
   <string name="earn_no_results">Nessun risultato</string>
-  <string name="earn_product_asset_lending">Prestito %s</string>
   <string name="earn_product_details_audits">Audit</string>
   <string name="earn_product_details_lending_no_lockups_title">Nessun blocco.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">La profonda liquidità di Aave rende i tuoi ETH disponibili su richiesta, in base alla liquidità del protocollo</string>
@@ -853,7 +850,6 @@
   <string name="feed_tab_earn">Guadagna</string>
   <string name="feed_tab_rwa">Asset reali</string>
   <string name="feed_trending_now">Di tendenza ora</string>
-  <string name="feedback_data_collection_message">Le seguenti informazioni sono facoltative. Puoi cancellarle se non vuoi condividerle.</string>
   <string name="feedback_preface_rate_negative">Ci dica quali funzioni ritiene mancanti e cercheremo di aiutarla.</string>
   <string name="feedback_preface_scan_failed">Indichi quale carta o anello possiede</string>
   <string name="feedback_preface_support">Gentile team di supporto,</string>
@@ -898,7 +894,6 @@
   <string name="generic_error">An error occurred</string>
   <string name="generic_error_code">Si è verificato un errore. Codice: %s.</string>
   <string name="generic_requires_memo_error">Notifica richiesta</string>
-  <string name="get_token_title">Ottieni %1$s</string>
   <string name="give_permission_current_transaction">Transazione</string>
   <string name="give_permission_policy_type_footer">Approvando, si consente allo smart contract di utilizzare i propri token nelle transazioni future.</string>
   <string name="give_permission_rows_amount">Importo %s</string>
@@ -2268,8 +2263,6 @@
   <string name="selling_regional_restriction_alert_message">La vendita di criptovalute non è attualmente disponibile nella sua regione. Stiamo lavorando per renderla disponibile al più presto: continui a seguirci!</string>
   <string name="selling_regional_restriction_alert_title">Restrizione regionale</string>
   <string name="send_additional_field_already_included">Già incluso nell\'indirizzo inserito</string>
-  <string name="send_alert_fee_too_high_text">L\'importo della tua commissione è %s volte superiore all\'importo consigliato. Rivedi e modifica le impostazioni personalizzate.</string>
-  <string name="send_alert_fee_too_low_text">Hai specificato una commissione inferiore all\'importo consigliato, il che potrebbe causare un ritardo nella transazione. Continuare?</string>
   <string name="send_alert_transaction_failed_text">Motivo: %1$s\nCodice: %2$s</string>
   <string name="send_alert_transaction_failed_title">La transazione non è stata completata</string>
   <string name="send_amount_convert_to_another_token">Scambia con un altro token o rete</string>
@@ -2281,7 +2274,6 @@
   <string name="send_custom_evm_max_fee_footer">Questo è il costo che si è disposti a pagare per ogni unità di gas. Più alto è il prezzo del gas, più velocemente verrà elaborata la transazione. (Commissione prioritaria inclusa)</string>
   <string name="send_custom_evm_priority_fee">Commissione prioritaria</string>
   <string name="send_custom_evm_priority_fee_footer">La commissione che un utente può pagare ai miner o ai validatori per accelerare l\'inclusione della propria transazione in un blocco.</string>
-  <string name="send_date_format">%1$s, %2$s</string>
   <string name="send_destination_tag_field">Tag destinazione</string>
   <string name="send_enter_address_field">Inserisci indirizzo</string>
   <string name="send_enter_address_field_ens">Nome ENS o indirizzo</string>
@@ -2295,7 +2287,6 @@
   <string name="send_fee_unreachable_error_text">Verifichi la connessione di rete</string>
   <string name="send_fee_unreachable_error_title">Informazioni sulla commissione di rete non disponibili</string>
   <string name="send_from_title">Invia</string>
-  <string name="send_from_wallet_name">Da %s</string>
   <string name="send_gas_limit">Limite gas</string>
   <string name="send_gas_limit_footer">È la quantità massima di gas che verrà utilizzata per completare una transazione o un contratto. Un limite di gas previene addebiti imprevisti o illimitati durante l\'esecuzione di una transazione.</string>
   <string name="send_gas_price">Prezzo del gas</string>
@@ -2311,7 +2302,6 @@
   </plurals>
   <string name="send_nonce">Nonce</string>
   <string name="send_nonce_footer">Numero univoco per ogni transazione. Utilizzarlo per inviare nuovamente o annullare una transazione in sospeso.</string>
-  <string name="send_nonce_hint">Inserisci nonce…</string>
   <string name="send_notification_exceed_balance_text">Fondi insufficienti per il trasferimento: il totale della commissione e dell\'importo da trasferire supera il saldo disponibile</string>
   <string name="send_notification_exceed_balance_title">Il totale supera il saldo</string>
   <string name="send_notification_existential_deposit_text">È necessario un saldo di almeno %s per mantenere il conto sulla blockchain ed evitare rischi di sicurezza. Questo importo rimarrà nel saldo e non potrà essere prelevato.</string>
@@ -3231,7 +3221,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">Stai inviando %1$s, inclusa una commissione %2$s di %3$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d di %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">%s è in arrivo</string>
+  <string name="tangempay_withdraw_bank_success_title">Invio di %s</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Il tuo conto</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">Conto di terzi</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Tipo di bonifico</string>
@@ -3309,13 +3299,11 @@
   <string name="transaction_history_awaiting_signatures">In attesa di firme</string>
   <string name="transaction_history_claiming_incentive_rewards">Riscossione delle ricompense incentivo in corso</string>
   <string name="transaction_history_contract_address">contratto: %s</string>
-  <string name="transaction_history_deposited">Depositato</string>
   <string name="transaction_history_disabling_yield_mode">Disattivazione della modalità rendimento in corso</string>
   <string name="transaction_history_earned_from_stake">Guadagnato dallo staking</string>
   <string name="transaction_history_empty_transactions">Non ci sono ancora transazioni</string>
   <string name="transaction_history_enabling_yield_mode">Attivazione della modalità rendimento in corso</string>
   <string name="transaction_history_error_failed_to_load">Caricamento della cronologia delle transazioni non riuscito.\nToccare il pulsante di ricaricamento per aggiornare le informazioni.</string>
-  <string name="transaction_history_expected_by">Previsto entro %s</string>
   <string name="transaction_history_fee_for_operation">Per operazione</string>
   <string name="transaction_history_fee_for_operation_name">Per %s</string>
   <string name="transaction_history_fee_for_sending">Per l\'invio</string>
@@ -3333,11 +3321,9 @@
   <string name="transaction_history_operation">Operazione</string>
   <string name="transaction_history_pending">In attesa</string>
   <string name="transaction_history_pending_send">Invio in attesa</string>
-  <string name="transaction_history_returned">Restituito</string>
   <string name="transaction_history_rewards_restaked">Ricompense reinvestite</string>
   <string name="transaction_history_status_approve_failed">Approvazione non riuscita</string>
   <string name="transaction_history_status_claiming_rewards">Riscossione delle ricompense in corso</string>
-  <string name="transaction_history_status_deposit_failed">Deposito fallito</string>
   <string name="transaction_history_status_disabling_yield_mode_failed">Disattivazione della modalità rendimento non riuscita</string>
   <string name="transaction_history_status_enabling_yield_mode_failed">Attivazione della modalità rendimento non riuscita</string>
   <string name="transaction_history_status_incentive_rewards_claim_failed">Riscossione delle ricompense incentivo non riuscita</string>
@@ -3367,8 +3353,6 @@
   <string name="transaction_history_transaction_to_for_address">a: %1$s per %2$s</string>
   <string name="transaction_history_unlimited">Illimitato</string>
   <string name="transaction_history_unlimited_amount">Illimitato %s</string>
-  <string name="transaction_history_unwrapped">Unwrapped %s</string>
-  <string name="transaction_history_withdrawal_in_progress">Prelievo in corso</string>
   <string name="transaction_history_withdrawn">Prelevato</string>
   <string name="transfer_in_progress_title">Trasferimento in corso</string>
   <string name="transfer_min_amount_error">Minimo %s</string>

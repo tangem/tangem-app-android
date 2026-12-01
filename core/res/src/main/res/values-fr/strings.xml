@@ -399,7 +399,6 @@
   </plurals>
   <string name="common_decline">Refuser</string>
   <string name="common_delete">Supprimer</string>
-  <string name="common_depositing">Dépôt en cours</string>
   <string name="common_disable">Désactiver</string>
   <string name="common_disabled">Désactivé</string>
   <string name="common_disconnect">Se déconnecter</string>
@@ -595,8 +594,6 @@
   <string name="common_warning">Alerte</string>
   <string name="common_week">semaine</string>
   <string name="common_with">avec</string>
-  <string name="common_withdrawal">Retrait</string>
-  <string name="common_withdrawing">Retrait en cours</string>
   <string name="common_yes">Oui</string>
   <string name="common_yield_mode">Mode Rendement</string>
   <string name="contract_address_copied_message">Adresse du contrat copiée !</string>
@@ -713,7 +710,6 @@
   <string name="earn_how_it_works_watch_it_grow_title">Regardez-le fructifier</string>
   <string name="earn_mostly_used">Principalement utilisé</string>
   <string name="earn_no_results">Pas de résultat</string>
-  <string name="earn_product_asset_lending">Prêt %s</string>
   <string name="earn_product_details_audits">Audits</string>
   <string name="earn_product_details_lending_no_lockups_title">Sans blocage.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">La forte liquidité d\'Aave permet de retirer votre ETH à la demande, dans la limite de la liquidité du protocole</string>
@@ -1429,7 +1425,6 @@
   <string name="manage_tokens_wallet_support_only_one_network_title">Le portefeuille ne prend pas en charge plus d\'un réseau</string>
   <string name="market_categories">Catégories</string>
   <string name="market_chart_bubble_no_amount">Aucun token \n/ aucune valeur</string>
-  <string name="market_chart_bubble_no_data">Aucune donnée</string>
   <string name="market_chart_bubble_total_value">Valeur totale</string>
   <string name="market_chart_can_not_load_data">Impossible de charger les données</string>
   <string name="market_chart_no_amount">Aucun token, ou leur valeur ne peut pas être déterminée</string>
@@ -3421,7 +3416,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">Vous envoyez %1$s, dont %3$s de frais %2$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d sur %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">%s est en route</string>
+  <string name="tangempay_withdraw_bank_success_title">Envoi de %s</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Votre compte</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">Compte d’un tiers</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Type de virement</string>
@@ -3455,7 +3450,6 @@
   <string name="token_button_unavailability_reason_sell_unavailable">L\'achat de %s n\'est pas pris en charge par les fournisseurs actuels mais nous travaillons à ajouter plus d\'options.</string>
   <string name="token_button_unavailability_reason_staking_unavailable">Le staking de %s n\'est pas pris en charge par les fournisseurs actuels, mais nous travaillons à ajouter plus d\'options.</string>
   <string name="token_button_unavailability_reason_yield_supply_approval">L’autorisation a été révoquée. Vos fonds restent en mode rendement. Pour effectuer des actions, accédez au mode rendement et accordez à nouveau l’autorisation.</string>
-  <string name="token_details_balance_available">Solde disponible</string>
   <string name="token_details_balance_total">Solde total</string>
   <string name="token_details_earn_staking_subtitle_apy">Jusqu\'à %s APY</string>
   <string name="token_details_earn_title">Revenus</string>
@@ -3476,7 +3470,6 @@
     <item quantity="other">%d actives</item>
   </plurals>
   <string name="token_details_yield_enabled_title">Rendement activé</string>
-  <string name="token_market_metrics_no_data">N/A</string>
   <string name="token_receive_show_qr_code_title">Afficher le code QR</string>
   <string name="token_summary_can_not_load_token">Impossible de charger les informations du token</string>
   <string name="token_summary_galaxy_score_description">Le Galaxy Score™ combine la performance de l\'actif, le sentiment et l\'activité sociale en une note unique de 0 à 100 qui reflète la santé globale de l\'actif.\n\nUn Galaxy Score™ élevé indique que l\'actif suscite un fort engagement et un sentiment positif.\n\nLogique d\'interprétation :\nPositif ≧70\nNeutre 31–69\nNégatif ≦30\n\nSource : lunarcrush.com\nÀ titre informatif uniquement. Ne constitue pas un conseil en investissement.</string>
@@ -3506,32 +3499,20 @@
   <string name="transaction_history_awaiting_signatures">En attente de signatures</string>
   <string name="transaction_history_claiming_reward">Réclamation de récompense</string>
   <string name="transaction_history_contract_address">contrat : %s</string>
-  <string name="transaction_history_deposited">Déposé</string>
   <string name="transaction_history_empty_transactions">Vous n\'avez pas encore de transactions</string>
   <string name="transaction_history_error_failed_to_load">Échec du chargement de l\'historique des transactions.\nCliquez sur le bouton de rechargement pour mettre à jour les informations.</string>
-  <string name="transaction_history_expected_by">Attendu pour le %s</string>
-  <string name="transaction_history_fee_for_sending">Pour l\'envoi</string>
-  <string name="transaction_history_fee_for_yield_mode_deployment">Pour le déploiement du mode Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_initialization">Pour l\'initialisation du mode Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_reactivation">Pour la réactivation du mode Yield</string>
   <string name="transaction_history_lending_provider">Prêt sur Aave</string>
   <string name="transaction_history_multiple_addresses">Adresses multiples</string>
   <string name="transaction_history_not_supported_description">L\'historique des transactions n\'est actuellement pas pris en charge pour cette blockchain. Mais ne vous inquiétez pas, nous y travaillons ! En attendant, vous pouvez le vérifier dans l\'explorateur.</string>
   <string name="transaction_history_operation">Opération</string>
   <string name="transaction_history_pending_send">Envoi en attente</string>
-  <string name="transaction_history_returned">Retourné</string>
   <string name="transaction_history_staking_reward">Récompense de staking</string>
-  <string name="transaction_history_status_deposit_failed">Échec du dépôt</string>
   <string name="transaction_history_status_send_cancelled">Envoi annulé</string>
   <string name="transaction_history_status_transfer_cancelled">Transfert annulé</string>
-  <string name="transaction_history_status_withdraw_failed">Retrait échoué</string>
   <string name="transaction_history_transaction_for_address">pour : %s</string>
   <string name="transaction_history_transaction_from_address">de : %s</string>
   <string name="transaction_history_transaction_to_address">à : %s</string>
   <string name="transaction_history_transaction_validator">validateur : %s</string>
-  <string name="transaction_history_unwrapped">%s désenveloppé</string>
-  <string name="transaction_history_withdrawal_in_progress">Retrait en cours</string>
-  <string name="transaction_history_withdrawn">Retiré</string>
   <string name="transaction_notifications_warning_description">Les notifications sont activées, mais elles ne fonctionneront pas tant que vous n\'aurez pas autorisé les notifications dans les paramètres de votre appareil.</string>
   <string name="transaction_notifications_warning_title">Notifications de transaction</string>
   <string name="transfer_in_progress_title">Transfert en cours</string>
@@ -4036,7 +4017,6 @@
   <string name="yield_module_balance_info_sheet_subtitle">Vos fonds sont actuellement affectés au protocole Aave, mais vous pouvez les gérer à tout moment.</string>
   <string name="yield_module_balance_info_sheet_title">Vos %s sont déposés dans Aave.</string>
   <string name="yield_module_chart_loading_error">Impossible de charger le graphique...</string>
-  <string name="yield_module_claim_go_to_yield_button">Aller au rendement</string>
   <string name="yield_module_deposit_error_notification_title">L’approvisionnement de %1$s %2$s sur Aave est en attente.</string>
   <string name="yield_module_disable_button">Désactiver le mode rendement</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
@@ -4064,7 +4044,6 @@
   <string name="yield_module_high_network_fees_notification_description">Les frais sont plus élevés que d\'habitude car le marché est très actif. Vous pouvez procéder maintenant ou revenir plus tard lorsque les frais seront moins élevés.</string>
   <string name="yield_module_high_network_fees_notification_title">Frais de réseau élevés</string>
   <string name="yield_module_historical_returns">Rendements historiques</string>
-  <string name="yield_module_incentive_chart_average_apy">APY moyen</string>
   <string name="yield_module_main_promo_button">Essayer le Mode de rendement</string>
   <string name="yield_module_main_promo_subtitle">Faites travailler vos cryptos dormantes. Sans blocage, retirez à tout moment.</string>
   <string name="yield_module_main_promo_title">Gagnez avec vos cryptos jusqu’à %1$s%% APY</string>

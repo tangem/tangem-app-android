@@ -405,7 +405,6 @@
   </plurals>
   <string name="common_decline">拒绝</string>
   <string name="common_delete">删除</string>
-  <string name="common_depositing">存款中</string>
   <string name="common_disable">禁用</string>
   <string name="common_disabled">已禁用</string>
   <string name="common_disabling">禁用</string>
@@ -607,7 +606,6 @@
   <string name="common_warning">警告</string>
   <string name="common_week">周</string>
   <string name="common_with">与</string>
-  <string name="common_withdrawal">提款</string>
   <string name="common_withdrawing">撤回</string>
   <string name="common_yes">是</string>
   <string name="common_yield_mode">收益模式</string>
@@ -746,7 +744,6 @@
   <string name="earn_how_it_works_watch_it_grow_title">见证增长</string>
   <string name="earn_mostly_used">热门</string>
   <string name="earn_no_results">无结果</string>
-  <string name="earn_product_asset_lending">%s 借出</string>
   <string name="earn_product_details_audits">审计</string>
   <string name="earn_product_details_lending_no_lockups_title">无锁定期。</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Aave 的深度流动性意味着您的 ETH 可随时提取，但受协议流动性限制</string>
@@ -1461,7 +1458,6 @@
   <string name="manage_tokens_wallet_support_only_one_network_title">该钱包不支持多个网络</string>
   <string name="market_categories">分类</string>
   <string name="market_chart_bubble_no_amount">无代币 \n/ 资产价值</string>
-  <string name="market_chart_bubble_no_data">暂无数据</string>
   <string name="market_chart_bubble_total_value">总价值</string>
   <string name="market_chart_can_not_load_data">无法加载数据</string>
   <string name="market_chart_no_amount">没有代币，或无法确定其价值</string>
@@ -3504,7 +3500,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">您将转出 %1$s，其中包含 %2$s 手续费 %3$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">第 %1$d 步，共 %2$d 步</string>
-  <string name="tangempay_withdraw_bank_success_title">%s 正在转出</string>
+  <string name="tangempay_withdraw_bank_success_title">正在转出 %s</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">您的账户</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">第三方账户</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">转账类型</string>
@@ -3586,16 +3582,10 @@
   <string name="transaction_history_awaiting_signatures">等待签名</string>
   <string name="transaction_history_claiming_reward">领取奖励</string>
   <string name="transaction_history_contract_address">合约： %s</string>
-  <string name="transaction_history_deposited">已存款</string>
   <string name="transaction_history_disabling_yield_mode">禁用收益模式</string>
   <string name="transaction_history_earned_from_stake">质押收益</string>
   <string name="transaction_history_empty_transactions">您目前还没有任何交易记录。</string>
   <string name="transaction_history_error_failed_to_load">加载交易历史记录失败。\n点击刷新按钮更新信息。</string>
-  <string name="transaction_history_expected_by">预计到账时间：%s</string>
-  <string name="transaction_history_fee_for_sending">用于发送</string>
-  <string name="transaction_history_fee_for_yield_mode_deployment">用于收益模式部署</string>
-  <string name="transaction_history_fee_for_yield_mode_initialization">用于收益模式初始化</string>
-  <string name="transaction_history_fee_for_yield_mode_reactivation">用于收益模式重新激活</string>
   <string name="transaction_history_from_inline_address">%%image%%%s</string>
   <string name="transaction_history_lending_provider">在 Aave 上借贷</string>
   <string name="transaction_history_multiple_addresses">多个地址</string>
@@ -3603,22 +3593,16 @@
   <string name="transaction_history_operation">操作</string>
   <string name="transaction_history_pending">待定</string>
   <string name="transaction_history_pending_send">待处理的发送</string>
-  <string name="transaction_history_returned">已退回</string>
   <string name="transaction_history_rewards_restaked">奖励已再质押</string>
   <string name="transaction_history_rewards_restaking">奖励再质押</string>
   <string name="transaction_history_staking_reward">质押奖励</string>
-  <string name="transaction_history_status_deposit_failed">存款失败</string>
   <string name="transaction_history_status_send_cancelled">发送已取消</string>
   <string name="transaction_history_status_transfer_cancelled">转账已取消</string>
-  <string name="transaction_history_status_withdraw_failed">提现失败</string>
   <string name="transaction_history_to_inline_address">%%image%%%s</string>
   <string name="transaction_history_transaction_for_address">为 %s</string>
   <string name="transaction_history_transaction_from_address">来自 %s</string>
   <string name="transaction_history_transaction_to_address">到： %s</string>
   <string name="transaction_history_transaction_validator">验证节点： %s</string>
-  <string name="transaction_history_unwrapped">已解包 %s</string>
-  <string name="transaction_history_withdrawal_in_progress">提款进行中</string>
-  <string name="transaction_history_withdrawn">已提现</string>
   <string name="transaction_notifications_warning_description">通知功能已启用，但需要您在设备设置中允许通知才能生效。</string>
   <string name="transaction_notifications_warning_title">交易通知</string>
   <string name="transfer_in_progress_title">转账中</string>
@@ -4128,7 +4112,6 @@
   <string name="yield_module_balance_info_sheet_subtitle">您的资金目前已提供给 Aave 协议，但您可以随时对其进行管理。</string>
   <string name="yield_module_balance_info_sheet_title">你的 %s 提供给 Aave</string>
   <string name="yield_module_chart_loading_error">无法加载图表...</string>
-  <string name="yield_module_claim_go_to_yield_button">前往收益</string>
   <string name="yield_module_deposit_error_notification_title">供应 %1$s %2$s 到 Aave。</string>
   <string name="yield_module_disable_button">禁用收益模式</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
@@ -4156,7 +4139,6 @@
   <string name="yield_module_high_network_fees_notification_description">由于市场活跃，手续费高于平时。您可以立即进行交易，也可以稍后手续费降低时再来查看。</string>
   <string name="yield_module_high_network_fees_notification_title">高昂的网络费用</string>
   <string name="yield_module_historical_returns">历史回报</string>
-  <string name="yield_module_incentive_chart_average_apy">平均年利率</string>
   <string name="yield_module_main_promo_button">试用收益模式</string>
   <string name="yield_module_main_promo_subtitle">让闲置资产为您赚钱。无锁定期，随时可取。</string>
   <string name="yield_module_main_promo_title">用加密资产赚取最高 %1$s%% APY</string>
