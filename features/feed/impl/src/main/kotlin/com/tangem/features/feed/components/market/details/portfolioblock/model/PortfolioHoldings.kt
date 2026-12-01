@@ -7,6 +7,9 @@ import com.tangem.domain.models.wallet.isLocked
 import com.tangem.domain.tokens.GetCryptoCurrencyActionsUseCase
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,13 +52,17 @@ internal class PortfolioSwapSourceResolver @Inject constructor(
 
     suspend fun resolve(holdings: List<PortfolioHolding>): SwapSource? {
         val funded = holdings.filter { !it.userWallet.isLocked && it.status.isFunded() }
-        val sources = funded.map { holding ->
-            val reason = swapUnavailabilityReason(holding)
-            if (reason == ScenarioUnavailabilityReason.None) {
-                SwapSource.Available(holding)
-            } else {
-                SwapSource.Unavailable(holding, reason)
-            }
+        val sources = coroutineScope {
+            funded.map { holding ->
+                async {
+                    val reason = swapUnavailabilityReason(holding)
+                    if (reason == ScenarioUnavailabilityReason.None) {
+                        SwapSource.Available(holding)
+                    } else {
+                        SwapSource.Unavailable(holding, reason)
+                    }
+                }
+            }.awaitAll()
         }
 
         return sources.filterIsInstance<SwapSource.Available>().maxByFiatOrNull() ?: sources.maxByFiatOrNull()

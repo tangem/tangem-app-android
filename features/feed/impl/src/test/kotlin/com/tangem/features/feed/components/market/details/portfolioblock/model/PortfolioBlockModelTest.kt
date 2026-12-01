@@ -252,6 +252,37 @@ internal class PortfolioBlockModelTest {
         }
 
     @Test
+    fun `GIVEN no portfolios on device WHEN loaded THEN unsupported without reading the experiment`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        every { multiAccountStatusListSupplier() } returns flowOf(emptyList())
+
+        // Act
+        val actual = loadState()
+
+        // Assert
+        assertThat(actual).isInstanceOf(PortfolioBlockUM.Unsupported::class.java)
+        verify(exactly = 0) { getVariant() }
+    }
+
+    @Test
+    fun `GIVEN balance only in a locked wallet WHEN loaded THEN get token instead of swap`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(listOf(status(BigDecimal.ONE)))
+        val lockedWallet = wallet.copy(
+            scanResponse = wallet.scanResponse.copy(card = wallet.scanResponse.card.copy(wallets = emptyList())),
+        )
+        every { getUserWalletUseCase.invokeFlow(WALLET_ID) } returns flowOf(lockedWallet.right())
+
+        // Act
+        val actual = loadState()
+
+        // Assert
+        assertThat(actual).isInstanceOf(PortfolioBlockUM.GetToken::class.java)
+    }
+
+    @Test
     fun `GIVEN funded token WHEN swap clicked THEN portfolio swap event is sent`() = runTest {
         // Arrange
         givenToggle(isEnabled = true)
