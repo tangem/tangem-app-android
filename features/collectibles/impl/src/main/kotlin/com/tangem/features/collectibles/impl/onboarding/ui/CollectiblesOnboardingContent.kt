@@ -23,7 +23,7 @@ import com.tangem.common.ui.onboarding.OnboardingBenefitCard
 import com.tangem.common.ui.onboarding.OnboardingFaqItem
 import com.tangem.common.ui.onboarding.OnboardingHeadline
 import com.tangem.common.ui.onboarding.OnboardingHero
-import com.tangem.core.ui.R as UiR
+import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
 import kotlinx.collections.immutable.ImmutableList
 
@@ -56,7 +56,7 @@ internal fun CollectiblesOnboardingContent(
                 end = contentPadding.calculateEndPadding(layoutDirection),
             ),
     ) {
-        OnboardingHero(imageResId = UiR.drawable.img_collectibles_welcome_hero) {
+        OnboardingHero(imageResId = R.drawable.img_collectibles_welcome_hero) {
             OnboardingHeadline(title = state.title, subtitle = state.subtitle)
             OnboardingBenefits(benefits = state.benefits)
             OnboardingFaq(faq = state.faq)
