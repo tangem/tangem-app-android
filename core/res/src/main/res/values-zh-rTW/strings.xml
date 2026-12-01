@@ -397,6 +397,7 @@
   <string name="common_decline">拒絕</string>
   <string name="common_default">預設</string>
   <string name="common_delete">刪除</string>
+  <string name="common_depositing">存款中</string>
   <string name="common_disable">停用</string>
   <string name="common_disabled">禁用</string>
   <string name="common_disabling">正在停用</string>
@@ -564,6 +565,7 @@
   <string name="common_transferred">已轉帳</string>
   <string name="common_try_again_later">請稍後再試。</string>
   <string name="common_type">類型</string>
+  <string name="common_unable_to_load">無法載入資料…</string>
   <string name="common_understand">我了解</string>
   <string name="common_understand_continue">我已了解，繼續</string>
   <string name="common_unknown_error">發生錯誤，請再試一次。</string>
@@ -711,6 +713,7 @@
   <string name="earn_how_it_works_title">運作方式</string>
   <string name="earn_how_it_works_watch_it_grow_title">見證成長</string>
   <string name="earn_no_results">無結果</string>
+  <string name="earn_product_asset_lending">%s 借出</string>
   <string name="earn_product_details_audits">審計</string>
   <string name="earn_product_details_lending_no_lockups_title">無鎖倉限制。</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Aave 的深度流動性意味著您的 ETH 可按需取用，但受協議流動性限制</string>
@@ -909,6 +912,7 @@
   <string name="generic_error">An error occurred</string>
   <string name="generic_error_code">發生錯誤。代碼：%s。</string>
   <string name="generic_requires_memo_error">需要memo</string>
+  <string name="get_token_title">取得 %1$s</string>
   <string name="give_permission_current_transaction">交易</string>
   <string name="give_permission_policy_type_footer">授權後，您將允許智慧合約在未來的交易中使用您的代幣。</string>
   <string name="give_permission_rows_amount">數量 %s</string>
@@ -2276,6 +2280,8 @@
   <string name="selling_regional_restriction_alert_message">目前您所在的地區無法出售加密貨幣。我們正積極努力，盡快為您開放此功能，敬請期待！</string>
   <string name="selling_regional_restriction_alert_title">地區限制</string>
   <string name="send_additional_field_already_included">已包含在所輸入的地址中</string>
+  <string name="send_alert_fee_too_high_text">您的手續費金額比建議金額高出 %s 倍。請檢查並調整您的自訂設定。</string>
+  <string name="send_alert_fee_too_low_text">您指定的手續費低於建議金額，可能導致交易延遲。是否繼續？</string>
   <string name="send_alert_transaction_failed_text">原因：%1$s\n代碼：%2$s</string>
   <string name="send_alert_transaction_failed_title">交易未完成</string>
   <string name="send_amount_convert_to_another_token">兌換至其他代幣或網路</string>
@@ -2287,6 +2293,7 @@
   <string name="send_custom_evm_max_fee_footer">這是您願意為每單位 gas 支付的費用。Gas 價格越高，您的交易處理速度越快。（已包含優先手續費）</string>
   <string name="send_custom_evm_priority_fee">優先手續費</string>
   <string name="send_custom_evm_priority_fee_footer">使用者可支付給礦工或驗證者的手續費，以加快其交易被納入區塊的速度。</string>
+  <string name="send_date_format">%1$s, %2$s</string>
   <string name="send_destination_tag_field">目標標籤</string>
   <string name="send_enter_address_field">輸入地址</string>
   <string name="send_enter_address_field_ens">ENS 名稱或地址</string>
@@ -2302,6 +2309,7 @@
   <string name="send_fee_unreachable_error_text">請檢查您的網路連線</string>
   <string name="send_fee_unreachable_error_title">無法取得網路費用資訊</string>
   <string name="send_from_title">您傳送</string>
+  <string name="send_from_wallet_name">從 %s</string>
   <string name="send_gas_limit">Gas 限制</string>
   <string name="send_gas_limit_footer">這是完成一筆交易或合約所能消耗的最大 Gas 數量。Gas 上限可防止執行交易時產生意外或無限制的費用。</string>
   <string name="send_gas_price">Gas 價格</string>
@@ -2316,6 +2324,7 @@
   </plurals>
   <string name="send_nonce">Nonce</string>
   <string name="send_nonce_footer">每筆交易的唯一編號。可用於重新傳送或取消待處理的交易。</string>
+  <string name="send_nonce_hint">輸入 nonce…</string>
   <string name="send_notification_exceed_balance_text">轉帳資金不足，手續費與轉帳金額的總和超過現有餘額</string>
   <string name="send_notification_exceed_balance_title">總額超過餘額</string>
   <string name="send_notification_existential_deposit_text">帳戶餘額至少需保留 %s，以維持您的帳戶在區塊鏈上的存在，避免安全風險。此金額將保留在您的餘額中，無法提領。</string>
@@ -3244,7 +3253,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">您將轉出 %1$s，其中包含 %2$s 手續費 %3$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">第 %1$d 步，共 %2$d 步</string>
-  <string name="tangempay_withdraw_bank_success_title">正在轉出 %s</string>
+  <string name="tangempay_withdraw_bank_success_title">%s 正在轉出</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">您的帳戶</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">第三方帳戶</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">轉帳類型</string>
@@ -3320,11 +3329,13 @@
   <string name="transaction_history_awaiting_signatures">等待簽名</string>
   <string name="transaction_history_claiming_incentive_rewards">正在領取激勵獎勵</string>
   <string name="transaction_history_contract_address">合約：%s</string>
+  <string name="transaction_history_deposited">已存款</string>
   <string name="transaction_history_disabling_yield_mode">停用收益模式</string>
   <string name="transaction_history_earned_from_stake">質押收益</string>
   <string name="transaction_history_empty_transactions">您還沒有任何交易</string>
   <string name="transaction_history_enabling_yield_mode">正在啟用收益模式</string>
   <string name="transaction_history_error_failed_to_load">無法加載交易</string>
+  <string name="transaction_history_expected_by">預計於 %s 前完成</string>
   <string name="transaction_history_fee_for_operation">操作手續費</string>
   <string name="transaction_history_fee_for_operation_name">用於 %s</string>
   <string name="transaction_history_fee_for_sending">用於傳送</string>
@@ -3342,9 +3353,11 @@
   <string name="transaction_history_operation">操作</string>
   <string name="transaction_history_pending">待處理</string>
   <string name="transaction_history_pending_send">待處理的傳送</string>
+  <string name="transaction_history_returned">已退回</string>
   <string name="transaction_history_rewards_restaked">獎勵已複投質押</string>
   <string name="transaction_history_status_approve_failed">授權失敗</string>
   <string name="transaction_history_status_claiming_rewards">領取獎勵中</string>
+  <string name="transaction_history_status_deposit_failed">存款失敗</string>
   <string name="transaction_history_status_disabling_yield_mode_failed">停用收益模式失敗</string>
   <string name="transaction_history_status_enabling_yield_mode_failed">啟用收益模式失敗</string>
   <string name="transaction_history_status_incentive_rewards_claim_failed">領取激勵獎勵失敗</string>
@@ -3374,6 +3387,8 @@
   <string name="transaction_history_transaction_to_for_address">收款方：%1$s，用途：%2$s</string>
   <string name="transaction_history_unlimited">無限制</string>
   <string name="transaction_history_unlimited_amount">無限制 %s</string>
+  <string name="transaction_history_unwrapped">已解除包裝 %s</string>
+  <string name="transaction_history_withdrawal_in_progress">提款處理中</string>
   <string name="transaction_history_withdrawn">已提取</string>
   <string name="transfer_in_progress_title">轉帳進行中</string>
   <string name="transfer_min_amount_error">最低 %s</string>
