@@ -41,15 +41,15 @@
     },
     {
         "name": "AND_18247_SOLANA_GASLESS_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "AND_19141_SOLANA_GASLESS_RENT_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "TWI_1984_SOLANA_GASLESS_MIN_SWAP_AMOUNT_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "TWI_1869_GAUNTLET_VAULT_ENABLED",
