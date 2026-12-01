@@ -22,7 +22,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-internal object CollectiblesNftDetailsConverter {
+internal class CollectiblesNftDetailsConverter(private val isHotWallet: Boolean) {
 
     fun convert(
         nft: CollectibleNft?,
@@ -127,6 +127,7 @@ internal object CollectiblesNftDetailsConverter {
                 formatArgs = wrappedList(offer.amount.formatUsd()),
             ),
             isLoading = isLoading,
+            isHotWallet = isHotWallet,
         )
     }
 
