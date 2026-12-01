@@ -12,6 +12,9 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpTransfer
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
 import com.tangem.domain.tangempay.model.bankofframp.Beneficiary
+import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
+import com.tangem.domain.tangempay.model.bankofframp.OfframpEta
+import com.tangem.domain.tangempay.model.bankofframp.OfframpFee
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.bankOfframpQuote
@@ -29,6 +32,7 @@ import com.tangem.utils.time.CurrentTimeProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.launch
@@ -51,6 +55,7 @@ internal class SpeiBankWithdrawCompletionTest {
     private val moneyAccountTransfer: MoneyAccountTransfer = mockk()
     private val draft = savedRecipientDraft().copy(destination = SPEI_DESTINATION, networkFee = NETWORK_FEE)
     private val token = requireNotNull(draft.source).token
+    private val changedDestinations = mutableListOf<OfframpDestination>()
     private val changedNetworkFees = mutableListOf<BigDecimal>()
     private val sentTransfers = mutableListOf<BankOfframpTransfer>()
     private val idempotencyKeys = mutableListOf<String>()
@@ -64,6 +69,7 @@ internal class SpeiBankWithdrawCompletionTest {
         clearMocks(bankOfframpOrderRepository, moneyAccountTransfer, newRecipientListener)
         expiredQuoteCount = 0
         now = NOW
+        changedDestinations.clear()
         changedNetworkFees.clear()
         sentTransfers.clear()
         idempotencyKeys.clear()
@@ -123,7 +129,7 @@ internal class SpeiBankWithdrawCompletionTest {
         val completion = createCompletion()
         completion.prepare(draft, states::add)
         val heldWhileRequested = mutableListOf<BankOfframpQuote?>()
-        val newerQuote = quote(quoteId = "quote-2", sourceAmount = BigDecimal("606.57"))
+        val newerQuote = quote(quoteId = "quote-2", sourceAmount = BigDecimal("606.57"), feeAmount = BigDecimal("6.57"))
         coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } coAnswers {
             heldWhileRequested.add(completion.quote.value)
             newerQuote.right()
@@ -178,11 +184,14 @@ internal class SpeiBankWithdrawCompletionTest {
         ).inOrder()
     }
 
-    @Test
-    fun `GIVEN quote off the requested amount WHEN prepare THEN quote failure and no quote held`() = runTest {
+    @ParameterizedTest
+    @MethodSource("provideQuotesOffTheRequest")
+    fun `GIVEN quote off the requested amount or its own tariff WHEN prepare THEN quote failure and no quote held`(
+        offRequestQuote: BankOfframpQuote,
+    ) = runTest {
         // Arrange
         coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returns
-            quote(sourceAmount = BigDecimal("505.50")).right()
+            offRequestQuote.right()
         val completion = createCompletion()
 
         // Act
@@ -190,11 +199,122 @@ internal class SpeiBankWithdrawCompletionTest {
 
         // Assert
         assertThat(completion.quote.value).isNull()
+        assertThat(changedDestinations).isEmpty()
         assertThat(states).containsExactly(
             CompletionState.Idle,
             CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true),
         ).inOrder()
         coVerify(exactly = 0) { bankOfframpOrderRepository.createTransfer(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideQuotesAtAnotherTariff")
+    fun `GIVEN quote at another tariff WHEN prepare THEN destination takes that tariff and its amount is quoted`(
+        movingQuote: BankOfframpQuote,
+    ) = runTest {
+        // Arrange
+        val requoted = plusRequotedQuote()
+        coEvery {
+            bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), capture(idempotencyKeys))
+        } returnsMany listOf(movingQuote.right(), requoted.right())
+        val completion = createCompletion()
+
+        // Act
+        completion.prepare(draft, states::add)
+
+        // Assert
+        coVerifyOrder {
+            bankOfframpOrderRepository.createQuote(userWalletId, any(), BigDecimal("505.56"), any(), any())
+            bankOfframpOrderRepository.createQuote(userWalletId, any(), PLUS_REQUOTED_AMOUNT, any(), any())
+        }
+        assertThat(idempotencyKeys.toSet()).hasSize(2)
+        assertThat(changedDestinations).containsExactly(PLUS_DESTINATION)
+        assertThat(completion.quote.value).isEqualTo(requoted)
+        assertThat(states.last()).isEqualTo(CompletionState.Idle)
+    }
+
+    @Test
+    fun `GIVEN requote after a tariff move goes unanswered WHEN prepare THEN it is asked again under its own key`() =
+        runTest {
+            // Arrange
+            val requoted = plusRequotedQuote()
+            coEvery {
+                bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), capture(idempotencyKeys))
+            } returnsMany listOf(plusQuote().right(), OFFLINE.left(), requoted.right())
+            val completion = createCompletion()
+
+            // Act
+            completion.prepare(draft, states::add)
+
+            // Assert
+            assertThat(idempotencyKeys).hasSize(3)
+            assertThat(idempotencyKeys[1]).isEqualTo(idempotencyKeys[2])
+            assertThat(idempotencyKeys[0]).isNotEqualTo(idempotencyKeys[1])
+            assertThat(completion.quote.value).isEqualTo(requoted)
+            assertThat(changedDestinations).containsExactly(PLUS_DESTINATION)
+        }
+
+    @Test
+    fun `GIVEN no quote held WHEN complete meets a tariff move THEN the requote is held and nothing is sent`() =
+        runTest {
+            // Arrange
+            coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returnsMany
+                listOf(plusQuote().right(), plusRequotedQuote().right())
+            val completion = createCompletion()
+
+            // Act
+            completion.complete(draft, states::add)
+
+            // Assert
+            assertThat(completion.quote.value).isEqualTo(plusRequotedQuote())
+            assertThat(changedDestinations).containsExactly(PLUS_DESTINATION)
+            assertThat(states.toSet()).containsExactly(CompletionState.Idle)
+            coVerify(exactly = 0) { bankOfframpOrderRepository.createTransfer(any(), any()) }
+            coVerify(exactly = 0) { moneyAccountTransfer.send(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN tariff taken from a quote WHEN complete on the moved destination THEN the requoted amount is sent`() =
+        runTest {
+            // Arrange
+            coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returnsMany
+                listOf(plusQuote().right(), plusRequotedQuote().right())
+            coEvery { bankOfframpOrderRepository.createTransfer(userWalletId, PLUS_REQUOTED_QUOTE_ID) } returns
+                transfer(sourceAmount = PLUS_REQUOTED_AMOUNT).right()
+            val completion = createCompletion()
+            completion.prepare(draft, states::add)
+            states.clear()
+
+            // Act
+            completion.complete(draft.copy(destination = changedDestinations.single()), states::add)
+
+            // Assert
+            coVerify(exactly = 2) { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) }
+            coVerify(exactly = 1) {
+                moneyAccountTransfer.send(userWalletId, token, PLUS_REQUOTED_AMOUNT, TRANSFER_ADDRESS, NETWORK_FEE)
+            }
+            assertThat(states).containsExactly(CompletionState.Sending, CompletionState.Completed).inOrder()
+        }
+
+    @Test
+    fun `GIVEN requote at yet another tariff WHEN prepare THEN quote failure and no quote held`() = runTest {
+        // Arrange
+        val movedAgain = plusRequotedQuote().copy(
+            feeAmount = BigDecimal("10.10"),
+            fee = PLUS_TARIFF.copy(amount = BigDecimal("2")),
+        )
+        coEvery { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) } returnsMany
+            listOf(plusQuote().right(), movedAgain.right())
+        val completion = createCompletion()
+
+        // Act
+        completion.prepare(draft, states::add)
+
+        // Assert
+        assertThat(completion.quote.value).isNull()
+        assertThat(changedDestinations).containsExactly(PLUS_DESTINATION)
+        assertThat(states.last()).isEqualTo(CompletionState.Failed(PreviewFailure.General, isQuoteFailure = true))
+        coVerify(exactly = 2) { bankOfframpOrderRepository.createQuote(userWalletId, any(), any(), any(), any()) }
     }
 
     @Test
@@ -706,6 +826,7 @@ internal class SpeiBankWithdrawCompletionTest {
     private fun createCompletion() = SpeiBankWithdrawCompletion(
         userWalletId = userWalletId,
         productInstanceId = PRODUCT_INSTANCE_ID,
+        onDestinationChanged = changedDestinations::add,
         onNetworkFeeChanged = changedNetworkFees::add,
         onQuoteExpired = { expiredQuoteCount++ },
         newRecipientListener = newRecipientListener,
@@ -735,14 +856,20 @@ internal class SpeiBankWithdrawCompletionTest {
         bankAccountId: String = "acc-1",
         expiresAt: DateTime = FAR_EXPIRY,
         sourceAmount: BigDecimal = BigDecimal("505.56"),
+        feeAmount: BigDecimal? = BigDecimal("5.56"),
+        fee: OfframpFee = SPEI_DESTINATION.fee,
+        eta: OfframpEta = SPEI_DESTINATION.eta,
     ) =
         bankOfframpQuote(
             quoteId = quoteId,
             bankAccountId = bankAccountId,
+            feeAmount = feeAmount,
             sourceAmount = sourceAmount,
             destinationAmount = BigDecimal("8530.13"),
             exchangeRate = BigDecimal("17.25"),
             expiresAt = expiresAt,
+            fee = fee,
+            eta = eta,
         )
 
     private fun transfer(
@@ -755,6 +882,24 @@ internal class SpeiBankWithdrawCompletionTest {
         expiresAt = NOW.plusMinutes(30),
     )
 
+    private fun provideQuotesOffTheRequest() = listOf(
+        quote(sourceAmount = BigDecimal("505.50")),
+        quote(feeAmount = BigDecimal("200.00")),
+        quote(fee = PLUS_TARIFF),
+    )
+
+    private fun plusQuote() = quote(feeAmount = BigDecimal("5.06"), fee = PLUS_TARIFF, eta = PLUS_ETA)
+
+    private fun plusRequotedQuote() = quote(
+        quoteId = PLUS_REQUOTED_QUOTE_ID,
+        sourceAmount = PLUS_REQUOTED_AMOUNT,
+        feeAmount = BigDecimal("5.05"),
+        fee = PLUS_TARIFF,
+        eta = PLUS_ETA,
+    )
+
+    private fun provideQuotesAtAnotherTariff() = listOf(plusQuote(), plusQuote().copy(feeAmount = null))
+
     private fun provideTransfersOffTheQuote() = listOf(
         transfer(sourceAmount = BigDecimal("505.50")),
         transfer(destinationAmount = BigDecimal("8530.12")),
@@ -763,6 +908,7 @@ internal class SpeiBankWithdrawCompletionTest {
     private companion object {
         const val PRODUCT_INSTANCE_ID = "pi-1"
         const val QUOTE_ID = "quote-1"
+        const val PLUS_REQUOTED_QUOTE_ID = "quote-2"
         const val TRANSFER_ADDRESS = "0x0000000000000000000000000000000000000004"
         val NETWORK_FEE = BigDecimal("0.03")
         val NOW: DateTime = DateTime.parse("2026-11-10T10:00:00Z")
@@ -771,6 +917,10 @@ internal class SpeiBankWithdrawCompletionTest {
         val INVALID_RECIPIENT = BankOfframpError.BadRequest
         val SERVER_UNAVAILABLE = BankOfframpError.Unknown(cause = null, isOutcomeUnknown = true, errorCode = 104004006)
         val SPEI_DESTINATION = speiDestination()
+        val PLUS_TARIFF: OfframpFee = SPEI_DESTINATION.fee.copy(fixedAmount = null)
+        val PLUS_REQUOTED_AMOUNT = BigDecimal("505.05")
+        val PLUS_ETA = OfframpEta(minDays = 1, maxDays = 2)
+        val PLUS_DESTINATION: OfframpDestination = SPEI_DESTINATION.copy(fee = PLUS_TARIFF, eta = PLUS_ETA)
         val SPEI_RECIPIENT_DETAILS = BankAccountDetails(
             currency = "MXN",
             rail = BankRail.SPEI,
