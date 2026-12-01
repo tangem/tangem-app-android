@@ -13,8 +13,10 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
+import com.tangem.core.res.R
 import com.tangem.core.ui.components.bottomsheets.state.BottomSheetState
 import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.features.commonfeatures.api.addtoportfolio.AddToPortfolioComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
@@ -52,6 +54,7 @@ internal class DefaultTokenSummaryComponent @AssistedInject constructor(
                 is TokenSummaryBottomSheetConfig.ManageFunds -> manageFundsChild(config, componentContext)
                 is TokenSummaryBottomSheetConfig.AddToPortfolio -> addToPortfolioChild(componentContext)
                 is TokenSummaryBottomSheetConfig.Info -> infoChild(config)
+                is TokenSummaryBottomSheetConfig.OutlookInfo -> outlookInfoChild()
             }
         },
     )
@@ -102,6 +105,22 @@ internal class DefaultTokenSummaryComponent @AssistedInject constructor(
             }
         }
 
+    private fun outlookInfoChild(): ComposableBottomSheetComponent = object : ComposableBottomSheetComponent {
+        override fun dismiss() = model.bottomSheetNavigation.dismiss()
+
+        @Composable
+        override fun BottomSheet() {
+            InfoBottomSheet(
+                infoBottomSheetContent = InfoBottomSheetContent(
+                    title = resourceReference(R.string.token_summary_title),
+                    // TODO localise ([REDACTED_TASK_KEY])
+                    body = stringReference(OUTLOOK_INFO_TEXT),
+                ),
+                onDismiss = ::dismiss,
+            )
+        }
+    }
+
     @Composable
     override fun Title(bottomSheetState: State<BottomSheetState>) {
         val uiState by model.uiState.collectAsStateWithLifecycle()
@@ -138,3 +157,8 @@ internal class DefaultTokenSummaryComponent @AssistedInject constructor(
         ): DefaultTokenSummaryComponent
     }
 }
+
+private const val OUTLOOK_INFO_TEXT = "This outlook sums up the 5 indicators below for the selected period. " +
+    "Each Positive indicator moves the marker one step right, each Negative one moves it one step left, " +
+    "and Neutral ones don't move it. Tap \"Info\" next to an indicator to see how it's calculated. " +
+    "For information only. Not financial advice."
