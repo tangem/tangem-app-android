@@ -124,6 +124,7 @@ import com.tangem.domain.tokens.UpdateDelayedNetworkStatusUseCase
 import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.transaction.combineTransactionFees
 import com.tangem.domain.transaction.error.GetFeeError
+import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.transaction.models.AssetRequirementsCondition
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.isGasless
@@ -1989,6 +1990,7 @@ internal class SwapModel @Inject constructor(
                             isSwapAttemptAlert = true,
                             providerName = provider.name,
                             amountCurrency = fromSwapCurrencyStatus.currency,
+                            onDismiss = { refreshBalanceIfMaybeSent(swapTransactionState) },
                         )
                     }
                     is SwapTransactionState.TangemPayWithdrawalData -> {
@@ -2921,12 +2923,13 @@ internal class SwapModel @Inject constructor(
         providerName: String? = null,
         amountCurrency: CryptoCurrency? = null,
         onSupportClick: (String) -> Unit = ::onFailedTxEmailClick,
+        onDismiss: () -> Unit = {},
     ) {
         val errorAlert = SwapTransactionErrorStateConverter(
             isSwapAttemptAlert = isSwapAttemptAlert,
             providerName = providerName,
             amountCurrency = amountCurrency,
-            onDismiss = {},
+            onDismiss = onDismiss,
             onSupportClick = onSupportClick,
         ).convert(error)
         errorAlert?.let { messageSender.send(it) }
@@ -3735,11 +3738,35 @@ internal class SwapModel @Inject constructor(
         }
     }
 
-    private suspend fun updateForBalance(userWalletId: UserWalletId, network: Network) {
+    /**
+     * A sponsored swap the gasless service may have broadcast is usually reported when the connection drops, so the
+     * refresh done at send time fails too. Refreshing once the alert is closed shows the spent balance or the
+     * pending transaction, which blocks sending the same swap again.
+     */
+    private fun refreshBalanceIfMaybeSent(error: SwapTransactionState.Error) {
+        val gaslessError = (error as? SwapTransactionState.Error.SolanaGaslessError)?.error
+        if (gaslessError !is SolanaGaslessError.MaybeSent) return
+        val fromSwapCurrencyStatus = dataState.fromSwapCurrencyStatus ?: return
+        modelScope.launch {
+            withContext(NonCancellable) {
+                updateForBalance(
+                    userWalletId = fromSwapCurrencyStatus.userWalletId,
+                    network = fromSwapCurrencyStatus.currency.network,
+                    delayMillis = 0L,
+                )
+            }
+        }
+    }
+
+    private suspend fun updateForBalance(
+        userWalletId: UserWalletId,
+        network: Network,
+        delayMillis: Long = UPDATE_BALANCE_DELAY_MILLIS,
+    ) {
         updateDelayedCurrencyStatusUseCase(
             userWalletId = userWalletId,
             network = network,
-            delayMillis = UPDATE_BALANCE_DELAY_MILLIS,
+            delayMillis = delayMillis,
         )
         balanceContributionsRefresher(userWalletId = userWalletId, network = network)
     }
