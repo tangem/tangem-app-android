@@ -26,7 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.tangem.core.decompose.ui.stack.WithStackAnimationScope
@@ -170,7 +172,8 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         }
 
         WithStackAnimationScope(item.direction.takeUnless { isTransitionIdle }, transition) {
-            Box(modifier = item.animator?.run { animate(item.direction) } ?: Modifier) {
+            val animatorModifier = item.animator?.run { animate(item.direction) } ?: Modifier
+            Box(modifier = if (item.isHeld) animatorModifier.inert() else animatorModifier) {
                 content(item.child)
             }
         }
@@ -501,6 +504,16 @@ internal class DefaultStackAnimation<C : Any, T : Any>(
         }
     }
 }
+
+/** A held child only shows through the overlay above it: it takes no touches and is hidden from accessibility. */
+private fun Modifier.inert(): Modifier = clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
 
 @Composable
 private fun Overlay(modifier: Modifier = Modifier) {

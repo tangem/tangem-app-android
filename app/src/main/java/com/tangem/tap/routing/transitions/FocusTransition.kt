@@ -1,5 +1,6 @@
 package com.tangem.tap.routing.transitions
 
+import android.os.Build
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloat
@@ -70,12 +71,14 @@ private class FocusBackAnimator : StackAnimator {
             closeSpec = designSpring(durationSeconds = 0.36),
         )
         val scrimColor = TangemTheme.colors3.bg.primary
+        // BlurEffect needs API 31; without the blur the screen behind would read through the focused screen.
+        val scrimAlpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.6F else 0.95F
 
         return Modifier
             .graphicsLayer { blur(radiusDp = progress.value * 22F) }
             .drawWithContent {
                 drawContent()
-                drawRect(color = scrimColor, alpha = progress.value * 0.6F)
+                drawRect(color = scrimColor, alpha = progress.value * scrimAlpha)
             }
     }
 }
