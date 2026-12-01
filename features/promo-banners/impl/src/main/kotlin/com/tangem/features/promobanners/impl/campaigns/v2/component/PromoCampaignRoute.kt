@@ -1,6 +1,6 @@
 package com.tangem.features.promobanners.impl.campaigns.v2.component
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 /** Steps of the campaign sheet, stacked inside its one modal. */
 internal enum class PromoCampaignRoute : Route {

@@ -1,8 +1,8 @@
 package com.tangem.features.survey.impl.nativesurvey.opener
 
 import com.tangem.core.decompose.di.GlobalUiMessageSender
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference

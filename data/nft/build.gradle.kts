@@ -22,7 +22,6 @@ dependencies {
 
     // region Other libraries
     implementation(deps.arrow.core)
-    api(deps.moshi)
     implementation(deps.androidx.datastore.base)
     implementation(deps.androidx.datastore.core)
     kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
@@ -40,7 +39,6 @@ dependencies {
     // region Project - Core
     api(projects.core.utils)
     implementation(projects.core.local)
-    implementation(projects.core.remote)
     implementation(projects.core.res)
     // endregion
 
@@ -62,12 +60,12 @@ dependencies {
     // endregion
 
     // region Tests
-    testImplementation(deps.moshi.adapters)
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)
     testImplementation(deps.test.truth)
     testImplementation(projects.common.test)
+    testImplementation(projects.core.remote)
     testImplementation(projects.test.core)
     // endregion
 }

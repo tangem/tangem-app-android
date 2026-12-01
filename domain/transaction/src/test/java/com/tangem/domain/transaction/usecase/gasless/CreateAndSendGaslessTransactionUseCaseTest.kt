@@ -11,8 +11,10 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
+import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.models.tron.TronGaslessQuote
 import io.mockk.coEvery
@@ -165,7 +167,68 @@ internal class CreateAndSendGaslessTransactionUseCaseTest {
             assertThat(actual).isEqualTo(TX_HASH.right())
         }
 
+    @Test
+    fun `GIVEN an EVM gasless fee WHEN sendTracked THEN the EVM flow sends it with the nonce and the listener`() =
+        runTest {
+            // Arrange
+            val fee = TransactionFeeExtended(
+                transactionFee = TransactionFee.Single(normal = mockk<Fee.Ethereum.TokenCurrency>()),
+                feeTokenId = usdtCurrency.id,
+                gaslessProtocolData = GaslessProtocolData.Evm,
+            )
+            val onSigned: suspend (GaslessSignedMessage) -> Unit = {}
+            coEvery {
+                evmUseCase.sendTracked(userWallet, bareYieldSendTransaction(), fee, EXECUTOR_NONCE, onSigned)
+            } returns TX_HASH.right()
+
+            // Act
+            val actual = useCase.sendTracked(
+                userWallet = userWallet,
+                transactionData = wrappedYieldSendTransaction(),
+                fee = fee,
+                executorNonce = EXECUTOR_NONCE,
+                onSigned = onSigned,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(TX_HASH.right())
+        }
+
+    @Test
+    fun `GIVEN a fee of another protocol WHEN sendTracked THEN not sent and no flow runs`() = runTest {
+        // Arrange
+        val fee = TransactionFeeExtended(
+            transactionFee = TransactionFee.Single(
+                normal = Fee.Common(amount = Amount(blockchain = Blockchain.Solana, value = BigDecimal.ZERO)),
+            ),
+            feeTokenId = solCurrency.id,
+            gaslessProtocolData = GaslessProtocolData.Solana(
+                feePayer = "FeePayer",
+                network = mockk(),
+                isRentSponsored = false,
+            ),
+        )
+
+        // Act
+        val actual = useCase.sendTracked(
+            userWallet = userWallet,
+            transactionData = transactionData,
+            fee = fee,
+            executorNonce = null,
+        ) {}
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            GaslessSendFailure.NotSent(
+                SendTransactionError.DataError("Tracked gasless send supports the EVM protocol only"),
+            ).left(),
+        )
+        coVerify(exactly = 0) { evmUseCase.sendTracked(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { solanaUseCase(any(), any(), any()) }
+    }
+
     private companion object {
         const val TX_HASH = "0xhash"
+        val EXECUTOR_NONCE: BigInteger = BigInteger.valueOf(7)
     }
 }

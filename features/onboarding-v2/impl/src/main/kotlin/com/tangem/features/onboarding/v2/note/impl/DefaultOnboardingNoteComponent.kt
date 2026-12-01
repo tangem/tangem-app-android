@@ -16,8 +16,8 @@ import com.arkivanov.essenty.instancekeeper.getOrCreateSimple
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.childByContext
 import com.tangem.core.decompose.model.getOrCreateModel
-import com.tangem.core.decompose.navigation.inner.InnerNavigation
-import com.tangem.core.decompose.navigation.inner.InnerNavigationState
+import com.tangem.features.onboarding.v2.common.navigation.InnerNavigation
+import com.tangem.features.onboarding.v2.common.navigation.InnerNavigationState
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.onboarding.v2.done.api.OnboardingDoneComponent

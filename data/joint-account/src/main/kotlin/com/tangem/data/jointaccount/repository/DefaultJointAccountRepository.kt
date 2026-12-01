@@ -4,8 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
-import com.squareup.moshi.Moshi
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.response.NetworkErrorBodyDecoder
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -61,13 +60,13 @@ internal class DefaultJointAccountRepository @Inject constructor(
     private val operationConverter: JointOperationConverter,
     private val store: JointAccountsStore,
     private val dispatchers: CoroutineDispatcherProvider,
-    @NetworkMoshi private val moshi: Moshi,
+    errorBodyDecoder: NetworkErrorBodyDecoder,
 ) : JointAccountRepository {
 
     private val logger = TangemLogger.withTag(tag = TAG)
-    private val createErrorConverter = JointOperationCreateErrorConverter(moshi)
+    private val createErrorConverter = JointOperationCreateErrorConverter(errorBodyDecoder)
     private val signErrorConverter = JointOperationSignErrorConverter()
-    private val walletNotLinkedResolver = JointWalletNotLinkedResolver(moshi)
+    private val walletNotLinkedResolver = JointWalletNotLinkedResolver(errorBodyDecoder)
     private val rejectErrorConverter = JointOperationRejectErrorConverter(walletNotLinkedResolver)
 
     override suspend fun getFreeOwnerDerivationIndex(userWalletId: UserWalletId): Int {

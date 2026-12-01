@@ -72,3 +72,15 @@ fun Throwable.mapToGaslessSendError(): SendTransactionError = when (this) {
     )
     else -> SendTransactionError.DataError(message)
 }
+
+fun Throwable.mapToGaslessSendFailure(isRequestStarted: Boolean): GaslessSendFailure {
+    val error = mapToGaslessSendError()
+    val serviceException = this as? GaslessServiceException
+    val serviceErrorCode = serviceException?.errorCode
+    return when {
+        !isRequestStarted && error is SendTransactionError.UserCancelledError -> GaslessSendFailure.Cancelled
+        !isRequestStarted -> GaslessSendFailure.NotSent(error, serviceErrorCode)
+        serviceException?.isRefusedBeforeBroadcast == true -> GaslessSendFailure.NotSent(error, serviceErrorCode)
+        else -> GaslessSendFailure.OutcomeUnknown(error, serviceErrorCode)
+    }
+}

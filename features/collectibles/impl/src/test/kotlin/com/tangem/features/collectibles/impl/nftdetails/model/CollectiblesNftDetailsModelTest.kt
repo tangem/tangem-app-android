@@ -10,8 +10,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -128,8 +128,7 @@ internal class CollectiblesNftDetailsModelTest {
     inner class Load {
 
         @Test
-        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() =
-            runTest {
+        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() = runTest {
                 // Act
                 val model = startModel()
 
@@ -252,7 +251,9 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                     router.pop()
                 }
             }
@@ -384,7 +385,9 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
-                assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
+                assertThat(
+                    shownSheet,
+                ).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
             }
@@ -451,7 +454,9 @@ internal class CollectiblesNftDetailsModelTest {
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                 }
                 verify(exactly = 0) { router.pop() }
             }
@@ -540,6 +545,7 @@ internal class CollectiblesNftDetailsModelTest {
                 formatArgs = wrappedList("$42.50"),
             ),
             isLoading = false,
+            isHotWallet = false,
         )
         val SALE_SUCCESS_MESSAGE = resourceReference(
             id = R.string.collectibles_open_pack_sell_back_success,

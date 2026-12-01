@@ -12,8 +12,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import com.tangem.common.ui.onboarding.OnboardingFooter
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds.image.TangemIconUM
-import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.annotatedReference
 import com.tangem.core.ui.extensions.resolveAnnotatedReference
@@ -22,8 +20,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.core.ui.res.TangemTheme
-import com.tangem.core.ui.res.generated.icons.Icons
-import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesSignButton
 import com.tangem.features.collectibles.impl.onboarding.ui.state.CollectiblesOnboardingUM
 
 /**
@@ -55,12 +52,10 @@ internal fun CollectiblesOnboardingFooter(
             textAlign = TextAlign.Center,
         )
 
-        TangemButton(
+        CollectiblesSignButton(
             modifier = Modifier.fillMaxWidth(),
-            size = TangemButton.Size.X12,
-            variant = TangemButton.Variant.Primary,
+            isHotWallet = state.isHotWallet,
             isLoading = state.isCreatingAccount,
-            iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24),
             text = state.createAccountButtonText,
             contentDescription = if (state.isCreatingAccount) stringResourceSafe(R.string.common_in_progress) else null,
             onClick = state.onCreateAccountClick,

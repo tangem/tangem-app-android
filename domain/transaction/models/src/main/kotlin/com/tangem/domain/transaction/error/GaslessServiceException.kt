@@ -20,4 +20,6 @@ class GaslessServiceException(
     cause: Throwable? = null,
     val tronActivationRefusal: TronActivationRefusal? = null,
     val tronAllowanceTooHigh: TronAllowanceTooHigh? = null,
+    val errorCode: String? = null,
+    val isRefusedBeforeBroadcast: Boolean = false,
 ) : Exception(message, cause)

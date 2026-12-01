@@ -2,7 +2,9 @@ package com.tangem.datasource.api.tangemTech.models.adoffer
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class AdOfferResponse(
     @Json(name = "key") val key: String,
