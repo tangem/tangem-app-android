@@ -1,7 +1,6 @@
 package com.tangem.data.account.repository
 
 import androidx.datastore.core.DataStore
-import com.squareup.moshi.JsonClass
 import com.tangem.data.account.converter.toAccountId
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
@@ -80,7 +79,6 @@ internal class DefaultAccountsExpandedRepository constructor(
 }
 
 @Serializable
-@JsonClass(generateAdapter = true)
 internal data class AccountsExpandedDTO(
     val accountId: String,
     val isExpanded: Boolean,

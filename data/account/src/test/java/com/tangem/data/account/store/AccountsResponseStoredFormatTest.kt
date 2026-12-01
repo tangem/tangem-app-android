@@ -1,47 +1,23 @@
 package com.tangem.data.account.store
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.adapter
 import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.GetWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 /**
- * Guards the stored format of the wallet accounts response: files written by the Moshi serializer must read back
- * unchanged after the store moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still
- * used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the wallet accounts response: files written by the Moshi serializer before the store
+ * moved to kotlinx must read back unchanged, and new writes keep that format.
  *
  * Values are also compared by `toString`, because [UserTokensResponse.Token.equals] ignores most of its fields.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class AccountsResponseStoredFormatTest {
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN response WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<GetWalletAccountsResponse?>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN response is kept`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<GetWalletAccountsResponse?>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual.toString()).isEqualTo(model.value.toString())
-    }
 
     @ParameterizedTest
     @ProvideTestModels

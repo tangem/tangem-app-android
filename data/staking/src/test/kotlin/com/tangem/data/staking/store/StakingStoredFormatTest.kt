@@ -1,11 +1,6 @@
 package com.tangem.data.staking.store
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.FromJson
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.ToJson
-import com.squareup.moshi.adapter
-import com.tangem.grow.datasource.stakekit.addStakeKitEnumFallbackAdapters
 import com.tangem.grow.datasource.stakekit.models.request.Address
 import com.tangem.grow.datasource.stakekit.models.response.model.AddressArgumentDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.BalanceDTO
@@ -15,7 +10,6 @@ import com.tangem.grow.datasource.stakekit.models.response.model.YieldBalanceWra
 import com.tangem.grow.datasource.stakekit.models.response.model.YieldDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingActionTypeDTO
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import org.joda.time.DateTime
@@ -26,42 +20,14 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Guards the stored format of the staking yields and balances: files written by the Moshi serializer must read back
- * unchanged after the stores moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still
- * used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the staking yields and balances: files written by the Moshi serializer before the stores
+ * moved to kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 internal class StakingStoredFormatTest {
-
-    /** Mirrors the production Moshi: Joda dates as `DateTime.toString()` and the StakeKit enum fallbacks. */
-    private val moshi: Moshi = legacyDataStoreMoshi.newBuilder()
-        .add(DateTimeAdapter)
-        .addStakeKitEnumFallbackAdapters()
-        .build()
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Yields {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN yields WHEN encoded by Moshi THEN matches the stored format`(model: YieldsModel) {
-            // Act
-            val actual = moshi.adapter<List<YieldDTO>>().toJson(model.value)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.json)
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN stored format WHEN decoded by Moshi THEN yields are kept`(model: YieldsModel) {
-            // Act
-            val actual = moshi.adapter<List<YieldDTO>>().fromJson(model.json)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.value)
-        }
 
         @ParameterizedTest
         @ProvideTestModels
@@ -92,26 +58,6 @@ internal class StakingStoredFormatTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Balances {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN balances WHEN encoded by Moshi THEN matches the stored format`(model: BalancesModel) {
-            // Act
-            val actual = moshi.adapter<Map<String, Set<YieldBalanceWrapperDTO>>>().toJson(model.value)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.json)
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN stored format WHEN decoded by Moshi THEN balances are kept`(model: BalancesModel) {
-            // Act
-            val actual = moshi.adapter<Map<String, Set<YieldBalanceWrapperDTO>>>().fromJson(model.json)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.value)
-        }
 
         @ParameterizedTest
         @ProvideTestModels
@@ -156,14 +102,6 @@ internal class StakingStoredFormatTest {
     data class YieldsModel(val value: List<YieldDTO>, val json: String)
 
     data class BalancesModel(val value: Map<String, Set<YieldBalanceWrapperDTO>>, val json: String)
-
-    private object DateTimeAdapter {
-        @FromJson
-        fun fromJson(value: String): DateTime = DateTime.parse(value)
-
-        @ToJson
-        fun toJson(value: DateTime): String = value.toString()
-    }
 
     private companion object {
         val TOKEN = TokenDTO(

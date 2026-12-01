@@ -23,7 +23,6 @@ dependencies {
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.atomic)
     implementation(deps.arrow.core)
-    implementation(deps.moshi)
     kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
     // endregion
 
