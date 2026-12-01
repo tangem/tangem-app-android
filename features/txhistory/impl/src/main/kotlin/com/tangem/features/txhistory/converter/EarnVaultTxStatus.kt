@@ -44,7 +44,7 @@ internal fun EarnVaultOperation.toTitle(coinSymbol: String): TextReference = whe
 }
 
 internal fun EarnVaultOperation.expectedByText(): TextReference? {
-    val expectedBy = expectedByMillis?.takeIf { status == OpStatus.WITHDRAWAL_IN_PROGRESS } ?: return null
+    val expectedBy = expectedByMillis?.takeIf { isQueued && status == OpStatus.WITHDRAWAL_IN_PROGRESS } ?: return null
     return resourceReference(R.string.transaction_history_expected_by, wrappedList(headerSubtitle(expectedBy)))
 }
 

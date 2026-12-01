@@ -88,7 +88,7 @@ val TxHistoryInfo.explorerHash: String?
         }
         is ExpressTx -> txInfo?.explorerHash ?: matchHash
         is JointOperationTx -> txInfo?.explorerHash ?: operation.txHash
-        is EarnVaultTx -> mainLeg?.txInfo?.txHash ?: operation.txHash
+        is EarnVaultTx -> mainLeg?.txInfo?.txHash ?: operation.txHash ?: legs.firstOrNull()?.txInfo?.txHash
     }
 
 /**

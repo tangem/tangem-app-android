@@ -137,6 +137,29 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
     }
 
     @Test
+    fun `GIVEN instant withdrawal in progress with an expected time WHEN convert THEN no expected time`() {
+        // Arrange
+        val vaultTx = vaultTx(
+            type = EarnVaultOperation.Type.WITHDRAW,
+            status = EarnVaultOperation.Status.WITHDRAWAL_IN_PROGRESS,
+            expectedByMillis = EXPECTED_BY,
+            isQueued = false,
+        )
+
+        // Act
+        val result = converter.convert(vaultTx)
+
+        // Assert
+        val expected = expectedUM(
+            icon = TxIcon.Vector(Icons.ic_arrow_down_20),
+            status = Status.Unconfirmed,
+            title = resourceReference(R.string.transaction_history_withdrawal_in_progress),
+            amount = "+ 1.50 ETH",
+        )
+        assertThat(result).isEqualTo(expected)
+    }
+
+    @Test
     fun `GIVEN completed withdrawal with an expected time WHEN convert THEN no expected time`() {
         // Arrange
         val vaultTx = vaultTx(
@@ -289,6 +312,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
         status: EarnVaultOperation.Status,
         receivedAmount: BigDecimal? = null,
         expectedByMillis: Long? = null,
+        isQueued: Boolean = expectedByMillis != null,
         legs: List<OnChainTx.BSDK> = emptyList(),
     ) = EarnVaultTx(
         operation = MockEarnVault.createEarnVaultOperation(
@@ -298,7 +322,7 @@ internal class EarnVaultTxToDetailsUMConverterTest : TxDetailsConverterTestBase(
             receivedAmount = receivedAmount,
             txHash = TX_HASH,
             stepTxHashes = listOf(APPROVE_HASH),
-            isQueued = expectedByMillis != null,
+            isQueued = isQueued,
             submittedAtMillis = SUBMITTED_AT,
             expectedByMillis = expectedByMillis,
         ),
