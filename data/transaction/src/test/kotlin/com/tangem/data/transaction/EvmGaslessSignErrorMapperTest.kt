@@ -39,7 +39,6 @@ internal class EvmGaslessSignErrorMapperTest {
             "DEVICE_RISK_TIER_NOT_ALLOWED",
             "FORBIDDEN",
             "RATE_LIMIT_EXCEEDED",
-            "CONFLICT",
         ],
     )
     fun `GIVEN client error with a code raised before broadcast WHEN map THEN refused before broadcast`(code: String) {
@@ -73,6 +72,7 @@ internal class EvmGaslessSignErrorMapperTest {
             "INTERNAL_ERROR",
             "RPC_ERROR",
             "NONCE_LOCK_FAILED",
+            "CONFLICT",
         ],
     )
     fun `GIVEN client error with a code not proving refusal WHEN map THEN broadcast is not ruled out`(code: String) {
