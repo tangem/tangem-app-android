@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -47,6 +48,28 @@ internal class TangemAFDeepLinkListenerTest {
             verify(inverse = true) { firstLinkParamsHandler.handle(deepLink = any()) }
             verify(inverse = true) { secondLinkParamsHandler.handle(deepLink = any()) }
         }
+    }
+
+    @Test
+    fun `GIVEN a link params handler throws WHEN onDeepLinking THEN the next handler still gets the link`() {
+        // Arrange
+        every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
+        val deepLinkResult = createFoundResult(
+            deepLinkValue = null,
+            afDp = null,
+            refcode = null,
+            campaign = null,
+            uid = null,
+            extraPromoCode = "SEEDLESS",
+            deliveryPromoCode = null,
+            isDeferred = false,
+        )
+
+        // Act
+        listener.onDeepLinking(p0 = deepLinkResult)
+
+        // Assert
+        verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
     }
 
     private fun provideTestModels() = listOf(

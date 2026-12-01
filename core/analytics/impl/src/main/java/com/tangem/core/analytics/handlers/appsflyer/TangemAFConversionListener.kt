@@ -30,7 +30,10 @@ internal class TangemAFConversionListener @Inject constructor(
         // The SDK replays the cached install payload on every app open; only the first launch carries a new click
         if (conversionData[IS_FIRST_LAUNCH]?.toString() == "true") {
             val deepLink = conversionData.toDeferredDeepLink()
-            linkParamsHandlers.forEach { it.handle(deepLink = deepLink) }
+            linkParamsHandlers.forEach { handler ->
+                runCatching { handler.handle(deepLink = deepLink) }
+                    .onFailure { TangemLogger.e("AppsFlyer link params handler failed", it) }
+            }
         }
     }
 

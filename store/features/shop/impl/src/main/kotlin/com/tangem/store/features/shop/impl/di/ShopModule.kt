@@ -3,8 +3,8 @@ package com.tangem.store.features.shop.impl.di
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.domain.wallets.usecase.TangemShopOpener
-import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
-import com.tangem.store.features.shop.impl.DefaultShopPromoCodesFeatureToggles
+import com.tangem.store.features.shop.api.ShopFeatureToggles
+import com.tangem.store.features.shop.impl.DefaultShopFeatureToggles
 import com.tangem.store.features.shop.impl.DefaultTangemShopOpener
 import com.tangem.store.features.shop.impl.ShopPromoCodesLinkParamsHandler
 import dagger.Binds
@@ -31,10 +31,8 @@ internal interface ShopModule {
 
         @Provides
         @Singleton
-        fun provideShopPromoCodesFeatureToggles(
-            featureTogglesManager: FeatureTogglesManager,
-        ): ShopPromoCodesFeatureToggles {
-            return DefaultShopPromoCodesFeatureToggles(featureTogglesManager)
+        fun provideShopFeatureToggles(featureTogglesManager: FeatureTogglesManager): ShopFeatureToggles {
+            return DefaultShopFeatureToggles(featureTogglesManager)
         }
     }
 }

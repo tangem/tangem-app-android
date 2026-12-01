@@ -24,7 +24,10 @@ internal class TangemAFDeepLinkListener @Inject constructor(
 
                 val appsFlyerDeepLink = deepLink.toAppsFlyerDeepLink()
                 deepLinkHandler.handle(deepLink = appsFlyerDeepLink)
-                linkParamsHandlers.forEach { it.handle(deepLink = appsFlyerDeepLink) }
+                linkParamsHandlers.forEach { handler ->
+                    runCatching { handler.handle(deepLink = appsFlyerDeepLink) }
+                        .onFailure { TangemLogger.e("AppsFlyer link params handler failed", it) }
+                }
             }
             DeepLinkResult.Status.NOT_FOUND -> TangemLogger.i("No deep link found")
             DeepLinkResult.Status.ERROR -> TangemLogger.e("Deep link error: ${p0.error}")
