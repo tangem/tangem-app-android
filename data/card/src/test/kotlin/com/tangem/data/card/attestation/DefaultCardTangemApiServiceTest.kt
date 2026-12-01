@@ -1,7 +1,7 @@
 package com.tangem.data.card.attestation
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
+import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -28,7 +28,7 @@ internal class DefaultCardTangemApiServiceTest {
 
     private val service = DefaultCardTangemApiService(
         api = api,
-        moshi = Moshi.Builder().build(),
+        json = NetworkJsonFactory.create(),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 
@@ -81,6 +81,20 @@ internal class DefaultCardTangemApiServiceTest {
             imageLargeSignature = "ls",
         )
         assertThat(actual).isEqualTo(TangemApiResult.Success(expected))
+    }
+
+    @Test
+    fun `GIVEN artworks body without large image WHEN getCardArtworks THEN failure`() = runTest {
+        // Arrange
+        coEvery { api.getCardArtworks(CARD_ID, CARD_PUBLIC_KEY) } returns success(
+            """{"image_small_url":"s","image_small_signature":"ss","image_large_signature":"ls"}""",
+        )
+
+        // Act
+        val actual = service.getCardArtworks(CARD_ID, CARD_PUBLIC_KEY)
+
+        // Assert
+        assertThat(actual).isInstanceOf(TangemApiResult.Failure::class.java)
     }
 
     private fun provideTestModels(): List<VerificationModel> {

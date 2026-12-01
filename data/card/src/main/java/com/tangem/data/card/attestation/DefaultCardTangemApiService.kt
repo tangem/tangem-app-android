@@ -1,7 +1,6 @@
 package com.tangem.data.card.attestation
 
-import com.squareup.moshi.Moshi
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.json.NetworkJson
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError.HttpException
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -14,6 +13,7 @@ import com.tangem.operations.attestation.api.models.CardVerificationInfo
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.runSuspendCatching
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -22,7 +22,7 @@ import javax.inject.Inject
 /** Serves the Card SDK's Tangem API calls through the app's session-authenticated client. */
 internal class DefaultCardTangemApiService @Inject constructor(
     private val api: CardVerificationApi,
-    @NetworkMoshi private val moshi: Moshi,
+    @NetworkJson private val json: Json,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : TangemApiService {
 
@@ -71,7 +71,7 @@ internal class DefaultCardTangemApiService @Inject constructor(
                 if (body.isBlank()) {
                     TangemApiResult.NotFound
                 } else {
-                    runSuspendCatching { requireNotNull(moshi.adapter(DTO::class.java).fromJson(body)) }
+                    runSuspendCatching { json.decodeFromString<DTO>(body) }
                         .fold(
                             onSuccess = { TangemApiResult.Success(convert(it)) },
                             onFailure = { TangemApiResult.Failure(it) },
