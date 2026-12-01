@@ -11,9 +11,3 @@ data class AdOfferUM(
     val disclaimer: String?,
     val image: Bitmap,
 )
-
-/** [isFirstShow] is true only for the start screen that showed the offer first in this process. */
-data class StartScreenAdOffer(
-    val offer: AdOfferUM,
-    val isFirstShow: Boolean,
-)
