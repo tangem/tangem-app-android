@@ -1,7 +1,7 @@
 package com.tangem.data.txhistory.repository
 
 import arrow.core.Either
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ETAG_HEADER
@@ -28,7 +28,7 @@ import javax.inject.Inject
 internal class DefaultJointOperationHistoryRepository @Inject constructor(
     private val jointAccountApi: JointAccountApi,
     private val jointOperationDao: JointOperationDao,
-    errorBodyDecoder: NetworkJsonDecoder,
+    errorBodyDecoder: NetworkJsonCodec,
 ) : JointOperationHistoryRepository {
 
     private val finishedConverter = FinishedJointOperationConverter()

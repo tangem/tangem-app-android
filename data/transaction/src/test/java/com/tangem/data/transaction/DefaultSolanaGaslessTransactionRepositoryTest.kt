@@ -23,7 +23,7 @@ import com.tangem.grow.datasource.gasless.models.solana.SolanaFeePayerResponse
 import com.tangem.grow.datasource.gasless.models.solana.SolanaSubmitRequestBody
 import com.tangem.grow.datasource.gasless.models.solana.SolanaSubmitResponse
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -60,7 +60,7 @@ internal class DefaultSolanaGaslessTransactionRepositoryTest {
         repository = DefaultSolanaGaslessTransactionRepository(
             api = api,
             walletManagersFacade = walletManagersFacade,
-            errorBodyDecoder = createNetworkJsonDecoder(),
+            errorBodyDecoder = createNetworkJsonCodec(),
             dispatchers = TestingCoroutineDispatcherProvider(),
             elapsedRealtimeMillis = { nowMillis },
         )

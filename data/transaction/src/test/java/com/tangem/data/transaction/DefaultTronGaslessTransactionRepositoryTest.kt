@@ -27,7 +27,7 @@ import com.tangem.domain.transaction.models.tron.TronGaslessApprove
 import com.tangem.domain.transaction.models.tron.TronGaslessApproveEstimateParams
 import com.tangem.domain.transaction.models.tron.TronGaslessEstimateParams
 import com.tangem.domain.walletmanager.WalletManagersFacade
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -48,7 +48,7 @@ internal class DefaultTronGaslessTransactionRepositoryTest {
     private val repository = DefaultTronGaslessTransactionRepository(
         api = api,
         walletManagersFacade = walletManagersFacade,
-        errorBodyDecoder = createNetworkJsonDecoder(),
+        errorBodyDecoder = createNetworkJsonCodec(),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
 

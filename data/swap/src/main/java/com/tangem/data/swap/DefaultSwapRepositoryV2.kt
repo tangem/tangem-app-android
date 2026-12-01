@@ -5,7 +5,7 @@ import arrow.core.some
 import arrow.core.toOption
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.swap.converter.SwapDataConverter
@@ -58,7 +58,7 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
     private val singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
     private val walletManagersFacade: WalletManagersFacade,
-    private val jsonDecoder: NetworkJsonDecoder,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepositoryV2 {
 
     private val swapDataConverter = SwapDataConverter()

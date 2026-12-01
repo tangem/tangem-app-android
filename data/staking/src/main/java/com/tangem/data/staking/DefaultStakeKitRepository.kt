@@ -11,7 +11,7 @@ import com.tangem.blockchainsdk.utils.fromNetworkId
 import com.tangem.blockchainsdk.utils.toBlockchain
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toCompressedPublicKey
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.data.staking.converters.StakingValidatorEntityConverter
 import com.tangem.data.staking.converters.YieldConverter
@@ -68,7 +68,7 @@ internal class DefaultStakeKitRepository(
     private val dispatchers: CoroutineDispatcherProvider,
     private val walletManagersFacade: WalletManagersFacade,
     moshi: Moshi,
-    private val jsonDecoder: NetworkJsonDecoder,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : StakeKitRepository {
 
     private val transactionStatusConverter = StakingTransactionStatusConverter()

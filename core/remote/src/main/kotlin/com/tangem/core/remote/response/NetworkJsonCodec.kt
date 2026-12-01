@@ -9,10 +9,11 @@ import kotlin.reflect.javaType
 import kotlin.reflect.typeOf
 
 /**
- * Decodes backend JSON that Retrofit does not convert, such as the body of an [ApiResponseError.HttpException] or a
- * JSON string inside a response field, with the library the APIs decode their responses with.
+ * Reads and writes backend JSON that Retrofit does not convert, such as the body of an
+ * [ApiResponseError.HttpException], a JSON string inside a response field or a request body sent as raw bytes, with
+ * the library the APIs convert their bodies with.
  */
-class NetworkJsonDecoder(
+class NetworkJsonCodec(
     private val moshi: Moshi,
     private val json: Json,
     networkFeatureToggles: NetworkFeatureToggles,
@@ -31,6 +32,15 @@ class NetworkJsonDecoder(
             moshi.adapter<T>(type.javaType).fromJson(body)
         }
     }.getOrNull()
+
+    @OptIn(ExperimentalStdlibApi::class)
+    fun <T> encode(value: T, type: KType): String = if (isKotlinxSerializationEnabled) {
+        json.encodeToString(json.serializersModule.serializer(type), value)
+    } else {
+        moshi.adapter<T>(type.javaType).toJson(value)
+    }
 }
 
-inline fun <reified T> NetworkJsonDecoder.decode(body: String): T? = decode(body, typeOf<T>())
+inline fun <reified T> NetworkJsonCodec.decode(body: String): T? = decode(body, typeOf<T>())
+
+inline fun <reified T> NetworkJsonCodec.encode(value: T): String = encode(value, typeOf<T>())

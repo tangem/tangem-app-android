@@ -1,6 +1,6 @@
 package com.tangem.data.express.di
 
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.express.DefaultExpressExchangeSentRepository
 import com.tangem.data.express.DefaultExpressFeatureToggles
 import com.tangem.data.express.DefaultExpressRepository
@@ -28,7 +28,7 @@ internal object ExpressDataModule {
 
     @Provides
     @Singleton
-    fun provideExpressErrorResolver(errorBodyDecoder: NetworkJsonDecoder): ExpressErrorResolver {
+    fun provideExpressErrorResolver(errorBodyDecoder: NetworkJsonCodec): ExpressErrorResolver {
         return DefaultExpressErrorResolver(
             ExpressErrorConverter(errorBodyDecoder),
         )

@@ -30,7 +30,7 @@ import com.tangem.grow.datasource.polymarket.clob.models.PolymarketSessionSigner
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketSessionSignersResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketSessionKeyDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketSetSessionKeyEnabledRequest
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -58,7 +58,7 @@ internal class DefaultPolymarketSessionKeyRepositoryTest {
     private val repository = DefaultPolymarketSessionKeyRepository(
         polymarketApi = api,
         clobApi = clobApi,
-        sessionKeyErrorResolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(createNetworkJsonDecoder())),
+        sessionKeyErrorResolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(createNetworkJsonCodec())),
         authErrorResolver = PolymarketAuthErrorResolver(),
         l2HeaderBuilder = PolymarketL2HeaderBuilder(PolymarketHmacSigner(jvmCodec)),
         dispatchers = TestingCoroutineDispatcherProvider(),

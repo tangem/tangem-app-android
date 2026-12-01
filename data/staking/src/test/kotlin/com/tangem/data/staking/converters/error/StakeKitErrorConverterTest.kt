@@ -4,14 +4,14 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.domain.staking.model.stakekit.StakingError.StakeKitApiError
 import com.tangem.domain.staking.model.stakekit.StakingError.StakeKitApiError.ErrorDetails
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
 internal class StakeKitErrorConverterTest {
 
     private val converter = StakeKitErrorConverter(
-        errorBodyDecoder = createNetworkJsonDecoder(),
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @Test

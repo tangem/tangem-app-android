@@ -25,7 +25,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -51,7 +51,7 @@ internal class DefaultExpressExchangeSentRepositoryTest {
     private val growPreferencesKeys = GrowPreferencesKeys()
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val expressErrorResolver = DefaultExpressErrorResolver(
-        ExpressErrorConverter(createNetworkJsonDecoder()),
+        ExpressErrorConverter(createNetworkJsonCodec()),
     )
 
     private val userWallet: UserWallet = mockk {

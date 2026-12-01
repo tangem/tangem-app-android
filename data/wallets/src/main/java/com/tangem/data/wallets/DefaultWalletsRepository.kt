@@ -9,7 +9,7 @@ import com.tangem.data.wallets.converters.UserWalletRemoteInfoConverter
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -49,7 +49,7 @@ internal class DefaultWalletsRepository(
     private val dispatchers: CoroutineDispatcherProvider,
     private val walletServerBinder: WalletServerBinder,
     private val walletRegistrar: WalletRegistrar,
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) : WalletsRepository {
 
     override suspend fun useBiometricAuthentication(): Boolean {

@@ -2,13 +2,13 @@ package com.tangem.data.polymarket.error
 
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.polymarket.models.ProblemDetailResponse
 import javax.inject.Inject
 
 internal class ProblemDetailParser @Inject constructor(
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) {
 
     /** @return `null` when [errorBody] is absent or unparsable */

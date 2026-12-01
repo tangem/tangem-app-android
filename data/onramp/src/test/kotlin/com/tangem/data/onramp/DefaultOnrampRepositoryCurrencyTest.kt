@@ -11,7 +11,7 @@ import com.tangem.domain.onramp.model.OnrampCurrency
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -43,7 +43,7 @@ internal class DefaultOnrampRepositoryCurrencyTest {
         expressHistoryDao = mockk(relaxed = true),
         expressHistoryRepository = mockk(relaxed = true),
         moshi = moshi,
-        jsonDecoder = createNetworkJsonDecoder(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     @Test

@@ -2,14 +2,14 @@ package com.tangem.data.onramp.converters.error
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.onramp.model.error.OnrampError
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 
 internal class OnrampErrorConverterTest {
 
     private val converter = OnrampErrorConverter(
-        createNetworkJsonDecoder(),
+        createNetworkJsonCodec(),
     )
 
     @Test

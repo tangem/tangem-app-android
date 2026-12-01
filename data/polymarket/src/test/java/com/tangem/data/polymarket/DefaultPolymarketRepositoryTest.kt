@@ -88,7 +88,7 @@ import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchingContext
 import com.tangem.pagination.PaginationStatus
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -127,7 +127,7 @@ internal class DefaultPolymarketRepositoryTest {
     private val geoApi: PolymarketGeoApi = mockk()
     private val relayerApi: PolymarketRelayerApi = mockk()
     private val clobApi: PolymarketClobApi = mockk()
-    private val problemDetailParser = ProblemDetailParser(createNetworkJsonDecoder())
+    private val problemDetailParser = ProblemDetailParser(createNetworkJsonCodec())
     private val walletErrorResolver = PolymarketWalletErrorResolver(problemDetailParser)
     private val authErrorResolver = PolymarketAuthErrorResolver()
     private val eventErrorResolver = PolymarketEventErrorResolver()

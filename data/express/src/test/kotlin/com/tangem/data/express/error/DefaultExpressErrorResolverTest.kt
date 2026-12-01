@@ -4,12 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.express.converter.ExpressErrorConverter
 import com.tangem.domain.express.models.ExpressError
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 
 internal class DefaultExpressErrorResolverTest {
 
-    private val resolver = DefaultExpressErrorResolver(ExpressErrorConverter(createNetworkJsonDecoder()))
+    private val resolver = DefaultExpressErrorResolver(ExpressErrorConverter(createNetworkJsonCodec()))
 
     @Test
     fun `GIVEN http exception with intent of another wallet code WHEN resolve THEN that typed error is returned`() {

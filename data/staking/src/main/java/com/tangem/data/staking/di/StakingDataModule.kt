@@ -4,7 +4,7 @@ import com.squareup.moshi.Moshi
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.data.staking.*
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.staking.converters.error.StakeKitErrorConverter
 import com.tangem.data.staking.store.StakeKitBalancesStore
 import com.tangem.data.staking.toggles.DefaultStakingFeatureToggles
@@ -52,7 +52,7 @@ internal object StakingDataModule {
         dispatchers: CoroutineDispatcherProvider,
         walletManagersFacade: WalletManagersFacade,
         @NetworkMoshi moshi: Moshi,
-        jsonDecoder: NetworkJsonDecoder,
+        jsonDecoder: NetworkJsonCodec,
     ): StakeKitRepository {
         return DefaultStakeKitRepository(
             stakeKitApi = stakeKitApi,
@@ -140,7 +140,7 @@ internal object StakingDataModule {
     @Provides
     @Singleton
     fun provideStakingErrorResolver(
-        errorBodyDecoder: NetworkJsonDecoder,
+        errorBodyDecoder: NetworkJsonCodec,
         analyticsEventHandler: AnalyticsEventHandler,
     ): StakingErrorResolver {
         return DefaultStakingErrorResolver(

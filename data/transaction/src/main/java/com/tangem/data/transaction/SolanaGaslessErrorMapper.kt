@@ -2,7 +2,7 @@ package com.tangem.data.transaction
 
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.grow.datasource.gasless.models.GaslessErrorDto
 import com.tangem.utils.logging.TangemLogger
@@ -13,7 +13,7 @@ import com.tangem.utils.logging.TangemLogger
  * Submit is the only call that broadcasts, so it maps every answer that may come after a broadcast to
  * [SolanaGaslessError.MaybeSent]: rebuilding such a tx risks a double spend. getFeePayer keeps the plain mapping.
  */
-internal class SolanaGaslessErrorMapper(private val errorBodyDecoder: NetworkJsonDecoder) {
+internal class SolanaGaslessErrorMapper(private val errorBodyDecoder: NetworkJsonCodec) {
 
     /** A 409 for bytes the service already broadcast is the earlier submit's success, not a failure of this one. */
     fun alreadyBroadcastSignature(response: ApiResponse<*>): String? {

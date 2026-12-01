@@ -30,7 +30,7 @@ import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
 import com.tangem.test.core.datastore.legacyDataStoreMoshi
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
@@ -83,7 +83,7 @@ internal class DefaultOnrampPurchaseRepositoryTest {
         expressHistoryDao = mockk(relaxUnitFun = true),
         expressHistoryRepository = history,
         moshi = legacyDataStoreMoshi,
-        jsonDecoder = createNetworkJsonDecoder(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach

@@ -1,6 +1,6 @@
 package com.tangem.data.transaction.di
 
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.transaction.*
 import com.tangem.data.transaction.error.DefaultFeeErrorResolver
@@ -103,7 +103,7 @@ internal object TransactionDataModule {
     fun provideTronGaslessTransactionRepository(
         tronGaslessApi: TronGaslessApi,
         walletManagersFacade: WalletManagersFacade,
-        errorBodyDecoder: NetworkJsonDecoder,
+        errorBodyDecoder: NetworkJsonCodec,
         coroutineDispatcherProvider: CoroutineDispatcherProvider,
     ): TronGaslessTransactionRepository {
         return DefaultTronGaslessTransactionRepository(
@@ -119,7 +119,7 @@ internal object TransactionDataModule {
     fun provideSolanaGaslessTransactionRepository(
         solanaGaslessApi: SolanaGaslessApi,
         walletManagersFacade: WalletManagersFacade,
-        errorBodyDecoder: NetworkJsonDecoder,
+        errorBodyDecoder: NetworkJsonCodec,
         coroutineDispatcherProvider: CoroutineDispatcherProvider,
     ): SolanaGaslessTransactionRepository {
         return DefaultSolanaGaslessTransactionRepository(

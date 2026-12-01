@@ -1,6 +1,6 @@
 package com.tangem.data.express.converter
 
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.domain.express.models.ExpressError
@@ -8,7 +8,7 @@ import com.tangem.utils.converter.Converter
 import com.tangem.grow.datasource.express.models.response.ExpressError as ExpressErrorDTO
 
 class ExpressErrorConverter(
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) : Converter<String, ExpressError> {
 
     @Suppress("MagicNumber", "CyclomaticComplexMethod")

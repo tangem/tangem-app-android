@@ -2,7 +2,7 @@ package com.tangem.data.transaction
 
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.domain.transaction.error.GaslessServiceException
 import com.tangem.domain.transaction.error.TronActivationRefusal
@@ -20,14 +20,14 @@ import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
  * and the Tron refusals the app reacts to are carried as [GaslessServiceException.tronActivationRefusal] and
  * [GaslessServiceException.tronAllowanceTooHigh].
  */
-internal fun <T : Any> ApiResponse<T>.getOrThrowGaslessError(errorBodyDecoder: NetworkJsonDecoder? = null): T =
+internal fun <T : Any> ApiResponse<T>.getOrThrowGaslessError(errorBodyDecoder: NetworkJsonCodec? = null): T =
     when (this) {
         is ApiResponse.Success -> data
         is ApiResponse.Error -> throw cause.toGaslessServiceException(errorBodyDecoder)
     }
 
 internal fun ApiResponseError.toGaslessServiceException(
-    errorBodyDecoder: NetworkJsonDecoder? = null,
+    errorBodyDecoder: NetworkJsonCodec? = null,
 ): GaslessServiceException = when (this) {
     is ApiResponseError.HttpException -> {
         val error = errorBodyDecoder?.let { parseError(it) }
@@ -59,7 +59,7 @@ internal fun ApiResponseError.toGaslessServiceException(
     )
 }
 
-internal fun ApiResponseError.HttpException.parseError(errorBodyDecoder: NetworkJsonDecoder): GaslessErrorDto? {
+internal fun ApiResponseError.HttpException.parseError(errorBodyDecoder: NetworkJsonCodec): GaslessErrorDto? {
     val body = errorBody?.takeIf(String::isNotBlank) ?: return null
     // A proxy may answer with an HTML page instead of the service's JSON — that is simply "no error code".
     return errorBodyDecoder.decode<GaslessErrorResponse>(body)?.error
