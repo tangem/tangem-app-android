@@ -11,16 +11,17 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
   Up/Down on) opens its screen without it.
 - `TWI_1880_POLYMARKET_SPORTS_ENABLED` (`isPolymarketSportsEnabled`) alone switches live sports on the feed and
   the category screen: the scores socket, the score cards and live quotes of live events. Search has no live
-  data. `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED` (`isPolymarketSoccerMatchEnabled`) alone switches the soccer
-  match screen, which shows the BFF's own labels. Neither needs phase two or the other, as on iOS: with the
-  match toggle off a score card opens the generic event screen. Scores and the soccer match have their own
-  rules: `.claude/rules/polymarket/sports.md`.
+  data. The match screen opens per sport (`isMatchScreenEnabled`): `TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED`
+  for soccer, `TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED` for american football. It shows the BFF's
+  own labels. No sports toggle needs phase two or another one, as on iOS: with its match toggle off a score
+  card opens the generic event screen. Scores and the match screen have their own rules:
+  `.claude/rules/polymarket/sports.md`.
 - Whatever the toggle, gate the data subscriptions as well as the UI: a hidden component must not leave its
   socket or polling running. With a toggle off its part keeps the D1 REST presentation and the outcome click
   targets. Test both values at each integration boundary; reusable data and socket code may stay
   flag-independent and cold.
 - `TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED` alone switches the probability chart and its price-history requests
-  on the event and soccer screens, with D2 off too, as on iOS. The soccer screen itself stays under its own
+  on the event and match screens, with D2 off too, as on iOS. The match screen itself stays under its sport's
   toggle.
 - `TWI_1996_POLYMARKET_CRYPTO_UP_DOWN_ENABLED` alone switches the crypto Up/Down event screen with its price
   stream and quotes, as on iOS. An event is Up/Down by its `cryptoWindow`, never by `eventType`, which is
@@ -83,7 +84,9 @@ funds, read the invariants in `domain/polymarket/CLAUDE.md`.
 - The place button stays disabled until the signer is known, so its style never changes under a finger.
 - Signing uses the `PreparedPrediction` frozen at the tap, never the live screen: nothing may requote or reload
   the position under the signature, NFC pause/resume included.
-- A quote older than 30 s at the tap is refused, as on iOS.
+- REST quotes expire 30 s after receipt. Crypto quick buys price the entered amount from the Market WebSocket
+  book or best ask, using the CLOB fee schedule and signing terms from a reference BFF quote. Disconnecting
+  clears the live quote. Cash Out uses the regular sell quote loop.
 - A sell can take the whole position at on-chain precision (6 decimals), not floored to the 2-decimal grid: the
   BFF quotes a full close at the position's own precision, so 100 % reaches the last fraction.
 - An order that may be live is never resubmitted and never shown as failed. A transport or inconclusive error,

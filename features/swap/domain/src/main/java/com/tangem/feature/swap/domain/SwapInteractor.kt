@@ -107,11 +107,15 @@ interface SwapInteractor {
      * Recomputes `preparedSwapConfigState.balanceStatus`, plus `currencyCheck` and `validationResult`.
      *
      * **Idempotent**: applying the same [SwapFee] twice yields an equal state.
+     *
+     * [enteredAmount] is the amount in the field, which can be larger than the quoted one once it was cut by the fee;
+     * `null` means the quoted amount was entered as is.
      */
     suspend fun applySwapFee(
         state: SwapState.QuotesLoadedState,
         fee: SwapFee,
         lastReducedBalanceBy: BigDecimal,
+        enteredAmount: SwapAmount? = null,
     ): SwapState.QuotesLoadedState
 
     /**
@@ -122,6 +126,7 @@ interface SwapInteractor {
         state: SwapState.QuotesLoadedState,
         userPaidFee: BigDecimal,
         lastReducedBalanceBy: BigDecimal,
+        enteredAmount: SwapAmount? = null,
     ): SponsoredFeeAvailability
 
     /**

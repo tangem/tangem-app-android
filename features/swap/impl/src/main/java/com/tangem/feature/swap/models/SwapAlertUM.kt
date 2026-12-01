@@ -32,12 +32,14 @@ internal object SwapAlertUM {
         ),
     )
 
-    fun errorAlert(message: TextReference, onConfirmClick: () -> Unit): DialogMessage = DialogMessage(
+    /** [onDismiss] runs however the alert closes: OK, back or a tap outside. */
+    fun errorAlert(message: TextReference, onDismiss: () -> Unit): DialogMessage = DialogMessage(
         title = null,
         message = message,
         firstAction = EventMessageAction(
             title = resourceReference(id = R.string.common_ok),
-            onClick = onConfirmClick,
+            onClick = {},
         ),
+        onDismissRequest = onDismiss,
     )
 }

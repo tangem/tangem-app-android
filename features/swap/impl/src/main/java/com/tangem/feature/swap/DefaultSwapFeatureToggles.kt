@@ -43,4 +43,9 @@ internal class DefaultSwapFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.AND_19148_SWAP_LIQUIDITY_IMPACT_ENABLED,
         )
+
+    override val isMaxFeeCoverageEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            toggle = FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED,
+        )
 }

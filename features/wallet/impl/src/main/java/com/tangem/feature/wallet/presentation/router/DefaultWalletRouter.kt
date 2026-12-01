@@ -5,8 +5,8 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushZooming
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushZooming
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.ds.row.token.TangemTokenRowUM
 import com.tangem.core.ui.ds2.tokenrow.TangemTokenRow

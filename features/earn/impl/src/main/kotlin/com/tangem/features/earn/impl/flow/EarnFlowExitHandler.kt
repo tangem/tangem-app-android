@@ -1,6 +1,6 @@
 package com.tangem.features.earn.impl.flow
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.EarnEntryComponent
 import com.tangem.features.earn.api.EarnEntrySource

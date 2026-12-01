@@ -1,12 +1,16 @@
 package com.tangem.data.polymarket
 
 import com.tangem.core.socket.SocketState
+import com.tangem.data.polymarket.quote.PolymarketBuyBookTracker
 import com.tangem.data.polymarket.quote.PolymarketQuoteConverter
 import com.tangem.data.polymarket.quote.PolymarketQuoteStore
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
+import com.tangem.domain.polymarket.model.PolymarketBuyBook
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.grow.datasource.polymarket.socket.PolymarketMarketSubscriptions
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +29,23 @@ internal class DefaultPolymarketLiveQuotesRepository @Inject constructor(
     private val store: PolymarketQuoteStore,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketLiveQuotesRepository {
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observeBuyBook(assetId: String): Flow<PolymarketBuyBook?> {
+        val keys = setOf(assetId)
+        return subscriptions.observeState(keys).flatMapLatest { state ->
+            if (state != SocketState.Connected) return@flatMapLatest flowOf(null)
+            channelFlow<PolymarketBuyBook?> {
+                val tracker = PolymarketBuyBookTracker()
+                send(null)
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    subscriptions.observe(keys).collect { event -> send(tracker.apply(event)) }
+                }
+                // The parent screen may already own this subscription. Request a snapshot for the new depth tracker.
+                subscriptions.resubscribe(keys)
+            }
+        }.conflate().distinctUntilChanged().flowOn(dispatchers.default)
+    }
 
     override fun observeLiveQuotes(assetIds: Set<String>): Flow<Map<String, PolymarketLiveQuote>> {
         val keys = assetIds.filterTo(mutableSetOf(), String::isNotBlank)

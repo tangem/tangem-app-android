@@ -14,7 +14,7 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig.ShowRefreshState
 import com.tangem.core.ui.extensions.resourceReference
@@ -533,13 +533,6 @@ internal class TangemPayDetailsModel @Inject constructor(
     }
 
     override fun onTransactionClick(item: TangemPayTxHistoryItem) {
-        val customerId = currentStatus.value.customerId ?: run {
-            TangemLogger.withTag("TangemPayDetailsModel").w(
-                "CustomerId is null, cannot open transaction details. " +
-                    "Status: ${currentStatus.value.value.typeName}",
-            )
-            return
-        }
         val (type, status) = when (item) {
             is TangemPayTxHistoryItem.Collateral -> "collateral" to "unknown"
             is TangemPayTxHistoryItem.Fee -> "fee" to "unknown"
@@ -558,7 +551,7 @@ internal class TangemPayDetailsModel @Inject constructor(
                 transaction = item,
                 isBalanceHidden = uiState.value.isBalanceHidden,
                 userWalletId = userWalletId,
-                customerId = customerId,
+                customerId = currentStatus.value.customerId,
             ),
         )
     }

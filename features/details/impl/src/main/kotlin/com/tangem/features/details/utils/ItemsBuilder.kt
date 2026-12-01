@@ -2,7 +2,7 @@ package com.tangem.features.details.utils
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
@@ -40,6 +40,26 @@ internal class ItemsBuilder @Inject constructor(
         add(buildShopBlock(onBuyClick))
         add(buildSettingsBlock())
         add(buildSupportBlock(onSupportClick = onSupportClick))
+    }.toImmutableList()
+
+    fun updateConnectionsAvailability(
+        items: ImmutableList<DetailsItemUM>,
+        isDisabled: Boolean,
+        onDisabledClick: () -> Unit,
+    ): ImmutableList<DetailsItemUM> = items.map { block ->
+        if (block is DetailsItemUM.WalletActionBlock) {
+            block.copy(
+                items = block.items.map { item ->
+                    if (item is DetailsItemUM.WalletActionBlock.Item.WalletConnect) {
+                        item.copy(isDisabled = isDisabled, onDisabledClick = onDisabledClick)
+                    } else {
+                        item
+                    }
+                }.toImmutableList(),
+            )
+        } else {
+            block
+        }
     }.toImmutableList()
 
     fun addTangemPayItem(items: ImmutableList<DetailsItemUM>, onClick: () -> Unit): ImmutableList<DetailsItemUM> {

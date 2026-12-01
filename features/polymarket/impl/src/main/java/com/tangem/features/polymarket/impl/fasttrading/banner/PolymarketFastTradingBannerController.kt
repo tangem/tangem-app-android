@@ -1,6 +1,6 @@
 package com.tangem.features.polymarket.impl.fasttrading.banner
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action
 import com.tangem.features.polymarket.impl.fasttrading.banner.ui.PolymarketFastTradingBannerUM

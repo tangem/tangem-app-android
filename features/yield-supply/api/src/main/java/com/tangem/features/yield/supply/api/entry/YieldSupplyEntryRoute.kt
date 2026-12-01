@@ -1,6 +1,6 @@
 package com.tangem.features.yield.supply.api.entry
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.currency.CryptoCurrency
 
 /**

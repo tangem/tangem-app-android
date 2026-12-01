@@ -152,9 +152,10 @@ interface PolymarketApi {
         @Path("eventId") eventId: String,
     ): ApiResponse<PolymarketEventResponse>
 
-    @GET("api/predictions/v1/sports/soccer/events/{eventId}")
+    @GET("api/predictions/v1/sports/{sport}/events/{eventId}")
     suspend fun getSoccerEvent(
         @Header("wallet-id") walletId: String,
+        @Path("sport") sport: String,
         @Path("eventId") eventId: String,
     ): ApiResponse<PolymarketSoccerEventResponse>
 
