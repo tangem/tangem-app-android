@@ -143,6 +143,7 @@ import com.tangem.feature.swap.converters.SwapProviderResolver
 import com.tangem.feature.swap.converters.SwapTransactionErrorStateConverter
 import com.tangem.feature.swap.domain.AllowPermissionsHandler
 import com.tangem.feature.swap.domain.GetSwapUiModeUseCase
+import com.tangem.feature.swap.domain.ResolvedFlow
 import com.tangem.feature.swap.domain.SetSwapUiModeUseCase
 import com.tangem.feature.swap.domain.SwapInteractor
 import com.tangem.feature.swap.domain.account.AccountUnderlyingCurrencies
@@ -151,6 +152,7 @@ import com.tangem.feature.swap.domain.models.ExpressDataError
 import com.tangem.feature.swap.domain.models.SwapAmount
 import com.tangem.feature.swap.domain.models.domain.*
 import com.tangem.feature.swap.domain.models.ui.*
+import com.tangem.feature.swap.domain.quoteFlow
 import com.tangem.feature.swap.domain.transfer.SwapTransferInteractor
 import com.tangem.feature.swap.models.*
 import com.tangem.feature.swap.models.states.ChooseProviderSheetSource
@@ -354,7 +356,8 @@ internal class SwapModel @Inject constructor(
         ),
     )
 
-    private val actions = createUiActions()
+    @VisibleForTesting
+    internal val actions = createUiActions()
 
     /**
      * Read once so a tester-menu flip mid-session can't mix the old and new behaviour on one screen. Account flows
@@ -372,6 +375,7 @@ internal class SwapModel @Inject constructor(
         predictionTopUpLimitsProvider = Provider { predictionTopUpLimits },
         isSourceAmountBeforeReceiveTokenEnabled = isSourceAmountBeforeReceiveTokenEnabled,
         isLiquidityWordingProvider = Provider { swapFeatureToggles.isSwapLiquidityImpactEnabled },
+        isMaxFeeCoverageEnabled = Provider { swapFeatureToggles.isMaxFeeCoverageEnabled },
     )
 
     private val amountDebouncer = Debouncer()
@@ -454,6 +458,8 @@ internal class SwapModel @Inject constructor(
 
     private val lastAmount = mutableStateOf(INITIAL_AMOUNT)
     private val lastReducedBalanceBy = mutableStateOf(BigDecimal.ZERO)
+    private var isFeeChoosingInProgress = false
+    private var feeOnChoosingStart: BigDecimal? = null
 
     /** Whether the user is currently entering a fiat amount in the "from" card (vs crypto). */
     private val isFiatInput = mutableStateOf(false)
@@ -557,6 +563,7 @@ internal class SwapModel @Inject constructor(
                     )
                 },
             )
+            if (resetFeeAdjustedRequestIfAny()) return
             modelScope.launch {
                 feeSelectorRepository.state.value = FeeSelectorUM.Loading
                 feeSelectorReloadTrigger.triggerLoadingState()
@@ -1276,15 +1283,18 @@ internal class SwapModel @Inject constructor(
         toProvidersList: List<SwapProvider>,
         isSilent: Boolean = false,
         updateFeeBlock: Boolean = true,
+        firstTickProviders: List<SwapProvider>? = null,
     ) {
         if (isSourceAmountBeforeReceiveTokenEnabled) {
             quoteResultJob.cancel()
             feeQuoteUpdateJob.cancel()
         }
-        resetCustomSlippageIfQuoteChanged(SlippageQuoteKey(fromSwapCurrencyStatus, toSwapCurrencyStatus, amount))
+        val quoteKey = SlippageQuoteKey(fromSwapCurrencyStatus, toSwapCurrencyStatus, amount)
+        resetCustomSlippageIfQuoteChanged(quoteKey)
         dataState = dataState.copy(
             amount = amount,
             reduceBalanceBy = reduceBalanceBy,
+            feeAdjustedRequest = dataState.feeAdjustedRequest?.takeIf { it.quoteKey == quoteKey },
         )
         singleTaskScheduler.cancelTask()
         if (amount.isBlank()) {
@@ -1316,14 +1326,20 @@ internal class SwapModel @Inject constructor(
                 fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                 toSwapCurrencyStatus = toSwapCurrencyStatus,
                 amount = amount,
+                requestAmount = dataState.requestAmount ?: amount,
                 reduceBalanceBy = reduceBalanceBy,
                 toProvidersList = toProvidersList,
                 updateFeeBlock = updateFeeBlock,
+                firstTickProviders = firstTickProviders,
             ),
         )
     }
 
-    private fun startLoadingQuotesFromLastState(isSilent: Boolean = false, updateFeeBlock: Boolean = true) {
+    private fun startLoadingQuotesFromLastState(
+        isSilent: Boolean = false,
+        updateFeeBlock: Boolean = true,
+        firstTickProviders: List<SwapProvider>? = null,
+    ) {
         val fromSwapCurrencyStatus = dataState.fromSwapCurrencyStatus
         val toSwapCurrencyStatus = dataState.toSwapCurrencyStatus
         val amount = dataState.amount
@@ -1342,6 +1358,7 @@ internal class SwapModel @Inject constructor(
                 reduceBalanceBy = dataState.reduceBalanceBy,
                 toProvidersList = dataState.selectedPairProviders,
                 updateFeeBlock = updateFeeBlock,
+                firstTickProviders = firstTickProviders,
             )
         }
     }
@@ -1378,27 +1395,41 @@ internal class SwapModel @Inject constructor(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
         toSwapCurrencyStatus: SwapCurrencyStatus,
         amount: String,
+        requestAmount: String,
         reduceBalanceBy: BigDecimal,
         toProvidersList: List<SwapProvider>,
         updateFeeBlock: Boolean = true,
+        firstTickProviders: List<SwapProvider>? = null,
     ): PeriodicTask<Map<SwapProvider, SwapState>> {
         var shouldUpdateFeeBlock = updateFeeBlock
+        var nextTickProviders = firstTickProviders ?: toProvidersList
         return PeriodicTask(
             delay = UPDATE_DELAY,
             task = {
+                val tickProviders = nextTickProviders
+                nextTickProviders = toProvidersList
                 uiState = stateBuilder.createSilentLoadState(uiState)
                 runCatching(dispatchers.default) {
-                    swapInteractor.findBestQuote(
+                    suspend fun quote(providers: List<SwapProvider>) = swapInteractor.findBestQuote(
                         fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                         toSwapCurrencyStatus = toSwapCurrencyStatus,
-                        providers = toProvidersList,
-                        amountToSwap = amount,
+                        providers = providers,
+                        amountToSwap = requestAmount,
                         reduceBalanceBy = reduceBalanceBy,
                         customSlippage = dataState.slippage.customOrNull,
                         quoteDefaultSlippages = dataState.currentQuoteDefaultSlippages,
                         intentId = params.intentId,
                     )
-                }
+                    val quoted = quote(tickProviders)
+                    val skippedProviders = toProvidersList - tickProviders.toSet()
+                    // Kept states were quoted for the previous amount: if none of this tick's quotes is usable,
+                    // selection would fall back to one of them, so the rest are quoted now instead.
+                    if (skippedProviders.isNotEmpty() && quoted.consideredProvidersStates().isEmpty()) {
+                        quoted + quote(skippedProviders)
+                    } else {
+                        quoted
+                    }
+                }.map { quoted -> quoted.withLastStatesOf(toProvidersList) }
             },
             onSuccess = { providersState ->
                 modelScope.launch {
@@ -1426,12 +1457,14 @@ internal class SwapModel @Inject constructor(
                                     state = state,
                                     fee = swapFee,
                                     lastReducedBalanceBy = lastReducedBalanceBy.value,
+                                    enteredAmount = enteredSwapAmount(),
                                 )
                             }
                             val patchedStates = dataState.lastLoadedSwapStates.toMutableMap().apply {
                                 put(provider, patchedState)
                             }
                             dataState = dataState.copy(lastLoadedSwapStates = patchedStates)
+                            if (requoteIfFeeAdjustedAmountChanged(patchedState)) return@launch
                             setupLoadedState(
                                 provider = provider,
                                 state = patchedState,
@@ -1545,6 +1578,7 @@ internal class SwapModel @Inject constructor(
             isFeeCurrencyInStack = isFeeCurrencyInStack(state, dataState.feePaidCryptoCurrency),
             slippage = dataState.slippage,
             defaultSlippage = dataState.defaultSlippage(provider),
+            enteredAmount = dataState.amount?.parseBigDecimalOrNull(),
         )
     }
 
@@ -1799,6 +1833,14 @@ internal class SwapModel @Inject constructor(
         }
     }
 
+    /** A tick that quoted only some providers keeps the others' last states, so the provider list stays whole. */
+    private fun Map<SwapProvider, SwapState>.withLastStatesOf(
+        providers: List<SwapProvider>,
+    ): Map<SwapProvider, SwapState> {
+        if (keys.containsAll(providers)) return this
+        return dataState.lastLoadedSwapStates.filterKeys { it in providers } + this
+    }
+
     private fun updateLoadedQuotes(state: Map<SwapProvider, SwapState>): Pair<SwapProvider, SwapState> {
         val nonEmptyStates = state.filter { entry -> entry.value !is SwapState.EmptyAmountState }
         val selectedSwapProvider = if (nonEmptyStates.isNotEmpty()) {
@@ -1836,7 +1878,11 @@ internal class SwapModel @Inject constructor(
                     .keys.firstOrNull { it.isRecommended }
                 triggerPromoProviderEvent(recommendedProvider, bestQuotesProvider)
 
-                val fallbackProvider = SwapProviderResolver.preferAvailable(consideredProviders).keys.first()
+                val fallbackProvider = if (swapFeatureToggles.isMaxFeeCoverageEnabled) {
+                    SwapProviderResolver.fallback(consideredProviders)
+                } else {
+                    SwapProviderResolver.preferAvailable(consideredProviders).keys.first()
+                }
                 if (isAmountChangedByUser) {
                     isAmountChangedByUser = false
                     recommendedProvider ?: bestQuotesProvider ?: fallbackProvider
@@ -1907,7 +1953,7 @@ internal class SwapModel @Inject constructor(
                     toSwapCurrencyStatus = toSwapCurrencyStatus,
                     swapProvider = provider,
                     swapData = lastLoadedQuotesState.swapDataModel,
-                    amountToSwap = requireNotNull(dataState.amount),
+                    amountToSwap = requireNotNull(dataState.requestAmount),
                     balanceStatus = lastLoadedQuotesState.preparedSwapConfigState.balanceStatus,
                     fee = swapFee,
                     expressOperationType = ExpressOperationType.SWAP,
@@ -2845,6 +2891,57 @@ internal class SwapModel @Inject constructor(
         )
     }
 
+    private fun enteredSwapAmount(): SwapAmount? {
+        val decimals = dataState.fromSwapCurrencyStatus?.currency?.decimals ?: return null
+        val amount = dataState.amount?.parseBigDecimalOrNull() ?: return null
+        return SwapAmount(value = amount, decimals = decimals)
+    }
+
+    /**
+     * A provider, approve type or fee the user picked re-quotes from the entered amount: a cut sized by the previous
+     * fee would otherwise stick, since a quoted amount that still fits is kept.
+     */
+    private fun resetFeeAdjustedRequestIfAny(): Boolean {
+        if (!swapFeatureToggles.isMaxFeeCoverageEnabled || dataState.feeAdjustedRequest == null) return false
+        dataState = dataState.copy(feeAdjustedRequest = null)
+        restartQuotesKeepingFeeSelector()
+        return true
+    }
+
+    /**
+     * Re-quotes without resetting the fee selector to Loading: Loading carries no fee token, so a gasless token the
+     * user picked would be dropped and the fee quoted in the coin again. Only the swap is blocked until the new quote.
+     */
+    private fun restartQuotesKeepingFeeSelector(
+        isSelectedProviderFirst: Boolean = false,
+        updateFeeBlock: Boolean = true,
+    ) {
+        uiState = uiState.copy(swapButton = uiState.swapButton.copy(isEnabled = false))
+        startLoadingQuotesFromLastState(
+            isSilent = true,
+            updateFeeBlock = updateFeeBlock,
+            firstTickProviders = dataState.selectedProvider?.takeIf { isSelectedProviderFirst }?.let(::listOf),
+        )
+    }
+
+    /**
+     * Quotes the amount [state] asks for once the fee cut it, or once it fits whole again; the field keeps the entered
+     * amount. While the fee sheet is open quotes are paused, and the next quote after it closes asks again.
+     */
+    private fun requoteIfFeeAdjustedAmountChanged(state: SwapState.QuotesLoadedState): Boolean {
+        val nextState = dataState.withFeeAdjustedRequestFor(state)
+            ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled && !isFeeChoosingInProgress }
+        if (nextState == null) return false
+        dataState = nextState
+        // Only the chosen provider's quote decides whether the cut amount fits; the rest catch up on the next tick.
+        // A CEX-like fee doesn't depend on the quote, so it isn't reloaded.
+        restartQuotesKeepingFeeSelector(
+            isSelectedProviderFirst = true,
+            updateFeeBlock = state.quoteFlow == ResolvedFlow.DexLike,
+        )
+        return true
+    }
+
     @VisibleForTesting
     internal fun onTronReapproveClick(spenderAddress: String, amount: BigDecimal) {
         val fromSwapCurrencyStatus = dataState.fromSwapCurrencyStatus ?: return
@@ -3090,10 +3187,14 @@ internal class SwapModel @Inject constructor(
                 val toSwapCurrencyStatus = dataState.toSwapCurrencyStatus
                 val isNotNullCurrency = fromSwapCurrencyStatus != null && toSwapCurrencyStatus != null
                 if (provider != null && swapState != null && isNotNullCurrency) {
+                    val isRequoting = resetFeeAdjustedRequestIfAny()
+                    // Set before the selected state renders below: the previous provider's fee would enable the swap
+                    feeSelectorRepository.state.value = FeeSelectorUM.Loading
                     modelScope.launch(dispatchers.default) {
-                        feeSelectorRepository.state.value = FeeSelectorUM.Loading
                         updateFeePaidCryptoCurrencyFor(fromSwapCurrencyStatus)
-                        feeSelectorReloadTrigger.triggerUpdate()
+                        if (!isRequoting) {
+                            feeSelectorReloadTrigger.triggerUpdate()
+                        }
                     }
                     analyticsEventHandler.send(SwapEvents.ProviderChosen(provider))
                     dismissFlatSheet()
@@ -4105,6 +4206,7 @@ internal class SwapModel @Inject constructor(
                 state = quoteState,
                 userPaidFee = userPaidFee.normal.amount.value ?: BigDecimal.ZERO,
                 lastReducedBalanceBy = lastReducedBalanceBy.value,
+                enteredAmount = enteredSwapAmount(),
             )
         }
 
@@ -4165,6 +4267,7 @@ internal class SwapModel @Inject constructor(
                         state = quoteState,
                         fee = swapFee,
                         lastReducedBalanceBy = reduceBalanceBy,
+                        enteredAmount = enteredSwapAmount(),
                     )
                 }
                 if (dataState.amount != amount || dataState.getCurrentLoadedSwapState() !== quoteState) return@launch
@@ -4173,6 +4276,7 @@ internal class SwapModel @Inject constructor(
                     lastLoadedSwapStates = dataState.lastLoadedSwapStates + (quoteState.swapProvider to patchedState),
                     feePaidCryptoCurrency = swapFee.selectedFeeToken,
                 )
+                if (requoteIfFeeAdjustedAmountChanged(patchedState)) return@launch
                 setupLoadedState(
                     provider = quoteState.swapProvider,
                     state = patchedState,
@@ -4183,13 +4287,26 @@ internal class SwapModel @Inject constructor(
         }
 
         override fun choosingInProgress(updatedState: Boolean) {
+            // The selector also reports "not choosing" on every fee load, not only when its sheet closes
+            val wasChoosing = isFeeChoosingInProgress
+            isFeeChoosingInProgress = updatedState
             // We shouldn't load quotes while user is choosing fee
             if (updatedState) {
+                feeOnChoosingStart = selectedFeeValue()
                 singleTaskScheduler.cancelTask()
             } else {
-                singleTaskScheduler.resumeLastTask(modelScope)
+                val feeOnStart = feeOnChoosingStart
+                val feeNow = selectedFeeValue()
+                val isFeeChanged = wasChoosing && feeOnStart != null && feeNow != null &&
+                    feeNow.compareTo(feeOnStart) != 0
+                if (!isFeeChanged || !resetFeeAdjustedRequestIfAny()) {
+                    singleTaskScheduler.resumeLastTask(modelScope)
+                }
             }
         }
+
+        private fun selectedFeeValue(): BigDecimal? =
+            (state.value as? FeeSelectorUM.Content)?.selectedFeeItem?.fee?.amount?.value
 
         private fun isPermissionNotificationShown(): Boolean {
             val permissionState = dataState.getCurrentLoadedSwapState()?.permissionState

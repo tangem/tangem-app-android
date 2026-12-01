@@ -38,6 +38,16 @@ internal object SwapProviderResolver {
     }
 
     /**
+     * The provider to fall back to when the selected one is gone: a loaded quote before an error, so a provider whose
+     * quote failed (amount too small, for one) is never picked while another has a quote, and an available provider
+     * before a restricted one.
+     */
+    fun fallback(states: Map<SwapProvider, SwapState>): SwapProvider {
+        val loaded = states.filterValues { state -> state is SwapState.QuotesLoadedState }
+        return preferAvailable(loaded).keys.firstOrNull() ?: preferAvailable(states).keys.first()
+    }
+
+    /**
      * Quotes the user can actually swap through: a region-restricted quote is displayable but not
      * executable, so it wins neither the best-rate ranking nor the automatic provider selection. When
      * every quote is restricted the full set stands in, so a provider is still picked instead of
