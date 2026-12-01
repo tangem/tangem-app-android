@@ -5,9 +5,10 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
 import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
@@ -22,9 +23,11 @@ import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
 import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
+import com.tangem.features.feed.model.market.details.analytics.MarketDetailsAnalyticsEvent
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -53,16 +56,29 @@ internal class PortfolioBlockModelTest {
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
     private val feedFeatureToggles: FeedFeatureToggles = mockk()
     private val parentRouter: PortfolioBlockParentClickIntents = mockk(relaxed = true)
+    private val getVariant: GetMarketsAddFundsButtonVariantUseCase = mockk()
+    private val swapSourceResolver: PortfolioSwapSourceResolver = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val token: TokenMarketParams = mockk {
         every { id } returns ethereum.id.rawCurrencyId!!
         every { name } returns "Ethereum"
+        every { symbol } returns "ETH"
         every { imageUrl } returns null
     }
 
     @BeforeEach
     fun setup() {
-        clearMocks(multiAccountStatusListSupplier, getUserWalletUseCase, feedFeatureToggles, parentRouter)
+        clearMocks(
+            multiAccountStatusListSupplier,
+            getUserWalletUseCase,
+            feedFeatureToggles,
+            parentRouter,
+            getVariant,
+            swapSourceResolver,
+            analyticsEventHandler,
+        )
+        every { getVariant() } returns MarketsAddFundsButtonVariant.TREATMENT
         every { getUserWalletUseCase.invokeFlow(WALLET_ID) } returns flowOf(wallet.right())
         every { getSelectedAppCurrencyUseCase.invokeOrDefault() } returns flowOf(AppCurrency.Default)
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
@@ -73,6 +89,7 @@ internal class PortfolioBlockModelTest {
     fun state(model: StateModel) = runTest {
         // Arrange
         givenToggle(model.isGetAndSwapEnabled)
+        every { getVariant() } returns model.variant
         givenHoldings(model.holdings)
 
         // Act
@@ -100,6 +117,20 @@ internal class PortfolioBlockModelTest {
             isGetAndSwapEnabled = false,
             holdings = listOf(status(BigDecimal.ONE)),
             expected = PortfolioBlockUM.Content::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and control variant and positive balance WHEN loaded THEN content",
+            isGetAndSwapEnabled = true,
+            variant = MarketsAddFundsButtonVariant.CONTROL,
+            holdings = listOf(status(BigDecimal.ONE)),
+            expected = PortfolioBlockUM.Content::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and control variant and token not held WHEN loaded THEN add token",
+            isGetAndSwapEnabled = true,
+            variant = MarketsAddFundsButtonVariant.CONTROL,
+            holdings = emptyList(),
+            expected = PortfolioBlockUM.AddToken::class,
         ),
         StateModel(
             name = "GIVEN toggle on and token not held WHEN loaded THEN get token",
@@ -156,6 +187,27 @@ internal class PortfolioBlockModelTest {
         verify(exactly = 1) { parentRouter.openAddFunds(ethereum.id.rawCurrencyId!!) }
     }
 
+    @Test
+    fun `GIVEN funded token WHEN swap clicked THEN portfolio swap event is sent`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(listOf(status(BigDecimal.ONE)))
+        coEvery { swapSourceResolver.resolve(any()) } returns null
+        val model = createModel()
+        model.setTokenNetworks(listOf(mockk()))
+        advanceUntilIdle()
+        val state = model.state.value as PortfolioBlockUM.Swap
+
+        // Act
+        state.onSwapClick()
+        advanceUntilIdle()
+
+        // Assert
+        val expected = MarketDetailsAnalyticsEvent.EventBuilder(token).portfolioSwapClicked()
+        verify(exactly = 1) { analyticsEventHandler.send(expected) }
+        model.onDestroy()
+    }
+
     private fun TestScope.loadState(): PortfolioBlockUM {
         val model = createModel()
         model.setTokenNetworks(listOf(mockk()))
@@ -174,10 +226,12 @@ internal class PortfolioBlockModelTest {
         getUserWalletUseCase = getUserWalletUseCase,
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
         getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
-        swapSourceResolver = mockk(),
+        swapSourceResolver = swapSourceResolver,
         router = mockk<Router>(),
         messageSender = mockk<UiMessageSender>(),
+        analyticsEventHandler = analyticsEventHandler,
         feedFeatureToggles = feedFeatureToggles,
+        getMarketsAddFundsButtonVariant = getVariant,
     )
 
     private fun givenToggle(isEnabled: Boolean) {
@@ -215,6 +269,7 @@ internal class PortfolioBlockModelTest {
         val isGetAndSwapEnabled: Boolean,
         val holdings: List<CryptoCurrencyStatus>,
         val expected: KClass<out PortfolioBlockUM>,
+        val variant: MarketsAddFundsButtonVariant = MarketsAddFundsButtonVariant.TREATMENT,
     ) {
         override fun toString(): String = name
     }

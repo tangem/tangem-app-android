@@ -192,7 +192,10 @@ private fun GetAndSwapFooter(state: PortfolioBlockUM, modifier: Modifier = Modif
                     modifier = Modifier.fillMaxWidth(),
                     variant = TangemButton.Variant.Primary,
                     size = TangemButton.Size.X12,
-                    text = resourceReference(R.string.get_token_title, wrappedList(displayedGetToken.tokenName)),
+                    text = resourceReference(
+                        R.string.markets_portfolio_block_get_token,
+                        wrappedList(displayedGetToken.tokenName),
+                    ),
                     onClick = {
                         hapticManager.perform(TangemHapticEffect.View.ContextClick)
                         displayedGetToken.onClick()
