@@ -5,12 +5,12 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletError.RelayerRejected
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 
 internal class PolymarketWalletErrorResolverTest {
 
-    private val resolver = PolymarketWalletErrorResolver(ProblemDetailParser(createNetworkJsonDecoder()))
+    private val resolver = PolymarketWalletErrorResolver(ProblemDetailParser(createNetworkJsonCodec()))
 
     @Test
     fun `GIVEN 400 WHEN resolve THEN InvalidRequest`() {

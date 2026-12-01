@@ -8,7 +8,7 @@ import arrow.core.right
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.datasource.api.common.response.getOrThrow
@@ -55,7 +55,7 @@ internal class DefaultSwapRepository(
     private val expressHistoryRepository: ExpressHistoryRepository,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     moshi: Moshi,
-    private val jsonDecoder: NetworkJsonDecoder,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepository {
 
     private val expressDataConverter = ExpressDataConverter()

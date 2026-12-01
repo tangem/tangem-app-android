@@ -6,7 +6,7 @@ import coil.request.SuccessResult
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.datasource.api.tangemTech.TangemTechApi
@@ -25,7 +25,7 @@ internal sealed interface AdOfferLoadResult {
 internal class AdOfferLoader @Inject constructor(
     private val tangemTechApi: TangemTechApi,
     private val imagePreloader: ImagePreloader,
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) {
 
     suspend fun load(key: AdOfferKey): AdOfferLoadResult {

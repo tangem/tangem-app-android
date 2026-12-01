@@ -1,6 +1,6 @@
 package com.tangem.data.onramp.converters.error
 
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.express.models.response.ExpressError
 import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
@@ -9,7 +9,7 @@ import com.tangem.utils.converter.Converter
 
 @Deprecated("Use ExpressErrorConverter")
 internal class OnrampErrorConverter(
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) : Converter<String, OnrampError> {
 
     @Suppress("MagicNumber")

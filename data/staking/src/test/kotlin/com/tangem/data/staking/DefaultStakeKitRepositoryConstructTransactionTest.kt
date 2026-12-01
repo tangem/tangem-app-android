@@ -22,7 +22,7 @@ import com.tangem.grow.datasource.stakekit.models.request.ConstructTransactionRe
 import com.tangem.grow.datasource.stakekit.models.response.model.NetworkTypeDTO
 import com.tangem.store.datasource.txhistory.db.dao.StakingValidatorDao
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -50,7 +50,7 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletManagersFacade = walletManagersFacade,
         moshi = StakeKitRepositoryFixtures.moshi,
-        jsonDecoder = createNetworkJsonDecoder(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach

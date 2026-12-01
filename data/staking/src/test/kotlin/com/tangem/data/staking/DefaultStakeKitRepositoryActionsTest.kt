@@ -31,7 +31,7 @@ import com.tangem.grow.datasource.stakekit.models.request.TronResource
 import com.tangem.grow.datasource.stakekit.models.response.GetActionsResponse
 import com.tangem.store.datasource.txhistory.db.dao.StakingValidatorDao
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.test.mock.staking.MockStaking
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
@@ -62,7 +62,7 @@ internal class DefaultStakeKitRepositoryActionsTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletManagersFacade = walletManagersFacade,
         moshi = StakeKitRepositoryFixtures.moshi,
-        jsonDecoder = createNetworkJsonDecoder(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     private val factory = MockCryptoCurrencyFactory()

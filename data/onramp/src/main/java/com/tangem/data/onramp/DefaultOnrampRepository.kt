@@ -4,7 +4,7 @@ import android.net.Uri
 import com.squareup.moshi.Moshi
 import com.tangem.blockchain.extensions.toBigDecimalOrDefault
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.decode
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
@@ -83,7 +83,7 @@ internal class DefaultOnrampRepository(
     private val expressHistoryDao: ExpressHistoryDao,
     private val expressHistoryRepository: ExpressHistoryRepository,
     moshi: Moshi,
-    private val jsonDecoder: NetworkJsonDecoder,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : OnrampRepository {
 
     private val countryByIpMutex = Mutex()

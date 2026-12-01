@@ -26,7 +26,7 @@ import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo
 import com.tangem.grow.datasource.express.models.response.*
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
@@ -59,7 +59,7 @@ internal class DefaultSwapRepositoryV2Test {
         singleQuoteStatusSupplier = singleQuoteStatusSupplier,
         singleQuoteStatusFetcher = singleQuoteStatusFetcher,
         walletManagersFacade = walletManagersFacade,
-        jsonDecoder = createNetworkJsonDecoder(),
+        jsonDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach

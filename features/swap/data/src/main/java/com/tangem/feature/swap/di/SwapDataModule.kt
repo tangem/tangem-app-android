@@ -1,7 +1,7 @@
 package com.tangem.feature.swap.di
 
 import com.squareup.moshi.Moshi
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
@@ -46,7 +46,7 @@ internal class SwapDataModule {
         dataSignature: DataSignatureVerifier,
         errorsDataConverter: ErrorsDataConverter,
         @NetworkMoshi moshi: Moshi,
-        jsonDecoder: NetworkJsonDecoder,
+        jsonDecoder: NetworkJsonCodec,
         appPreferencesStore: AppPreferencesStore,
         growPreferencesKeys: GrowPreferencesKeys,
         expressUtils: ExpressUtils,
@@ -90,7 +90,7 @@ internal class SwapDataModule {
 
     @Provides
     @Singleton
-    internal fun provideErrorsConverter(errorBodyDecoder: NetworkJsonDecoder): ErrorsDataConverter {
+    internal fun provideErrorsConverter(errorBodyDecoder: NetworkJsonCodec): ErrorsDataConverter {
         return ErrorsDataConverter(errorBodyDecoder)
     }
 

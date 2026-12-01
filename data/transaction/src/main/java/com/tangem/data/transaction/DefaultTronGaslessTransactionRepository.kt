@@ -4,7 +4,7 @@ import com.tangem.blockchain.blockchains.tron.gasless.TronGaslessTransactionSign
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.TransactionSigner
 import com.tangem.blockchain.extensions.Result
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.grow.datasource.gasless.TronGaslessApi
@@ -33,7 +33,7 @@ import java.time.Instant
 internal class DefaultTronGaslessTransactionRepository(
     private val api: TronGaslessApi,
     private val walletManagersFacade: WalletManagersFacade,
-    private val errorBodyDecoder: NetworkJsonDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : TronGaslessTransactionRepository {
 

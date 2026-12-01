@@ -21,7 +21,7 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketActivityPageRespon
 import com.tangem.grow.datasource.polymarket.models.PolymarketActivityRedeemDto
 import com.tangem.grow.datasource.polymarket.models.PolymarketDepositReconcileResponse
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -46,7 +46,7 @@ internal class DefaultPolymarketActivityRepositoryTest {
     private val api: PolymarketApi = mockk()
     private val repository = DefaultPolymarketActivityRepository(
         api = api,
-        problemDetailParser = ProblemDetailParser(createNetworkJsonDecoder()),
+        problemDetailParser = ProblemDetailParser(createNetworkJsonCodec()),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
     private val addresses: PolymarketAddresses = mockk {

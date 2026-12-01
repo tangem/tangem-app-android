@@ -7,7 +7,7 @@ import com.tangem.data.staking.converters.error.StakeKitErrorConverter
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
@@ -25,7 +25,7 @@ internal class DefaultStakingErrorResolverTest {
     private val resolver = DefaultStakingErrorResolver(
         analyticsEventHandler = analyticsEventHandler,
         stakeKitErrorConverter = StakeKitErrorConverter(
-            createNetworkJsonDecoder(),
+            createNetworkJsonCodec(),
         ),
     )
 

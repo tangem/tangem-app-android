@@ -12,7 +12,7 @@ import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.TransactionSigner
 import com.tangem.blockchain.extensions.Result
 import com.tangem.core.remote.response.ApiResponse
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.SolanaGaslessTransactionRepository
@@ -31,7 +31,7 @@ import java.util.Base64
 internal class DefaultSolanaGaslessTransactionRepository(
     private val api: SolanaGaslessApi,
     private val walletManagersFacade: WalletManagersFacade,
-    errorBodyDecoder: NetworkJsonDecoder,
+    errorBodyDecoder: NetworkJsonCodec,
     private val dispatchers: CoroutineDispatcherProvider,
     // Monotonic, so a wall clock set back cannot keep a cached fee payer (or failure) alive past its TTL
     private val elapsedRealtimeMillis: () -> Long = SystemClock::elapsedRealtime,

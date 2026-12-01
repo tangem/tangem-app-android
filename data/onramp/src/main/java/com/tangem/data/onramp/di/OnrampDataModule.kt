@@ -3,7 +3,7 @@ package com.tangem.data.onramp.di
 import com.squareup.moshi.Moshi
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.account.WalletAccountsFetcher
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.onramp.DefaultHotCryptoRepository
@@ -65,7 +65,7 @@ internal object OnrampDataModule {
         expressHistoryDao: ExpressHistoryDao,
         expressHistoryRepository: ExpressHistoryRepository,
         @NetworkMoshi moshi: Moshi,
-        jsonDecoder: NetworkJsonDecoder,
+        jsonDecoder: NetworkJsonCodec,
     ): OnrampRepository {
         return DefaultOnrampRepository(
             onrampApi = onrampApi,
@@ -105,7 +105,7 @@ internal object OnrampDataModule {
 
     @Provides
     @Singleton
-    fun provideOnrampErrorResolver(errorBodyDecoder: NetworkJsonDecoder): OnrampErrorResolver {
+    fun provideOnrampErrorResolver(errorBodyDecoder: NetworkJsonCodec): OnrampErrorResolver {
         return DefaultOnrampErrorResolver(
             OnrampErrorConverter(errorBodyDecoder),
         )

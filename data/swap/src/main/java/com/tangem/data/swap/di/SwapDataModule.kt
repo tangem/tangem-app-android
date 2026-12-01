@@ -1,6 +1,6 @@
 package com.tangem.data.swap.di
 
-import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.data.express.converter.ExpressErrorConverter
@@ -39,7 +39,7 @@ internal object SwapDataModule {
 
     @Provides
     @Singleton
-    fun provideSwapErrorResolver(errorBodyDecoder: NetworkJsonDecoder): SwapErrorResolver {
+    fun provideSwapErrorResolver(errorBodyDecoder: NetworkJsonCodec): SwapErrorResolver {
         return DefaultSwapErrorResolver(
             ExpressErrorConverter(errorBodyDecoder),
         )
@@ -57,7 +57,7 @@ internal object SwapDataModule {
         singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
         singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
         walletManagersFacade: WalletManagersFacade,
-        jsonDecoder: NetworkJsonDecoder,
+        jsonDecoder: NetworkJsonCodec,
     ): SwapRepositoryV2 {
         return DefaultSwapRepositoryV2(
             tangemExpressApi = tangemExpressApi,

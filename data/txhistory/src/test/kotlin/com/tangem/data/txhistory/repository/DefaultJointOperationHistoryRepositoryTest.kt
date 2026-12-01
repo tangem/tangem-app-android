@@ -7,7 +7,7 @@ import com.tangem.domain.jointaccount.model.JointOperationFetchResult
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.params.ParameterizedTest
 import com.google.common.truth.Truth.assertThat
-import com.tangem.test.core.network.createNetworkJsonDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.data.txhistory.repository.converter.FinishedJointOperationConverter
 import com.tangem.data.txhistory.repository.converter.JointOperationEntityConverter
@@ -45,7 +45,7 @@ internal class DefaultJointOperationHistoryRepositoryTest {
     private val repository = DefaultJointOperationHistoryRepository(
         jointAccountApi = jointAccountApi,
         jointOperationDao = jointOperationDao,
-        errorBodyDecoder = createNetworkJsonDecoder(),
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach
