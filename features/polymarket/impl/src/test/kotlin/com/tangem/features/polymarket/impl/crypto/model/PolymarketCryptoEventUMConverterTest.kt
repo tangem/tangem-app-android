@@ -226,7 +226,7 @@ internal class PolymarketCryptoEventUMConverterTest {
             // Assert
             assertThat(actual).isEqualTo(
                 PolymarketCryptoBodyUM.Chart(
-                    chartId = "crypto_prices:btcusd:null",
+                    chartId = "crypto_prices:btcusd:binance:null",
                     points = persistentListOf(
                         PolymarketCryptoChart.Point(timestampMillis = nowMillis - 2_000, price = 101.0),
                         PolymarketCryptoChart.Point(timestampMillis = nowMillis - 1_000, price = 102.5),
@@ -709,7 +709,7 @@ internal class PolymarketCryptoEventUMConverterTest {
         val FEED = PolymarketCryptoPriceFeed(
             channel = "crypto_prices",
             symbol = "btcusd",
-            provider = null,
+            provider = "binance",
             windowSeconds = null,
         )
         val WON_UP = resourceReference(R.string.prediction_crypto_outcome_won, wrappedList("Up"))
