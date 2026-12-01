@@ -62,6 +62,9 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     val isSavedAccountsLoaded: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    val isSuccessShown: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
     @RemoveWithToggle(toggleName = "TWI_1778_MONEY_ACCOUNT_MXN_ENABLED")
     val isMxnEnabled: Boolean
         get() = moneyAccountFeatureToggles.isMxnEnabled
@@ -171,6 +174,10 @@ internal class TangemPayBankWithdrawModel @Inject constructor(
     fun onOrderSigned() {
         withdrawAnalytics.onSendSucceeded(rail = draft.value.destination?.rail)
         params.onWithdrawSent()
+    }
+
+    fun onSuccessShown() {
+        isSuccessShown.value = true
     }
 
     /** The wizard's address steps open two pickers; warming them here keeps the first tap instant. */
