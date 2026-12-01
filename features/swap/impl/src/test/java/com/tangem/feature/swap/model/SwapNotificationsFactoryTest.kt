@@ -2,10 +2,13 @@ package com.tangem.feature.swap.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.R
+import com.tangem.blockchain.common.Amount
+import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.ui.notifications.NotificationUM
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.format.bigdecimal.crypto
+import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.format
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.account.Account
@@ -581,6 +584,116 @@ internal class SwapNotificationsFactoryTest {
         assertThat(notifications.filterIsInstance<SwapNotificationUM.Error.TronReapprovalRequired>()).isEmpty()
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class FeeCoverageBanner {
+
+        @Test
+        fun `GIVEN toggle on AND amount cut WHEN built THEN banner shows the cut in the token and in fiat`() {
+            // Arrange
+            every { isEvmGaslessFeeSupportedForNetwork(any()) } returns false
+            val factory = SwapNotificationsFactory(
+                actions = actions,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                appCurrencyProvider = appCurrencyProvider,
+                isMaxFeeCoverageEnabled = Provider { true },
+            )
+            val quoteModel = buildQuotesLoadedState(
+                providerType = ExchangeProviderType.DEX,
+                balanceStatus = SwapBalanceStatus.FeeAdjustedAmount(SwapAmount(BigDecimal(QUOTED), 6)),
+                fromFiatRate = BigDecimal("2"),
+            )
+            val appCurrency = AppCurrency.Default
+            val expected = NotificationUM.Warning.FeeCoverageNotification(
+                cryptoAmount = BigDecimal("3").format { crypto(symbol = "USDT", decimals = 6) },
+                fiatAmount = BigDecimal("6").format {
+                    fiat(fiatCurrencyCode = appCurrency.code, fiatCurrencySymbol = appCurrency.symbol)
+                },
+            )
+
+            // Act
+            val notifications = factory.getConfirmationStateNotifications(
+                quoteModel = quoteModel,
+                feeCryptoCurrencyStatus = buildCoinFeeStatus(),
+                swapFee = buildSwapFee(),
+                feeError = null,
+                isFeeCurrencyInStack = false,
+                enteredAmount = BigDecimal("53"),
+            )
+
+            // Assert
+            assertThat(notifications.filterIsInstance<NotificationUM.Warning.FeeCoverageNotification>())
+                .containsExactly(expected)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN fee adjusted amount WHEN notifications built THEN coverage banner names the cut`(
+            model: FeeCoverageModel,
+        ) {
+            // Arrange
+            every { isEvmGaslessFeeSupportedForNetwork(any()) } returns false
+            val factory = SwapNotificationsFactory(
+                actions = actions,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                appCurrencyProvider = appCurrencyProvider,
+                isMaxFeeCoverageEnabled = Provider { model.isToggleOn },
+            )
+            val quoteModel = buildQuotesLoadedState(
+                providerType = ExchangeProviderType.DEX,
+                balanceStatus = SwapBalanceStatus.FeeAdjustedAmount(SwapAmount(BigDecimal(QUOTED), 6)),
+                fromFiatRate = BigDecimal.ONE,
+            )
+            val swapFee = buildSwapFee().copy(
+                fee = Fee.Common(Amount(currencySymbol = "ETH", value = BigDecimal("0.01"), decimals = 18)),
+            )
+
+            // Act
+            val notifications = factory.getConfirmationStateNotifications(
+                quoteModel = quoteModel,
+                feeCryptoCurrencyStatus = buildCoinFeeStatus(),
+                swapFee = swapFee,
+                feeError = null,
+                isFeeCurrencyInStack = false,
+                enteredAmount = BigDecimal(model.enteredAmount),
+            )
+
+            // Assert
+            val banners = notifications.filterIsInstance<NotificationUM.Warning.FeeCoverageNotification>()
+            assertThat(banners.map { it.cryptoAmount }).isEqualTo(model.expectedCryptoAmounts)
+        }
+
+        private fun provideTestModels() = listOf(
+            FeeCoverageModel(
+                name = "GIVEN toggle on AND amount cut WHEN built THEN banner shows the cut in the swapped token",
+                isToggleOn = true,
+                enteredAmount = "53",
+                expectedCryptoAmounts = listOf(BigDecimal("3").format { crypto(symbol = "USDT", decimals = 6) }),
+            ),
+            FeeCoverageModel(
+                name = "GIVEN toggle on AND nothing cut WHEN built THEN no banner",
+                isToggleOn = true,
+                enteredAmount = QUOTED,
+                expectedCryptoAmounts = emptyList(),
+            ),
+            FeeCoverageModel(
+                name = "GIVEN toggle off WHEN built THEN banner shows the fee as before",
+                isToggleOn = false,
+                enteredAmount = "53",
+                expectedCryptoAmounts = listOf(BigDecimal("0.01").format { crypto(symbol = "ETH", decimals = 18) }),
+            ),
+        )
+    }
+
+    data class FeeCoverageModel(
+        val name: String,
+        val isToggleOn: Boolean,
+        val enteredAmount: String,
+        val expectedCryptoAmounts: List<String>,
+    ) {
+        override fun toString() = name
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -719,7 +832,7 @@ internal class SwapNotificationsFactoryTest {
     }
 
     /** Token from-currency, so the fee is paid in a different (native coin) currency. */
-    private fun buildTokenFromStatus(): SwapCurrencyStatus {
+    private fun buildTokenFromStatus(fiatRate: BigDecimal? = null): SwapCurrencyStatus {
         val network = buildEthNetwork()
         val currency = mockk<CryptoCurrency.Token>(relaxed = true) {
             every { this@mockk.network } returns network
@@ -730,6 +843,7 @@ internal class SwapNotificationsFactoryTest {
         val statusValue = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
             every { amount } returns BigDecimal("100")
             every { pendingTransactions } returns emptySet()
+            if (fiatRate != null) every { this@mockk.fiatRate } returns fiatRate
         }
         return SwapCurrencyStatus(
             userWallet = userWallet,
@@ -776,6 +890,7 @@ internal class SwapNotificationsFactoryTest {
         ),
         isRestricted: Boolean = false,
         priceImpact: PriceImpact = PriceImpact.Empty,
+        fromFiatRate: BigDecimal? = null,
     ): SwapState.QuotesLoadedState {
         val toStatusValue = mockk<CryptoCurrencyStatus.Loaded>(relaxed = true) {
             every { amount } returns BigDecimal("1")
@@ -793,7 +908,7 @@ internal class SwapNotificationsFactoryTest {
         return SwapState.QuotesLoadedState(
             fromTokenInfo = TokenSwapInfo(
                 tokenAmount = SwapAmount(BigDecimal("50"), 6),
-                swapCurrencyStatus = buildTokenFromStatus(),
+                swapCurrencyStatus = buildTokenFromStatus(fiatRate = fromFiatRate),
                 amountFiat = BigDecimal.ZERO,
             ),
             toTokenInfo = TokenSwapInfo(
@@ -829,4 +944,8 @@ internal class SwapNotificationsFactoryTest {
         slippage = null,
         isExtraIdSupported = false,
     )
+
+    private companion object {
+        const val QUOTED = "50"
+    }
 }
