@@ -569,10 +569,22 @@ internal class DefaultAdOfferServiceTest {
                 expectedState = AdOfferState.Idle,
             ),
             AwaitStartOfferModel(
+                name = "wallets load in 500 ms, AppsFlyer responded on an earlier launch",
+                arrange = {
+                    userWallets.value = null
+                    keyStore.markAppsFlyerResponded()
+                    backgroundScope.launch {
+                        delay(500)
+                        userWallets.value = emptyList()
+                    }
+                },
+                expectedTime = 500,
+                expectedState = AdOfferState.Idle,
+            ),
+            AwaitStartOfferModel(
                 name = "stored key loads in 500 ms",
                 arrange = {
                     keyStore.save(FIRST_KEY)
-                    keyStore.markAppsFlyerResponded()
                     loadFirstKeyIn(timeMillis = 500)
                 },
                 expectedTime = 500,
@@ -582,7 +594,6 @@ internal class DefaultAdOfferServiceTest {
                 name = "stored key keeps loading",
                 arrange = {
                     keyStore.save(FIRST_KEY)
-                    keyStore.markAppsFlyerResponded()
                     coEvery { loader.load(FIRST_KEY) } coAnswers { awaitCancellation() }
                 },
                 expectedTime = 2_000,
@@ -612,6 +623,21 @@ internal class DefaultAdOfferServiceTest {
                 expectedState = AdOfferState.Ready(offer(FIRST_KEY)),
             ),
         )
+
+        @Test
+        fun `GIVEN the wait has ended WHEN awaitStartOffer again THEN it returns at once`() = runTest {
+            // Arrange
+            val service = createService()
+            service.start()
+            service.awaitStartOffer()
+            val secondWaitStart = currentTime
+
+            // Act
+            service.awaitStartOffer()
+
+            // Assert
+            assertThat(currentTime).isEqualTo(secondWaitStart)
+        }
 
         @Test
         fun `GIVEN started service WHEN AppsFlyer responds THEN it is remembered for the next launches`() = runTest {
