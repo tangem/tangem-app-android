@@ -4,8 +4,10 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class CoinsResponse(
     @Json(name = "imageHost") val imageHost: String?,
@@ -13,6 +15,7 @@ data class CoinsResponse(
     @Json(name = "total") val total: Int,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     @Suppress("BooleanPropertyNaming")
     data class Coin(
@@ -23,11 +26,12 @@ data class CoinsResponse(
         @Json(name = "networks") val networks: List<Network> = emptyList(),
     ) {
 
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class Network(
             @Json(name = "networkId") val networkId: String,
             @Json(name = "contractAddress") val contractAddress: String? = null,
-            @Json(name = "decimalCount") val decimalCount: BigDecimal? = null,
+            @Json(name = "decimalCount") val decimalCount: SerializedBigDecimal? = null,
             @Json(name = "exchangeable") val exchangeable: Boolean? = false,
             @Json(name = "featured") val featured: Boolean? = false,
             @Json(name = "popular") val popular: Boolean? = false,

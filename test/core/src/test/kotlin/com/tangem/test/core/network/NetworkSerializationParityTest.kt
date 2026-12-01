@@ -54,6 +54,25 @@ internal class NetworkSerializationParityTest {
     }
 
     @Test
+    fun `GIVEN payload both decode WHEN assert decoding fails THEN it fails`() {
+        // Act
+        val error = runCatching { assertFailsToDecodeLikeMoshi<Item>(payload = """{"item_id":1}""") }
+            .exceptionOrNull()
+
+        // Assert
+        assertThat(error).isInstanceOf(AssertionError::class.java)
+    }
+
+    @Test
+    fun `GIVEN payload both reject WHEN assert decoding fails THEN it passes`() {
+        // Act
+        val error = runCatching { assertFailsToDecodeLikeMoshi<Item>(payload = """{"note":"n"}""") }.exceptionOrNull()
+
+        // Assert
+        assertThat(error).isNull()
+    }
+
+    @Test
     fun `GIVEN class that serializes nulls WHEN assert encoding THEN nulls are written by both`() {
         // Act
         val error = runCatching { assertEncodesLikeMoshi(NullsRequest(id = "1", name = null)) }.exceptionOrNull()
