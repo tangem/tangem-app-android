@@ -15,6 +15,7 @@ import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -221,6 +222,22 @@ internal class DefaultMarketIndicatorsRepositoryTest {
         assertThat(result.isRight()).isTrue()
         coVerify(exactly = 0) { marketsApi.getCoinIndicators(any(), any()) }
     }
+
+    @Test
+    fun `GIVEN cancellation during first chunk WHEN fetchCoinIndicators THEN it is rethrown and later chunks are not requested`() =
+        runTest {
+            // Arrange
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } throws CancellationException("cancelled")
+            val symbols = listOf("A".repeat(100), "B".repeat(100), "C".repeat(100))
+
+            // Act
+            val exception = runCatching { repository.fetchCoinIndicators(symbols = symbols, indicators = null) }
+                .exceptionOrNull()
+
+            // Assert
+            assertThat(exception).isInstanceOf(CancellationException::class.java)
+            coVerify(exactly = 1) { marketsApi.getCoinIndicators(any(), any()) }
+        }
 
     @Test
     fun `GIVEN a populated response WHEN getMarketIndicators THEN returns the converted indicators`() = runTest {

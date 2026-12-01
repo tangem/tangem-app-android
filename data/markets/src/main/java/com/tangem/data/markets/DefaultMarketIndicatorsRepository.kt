@@ -10,6 +10,7 @@ import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.MarketIndicators
 import com.tangem.domain.markets.repositories.MarketIndicatorsRepository
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
@@ -33,7 +34,7 @@ internal class DefaultMarketIndicatorsRepository(
     override suspend fun fetchCoinIndicators(
         symbols: List<String>?,
         indicators: List<CoinIndicators.Reading.Type>?,
-    ): Either<Throwable, Unit> = Either.catch {
+    ): Either<Throwable, Unit> = catchKeepingCancellation {
         withContext(dispatchers.io) {
             val indicatorsParam = indicators?.map(::toRequestValue)?.toRequestParam()
             val chunks = symbols?.takeIf { it.isNotEmpty() }
@@ -53,7 +54,7 @@ internal class DefaultMarketIndicatorsRepository(
     }
 
     private suspend fun fetchAndStore(symbolsParam: String?, indicatorsParam: String?): Either<Throwable, Unit> {
-        return Either.catch {
+        return catchKeepingCancellation {
             val fetched = marketsApi.getCoinIndicators(symbols = symbolsParam, indicators = indicatorsParam)
                 .getOrThrow()
                 .assets
@@ -74,6 +75,10 @@ internal class DefaultMarketIndicatorsRepository(
                 language = languageCode,
             ).getOrThrow())
         }
+    }
+
+    private suspend inline fun <T> catchKeepingCancellation(block: () -> T): Either<Throwable, T> {
+        return Either.catch { block() }.onLeft { if (it is CancellationException) throw it }
     }
 
     private fun List<String>.toRequestParam(): String? {

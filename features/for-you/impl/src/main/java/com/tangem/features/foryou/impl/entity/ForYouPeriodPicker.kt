@@ -32,12 +32,14 @@ internal fun ImmutableList<TangemSegmentedControl.Item>.withSelected(
 @Immutable
 internal data class ForYouPeriodDropdownUM(
     val selectedLabel: TextReference,
+    val contentDescription: TextReference,
     val menu: TangemMenu.UiState,
 )
 
 internal fun forYouPeriodDropdown(selected: ForYouPeriod, onClick: (ForYouPeriod) -> Unit): ForYouPeriodDropdownUM {
     return ForYouPeriodDropdownUM(
         selectedLabel = selected.dropdownTitle(),
+        contentDescription = stringReference("$PERIOD_FILTER_NAME, ${selected.dropdownLabel()}"),
         menu = tangemMenuUi(isSelectable = true) {
             ForYouPeriod.entries.forEach { period ->
                 item(label = period.dropdownTitle(), isSelected = period == selected) { onClick(period) }
@@ -46,11 +48,14 @@ internal fun forYouPeriodDropdown(selected: ForYouPeriod, onClick: (ForYouPeriod
     )
 }
 
+private fun ForYouPeriod.dropdownTitle(): TextReference = stringReference(dropdownLabel())
+
 // TODO localise ([REDACTED_TASK_KEY])
-private fun ForYouPeriod.dropdownTitle(): TextReference = stringReference(
-    when (this) {
-        ForYouPeriod.Day -> "24 hours"
-        ForYouPeriod.Week -> "Week"
-        ForYouPeriod.Month -> "Month"
-    },
-)
+private const val PERIOD_FILTER_NAME = "Period"
+
+// TODO localise ([REDACTED_TASK_KEY])
+private fun ForYouPeriod.dropdownLabel(): String = when (this) {
+    ForYouPeriod.Day -> "24 hours"
+    ForYouPeriod.Week -> "Week"
+    ForYouPeriod.Month -> "Month"
+}

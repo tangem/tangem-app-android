@@ -22,6 +22,7 @@ import com.tangem.core.ui.ds2.filter.TangemFilterItem
 import com.tangem.core.ui.ds2.filter.TangemFilterItemUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
+import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -119,6 +120,7 @@ private fun PeriodDropdown(periodDropdown: ForYouPeriodDropdownUM, modifier: Mod
                 onClick = { isExpanded = true },
             ),
             variant = TangemFilterItem.Variant.Transparent,
+            contentDescription = periodDropdown.contentDescription.resolveReference(),
         )
         TangemMenu(
             state = periodDropdown.menu,
