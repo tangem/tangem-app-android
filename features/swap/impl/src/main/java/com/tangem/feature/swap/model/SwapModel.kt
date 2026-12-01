@@ -133,7 +133,9 @@ import com.tangem.domain.txhistory.fetcher.AppTxHistoryFetcher
 import com.tangem.domain.txhistory.fetcher.TxHistoryFetchTrigger
 import com.tangem.domain.txhistory.usecase.GetExplorerTransactionUrlUseCase
 import com.tangem.feature.swap.analytics.SwapEvents
+import com.tangem.feature.swap.analytics.SwapFlowAnalyticsTracker
 import com.tangem.feature.swap.analytics.SwapQuotePerformanceTracker
+import com.tangem.feature.swap.analytics.toFeeTokenKind
 import com.tangem.core.analytics.api.PerformanceTracer
 import com.tangem.feature.swap.component.SwapFeeSelectorBlockComponent
 import com.tangem.feature.swap.component.slippage.SwapSlippageComponent
@@ -382,6 +384,10 @@ internal class SwapModel @Inject constructor(
     private val transferModeDebouncer = Debouncer()
     private val singleTaskScheduler = SingleTaskScheduler<Map<SwapProvider, SwapState>>()
     private val performanceTracker = SwapQuotePerformanceTracker(performanceTracer)
+    private val flowAnalyticsTracker = SwapFlowAnalyticsTracker(
+        analyticsEventHandler = analyticsEventHandler,
+        isEnabled = { swapFeatureToggles.isMaxFeeCoverageEnabled },
+    )
 
     val dataStateStateFlow = MutableStateFlow(SwapProcessDataState())
     var dataState
@@ -632,6 +638,7 @@ internal class SwapModel @Inject constructor(
         singleTaskScheduler.cancelTask()
         swapInteractor.clearTronReapprovals()
         performanceTracker.onDestroy()
+        flowAnalyticsTracker.onDestroy()
         super.onDestroy()
     }
 
@@ -1319,6 +1326,7 @@ internal class SwapModel @Inject constructor(
             )
             feeSelectorRepository.state.value = FeeSelectorUM.Loading
             performanceTracker.onLoadingStarted(toProvidersList.size)
+            flowAnalyticsTracker.onAmountEntered()
         }
         singleTaskScheduler.scheduleTask(
             modelScope,
@@ -1972,6 +1980,16 @@ internal class SwapModel @Inject constructor(
                             showAlert(resourceReference(R.string.swapping_fee_estimation_error_text))
                             return@onSuccess
                         }
+                        val dexTransaction =
+                            lastLoadedQuotesState.swapDataModel?.transaction as? ExpressTransactionModel.DEX
+                        flowAnalyticsTracker.onSwapSent(
+                            providerType = provider.type.name,
+                            providerId = provider.providerId,
+                            network = fromSwapCurrencyStatus.currency.network.rawId,
+                            feeToken = swapFee.selectedFeeToken.currency.toFeeTokenKind(),
+                            expressGas = dexTransaction?.gas,
+                            sentGas = (swapFee.fee as? Fee.Ethereum)?.gasLimit,
+                        )
                         sendTransactionSentEvent(
                             fromToken = fromSwapCurrencyStatus.currency,
                             feeType = AnalyticsParam.FeeType.fromString(swapFee.feeBucket.toAnalyticsName()),
@@ -2929,9 +2947,22 @@ internal class SwapModel @Inject constructor(
      * amount. While the fee sheet is open quotes are paused, and the next quote after it closes asks again.
      */
     private fun requoteIfFeeAdjustedAmountChanged(state: SwapState.QuotesLoadedState): Boolean {
+        // The fee in an open sheet isn't final yet, so neither the cut amount nor Amount Ready is decided
+        if (isFeeChoosingInProgress) return false
         val nextState = dataState.withFeeAdjustedRequestFor(state)
-            ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled && !isFeeChoosingInProgress }
-        if (nextState == null) return false
+            ?.takeIf { swapFeatureToggles.isMaxFeeCoverageEnabled }
+        if (nextState == null) {
+            // A fee can still land on the previous amount's quote
+            if (dataState.isSelectedQuoteForRequest(state)) {
+                flowAnalyticsTracker.onAmountReady(
+                    providerType = state.swapProvider.type.name,
+                    isTokenFee = getSelectedSwapFee()?.selectedFeeToken?.currency is CryptoCurrency.Token,
+                    isReduced = dataState.isRequestFeeAdjusted,
+                )
+            }
+            return false
+        }
+        flowAnalyticsTracker.onRequote()
         dataState = nextState
         // Only the chosen provider's quote decides whether the cut amount fits; the rest catch up on the next tick.
         // A CEX-like fee doesn't depend on the quote, so it isn't reloaded.
@@ -4021,7 +4052,13 @@ internal class SwapModel @Inject constructor(
             }
         }
 
-        override suspend fun loadFee(): Either<GetFeeError, TransactionFee> {
+        override suspend fun loadFee(): Either<GetFeeError, TransactionFee> = flowAnalyticsTracker.traceFeeLoad(
+            providerType = dataState.selectedProvider?.type?.name,
+            feeToken = SwapEvents.FeeTokenKind.COIN,
+            load = ::loadCoinFee,
+        )
+
+        private suspend fun loadCoinFee(): Either<GetFeeError, TransactionFee> {
             val fromSwapCurrencyStatus =
                 dataState.fromSwapCurrencyStatus ?: return Either.Left(GetFeeError.UnknownError)
             val isFeePaidOnlyInAccountToken = fromSwapCurrencyStatus.account is Account.Money
@@ -4108,6 +4145,16 @@ internal class SwapModel @Inject constructor(
         }
 
         override suspend fun loadFeeExtended(
+            selectedToken: CryptoCurrencyStatus?,
+        ): Either<GetFeeError, TransactionFeeExtended> = flowAnalyticsTracker.traceFeeLoad(
+            providerType = dataState.selectedProvider?.type?.name,
+            feeToken = selectedToken?.currency.toFeeTokenKind(),
+            isFallback = { it is GetFeeError.GaslessError.NetworkIsNotSupported },
+        ) {
+            loadFeeExtendedFor(selectedToken)
+        }
+
+        private suspend fun loadFeeExtendedFor(
             selectedToken: CryptoCurrencyStatus?,
         ): Either<GetFeeError, TransactionFeeExtended> {
             val fromSwapCurrencyStatus =
