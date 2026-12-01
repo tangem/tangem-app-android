@@ -8,6 +8,8 @@ import com.tangem.grow.datasource.gasless.TronGaslessApi
 import com.tangem.grow.datasource.moonpay.MoonPayApi
 import com.tangem.grow.datasource.onramp.OnrampApi
 import com.tangem.grow.datasource.stakekit.StakeKitApi
+import com.tangem.grow.datasource.yield.YieldIncentivesApi
+import com.tangem.grow.datasource.yield.YieldSupplyApi
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertRetrofitApiSerializable
 import org.junit.jupiter.api.TestInstance
@@ -32,5 +34,7 @@ internal class GrowApisSerializationTest {
         TangemExpressApi::class,
         OnrampApi::class,
         StakeKitApi::class,
+        YieldSupplyApi::class,
+        YieldIncentivesApi::class,
     )
 }

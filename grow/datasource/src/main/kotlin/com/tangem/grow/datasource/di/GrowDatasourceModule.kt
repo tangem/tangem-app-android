@@ -252,24 +252,29 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideYieldSupplyApi(factory: RetrofitFactory): YieldSupplyApi {
+    fun provideYieldSupplyApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): YieldSupplyApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = YieldSupply.ID,
                 shouldApplyTimeoutAnnotations = true,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun provideYieldIncentivesApi(factory: RetrofitFactory): YieldIncentivesApi {
+    fun provideYieldIncentivesApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): YieldIncentivesApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = YieldSupply.ID,
                 shouldApplyTimeoutAnnotations = true,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

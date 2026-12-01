@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.yield.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class YieldModuleStatusResponse(
     @Json(name = "tokenAddress") val tokenAddress: String,
