@@ -87,6 +87,13 @@ internal class PaymentAccountStatusesStore(
         return result
     }
 
+    override suspend fun getPersistedCustomerId(userWalletId: UserWalletId): String? {
+        return runSuspendCatching {
+            persistenceDataStore.data.firstOrNull()?.get(userWalletId.stringValue)?.customerId
+        }.onFailure { logger.e("getPersistedCustomerId($userWalletId): failed to read persisted statuses", it) }
+            .getOrNull()
+    }
+
     suspend fun updateStatusSource(userWalletId: UserWalletId, source: StatusSource) {
         awaitInitialLoad()
         runtimeStore.update(emptyMap()) { stored ->
@@ -223,3 +230,15 @@ internal class PaymentAccountStatusesStore(
 
     private suspend fun awaitInitialLoad() = initialLoadJob.join()
 }
+
+private val PaymentAccountStatusValueDM.customerId: String?
+    get() = when (this) {
+        is PaymentAccountStatusValueDM.ActiveAccount -> customerId
+        is PaymentAccountStatusValueDM.DeactivatedAccount -> customerId
+        is PaymentAccountStatusValueDM.CardIssueFailed -> customerId
+        is PaymentAccountStatusValueDM.UnderReview -> customerId
+        is PaymentAccountStatusValueDM.KycRequired -> customerId
+        is PaymentAccountStatusValueDM.Empty,
+        is PaymentAccountStatusValueDM.NotCreated,
+        -> null
+    }
