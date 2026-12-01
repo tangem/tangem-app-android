@@ -38,7 +38,7 @@ private val RESPONSE_WRAPPERS = setOf(ApiResponse::class.java, Response::class.j
 
 private val RAW_BODIES = setOf(Unit::class.java, Void::class.java, Void.TYPE, ResponseBody::class.java)
 
-private fun Method.serializedTypes(): List<Type> {
+internal fun Method.serializedTypes(): List<Type> {
     val bodies = genericParameterTypes.filterIndexed { index, _ ->
         parameterAnnotations[index].any { it is Body }
     }
