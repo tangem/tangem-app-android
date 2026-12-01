@@ -43,6 +43,7 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
     private val acknowledgeOutcome: AcknowledgePolymarketSessionKeyOutcomeUseCase = mockk()
     private val startSessionKeyOperation: StartPolymarketSessionKeyOperationUseCase = mockk()
     private val selectedWallet = MutableStateFlow<UserWallet?>(null)
+    private val wallets = MutableStateFlow<List<UserWallet>?>(null)
     private val states = mapOf(
         USER_WALLET_ID to MutableStateFlow(PolymarketSessionKeyOperationState.IDLE),
         OTHER_WALLET_ID to MutableStateFlow(PolymarketSessionKeyOperationState.IDLE),
@@ -56,6 +57,8 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
         clearMocks(featureToggles, userWalletsListRepository, observeOperationState, acknowledgeOutcome)
         every { featureToggles.isPolymarketFastOrdersEnabled } returns true
         every { userWalletsListRepository.selectedUserWallet } returns selectedWallet
+        every { userWalletsListRepository.userWallets } returns wallets
+        wallets.value = listOf(walletOf(USER_WALLET_ID), walletOf(OTHER_WALLET_ID))
         selectedWallet.value = null
         presentedWallets = PolymarketPresentedWallets()
         onboardingFastTrading = PolymarketOnboardingFastTradingHandover(startSessionKeyOperation)
@@ -137,7 +140,7 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
     @Test
     fun `GIVEN the selected wallet is locked WHEN an outcome finishes THEN nothing is toasted`() = runTest {
         // Arrange
-        selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+        lock(USER_WALLET_ID, isLocked = true)
         startToasts()
 
         // Act
@@ -152,13 +155,12 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
     fun `GIVEN an outcome finished while the selected wallet was locked WHEN it is unlocked THEN it is toasted`() =
         runTest {
             // Arrange
-            selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+            lock(USER_WALLET_ID, isLocked = true)
             startToasts()
             finish(USER_WALLET_ID, REVOKE_FAILED)
 
             // Act
-            selectedWallet.value = walletOf(USER_WALLET_ID)
-            advanceUntilIdle()
+            lock(USER_WALLET_ID, isLocked = false)
 
             // Assert
             assertThat(sent).hasSize(1)
@@ -172,12 +174,11 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
             selectedWallet.value = walletOf(OTHER_WALLET_ID)
             startToasts()
             finish(USER_WALLET_ID, REVOKE_FAILED)
-            selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
-            advanceUntilIdle()
+            selectedWallet.value = walletOf(USER_WALLET_ID)
+            lock(USER_WALLET_ID, isLocked = true)
 
             // Act
-            selectedWallet.value = walletOf(USER_WALLET_ID)
-            advanceUntilIdle()
+            lock(USER_WALLET_ID, isLocked = false)
 
             // Assert
             assertThat(sent).isEmpty()
@@ -190,16 +191,47 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
         selectedWallet.value = walletOf(USER_WALLET_ID)
         startToasts()
         finish(USER_WALLET_ID, REVOKE_FAILED)
-        selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+        lock(USER_WALLET_ID, isLocked = true)
         advanceUntilIdle()
 
         // Act
-        selectedWallet.value = walletOf(USER_WALLET_ID)
-        advanceUntilIdle()
+        lock(USER_WALLET_ID, isLocked = false)
 
         // Assert
         assertThat(sent).hasSize(1)
     }
+
+    @Test
+    fun `GIVEN Predictions open for a locked wallet WHEN another selected wallet is unlocked THEN its outcome waits`() =
+        runTest {
+            // Arrange
+            selectedWallet.value = walletOf(OTHER_WALLET_ID)
+            lock(USER_WALLET_ID, isLocked = true)
+            presentedWallets.update(owner = HOST, userWalletId = USER_WALLET_ID, isShown = false)
+            startToasts()
+
+            // Act
+            finish(USER_WALLET_ID, REVOKE_FAILED)
+
+            // Assert
+            assertThat(sent).isEmpty()
+            verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN Predictions open for an unlocked wallet WHEN the selected wallet is locked THEN its outcome is toasted`() =
+        runTest {
+            // Arrange
+            lock(OTHER_WALLET_ID, isLocked = true)
+            presentedWallets.update(owner = HOST, userWalletId = USER_WALLET_ID, isShown = false)
+            startToasts()
+
+            // Act
+            finish(USER_WALLET_ID, REVOKE_FAILED)
+
+            // Assert
+            assertThat(sent).hasSize(1)
+        }
 
     @Test
     fun `GIVEN the host acknowledged the outcome first WHEN the observer sees it THEN nothing is toasted`() = runTest {
@@ -307,6 +339,13 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
         // Assert
         assertThat(sent).isEmpty()
         verify(exactly = 0) { observeOperationState(any()) }
+    }
+
+    private fun TestScope.lock(walletId: UserWalletId, isLocked: Boolean) {
+        val wallet = walletOf(walletId, isLocked)
+        wallets.value = wallets.value.orEmpty().map { if (it.walletId == walletId) wallet else it }
+        if (selectedWallet.value == null || selectedWallet.value?.walletId == walletId) selectedWallet.value = wallet
+        advanceUntilIdle()
     }
 
     private fun TestScope.startToasts() {
