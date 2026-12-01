@@ -1,12 +1,8 @@
 package com.tangem.blockchainsdk.providers.dev
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.adapter
-import com.squareup.moshi.adapters.PolymorphicJsonAdapterFactory
 import com.tangem.blockchainsdk.providers.models.ProviderModel
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import kotlinx.serialization.builtins.ListSerializer
@@ -17,45 +13,13 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 /**
- * Guards the stored format of the providers changed in the Tester Menu: files written by the Moshi serializer must
- * read back unchanged after the store moved to kotlinx, and new writes keep that format, so the Moshi serializer that
- * is still used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the providers changed in the Tester Menu: files written by the Moshi serializer before
+ * the store moved to kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class ChangedProvidersStoredFormatTest {
 
-    /** The production Moshi tags providers by `"type"`, as registered in `BlockchainSDKFactoryModule`. */
-    private val moshi: Moshi = legacyDataStoreMoshi.newBuilder()
-        .add(
-            PolymorphicJsonAdapterFactory.of(ProviderModel::class.java, "type")
-                .withSubtype(ProviderModel.Public::class.java, "public")
-                .withSubtype(ProviderModel.Private::class.java, "private")
-                .withDefaultValue(ProviderModel.UnsupportedType),
-        )
-        .build()
-
     private val serializer = MapSerializer(String.serializer(), ListSerializer(ProviderModelSerializer))
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN providers WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = moshi.adapter<Map<String, List<ProviderModel>>>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN providers are kept`(model: FormatModel) {
-        // Act
-        val actual = moshi.adapter<Map<String, List<ProviderModel>>>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.value)
-    }
 
     @ParameterizedTest
     @ProvideTestModels
