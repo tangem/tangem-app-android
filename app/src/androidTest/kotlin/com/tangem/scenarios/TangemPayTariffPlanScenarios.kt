@@ -8,6 +8,7 @@ import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.isDisplayedSafely
 import com.tangem.common.utils.findWireMockRequestBodiesNewestFirst
+import com.tangem.common.utils.findWireMockRequestTimestamps
 import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.resetWireMockScenarioState
 import com.tangem.common.utils.setWireMockScenarioState
@@ -65,6 +66,8 @@ private const val KYC_APPROVED_NOT_STARTED_STATE = "KycApprovedNotStarted"
 private const val PAYMENT_ACCOUNT_AWAITING_DEPOSIT_STATE = "PaymentAccountAwaitingDeposit"
 private const val PAYMENT_ACCOUNT_ISSUING_STATE = "PaymentAccountIssuing"
 private const val SUMMARY_ENDPOINT = "/bff-v2/v1/customer/summary"
+private const val SUMMARY_POLLING_TIMEOUT_MILLIS = 45_000L
+private val SUMMARY_POLLING_GAP_MILLIS = 9_000L..12_500L
 private const val ONBOARDING_ORDER_TYPE = "ONBOARDING_RAIN"
 private const val CANCEL_PENDING_TRANSITION_ENDPOINT = "/bff-v2/v1/customer/tariff-plan/pending-transition/cancel"
 
@@ -444,10 +447,16 @@ fun settleTangemPayCancelledOnboardingPlanOrder() {
     stageTangemPayPlanState(PLAN_SELECT_NEEDED_STATE)
 }
 
+// Other callers request the summary in bursts, so only gaps of a polling interval between neighbours count.
 fun BaseTestCase.assertTangemPaySummaryPolled(requestsBefore: Int, times: Int) {
-    awaitAssert(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
-        val polled = getTangemPaySummaryRequestCount() - requestsBefore
-        if (polled < times) throw AssertionError("customer/summary should be polled $times times, was $polled")
+    awaitAssert(timeoutMillis = SUMMARY_POLLING_TIMEOUT_MILLIS) {
+        val polls = findWireMockRequestTimestamps("GET", SUMMARY_ENDPOINT)
+            .drop(requestsBefore)
+            .zipWithNext { previous, next -> next - previous }
+            .count { gap -> gap in SUMMARY_POLLING_GAP_MILLIS }
+        if (polls < times) {
+            throw AssertionError("customer/summary should be polled $times times every 10 s, was $polls")
+        }
     }
 }
 
