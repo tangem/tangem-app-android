@@ -1,11 +1,11 @@
 package com.tangem.data.polymarket.error
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.seconds
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PolymarketSessionKeyErrorResolverTest {
 
-    private val resolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(Moshi.Builder().build()))
+    private val resolver = PolymarketSessionKeyErrorResolver(ProblemDetailParser(createNetworkJsonDecoder()))
 
     @ParameterizedTest
     @ProvideTestModels

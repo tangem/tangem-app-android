@@ -6,15 +6,14 @@ import com.tangem.data.onramp.converters.error.OnrampErrorConverter
 import com.tangem.domain.onramp.model.error.OnrampError
 import com.tangem.domain.onramp.model.error.OnrampPairsError
 import com.tangem.domain.onramp.model.error.OnrampRedirectError
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import org.junit.jupiter.api.Test
 
 internal class DefaultOnrampErrorResolverTest {
 
     private val resolver = DefaultOnrampErrorResolver(
         OnrampErrorConverter(
-            legacyDataStoreMoshi.adapter(ExpressErrorResponse::class.java),
+            createNetworkJsonDecoder(),
         ),
     )
 

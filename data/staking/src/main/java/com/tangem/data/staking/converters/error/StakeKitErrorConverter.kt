@@ -1,17 +1,18 @@
 package com.tangem.data.staking.converters.error
 
-import com.squareup.moshi.JsonAdapter
+import com.tangem.core.remote.response.NetworkJsonDecoder
+import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.stakekit.models.response.model.error.StakeKitErrorResponse
 import com.tangem.domain.staking.model.stakekit.StakingError
 import com.tangem.utils.converter.Converter
 
 internal class StakeKitErrorConverter(
-    private val jsonAdapter: JsonAdapter<StakeKitErrorResponse>,
+    private val errorBodyDecoder: NetworkJsonDecoder,
 ) : Converter<String, StakingError> {
 
     override fun convert(value: String): StakingError {
         return try {
-            val stakeKitErrorResponse = jsonAdapter.fromJson(value)
+            val stakeKitErrorResponse = errorBodyDecoder.decode<StakeKitErrorResponse>(value)
                 ?: return StakingError.StakeKitUnknownError(value)
 
             return StakingError.StakeKitApiError(

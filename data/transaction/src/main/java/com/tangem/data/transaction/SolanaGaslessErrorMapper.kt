@@ -1,11 +1,10 @@
 package com.tangem.data.transaction
 
-import com.squareup.moshi.JsonAdapter
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.grow.datasource.gasless.models.GaslessErrorDto
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 import com.tangem.utils.logging.TangemLogger
 
 /**
@@ -14,20 +13,20 @@ import com.tangem.utils.logging.TangemLogger
  * Submit is the only call that broadcasts, so it maps every answer that may come after a broadcast to
  * [SolanaGaslessError.MaybeSent]: rebuilding such a tx risks a double spend. getFeePayer keeps the plain mapping.
  */
-internal class SolanaGaslessErrorMapper(private val errorAdapter: JsonAdapter<GaslessErrorResponse>) {
+internal class SolanaGaslessErrorMapper(private val errorBodyDecoder: NetworkJsonDecoder) {
 
     /** A 409 for bytes the service already broadcast is the earlier submit's success, not a failure of this one. */
     fun alreadyBroadcastSignature(response: ApiResponse<*>): String? {
         val httpError = (response as? ApiResponse.Error)?.cause as? ApiResponseError.HttpException ?: return null
         if (httpError.code != ApiResponseError.HttpException.Code.CONFLICT) return null
-        val error = httpError.parseError(errorAdapter) ?: return null
+        val error = httpError.parseError(errorBodyDecoder) ?: return null
         val isBroadcast = error.code == DUPLICATE_SUBMISSION_CODE && error.details?.status == BROADCAST_STATUS
         return error.details?.signature?.takeIf { isBroadcast }
             ?.also { TangemLogger.i("Solana gasless submit: the service already broadcast $it") }
     }
 
     fun map(cause: ApiResponseError, isSubmit: Boolean): SolanaGaslessError = when (cause) {
-        is ApiResponseError.HttpException -> mapHttp(cause.code, cause.parseError(errorAdapter), isSubmit)
+        is ApiResponseError.HttpException -> mapHttp(cause.code, cause.parseError(errorBodyDecoder), isSubmit)
         // A timeout, connection reset or malformed body after submit may still mean the tx landed
         is ApiResponseError.TimeoutException,
         is ApiResponseError.NetworkException,

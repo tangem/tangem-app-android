@@ -1,7 +1,6 @@
 package com.tangem.data.staking
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.JsonEncodingException
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
@@ -23,6 +22,7 @@ import com.tangem.grow.datasource.stakekit.models.request.ConstructTransactionRe
 import com.tangem.grow.datasource.stakekit.models.response.model.NetworkTypeDTO
 import com.tangem.store.datasource.txhistory.db.dao.StakingValidatorDao
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -50,6 +50,7 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
         dispatchers = TestingCoroutineDispatcherProvider(),
         walletManagersFacade = walletManagersFacade,
         moshi = StakeKitRepositoryFixtures.moshi,
+        jsonDecoder = createNetworkJsonDecoder(),
     )
 
     @BeforeEach
@@ -162,7 +163,7 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
             }
 
         @Test
-        fun `GIVEN malformed tron json WHEN constructTransaction THEN throws moshi encoding error`() = runTest {
+        fun `GIVEN malformed tron json WHEN constructTransaction THEN throws failed to parse`() = runTest {
             // Arrange
             stubTransaction("not-json", NetworkTypeDTO.TRON)
 
@@ -170,7 +171,7 @@ internal class DefaultStakeKitRepositoryConstructTransactionTest {
             val error = runCatching { construct(rawId("tron")) }.exceptionOrNull()
 
             // Assert
-            assertThat(error).isInstanceOf(JsonEncodingException::class.java)
+            assertThat(error).isInstanceOf(IllegalStateException::class.java)
         }
 
         @Test

@@ -3,6 +3,7 @@ package com.tangem.data.onramp.di
 import com.squareup.moshi.Moshi
 import com.tangem.blockchainsdk.utils.ExcludedBlockchains
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.data.common.account.WalletAccountsFetcher
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.onramp.DefaultHotCryptoRepository
@@ -13,7 +14,6 @@ import com.tangem.data.onramp.converters.error.OnrampErrorConverter
 import com.tangem.data.onramp.legacy.MercuryoTopUpRepository
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.grow.datasource.onramp.OnrampApi
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.appcurrency.AppCurrencyResponseStore
@@ -65,6 +65,7 @@ internal object OnrampDataModule {
         expressHistoryDao: ExpressHistoryDao,
         expressHistoryRepository: ExpressHistoryRepository,
         @NetworkMoshi moshi: Moshi,
+        jsonDecoder: NetworkJsonDecoder,
     ): OnrampRepository {
         return DefaultOnrampRepository(
             onrampApi = onrampApi,
@@ -84,6 +85,7 @@ internal object OnrampDataModule {
             expressHistoryDao = expressHistoryDao,
             expressHistoryRepository = expressHistoryRepository,
             moshi = moshi,
+            jsonDecoder = jsonDecoder,
         )
     }
 
@@ -103,10 +105,9 @@ internal object OnrampDataModule {
 
     @Provides
     @Singleton
-    fun provideOnrampErrorResolver(@NetworkMoshi moshi: Moshi): OnrampErrorResolver {
-        val jsonAdapter = moshi.adapter(ExpressErrorResponse::class.java)
+    fun provideOnrampErrorResolver(errorBodyDecoder: NetworkJsonDecoder): OnrampErrorResolver {
         return DefaultOnrampErrorResolver(
-            OnrampErrorConverter(jsonAdapter),
+            OnrampErrorConverter(errorBodyDecoder),
         )
     }
 
