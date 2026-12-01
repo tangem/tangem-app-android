@@ -737,14 +737,15 @@ internal class StateBuilder(
         toCurrency: CryptoCurrency?,
         isTransferMode: Boolean = false,
     ): Boolean {
-        return isTransferMode || !(fromToken is CryptoCurrency.Coin && fromToken.network.id == toCurrency?.network?.id)
+        if (isTransferMode || isMaxFeeCoverageEnabled()) return true
+        return !(fromToken is CryptoCurrency.Coin && fromToken.network.id == toCurrency?.network?.id)
     }
 
     /**
      * Builds the predefined percent buttons once per state update (off the composition path).
      * The MAX button is included only when [shouldShowMaxAmount] is `true` (e.g. it is dropped for a
      * native coin swapped within the same network, where spending the full balance would leave nothing
-     * for the network fee).
+     * for the network fee), unless [isMaxFeeCoverageEnabled].
      */
     private fun createPredefinedButtons(
         fromToken: CryptoCurrency?,

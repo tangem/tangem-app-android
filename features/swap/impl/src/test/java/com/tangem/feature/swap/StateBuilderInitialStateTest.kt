@@ -9,6 +9,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.swap.models.PredefinedPercentAmount
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.transaction.usecase.gasless.IsEvmGaslessFeeSupportedForNetwork
 import com.tangem.feature.swap.domain.models.ui.SwapState
@@ -295,6 +296,34 @@ internal class StateBuilderInitialStateTest {
 
             // Assert
             assertThat(result.shouldShowMaxAmount).isFalse()
+        }
+
+        @Test
+        fun `GIVEN max fee coverage enabled WHEN same-network coin swap THEN max shown`() {
+            // Arrange
+            val sharedNetwork = buildSharedNetwork()
+            val fromStatus = buildCoinSwapCurrencyStatus(userWallet, sharedNetwork)
+            val toStatus = buildCoinSwapCurrencyStatus(userWallet, sharedNetwork)
+            val stateBuilder = StateBuilder(
+                actions = actions,
+                isBalanceHiddenProvider = isBalanceHiddenProvider,
+                appCurrencyProvider = appCurrencyProvider,
+                isAccountsModeProvider = isAccountsModeProvider,
+                isEvmGaslessFeeSupportedForNetwork = isEvmGaslessFeeSupportedForNetwork,
+                isMaxFeeCoverageEnabled = Provider { true },
+            )
+
+            // Act
+            val result = stateBuilder.createInitialReadyState(
+                uiStateHolder = baseState,
+                emptyAmountState = emptyAmountState,
+                fromSwapCurrencyStatus = fromStatus,
+                toSwapCurrencyStatus = toStatus,
+            )
+
+            // Assert
+            assertThat(result.shouldShowMaxAmount to result.predefinedButtons.map { it.id })
+                .isEqualTo(true to PredefinedPercentAmount.entries.map { it.name })
         }
     }
 
