@@ -1,5 +1,6 @@
 package com.tangem.data.card.di
 
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.build
@@ -57,6 +58,7 @@ internal object CardDataModule {
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = ApiSerialization.KOTLINX,
             ),
         )
     }

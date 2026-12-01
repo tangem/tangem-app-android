@@ -1,10 +1,10 @@
 package com.tangem.data.card.attestation.models
 
-import com.squareup.moshi.Json
-import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-@JsonClass(generateAdapter = true)
+@Serializable
 internal data class CardVerificationInfoDTO(
-    @Json(name = "manufacturer_signature") val manufacturerSignature: String?,
-    @Json(name = "issuer_signature") val issuerSignature: String?,
+    @SerialName("manufacturer_signature") val manufacturerSignature: String?,
+    @SerialName("issuer_signature") val issuerSignature: String?,
 )
