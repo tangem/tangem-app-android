@@ -4,6 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.domain.core.lce.Lce
+import com.tangem.domain.exchange.RampStateManager
+import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -12,8 +15,10 @@ import com.tangem.domain.tokens.model.ScenarioUnavailabilityReason
 import com.tangem.domain.tokens.model.TokenActionsState
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -175,6 +180,96 @@ internal class PortfolioHoldingsTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class ObserveSwapSupport {
+
+        private val rampStateManager: RampStateManager = mockk()
+        private val resolver = PortfolioSwapSupportResolver(rampStateManager)
+
+        @BeforeEach
+        fun setup() {
+            clearMocks(rampStateManager)
+            every { rampStateManager.getExpressInitializationStatus(any()) } returns flowOf(Lce.Content(Unit))
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun observe(model: SwapSupportModel) = runTest {
+            // Arrange
+            val holdings = model.reasons.mapIndexed { index, reason ->
+                val walletId = UserWalletId("0${index + 1}")
+                coEvery { rampStateManager.availableForSwap(walletId, any<CryptoCurrency>()) } returns reason
+                holding(walletId, status(amount = BigDecimal.ONE))
+            }
+
+            // Act
+            val actual = resolver.observe(holdings).first()
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SwapSupportModel(
+                name = "GIVEN express lists the token WHEN observed THEN supported",
+                reasons = listOf(ScenarioUnavailabilityReason.None),
+                expected = SwapSupport.SUPPORTED,
+            ),
+            SwapSupportModel(
+                name = "GIVEN express assets still loading WHEN observed THEN unknown",
+                reasons = listOf(ScenarioUnavailabilityReason.ExpressLoading("ETH")),
+                expected = SwapSupport.UNKNOWN,
+            ),
+            SwapSupportModel(
+                name = "GIVEN token not exchangeable WHEN observed THEN unsupported",
+                reasons = listOf(ScenarioUnavailabilityReason.NotExchangeable("ETH")),
+                expected = SwapSupport.UNSUPPORTED,
+            ),
+            SwapSupportModel(
+                name = "GIVEN token missing from express assets WHEN observed THEN unsupported",
+                reasons = listOf(ScenarioUnavailabilityReason.AssetNotFound("ETH")),
+                expected = SwapSupport.UNSUPPORTED,
+            ),
+            SwapSupportModel(
+                name = "GIVEN express unreachable WHEN observed THEN supported so the tap shows the alert",
+                reasons = listOf(ScenarioUnavailabilityReason.ExpressUnreachable("ETH")),
+                expected = SwapSupport.SUPPORTED,
+            ),
+            SwapSupportModel(
+                name = "GIVEN one wallet supports and another does not WHEN observed THEN supported",
+                reasons = listOf(
+                    ScenarioUnavailabilityReason.NotExchangeable("ETH"),
+                    ScenarioUnavailabilityReason.None,
+                ),
+                expected = SwapSupport.SUPPORTED,
+            ),
+            SwapSupportModel(
+                name = "GIVEN one wallet unsupported and another loading WHEN observed THEN unknown",
+                reasons = listOf(
+                    ScenarioUnavailabilityReason.NotExchangeable("ETH"),
+                    ScenarioUnavailabilityReason.ExpressLoading("ETH"),
+                ),
+                expected = SwapSupport.UNKNOWN,
+            ),
+        )
+
+        @Test
+        fun `GIVEN a custom token WHEN observed THEN unsupported without asking express`() = runTest {
+            // Arrange
+            val custom = CryptoCurrencyStatus(
+                currency = (ethereum as CryptoCurrency.Coin).copy(isCustom = true),
+                value = status(amount = BigDecimal.ONE).value,
+            )
+
+            // Act
+            val actual = resolver.observe(listOf(holding(WALLET_ID, custom))).first()
+
+            // Assert
+            assertThat(actual).isEqualTo(SwapSupport.UNSUPPORTED)
+        }
+    }
+
     private fun holding(walletId: UserWalletId, status: CryptoCurrencyStatus) =
         PortfolioHolding(userWallet = wallet(walletId), status = status)
 
@@ -209,6 +304,14 @@ internal class PortfolioHoldingsTest {
         val name: String,
         val statuses: List<CryptoCurrencyStatus>,
         val expected: PortfolioFunding,
+    ) {
+        override fun toString(): String = name
+    }
+
+    internal data class SwapSupportModel(
+        val name: String,
+        val reasons: List<ScenarioUnavailabilityReason>,
+        val expected: SwapSupport,
     ) {
         override fun toString(): String = name
     }

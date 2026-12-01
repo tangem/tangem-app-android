@@ -19,6 +19,7 @@ import com.tangem.domain.models.account.AccountStatus
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import kotlin.reflect.KClass
 
@@ -58,6 +60,8 @@ internal class PortfolioBlockModelTest {
     private val parentRouter: PortfolioBlockParentClickIntents = mockk(relaxed = true)
     private val getVariant: GetMarketsAddFundsButtonVariantUseCase = mockk()
     private val swapSourceResolver: PortfolioSwapSourceResolver = mockk()
+    private val swapSupportResolver: PortfolioSwapSupportResolver = mockk()
+    private val getWalletsUseCase: GetWalletsUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val token: TokenMarketParams = mockk {
@@ -76,9 +80,13 @@ internal class PortfolioBlockModelTest {
             parentRouter,
             getVariant,
             swapSourceResolver,
+            swapSupportResolver,
+            getWalletsUseCase,
             analyticsEventHandler,
         )
         every { getVariant() } returns MarketsAddFundsButtonVariant.TREATMENT
+        every { getWalletsUseCase() } returns flowOf(listOf(wallet))
+        every { swapSupportResolver.observe(any()) } returns flowOf(SwapSupport.SUPPORTED)
         every { getUserWalletUseCase.invokeFlow(WALLET_ID) } returns flowOf(wallet.right())
         every { getSelectedAppCurrencyUseCase.invokeOrDefault() } returns flowOf(AppCurrency.Default)
         every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
@@ -90,6 +98,7 @@ internal class PortfolioBlockModelTest {
         // Arrange
         givenToggle(model.isGetAndSwapEnabled)
         every { getVariant() } returns model.variant
+        every { swapSupportResolver.observe(any()) } returns flowOf(model.swapSupport)
         givenHoldings(model.holdings)
 
         // Act
@@ -145,10 +154,17 @@ internal class PortfolioBlockModelTest {
             expected = PortfolioBlockUM.GetToken::class,
         ),
         StateModel(
-            name = "GIVEN toggle on and positive balance WHEN loaded THEN swap",
+            name = "GIVEN toggle on and positive balance WHEN loaded THEN funded",
             isGetAndSwapEnabled = true,
             holdings = listOf(status(BigDecimal.ZERO), status(BigDecimal.ONE)),
-            expected = PortfolioBlockUM.Swap::class,
+            expected = PortfolioBlockUM.Funded::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and positive balance and swap support loading WHEN loaded THEN hidden",
+            isGetAndSwapEnabled = true,
+            holdings = listOf(status(BigDecimal.ONE)),
+            swapSupport = SwapSupport.UNKNOWN,
+            expected = PortfolioBlockUM.Hidden::class,
         ),
         StateModel(
             name = "GIVEN toggle on and balance loading for the first time WHEN loaded THEN hidden",
@@ -187,6 +203,54 @@ internal class PortfolioBlockModelTest {
         verify(exactly = 1) { parentRouter.openAddFunds(ethereum.id.rawCurrencyId!!) }
     }
 
+    @ParameterizedTest
+    @MethodSource("provideFundedActionModels")
+    fun fundedAction(model: FundedActionModel) = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(listOf(status(BigDecimal.ONE)))
+        every { swapSupportResolver.observe(any()) } returns flowOf(model.swapSupport)
+
+        // Act
+        val actual = loadState() as PortfolioBlockUM.Funded
+
+        // Assert
+        assertThat(actual.action::class).isEqualTo(model.expected)
+    }
+
+    private fun provideFundedActionModels() = listOf(
+        FundedActionModel(
+            name = "GIVEN token swappable WHEN loaded THEN plate offers swap",
+            swapSupport = SwapSupport.SUPPORTED,
+            expected = PortfolioBlockUM.FundedAction.Swap::class,
+        ),
+        FundedActionModel(
+            name = "GIVEN token never swappable WHEN loaded THEN plate offers add funds",
+            swapSupport = SwapSupport.UNSUPPORTED,
+            expected = PortfolioBlockUM.FundedAction.AddFunds::class,
+        ),
+    )
+
+    @Test
+    fun `GIVEN a single currency wallet on device WHEN loaded THEN legacy block without reading the experiment`() =
+        runTest {
+            // Arrange
+            givenToggle(isEnabled = true)
+            givenHoldings(listOf(status(BigDecimal.ONE)))
+            val singleCurrencyWallet = MockUserWalletFactory.create().copy(
+                walletId = UserWalletId("02"),
+                isMultiCurrency = false,
+            )
+            every { getWalletsUseCase() } returns flowOf(listOf(wallet, singleCurrencyWallet))
+
+            // Act
+            val actual = loadState()
+
+            // Assert
+            assertThat(actual).isInstanceOf(PortfolioBlockUM.Content::class.java)
+            verify(exactly = 0) { getVariant() }
+        }
+
     @Test
     fun `GIVEN funded token WHEN swap clicked THEN portfolio swap event is sent`() = runTest {
         // Arrange
@@ -196,10 +260,10 @@ internal class PortfolioBlockModelTest {
         val model = createModel()
         model.setTokenNetworks(listOf(mockk()))
         advanceUntilIdle()
-        val state = model.state.value as PortfolioBlockUM.Swap
+        val state = model.state.value as PortfolioBlockUM.Funded
 
         // Act
-        state.onSwapClick()
+        state.action.onClick()
         advanceUntilIdle()
 
         // Assert
@@ -226,7 +290,9 @@ internal class PortfolioBlockModelTest {
         getUserWalletUseCase = getUserWalletUseCase,
         getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
         getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
+        getWalletsUseCase = getWalletsUseCase,
         swapSourceResolver = swapSourceResolver,
+        swapSupportResolver = swapSupportResolver,
         router = mockk<Router>(),
         messageSender = mockk<UiMessageSender>(),
         analyticsEventHandler = analyticsEventHandler,
@@ -270,6 +336,15 @@ internal class PortfolioBlockModelTest {
         val holdings: List<CryptoCurrencyStatus>,
         val expected: KClass<out PortfolioBlockUM>,
         val variant: MarketsAddFundsButtonVariant = MarketsAddFundsButtonVariant.TREATMENT,
+        val swapSupport: SwapSupport = SwapSupport.SUPPORTED,
+    ) {
+        override fun toString(): String = name
+    }
+
+    internal data class FundedActionModel(
+        val name: String,
+        val swapSupport: SwapSupport,
+        val expected: KClass<out PortfolioBlockUM.FundedAction>,
     ) {
         override fun toString(): String = name
     }

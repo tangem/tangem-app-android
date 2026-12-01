@@ -30,6 +30,7 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
@@ -56,12 +57,14 @@ internal class PortfolioBlockModel @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
+    private val getWalletsUseCase: GetWalletsUseCase,
     private val swapSourceResolver: PortfolioSwapSourceResolver,
+    private val swapSupportResolver: PortfolioSwapSupportResolver,
     private val router: Router,
     private val messageSender: UiMessageSender,
     private val analyticsEventHandler: AnalyticsEventHandler,
     feedFeatureToggles: FeedFeatureToggles,
-    getMarketsAddFundsButtonVariant: GetMarketsAddFundsButtonVariantUseCase,
+    private val getMarketsAddFundsButtonVariant: GetMarketsAddFundsButtonVariantUseCase,
 ) : Model() {
 
     val state: StateFlow<PortfolioBlockUM>
@@ -73,8 +76,8 @@ internal class PortfolioBlockModel @Inject constructor(
     private val params = paramsContainer.require<PortfolioBlockComponent.PortfolioBlockModelParams>()
     private val currencyRawId: CryptoCurrency.RawID = params.token.id
     private val parentRouter: PortfolioBlockParentClickIntents? = params.parentRouter
-    private val isGetAndSwapEnabled = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled &&
-        getMarketsAddFundsButtonVariant() == MarketsAddFundsButtonVariant.TREATMENT
+    private val isGetAndSwapToggleOn = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled
+    private val isTreatment by lazy { getMarketsAddFundsButtonVariant() == MarketsAddFundsButtonVariant.TREATMENT }
     private val analyticsEventBuilder = MarketDetailsAnalyticsEvent.EventBuilder(token = params.token)
 
     private val tokenIcon: CurrencyIconState = CurrencyIconState.CoinIcon(
@@ -134,12 +137,33 @@ internal class PortfolioBlockModel @Inject constructor(
         }.distinctUntilChanged()
 
         return combine(
-            portfolioDataFlow,
-            getSelectedAppCurrencyUseCase.invokeOrDefault(),
-            getBalanceHidingSettingsUseCase.isBalanceHidden(),
-        ) { portfolios, appCurrency, isBalanceHidden ->
-            buildState(portfolios, appCurrency, isBalanceHidden)
+            flow = portfolioDataFlow,
+            flow2 = getSelectedAppCurrencyUseCase.invokeOrDefault(),
+            flow3 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
+            flow4 = isGetAndSwapEnabledFlow(),
+        ) { portfolios, appCurrency, isBalanceHidden, isGetAndSwapEnabled ->
+            PortfolioSnapshot(
+                portfolios = portfolios,
+                appCurrency = appCurrency,
+                isBalanceHidden = isBalanceHidden,
+                isGetAndSwapEnabled = isGetAndSwapEnabled,
+            )
+        }.flatMapLatest { snapshot ->
+            if (snapshot.isGetAndSwapEnabled) {
+                getAndSwapStateFlow(snapshot)
+            } else {
+                flowOf(buildState(snapshot.portfolios, snapshot.appCurrency, snapshot.isBalanceHidden))
+            }
         }.distinctUntilChanged()
+    }
+
+    private fun isGetAndSwapEnabledFlow(): Flow<Boolean> {
+        if (!isGetAndSwapToggleOn) return flowOf(false)
+
+        return getWalletsUseCase()
+            .map { wallets -> wallets.all { it.isMultiCurrency } }
+            .distinctUntilChanged()
+            .map { hasSwapInEveryWallet -> hasSwapInEveryWallet && isTreatment }
     }
 
     private fun AccountStatusList.filterByRawId(): List<CryptoCurrencyStatus> {
@@ -158,15 +182,6 @@ internal class PortfolioBlockModel @Inject constructor(
     ): PortfolioBlockUM {
         val allCurrencies = portfolios.flatMap { it.currencies }
         val hasMultiCurrencyWallet = portfolios.any { it.userWallet.isMultiCurrency }
-
-        if (isGetAndSwapEnabled) {
-            return buildGetAndSwapState(
-                portfolios = portfolios,
-                appCurrency = appCurrency,
-                isBalanceHidden = isBalanceHidden,
-                hasMultiCurrencyWallet = hasMultiCurrencyWallet,
-            )
-        }
 
         if (allCurrencies.isEmpty()) {
             return if (hasMultiCurrencyWallet) {
@@ -197,16 +212,12 @@ internal class PortfolioBlockModel @Inject constructor(
         )
     }
 
-    private fun buildGetAndSwapState(
-        portfolios: List<WalletPortfolio>,
-        appCurrency: AppCurrency,
-        isBalanceHidden: Boolean,
-        hasMultiCurrencyWallet: Boolean,
-    ): PortfolioBlockUM {
+    private fun getAndSwapStateFlow(snapshot: PortfolioSnapshot): Flow<PortfolioBlockUM> {
+        val portfolios = snapshot.portfolios
         val allCurrencies = portfolios.flatMap { it.currencies }
 
         if (allCurrencies.isEmpty()) {
-            return if (hasMultiCurrencyWallet) {
+            val state = if (portfolios.any { it.userWallet.isMultiCurrency }) {
                 PortfolioBlockUM.GetToken(
                     tokenName = params.token.name,
                     onClick = { parentRouter?.openAddToPortfolioDirect() },
@@ -214,34 +225,53 @@ internal class PortfolioBlockModel @Inject constructor(
             } else {
                 PortfolioBlockUM.Unsupported(tokenIcon = tokenIcon)
             }
+            return flowOf(state)
         }
 
         cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
 
         return when (allCurrencies.resolveFunding()) {
-            PortfolioFunding.UNKNOWN -> PortfolioBlockUM.Hidden
-            PortfolioFunding.UNFUNDED -> PortfolioBlockUM.GetToken(
-                tokenName = params.token.name,
+            PortfolioFunding.UNKNOWN -> flowOf(PortfolioBlockUM.Hidden)
+            PortfolioFunding.UNFUNDED -> flowOf(
+                PortfolioBlockUM.GetToken(
+                    tokenName = params.token.name,
+                    onClick = { parentRouter?.openAddFunds(currencyRawId) },
+                ),
+            )
+            PortfolioFunding.FUNDED -> swapSupportResolver.observe(portfolios.toHoldings()).map { swapSupport ->
+                buildFundedState(snapshot = snapshot, currencies = allCurrencies, swapSupport = swapSupport)
+            }
+        }
+    }
+
+    private fun buildFundedState(
+        snapshot: PortfolioSnapshot,
+        currencies: List<CryptoCurrencyStatus>,
+        swapSupport: SwapSupport,
+    ): PortfolioBlockUM {
+        val action = when (swapSupport) {
+            SwapSupport.UNKNOWN -> return PortfolioBlockUM.Hidden
+            SwapSupport.SUPPORTED -> PortfolioBlockUM.FundedAction.Swap(
+                onClick = { onSwapClick(snapshot.portfolios) },
+            )
+            SwapSupport.UNSUPPORTED -> PortfolioBlockUM.FundedAction.AddFunds(
                 onClick = { parentRouter?.openAddFunds(currencyRawId) },
             )
-            PortfolioFunding.FUNDED -> PortfolioBlockUM.Swap(
-                totalBalance = formatTotalBalance(allCurrencies, appCurrency),
-                isBalanceHidden = isBalanceHidden,
-                onRowClick = { parentRouter?.openAddToPortfolioViaUserPortfolio(currencyRawId) },
-                onSwapClick = { onSwapClick(portfolios) },
-            )
         }
+
+        return PortfolioBlockUM.Funded(
+            totalBalance = formatTotalBalance(currencies, snapshot.appCurrency),
+            isBalanceHidden = snapshot.isBalanceHidden,
+            onRowClick = { parentRouter?.openAddToPortfolioViaUserPortfolio(currencyRawId) },
+            action = action,
+        )
     }
 
     private fun onSwapClick(portfolios: List<WalletPortfolio>) {
         analyticsEventHandler.send(analyticsEventBuilder.portfolioSwapClicked())
 
-        val holdings = portfolios.flatMap { portfolio ->
-            portfolio.currencies.map { PortfolioHolding(userWallet = portfolio.userWallet, status = it) }
-        }
-
         modelScope.launch {
-            when (val source = swapSourceResolver.resolve(holdings)) {
+            when (val source = swapSourceResolver.resolve(portfolios.toHoldings())) {
                 is SwapSource.Available -> router.push(
                     SwapFeatureEntry(
                         userWalletId = source.holding.userWallet.walletId,
@@ -276,3 +306,14 @@ private data class WalletPortfolio(
     val userWallet: UserWallet,
     val currencies: List<CryptoCurrencyStatus>,
 )
+
+private data class PortfolioSnapshot(
+    val portfolios: List<WalletPortfolio>,
+    val appCurrency: AppCurrency,
+    val isBalanceHidden: Boolean,
+    val isGetAndSwapEnabled: Boolean,
+)
+
+private fun List<WalletPortfolio>.toHoldings(): List<PortfolioHolding> = flatMap { portfolio ->
+    portfolio.currencies.map { PortfolioHolding(userWallet = portfolio.userWallet, status = it) }
+}

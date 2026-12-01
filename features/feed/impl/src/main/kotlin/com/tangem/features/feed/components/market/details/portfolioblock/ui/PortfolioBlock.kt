@@ -56,7 +56,7 @@ import com.tangem.features.feed.impl.R
 internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifier) {
     val screenHeightPx = with(LocalDensity.current) { LocalWindowSize.current.height.toPx() }
 
-    val footerState = state.takeIf { it is PortfolioBlockUM.GetToken || it is PortfolioBlockUM.Swap }
+    val footerState = state.takeIf { it is PortfolioBlockUM.GetToken || it is PortfolioBlockUM.Funded }
     val isFloatingCardShown = state !is PortfolioBlockUM.Hidden && footerState == null
 
     Box(modifier = modifier) {
@@ -112,7 +112,7 @@ internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifi
                     is PortfolioBlockUM.Unsupported -> UnsupportedTokenBlock(state.tokenIcon)
                     is PortfolioBlockUM.Hidden,
                     is PortfolioBlockUM.GetToken,
-                    is PortfolioBlockUM.Swap,
+                    is PortfolioBlockUM.Funded,
                     -> Unit
                 }
             }
@@ -174,13 +174,13 @@ private fun ContentBlock(state: PortfolioBlockUM.Content, modifier: Modifier = M
 @Composable
 private fun GetAndSwapFooter(state: PortfolioBlockUM, modifier: Modifier = Modifier) {
     val getToken = state as? PortfolioBlockUM.GetToken
-    val swap = state as? PortfolioBlockUM.Swap
+    val funded = state as? PortfolioBlockUM.Funded
     val displayedGetToken = rememberLastNonNull(getToken)
     val hapticManager = LocalHapticManager.current
 
     TangemFooter(
         modifier = modifier,
-        extraTop = swap?.let { { SwapRow(state = it) } },
+        extraTop = funded?.let { { FundedRow(state = it) } },
     ) {
         AnimatedVisibility(
             visible = getToken != null,
@@ -207,7 +207,7 @@ private fun GetAndSwapFooter(state: PortfolioBlockUM, modifier: Modifier = Modif
 }
 
 @Composable
-private fun SwapRow(state: PortfolioBlockUM.Swap, modifier: Modifier = Modifier) {
+private fun FundedRow(state: PortfolioBlockUM.Funded, modifier: Modifier = Modifier) {
     val hapticManager = LocalHapticManager.current
 
     TangemSurface(
@@ -234,10 +234,13 @@ private fun SwapRow(state: PortfolioBlockUM.Swap, modifier: Modifier = Modifier)
                 TangemButton(
                     variant = TangemButton.Variant.Primary,
                     size = TangemButton.Size.X9,
-                    text = resourceReference(R.string.common_swap),
+                    text = when (state.action) {
+                        is PortfolioBlockUM.FundedAction.Swap -> resourceReference(R.string.common_swap)
+                        is PortfolioBlockUM.FundedAction.AddFunds -> resourceReference(R.string.common_add_funds)
+                    },
                     onClick = {
                         hapticManager.perform(TangemHapticEffect.View.ContextClick)
-                        state.onSwapClick()
+                        state.action.onClick()
                     },
                 )
             },
@@ -396,11 +399,27 @@ private fun GetTokenPreview() {
 private fun SwapPreview() {
     TangemThemePreviewRedesign {
         PortfolioBlock(
-            state = PortfolioBlockUM.Swap(
+            state = PortfolioBlockUM.Funded(
                 totalBalance = stringReference("$10,175.86"),
                 isBalanceHidden = false,
                 onRowClick = {},
-                onSwapClick = {},
+                action = PortfolioBlockUM.FundedAction.Swap(onClick = {}),
+            ),
+        )
+    }
+}
+
+@Preview
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FundedAddFundsPreview() {
+    TangemThemePreviewRedesign {
+        PortfolioBlock(
+            state = PortfolioBlockUM.Funded(
+                totalBalance = stringReference("$10,175.86"),
+                isBalanceHidden = false,
+                onRowClick = {},
+                action = PortfolioBlockUM.FundedAction.AddFunds(onClick = {}),
             ),
         )
     }
