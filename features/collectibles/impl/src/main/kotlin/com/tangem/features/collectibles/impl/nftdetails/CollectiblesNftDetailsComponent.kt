@@ -49,7 +49,6 @@ internal class CollectiblesNftDetailsComponent @AssistedInject constructor(
     init {
         // Takes the system back too: leaving mid-sale would cancel it before the tx hash reaches the backend
         backHandler.register(BackCallback { model.onBackClick() })
-        model.restoreBuybackBlockaidSheet()
     }
 
     @Composable
