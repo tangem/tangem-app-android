@@ -21,6 +21,7 @@ import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.rate.projection
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
+import com.tangem.features.earn.vault.impl.supplier.lastKnown
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
@@ -45,7 +46,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
             limits = EarnLimits(minDeposit = minDeposit ?: BigDecimal.ZERO, remainingCap = null),
             apyPeriods = VaultApyPeriods.All,
             primary = primaryOf(state),
-            secondary = if (position != null) listOf(withdrawOf(state, position)) else emptyList(),
+            secondary = if (position != null) listOf(withdrawOf(state)) else emptyList(),
             freshness = freshness,
             position = positionOf(state.position, position, freshness),
             howItWorks = vaultHowItWorks(market),
@@ -55,11 +56,7 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
 
     private fun primaryOf(state: VaultMarketState): EarnActionItem = EarnActionItem(
         action = Deposit(),
-        block = when {
-            state.hasPendingTx -> PENDING_BLOCK
-            !state.market.isDepositsEnabled -> DEPOSITS_PAUSED_BLOCK
-            else -> null
-        },
+        block = depositBlockOf(state),
         label = if (state.position == VaultPositionState.None || state.position.isEmpty()) {
             resourceReference(R.string.eth_yield_start_earning)
         } else {
@@ -67,19 +64,10 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
         },
     )
 
-    private fun withdrawOf(state: VaultMarketState, position: EarnVaultPosition): EarnActionItem {
-        val now = Instant.fromEpochMilliseconds(timeProvider.nowMillis())
-        val lockedUntil = position.unitsLockedUntil?.takeIf { it > now }
-        return EarnActionItem(
-            action = Withdraw(),
-            block = when {
-                state.hasPendingTx -> PENDING_BLOCK
-                !state.market.isWithdrawalsEnabled -> WITHDRAWALS_PAUSED_BLOCK
-                lockedUntil != null -> EarnBlock(reason = VaultTexts.unitsLocked, until = lockedUntil)
-                else -> null
-            },
-        )
-    }
+    private fun withdrawOf(state: VaultMarketState): EarnActionItem = EarnActionItem(
+        action = Withdraw(),
+        block = withdrawBlockOf(state, Instant.fromEpochMilliseconds(timeProvider.nowMillis())),
+    )
 
     /** Only a failed refresh makes the snapshot stale: the first frame from the cache is still being refreshed */
     private fun freshnessOf(state: VaultMarketState, position: EarnVaultPosition?): EarnFreshness {
@@ -123,10 +111,25 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
     )
 
     private fun VaultPositionState.isEmpty(): Boolean = this is VaultPositionState.Loaded && !position.isHeld
+}
 
-    private companion object {
-        val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
-        val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)
-        val WITHDRAWALS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.withdrawalsPaused)
+/** The product shows these blocks and the session rejects a plan with the same reason */
+internal fun depositBlockOf(state: VaultMarketState): EarnBlock? = when {
+    state.hasPendingTx -> PENDING_BLOCK
+    !state.market.isDepositsEnabled -> DEPOSITS_PAUSED_BLOCK
+    else -> null
+}
+
+internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? {
+    val lockedUntil = state.position.lastKnown()?.unitsLockedUntil?.takeIf { it > now }
+    return when {
+        state.hasPendingTx -> PENDING_BLOCK
+        !state.market.isWithdrawalsEnabled -> WITHDRAWALS_PAUSED_BLOCK
+        lockedUntil != null -> EarnBlock(reason = VaultTexts.unitsLocked, until = lockedUntil)
+        else -> null
     }
 }
+
+private val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
+private val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)
+private val WITHDRAWALS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.withdrawalsPaused)

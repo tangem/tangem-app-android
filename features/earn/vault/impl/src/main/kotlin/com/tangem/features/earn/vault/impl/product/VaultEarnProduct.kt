@@ -174,12 +174,8 @@ internal class VaultEarnProduct @Inject constructor(
         else -> null
     }
 
-    private fun marketKeyOf(params: EarnProduct.Params): VaultMarketKey? {
-        if (!isOffered) return null
-        val productId = params.productId
-        val vaultId = productId.variant?.takeIf { productId.productKey == VAULT_PRODUCT_KEY } ?: return null
-        return VaultMarketKey(currencyId = params.currency.id, vaultId = vaultId)
-    }
+    private fun marketKeyOf(params: EarnProduct.Params): VaultMarketKey? =
+        if (isOffered) params.vaultMarketKey() else null
 
     private sealed interface MarketLookup {
         data object Loading : MarketLookup
