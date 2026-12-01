@@ -7,3 +7,14 @@ plugins {
 android {
     namespace = "com.tangem.store.features.adoffer.api"
 }
+
+dependencies {
+    /* Project - Core */
+    implementation(projects.core.ui)
+
+    /* Compose */
+    implementation(deps.compose.foundation)
+    implementation(deps.compose.material3)
+    implementation(deps.compose.ui)
+    implementation(deps.compose.ui.tooling)
+}

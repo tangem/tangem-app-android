@@ -37,7 +37,9 @@ import com.tangem.features.introduction.impl.ui.state.SocialLoginConsentUM
 import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.features.storiesv2.StoriesV2PendingAction
 import com.tangem.features.storiesv2.StoriesV2Result
+import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +74,7 @@ internal class IntroductionModel @Inject constructor(
     private val legalLinks: IntroductionLegalLinks,
     private val tangemShopOpener: TangemShopOpener,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
+    adOfferService: AdOfferService,
 ) : Model(), HaveWalletSheetController.Host, IntroductionStories.Host {
 
     private val params = paramsContainer.require<IntroductionComponent.Params>()
@@ -81,6 +84,19 @@ internal class IntroductionModel @Inject constructor(
     private var isCreatingMobileWallet = false
     private var isScanningCard = false
     private var isSigningInSocially = false
+
+    /** Not cancellable: an NFC launch can open the wallet before the reason resolves, and the opening still counts. */
+    private val screenOpenedReport: Job = modelScope.launch {
+        withContext(NonCancellable) { entryReasonTracker.reportOpening(params.entryReason) }
+    }
+
+    private val adOffer = IntroductionAdOffer(
+        params = params,
+        adOfferService = adOfferService,
+        scope = modelScope,
+        analyticsEventHandler = analyticsEventHandler,
+        awaitScreenOpenedReport = { screenOpenedReport.join() },
+    )
 
     private val video = videoFactory.create(
         scope = modelScope,
@@ -126,6 +142,7 @@ internal class IntroductionModel @Inject constructor(
         field = MutableStateFlow(
             IntroductionUM(
                 scenes = welcomeScenes,
+                adOffer = adOffer.offer,
                 bottomSheetConfig = null,
                 haveWalletBottomSheetConfig = null,
                 socialLoginProgress = null,
@@ -142,8 +159,6 @@ internal class IntroductionModel @Inject constructor(
     override val haveWalletSheetConfig: TangemBottomSheetConfig? get() = uiState.value.haveWalletBottomSheetConfig
 
     init {
-        reportScreenOpened()
-
         // A sheet opened before availability resolves captured no social row, so refresh brings it in.
         modelScope.launch {
             socialLoginHandler.resolveProvider()
@@ -158,11 +173,6 @@ internal class IntroductionModel @Inject constructor(
     override fun onDestroy() {
         video.release()
         super.onDestroy()
-    }
-
-    /** Not cancellable: an NFC launch can open the wallet before the reason resolves, and the opening still counts. */
-    private fun reportScreenOpened() {
-        modelScope.launch { withContext(NonCancellable) { entryReasonTracker.reportOpening(params.entryReason) } }
     }
 
     private fun reportVideoFailed(hasRenderedFrame: Boolean) {
@@ -181,6 +191,7 @@ internal class IntroductionModel @Inject constructor(
         if (isRunning) {
             stories.onScreenResumed()
             store.onScreenResumed()
+            adOffer.onScreenResumed()
         }
         if (isRunning && isVideoRestartPendingResume) {
             isVideoRestartPendingResume = false
@@ -196,7 +207,7 @@ internal class IntroductionModel @Inject constructor(
      * restart the video behind it.
      */
     private fun applyVideoRunning() {
-        video.setRunning(isRunning = isScreenResumed && !stories.isShown)
+        video.setRunning(isRunning = isScreenResumed && !stories.isShown && adOffer.offer == null)
     }
 
     private fun onCreateWalletClick() {
