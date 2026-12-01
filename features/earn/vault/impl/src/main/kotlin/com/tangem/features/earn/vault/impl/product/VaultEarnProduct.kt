@@ -29,6 +29,7 @@ import com.tangem.features.earn.product.api.product.EarnSummaries
 import com.tangem.features.earn.product.api.session.EarnAction
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.vault.impl.apy.VaultApyHistoryLoader
+import com.tangem.features.earn.vault.impl.session.VaultUnwrap
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
@@ -85,6 +86,8 @@ internal class VaultEarnProduct @Inject constructor(
     /** The registry feeds the overview headline, so a switched-off product must stay silent */
     private val isOffered: Boolean
         get() = toggles.isGauntletVaultEnabled
+
+    override fun flowAction(id: String): EarnFlowAction? = VaultUnwrap.takeIf { id == it.id }
 
     override fun summaries(userWalletId: UserWalletId): Flow<EarnSummaries> {
         if (!isOffered) return flowOf(EarnSummaries(byCurrency = emptyMap()))

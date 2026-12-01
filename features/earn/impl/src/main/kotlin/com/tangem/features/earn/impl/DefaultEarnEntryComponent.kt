@@ -55,7 +55,9 @@ internal class DefaultEarnEntryComponent @AssistedInject constructor(
         key = "earnEntryStack",
         source = stackNavigation,
         serializer = null,
-        initialConfiguration = params.start.toInitialRoute(),
+        initialConfiguration = params.start.toInitialRoute(
+            flowActionOf = flowParamsFactory::flowAction,
+        ),
         handleBackButton = true,
         childFactory = { route, factoryContext ->
             createChild(

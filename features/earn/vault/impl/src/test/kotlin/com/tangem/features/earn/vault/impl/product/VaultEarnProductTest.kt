@@ -38,6 +38,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
+import com.tangem.features.earn.vault.impl.session.VaultUnwrap
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.assertEither
 import com.tangem.test.core.assertEitherLeft
@@ -146,6 +147,24 @@ internal class VaultEarnProductTest {
 
             // Assert
             assertThat(actual).isEqualTo(stringReference("Gauntlet"))
+        }
+
+        @Test
+        fun `GIVEN unwrap action id WHEN flowAction THEN vault unwrap`() {
+            // Act
+            val actual = product.flowAction(VaultUnwrap.id)
+
+            // Assert
+            assertThat(actual).isEqualTo(VaultUnwrap)
+        }
+
+        @Test
+        fun `GIVEN unknown action id WHEN flowAction THEN null`() {
+            // Act
+            val actual = product.flowAction("deposit")
+
+            // Assert
+            assertThat(actual).isNull()
         }
     }
 
