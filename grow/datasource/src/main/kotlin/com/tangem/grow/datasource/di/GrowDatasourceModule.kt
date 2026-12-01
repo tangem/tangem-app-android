@@ -187,8 +187,8 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideExpressApi(factory: RetrofitFactory): TangemExpressApi {
-        return factory.build(expressApiSpec())
+    fun provideExpressApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TangemExpressApi {
+        return factory.build(expressApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
