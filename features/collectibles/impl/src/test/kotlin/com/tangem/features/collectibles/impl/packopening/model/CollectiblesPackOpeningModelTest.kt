@@ -1809,7 +1809,7 @@ internal class CollectiblesPackOpeningModelTest {
             router = router,
             imagePreloader = imagePreloader,
             playerFactory = playerFactory,
-            blockaid = BuybackBlockaidDelegate(),
+            blockaid = BuybackBlockaidDelegate(analyticsEventHandler = mockk(relaxed = true)),
             paramsContainer = MutableParamsContainer(
                 CollectiblesPackOpeningComponent.Params(
                     userWalletId = USER_WALLET_ID,

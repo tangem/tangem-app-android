@@ -694,7 +694,7 @@ internal class CollectiblesNftDetailsModelTest {
             imagePreloader = imagePreloader,
             clock = clock,
             dispatchers = createTestingCoroutineDispatcherProvider(),
-            blockaid = BuybackBlockaidDelegate(),
+            blockaid = BuybackBlockaidDelegate(analyticsEventHandler = mockk(relaxed = true)),
         ).also { this@CollectiblesNftDetailsModelTest.model = it }
 
         backgroundScope.launch { model.uiState.collect() }

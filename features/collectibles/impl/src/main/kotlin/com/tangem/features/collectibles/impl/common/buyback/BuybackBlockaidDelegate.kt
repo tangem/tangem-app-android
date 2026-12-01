@@ -4,12 +4,16 @@ import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.ui.blockaid.BlockaidSheetUM
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
 import javax.inject.Inject
 
 /** Holds a flagged buyback while the user answers the Blockaid warning. The owning model calls [bind] in `init`. */
 @ModelScoped
-internal class BuybackBlockaidDelegate @Inject constructor() : BuybackBlockaidHost {
+internal class BuybackBlockaidDelegate @Inject constructor(
+    private val analyticsEventHandler: AnalyticsEventHandler,
+) : BuybackBlockaidHost {
 
     override val buybackBlockaidNavigation = SlotNavigation<Unit>()
     override val buybackBlockaidSheetUM: BlockaidSheetUM = buybackBlockaidSheetUM(
@@ -29,6 +33,7 @@ internal class BuybackBlockaidDelegate @Inject constructor() : BuybackBlockaidHo
     fun show(pending: PendingBuyback) {
         pendingBuyback = pending
         buybackBlockaidNavigation.activate(Unit)
+        analyticsEventHandler.send(CollectiblesAnalyticsEvent.BuybackBlockaidWarning())
     }
 
     override fun restoreBuybackBlockaidSheet() {
