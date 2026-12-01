@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_24
+import com.tangem.core.ui.test.AllServicesTestTags
 import com.tangem.features.allservices.impl.R
 
 @Composable
@@ -56,13 +58,13 @@ internal fun AllServicesHeader(
                 title = resourceReference(R.string.user_wallet_add_wallet),
                 imageVector = Icons.ic_sign_plus_24,
                 onClick = onAddWalletClick,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag(AllServicesTestTags.ADD_WALLET_BUTTON),
             )
             HeaderAction(
                 title = resourceReference(R.string.introduction_button_buy_tangem),
                 imageVector = Icons.ic_logo_tangem_24,
                 onClick = onBuyTangemClick,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag(AllServicesTestTags.BUY_TANGEM_BUTTON),
             )
         }
     }
