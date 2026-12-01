@@ -88,6 +88,7 @@ import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUs
 import com.tangem.domain.tangempay.utils.PaymentAccountStatusOperations.getCryptoCurrencyStatus
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PredictionWithdrawalStore
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.collectibles.account.flow.CollectiblesAccountStatusFetcher
 import com.tangem.domain.collectibles.usecase.WithdrawFromCollectiblesVaultUseCase
@@ -247,6 +248,7 @@ internal class SwapModel @Inject constructor(
     private val submitPredictionWithdrawalInteractor: SubmitPredictionWithdrawalInteractor,
     private val withdrawFromCollectiblesVaultUseCase: WithdrawFromCollectiblesVaultUseCase,
     private val predictionWithdrawalTracker: PredictionWithdrawalTracker,
+    private val predictionWithdrawalStore: PredictionWithdrawalStore,
     private val predictionFundingWindow: PredictionFundingWindow,
     private val derivePolymarketAddressesUseCase: DerivePolymarketAddressesUseCase,
     private val allowPermissionsHandler: AllowPermissionsHandler,
@@ -2289,7 +2291,7 @@ internal class SwapModel @Inject constructor(
         submitPredictionWithdrawalInteractor.prepare(withdrawalParams)
             .flatMap { prepared -> confirmPredictionWithdrawal(prepared) }
             .fold(
-                ifLeft = ::handlePredictionWithdrawalFailure,
+                ifLeft = { failure -> handlePredictionWithdrawalFailure(failure) },
                 ifRight = { showPredictionWithdrawalSent() },
             )
     }
@@ -2300,19 +2302,41 @@ internal class SwapModel @Inject constructor(
         val confirmed = submitPredictionWithdrawalInteractor.confirm(prepared)
         if (!confirmed.isRefusedAsUnlinked()) return confirmed
 
-        val userWalletId = prepared.userWalletId
-
-        val result = if (polymarketWalletRelinker.relink(userWalletId)) {
-            submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = prepared.walletId)
-                .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
-        } else {
-            confirmed
-        }
+        val result = resendPredictionWithdrawalOnceLinked(
+            userWalletId = prepared.userWalletId,
+            walletId = prepared.walletId,
+            refused = confirmed,
+        )
         if (result.isRefusedAsUnlinked()) {
             submitPredictionWithdrawalInteractor.discardUnsent(prepared)
                 .onLeft { TangemLogger.e("onTransferClick: the unlinked withdrawal was not discarded: $it") }
         }
         return result
+    }
+
+    private suspend fun resendUnacknowledgedPredictionWithdrawal() {
+        val userWalletId = params.userWalletId
+        val record = runSuspendCatching { predictionWithdrawalStore.get(userWalletId) }.getOrElse { cause ->
+            TangemLogger.e("onTransferClick: the prediction withdrawal in flight could not be read", cause)
+            return
+        }
+        if (record == null || record.transactionId != null) return
+
+        val walletId = userWalletId.stringValue
+        val resent = submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
+        resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
+            .onLeft { TangemLogger.i("onTransferClick: the prediction withdrawal in flight was not resent: $it") }
+    }
+
+    private suspend fun resendPredictionWithdrawalOnceLinked(
+        userWalletId: UserWalletId,
+        walletId: String,
+        refused: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt>,
+    ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
+        if (!refused.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(userWalletId)) return refused
+
+        return submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
+            .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
     }
 
     private fun Either<PredictionWithdrawalFailure, *>.isRefusedAsUnlinked(): Boolean =
@@ -2349,7 +2373,7 @@ internal class SwapModel @Inject constructor(
         )
     }
 
-    private fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
+    private suspend fun handlePredictionWithdrawalFailure(failure: PredictionWithdrawalFailure) {
         if (failure.isAnotherWithdrawalInFlight()) {
             TangemLogger.i("onTransferClick: another prediction withdrawal holds the nonce")
             startLoadingQuotesFromLastState()
@@ -2359,6 +2383,7 @@ internal class SwapModel @Inject constructor(
         when (failure) {
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
+                resendUnacknowledgedPredictionWithdrawal()
                 predictionWithdrawalTracker.track(params.userWalletId)
                 startLoadingQuotesFromLastState()
                 showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
