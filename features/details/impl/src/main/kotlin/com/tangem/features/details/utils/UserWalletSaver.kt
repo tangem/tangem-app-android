@@ -25,7 +25,7 @@ import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.details.impl.R
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import kotlinx.coroutines.CancellableContinuation
@@ -43,7 +43,7 @@ internal class UserWalletSaver @Inject constructor(
     private val coldUserWalletBuilderFactory: ColdUserWalletBuilder.Factory,
     private val messageSender: UiMessageSender,
     private val router: Router,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val addressSyncAvailability: AddressSyncAvailability,
 ) {
 
     suspend fun scanAndSaveUserWallet(scope: CoroutineScope) {
@@ -100,7 +100,7 @@ internal class UserWalletSaver @Inject constructor(
                 }
             },
             transform = {
-                if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
+                if (addressSyncAvailability.isAvailable(scanResponse)) {
                     router.push(
                         OnboardingFeatureEntry(
                             scanResponse = scanResponse,

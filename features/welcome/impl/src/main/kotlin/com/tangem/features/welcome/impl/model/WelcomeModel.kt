@@ -31,7 +31,7 @@ import com.tangem.domain.wallets.usecase.NonBiometricUnlockWalletUseCase
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.introduction.AddWalletComponent
 import com.tangem.features.introduction.IntroductionFeatureEntry
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.features.wallet.utils.UserWalletsFetcher
@@ -64,7 +64,7 @@ internal class WelcomeModel @Inject constructor(
     userWalletsFetcherFactory: UserWalletsFetcher.Factory,
     private val scanCardProcessor: ScanCardProcessor,
     private val messageSender: UiMessageSender,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val addressSyncAvailability: AddressSyncAvailability,
 ) : Model() {
 
     val uiState: StateFlow<WelcomeUM>
@@ -234,7 +234,7 @@ internal class WelcomeModel @Inject constructor(
             }
         }
             .onRight {
-                val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
+                val route = if (addressSyncAvailability.isAvailable(scanResponse)) {
                     OnboardingFeatureEntry(
                         scanResponse = scanResponse,
                         mode = OnboardingFeatureEntry.Mode.AddressSync(
