@@ -10,7 +10,6 @@ import com.tangem.blockchain.common.*
 import com.tangem.blockchain.common.smartcontract.CompiledSmartContractCallData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
 import com.tangem.blockchain.common.transaction.Fee
-import com.tangem.blockchain.extensions.Result
 import com.tangem.blockchain.yieldsupply.providers.ethereum.factory.EthereumYieldSupplyDeployCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyExitCallData
@@ -125,17 +124,13 @@ class CreateAndSendEvmGaslessTransactionUseCase(
                         )
                         isRequestStarted = true
                         val txHash = requestSignedTransaction(context, signedData, isSingleDelivery = true)
-                        runSuspendCatching {
-                            recordSentTransaction(
-                                userWallet = userWallet,
-                                context = context,
-                                transactionDataList = uncompiledTxDataList,
-                                fee = fee,
-                                txHash = txHash,
-                            )
-                        }.onFailure {
-                            TangemLogger.e("Gasless transaction $txHash is sent but not recorded locally", it)
-                        }
+                        recordSentTransaction(
+                            userWallet = userWallet,
+                            context = context,
+                            transactionDataList = uncompiledTxDataList,
+                            fee = fee,
+                            txHash = txHash,
+                        )
                         txHash
                     }
                 },
@@ -153,13 +148,15 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         fee: TransactionFeeExtended,
         txHash: String,
     ) {
-        addPendingTransaction(context, txHash)
-        if (transactionDataList.upgradesYieldModule() || fee.gaslessFeePlan.upgradesYieldModule()) {
-            walletManagersFacade.resetYieldSendUpgradeDecision(
-                userWalletId = userWallet.walletId,
-                network = context.currency.network,
-            )
-        }
+        runSuspendCatching {
+            addPendingTransaction(context, txHash)
+            if (transactionDataList.upgradesYieldModule() || fee.gaslessFeePlan.upgradesYieldModule()) {
+                walletManagersFacade.resetYieldSendUpgradeDecision(
+                    userWalletId = userWallet.walletId,
+                    network = context.currency.network,
+                )
+            }
+        }.onFailure { TangemLogger.e("Gasless transaction $txHash is sent but not recorded locally", it) }
     }
 
     private fun validateTransactionData(transactionDataList: List<TransactionData>): List<TransactionData.Uncompiled> {
@@ -184,7 +181,8 @@ class CreateAndSendEvmGaslessTransactionUseCase(
         userWallet: UserWallet,
         transactionDataList: List<TransactionData.Uncompiled>,
         fee: TransactionFeeExtended,
-        resolveExecutorNonce: suspend (EthereumGaslessDataProvider, String) -> BigInteger = ::getContractNonce,
+        resolveExecutorNonce: suspend (EthereumGaslessDataProvider, String) -> BigInteger =
+            EthereumGaslessDataProvider::readGaslessExecutorNonce,
     ): GaslessContext {
         val currency = singleAccountListSupplier.getSyncOrNull(userWalletId = userWallet.walletId)
             .getCryptoCurrency(currencyId = fee.feeTokenId, network = null)
@@ -242,19 +240,6 @@ class CreateAndSendEvmGaslessTransactionUseCase(
             lastTransactionData = transactionDataList.last(),
             executorNonce = gaslessContractNonce,
         )
-    }
-
-    /**
-     * Gets contract nonce with fallback to zero on failure.
-     */
-    private suspend fun getContractNonce(
-        gaslessDataProvider: EthereumGaslessDataProvider,
-        userAddress: String,
-    ): BigInteger {
-        return when (val nonceResult = gaslessDataProvider.getGaslessContractNonce(userAddress)) {
-            is Result.Failure -> BigInteger.ZERO
-            is Result.Success -> nonceResult.data
-        }
     }
 
     /**
