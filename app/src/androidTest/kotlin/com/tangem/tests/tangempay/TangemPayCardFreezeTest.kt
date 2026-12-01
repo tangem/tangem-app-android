@@ -5,8 +5,12 @@ import com.tangem.common.constants.TestConstants.TANGEM_PAY_ELIGIBILITY_SCENARIO
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.extensions.assertSnackbarWithText
 import com.tangem.common.extensions.assertTextContainsSafe
+import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
+import com.tangem.scenarios.assertTangemPayCardActiveInActionsMenu
+import com.tangem.scenarios.assertTangemPayCardFrozenInActionsMenu
+import com.tangem.scenarios.assertTangemPayRequestSent
 import com.tangem.scenarios.assertTangemPayTransactionRowDisplayed
 import com.tangem.scenarios.freezeCardFromCardPage
 import com.tangem.scenarios.openTangemPay
@@ -15,7 +19,6 @@ import com.tangem.scenarios.openTangemPayCardPageFromPaymentAccount
 import com.tangem.scenarios.openTangemPayTransactionDetails
 import com.tangem.scenarios.reopenTangemPayFromMain
 import com.tangem.scenarios.unfreezeCardFromCardPage
-import com.tangem.screens.tangempay.onTangemPayCardPageScreen
 import com.tangem.screens.tangempay.onTangemPayMainScreen
 import com.tangem.screens.tangempay.onTangemPayTransactionDetailsSheet
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -29,6 +32,8 @@ class TangemPayCardFreezeTest : BaseTestCase() {
 
     private val eligibilityState = "PaeraCustomer"
     private val freezeScenario = "tangem_pay_card_freeze"
+    private val freezeEndpoint = "/bff-v2/v1/customer/card/freeze"
+    private val unfreezeEndpoint = "/bff-v2/v1/customer/card/unfreeze"
 
     @AllureId("9555")
     @DisplayName("Tangem Pay: freeze error shows a toast and the second attempt freezes the card")
@@ -44,17 +49,25 @@ class TangemPayCardFreezeTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay card page") { openTangemPayCardPage() }
-            step("Assert card is active (Freeze row is displayed)") {
-                onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() }
+            step("Assert card is active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
             }
+            val freezeRequestsBeforeFailure = getWireMockRequestCount("POST", freezeEndpoint)
             step("Freeze card via confirmation sheet") { freezeCardFromCardPage() }
-            step("Assert freeze failure toast is displayed") { assertSnackbarWithText(freezeErrorText) }
-            step("Assert card is still active (Freeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() } }
+            step("Assert the POST $freezeEndpoint request is sent") {
+                assertTangemPayRequestSent("POST", freezeEndpoint, freezeRequestsBeforeFailure)
             }
+            step("Assert freeze failure toast is displayed") { assertSnackbarWithText(freezeErrorText) }
+            step("Assert card is still active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
+            }
+            val freezeRequestsBeforeRetry = getWireMockRequestCount("POST", freezeEndpoint)
             step("Retry freeze card via confirmation sheet") { freezeCardFromCardPage() }
-            step("Assert card is frozen (Unfreeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() } }
+            step("Assert the POST $freezeEndpoint request is sent again") {
+                assertTangemPayRequestSent("POST", freezeEndpoint, freezeRequestsBeforeRetry)
+            }
+            step("Assert card is frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
             }
         }
     }
@@ -73,17 +86,25 @@ class TangemPayCardFreezeTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay card page") { openTangemPayCardPage() }
-            step("Assert card is frozen (Unfreeze row is displayed)") {
-                onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() }
+            step("Assert card is frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
             }
+            val unfreezeRequestsBeforeFailure = getWireMockRequestCount("POST", unfreezeEndpoint)
             step("Unfreeze card via confirmation sheet") { unfreezeCardFromCardPage() }
-            step("Assert unfreeze failure toast is displayed") { assertSnackbarWithText(unfreezeErrorText) }
-            step("Assert card is still frozen (Unfreeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() } }
+            step("Assert the POST $unfreezeEndpoint request is sent") {
+                assertTangemPayRequestSent("POST", unfreezeEndpoint, unfreezeRequestsBeforeFailure)
             }
+            step("Assert unfreeze failure toast is displayed") { assertSnackbarWithText(unfreezeErrorText) }
+            step("Assert card is still frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
+            }
+            val unfreezeRequestsBeforeRetry = getWireMockRequestCount("POST", unfreezeEndpoint)
             step("Retry unfreeze card via confirmation sheet") { unfreezeCardFromCardPage() }
-            step("Assert card is active (Freeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() } }
+            step("Assert the POST $unfreezeEndpoint request is sent again") {
+                assertTangemPayRequestSent("POST", unfreezeEndpoint, unfreezeRequestsBeforeRetry)
+            }
+            step("Assert card is active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
             }
         }
     }
@@ -125,12 +146,12 @@ class TangemPayCardFreezeTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay card page") { openTangemPayCardPage() }
-            step("Assert card is active (Freeze row is displayed)") {
-                onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() }
+            step("Assert card is active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
             }
             step("Freeze card via confirmation sheet") { freezeCardFromCardPage() }
-            step("Assert card is frozen (Unfreeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() } }
+            step("Assert card is frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
             }
             step("Click on 'Back' button") { device.uiDevice.pressBack() }
             step("Assert frozen indicator is displayed on the card") {
@@ -162,8 +183,8 @@ class TangemPayCardFreezeTest : BaseTestCase() {
             step("Open Tangem Pay") { openTangemPay() }
             step("Open Tangem Pay card page") { openTangemPayCardPageFromPaymentAccount() }
             step("Freeze card via confirmation sheet") { freezeCardFromCardPage() }
-            step("Assert card is frozen (Unfreeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() } }
+            step("Assert card is frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
             }
             step("Set WireMock scenario '$historyScenario' to '$declinedOnFrozenCardState'") {
                 setWireMockScenarioState(historyScenario, declinedOnFrozenCardState)
