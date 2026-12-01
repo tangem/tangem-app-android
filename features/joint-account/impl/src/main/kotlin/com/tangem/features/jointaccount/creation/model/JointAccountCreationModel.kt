@@ -101,6 +101,7 @@ internal class JointAccountCreationModel @Inject constructor(
             // Dismissing the card session is not a failure: the form stays as it was
             JointAccountFlowError.UserCancelled -> Unit
             JointAccountCreationError.ExistingAccountNotFound,
+            JointAccountCreationError.IndexTakenByAnotherAccount,
             is JointAccountFlowError.InvalidDerivationIndex,
             -> {
                 logger.e(messageString = "Joint account creation failed: $error")

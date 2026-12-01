@@ -117,6 +117,33 @@ internal class JointAccountCreationModelTest {
     }
 
     @Test
+    fun `GIVEN index taken by another account WHEN createAccount THEN error is shown and nothing is opened`() =
+        runTest {
+            // Arrange
+            val model = createModelWithDraft()
+            val error = JointAccountCreationError.IndexTakenByAnotherAccount
+            coEvery { createJointAccount(any(), any(), any()) } returns error.left()
+
+            // Act
+            model.createAccount(displayName = NAME)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    event = JointAccountAnalyticsEvent.JointAccountError(
+                        source = ErrorSource.Create,
+                        errorMessage = "IndexTakenByAnotherAccount",
+                    ),
+                )
+            }
+            verify(exactly = 0) {
+                analyticsEventHandler.send(event = ofType<JointAccountAnalyticsEvent.JointAccountCreated>())
+            }
+            verify(exactly = 1) { uiMessageSender.send(any()) }
+            verify(exactly = 0) { router.replaceAll(*anyVararg()) }
+        }
+
+    @Test
     fun `GIVEN signing dismissed WHEN createAccount THEN no event is sent`() = runTest {
         // Arrange
         val model = createModelWithDraft()

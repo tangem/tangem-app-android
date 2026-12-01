@@ -13,6 +13,12 @@ sealed interface JointAccountCreationError : JointAccountFlowError {
     data object ExistingAccountNotFound : JointAccountCreationError
 
     /**
+     * The backend reports the derivation index as taken, and the account found under it is not the requested one:
+
+     */
+    data object IndexTakenByAnotherAccount : JointAccountCreationError
+
+    /**
      * The backend refused the request and the wallet already takes part in the maximum number of joint accounts.
      */
     data object AccountsLimitReached : JointAccountCreationError

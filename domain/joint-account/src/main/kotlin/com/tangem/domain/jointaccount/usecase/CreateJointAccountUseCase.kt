@@ -2,6 +2,7 @@ package com.tangem.domain.jointaccount.usecase
 
 import arrow.core.Either
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.tangem.common.core.TangemSdkError
 import com.tangem.domain.account.fetcher.SingleAccountListFetcher
@@ -105,9 +106,33 @@ class CreateJointAccountUseCase(
                 val own = supplier.findByMember(userWalletId = userWalletId, ownerAddress = signResult.ownerAddress)
 
                 ensureNotNull(own) { JointAccountCreationError.ExistingAccountNotFound }
+                ensure(
+                    own.isRequested(config = config, creatorName = creatorName, ownerAddress = signResult.ownerAddress),
+                ) { JointAccountCreationError.IndexTakenByAnotherAccount }
+
+                own
             }
             is JointAccountCreationResult.Rejected -> raise(JointAccountFlowError.Failed(cause = result.cause))
         }
+    }
+
+    /**
+     * The owner address depends on the derivation index only, so an older account of this wallet under the same
+
+
+     */
+    private fun JointAccount.isRequested(
+        config: JointAccountConfig,
+        creatorName: String,
+        ownerAddress: String,
+    ): Boolean {
+        val creator = members.firstOrNull { member ->
+            member.role == JointAccount.Role.CREATOR && member.address.equals(ownerAddress, ignoreCase = true)
+        }
+
+        return membersCount == config.membersCount &&
+            threshold == config.threshold &&
+            creator?.name?.trim() == creatorName.trim()
     }
 
     private fun createPayload(

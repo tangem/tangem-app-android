@@ -20,6 +20,7 @@ import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.DerivationIndex
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -31,7 +32,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class CreateJointAccountUseCaseTest {
 
     private val repository: JointAccountRepository = mockk()
@@ -132,6 +136,33 @@ internal class CreateJointAccountUseCaseTest {
         // Assert
         assertThat(actual).isEqualTo(JointAccountCreationError.ExistingAccountNotFound.left())
     }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN index taken by another account of the wallet WHEN invoke THEN IndexTakenByAnotherAccount`(
+        existing: JointAccount,
+    ) = runTest {
+        // Arrange — the same index gives the same owner address, so the older account is found by the member too
+        coEvery { repository.getFreeOwnerDerivationIndex(WALLET_ID) } returns 0
+        coEvery { signer.sign(WALLET_ID, any()) } returns signResult().right()
+        coEvery { repository.create(any(), any(), any()) } returns
+            JointAccountCreationResult.CreatorAlreadyRegistered
+        every { supplier.invoke(userWalletId = WALLET_ID) } returns flowOf(listOf(existing))
+
+        // Act
+        val actual = useCase(userWalletId = WALLET_ID, config = config(), creatorName = CREATOR_NAME)
+
+        // Assert
+        assertThat(actual).isEqualTo(JointAccountCreationError.IndexTakenByAnotherAccount.left())
+    }
+
+    private fun provideTestModels() = listOf(
+        account().copy(membersCount = 2),
+        account().copy(threshold = 3),
+        account(memberName = "Bob"),
+        // Joined under the same index: same composition and name, but this wallet did not create it
+        account(memberRole = JointAccount.Role.MEMBER),
+    )
 
     @Test
     fun `GIVEN refresh fails on conflict WHEN invoke THEN Failed and not ExistingAccountNotFound`() = runTest {
@@ -349,14 +380,18 @@ internal class CreateJointAccountUseCaseTest {
         derivedKeys = emptyMap(),
     )
 
-    private fun account(memberAddress: String = OWNER_ADDRESS) = JointAccount(
+    private fun account(
+        memberAddress: String = OWNER_ADDRESS,
+        memberName: String = "Alice",
+        memberRole: JointAccount.Role = JointAccount.Role.CREATOR,
+    ) = JointAccount(
         cryptoAccountId = "AA11",
         membersCount = 3,
         threshold = 2,
         safeAddress = null,
         status = JointAccount.Status.PENDING,
         members = listOf(
-            JointAccount.Member(name = "Alice", address = memberAddress, role = JointAccount.Role.CREATOR),
+            JointAccount.Member(name = memberName, address = memberAddress, role = memberRole),
         ),
         source = StatusSource.ACTUAL,
     )
