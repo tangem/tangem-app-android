@@ -1,5 +1,6 @@
 package com.tangem.grow.datasource.serialization
 
+import com.tangem.grow.datasource.ethpool.P2PEthPoolApi
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
@@ -36,5 +37,6 @@ internal class GrowApisSerializationTest {
         StakeKitApi::class,
         YieldSupplyApi::class,
         YieldIncentivesApi::class,
+        P2PEthPoolApi::class,
     )
 }

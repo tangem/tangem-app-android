@@ -312,7 +312,7 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideP2PEthPoolApi(factory: RetrofitFactory): P2PEthPoolApi {
+    fun provideP2PEthPoolApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): P2PEthPoolApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = P2PEthPool.ID,
@@ -324,6 +324,7 @@ internal object GrowDatasourceModule {
                     readTimeoutSeconds = TIMEOUT_90_SECONDS,
                     writeTimeoutSeconds = TIMEOUT_90_SECONDS,
                 ),
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
