@@ -1,5 +1,8 @@
 package com.tangem.datasource.api.tangemTech.models
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.common.extensions.calculateHashCode
@@ -59,7 +62,9 @@ data class UserTokensResponse(
         )
     }
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = GroupType.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class GroupType {
         @SerialName("none")
@@ -73,9 +78,14 @@ data class UserTokensResponse(
         @SerialName("network")
         @Json(name = "network")
         NETWORK,
+        ;
+
+        object Serializer : StrictEnumSerializer<GroupType>(generatedSerializer())
     }
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = SortType.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class SortType {
         @SerialName("balance")
@@ -89,6 +99,9 @@ data class UserTokensResponse(
         @SerialName("marketcap")
         @Json(name = "marketcap")
         MARKETCAP,
+        ;
+
+        object Serializer : StrictEnumSerializer<SortType>(generatedSerializer())
     }
 }
 

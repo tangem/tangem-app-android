@@ -1,5 +1,8 @@
 package com.tangem.store.datasource.markets.models.response
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.domain.models.serialization.SerializedBigDecimal
@@ -72,7 +75,9 @@ data class TokenMarketListResponse(
             @SerialName("reward_type") @Json(name = "reward_type") val rewardType: RewardType?,
         )
 
-        @Serializable
+        @OptIn(ExperimentalSerializationApi::class)
+        @KeepGeneratedSerializer
+        @Serializable(with = RewardType.Serializer::class)
         @JsonClass(generateAdapter = false)
         enum class RewardType {
             @SerialName("apy") @Json(name = "apy") APY,
@@ -80,6 +85,9 @@ data class TokenMarketListResponse(
             @SerialName("apr") @Json(name = "apr") APR,
 
             UNKNOWN,
+            ;
+
+            object Serializer : StrictEnumSerializer<RewardType>(generatedSerializer())
         }
     }
 

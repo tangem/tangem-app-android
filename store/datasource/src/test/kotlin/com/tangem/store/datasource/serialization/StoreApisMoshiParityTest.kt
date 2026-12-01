@@ -7,6 +7,7 @@ import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.api.promotion.addPromotionEnumFallbackAdapters
 import com.tangem.datasource.api.promotion.models.PromotionsV3Response
 import com.tangem.datasource.api.tangemTech.models.ReferralResponse
+import com.tangem.datasource.api.tangemTech.models.UserTokensResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
 import com.tangem.datasource.api.tangemTech.models.account.WalletAccountDTO
@@ -24,6 +25,7 @@ import com.tangem.store.datasource.surveysparrow.models.SurveySparrowResponsesDt
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertDecodesLikeMoshi
 import com.tangem.test.core.network.assertEncodesLikeMoshi
+import com.tangem.test.core.network.assertFailsToDecodeLikeMoshi
 import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
 import org.junit.jupiter.api.Nested
@@ -228,6 +230,13 @@ internal class StoreApisMoshiParityTest {
 
             // Assert
             assertThat(errors).containsExactly(null, null)
+        }
+
+        @Test
+        fun `GIVEN wallet type unknown to the app WHEN decode THEN kotlinx fails as Moshi does`() {
+            assertFailsToDecodeLikeMoshi<UserTokensResponse>(
+                payload = """{"group":"none","sort":"manual","tokens":[],"type":"watch_only"}""",
+            )
         }
 
         @Test
