@@ -4,12 +4,18 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.SpanStyle
 import com.tangem.blockchainsdk.compatibility.getTokenIdIfL2Network
 import com.tangem.common.getTotalFiatAmount
+import com.tangem.common.ui.tokens.getUnavailabilityReasonText
+import com.tangem.common.ui.tokens.getUnavailabilityReasonTitle
+import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
+import com.tangem.core.navigation.Router
+import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.format.bigdecimal.fiat
 import com.tangem.core.ui.format.bigdecimal.formatStyled
+import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
@@ -23,17 +29,21 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.isMultiCurrency
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.feed.FeedFeatureToggles
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
 import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
 import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
 import com.tangem.features.feed.impl.R
+import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
 
+@Suppress("LongParameterList")
 @OptIn(ExperimentalCoroutinesApi::class)
 @Stable
 @ModelScoped
@@ -44,6 +54,10 @@ internal class PortfolioBlockModel @Inject constructor(
     private val getUserWalletUseCase: GetUserWalletUseCase,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
     private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase,
+    private val swapSourceResolver: PortfolioSwapSourceResolver,
+    private val router: Router,
+    private val messageSender: UiMessageSender,
+    feedFeatureToggles: FeedFeatureToggles,
 ) : Model() {
 
     val state: StateFlow<PortfolioBlockUM>
@@ -55,6 +69,7 @@ internal class PortfolioBlockModel @Inject constructor(
     private val params = paramsContainer.require<PortfolioBlockComponent.PortfolioBlockModelParams>()
     private val currencyRawId: CryptoCurrency.RawID = params.token.id
     private val parentRouter: PortfolioBlockParentClickIntents? = params.parentRouter
+    private val isGetAndSwapEnabled = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled
 
     private val tokenIcon: CurrencyIconState = CurrencyIconState.CoinIcon(
         url = params.token.imageUrl,
@@ -138,6 +153,15 @@ internal class PortfolioBlockModel @Inject constructor(
         val allCurrencies = portfolios.flatMap { it.currencies }
         val hasMultiCurrencyWallet = portfolios.any { it.userWallet.isMultiCurrency }
 
+        if (isGetAndSwapEnabled) {
+            return buildGetAndSwapState(
+                portfolios = portfolios,
+                appCurrency = appCurrency,
+                isBalanceHidden = isBalanceHidden,
+                hasMultiCurrencyWallet = hasMultiCurrencyWallet,
+            )
+        }
+
         if (allCurrencies.isEmpty()) {
             return if (hasMultiCurrencyWallet) {
                 PortfolioBlockUM.AddToken(
@@ -151,16 +175,7 @@ internal class PortfolioBlockModel @Inject constructor(
 
         cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
 
-        val totalFiat = allCurrencies.mapNotNull { it.getTotalFiatAmount() }
-            .fold(BigDecimal.ZERO, BigDecimal::add)
-
-        val formattedBalance = totalFiat.formatStyled {
-            fiat(
-                fiatCurrencyCode = appCurrency.code,
-                fiatCurrencySymbol = appCurrency.symbol,
-                spanStyleReference = { SpanStyle(color = TangemTheme.colors3.text.secondary) },
-            )
-        }
+        val formattedBalance = formatTotalBalance(allCurrencies, appCurrency)
 
         val firstCurrency = allCurrencies.first().currency
 
@@ -175,6 +190,78 @@ internal class PortfolioBlockModel @Inject constructor(
             onAddFundsClick = { parentRouter?.openAddFunds(currencyRawId) },
         )
     }
+
+    private fun buildGetAndSwapState(
+        portfolios: List<WalletPortfolio>,
+        appCurrency: AppCurrency,
+        isBalanceHidden: Boolean,
+        hasMultiCurrencyWallet: Boolean,
+    ): PortfolioBlockUM {
+        val allCurrencies = portfolios.flatMap { it.currencies }
+
+        if (allCurrencies.isEmpty()) {
+            return if (hasMultiCurrencyWallet) {
+                PortfolioBlockUM.GetToken(
+                    tokenName = params.token.name,
+                    onClick = { parentRouter?.openAddToPortfolioDirect() },
+                )
+            } else {
+                PortfolioBlockUM.Unsupported(tokenIcon = tokenIcon)
+            }
+        }
+
+        cryptoCurrencyIdState.update { it ?: allCurrencies.first().currency.id }
+
+        return when (allCurrencies.resolveFunding()) {
+            PortfolioFunding.UNKNOWN -> PortfolioBlockUM.Hidden
+            PortfolioFunding.UNFUNDED -> PortfolioBlockUM.GetToken(
+                tokenName = params.token.name,
+                onClick = { parentRouter?.openAddFunds(currencyRawId) },
+            )
+            PortfolioFunding.FUNDED -> PortfolioBlockUM.Swap(
+                totalBalance = formatTotalBalance(allCurrencies, appCurrency),
+                isBalanceHidden = isBalanceHidden,
+                onRowClick = { parentRouter?.openAddToPortfolioViaUserPortfolio(currencyRawId) },
+                onSwapClick = { onSwapClick(portfolios) },
+            )
+        }
+    }
+
+    private fun onSwapClick(portfolios: List<WalletPortfolio>) {
+        val holdings = portfolios.flatMap { portfolio ->
+            portfolio.currencies.map { PortfolioHolding(userWallet = portfolio.userWallet, status = it) }
+        }
+
+        modelScope.launch {
+            when (val source = swapSourceResolver.resolve(holdings)) {
+                is SwapSource.Available -> router.push(
+                    SwapFeatureEntry(
+                        userWalletId = source.holding.userWallet.walletId,
+                        fromCryptoCurrency = source.holding.status.currency,
+                        screenSource = AnalyticsParam.ScreensSources.Market.value,
+                    ),
+                )
+                is SwapSource.Unavailable -> messageSender.send(
+                    DialogMessage(
+                        message = source.reason.getUnavailabilityReasonText(),
+                        title = source.reason.getUnavailabilityReasonTitle(),
+                    ),
+                )
+                null -> Unit
+            }
+        }
+    }
+
+    private fun formatTotalBalance(currencies: List<CryptoCurrencyStatus>, appCurrency: AppCurrency) =
+        currencies.mapNotNull { it.getTotalFiatAmount() }
+            .fold(BigDecimal.ZERO, BigDecimal::add)
+            .formatStyled {
+                fiat(
+                    fiatCurrencyCode = appCurrency.code,
+                    fiatCurrencySymbol = appCurrency.symbol,
+                    spanStyleReference = { SpanStyle(color = TangemTheme.colors3.text.secondary) },
+                )
+            }
 }
 
 private data class WalletPortfolio(

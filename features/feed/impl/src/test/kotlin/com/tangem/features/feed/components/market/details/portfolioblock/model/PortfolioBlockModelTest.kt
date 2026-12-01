@@ -1,0 +1,225 @@
+package com.tangem.features.feed.components.market.details.portfolioblock.model
+
+import arrow.core.right
+import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.Blockchain
+import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
+import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.core.decompose.model.MutableParamsContainer
+import com.tangem.core.navigation.Router
+import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.domain.account.models.AccountStatusList
+import com.tangem.domain.account.status.supplier.MultiAccountStatusListSupplier
+import com.tangem.domain.appcurrency.GetSelectedAppCurrencyUseCase
+import com.tangem.domain.appcurrency.model.AppCurrency
+import com.tangem.domain.balancehiding.GetBalanceHidingSettingsUseCase
+import com.tangem.domain.markets.TokenMarketParams
+import com.tangem.domain.models.account.AccountStatus
+import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
+import com.tangem.features.feed.FeedFeatureToggles
+import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockComponent
+import com.tangem.features.feed.components.market.details.portfolioblock.PortfolioBlockParentClickIntents
+import com.tangem.features.feed.components.market.details.portfolioblock.ui.state.PortfolioBlockUM
+import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import io.mockk.clearMocks
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import java.math.BigDecimal
+import kotlin.reflect.KClass
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+internal class PortfolioBlockModelTest {
+
+    private val ethereum = MockCryptoCurrencyFactory().createCoin(Blockchain.Ethereum)
+    private val wallet = MockUserWalletFactory.create().copy(walletId = WALLET_ID, isMultiCurrency = true)
+
+    private val multiAccountStatusListSupplier: MultiAccountStatusListSupplier = mockk()
+    private val getUserWalletUseCase: GetUserWalletUseCase = mockk()
+    private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase = mockk()
+    private val getBalanceHidingSettingsUseCase: GetBalanceHidingSettingsUseCase = mockk()
+    private val feedFeatureToggles: FeedFeatureToggles = mockk()
+    private val parentRouter: PortfolioBlockParentClickIntents = mockk(relaxed = true)
+
+    private val token: TokenMarketParams = mockk {
+        every { id } returns ethereum.id.rawCurrencyId!!
+        every { name } returns "Ethereum"
+        every { imageUrl } returns null
+    }
+
+    @BeforeEach
+    fun setup() {
+        clearMocks(multiAccountStatusListSupplier, getUserWalletUseCase, feedFeatureToggles, parentRouter)
+        every { getUserWalletUseCase.invokeFlow(WALLET_ID) } returns flowOf(wallet.right())
+        every { getSelectedAppCurrencyUseCase.invokeOrDefault() } returns flowOf(AppCurrency.Default)
+        every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false)
+    }
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun state(model: StateModel) = runTest {
+        // Arrange
+        givenToggle(model.isGetAndSwapEnabled)
+        givenHoldings(model.holdings)
+
+        // Act
+        val actual = loadState()
+
+        // Assert
+        assertThat(actual::class).isEqualTo(model.expected)
+    }
+
+    private fun provideTestModels() = listOf(
+        StateModel(
+            name = "GIVEN toggle off and token not held WHEN loaded THEN add token",
+            isGetAndSwapEnabled = false,
+            holdings = emptyList(),
+            expected = PortfolioBlockUM.AddToken::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle off and zero balance WHEN loaded THEN content",
+            isGetAndSwapEnabled = false,
+            holdings = listOf(status(BigDecimal.ZERO)),
+            expected = PortfolioBlockUM.Content::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle off and positive balance WHEN loaded THEN content",
+            isGetAndSwapEnabled = false,
+            holdings = listOf(status(BigDecimal.ONE)),
+            expected = PortfolioBlockUM.Content::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and token not held WHEN loaded THEN get token",
+            isGetAndSwapEnabled = true,
+            holdings = emptyList(),
+            expected = PortfolioBlockUM.GetToken::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and zero balance WHEN loaded THEN get token",
+            isGetAndSwapEnabled = true,
+            holdings = listOf(status(BigDecimal.ZERO)),
+            expected = PortfolioBlockUM.GetToken::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and positive balance WHEN loaded THEN swap",
+            isGetAndSwapEnabled = true,
+            holdings = listOf(status(BigDecimal.ZERO), status(BigDecimal.ONE)),
+            expected = PortfolioBlockUM.Swap::class,
+        ),
+        StateModel(
+            name = "GIVEN toggle on and balance loading for the first time WHEN loaded THEN hidden",
+            isGetAndSwapEnabled = true,
+            holdings = listOf(status(BigDecimal.ZERO), CryptoCurrencyStatus(ethereum, CryptoCurrencyStatus.Loading)),
+            expected = PortfolioBlockUM.Hidden::class,
+        ),
+    )
+
+    @Test
+    fun `GIVEN toggle on and token not held WHEN get clicked THEN token is added directly`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(emptyList())
+        val state = loadState() as PortfolioBlockUM.GetToken
+
+        // Act
+        state.onClick()
+
+        // Assert
+        assertThat(state.tokenName).isEqualTo("Ethereum")
+        verify(exactly = 1) { parentRouter.openAddToPortfolioDirect() }
+    }
+
+    @Test
+    fun `GIVEN toggle on and zero balance WHEN get clicked THEN add funds opens`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(listOf(status(BigDecimal.ZERO)))
+        val state = loadState() as PortfolioBlockUM.GetToken
+
+        // Act
+        state.onClick()
+
+        // Assert
+        verify(exactly = 1) { parentRouter.openAddFunds(ethereum.id.rawCurrencyId!!) }
+    }
+
+    private fun TestScope.loadState(): PortfolioBlockUM {
+        val model = createModel()
+        model.setTokenNetworks(listOf(mockk()))
+        advanceUntilIdle()
+        val state = model.state.value
+        model.onDestroy()
+        return state
+    }
+
+    private fun TestScope.createModel() = PortfolioBlockModel(
+        dispatchers = createTestingCoroutineDispatcherProvider(),
+        paramsContainer = MutableParamsContainer(
+            PortfolioBlockComponent.PortfolioBlockModelParams(token = token, parentRouter = parentRouter),
+        ),
+        allAccountSupplier = multiAccountStatusListSupplier,
+        getUserWalletUseCase = getUserWalletUseCase,
+        getSelectedAppCurrencyUseCase = getSelectedAppCurrencyUseCase,
+        getBalanceHidingSettingsUseCase = getBalanceHidingSettingsUseCase,
+        swapSourceResolver = mockk(),
+        router = mockk<Router>(),
+        messageSender = mockk<UiMessageSender>(),
+        feedFeatureToggles = feedFeatureToggles,
+    )
+
+    private fun givenToggle(isEnabled: Boolean) {
+        every { feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled } returns isEnabled
+    }
+
+    private fun givenHoldings(statuses: List<CryptoCurrencyStatus>) {
+        val portfolio: AccountStatus.CryptoPortfolio = mockk {
+            every { tokenList.flattenCurrencies() } returns statuses
+        }
+        val accountStatusList: AccountStatusList = mockk {
+            every { userWalletId } returns WALLET_ID
+            every { accountStatuses } returns listOf(portfolio)
+        }
+        every { multiAccountStatusListSupplier() } returns flowOf(listOf(accountStatusList))
+    }
+
+    private fun status(amount: BigDecimal) = CryptoCurrencyStatus(
+        currency = ethereum,
+        value = CryptoCurrencyStatus.Loaded(
+            amount = amount,
+            fiatAmount = amount,
+            fiatRate = BigDecimal.ONE,
+            priceChange = BigDecimal.ZERO,
+            yieldSupplyStatus = null,
+            hasCurrentNetworkTransactions = false,
+            pendingTransactions = emptySet(),
+            networkAddress = mockk(relaxed = true),
+            sources = CryptoCurrencyStatus.Sources(),
+        ),
+    )
+
+    internal data class StateModel(
+        val name: String,
+        val isGetAndSwapEnabled: Boolean,
+        val holdings: List<CryptoCurrencyStatus>,
+        val expected: KClass<out PortfolioBlockUM>,
+    ) {
+        override fun toString(): String = name
+    }
+
+    private companion object {
+        val WALLET_ID = UserWalletId("01")
+    }
+}
