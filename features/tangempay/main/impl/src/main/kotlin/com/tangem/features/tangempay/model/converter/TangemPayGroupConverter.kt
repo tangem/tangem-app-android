@@ -89,7 +89,7 @@ internal class TangemPayGroupConverter(
     private fun TangemPayMainUM.isActionRequired(): Boolean = this is TangemPayMainUM.Content && isActionRequired
 
     private fun MoneyAccountStatusValue.isHiddenOnMain(): Boolean =
-        this is MoneyAccountStatusValue.Empty || this is MoneyAccountStatusValue.Error.ExposedDevice
+        this is MoneyAccountStatusValue.Empty || this is MoneyAccountStatusValue.Error
 
     private fun MoneyAccountStatusValue.isActionRequired(): Boolean =
         this is MoneyAccountStatusValue.Account.Active && isKycAdditionalInfoRequired
