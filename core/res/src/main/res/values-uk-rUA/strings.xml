@@ -402,7 +402,6 @@
   </plurals>
   <string name="common_decline">Відхилити</string>
   <string name="common_delete">Видалити</string>
-  <string name="common_depositing">Депозит виконується</string>
   <string name="common_disable">Вимкнути</string>
   <string name="common_disabled">Вимкнуто</string>
   <string name="common_disabling">Вимкнення</string>
@@ -615,7 +614,6 @@
   <string name="common_warning">Увага</string>
   <string name="common_week">тиждень</string>
   <string name="common_with">з</string>
-  <string name="common_withdrawal">Виведення</string>
   <string name="common_withdrawing">Виведення</string>
   <string name="common_yes">Так</string>
   <string name="common_yield_mode">Режим дохідності</string>
@@ -760,7 +758,6 @@
   <string name="earn_how_it_works_watch_it_grow_title">Стежте, як зростає баланс</string>
   <string name="earn_mostly_used">Часто використовані</string>
   <string name="earn_no_results">Немає результатів</string>
-  <string name="earn_product_asset_lending">Позика %s</string>
   <string name="earn_product_details_audits">Аудити</string>
   <string name="earn_product_details_lending_no_lockups_title">Без блокування коштів.</string>
   <string name="earn_product_details_lending_withdraw_anytime_subtitle">Висока ліквідність Aave дає змогу вивести ETH за запитом у межах доступного в протоколі обсягу</string>
@@ -1507,7 +1504,6 @@
   <string name="manage_tokens_wallet_support_only_one_network_title">Гаманець не підтримує більше однієї мережі</string>
   <string name="market_categories">Категорії</string>
   <string name="market_chart_bubble_no_amount">Немає токенів \n/ вартості активів</string>
-  <string name="market_chart_bubble_no_data">Немає даних</string>
   <string name="market_chart_bubble_total_value">Загальна вартість</string>
   <string name="market_chart_can_not_load_data">Не вдалося завантажити дані</string>
   <string name="market_chart_no_amount">Немає токенів або їхня вартість невідома</string>
@@ -3603,7 +3599,7 @@
   <string name="tangempay_withdraw_bank_sending_summary">Ви надсилаєте %1$s, включно з комісією %2$s у розмірі %3$s</string>
   <string name="tangempay_withdraw_bank_source_subtitle">%1$s · %2$s</string>
   <string name="tangempay_withdraw_bank_step_counter">%1$d з %2$d</string>
-  <string name="tangempay_withdraw_bank_success_title">%s уже в дорозі</string>
+  <string name="tangempay_withdraw_bank_success_title">Надсилаємо %s</string>
   <string name="tangempay_withdraw_bank_transfer_type_own">Ваш рахунок</string>
   <string name="tangempay_withdraw_bank_transfer_type_third_party">Рахунок третьої особи</string>
   <string name="tangempay_withdraw_bank_transfer_type_title">Тип переказу</string>
@@ -3696,16 +3692,10 @@
   <string name="transaction_history_awaiting_signatures">Очікує підписів</string>
   <string name="transaction_history_claiming_reward">Отримання нагороди</string>
   <string name="transaction_history_contract_address">контракт: %s</string>
-  <string name="transaction_history_deposited">Депозит внесено</string>
   <string name="transaction_history_disabling_yield_mode">Вимкнення режиму дохідності</string>
   <string name="transaction_history_earned_from_stake">Зароблено на стейкінгу</string>
   <string name="transaction_history_empty_transactions">У вас ще немає транзакцій</string>
   <string name="transaction_history_error_failed_to_load">Не вдалося завантажити історію транзакцій.\nНатисніть кнопку нижче, щоб оновити інформацію</string>
-  <string name="transaction_history_expected_by">Очікується до %s</string>
-  <string name="transaction_history_fee_for_sending">За відправлення</string>
-  <string name="transaction_history_fee_for_yield_mode_deployment">За розгортання режиму Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_initialization">За ініціалізацію режиму Yield</string>
-  <string name="transaction_history_fee_for_yield_mode_reactivation">За реактивацію режиму Yield</string>
   <string name="transaction_history_from_inline_address">від: %%image%% %s</string>
   <string name="transaction_history_lending_provider">Кредитування на Aave</string>
   <string name="transaction_history_multiple_addresses">Кілька адрес</string>
@@ -3713,22 +3703,16 @@
   <string name="transaction_history_operation">Операція</string>
   <string name="transaction_history_pending">В очікуванні</string>
   <string name="transaction_history_pending_send">Очікує надсилання</string>
-  <string name="transaction_history_returned">Повернено</string>
   <string name="transaction_history_rewards_restaked">Нагороди рестейкнуто</string>
   <string name="transaction_history_rewards_restaking">Рестейкінг нагород</string>
   <string name="transaction_history_staking_reward">Нагорода за стейкінг</string>
-  <string name="transaction_history_status_deposit_failed">Помилка депозиту</string>
   <string name="transaction_history_status_send_cancelled">Надсилання скасовано</string>
   <string name="transaction_history_status_transfer_cancelled">Переказ скасовано</string>
-  <string name="transaction_history_status_withdraw_failed">Виведення не вдалося</string>
   <string name="transaction_history_to_inline_address">на: %%image%% %s</string>
   <string name="transaction_history_transaction_for_address">для: %s</string>
   <string name="transaction_history_transaction_from_address">від: %s</string>
   <string name="transaction_history_transaction_to_address">до: %s</string>
   <string name="transaction_history_transaction_validator">валідатор: %s</string>
-  <string name="transaction_history_unwrapped">Розгорнуто %s</string>
-  <string name="transaction_history_withdrawal_in_progress">Виведення в процесі</string>
-  <string name="transaction_history_withdrawn">Виведено</string>
   <string name="transaction_notifications_warning_description">Сповіщення ввімкнені, але не працюватимуть, доки ви не дозволите їх у налаштуваннях пристрою.</string>
   <string name="transaction_notifications_warning_title">Сповіщення про транзакції</string>
   <string name="transfer_in_progress_title">Переказ в процесі</string>
@@ -4202,7 +4186,6 @@
   <string name="yield_module_balance_info_sheet_subtitle">Наразі ваші кошти розміщені у протоколі Aave, але ви можете керувати ними в будь-який час.</string>
   <string name="yield_module_balance_info_sheet_title">Ваш %s внесений у Aave</string>
   <string name="yield_module_chart_loading_error">Неможливо завантажити графік</string>
-  <string name="yield_module_claim_go_to_yield_button">Перейти до доходності</string>
   <string name="yield_module_deposit_error_notification_title">Поповнення %1$s %2$s на Aave очікує виконання.</string>
   <string name="yield_module_disable_button">Завершити заробіток</string>
   <string name="yield_module_earn_badge">APY %1$s%%</string>
@@ -4230,7 +4213,6 @@
   <string name="yield_module_high_network_fees_notification_description">Комісії наразі вищі чим зазвичай із-за високої активності на ринку. Ви можете продовжити зараз чи повернутися пізніше, коли комісія знизиться.</string>
   <string name="yield_module_high_network_fees_notification_title">Висока мережева комісія</string>
   <string name="yield_module_historical_returns">Історична прибутковість</string>
-  <string name="yield_module_incentive_chart_average_apy">Середній APY</string>
   <string name="yield_module_main_promo_button">Спробувати режим дохідності</string>
   <string name="yield_module_main_promo_subtitle">Нехай вільні монети працюють. Без блокування, виведення в будь-який час.</string>
   <string name="yield_module_main_promo_title">Заробляйте на крипті з дохідністю до %1$s%% APY</string>
