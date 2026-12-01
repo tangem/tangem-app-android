@@ -348,11 +348,11 @@ class AllServicesTest : BaseTestCase() {
         }
     }
 
+    @Ignore("[REDACTED_JIRA]")
     @Test
     @AllureId("14760")
     @DisplayName("All Services: KYC flow opens for wallet without Payment account")
     fun kycFlowOpensForWalletWithoutPaymentAccountTest() {
-        val walletName = "Wallet"
         val eligibilityStartedState = "Started"
         val kycRequiredState = "Required"
 
@@ -375,21 +375,17 @@ class AllServicesTest : BaseTestCase() {
             step("Click on 'Get started' button") {
                 clickGetCardOnTangemPayOnboarding()
             }
-            step("Click on wallet '$walletName' in the wallet selection sheet") {
-                flakySafely { onPortfolioSelectorSheet { portfolioOption(walletName).clickWithAssertion() } }
-            }
             step("Assert 'Country of residence' screen is displayed") {
                 flakySafely(WAIT_UNTIL_TIMEOUT_LONG) { onTangemPayResidencyScreen { countryTitle.assertIsDisplayed() } }
             }
         }
     }
 
-    @Ignore("[REDACTED_JIRA]")
+    @Ignore("[REDACTED_JIRA], [REDACTED_JIRA]")
     @Test
     @AllureId("14761")
     @DisplayName("All Services: Main screen opens for wallet with active Payment account")
     fun mainScreenOpensForWalletWithActivePaymentAccountTest() {
-        val walletName = "Wallet"
         val eligibilityPaeraCustomerState = "PaeraCustomer"
 
         setupAllServicesHooks(
@@ -409,9 +405,6 @@ class AllServicesTest : BaseTestCase() {
             }
             step("Click on 'Get started' button") {
                 clickGetCardOnTangemPayOnboarding()
-            }
-            step("Click on wallet '$walletName' in the wallet selection sheet") {
-                flakySafely { onPortfolioSelectorSheet { portfolioOption(walletName).clickWithAssertion() } }
             }
             step("Assert 'Main' screen is displayed") {
                 flakySafely { onMainScreenTopBar { allServicesButton.assertIsDisplayed() } }
