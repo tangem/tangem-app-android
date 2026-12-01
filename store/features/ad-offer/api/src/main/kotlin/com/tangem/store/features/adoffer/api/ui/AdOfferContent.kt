@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -46,13 +45,7 @@ private val TextsFadeAlphas = listOf(
     0.557f, 0.668f, 0.768f, 0.853f, 0.918f, 0.964f, 0.991f, 1f,
 )
 
-/**
- * The background of a start screen that shows the offer: the offer picture across the top of the screen under a fade
- * that keeps the status bar readable, and the page colour below it.
- *
- * @param offer the offer to draw
- * @param modifier fills the whole screen by default
- */
+/** The start screen background with the offer: its picture on top under a status bar fade, the page colour below. */
 @Composable
 fun AdOfferBackground(offer: AdOfferUM, modifier: Modifier = Modifier) {
     val fadeHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + HeaderFadeBelowStatusBar
@@ -65,7 +58,6 @@ fun AdOfferBackground(offer: AdOfferUM, modifier: Modifier = Modifier) {
             bitmap = remember(offer.image) { offer.image.asImageBitmap() },
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            alignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(IMAGE_HEIGHT_FRACTION)
@@ -79,10 +71,9 @@ fun AdOfferBackground(offer: AdOfferUM, modifier: Modifier = Modifier) {
 }
 
 /**
- * The offer texts that stand above the start screen buttons in place of its scenes: title, subtitle and an optional
- * disclaimer over a fade into the page colour. Texts that do not fit the given height scroll.
+ * The offer texts over a fade into the page colour, in place of the start screen scenes. Texts that do not fit the
+ * given height scroll.
  *
- * @param offer the offer to describe
  * @param modifier the fade spans the full width it is given, so the caller must not pad it horizontally
  */
 @Composable
@@ -94,26 +85,16 @@ fun AdOfferTexts(offer: AdOfferUM, modifier: Modifier = Modifier) {
             .padding(top = TextsBlockPadding)
             .drawWithCache {
                 val overhang = TextsFadeOverhang.toPx()
-                val fadeBottom = size.height - TextsBlockPadding.toPx()
                 val fadeBrush = Brush.verticalGradient(
-                    colorStops = TextsFadeAlphas
-                        .mapIndexed { index, alpha ->
-                            index / TextsFadeAlphas.lastIndex.toFloat() to fadeColor.copy(alpha = alpha)
-                        }
-                        .toTypedArray(),
+                    colors = TextsFadeAlphas.map { alpha -> fadeColor.copy(alpha = alpha) },
                     startY = -overhang,
-                    endY = fadeBottom,
+                    endY = size.height - TextsBlockPadding.toPx(),
                 )
                 onDrawBehind {
                     drawRect(
                         brush = fadeBrush,
                         topLeft = Offset(x = 0f, y = -overhang),
-                        size = Size(width = size.width, height = fadeBottom + overhang),
-                    )
-                    drawRect(
-                        color = fadeColor,
-                        topLeft = Offset(x = 0f, y = fadeBottom),
-                        size = Size(width = size.width, height = size.height - fadeBottom),
+                        size = size.copy(height = size.height + overhang),
                     )
                 }
             }

@@ -3,7 +3,7 @@ package com.tangem.store.features.adoffer.impl
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferService
-import com.tangem.store.features.adoffer.api.StartScreenAdOffer
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.CoroutineScope
@@ -87,13 +87,13 @@ internal class DefaultAdOfferService @Inject constructor(
         isStartOfferAwaited.set(true)
     }
 
-    override fun takeStartScreenOffer(): StartScreenAdOffer? {
-        val ready = state.value as? AdOfferState.Ready
-        if (ready != null && claim(ready.offer.key)) return StartScreenAdOffer(ready.offer.toUM(), isFirstShow = true)
-
-        val shown = state.value as? AdOfferState.Shown ?: return null
-        return StartScreenAdOffer(shown.offer.toUM(), isFirstShow = false)
+    override fun startScreenOffer(): AdOfferUM? = when (val current = state.value) {
+        is AdOfferState.Ready -> current.offer.toUM()
+        is AdOfferState.Shown -> current.offer.toUM()
+        else -> null
     }
+
+    override fun claimStartScreenOffer(offerKey: String): Boolean = AdOfferKey.from(offerKey)?.let(::claim) == true
 
     fun receive(key: AdOfferKey) {
         events.trySend(Event.KeyReceived(key))

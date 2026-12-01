@@ -51,7 +51,6 @@ import com.tangem.features.introduction.impl.ui.state.SocialLoginProgressUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.store.features.adoffer.api.AdOfferUM
-import com.tangem.store.features.adoffer.api.StartScreenAdOffer
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
@@ -138,7 +137,7 @@ internal class IntroductionModelTest {
             createWalletSocialOption(isEnabled = firstArg(), isLoading = secondArg(), onPicked = thirdArg())
         }
         every { hotWalletFeatureToggles.isGoogleDriveBackupEnabled } returns true
-        every { adOfferService.takeStartScreenOffer() } returns null
+        every { adOfferService.startScreenOffer() } returns null
         sentEvents.clear()
         onVideoFailed = null
         every { videoFactory.create(any(), any(), any(), any(), any()) } answers {
@@ -391,29 +390,39 @@ internal class IntroductionModelTest {
     @Nested
     inner class AdOffer {
 
-        @Test
-        fun `GIVEN an offer for the start screen WHEN created THEN the screen opens with it`() {
-            // Arrange
-            every { adOfferService.takeStartScreenOffer() } returns StartScreenAdOffer(AD_OFFER, isFirstShow = true)
-
-            // Act
-            val model = createModel()
-
-            // Assert
-            assertThat(model.uiState.value.adOffer).isEqualTo(AD_OFFER)
+        @BeforeEach
+        fun setUp() {
+            every { adOfferService.startScreenOffer() } returns AD_OFFER
+            every { adOfferService.claimStartScreenOffer(AD_OFFER.key) } returns true
         }
 
         @Test
-        fun `GIVEN the screen opened with an offer WHEN it resumes THEN the video stays off and Offer Shown follows`() {
+        fun `GIVEN a start screen offer WHEN the screen opens and resumes THEN the offer replaces the video`() {
             // Arrange
-            every { adOfferService.takeStartScreenOffer() } returns StartScreenAdOffer(AD_OFFER, isFirstShow = true)
             val model = createModel()
 
             // Act
             model.setVideoRunning(isRunning = true)
 
             // Assert
+            assertThat(model.uiState.value.adOffer).isEqualTo(AD_OFFER)
             verify(exactly = 0) { video.setRunning(isRunning = true) }
+        }
+
+        @Test
+        fun `GIVEN Screen Opened still being reported WHEN the screen resumes THEN Offer Shown waits for it`() {
+            // Arrange
+            val screenOpenedMarked = CompletableDeferred<Boolean>()
+            coEvery { oneTimeEventStore.markSent(any()) } coAnswers { screenOpenedMarked.await() }
+            val model = createModel()
+            model.setVideoRunning(isRunning = true)
+
+            // Act
+            val sentBeforeReport = sentEvents.toList()
+            screenOpenedMarked.complete(true)
+
+            // Assert
+            assertThat(sentBeforeReport).isEmpty()
             assertThat(sentEvents)
                 .containsExactly(SCREEN_OPENED, IntroductionProcess.OfferShown(offerKey = AD_OFFER.key))
                 .inOrder()

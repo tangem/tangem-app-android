@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,8 +86,8 @@ internal fun IntroductionScreen(
     SystemBarsIconsDisposable(darkIcons = false)
     val adOffer = state.adOffer
     val isAnimated = adOffer == null && video.isMotionEnabled && !video.isFailed
-    var headerHeightPx by remember { mutableIntStateOf(0) }
-    // Nothing moves under reduced motion or with the video down, so there is nothing to keep the display awake for.
+    var headerBottomPx by remember { mutableIntStateOf(0) }
+    // Nothing moves under reduced motion, with the video down or the offer in its place: no need to keep the display on
     if (isAnimated) KeepScreenOn()
 
     // The design's colours are the dark-theme tokens, and re-entering the theme is what recomputes them.
@@ -104,8 +103,8 @@ internal fun IntroductionScreen(
                     onBuyTangemClick = state.onBuyTangemClick,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .onSizeChanged { headerHeightPx = it.height },
+                        .onSizeChanged { headerBottomPx = it.height }
+                        .statusBarsPadding(),
                 )
                 Column(
                     modifier = Modifier
@@ -115,7 +114,13 @@ internal fun IntroductionScreen(
                         .then(if (state.isSocialLoginShown) HiddenFromAccessibility else Modifier),
                 ) {
                     if (adOffer != null) {
-                        AdOfferTextsBelowHeader(offer = adOffer, headerHeightPx = headerHeightPx)
+                        // Long texts scroll between the header and the buttons instead of running under the header
+                        AdOfferTexts(
+                            offer = adOffer,
+                            modifier = Modifier
+                                .weight(weight = 1f, fill = false)
+                                .padding(top = with(LocalDensity.current) { headerBottomPx.toDp() }),
+                        )
                     } else {
                         WelcomeTextScenes(
                             scenes = state.scenes,
@@ -145,20 +150,6 @@ internal fun IntroductionScreen(
             )
             state.haveWalletBottomSheetConfig?.let { HaveWalletBottomSheet(config = it) }
         }
-    }
-}
-
-/** Long offer texts scroll between the header and the buttons instead of running under the header. */
-@Composable
-private fun ColumnScope.AdOfferTextsBelowHeader(offer: AdOfferUM, headerHeightPx: Int) {
-    val headerHeight = with(LocalDensity.current) { headerHeightPx.toDp() }
-    Box(
-        modifier = Modifier
-            .weight(weight = 1f, fill = false)
-            .statusBarsPadding()
-            .padding(top = headerHeight),
-    ) {
-        AdOfferTexts(offer = offer)
     }
 }
 

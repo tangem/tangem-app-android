@@ -12,31 +12,27 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Opens the screen with the ad offer in place of the video when one is ready at launch. */
 internal class IntroductionAdOffer(
     params: IntroductionComponent.Params,
-    adOfferService: AdOfferService,
+    private val adOfferService: AdOfferService,
     private val scope: CoroutineScope,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val awaitScreenOpenedReport: suspend () -> Unit,
 ) {
 
-    val offer: AdOfferUM?
-
-    private var unreportedOfferKey: String?
-
-    init {
-        val isLaunch = params.launchMode == InitScreenLaunchMode.Standard &&
+    val offer: AdOfferUM? = adOfferService.startScreenOffer().takeIf {
+        params.launchMode == InitScreenLaunchMode.Standard &&
             params.entryReason == IntroductionFeatureEntry.EntryReason.Launch
-        val startScreenOffer = if (isLaunch) adOfferService.takeStartScreenOffer() else null
-        offer = startScreenOffer?.offer
-        unreportedOfferKey = startScreenOffer?.takeIf { it.isFirstShow }?.offer?.key
     }
 
-    // The offer counts as shown once the screen is in the foreground, and analytics expects it after Screen Opened
+    private var isClaimPending = offer != null
+
+    // The offer counts as shown only in the foreground; the event goes after Screen Opened even if the screen is left
     fun onScreenResumed() {
-        val offerKey = unreportedOfferKey ?: return
-        unreportedOfferKey = null
+        val offerKey = offer?.key?.takeIf { isClaimPending } ?: return
+        isClaimPending = false
+        if (!adOfferService.claimStartScreenOffer(offerKey)) return
+
         scope.launch {
             withContext(NonCancellable) {
                 awaitScreenOpenedReport()
