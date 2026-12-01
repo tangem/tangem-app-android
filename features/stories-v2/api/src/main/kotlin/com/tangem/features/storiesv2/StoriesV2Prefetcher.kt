@@ -8,8 +8,8 @@ package com.tangem.features.storiesv2
  * least a poster.
  *
  * [prefetch] is fire-and-forget: it returns immediately, runs on an application scope, swallows failures into
- * analytics, and skips anything already warm. [awaitPrefetch] suspends until every file of the story is on disk and
- * returns whether it is ready to play.
+ * analytics, and skips anything already warm. [awaitPrefetch] suspends until the story is downloaded and returns
+ * whether it can be played: a slide whose file failed is dropped, so a story missing a later slide still plays.
  */
 interface StoriesV2Prefetcher {
 
