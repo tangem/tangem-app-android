@@ -66,5 +66,9 @@
     {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
+        "version": "undefined"
     }
 ]

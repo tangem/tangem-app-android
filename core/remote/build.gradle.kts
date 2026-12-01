@@ -14,6 +14,7 @@ dependencies {
     api(deps.moshi.adapters)
     api(deps.hilt.core)
 
+    testImplementation(deps.moshi.kotlin)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.truth)
 }
