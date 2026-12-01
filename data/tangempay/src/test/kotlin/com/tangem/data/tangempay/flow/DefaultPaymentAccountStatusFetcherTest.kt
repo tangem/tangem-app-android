@@ -1277,9 +1277,61 @@ internal class DefaultPaymentAccountStatusFetcherTest {
         }
 
         @Test
-        fun `GIVEN close and reissue order ids in the legacy stores WHEN invoke THEN the card is Active and stores are not read`() =
+        fun `GIVEN a close order id in the legacy store WHEN invoke THEN the card is Active and the store is not read`() =
             runTest {
                 // Arrange
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
+                coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right("close_order")
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state).isEqualTo(TangemPayCardState.Active)
+                coVerify(exactly = 0) { closeCardRepository.getCloseOrderId(any(), any()) }
+                coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN an in-flight plastic reissue order id in the legacy store WHEN invoke THEN the card is Reissuing`() =
+            runTest {
+                // Arrange
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
+                givenLegacyReissueOrder(status = OrderStatus.PROCESSING)
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state)
+                    .isEqualTo(TangemPayCardState.Reissuing)
+                coVerify(exactly = 0) { reissueCardRepository.removeReissueOrderId(any()) }
+            }
+
+        @Test
+        fun `GIVEN a terminal plastic reissue order id in the legacy store WHEN invoke THEN the card is Active and the id is removed`() =
+            runTest {
+                // Arrange
+                stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
+                givenLegacyReissueOrder(status = OrderStatus.COMPLETED)
+                coEvery { reissueCardRepository.removeReissueOrderId(any()) } returns Either.Right(Unit)
+                val storedStatuses = captureStoredStatuses()
+
+                // Act
+                fetcher.invoke(params)
+
+                // Assert
+                assertThat(storedStatuses.lastLoaded().cards.single().state).isEqualTo(TangemPayCardState.Active)
+                coVerify(exactly = 1) { reissueCardRepository.removeReissueOrderId(any()) }
+            }
+
+        @Test
+        fun `GIVEN plastic orders on the order framework WHEN invoke THEN the card is Active and legacy stores are not read`() =
+            runTest {
+                // Arrange
+                every { tangemPayFeatureToggles.isPlasticOrderFrameworkEnabled } returns true
                 stubHappyPath(buildCustomerInfo(productInstances = listOf(cardProductInstance)))
                 coEvery { closeCardRepository.getCloseOrderId(any(), any()) } returns Either.Right("close_order")
                 coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right("reissue_order")
@@ -1294,6 +1346,19 @@ internal class DefaultPaymentAccountStatusFetcherTest {
                 coVerify(exactly = 0) { reissueCardRepository.getReissueOrderId(any(), any()) }
                 coVerify(exactly = 0) { cardDetailsRepository.getOrderInfo(any(), any()) }
             }
+
+        private fun givenLegacyReissueOrder(status: OrderStatus) {
+            coEvery { reissueCardRepository.getReissueOrderId(any(), any()) } returns Either.Right("reissue_order")
+            coEvery {
+                cardDetailsRepository.getOrderInfo(userWalletId, "reissue_order")
+            } returns Either.Right(
+                TangemPayOrderInfo(
+                    orderId = "reissue_order",
+                    orderStatus = status,
+                    orderType = OrderType.CARD_REISSUE_PLASTIC_RAIN,
+                ),
+            )
+        }
     }
 
     @Nested
