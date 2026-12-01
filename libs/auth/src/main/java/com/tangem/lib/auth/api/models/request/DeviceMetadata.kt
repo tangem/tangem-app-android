@@ -2,11 +2,13 @@ package com.tangem.lib.auth.api.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Client-reported device metadata, included in both [AuthenticationPayload] and [RegisterPayload].
  * Mirrors the `DeviceMetadata` schema in the backend OpenAPI contract.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class DeviceMetadata(
     /** Device hardware model (e.g. `iPhone 15 Pro`). */
