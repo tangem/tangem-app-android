@@ -211,6 +211,22 @@ internal class RemoteStoryV2ContentSourceTest {
         }
 
         @Test
+        fun `GIVEN a catalog loaded for some stories WHEN the requested stories change THEN the api is asked again`() =
+            runTest {
+                // Arrange
+                givenResponse(body)
+                source.load(slug = SLUG, language = "en")
+                every { remoteStories.slugs } returns listOf(SLUG, "other")
+
+                // Act
+                source.load(slug = SLUG, language = "en")
+
+                // Assert
+                coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG), language = "en") }
+                coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG, "other"), language = "en") }
+            }
+
+        @Test
         fun `GIVEN a network error and a saved answer to the same question WHEN load THEN it is ready from it`() =
             runTest {
                 // Arrange
