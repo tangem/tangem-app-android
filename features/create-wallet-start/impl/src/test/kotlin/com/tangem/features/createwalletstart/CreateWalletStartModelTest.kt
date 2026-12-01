@@ -9,7 +9,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.OnboardingAnalyticsEvent
 import com.tangem.core.analytics.utils.TrackingContextProxy
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
@@ -32,7 +32,7 @@ import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -62,7 +62,7 @@ internal class CreateWalletStartModelTest {
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val appsFlyerRepository: AppsFlyerRepository = mockk()
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles = mockk()
+    private val addressSyncAvailability: AddressSyncAvailability = mockk()
 
     private val testUserWalletId = UserWalletId("1234567890ABCDEF")
     private val testScanResponse: ScanResponse = mockk(relaxed = true)
@@ -76,7 +76,7 @@ internal class CreateWalletStartModelTest {
         coEvery { settingsRepository.shouldSaveAccessCodes() } returns false
         every { coldUserWalletBuilderFactory.create(any()) } returns coldUserWalletBuilder
         coEvery { coldUserWalletBuilder.build() } returns testColdWallet
-        every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns false
+        every { addressSyncAvailability.isAvailable(any()) } returns false
         coEvery {
             scanCardProcessor.scan(config = any())
         } just Runs
@@ -328,9 +328,9 @@ internal class CreateWalletStartModelTest {
     }
 
     @Test
-    fun `GIVEN save success AND isAddressSyncEnabled disabled WHEN proceedWithScanResponse THEN Wallet replaced`() =
+    fun `GIVEN save success AND address sync unavailable WHEN proceedWithScanResponse THEN Wallet replaced`() =
         runTest {
-            every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns false
+            every { addressSyncAvailability.isAvailable(any()) } returns false
             coEvery {
                 saveWalletUseCase(userWallet = any(), canOverride = any(), analyticsSource = any())
             } returns Unit.right()
@@ -350,9 +350,9 @@ internal class CreateWalletStartModelTest {
         }
 
     @Test
-    fun `GIVEN save success AND isAddressSyncEnabled WHEN proceedWithScanResponse THEN AddressSync replaced`() =
+    fun `GIVEN save success AND address sync available WHEN proceedWithScanResponse THEN AddressSync replaced`() =
         runTest {
-            every { onboardingV2FeatureToggles.isAddressSyncEnabled } returns true
+            every { addressSyncAvailability.isAvailable(any()) } returns true
             coEvery {
                 saveWalletUseCase(userWallet = any(), canOverride = any(), analyticsSource = any())
             } returns Unit.right()
@@ -446,7 +446,7 @@ internal class CreateWalletStartModelTest {
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
             appsFlyerRepository = appsFlyerRepository,
-            onboardingV2FeatureToggles = onboardingV2FeatureToggles,
+            addressSyncAvailability = addressSyncAvailability,
         )
     }
 }

@@ -2,12 +2,11 @@ package com.tangem.data.promo
 
 import org.junit.jupiter.params.ParameterizedTest
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkErrorBodyDecoder
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import arrow.core.right
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.core.remote.response.ApiResponse
@@ -40,7 +39,6 @@ import org.junit.jupiter.api.TestInstance
 internal class DefaultPromoRepositoryTest {
 
     private val tangemApi: TangemTechApi = mockk()
-    private val moshi: Moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val repository = createRepository()
 
     @BeforeEach
@@ -48,7 +46,7 @@ internal class DefaultPromoRepositoryTest {
 
     private fun createRepository() = DefaultPromoRepository(
         tangemApi = tangemApi,
-        moshi = moshi,
+        errorBodyDecoder = createNetworkErrorBodyDecoder(),
         campaignsStore = RuntimeSharedStore(),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

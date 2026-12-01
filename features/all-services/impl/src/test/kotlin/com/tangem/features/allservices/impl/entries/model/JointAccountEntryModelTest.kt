@@ -4,7 +4,7 @@ import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId

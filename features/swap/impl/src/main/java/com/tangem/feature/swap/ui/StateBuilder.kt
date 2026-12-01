@@ -68,6 +68,7 @@ internal class StateBuilder(
     private val predictionTopUpLimitsProvider: Provider<PredictionTopUpLimits?> = Provider { null },
     private val isSourceAmountBeforeReceiveTokenEnabled: Boolean = false,
     private val isLiquidityWordingProvider: Provider<Boolean> = Provider { false },
+    private val isMaxFeeCoverageEnabled: Provider<Boolean> = Provider { false },
 ) {
     private val iconStateConverter = CryptoCurrencyToIconStateConverter()
 
@@ -79,6 +80,7 @@ internal class StateBuilder(
         appCurrencyProvider = appCurrencyProvider,
         predictionTopUpLimitsProvider = predictionTopUpLimitsProvider,
         isLiquidityWordingProvider = isLiquidityWordingProvider,
+        isMaxFeeCoverageEnabled = isMaxFeeCoverageEnabled,
     )
 
     fun createInitialLoadingState(swapUIMode: SwapUIMode = SwapUIMode.Detailed): SwapStateHolder {
@@ -572,6 +574,7 @@ internal class StateBuilder(
         isFeeCurrencyInStack: Boolean,
         defaultSlippage: BigDecimal?,
         slippage: SwapSlippageState = SwapSlippageState.Default(),
+        enteredAmount: BigDecimal? = null,
     ): SwapStateHolder {
         if (uiStateHolder.sendCardData !is SwapCardState.SwapCardData) return uiStateHolder
         if (uiStateHolder.receiveCardData !is SwapCardState.SwapCardData) return uiStateHolder
@@ -587,6 +590,7 @@ internal class StateBuilder(
             isFeeCurrencyInStack = isFeeCurrencyInStack,
             isHighNetworkFee = isHighNetworkFee,
             lowSlippage = getLowSlippage(swapProvider, slippage.customOrNull, defaultSlippage),
+            enteredAmount = enteredAmount,
         )
 
         val fromAccountTitleUM = when {

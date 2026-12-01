@@ -41,6 +41,7 @@ internal class BankWithdrawCompletionFactory @Inject constructor(
                 spei = speiCompletionFactory.create(
                     userWalletId = sourceAccount.userWalletId,
                     productInstanceId = productInstanceId,
+                    onDestinationChanged = callbacks.onDestinationChanged,
                     onNetworkFeeChanged = callbacks.onNetworkFeeChanged,
                     onQuoteExpired = callbacks.onQuoteExpired,
                     newRecipientListener = callbacks.newRecipientListener,

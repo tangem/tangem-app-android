@@ -6,4 +6,7 @@ interface TxHistoryFeatureToggles {
     val isSwapRateExperienceEnabled: Boolean
 
     val isSwapGetHelpEnabled: Boolean
+
+    /** Earn vault operations replace their raw transactions in the token history */
+    val isEarnVaultHistoryEnabled: Boolean
 }

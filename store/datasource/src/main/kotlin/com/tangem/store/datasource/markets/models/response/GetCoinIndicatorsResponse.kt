@@ -2,14 +2,21 @@ package com.tangem.store.datasource.markets.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import org.joda.time.DateTime
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedIsoDateTime
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import com.tangem.core.remote.json.FallbackEnumSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GetCoinIndicatorsResponse(
     @Json(name = "assets") val assets: List<Asset>,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Asset(
         @Json(name = "symbol") val symbol: String,
@@ -27,40 +34,53 @@ data class GetCoinIndicatorsResponse(
          * @param label     interpreted signal
          * @param updatedAt ISO-8601 timestamp of the last stored value, or `null`
          */
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class Indicator(
             @Json(name = "type") val type: Type,
             @Json(name = "name") val name: String,
             @Json(name = "timeframe") val timeframe: Timeframe,
-            @Json(name = "value") val value: BigDecimal?,
+            @Json(name = "value") val value: SerializedBigDecimal?,
             @Json(name = "label") val label: Signal,
-            @Json(name = "updatedAt") val updatedAt: DateTime?,
+            @Json(name = "updatedAt") val updatedAt: SerializedIsoDateTime?,
         ) {
 
+            @OptIn(ExperimentalSerializationApi::class)
+            @KeepGeneratedSerializer
+            @Serializable(with = Type.Serializer::class)
             @JsonClass(generateAdapter = false)
             enum class Type {
-                @Json(name = "rsi") RSI,
+                @SerialName("rsi") @Json(name = "rsi") RSI,
 
-                @Json(name = "macd") MACD,
+                @SerialName("macd") @Json(name = "macd") MACD,
 
-                @Json(name = "ma_cross") MA_CROSS,
+                @SerialName("ma_cross") @Json(name = "ma_cross") MA_CROSS,
 
-                @Json(name = "galaxy_score") GALAXY_SCORE,
+                @SerialName("galaxy_score") @Json(name = "galaxy_score") GALAXY_SCORE,
 
-                @Json(name = "sentiment") SENTIMENT,
+                @SerialName("sentiment") @Json(name = "sentiment") SENTIMENT,
 
                 UNKNOWN,
+                ;
+
+                object Serializer : FallbackEnumSerializer<Type>(generatedSerializer(), UNKNOWN)
             }
 
+            @OptIn(ExperimentalSerializationApi::class)
+            @KeepGeneratedSerializer
+            @Serializable(with = Timeframe.Serializer::class)
             @JsonClass(generateAdapter = false)
             enum class Timeframe {
-                @Json(name = "24h") H24,
+                @SerialName("24h") @Json(name = "24h") H24,
 
-                @Json(name = "7d") D7,
+                @SerialName("7d") @Json(name = "7d") D7,
 
-                @Json(name = "1m") M1,
+                @SerialName("1m") @Json(name = "1m") M1,
 
                 UNKNOWN,
+                ;
+
+                object Serializer : FallbackEnumSerializer<Timeframe>(generatedSerializer(), UNKNOWN)
             }
 
             /**
@@ -71,19 +91,25 @@ data class GetCoinIndicatorsResponse(
              * `not_available` — no data to interpret: indicator not meaningful for the asset
              * (stablecoins), or no fresh data (2+ consecutive sync misses)
              */
+            @OptIn(ExperimentalSerializationApi::class)
+            @KeepGeneratedSerializer
+            @Serializable(with = Signal.Serializer::class)
             @JsonClass(generateAdapter = false)
             enum class Signal {
-                @Json(name = "positive") POSITIVE,
+                @SerialName("positive") @Json(name = "positive") POSITIVE,
 
-                @Json(name = "negative") NEGATIVE,
+                @SerialName("negative") @Json(name = "negative") NEGATIVE,
 
-                @Json(name = "neutral") NEUTRAL,
+                @SerialName("neutral") @Json(name = "neutral") NEUTRAL,
 
-                @Json(name = "insufficient_data") INSUFFICIENT_DATA,
+                @SerialName("insufficient_data") @Json(name = "insufficient_data") INSUFFICIENT_DATA,
 
-                @Json(name = "not_available") NOT_AVAILABLE,
+                @SerialName("not_available") @Json(name = "not_available") NOT_AVAILABLE,
 
                 UNKNOWN,
+                ;
+
+                object Serializer : FallbackEnumSerializer<Signal>(generatedSerializer(), UNKNOWN)
             }
         }
     }

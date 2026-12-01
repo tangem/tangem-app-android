@@ -1,6 +1,6 @@
 package com.tangem.features.earn.api.overview
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.core.flow.FlowFetcher
 import com.tangem.domain.models.StatusSource

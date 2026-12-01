@@ -7,7 +7,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.SnackbarMessage
@@ -19,10 +19,13 @@ import com.tangem.domain.card.repository.CardSdkConfigRepository
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.SaveWalletError
 import com.tangem.domain.models.scan.ScanResponse
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.settings.ShouldAskPermissionUseCase
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
+import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.pushnotifications.api.PushNotificationsFeatureEntry
 import com.tangem.features.pushnotifications.api.utils.PUSH_PERMISSION
 import com.tangem.features.wallet.WalletFeatureEntry
@@ -46,6 +49,7 @@ internal class IntroductionCardScanner @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val router: Router,
+    private val addressSyncAvailability: AddressSyncAvailability,
     @GlobalUiMessageSender private val messageSender: UiMessageSender,
 ) {
 
@@ -158,8 +162,21 @@ internal class IntroductionCardScanner @Inject constructor(
                     ),
                 )
                 onNavigatedAway()
-                openWalletOrAskForPush()
+                if (addressSyncAvailability.isAvailable(scanResponse)) {
+                    openAddressSync(scanResponse = scanResponse, userWalletId = userWallet.walletId)
+                } else {
+                    openWalletOrAskForPush()
+                }
             },
+        )
+    }
+
+    private fun openAddressSync(scanResponse: ScanResponse, userWalletId: UserWalletId) {
+        router.replaceAll(
+            OnboardingFeatureEntry(
+                scanResponse = scanResponse,
+                mode = OnboardingFeatureEntry.Mode.AddressSync(userWalletId = userWalletId, isWalletStarted = false),
+            ),
         )
     }
 

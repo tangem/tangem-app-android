@@ -34,7 +34,11 @@ internal data class CollectiblesMainUM(
     @Immutable
     sealed interface RelinkUM {
         data object Hidden : RelinkUM
-        data class Shown(val isLoading: Boolean, val onRelinkClick: () -> Unit) : RelinkUM
+        data class Shown(
+            val isLoading: Boolean,
+            val isHotWallet: Boolean,
+            val onRelinkClick: () -> Unit,
+        ) : RelinkUM
     }
 
     /**

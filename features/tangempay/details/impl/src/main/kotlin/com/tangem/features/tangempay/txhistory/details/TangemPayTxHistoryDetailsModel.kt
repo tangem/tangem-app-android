@@ -19,11 +19,13 @@ import com.tangem.domain.feedback.pay.PaySupportRouting
 import com.tangem.domain.feedback.pay.PaySupportSource
 import com.tangem.domain.tangempay.repository.CashbackRepository
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
+import com.tangem.domain.tangempay.flow.PaymentAccountStatusCache
 import com.tangem.domain.tangempay.repository.TangemPayTxHistoryRepository
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 import com.tangem.features.tangempay.components.PaySupportAddressComponent
 import com.tangem.features.tangempay.components.TangemPayTransactionBottomSheetComponent
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
+import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -39,6 +41,7 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
     private val urlOpener: UrlOpener,
     private val balanceHidingSettings: GetBalanceHidingSettingsUseCase,
     private val tangemPayTxHistoryRepository: TangemPayTxHistoryRepository,
+    private val paymentAccountStatusCache: PaymentAccountStatusCache,
     private val cashbackRepository: CashbackRepository,
     private val analytics: AnalyticsEventHandler,
     private val paySupportRouting: PaySupportRouting,
@@ -150,7 +153,7 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
                 cashbackDetails = cashbackDetail,
                 cashbackLoadState = cashbackLoadState,
                 onExplorerClick = ::openExplorer,
-                onDisputeClick = { dispute(customerId = params.customerId) },
+                onDisputeClick = ::dispute,
                 onCardRefreshClick = ::loadTransaction,
                 onCashbackRefreshClick = ::loadCashbackDetails,
                 onDismiss = ::dismiss,
@@ -162,30 +165,40 @@ internal class TangemPayTxHistoryDetailsModel @Inject constructor(
         urlOpener.openUrlExternalBrowser(txHash)
     }
 
-    private fun dispute(customerId: String) {
-        val paySupportContext = paySupportRouting.context(
-            source = PaySupportSource.TRANSACTION_DETAILS,
-            customerId = customerId,
-        )
+    private fun dispute() {
         analytics.send(TangemPayAnalyticsEvents.SupportOnTransactionPopupClicked())
-        analytics.send(
-            paySupportContext?.toRequestSupportEvent()
-                ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
-        )
         modelScope.launch {
+            val customerId = resolveCustomerId()
+            val paySupportContext = paySupportRouting.context(
+                source = PaySupportSource.TRANSACTION_DETAILS,
+                customerId = customerId,
+            )
+            analytics.send(
+                paySupportContext?.toRequestSupportEvent()
+                    ?: Basic.ButtonSupport(source = AnalyticsParam.ScreensSources.TangemPay),
+            )
             val walletMetaInfo = getWalletMetaInfoUseCase.invoke(params.userWalletId).getOrNull() ?: return@launch
 
             sendFeedbackEmailUseCase.invoke(
                 type = FeedbackEmailType.TangemPay.Dispute(
                     item = params.transaction,
                     walletMetaInfo = walletMetaInfo,
-                    customerId = customerId,
+                    customerId = customerId.orEmpty(),
                 ),
                 paySupportContext = paySupportContext,
             ).onLeft { error ->
                 paySupportContext?.let { openPaySupportAddress(error = error, sourceId = it.source.id) }
             }
         }
+    }
+
+    private suspend fun resolveCustomerId(): String? {
+        val customerId = params.customerId ?: paymentAccountStatusCache.getPersistedCustomerId(params.userWalletId)
+        if (customerId == null) {
+            TangemLogger.withTag("TangemPayTxHistoryDetailsModel")
+                .i("No customerId known for the wallet, sending the dispute email without it")
+        }
+        return customerId
     }
 
     private fun openPaySupportAddress(error: NoMailAppError, sourceId: String) {

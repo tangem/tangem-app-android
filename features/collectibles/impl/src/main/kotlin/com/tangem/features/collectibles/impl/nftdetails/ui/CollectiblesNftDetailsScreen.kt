@@ -36,7 +36,6 @@ import com.tangem.core.res.R
 import com.tangem.core.ui.components.haze.hazeSourceTangem
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.badge.TangemBadge
-import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.footer.TangemFooter
 import com.tangem.core.ui.ds2.row.TangemRow
 import com.tangem.core.ui.ds2.row.TangemRowText
@@ -51,7 +50,7 @@ import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_clock_16
-import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesSignButton
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCardTiming
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.RewardCase
@@ -232,12 +231,10 @@ private fun NftBuybackFooter(
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
     ) {
-        TangemButton(
+        CollectiblesSignButton(
             modifier = Modifier.fillMaxWidth(),
-            variant = TangemButton.Variant.Primary,
-            size = TangemButton.Size.X12,
+            isHotWallet = buyback.isHotWallet,
             text = buyback.buttonText,
-            iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24),
             isLoading = buyback.isLoading,
             onClick = onBuybackClick,
         )
@@ -296,6 +293,7 @@ private fun CollectiblesNftDetailsScreenPreview() {
                     timeLeft = stringReference("Buyback is available for 25h 24m"),
                     buttonText = stringReference("Accept buyback for $55.80"),
                     isLoading = false,
+                    isHotWallet = false,
                 ),
                 cardAspect = DEFAULT_CARD_ASPECT,
             ),

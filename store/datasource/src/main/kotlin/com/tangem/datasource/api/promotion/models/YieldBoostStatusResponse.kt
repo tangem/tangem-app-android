@@ -2,7 +2,9 @@ package com.tangem.datasource.api.promotion.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class YieldBoostStatusResponse(
     @Json(name = "tokenName") val tokenName: String?,

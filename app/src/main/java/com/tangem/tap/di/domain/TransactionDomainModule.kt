@@ -520,6 +520,22 @@ internal object TransactionDomainModule {
 
     @Provides
     @Singleton
+    fun provideGetEvmTransactionExecutionUseCase(
+        walletManagersFacade: WalletManagersFacade,
+    ): GetEvmTransactionExecutionUseCase {
+        return GetEvmTransactionExecutionUseCase(walletManagersFacade = walletManagersFacade)
+    }
+
+    @Provides
+    @Singleton
+    fun provideGetGaslessExecutorNonceUseCase(
+        walletManagersFacade: WalletManagersFacade,
+    ): GetGaslessExecutorNonceUseCase {
+        return GetGaslessExecutorNonceUseCase(walletManagersFacade = walletManagersFacade)
+    }
+
+    @Provides
+    @Singleton
     fun provideCreateAndSendGaslessTransactionUseCase(
         createAndSendEvmGaslessTransactionUseCase: CreateAndSendEvmGaslessTransactionUseCase,
         createAndSendTronGaslessTransactionUseCase: CreateAndSendTronGaslessTransactionUseCase,

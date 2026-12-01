@@ -322,7 +322,7 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
             every { selectedFeeItem } returns FeeItem.Market(fee = mockk(relaxed = true))
         }
         val feePatch = CompletableDeferred<Unit>()
-        coEvery { swapInteractor.applySwapFee(oldQuote, any(), any()) } coAnswers {
+        coEvery { swapInteractor.applySwapFee(oldQuote, any(), any(), any()) } coAnswers {
             feePatch.await()
             oldQuote
         }
@@ -332,7 +332,7 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         // Act
         model.feeSelectorRepository.onResult(fee)
         runCurrent()
-        coVerify(exactly = 1) { swapInteractor.applySwapFee(oldQuote, any(), any()) }
+        coVerify(exactly = 1) { swapInteractor.applySwapFee(oldQuote, any(), any(), any()) }
         model.chooseToTokenBridge.onCurrencyChosen.trySend(chooseTokenResult(secondTo))
         runCurrent()
         feePatch.complete(Unit)
@@ -386,7 +386,7 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
         assertThat(model.dataState.amount).isEqualTo("10")
         assertThat(model.dataState.lastLoadedSwapStates).isEmpty()
         assertThat(model.uiState.swapButton.isEnabled).isFalse()
-        coVerify(exactly = 0) { swapInteractor.applySwapFee(oldQuote, any(), any()) }
+        coVerify(exactly = 0) { swapInteractor.applySwapFee(oldQuote, any(), any(), any()) }
         model.onDestroy()
     }
 
@@ -412,7 +412,7 @@ internal class SwapModelStaleResultsTest : SwapModelTestBase() {
 
             // Assert
             assertThat(model.feeSelectorRepository.state.value).isNotSameInstanceAs(staleFee)
-            coVerify(exactly = 0) { swapInteractor.applySwapFee(any(), any(), any()) }
+            coVerify(exactly = 0) { swapInteractor.applySwapFee(any(), any(), any(), any()) }
             model.onDestroy()
         }
 

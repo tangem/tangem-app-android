@@ -33,7 +33,6 @@ dependencies {
     implementation(deps.androidx.paging.runtime)
     implementation(deps.arrow.core)
     implementation(deps.jodatime)
-    api(deps.moshi)
     implementation(deps.room.runtime)
     // endregion
 

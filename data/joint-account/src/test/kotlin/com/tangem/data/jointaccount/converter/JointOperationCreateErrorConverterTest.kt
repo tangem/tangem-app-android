@@ -1,11 +1,11 @@
 package com.tangem.data.jointaccount.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkErrorBodyDecoder
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.Runs
 import io.mockk.every
@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointOperationCreateErrorConverterTest {
 
-    private val converter = JointOperationCreateErrorConverter(moshi = Moshi.Builder().build())
+    private val converter = JointOperationCreateErrorConverter(errorBodyDecoder = createNetworkErrorBodyDecoder())
 
     @ParameterizedTest
     @ProvideTestModels

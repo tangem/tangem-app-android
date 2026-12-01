@@ -24,6 +24,8 @@ internal object VaultTexts {
     val unitsLocked: TextReference =
         stringReference("Funds from your recent deposit can't be withdrawn yet. Try again later.")
 
+    val vaultUnavailable: TextReference = stringReference("This vault is unavailable right now. Try again later.")
+
     val chooseAmountTitle: TextReference = stringReference("You choose the amount")
 
     val moneyWorksTitle: TextReference = stringReference("Your money starts working")
@@ -34,6 +36,35 @@ internal object VaultTexts {
 
     val takeItBackInstantText: TextReference =
         stringReference("Withdraw whenever you like. Withdrawals are usually instant.")
+
+    val depositInProgressSubtitle: TextReference =
+        stringReference("Your deposit is on its way to the vault. It starts earning once the network confirms it")
+
+    val depositDoneSubtitle: TextReference = stringReference("Your deposit is in the vault and earning")
+
+    val withdrawalFailedTitle: TextReference = stringReference("Withdrawal failed")
+
+    val withdrawalFailedSubtitle: TextReference =
+        stringReference("Your funds are safe and still earning in the vault. Please try again later.")
+
+    val withdrawalStepFailedSubtitle: TextReference = stringReference(
+        "We couldn't complete your withdrawal. Your funds are safe and still earning in the vault. " +
+            "Please try again later.",
+    )
+
+    val withdrawalInstantSubtitle: TextReference = stringReference("This withdrawal will be instant.")
+
+    val withdrawalQueuedPeriod: TextReference = stringReference("Up to 72 hours")
+
+    val withdrawalQueuedSubtitle: TextReference = stringReference("Withdrawals may take up to 72 hours")
+
+    fun unitsLockedUntil(time: String): TextReference =
+        stringReference("Funds from your recent deposit can't be withdrawn until $time. Try again later.")
+
+    fun depositing(amount: String): TextReference = stringReference("Depositing $amount")
+
+    fun unwrapPendingSubtitle(wrappedSymbol: String): TextReference =
+        stringReference("You received $wrappedSymbol. Unwrap it to ETH on the Ethereum page.")
 
     fun managementFeeValue(fee: String): TextReference = stringReference("$fee a year")
 
