@@ -61,7 +61,7 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
             val values = mutableListOf<PolymarketCryptoPriceSeries>()
             backgroundScope.launch { repository.observePrices(WALLET, FEED).toList(values) }
             runCurrent()
-            val authorization = credentialsSource.credentials.value
+            val authorization = credentialsSource.authorization.value
 
             // Act
             messages.emit(snapshot(1_000.0 to "1.5", 2_000.0 to "2.5"))
@@ -72,7 +72,9 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
             runCurrent()
 
             // Assert
-            assertThat(authorization).isEqualTo(PolymarketPriceAuthDto.Credentials("key", "secret", "pass"))
+            assertThat(authorization).isEqualTo(
+                PolymarketPriceAuthDto.Authorization(PolymarketPriceAuthDto.Credentials("key", "secret", "pass")),
+            )
             assertThat(values).containsExactly(
                 PolymarketCryptoPriceSeries(),
                 live(point(1_000, "1.5"), point(2_000, "2.5")),
@@ -131,7 +133,7 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
 
             // Assert
             assertThat(values).containsExactly(PolymarketCryptoPriceSeries(status = Status.UNAVAILABLE))
-            assertThat(credentialsSource.credentials.value).isNull()
+            assertThat(credentialsSource.authorization.value).isNull()
             verify { subscriptions wasNot Called }
         }
 
@@ -222,7 +224,7 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
     /** Watched the way the socket watches its credentials while it has collectors. */
     private fun TestScope.createCredentialsSource(): DefaultPolymarketPriceCredentialsSource {
         val source = DefaultPolymarketPriceCredentialsSource(TestAppCoroutineScope(backgroundScope.coroutineContext))
-        backgroundScope.launch { source.credentials.collect {} }
+        backgroundScope.launch { source.authorization.collect {} }
         return source
     }
 

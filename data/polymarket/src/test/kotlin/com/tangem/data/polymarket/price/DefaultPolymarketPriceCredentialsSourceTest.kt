@@ -1,6 +1,7 @@
 package com.tangem.data.polymarket.price
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.grow.datasource.polymarket.socket.PolymarketPriceAuthDto.Authorization
 import com.tangem.grow.datasource.polymarket.socket.PolymarketPriceAuthDto.Credentials
 import com.tangem.test.core.TestAppCoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -28,7 +29,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
         runCurrent()
 
         // Assert
-        assertThat(source.credentials.value).isNull()
+        assertThat(source.authorization.value).isNull()
         observer.cancelAndJoin()
     }
 
@@ -40,24 +41,56 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             watch(source)
             val firstLeaves = CompletableDeferred<Unit>()
             val secondLeaves = CompletableDeferred<Unit>()
-            val seen = mutableListOf<Credentials?>()
+            val seen = mutableListOf<Authorization?>()
 
             // Act
             launch { source.authorize(FIRST) { firstLeaves.await() } }
             runCurrent()
-            seen += source.credentials.value
+            seen += source.authorization.value
             launch { source.authorize(SECOND) { secondLeaves.await() } }
             runCurrent()
-            seen += source.credentials.value
+            seen += source.authorization.value
             secondLeaves.complete(Unit)
             runCurrent()
-            seen += source.credentials.value
+            seen += source.authorization.value
             firstLeaves.complete(Unit)
             runCurrent()
-            seen += source.credentials.value
+            seen += source.authorization.value
 
             // Assert
             assertThat(seen).containsExactly(FIRST, SECOND, FIRST, FIRST).inOrder()
+        }
+
+    @Test
+    fun `GIVEN active observer with Chainlink key WHEN a newer observer has none THEN the key is preserved`() =
+        runTest {
+            // Arrange
+            val source = createSource()
+            watch(source)
+            val firstWithKey = FIRST.copy(chainlinkApiKey = "cl-key")
+            val rotatedKey = SECOND.copy(chainlinkApiKey = "cl-key-2")
+            val seen = mutableListOf<Authorization?>()
+            val secondLeaves = CompletableDeferred<Unit>()
+
+            // Act
+            backgroundScope.launch { source.authorize(firstWithKey) { awaitCancellation() } }
+            runCurrent()
+            seen += source.authorization.value
+            launch { source.authorize(SECOND) { secondLeaves.await() } }
+            runCurrent()
+            seen += source.authorization.value
+            secondLeaves.complete(Unit)
+            runCurrent()
+            backgroundScope.launch { source.authorize(rotatedKey) { awaitCancellation() } }
+            runCurrent()
+            seen += source.authorization.value
+
+            // Assert
+            assertThat(seen).containsExactly(
+                firstWithKey,
+                SECOND.copy(chainlinkApiKey = "cl-key"),
+                rotatedKey,
+            ).inOrder()
         }
 
     @Test
@@ -73,7 +106,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             runCurrent()
             launch { source.authorize(FIRST.copy()) { newestLeaves.await() } }
             runCurrent()
-            val whileNewestObserves = source.credentials.value
+            val whileNewestObserves = source.authorization.value
 
             // Act
             newestLeaves.complete(Unit)
@@ -81,7 +114,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
 
             // Assert
             assertThat(whileNewestObserves).isEqualTo(FIRST)
-            assertThat(source.credentials.value).isEqualTo(SECOND)
+            assertThat(source.authorization.value).isEqualTo(SECOND)
         }
 
     @Test
@@ -92,14 +125,14 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             val socket = watch(source)
             source.authorize(FIRST) { runCurrent() }
             runCurrent()
-            val keptForIdleTail = source.credentials.value
+            val keptForIdleTail = source.authorization.value
 
             // Act
             socket.cancelAndJoin()
             runCurrent()
-            val afterSocketLeft = source.credentials.value
-            val seenAgain = mutableListOf<Credentials?>()
-            backgroundScope.launch { source.credentials.toList(seenAgain) }
+            val afterSocketLeft = source.authorization.value
+            val seenAgain = mutableListOf<Authorization?>()
+            backgroundScope.launch { source.authorization.toList(seenAgain) }
             runCurrent()
 
             // Assert
@@ -122,7 +155,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
         runCurrent()
 
         // Assert
-        assertThat(source.credentials.value).isEqualTo(SECOND)
+        assertThat(source.authorization.value).isEqualTo(SECOND)
     }
 
     @Test
@@ -139,20 +172,22 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
 
             // Assert
             assertThat(failure).hasMessageThat().isEqualTo("boom")
-            assertThat(source.credentials.value).isEqualTo(SECOND)
+            assertThat(source.authorization.value).isEqualTo(SECOND)
         }
 
     private fun TestScope.createSource() =
         DefaultPolymarketPriceCredentialsSource(TestAppCoroutineScope(backgroundScope.coroutineContext))
 
     private fun TestScope.watch(source: DefaultPolymarketPriceCredentialsSource): Job {
-        val socket = backgroundScope.launch { source.credentials.collect {} }
+        val socket = backgroundScope.launch { source.authorization.collect {} }
         runCurrent()
         return socket
     }
 
     private companion object {
-        val FIRST = Credentials(apiKey = "first-key", secret = "first-secret", passphrase = "first-pass")
-        val SECOND = Credentials(apiKey = "second-key", secret = "second-secret", passphrase = "second-pass")
+        val FIRST = Authorization(Credentials(apiKey = "first-key", secret = "first-secret", passphrase = "first-pass"))
+        val SECOND = Authorization(
+            Credentials(apiKey = "second-key", secret = "second-secret", passphrase = "second-pass"),
+        )
     }
 }

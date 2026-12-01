@@ -24,15 +24,15 @@ internal class DefaultPolymarketPriceCredentialsSource @Inject constructor(
 
     private val observers = MutableStateFlow<List<Observer>>(emptyList())
 
-    override val credentials: StateFlow<PolymarketPriceAuthDto.Credentials?> = observers
-        .mapNotNull { it.lastOrNull()?.authorization }
+    override val authorization: StateFlow<PolymarketPriceAuthDto.Authorization?> = observers
+        .mapNotNull(::resolveAuthorization)
         .stateIn(
             scope = appScope,
             started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = null,
         )
 
-    suspend fun <T> authorize(authorization: PolymarketPriceAuthDto.Credentials, block: suspend () -> T): T {
+    suspend fun <T> authorize(authorization: PolymarketPriceAuthDto.Authorization, block: suspend () -> T): T {
         val observer = Observer(authorization)
         observers.update { it + observer }
         try {
@@ -42,5 +42,14 @@ internal class DefaultPolymarketPriceCredentialsSource @Inject constructor(
         }
     }
 
-    private class Observer(val authorization: PolymarketPriceAuthDto.Credentials)
+    /** Keeps a known Chainlink API key from another active observer if a newer observer arrives without one. */
+    private fun resolveAuthorization(active: List<Observer>): PolymarketPriceAuthDto.Authorization? {
+        val newest = active.lastOrNull()?.authorization ?: return null
+        val chainlinkApiKey = newest.chainlinkApiKey
+            ?: active.asReversed().firstNotNullOfOrNull { it.authorization.chainlinkApiKey }
+
+        return newest.copy(chainlinkApiKey = chainlinkApiKey)
+    }
+
+    private class Observer(val authorization: PolymarketPriceAuthDto.Authorization)
 }
