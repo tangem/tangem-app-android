@@ -50,7 +50,7 @@ internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
     }
 
     private fun targetOf(presence: PolymarketPresence, selectedWallet: UserWallet?): Target? = when {
-        presence.isShown || selectedWallet?.isLocked == true -> null
+        presence.isShown -> null
         presence.userWalletId != null -> Target(userWalletId = presence.userWalletId, isHeldOutcomeShown = true)
         selectedWallet != null -> Target(userWalletId = selectedWallet.walletId, isHeldOutcomeShown = false)
         else -> null
@@ -60,9 +60,14 @@ internal class DefaultPolymarketFastTradingOutcomeToasts @Inject constructor(
         val outcomes = observeOperationState(target.userWalletId)
             .map { state -> state.finished }
             .distinctUntilChanged()
-        return outcomes
             .drop(if (target.isHeldOutcomeShown) 0 else 1)
             .filterNotNull()
+        val isUnlocked = userWalletsListRepository.selectedUserWallet
+            .map { wallet -> wallet?.isLocked != true }
+            .distinctUntilChanged()
+        return combine(outcomes, isUnlocked) { outcome, unlocked -> outcome.takeIf { unlocked } }
+            .filterNotNull()
+            .distinctUntilChanged()
             .map { outcome -> target.userWalletId to outcome }
     }
 

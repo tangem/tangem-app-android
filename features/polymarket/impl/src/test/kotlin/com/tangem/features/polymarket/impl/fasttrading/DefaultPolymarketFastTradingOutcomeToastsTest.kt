@@ -145,7 +145,60 @@ internal class DefaultPolymarketFastTradingOutcomeToastsTest {
 
         // Assert
         assertThat(sent).isEmpty()
-        verify(exactly = 0) { observeOperationState(any()) }
+        verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN an outcome finished while the selected wallet was locked WHEN it is unlocked THEN it is toasted`() =
+        runTest {
+            // Arrange
+            selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+            startToasts()
+            finish(USER_WALLET_ID, REVOKE_FAILED)
+
+            // Act
+            selectedWallet.value = walletOf(USER_WALLET_ID)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sent).hasSize(1)
+            verify(exactly = 1) { acknowledgeOutcome(USER_WALLET_ID, REVOKE_FAILED.id) }
+        }
+
+    @Test
+    fun `GIVEN an outcome held before the selected wallet was locked WHEN it is unlocked THEN it stays held`() =
+        runTest {
+            // Arrange
+            selectedWallet.value = walletOf(OTHER_WALLET_ID)
+            startToasts()
+            finish(USER_WALLET_ID, REVOKE_FAILED)
+            selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+            advanceUntilIdle()
+
+            // Act
+            selectedWallet.value = walletOf(USER_WALLET_ID)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(sent).isEmpty()
+            verify(exactly = 0) { acknowledgeOutcome(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a toasted outcome WHEN the wallet is locked and unlocked THEN it is not toasted again`() = runTest {
+        // Arrange
+        selectedWallet.value = walletOf(USER_WALLET_ID)
+        startToasts()
+        finish(USER_WALLET_ID, REVOKE_FAILED)
+        selectedWallet.value = walletOf(USER_WALLET_ID, isLocked = true)
+        advanceUntilIdle()
+
+        // Act
+        selectedWallet.value = walletOf(USER_WALLET_ID)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(sent).hasSize(1)
     }
 
     @Test
