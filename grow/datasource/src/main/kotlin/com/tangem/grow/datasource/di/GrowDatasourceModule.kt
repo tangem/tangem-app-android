@@ -8,6 +8,7 @@ import com.tangem.core.remote.Timeouts
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.TangemGatewayApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.header.CardAuthHeaderProvider
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.utils.AppDataStoreFactory
@@ -59,6 +60,9 @@ internal object GrowDatasourceModule {
     private const val TIMEOUT_90_SECONDS = 90L
     private const val TIMEOUT_120_SECONDS = 120L
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @Singleton
     fun provideExpressAuthProvider(): ExpressAuthProvider {
@@ -80,12 +84,13 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideMoonPayApi(factory: RetrofitFactory): MoonPayApi {
+    fun provideMoonPayApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): MoonPayApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = MoonPay.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

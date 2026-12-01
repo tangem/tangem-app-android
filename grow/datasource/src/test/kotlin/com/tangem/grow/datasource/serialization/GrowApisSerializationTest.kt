@@ -1,0 +1,24 @@
+package com.tangem.grow.datasource.serialization
+
+import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
+import com.tangem.grow.datasource.moonpay.MoonPayApi
+import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.assertRetrofitApiSerializable
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import kotlin.reflect.KClass
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+internal class GrowApisSerializationTest {
+
+    @ParameterizedTest
+    @ProvideTestModels
+    fun `GIVEN Grow API WHEN look up kotlinx serializers THEN every body and response has one`(api: KClass<*>) {
+        assertRetrofitApiSerializable(api)
+    }
+
+    private fun provideTestModels(): List<KClass<*>> = listOf(
+        MoonPayApi::class,
+        GaslessTxServiceApiV2::class,
+    )
+}
