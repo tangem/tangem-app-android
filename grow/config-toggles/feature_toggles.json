@@ -82,5 +82,9 @@
     {
         "name": "AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_19864_TOKEN_OUTLOOK_STATES_ENABLED",
+        "version": "undefined"
     }
 ]
