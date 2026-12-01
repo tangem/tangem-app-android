@@ -8,6 +8,8 @@ import com.tangem.lib.auth.api.models.request.DeviceMetadata
 import com.tangem.lib.auth.api.models.request.NonceApiRequest
 import com.tangem.lib.auth.api.models.response.NonceApiResponse
 import com.tangem.lib.auth.api.models.response.TokenApiResponse
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -51,6 +53,7 @@ internal interface SocialRecoveryApi {
  * @property appAttestKeyId iOS App Attest key id; always absent on Android, but part of the signed
  * payload as an empty segment so both platforms canonicalize identically
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 internal data class WalletRecoverApiRequest(
     @Json(name = "nonce") val nonce: String,
@@ -71,6 +74,7 @@ internal data class WalletRecoverApiRequest(
  * @property enc base64 encapsulated HPKE key, 32 bytes
  * @property ct  base64 ciphertext with the GCM tag, 48 bytes for a 32-byte recovery key
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 internal data class WalletRecoverApiResponse(
     @Json(name = "enc") val enc: String,
@@ -86,13 +90,14 @@ internal data class WalletRecoverApiResponse(
  * @property algorithm JWA algorithm the key is issued for; nullable only because the field can be absent
  * from the response — the client honours `RSA-OAEP-256` and refuses everything else, `null` included
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 internal data class RecoveryPublicKeyApiResponse(
-    @Json(name = "n") val modulus: String,
-    @Json(name = "e") val exponent: String,
-    @Json(name = "kty") val keyType: String? = null,
-    @Json(name = "alg") val algorithm: String? = null,
-    @Json(name = "kid") val keyId: String? = null,
+    @SerialName("n") @Json(name = "n") val modulus: String,
+    @SerialName("e") @Json(name = "e") val exponent: String,
+    @SerialName("kty") @Json(name = "kty") val keyType: String? = null,
+    @SerialName("alg") @Json(name = "alg") val algorithm: String? = null,
+    @SerialName("kid") @Json(name = "kid") val keyId: String? = null,
     @Json(name = "use") val use: String? = null,
 )
 
@@ -104,6 +109,7 @@ internal data class RecoveryPublicKeyApiResponse(
  * @property kmsKeyId `kid` of the KMS public key [encryptedRecoveryKey] is sealed to, verbatim; omitted when
  * the key came without one, and the backend then assumes its active key
  */
+@Serializable
 @Suppress("LongParameterList")
 @JsonClass(generateAdapter = true)
 internal data class SocialWalletRegistrationApiRequest(
