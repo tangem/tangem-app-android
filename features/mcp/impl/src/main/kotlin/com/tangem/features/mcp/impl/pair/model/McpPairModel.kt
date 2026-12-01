@@ -13,10 +13,7 @@ import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.notifications.SystemNotificationsStateProvider
 import com.tangem.core.navigation.settings.SettingsManager
-import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.message.DialogMessage
-import com.tangem.core.ui.message.EventMessageAction
 import com.tangem.domain.mcp.models.McpDeviceVerification
 import com.tangem.domain.mcp.models.analytics.McpAuthorizationAnalyticsEvent
 import com.tangem.domain.mcp.repository.McpRepository
@@ -30,7 +27,6 @@ import com.tangem.domain.wallets.usecase.GetSelectedWalletSyncUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.mcp.api.analytics.McpAnalyticsErrorCode
-import com.tangem.features.mcp.impl.R
 import com.tangem.features.mcp.impl.pair.McpPairComponent
 import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -184,7 +180,7 @@ internal class McpPairModel @Inject constructor(
     }
 
     @RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
-    private fun showWalletNeedsSyncAlert() = messageSender.send(walletNeedsSyncDialog())
+    private fun showWalletNeedsSyncAlert() = messageSender.send(McpPairDialogFactory.walletNeedsSync())
 
     private fun onConnectWithLinking(wallet: UserWallet) {
         if (connectState.value.isConnecting || connectState.value.isConnected) return
@@ -203,7 +199,7 @@ internal class McpPairModel @Inject constructor(
     private suspend fun linkWallet(wallet: UserWallet): Boolean {
         val result = walletLinkGate.ensureLinked(wallet)
         if (result == McpLinkResult.TryLater) {
-            messageSender.send(retryLaterDialog())
+            messageSender.send(McpPairDialogFactory.retryLater())
         }
         return result == McpLinkResult.Linked
     }
@@ -265,7 +261,7 @@ internal class McpPairModel @Inject constructor(
         when (walletLinkGate.relink(wallet)) {
             McpLinkResult.Linked -> pair(walletId = walletId, isRelinkAllowed = false)
             McpLinkResult.TryLater -> {
-                messageSender.send(retryLaterDialog())
+                messageSender.send(McpPairDialogFactory.retryLater())
                 finishConnect()
             }
             McpLinkResult.Dismissed, McpLinkResult.NotSupported -> finishConnect()
@@ -300,7 +296,7 @@ internal class McpPairModel @Inject constructor(
     private fun onPairFailed(errorCode: String) {
         analytics.send(McpAuthorizationAnalyticsEvent.AuthorizationFailed(errorCode))
         finishConnect()
-        messageSender.send(retryLaterDialog())
+        messageSender.send(McpPairDialogFactory.retryLater())
         router.pop()
     }
 
@@ -311,7 +307,7 @@ internal class McpPairModel @Inject constructor(
             ?: balances.values.firstOrNull()
         val accountId = portfolio?.accountsBalance?.mainAccount?.accountId
         if (accountId == null) {
-            if (walletLinkGate.isEnabled) messageSender.send(noCompatibleWalletDialog())
+            if (walletLinkGate.isEnabled) messageSender.send(McpPairDialogFactory.noCompatibleWallet())
             router.pop()
             return false
         }
@@ -405,16 +401,6 @@ internal class McpPairModel @Inject constructor(
     )
 }
 
-private fun retryLaterDialog() = DialogMessage(
-    title = resourceReference(R.string.common_something_went_wrong),
-    message = resourceReference(R.string.common_try_again_later),
-)
-
-private fun noCompatibleWalletDialog() = DialogMessage(
-    title = resourceReference(R.string.mcp_connection_request_no_compatible_wallet_title),
-    message = resourceReference(R.string.mcp_connection_request_no_compatible_wallet_description),
-)
-
 private fun createAgent(verification: McpDeviceVerification): McpAgentUM {
     val clientName = verification.clientName
     return if (clientName != null) {
@@ -431,15 +417,3 @@ private fun createAgent(verification: McpDeviceVerification): McpAgentUM {
         )
     }
 }
-
-@RemoveWithToggle("AND_19455_MCP_WALLET_LINKING_ENABLED")
-private fun walletNeedsSyncDialog() = DialogMessage(
-    title = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_title),
-    message = resourceReference(R.string.mcp_connection_request_wallet_needs_sync_description),
-    firstActionBuilder = {
-        EventMessageAction(
-            title = resourceReference(R.string.common_got_it),
-            onClick = onDismissRequest,
-        )
-    },
-)
