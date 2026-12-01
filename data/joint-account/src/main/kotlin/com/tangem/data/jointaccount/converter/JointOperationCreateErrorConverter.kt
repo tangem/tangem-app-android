@@ -1,7 +1,7 @@
 package com.tangem.data.jointaccount.converter
 
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.core.remote.response.decode
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationCreateError
@@ -10,7 +10,7 @@ import com.tangem.utils.converter.Converter
 import com.tangem.utils.logging.TangemLogger
 
 internal class JointOperationCreateErrorConverter(
-    private val errorBodyDecoder: NetworkErrorBodyDecoder,
+    private val errorBodyDecoder: NetworkJsonDecoder,
 ) : Converter<Throwable, JointOperationCreateError> {
 
     override fun convert(value: Throwable): JointOperationCreateError {

@@ -9,10 +9,10 @@ import kotlin.reflect.javaType
 import kotlin.reflect.typeOf
 
 /**
- * Decodes the body of an [ApiResponseError.HttpException] with the library the APIs decode their responses with,
- * so an error DTO needs the same annotations as the API's own DTOs.
+ * Decodes backend JSON that Retrofit does not convert, such as the body of an [ApiResponseError.HttpException] or a
+ * JSON string inside a response field, with the library the APIs decode their responses with.
  */
-class NetworkErrorBodyDecoder(
+class NetworkJsonDecoder(
     private val moshi: Moshi,
     private val json: Json,
     networkFeatureToggles: NetworkFeatureToggles,
@@ -21,7 +21,7 @@ class NetworkErrorBodyDecoder(
     // Read once, as each API reads it when it is created, so a switch before a restart cannot split the two
     private val isKotlinxSerializationEnabled = networkFeatureToggles.isKotlinxSerializationEnabled
 
-    /** Returns `null` for a body that does not match [type]. */
+    /** Returns `null` for a [body] that does not match [type]. */
     @OptIn(ExperimentalStdlibApi::class)
     fun <T> decode(body: String, type: KType): T? = runCatching {
         if (isKotlinxSerializationEnabled) {
@@ -33,4 +33,4 @@ class NetworkErrorBodyDecoder(
     }.getOrNull()
 }
 
-inline fun <reified T> NetworkErrorBodyDecoder.decode(body: String): T? = decode(body, typeOf<T>())
+inline fun <reified T> NetworkJsonDecoder.decode(body: String): T? = decode(body, typeOf<T>())

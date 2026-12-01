@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-internal class NetworkErrorBodyDecoderTest {
+internal class NetworkJsonDecoderTest {
 
     @ParameterizedTest
     @MethodSource("provideTestModels")
@@ -43,7 +43,7 @@ internal class NetworkErrorBodyDecoderTest {
         assertThat(actual).isEqualTo(ErrorDto(code = "WALLET_NOT_AUTHORIZED"))
     }
 
-    private fun createDecoder(toggles: NetworkFeatureToggles) = NetworkErrorBodyDecoder(
+    private fun createDecoder(toggles: NetworkFeatureToggles) = NetworkJsonDecoder(
         moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build(),
         json = NetworkJsonFactory.create(),
         networkFeatureToggles = toggles,

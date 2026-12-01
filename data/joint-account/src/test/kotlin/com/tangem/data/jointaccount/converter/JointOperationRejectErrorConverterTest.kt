@@ -6,7 +6,7 @@ import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.store.datasource.jointaccount.JointWalletNotLinkedResolver
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkErrorBodyDecoder
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -15,7 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class JointOperationRejectErrorConverterTest {
 
     private val converter = JointOperationRejectErrorConverter(
-        walletNotLinkedResolver = JointWalletNotLinkedResolver(errorBodyDecoder = createNetworkErrorBodyDecoder()),
+        walletNotLinkedResolver = JointWalletNotLinkedResolver(errorBodyDecoder = createNetworkJsonDecoder()),
     )
 
     @ParameterizedTest
