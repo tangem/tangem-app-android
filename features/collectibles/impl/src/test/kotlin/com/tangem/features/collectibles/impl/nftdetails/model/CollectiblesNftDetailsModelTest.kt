@@ -566,7 +566,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the warning WHEN cancel tapped THEN the sale stops and the offer is back`() = runTest {
             // Arrange
-            stubPrepared(BuybackBlockaidVerdict.Warning)
+            stubPrepared(BuybackBlockaidVerdict.Malicious)
             val model = startModel()
             val isSheetShown = model.observeBuybackBlockaidSheet()
             model.onBuybackClick()
@@ -605,7 +605,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN continue anyway tapped WHEN the sheet reports its dismissal late THEN the sale goes on`() =
             runTest {
                 // Arrange
-                stubPrepared(BuybackBlockaidVerdict.Warning)
+                stubPrepared(BuybackBlockaidVerdict.Malicious)
                 coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
                 val model = startModel()
                 model.onBuybackClick()
@@ -636,9 +636,13 @@ internal class CollectiblesNftDetailsModelTest {
             return { shown != null }
         }
 
-        private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Warning, BuybackBlockaidVerdict.Malicious)
+        private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Malicious)
 
-        private fun unflaggedVerdicts() = listOf(BuybackBlockaidVerdict.Safe, BuybackBlockaidVerdict.Unchecked)
+        private fun unflaggedVerdicts() = listOf(
+            BuybackBlockaidVerdict.Safe,
+            BuybackBlockaidVerdict.Warning,
+            BuybackBlockaidVerdict.Unchecked,
+        )
     }
 
     private fun TestScope.startModel(
