@@ -3,7 +3,9 @@ package com.tangem.grow.datasource.stakekit.models.response
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.stakekit.models.response.model.YieldDTO
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class EnabledYieldsResponse(
     @Json(name = "data")

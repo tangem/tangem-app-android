@@ -212,7 +212,7 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideStakeKitApi(factory: RetrofitFactory): StakeKitApi {
+    fun provideStakeKitApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): StakeKitApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = StakeKit.ID,
@@ -224,6 +224,7 @@ internal object GrowDatasourceModule {
                     readTimeoutSeconds = TIMEOUT_60_SECONDS,
                     writeTimeoutSeconds = TIMEOUT_60_SECONDS,
                 ),
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
