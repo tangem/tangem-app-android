@@ -130,6 +130,9 @@ internal fun withdrawBlockOf(state: VaultMarketState, now: Instant): EarnBlock? 
     }
 }
 
+/** Unwrapping needs no vault call, so only a transaction still in the network stops it */
+internal fun unwrapBlockOf(state: VaultMarketState): EarnBlock? = PENDING_BLOCK.takeIf { state.hasPendingTx }
+
 private val PENDING_BLOCK = EarnBlock(reason = VaultTexts.previousTransactionProcessing)
 private val DEPOSITS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.depositsPaused)
 private val WITHDRAWALS_PAUSED_BLOCK = EarnBlock(reason = VaultTexts.withdrawalsPaused)

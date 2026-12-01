@@ -20,7 +20,7 @@ internal val WITHDRAWAL_MAIN_STEPS = setOf(
 )
 
 /** The market carries no symbol of its wrapped token; the only wrap-native market wraps ETH */
-private const val WRAPPED_SYMBOL = "WETH"
+internal const val WRAPPED_SYMBOL = "WETH"
 
 /** Null asks the backend for the whole position: an amount from the position up would leave dust in the vault */
 internal fun EarnAmount?.toWithdrawalAmount(position: BigDecimal): BigDecimal? = when (this) {

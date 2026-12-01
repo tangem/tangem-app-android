@@ -14,12 +14,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
+import java.util.UUID
 
 internal sealed interface VaultRequest {
 
     data class Deposit(val amount: BigDecimal) : VaultRequest
 
     data class Withdrawal(val amount: BigDecimal?) : VaultRequest
+
+    data class Unwrap(val owed: BigDecimal) : VaultRequest
 }
 
 internal sealed interface VaultPreparation {
@@ -36,6 +39,12 @@ internal sealed interface VaultPreparation {
     data class Withdrawal(
         val amount: BigDecimal?,
         override val batch: VerifiedVaultBatch.Withdrawal,
+        override val preparedAt: Instant,
+    ) : VaultPreparation
+
+    data class Unwrap(
+        val owed: BigDecimal,
+        override val batch: VerifiedVaultBatch.Unwrap,
         override val preparedAt: Instant,
     ) : VaultPreparation
 }
@@ -100,12 +109,21 @@ internal class VaultPreparations(
             .map { batch -> VaultPreparation.Deposit(amount = request.amount, batch = batch, preparedAt = now()) }
         is VaultRequest.Withdrawal -> transactions.prepareWithdraw(userWallet, state, request.amount)
             .map { batch -> VaultPreparation.Withdrawal(amount = request.amount, batch = batch, preparedAt = now()) }
+        is VaultRequest.Unwrap -> transactions
+            .prepareUnwrap(
+                userWallet = userWallet,
+                state = state,
+                owed = request.owed,
+                batchId = UUID.randomUUID().toString(),
+            )
+            .map { batch -> VaultPreparation.Unwrap(owed = request.owed, batch = batch, preparedAt = now()) }
     }
         .onLeft { TangemLogger.e("Vault $request not prepared: $it") }
 
     private fun VaultPreparation.isFor(request: VaultRequest): Boolean = when (this) {
         is VaultPreparation.Deposit -> request is VaultRequest.Deposit && amount.compareTo(request.amount) == 0
         is VaultPreparation.Withdrawal -> request is VaultRequest.Withdrawal && amount.isSameAmountAs(request.amount)
+        is VaultPreparation.Unwrap -> request is VaultRequest.Unwrap && owed.compareTo(request.owed) == 0
     }
 
     private fun BigDecimal?.isSameAmountAs(other: BigDecimal?): Boolean =
