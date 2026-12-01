@@ -49,16 +49,17 @@ internal class DefaultAdOfferService @Inject constructor(
     val state: StateFlow<AdOfferState>
         field = MutableStateFlow<AdOfferState>(AdOfferState.Idle)
 
-    // Keys come from AppsFlyer and link threads; one consumer keeps the disk writes in arrival order and is
-    // the only one touching the fields below
-    private val events = Channel<Event>(Channel.UNLIMITED)
     private val isStarted = AtomicBoolean(false)
+    private val isStartOfferAwaited = AtomicBoolean(false)
 
+    // Keys and AppsFlyer responses come from other threads. One consumer handles them in arrival order, so a key is
+    // taken before the response that brought it, and only the consumer writes the fields after the queue
+    private val events = Channel<Event>(Channel.UNLIMITED)
+    private val hasAppsFlyerResponded = MutableStateFlow(false)
     private var hasWallets = false
     private var hasShownOffer = false
     private val takenKeys = mutableSetOf<AdOfferKey>()
     private var loadJob: Job? = null
-    private val hasAppsFlyerResponded = MutableStateFlow(false)
 
     override fun start() {
         if (!featureToggles.isAdLinkOfferEnabled || !isStarted.compareAndSet(false, true)) return
@@ -68,7 +69,7 @@ internal class DefaultAdOfferService @Inject constructor(
     }
 
     override suspend fun awaitStartOffer() {
-        if (!isStarted.get()) return
+        if (!isStarted.get() || isStartOfferAwaited.get()) return
 
         val waitStart = TimeSource.Monotonic.markNow()
         val isAppsFlyerLate = flow {
@@ -82,6 +83,7 @@ internal class DefaultAdOfferService @Inject constructor(
             }.filterNotNull().first()
         } ?: "timed out"
         TangemLogger.i("Ad offer start wait: $outcome in ${waitStart.elapsedNow().inWholeMilliseconds} ms")
+        isStartOfferAwaited.set(true)
     }
 
     fun receive(key: AdOfferKey) {
@@ -116,7 +118,7 @@ internal class DefaultAdOfferService @Inject constructor(
     }
 
     private suspend fun processEvents() = coroutineScope {
-        // AppsFlyer brings a new key only on the first launch; later launches need not wait for it
+        // AppsFlyer resolves a deferred link only on the first launch; later launches need not wait for it
         hasAppsFlyerResponded.value = keyStore.hasAppsFlyerResponded()
 
         val walletPresence = userWalletsListRepository.userWallets
