@@ -28,17 +28,4 @@ internal class BuybackBlockaidDelegateTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(CollectiblesAnalyticsEvent.BuybackBlockaidWarning()) }
     }
-
-    @Test
-    fun `GIVEN a shown warning WHEN the sheet is restored THEN the event is not sent again`() {
-        // Arrange
-        val delegate = BuybackBlockaidDelegate(analyticsEventHandler)
-        delegate.show(mockk())
-
-        // Act
-        delegate.restoreBuybackBlockaidSheet()
-
-        // Assert
-        verify(exactly = 1) { analyticsEventHandler.send(any()) }
-    }
 }

@@ -36,10 +36,6 @@ internal class BuybackBlockaidDelegate @Inject constructor(
         analyticsEventHandler.send(CollectiblesAnalyticsEvent.BuybackBlockaidWarning())
     }
 
-    override fun restoreBuybackBlockaidSheet() {
-        if (pendingBuyback != null) buybackBlockaidNavigation.activate(Unit)
-    }
-
     private fun onSheetCancel() {
         val pending = takePending() ?: return
         onCancel(pending)

@@ -9,7 +9,4 @@ internal interface BuybackBlockaidHost {
     val buybackBlockaidNavigation: SlotNavigation<Unit>
 
     val buybackBlockaidSheetUM: BlockaidSheetUM
-
-    /** The slot is not saved, so a recreated component asks for the sheet the user has not answered yet. */
-    fun restoreBuybackBlockaidSheet()
 }

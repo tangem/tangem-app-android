@@ -54,7 +54,6 @@ internal class CollectiblesPackOpeningComponent @AssistedInject constructor(
         // Takes the system back too, which would otherwise close the screen mid-purchase past the hidden back button
         backHandler.register(BackCallback { model.uiState.value.onBackClick() })
         lifecycle.subscribe(onResume = model::onResume, onPause = model::onPause)
-        model.restoreBuybackBlockaidSheet()
     }
 
     @Composable

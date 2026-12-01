@@ -622,38 +622,7 @@ internal class CollectiblesNftDetailsModelTest {
                 coVerify(exactly = 1) { buybackCollectibleUseCase.confirm(any(), any()) }
             }
 
-        @Test
-        fun `GIVEN an unanswered warning WHEN the component is recreated THEN the sheet is restored`() = runTest {
-            // Arrange
-            stubPrepared(BuybackBlockaidVerdict.Warning)
-            val model = startModel()
-            model.onBuybackClick()
-            advanceUntilIdle()
-            val isRestoredSheetShown = model.observeBuybackBlockaidSheet()
 
-            // Act
-            model.restoreBuybackBlockaidSheet()
-
-            // Assert
-            assertThat(isRestoredSheetShown()).isTrue()
-        }
-
-        @Test
-        fun `GIVEN an answered warning WHEN the component is recreated THEN nothing is restored`() = runTest {
-            // Arrange
-            stubPrepared(BuybackBlockaidVerdict.Warning)
-            val model = startModel()
-            model.onBuybackClick()
-            advanceUntilIdle()
-            model.buybackBlockaidSheetUM.secondaryButton!!.onClick()
-            val isRestoredSheetShown = model.observeBuybackBlockaidSheet()
-
-            // Act
-            model.restoreBuybackBlockaidSheet()
-
-            // Assert
-            assertThat(isRestoredSheetShown()).isFalse()
-        }
 
         private fun stubPrepared(verdict: BuybackBlockaidVerdict): PreparedBuyback {
             val prepared = PREPARED.copy(verdict = verdict)
