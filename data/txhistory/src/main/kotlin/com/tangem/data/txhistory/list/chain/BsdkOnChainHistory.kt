@@ -2,7 +2,7 @@
 
 package com.tangem.data.txhistory.list.chain
 
-import com.tangem.data.txhistory.list.FinishedJointTransfers
+import com.tangem.data.txhistory.list.FinishedJointOperations
 import com.tangem.data.txhistory.list.chain.BsdkOnChainHistory.Companion.AUTO_LOAD_MORE_TARGET_COUNT
 import com.tangem.data.txhistory.list.mergeTxHistoryInfos
 import com.tangem.domain.models.network.TxInfo
@@ -36,7 +36,7 @@ private typealias HistoryTxBatchAction = BatchAction<Int, TxHistoryListConfig, N
 internal class BsdkOnChainHistory @AssistedInject constructor(
     private val repository: TxHistoryRepositoryV2,
     private val currencyUSDQuote: GetCurrencyUSDQuoteUseCase,
-    private val finishedJointTransfers: FinishedJointTransfers,
+    private val finishedJointOperations: FinishedJointOperations,
     @Assisted private val env: HistoryEnvironment,
 ) : OnChainHistory {
     private val userWalletId get() = env.userWalletId
@@ -127,7 +127,7 @@ internal class BsdkOnChainHistory @AssistedInject constructor(
                 currency = currency,
                 fromOnChainTimestampMillis = oldestLoadedTimestamp,
             ),
-            flow2 = finishedJointTransfers.observe(
+            flow2 = finishedJointOperations.observe(
                 userWalletId = userWalletId,
                 currency = currency,
                 fromFinishedAtMillis = oldestLoadedTimestamp,

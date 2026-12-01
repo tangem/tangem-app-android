@@ -11,7 +11,11 @@ import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.jointaccount.model.JointOperationYield
+import com.tangem.domain.jointaccount.model.JointYieldIntent
+import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.txhistory.model.JointOperationTx
+import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.domain.txhistory.repository.JointOperationHistoryRepository
 import com.tangem.test.mock.MockAccounts
 import io.mockk.clearMocks
@@ -25,11 +29,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigInteger
 
-internal class FinishedJointTransfersTest {
+internal class FinishedJointOperationsTest {
 
     private val accountListSupplier: SingleAccountListSupplier = mockk()
     private val networkReader: JointNetworkReader = mockk()
     private val transferResolver: JointOperationTransferResolver = mockk()
+    private val yieldResolver: JointOperationYieldResolver = mockk()
+    private val featureToggles: JointAccountFeatureToggles = mockk()
     private val repository: JointOperationHistoryRepository = mockk()
 
     private val jointNetwork: Network = mockk {
@@ -38,16 +44,20 @@ internal class FinishedJointTransfersTest {
     private val currency: CryptoCurrency.Coin = mockk { every { network } returns jointNetwork }
     private val account = MockAccounts.createJointAccount(cryptoCurrencies = listOf(currency))
 
-    private val finishedJointTransfers = FinishedJointTransfers(
+    private val finishedJointOperations = FinishedJointOperations(
         accountListSupplier = accountListSupplier,
         networkReader = networkReader,
         transferResolver = transferResolver,
+        yieldResolver = yieldResolver,
         repository = repository,
+        featureToggles = featureToggles,
     )
 
     @BeforeEach
     fun setup() {
-        clearMocks(accountListSupplier, networkReader, transferResolver, repository)
+        clearMocks(accountListSupplier, networkReader, transferResolver, yieldResolver, repository, featureToggles)
+        every { featureToggles.isJointAccountYieldModeEnabled } returns true
+        every { yieldResolver.resolve(any(), any(), any(), any()) } returns null
         every { accountListSupplier(MockAccounts.userWalletId) } returns flowOf(
             MockAccounts.createAccountList(activeAccounts = 1, jointAccounts = 0).let { list ->
                 mockk { every { accounts } returns list.accounts + account }
@@ -71,10 +81,43 @@ internal class FinishedJointTransfersTest {
         every { transferResolver.resolve(other.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns null
 
         // Act
-        val actual = finishedJointTransfers.observe(MockAccounts.userWalletId, currency, fromFinishedAtMillis = 10).first()
+        val actual = finishedJointOperations.observe(MockAccounts.userWalletId, currency, fromFinishedAtMillis = 10).first()
 
         // Assert
-        assertThat(actual).containsExactly(JointOperationTx(operation = transfer, transfer = resolved, txInfo = null))
+        assertThat(actual).containsExactly(JointOperationTx.Transfer(operation = transfer, transfer = resolved, txInfo = null))
+    }
+
+    @Test
+    fun `GIVEN a Yield Mode operation over the viewed token WHEN observe THEN it is a Yield row`() = runTest {
+        // Arrange
+        val enable = createOperation(operationId = "enable")
+        every { repository.getFinishedOperations(account.accountId, CHAIN_ID, fromFinishedAtMillis = 10) } returns
+            flowOf(listOf(enable))
+        every { transferResolver.resolve(enable.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns null
+        every { yieldResolver.resolve(enable.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns YIELD
+
+        // Act
+        val actual = finishedJointOperations.observe(MockAccounts.userWalletId, currency, fromFinishedAtMillis = 10).first()
+
+        // Assert
+        assertThat(actual).containsExactly(JointOperationTx.Yield(operation = enable, yield = YIELD, txInfo = null))
+    }
+
+    @Test
+    fun `GIVEN the Yield Mode toggle is off WHEN observe THEN a Yield Mode operation stays out`() = runTest {
+        // Arrange
+        val enable = createOperation(operationId = "enable")
+        every { featureToggles.isJointAccountYieldModeEnabled } returns false
+        every { repository.getFinishedOperations(account.accountId, CHAIN_ID, fromFinishedAtMillis = 10) } returns
+            flowOf(listOf(enable))
+        every { transferResolver.resolve(enable.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns null
+        every { yieldResolver.resolve(enable.safeTx, listOf(currency), jointNetwork, "0xsafe") } returns YIELD
+
+        // Act
+        val actual = finishedJointOperations.observe(MockAccounts.userWalletId, currency, fromFinishedAtMillis = 10).first()
+
+        // Assert
+        assertThat(actual).isEmpty()
     }
 
     private fun createOperation(operationId: String) = FinishedJointOperation(
@@ -103,5 +146,9 @@ internal class FinishedJointTransfersTest {
 
     private companion object {
         const val CHAIN_ID = 8453L
+        val YIELD = JointOperationYield(
+            currency = mockk(),
+            intent = JointYieldIntent.Disable(tokenContract = "0xtoken", moduleAddress = "0xmodule"),
+        )
     }
 }
