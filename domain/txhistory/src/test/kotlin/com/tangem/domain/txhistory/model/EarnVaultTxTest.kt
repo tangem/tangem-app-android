@@ -84,6 +84,23 @@ internal class EarnVaultTxTest {
     }
 
     @Test
+    fun `GIVEN no operation hash but a loaded leg WHEN explorerHash and idToCopy THEN leg hash`() {
+        // Arrange
+        val tx = createTx(
+            legs = listOf(createLeg(hash = "0xsettle", timestamp = 500)),
+            operation = createOperation(txHash = null, settlementTxHash = "0xsettle"),
+        )
+
+        // Act
+        val explorerHash = tx.explorerHash
+        val idToCopy = tx.idToCopy
+
+        // Assert
+        assertThat(explorerHash).isEqualTo("0xsettle")
+        assertThat(idToCopy).isEqualTo("0xsettle")
+    }
+
+    @Test
     fun `GIVEN no hash anywhere WHEN idToCopy THEN empty`() {
         // Arrange
         val tx = createTx(legs = emptyList(), operation = createOperation(txHash = null))

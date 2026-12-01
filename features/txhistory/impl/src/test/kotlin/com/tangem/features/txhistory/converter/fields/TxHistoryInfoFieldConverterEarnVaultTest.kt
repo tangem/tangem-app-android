@@ -240,6 +240,7 @@ internal class TxHistoryInfoFieldConverterEarnVaultTest {
             status = status,
             receivedAmount = receivedAmount,
             txHash = null,
+            isQueued = expectedByMillis != null,
             submittedAtMillis = 1_700_000_000_000,
             expectedByMillis = expectedByMillis,
         ),
