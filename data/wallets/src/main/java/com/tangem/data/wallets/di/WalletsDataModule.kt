@@ -1,6 +1,5 @@
 package com.tangem.data.wallets.di
 
-import com.squareup.moshi.Moshi
 import com.tangem.data.common.wallet.WalletServerBinder
 import com.tangem.data.wallet.BuildConfig
 import com.tangem.data.wallets.DefaultWalletCardsBackupRepository
@@ -23,7 +22,7 @@ import com.tangem.data.wallets.store.PendingWalletCardsBackupStore
 import com.tangem.data.wallets.store.RegisteredWalletCard
 import com.tangem.data.wallets.store.WalletCardsRegistryStore
 import com.tangem.datasource.api.tangemTech.TangemTechApi
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.response.NetworkErrorBodyDecoder
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
@@ -69,7 +68,7 @@ internal object WalletsDataModule {
         dispatchers: CoroutineDispatcherProvider,
         walletServerBinder: WalletServerBinder,
         walletRegistrar: WalletRegistrar,
-        @NetworkMoshi moshi: Moshi,
+        errorBodyDecoder: NetworkErrorBodyDecoder,
     ): WalletsRepository {
         return DefaultWalletsRepository(
             appPreferencesStore = appPreferencesStore,
@@ -79,7 +78,7 @@ internal object WalletsDataModule {
             dispatchers = dispatchers,
             walletServerBinder = walletServerBinder,
             walletRegistrar = walletRegistrar,
-            moshi = moshi,
+            errorBodyDecoder = errorBodyDecoder,
         )
     }
 

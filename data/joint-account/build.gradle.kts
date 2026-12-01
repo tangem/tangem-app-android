@@ -21,7 +21,6 @@ dependencies {
     // region Other libraries
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.core)
-    implementation(deps.moshi)
     implementation(deps.web3j.core)
     implementation(deps.bouncycastle.bcprov)
     // endregion
