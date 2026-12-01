@@ -43,6 +43,7 @@ internal fun previewTokenSummary(
     bottomButton = bottomButton,
     onCloseClick = {},
     onInfoClick = {},
+    onOutlookInfoClick = {},
 )
 
 /** Readings arrived — so the rows keep their backend names — but none of them carries a value. */

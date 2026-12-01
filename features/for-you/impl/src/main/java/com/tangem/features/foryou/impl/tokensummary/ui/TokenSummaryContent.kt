@@ -77,6 +77,7 @@ internal fun TokenSummaryContent(
                 is TokenSentimentUM.Content -> SentimentsContent(
                     tokenSentiment = tokenSentiment,
                     aiInsight = tokenSummary.aiInsight,
+                    onOutlookInfoClick = tokenSummary.onOutlookInfoClick,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 is TokenSentimentUM.Empty -> EmptySentimentContent(
@@ -187,19 +188,38 @@ private fun LoadingSentimentContent(modifier: Modifier = Modifier) {
 private fun SentimentsContent(
     tokenSentiment: TokenSentimentUM.Content,
     aiInsight: AiInsightUM,
+    onOutlookInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResourceSafe(R.string.token_summary_title),
-            color = TangemTheme.colors3.text.secondary,
-            style = TangemTheme.typography3.heading.small,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = if (tokenSentiment.isOutlookInfoVisible) {
+                Modifier.clickableSingle(onClick = onOutlookInfoClick)
+            } else {
+                Modifier
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResourceSafe(R.string.token_summary_title),
+                color = TangemTheme.colors3.text.secondary,
+                style = TangemTheme.typography3.heading.small,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (tokenSentiment.isOutlookInfoVisible) {
+                Icon(
+                    modifier = Modifier.size(16.dp),
+                    painter = painterResource(id = R.drawable.ic_information_24),
+                    contentDescription = null,
+                    tint = TangemTheme.colors3.icon.tertiary,
+                )
+            }
+        }
 
         SpacerH4()
 
