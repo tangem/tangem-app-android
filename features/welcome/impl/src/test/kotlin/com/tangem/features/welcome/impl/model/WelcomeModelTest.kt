@@ -5,6 +5,7 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.event.SignIn
@@ -62,6 +63,7 @@ internal class WelcomeModelTest {
     private val walletsRepository: WalletsRepository = mockk(relaxed = true)
     private val trackingContextProxy: TrackingContextProxy = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk()
+    private val analyticsSessionHandler: AnalyticsSessionHandler = mockk(relaxed = true)
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase = mockk(relaxed = true)
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase = mockk(relaxed = true)
     private val userWalletsFetcherFactory: UserWalletsFetcher.Factory = mockk()
@@ -86,6 +88,7 @@ internal class WelcomeModelTest {
             walletsRepository,
             trackingContextProxy,
             analyticsEventHandler,
+            analyticsSessionHandler,
             isWalletBackedUpUseCase,
             getCompletedBackupsUseCase,
             userWalletsFetcherFactory,
@@ -139,6 +142,34 @@ internal class WelcomeModelTest {
             assertThat(sentEvents).isEmpty()
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN biometric unlock succeeds WHEN lock screen left and destroyed THEN sign-in reported once`() = runTest {
+        // Arrange
+        coEvery { canUseBiometryUseCase.strict() } returns true
+        coEvery { walletsRepository.useBiometricAuthentication() } returns true
+        coEvery { userWalletsListRepository.unlockAllWallets() } returns Unit.right()
+
+        // Act
+        val model = createModel()
+        model.onDestroy()
+
+        // Assert
+        verify(exactly = 1) { router.replaceAll(WalletFeatureEntry, onComplete = any()) }
+        verify(exactly = 1) { analyticsSessionHandler.onSignedIn() }
+    }
+
+    @Test
+    fun `GIVEN lock screen not left by its own navigation WHEN destroyed THEN sign-in reported once`() = runTest {
+        // Arrange
+        val model = createModel()
+
+        // Act
+        model.onDestroy()
+
+        // Assert
+        verify(exactly = 1) { analyticsSessionHandler.onSignedIn() }
+    }
 
     @Test
     fun `GIVEN wallet unlock in progress WHEN the wallet is tapped again THEN the second tap is ignored`() =
@@ -270,6 +301,7 @@ internal class WelcomeModelTest {
             walletsRepository = walletsRepository,
             trackingContextProxy = trackingContextProxy,
             analyticsEventHandler = analyticsEventHandler,
+            analyticsSessionHandler = analyticsSessionHandler,
             isWalletBackedUpUseCase = isWalletBackedUpUseCase,
             getCompletedBackupsUseCase = getCompletedBackupsUseCase,
             userWalletsFetcherFactory = userWalletsFetcherFactory,
