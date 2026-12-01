@@ -10,23 +10,28 @@ import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.packopening.ui.state.CollectiblesPackOpeningUM.SellBackButtonUM
 import com.tangem.utils.converter.Converter
 
-internal object CollectiblesSellBackButtonConverter : Converter<BuybackState, SellBackButtonUM> {
+internal class CollectiblesSellBackButtonConverter(
+    private val isHotWallet: Boolean,
+) : Converter<BuybackState, SellBackButtonUM> {
 
     override fun convert(value: BuybackState): SellBackButtonUM = when (value) {
         BuybackState.Unavailable -> SellBackButtonUM(
             textRef = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
             isEnabled = false,
             isLoading = false,
+            isHotWallet = isHotWallet,
         )
         is BuybackState.Available -> SellBackButtonUM(
             textRef = value.offer.toText(),
             isEnabled = true,
             isLoading = false,
+            isHotWallet = isHotWallet,
         )
         is BuybackState.InProgress -> SellBackButtonUM(
             textRef = value.offer.toText(),
             isEnabled = true,
             isLoading = true,
+            isHotWallet = isHotWallet,
         )
     }
 

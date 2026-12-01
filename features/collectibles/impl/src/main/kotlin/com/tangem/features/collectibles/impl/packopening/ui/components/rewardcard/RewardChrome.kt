@@ -25,7 +25,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_dot_12_filled
-import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
+import com.tangem.features.collectibles.impl.common.ui.CollectiblesSignButton
 import com.tangem.features.collectibles.impl.common.ui.rewardcard.state.RewardCardAccent
 import com.tangem.features.collectibles.impl.packopening.ui.state.CollectiblesPackOpeningUM.SellBackButtonUM
 import com.tangem.features.collectibles.impl.packopening.ui.state.RewardCardUM
@@ -115,11 +115,9 @@ internal fun RewardFooter(
                     isEnabled = isKeepCardEnabled,
                     onClick = onKeepCardClick,
                 )
-                TangemButton(
-                    variant = TangemButton.Variant.Primary,
-                    size = TangemButton.Size.X12,
+                CollectiblesSignButton(
+                    isHotWallet = sellBack.isHotWallet,
                     text = sellBack.textRef,
-                    iconEnd = TangemIconUM.Icon(Icons.ic_logo_tangem_24).takeIf { sellBack.isEnabled },
                     isLoading = sellBack.isLoading,
                     isEnabled = sellBack.isEnabled,
                     onClick = onSellBackClick,

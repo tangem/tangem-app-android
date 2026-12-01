@@ -524,8 +524,7 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN a purchase that has not reported a step WHEN approve tapped twice THEN one purchase runs`() =
-        runTest {
+    fun `GIVEN a purchase that has not reported a step WHEN approve tapped twice THEN one purchase runs`() = runTest {
             // Arrange
             every { openCollectiblePackUseCase(any(), any(), any()) } returns flow { awaitCancellation() }
             val model = startModel()
@@ -620,7 +619,8 @@ internal class CollectiblesPackOpeningModelTest {
     }
 
     @Test
-    fun `GIVEN turbo sold the card back WHEN its image is still loading THEN the payout sheet waits for it`() = runTest {
+    fun `GIVEN turbo sold the card back WHEN its image is still loading THEN the payout sheet waits for it`() =
+        runTest {
         // Arrange
         val image = CompletableDeferred<ImageResult>()
         stubCardImages(image)
@@ -900,7 +900,8 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN a machine without reveal media WHEN the theme is reported THEN the player gets no media`() = runTest {
+        fun `GIVEN a machine without reveal media WHEN the theme is reported THEN the player gets no media`() =
+            runTest {
             // Act
             startModel(isDarkTheme = false)
 
@@ -957,7 +958,8 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN the full reveal WHEN the pack animation finishes THEN the video plays until the card reveal`() = runTest {
+        fun `GIVEN the full reveal WHEN the pack animation finishes THEN the video plays until the card reveal`() =
+            runTest {
             // Arrange
             videoLoadState.value = VideoLoadState.Ready
             val model = startModel()
@@ -992,7 +994,8 @@ internal class CollectiblesPackOpeningModelTest {
         }
 
         @Test
-        fun `GIVEN the card reveal came during the throw WHEN the pack animation finishes THEN the card is shown`() = runTest {
+        fun `GIVEN the card reveal came during the throw WHEN the pack animation finishes THEN the card is shown`() =
+            runTest {
             // Arrange
             videoLoadState.value = VideoLoadState.Ready
             val model = startModel()
@@ -1430,7 +1433,9 @@ internal class CollectiblesPackOpeningModelTest {
 
                 // Assert
                 assertThat(model.reveal().sellBack).isEqualTo(AVAILABLE_BUTTON)
-                assertThat(shownSheet).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode = "US"))
+                assertThat(
+                    shownSheet,
+                ).isEqualTo(CollectiblesConfirmOrderBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
                 verify(exactly = 0) { router.pop() }
@@ -1608,7 +1613,7 @@ internal class CollectiblesPackOpeningModelTest {
         if (minDecimals == null) usdc else usdc.anyDecimals(minDecimals = minDecimals)
     }
 
-    private fun onboarded(usdcAmount: String) =CollectiblesAccountStatusValue.Onboarded(
+    private fun onboarded(usdcAmount: String) = CollectiblesAccountStatusValue.Onboarded(
         source = StatusSource.ACTUAL,
         vaultBalance = MockCollectibles.vaultBalance(amount = BigDecimal(usdcAmount), fiatRate = BigDecimal.ONE),
     )
@@ -1677,12 +1682,14 @@ internal class CollectiblesPackOpeningModelTest {
             textRef = resourceReference(R.string.collectibles_open_pack_sell_back_button, wrappedList("$42.50")),
             isEnabled = true,
             isLoading = false,
+            isHotWallet = false,
         )
         val IN_PROGRESS_BUTTON = AVAILABLE_BUTTON.copy(isLoading = true)
         val UNAVAILABLE_BUTTON = SellBackButtonUM(
             textRef = resourceReference(R.string.collectibles_open_pack_buyback_unavailable),
             isEnabled = false,
             isLoading = false,
+            isHotWallet = false,
         )
     }
 }

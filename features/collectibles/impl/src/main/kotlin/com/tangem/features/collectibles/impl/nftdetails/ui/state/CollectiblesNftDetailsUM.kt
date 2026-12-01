@@ -23,7 +23,12 @@ internal sealed interface CollectiblesNftDetailsUM {
         val cardAspect: Float?,
     ) : CollectiblesNftDetailsUM
 
-    data class BuybackUM(val timeLeft: TextReference?, val buttonText: TextReference, val isLoading: Boolean)
+    data class BuybackUM(
+        val timeLeft: TextReference?,
+        val buttonText: TextReference,
+        val isLoading: Boolean,
+        val isHotWallet: Boolean,
+    )
 
     data class DetailRowUM(val label: TextReference, val value: TextReference)
 }

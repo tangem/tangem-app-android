@@ -27,6 +27,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
@@ -68,6 +69,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
+    private val converter = CollectiblesNftDetailsConverter(
+        isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+    )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
     private val cardAspect = MutableStateFlow<Float?>(null)
@@ -78,7 +82,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         flow3 = cardAspect,
         flow4 = clock.ticks(),
     ) { nft, buyback, cardAspect, now ->
-        CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
+        converter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
     }.stateIn(
         scope = modelScope,
         started = SharingStarted.WhileSubscribed(),
