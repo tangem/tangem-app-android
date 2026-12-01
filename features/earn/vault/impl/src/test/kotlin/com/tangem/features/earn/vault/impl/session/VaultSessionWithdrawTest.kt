@@ -260,6 +260,27 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     }
 
     @ParameterizedTest
+    @MethodSource("provideUnavailablePositions")
+    fun `GIVEN position unavailable after prepare WHEN verify THEN rejected`(position: VaultPositionState) = runTest {
+        // Arrange
+        val session = createSession()
+        val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull()!!
+        givenState(withdrawState.copy(position = position))
+
+        // Act
+        val actual = session.verify(plan)
+
+        // Assert
+        assertThat(actual).isEqualTo(EarnVerification.Rejected(EarnSessionError.Failed()))
+    }
+
+    private fun provideUnavailablePositions() = listOf(
+        VaultPositionState.None,
+        VaultPositionState.Unknown(last = null),
+        VaultPositionState.Loading,
+    )
+
+    @ParameterizedTest
     @MethodSource("provideLockedPositions")
     fun `GIVEN units locked in last known position WHEN prepare THEN rejected with product lock text`(
         position: VaultPositionState,

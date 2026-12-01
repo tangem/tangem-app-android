@@ -271,13 +271,10 @@ internal class VaultSession @AssistedInject constructor(
                 if (minimum != null) ensure(request.amount >= minimum) { EarnSessionError.BelowMinimum(minimum) }
             }
             is VaultRequest.Withdrawal -> {
-                val position = state.position.lastKnown()?.balance
+                val position = ensureNotNull(state.position.lastKnown()?.balance) { EarnSessionError.Failed() }
                 val withdrawn = request.amount ?: position
-                ensure(withdrawn != null && withdrawn.signum() > 0) { EarnSessionError.Failed() }
                 // A position that shrank after the quote, e.g. from another device, would revert the redeem on-chain
-                if (request.amount != null && position != null) {
-                    ensure(request.amount <= position) { EarnSessionError.Failed() }
-                }
+                ensure(withdrawn.signum() > 0 && withdrawn <= position) { EarnSessionError.Failed() }
             }
         }
     }
