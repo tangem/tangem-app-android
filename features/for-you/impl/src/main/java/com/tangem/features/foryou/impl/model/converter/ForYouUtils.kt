@@ -58,6 +58,25 @@ internal fun List<AccountCryptoCurrencyStatus>.rankForYouAssets():
         .sortedByDescending { (_, assetBalance) -> assetBalance }
 }
 
+/** Whether every holding has a resolved zero fiat balance — the portfolio review then shows its empty state. */
+internal fun List<AccountCryptoCurrencyStatus>.hasOnlyZeroBalances(): Boolean =
+    all { it.status.getTotalFiatAmount()?.isZero() == true }
+
+/**
+ * Uppercase symbols of the assets the portfolio review lists individually (its rows with an outlook badge):
+ * the top holdings, or — for a portfolio with only zero balances — the first assets of its empty state.
+ */
+internal fun List<AccountCryptoCurrencyStatus>.displayedAssetSymbols(): Set<String> {
+    val displayedAssets = if (hasOnlyZeroBalances()) {
+        groupBy { it.status.forYouGroupKey() }.values.take(FOR_YOU_TOP_EARN_TOKENS_COUNT)
+    } else {
+        rankForYouAssets().take(FOR_YOU_TOP_HOLDINGS_COUNT).map { (holdings, _) -> holdings }
+    }
+    return displayedAssets.flatMapTo(
+        sortedSetOf(),
+    ) { holdings -> holdings.map { it.status.currency.symbol.uppercase() } }
+}
+
 /**
  * Cross-network grouping key for the portfolio review: the same asset on different networks (e.g. USDC
  * on Solana and Ethereum) shares its `rawCurrencyId`, so they group under a single item. Custom tokens

@@ -191,6 +191,38 @@ internal class DefaultMarketIndicatorsRepositoryTest {
     }
 
     @Test
+    fun `GIVEN an overlong symbol among others WHEN fetchCoinIndicators THEN it is skipped and the rest are requested`() =
+        runTest {
+            // Arrange
+            val overlong = "X".repeat(201)
+            val requested = mutableListOf<String?>()
+            coEvery { marketsApi.getCoinIndicators(any(), any()) } answers {
+                requested += firstArg<String?>()
+                success()
+            }
+
+            // Act
+            val result = repository.fetchCoinIndicators(symbols = listOf("BTC", overlong, "ETH"), indicators = null)
+
+            // Assert
+            assertThat(result.isRight()).isTrue()
+            assertThat(requested).containsExactly("BTC,ETH")
+        }
+
+    @Test
+    fun `GIVEN only overlong symbols WHEN fetchCoinIndicators THEN no request is sent`() = runTest {
+        // Arrange
+        coEvery { marketsApi.getCoinIndicators(any(), any()) } returns success()
+
+        // Act
+        val result = repository.fetchCoinIndicators(symbols = listOf("X".repeat(201)), indicators = null)
+
+        // Assert
+        assertThat(result.isRight()).isTrue()
+        coVerify(exactly = 0) { marketsApi.getCoinIndicators(any(), any()) }
+    }
+
+    @Test
     fun `GIVEN a populated response WHEN getMarketIndicators THEN returns the converted indicators`() = runTest {
         // Arrange
         coEvery { marketsApi.getMarketIndicators(any(), any()) } returns ApiResponse.Success(

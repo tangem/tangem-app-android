@@ -27,12 +27,12 @@ import com.tangem.features.foryou.impl.model.ForYouSelectedPortfolio
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_OTHER_ROW_ID
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_EARN_TOKENS_COUNT
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_HOLDINGS_COUNT
+import com.tangem.features.foryou.impl.model.converter.hasOnlyZeroBalances
 import com.tangem.features.foryou.impl.model.converter.rankForYouAssets
 import com.tangem.features.foryou.impl.model.converter.forYouGroupKey
 import com.tangem.features.foryou.impl.model.converter.forYouSentimentBadge
 import com.tangem.features.foryou.impl.model.converter.toForYouPercent
 import com.tangem.utils.converter.Converter
-import com.tangem.utils.extensions.isZero
 import com.tangem.utils.extensions.orZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -82,7 +82,7 @@ internal class ForYouPortfolioReviewConverter(
         val loadedBalance = totalFiatBalance as? TotalFiatBalance.Loaded
         val totalFiatBalanceAmount = loadedBalance?.amount.orZero()
 
-        if (cryptoCurrencyStatus.all { it.status.getTotalFiatAmount()?.isZero() == true }) {
+        if (cryptoCurrencyStatus.hasOnlyZeroBalances()) {
             return PortfolioReviewUM.Content(
                 tokenList = cryptoCurrencyStatus
                     .groupBy { it.status.forYouGroupKey() }
@@ -341,7 +341,7 @@ internal class ForYouPortfolioReviewConverter(
     ): ImmutableList<TangemTokenRowUM> {
         return otherAssets
             .flatten()
-            .groupBy { it.status.forYouGroupKey() to it.status.currency.network.id.rawId }
+            .groupBy { it.status.forYouGroupKey() to it.networkRawId() }
             .values
             .sortedByDescending { group -> group.sumOf { it.status.getTotalFiatAmount().orZero() } }
             .map { group ->
@@ -358,6 +358,8 @@ internal class ForYouPortfolioReviewConverter(
             }
             .toPersistentList()
     }
+
+    private fun AccountCryptoCurrencyStatus.networkRawId() = status.currency.network.id.rawId
 
     private fun String.isIndicatorLoading(): Boolean = uppercase() in loadingIndicatorSymbols
 

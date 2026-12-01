@@ -650,6 +650,50 @@ internal class ForYouModelTest {
         }
 
         @Test
+        fun `GIVEN only zero balances and toggle on WHEN advanced THEN displayed asset symbols are fetched`() =
+            runTest {
+                // Arrange — the empty state lists the held assets with badges, so their indicators are needed
+                stubSelectedWallet(
+                    currencies = listOf(
+                        createStatus(createCoin("eth", "ETH"), loadedValue(BigDecimal.ZERO)),
+                        createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal.ZERO)),
+                    ),
+                )
+
+                // Act
+                createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("BTC", "ETH"), any()) }
+            }
+
+        @Test
+        fun `GIVEN toggle flips on after creation WHEN portfolio re-emits THEN dropdown and top fetch appear`() =
+            runTest {
+                // Arrange
+                val currencies = listOf(createStatus(createCoin("btc", "BTC"), loadedValue(BigDecimal("100"))))
+                val mapFlow = stubSelectedWalletMap(
+                    map = linkedMapOf(WALLET_ID to createAccountStatusList(currencies)),
+                )
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = false)
+                advanceUntilIdle()
+                assertThat(model.uiState.value.periodDropdown).isNull()
+
+                // Act
+                every { forYouFeatureToggles.isPeriodDropdownEnabled } returns true
+                val more = currencies + createStatus(createCoin("eth", "ETH"), loadedValue(BigDecimal("50")))
+                mapFlow.value = linkedMapOf(WALLET_ID to createAccountStatusList(more))
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.uiState.value.periodDropdown).isNotNull()
+                val other = (model.uiState.value.portfolioReviewUM as PortfolioReviewUM.Content).tokenList
+                assertThat(other.map { it.tokenRowUM.id }).doesNotContain("for_you_other_assets")
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("BTC", "ETH"), any()) }
+            }
+
+        @Test
         fun `GIVEN toggle off WHEN advanced THEN Other stays flat and all symbols are fetched at once`() = runTest {
             // Arrange
             stubTwelveAssets()

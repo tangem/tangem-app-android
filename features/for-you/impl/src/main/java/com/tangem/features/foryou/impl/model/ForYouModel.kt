@@ -53,6 +53,7 @@ import com.tangem.features.foryou.impl.components.state.MarketChartUM
 import com.tangem.features.foryou.impl.entity.*
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_OTHER_ROW_ID
 import com.tangem.features.foryou.impl.model.converter.FOR_YOU_TOP_HOLDINGS_COUNT
+import com.tangem.features.foryou.impl.model.converter.displayedAssetSymbols
 import com.tangem.features.foryou.impl.model.converter.ForYouWalletHeaderConverter
 import com.tangem.features.foryou.impl.model.converter.TOP_EARN_TOKENS_BATCH_SIZE
 import com.tangem.features.foryou.impl.model.converter.availableAccountIds
@@ -164,7 +165,9 @@ internal class ForYouModel @Inject constructor(
     private val selectedPeriod = MutableStateFlow(value = ForYouPeriod.Day)
     private val selectedAppCurrencyFlow: StateFlow<AppCurrency> = createSelectedAppCurrencyFlow()
 
-    private val isPeriodDropdownEnabled: Boolean = forYouFeatureToggles.isPeriodDropdownEnabled
+    private val isPeriodDropdownEnabled: Boolean
+        get() = forYouFeatureToggles.isPeriodDropdownEnabled
+
     private val otherAssetSymbols = MutableStateFlow<Set<String>>(value = emptySet())
     private val loadingIndicatorSymbols = MutableStateFlow<Set<String>>(value = emptySet())
     private val requestedOtherIndicatorSymbols = mutableSetOf<String>()
@@ -179,11 +182,7 @@ internal class ForYouModel @Inject constructor(
             ForYouUM(
                 notifications = persistentListOf(),
                 periodPickerUM = forYouPeriodPickerItems(selected = ForYouPeriod.Day, onClick = ::onPeriodClick),
-                periodDropdown = if (isPeriodDropdownEnabled) {
-                    forYouPeriodDropdown(selected = ForYouPeriod.Day, onClick = ::onPeriodClick)
-                } else {
-                    null
-                },
+                periodDropdown = periodDropdownOrNull(selected = ForYouPeriod.Day),
                 earnOpportunities = EarnOpportunitiesUM.Loading(
                     tokenList = buildList<ForYouTokenListItemUM> {
                         repeat(5) { index ->
@@ -231,12 +230,9 @@ internal class ForYouModel @Inject constructor(
 
         initDefaultPortfolioSelection()
         closeSelectorOnSelectionApplied()
-        if (isPeriodDropdownEnabled) {
-            createTopAssetsIndicatorsFetchFlow().launchIn(modelScope)
-            createOtherAssetsIndicatorsFetchFlow().launchIn(modelScope)
-        } else {
-            createCoinIndicatorsFetchFlow().launchIn(modelScope)
-        }
+        createCoinIndicatorsFetchFlow().launchIn(modelScope)
+        createTopAssetsIndicatorsFetchFlow().launchIn(modelScope)
+        createOtherAssetsIndicatorsFetchFlow().launchIn(modelScope)
 
         // Expand/collapse clicks bypass the conversion pipeline below: they only patch isExpanded on the
         // affected item in the current state, so unaffected rows keep their instances and skip recomposition.
@@ -275,6 +271,7 @@ internal class ForYouModel @Inject constructor(
                 }
                 .associate { it.key to it.value }
 
+            val isDropdownEnabled = isPeriodDropdownEnabled
             val portfolioReviewUM = ForYouPortfolioReviewConverter(
                 appCurrency = selectedAppCurrencyFlow.value,
                 expandClick = ::onExpandPortfolioReviewClick,
@@ -286,12 +283,14 @@ internal class ForYouModel @Inject constructor(
                 timeframe = selectedPeriod.timeframe,
                 isBalanceHidden = isBalanceHidden,
                 isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
-                isOtherExpandable = isPeriodDropdownEnabled,
+                isOtherExpandable = isDropdownEnabled,
                 loadingIndicatorSymbols = loadingSymbols,
             ).convert(selectedPortfolio)
 
-            if (isPeriodDropdownEnabled) {
-                otherAssetSymbols.value = selectedPortfolio.accountCryptoCurrencyStatuses.otherAssetSymbols()
+            otherAssetSymbols.value = if (isDropdownEnabled) {
+                selectedPortfolio.accountCryptoCurrencyStatuses.otherAssetSymbols()
+            } else {
+                emptySet()
             }
 
             val earnOpportunitiesUM = ForYouEarnOpportunitiesConverter(
@@ -308,16 +307,18 @@ internal class ForYouModel @Inject constructor(
                 isBalanceHidden = isBalanceHidden,
             ).convert(selectedPortfolio)
 
-            uiState.update(
-                SetPortfolioReviewTransformer(
-                    selectedPortfolio = selectedPortfolio,
-                    portfolioReviewUM = portfolioReviewUM,
-                    earnOpportunitiesUM = earnOpportunitiesUM,
-                    portfolioFilter = portfolioFilterConverter.convert(selectedPortfolio),
-                    expandedPortfolioReviewAssetIds = expandedPortfolioReviewAssetIds::value,
-                    expandedEarnOpportunitiesAssetIds = expandedEarnOpportunitiesAssetIds::value,
-                ),
+            val setPortfolioReview = SetPortfolioReviewTransformer(
+                selectedPortfolio = selectedPortfolio,
+                portfolioReviewUM = portfolioReviewUM,
+                earnOpportunitiesUM = earnOpportunitiesUM,
+                portfolioFilter = portfolioFilterConverter.convert(selectedPortfolio),
+                expandedPortfolioReviewAssetIds = expandedPortfolioReviewAssetIds::value,
+                expandedEarnOpportunitiesAssetIds = expandedEarnOpportunitiesAssetIds::value,
             )
+            uiState.update { state ->
+                setPortfolioReview.transform(state)
+                    .copy(periodDropdown = periodDropdownOrNull(selected = selectedPeriod))
+            }
         }
             .flowOn(dispatchers.default)
             .launchIn(modelScope)
@@ -400,38 +401,38 @@ internal class ForYouModel @Inject constructor(
             userWalletsListRepository.selectedUserWallet,
             multiAccountStatusListSupplier.invokeAsMap(),
         ) { globalSelectedWallet, accountList ->
-            accountList[globalSelectedWallet?.walletId]?.flattenCurrencies().orEmpty()
-                .map { it.currency.symbol.uppercase() }
-                .distinct()
-                .sorted()
-        }
-            .distinctUntilChanged()
-            .onEach { symbols ->
-                if (symbols.isNotEmpty()) {
-                    fetchCoinIndicatorsUseCase(symbols = symbols)
-                }
+            if (isPeriodDropdownEnabled) {
+                emptyList()
+            } else {
+                accountList[globalSelectedWallet?.walletId]?.flattenCurrencies().orEmpty()
+                    .map { it.currency.symbol.uppercase() }
+                    .distinct()
+                    .sorted()
             }
+        }
+            .filter { it.isNotEmpty() }
+            .distinctUntilChanged()
+            .onEach { symbols -> fetchCoinIndicatorsUseCase(symbols = symbols) }
             .flowOn(dispatchers.default)
     }
 
     /**
-     * Fetches indicators for the symbols of the selected portfolio's top assets — the rows visible without
+     * Fetches indicators for the symbols of the selected portfolio's displayed assets — the rows visible without
      * expanding "Other". Unlike [createCoinIndicatorsFetchFlow] it follows the selected accounts (which may
      * span wallets), and leaves the rest to [createOtherAssetsIndicatorsFetchFlow].
      */
     private fun createTopAssetsIndicatorsFetchFlow(): Flow<Set<String>> {
         return selectedPortfolio
             .map { portfolio ->
-                portfolio.accountCryptoCurrencyStatuses
-                    .rankForYouAssets()
-                    .take(FOR_YOU_TOP_HOLDINGS_COUNT)
-                    .flatMap { (holdings, _) -> holdings.map { it.status.currency.symbol.uppercase() } }
-                    .toSortedSet()
+                if (isPeriodDropdownEnabled) {
+                    portfolio.accountCryptoCurrencyStatuses.displayedAssetSymbols()
+                } else {
+                    emptySet()
+                }
             }
+            .filter { it.isNotEmpty() }
             .distinctUntilChanged()
-            .onEach { symbols ->
-                if (symbols.isNotEmpty()) fetchCoinIndicatorsUseCase(symbols = symbols.toList())
-            }
+            .onEach { symbols -> fetchCoinIndicatorsUseCase(symbols = symbols.toList()) }
             .flowOn(dispatchers.default)
     }
 
@@ -446,7 +447,7 @@ internal class ForYouModel @Inject constructor(
             .distinctUntilChanged()
 
         return combine(otherAssetSymbols, isOtherExpanded) { symbols, isExpanded ->
-            if (isExpanded) symbols - requestedOtherIndicatorSymbols else emptySet()
+            if (isExpanded && isPeriodDropdownEnabled) symbols - requestedOtherIndicatorSymbols else emptySet()
         }
             .filter { it.isNotEmpty() }
             .onEach { symbols ->
@@ -596,6 +597,17 @@ internal class ForYouModel @Inject constructor(
         }
     }
 
+    private fun periodDropdownOrNull(selected: ForYouPeriod): ForYouPeriodDropdownUM? {
+        return if (isPeriodDropdownEnabled) {
+            forYouPeriodDropdown(
+                selected = selected,
+                onClick = ::onPeriodClick,
+            )
+        } else {
+            null
+        }
+    }
+
     private fun onPeriodClick(period: ForYouPeriod) {
         if (period == selectedPeriod.value) return
 
@@ -604,11 +616,7 @@ internal class ForYouModel @Inject constructor(
         uiState.update { state ->
             state.copy(
                 periodPickerUM = state.periodPickerUM.withSelected(period),
-                periodDropdown = if (isPeriodDropdownEnabled) {
-                    forYouPeriodDropdown(selected = period, onClick = ::onPeriodClick)
-                } else {
-                    null
-                },
+                periodDropdown = periodDropdownOrNull(selected = period),
             )
         }
         selectedPeriod.value = period

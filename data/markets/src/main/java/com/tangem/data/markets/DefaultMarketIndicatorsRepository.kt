@@ -36,7 +36,10 @@ internal class DefaultMarketIndicatorsRepository(
     ): Either<Throwable, Unit> = Either.catch {
         withContext(dispatchers.io) {
             val indicatorsParam = indicators?.map(::toRequestValue)?.toRequestParam()
-            val chunks = symbols?.takeIf { it.isNotEmpty() }?.chunkedByRequestLength() ?: listOf(null)
+            val chunks = symbols?.takeIf { it.isNotEmpty() }
+                ?.filter { it.length <= MAX_SYMBOLS_PARAM_LENGTH }
+                ?.chunkedByRequestLength()
+                ?: listOf(null)
 
             // A failed chunk must not discard the readings of the others, so every chunk is fetched
             // and merged, and the first failure is reported afterwards.
@@ -77,7 +80,11 @@ internal class DefaultMarketIndicatorsRepository(
         return takeIf { it.isNotEmpty() }?.joinToString(separator = ",")
     }
 
-    /** Splits symbols so that each chunk's comma-joined `symbols` param stays within [MAX_SYMBOLS_PARAM_LENGTH]. */
+    /**
+     * Splits symbols so that each chunk's comma-joined `symbols` param stays within [MAX_SYMBOLS_PARAM_LENGTH].
+     * Symbols longer than the limit never fit a request, so callers drop them first; an all-dropped list
+     * yields no chunks, i.e. no request (not the "all coins" one).
+     */
     private fun List<String>.chunkedByRequestLength(): List<List<String>> {
         val chunks = mutableListOf<MutableList<String>>()
         var currentLength = 0
