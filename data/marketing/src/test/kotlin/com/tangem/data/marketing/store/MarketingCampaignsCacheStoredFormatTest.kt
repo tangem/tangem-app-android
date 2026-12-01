@@ -1,14 +1,12 @@
 package com.tangem.data.marketing.store
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.adapter
 import com.tangem.datasource.api.marketing.models.BannerDto
 import com.tangem.datasource.api.marketing.models.CampaignDto
 import com.tangem.datasource.api.marketing.models.CampaignTokenDto
 import com.tangem.datasource.api.marketing.models.MarketingCampaignsCacheEntry
 import com.tangem.datasource.api.marketing.models.MarketingCampaignsResponse
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import org.junit.jupiter.api.Test
@@ -17,33 +15,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Guards the stored format of the marketing campaigns cache: files written by the Moshi serializer must read back
- * unchanged after the store moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still
- * used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the marketing campaigns cache: files written by the Moshi serializer before the store
+ * moved to kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MarketingCampaignsCacheStoredFormatTest {
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN cache WHEN encoded by Moshi THEN matches the stored format`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Map<String, MarketingCampaignsCacheEntry>>().toJson(model.value)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN stored format WHEN decoded by Moshi THEN cache is kept`(model: FormatModel) {
-        // Act
-        val actual = legacyDataStoreMoshi.adapter<Map<String, MarketingCampaignsCacheEntry>>().fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.value)
-    }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -69,7 +45,7 @@ internal class MarketingCampaignsCacheStoredFormatTest {
     }
 
     @Test
-    fun `GIVEN file stored before glow existed WHEN read by Moshi and DataStore THEN glow is off`() {
+    fun `GIVEN file stored before glow existed WHEN read from DataStore THEN glow is off`() {
         // Arrange
         val json = """{"promo":{"response":{"campaigns":[{"id":7,"type":"promo","priority":1,""" +
             """"banner":{"uiType":"small","dismissible":false}}]}}}"""
@@ -85,12 +61,10 @@ internal class MarketingCampaignsCacheStoredFormatTest {
         )
 
         // Act
-        val fromMoshi = legacyDataStoreMoshi.adapter<Map<String, MarketingCampaignsCacheEntry>>().fromJson(json)
-        val fromDataStore = readStoredJson(json = json, defaultValue = emptyMap<String, MarketingCampaignsCacheEntry>())
+        val actual = readStoredJson(json = json, defaultValue = emptyMap<String, MarketingCampaignsCacheEntry>())
 
         // Assert
-        assertThat(fromMoshi).isEqualTo(expected)
-        assertThat(fromDataStore).isEqualTo(expected)
+        assertThat(actual).isEqualTo(expected)
     }
 
     private fun provideTestModels() = listOf(
