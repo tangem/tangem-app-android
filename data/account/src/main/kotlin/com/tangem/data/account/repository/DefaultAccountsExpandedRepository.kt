@@ -11,6 +11,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 internal class DefaultAccountsExpandedRepository constructor(
@@ -80,6 +81,6 @@ internal class DefaultAccountsExpandedRepository constructor(
 
 @Serializable
 internal data class AccountsExpandedDTO(
-    val accountId: String,
-    val isExpanded: Boolean,
+    @SerialName("accountId") val accountId: String,
+    @SerialName("isExpanded") val isExpanded: Boolean,
 )
