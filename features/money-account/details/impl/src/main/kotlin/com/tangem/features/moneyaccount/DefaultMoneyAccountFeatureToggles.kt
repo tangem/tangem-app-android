@@ -20,4 +20,7 @@ internal class DefaultMoneyAccountFeatureToggles @Inject constructor(
         get() = featureTogglesManager.isFeatureEnabled(
             toggle = FeatureToggles.AND_20000_BANK_WITHDRAW_FEE_BREAKDOWN_ENABLED,
         )
+
+    override val isEurEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(toggle = FeatureToggles.AND_20274_MONEY_ACCOUNT_EUR_ENABLED)
 }

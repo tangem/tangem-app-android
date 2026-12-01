@@ -50,5 +50,9 @@
     {
         "name": "AND_19703_PAY_SUPPORT_ADDRESS_CHIP_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_20274_MONEY_ACCOUNT_EUR_ENABLED",
+        "version": "undefined"
     }
 ]
