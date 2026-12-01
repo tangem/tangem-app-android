@@ -44,3 +44,17 @@ inline fun <reified T> assertEncodesLikeMoshi(
 
     assertWithMessage("kotlinx encoded different JSON than Moshi").that(actual).isEqualTo(expected)
 }
+
+/** Asserts that kotlinx, like [moshi], rejects [payload]. */
+@OptIn(ExperimentalStdlibApi::class)
+inline fun <reified T> assertFailsToDecodeLikeMoshi(
+    payload: String,
+    moshi: Moshi = legacyNetworkMoshi(),
+    json: Json = NetworkJsonFactory.create(),
+) {
+    val moshiError = runCatching { moshi.adapter<T>(typeOf<T>().javaType).fromJson(payload) }.exceptionOrNull()
+    val error = runCatching { json.decodeFromString(json.serializersModule.serializer<T>(), payload) }.exceptionOrNull()
+
+    assertWithMessage("Moshi decoded the payload").that(moshiError).isNotNull()
+    assertWithMessage("kotlinx decoded a payload Moshi rejects").that(error).isNotNull()
+}

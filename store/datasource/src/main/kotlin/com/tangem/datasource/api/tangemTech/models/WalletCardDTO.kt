@@ -1,5 +1,8 @@
 package com.tangem.datasource.api.tangemTech.models
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import kotlinx.serialization.SerialName
@@ -30,7 +33,9 @@ data class WalletCardDTO(
 ) {
 
     /** Role of a card within the wallet */
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = Role.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class Role {
         @SerialName("primary")
@@ -44,6 +49,9 @@ data class WalletCardDTO(
         @SerialName("backup2")
         @Json(name = "backup2")
         BACKUP_2,
+        ;
+
+        object Serializer : StrictEnumSerializer<Role>(generatedSerializer())
     }
 
     /** Backup state of a card */
