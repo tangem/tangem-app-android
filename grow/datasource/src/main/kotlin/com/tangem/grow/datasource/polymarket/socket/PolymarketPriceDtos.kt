@@ -32,8 +32,6 @@ class PolymarketPriceAuthDto(
     @SerialName("op")
     val operation: String = "auth"
 
-    override fun toString(): String = "PolymarketPriceAuthDto(credentials=REDACTED)"
-
     @Serializable
     data class Credentials(
         @SerialName("apiKey") val apiKey: String,
@@ -121,6 +119,5 @@ data class PolymarketPriceMessageDto(
 
     companion object {
         const val OP_ERROR = "error"
-        const val CODE_CHAINLINK_KEY_REQUIRED = "chainlink_key_required"
     }
 }

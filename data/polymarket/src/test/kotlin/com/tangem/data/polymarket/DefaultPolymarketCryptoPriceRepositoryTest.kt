@@ -223,7 +223,10 @@ internal class DefaultPolymarketCryptoPriceRepositoryTest {
 
     /** Watched the way the socket watches its credentials while it has collectors. */
     private fun TestScope.createCredentialsSource(): DefaultPolymarketPriceCredentialsSource {
-        val source = DefaultPolymarketPriceCredentialsSource(TestAppCoroutineScope(backgroundScope.coroutineContext))
+        val source = DefaultPolymarketPriceCredentialsSource(
+            appScope = TestAppCoroutineScope(backgroundScope.coroutineContext),
+            chainlinkApiKey = MutableStateFlow(null),
+        )
         backgroundScope.launch { source.authorization.collect {} }
         return source
     }

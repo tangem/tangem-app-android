@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -58,40 +59,44 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             seen += source.authorization.value
 
             // Assert
-            assertThat(seen).containsExactly(FIRST, SECOND, FIRST, FIRST).inOrder()
+            assertThat(seen).containsExactly(
+                Authorization(FIRST),
+                Authorization(SECOND),
+                Authorization(FIRST),
+                Authorization(FIRST),
+            ).inOrder()
         }
 
     @Test
-    fun `GIVEN active observer with Chainlink key WHEN a newer observer has none THEN the key is preserved`() =
-        runTest {
-            // Arrange
-            val source = createSource()
-            watch(source)
-            val firstWithKey = FIRST.copy(chainlinkApiKey = "cl-key")
-            val rotatedKey = SECOND.copy(chainlinkApiKey = "cl-key-2")
-            val seen = mutableListOf<Authorization?>()
-            val secondLeaves = CompletableDeferred<Unit>()
+    fun `GIVEN active observer WHEN the Chainlink key changes THEN authorization updates reactively`() = runTest {
+        // Arrange
+        val chainlinkKey = MutableStateFlow<String?>(null)
+        val source = createSource(chainlinkKey)
+        watch(source)
+        val seen = mutableListOf<Authorization?>()
 
-            // Act
-            backgroundScope.launch { source.authorize(firstWithKey) { awaitCancellation() } }
-            runCurrent()
-            seen += source.authorization.value
-            launch { source.authorize(SECOND) { secondLeaves.await() } }
-            runCurrent()
-            seen += source.authorization.value
-            secondLeaves.complete(Unit)
-            runCurrent()
-            backgroundScope.launch { source.authorize(rotatedKey) { awaitCancellation() } }
-            runCurrent()
-            seen += source.authorization.value
+        // Act
+        backgroundScope.launch { source.authorize(FIRST) { awaitCancellation() } }
+        runCurrent()
+        seen += source.authorization.value
+        chainlinkKey.value = "cl-key"
+        runCurrent()
+        seen += source.authorization.value
+        chainlinkKey.value = "cl-key-2"
+        runCurrent()
+        seen += source.authorization.value
+        chainlinkKey.value = null
+        runCurrent()
+        seen += source.authorization.value
 
-            // Assert
-            assertThat(seen).containsExactly(
-                firstWithKey,
-                SECOND.copy(chainlinkApiKey = "cl-key"),
-                rotatedKey,
-            ).inOrder()
-        }
+        // Assert
+        assertThat(seen).containsExactly(
+            Authorization(FIRST, chainlinkApiKey = null),
+            Authorization(FIRST, chainlinkApiKey = "cl-key"),
+            Authorization(FIRST, chainlinkApiKey = "cl-key-2"),
+            Authorization(FIRST, chainlinkApiKey = null),
+        ).inOrder()
+    }
 
     @Test
     fun `GIVEN one wallet observes twice around another WHEN its newest observer leaves THEN the other authorizes`() =
@@ -113,8 +118,8 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             runCurrent()
 
             // Assert
-            assertThat(whileNewestObserves).isEqualTo(FIRST)
-            assertThat(source.authorization.value).isEqualTo(SECOND)
+            assertThat(whileNewestObserves).isEqualTo(Authorization(FIRST))
+            assertThat(source.authorization.value).isEqualTo(Authorization(SECOND))
         }
 
     @Test
@@ -136,7 +141,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
             runCurrent()
 
             // Assert
-            assertThat(keptForIdleTail).isEqualTo(FIRST)
+            assertThat(keptForIdleTail).isEqualTo(Authorization(FIRST))
             assertThat(afterSocketLeft).isNull()
             assertThat(seenAgain).containsExactly(null)
         }
@@ -155,7 +160,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
         runCurrent()
 
         // Assert
-        assertThat(source.authorization.value).isEqualTo(SECOND)
+        assertThat(source.authorization.value).isEqualTo(Authorization(SECOND))
     }
 
     @Test
@@ -172,11 +177,15 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
 
             // Assert
             assertThat(failure).hasMessageThat().isEqualTo("boom")
-            assertThat(source.authorization.value).isEqualTo(SECOND)
+            assertThat(source.authorization.value).isEqualTo(Authorization(SECOND))
         }
 
-    private fun TestScope.createSource() =
-        DefaultPolymarketPriceCredentialsSource(TestAppCoroutineScope(backgroundScope.coroutineContext))
+    private fun TestScope.createSource(
+        chainlinkKey: MutableStateFlow<String?> = MutableStateFlow(null),
+    ) = DefaultPolymarketPriceCredentialsSource(
+        appScope = TestAppCoroutineScope(backgroundScope.coroutineContext),
+        chainlinkApiKey = chainlinkKey,
+    )
 
     private fun TestScope.watch(source: DefaultPolymarketPriceCredentialsSource): Job {
         val socket = backgroundScope.launch { source.authorization.collect {} }
@@ -185,9 +194,7 @@ internal class DefaultPolymarketPriceCredentialsSourceTest {
     }
 
     private companion object {
-        val FIRST = Authorization(Credentials(apiKey = "first-key", secret = "first-secret", passphrase = "first-pass"))
-        val SECOND = Authorization(
-            Credentials(apiKey = "second-key", secret = "second-secret", passphrase = "second-pass"),
-        )
+        val FIRST = Credentials(apiKey = "first-key", secret = "first-secret", passphrase = "first-pass")
+        val SECOND = Credentials(apiKey = "second-key", secret = "second-secret", passphrase = "second-pass")
     }
 }
