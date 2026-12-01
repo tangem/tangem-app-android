@@ -26,14 +26,29 @@ import com.tangem.grow.datasource.stakekit.models.response.model.transaction.Sta
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertDecodesLikeMoshi
 import com.tangem.test.core.network.assertFailsToDecodeLikeMoshi
+import com.tangem.test.core.network.assertWireNamesLikeMoshi
 import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import kotlin.reflect.KClass
 
 internal class GrowApisMoshiParityTest {
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WireNames {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN Grow API WHEN compare property and enum names THEN kotlinx uses the Moshi ones`(api: KClass<*>) {
+            assertWireNamesLikeMoshi(api)
+        }
+
+        private fun provideTestModels(): List<KClass<*>> = GROW_APIS
+    }
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)

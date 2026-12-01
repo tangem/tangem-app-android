@@ -31,22 +31,24 @@ internal class GrowApisSerializationTest {
         assertRetrofitApiSerializable(api)
     }
 
-    private fun provideTestModels(): List<KClass<*>> = listOf(
-        MoonPayApi::class,
-        GaslessTxServiceApi::class,
-        GaslessTxServiceApiV2::class,
-        TronGaslessApi::class,
-        SolanaGaslessApi::class,
-        TangemExpressApi::class,
-        OnrampApi::class,
-        StakeKitApi::class,
-        YieldSupplyApi::class,
-        YieldIncentivesApi::class,
-        P2PEthPoolApi::class,
-        PolymarketApi::class,
-        PolymarketBridgeApi::class,
-        PolymarketDataApi::class,
-        PolymarketRelayerApi::class,
-        PolymarketClobApi::class,
-    )
+    private fun provideTestModels(): List<KClass<*>> = GROW_APIS
 }
+
+internal val GROW_APIS: List<KClass<*>> = listOf(
+    MoonPayApi::class,
+    GaslessTxServiceApi::class,
+    GaslessTxServiceApiV2::class,
+    TronGaslessApi::class,
+    SolanaGaslessApi::class,
+    TangemExpressApi::class,
+    OnrampApi::class,
+    StakeKitApi::class,
+    YieldSupplyApi::class,
+    YieldIncentivesApi::class,
+    P2PEthPoolApi::class,
+    PolymarketApi::class,
+    PolymarketBridgeApi::class,
+    PolymarketDataApi::class,
+    PolymarketRelayerApi::class,
+    PolymarketClobApi::class,
+)
