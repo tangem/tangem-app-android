@@ -366,25 +366,30 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun providePolymarketBridgeApi(factory: RetrofitFactory): PolymarketBridgeApi {
+    fun providePolymarketBridgeApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketBridgeApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketBridge.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketApi(factory: RetrofitFactory): PolymarketApi {
+    fun providePolymarketApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): PolymarketApi {
         // Polymarket BFF Discovery lives on the main Tangem gateway — reuse the TangemTech config.
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -404,37 +409,49 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun providePolymarketDataApi(factory: RetrofitFactory): PolymarketDataApi {
+    fun providePolymarketDataApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketDataApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketData.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketRelayerApi(factory: RetrofitFactory): PolymarketRelayerApi {
+    fun providePolymarketRelayerApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketRelayerApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketRelayer.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketClobApi(factory: RetrofitFactory): PolymarketClobApi {
+    fun providePolymarketClobApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketClobApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketClob.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
                 shouldSaveLogs = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

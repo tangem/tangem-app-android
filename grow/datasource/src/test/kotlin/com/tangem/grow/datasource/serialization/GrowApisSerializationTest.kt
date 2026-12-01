@@ -8,6 +8,11 @@ import com.tangem.grow.datasource.gasless.SolanaGaslessApi
 import com.tangem.grow.datasource.gasless.TronGaslessApi
 import com.tangem.grow.datasource.moonpay.MoonPayApi
 import com.tangem.grow.datasource.onramp.OnrampApi
+import com.tangem.grow.datasource.polymarket.PolymarketApi
+import com.tangem.grow.datasource.polymarket.bridge.PolymarketBridgeApi
+import com.tangem.grow.datasource.polymarket.clob.PolymarketClobApi
+import com.tangem.grow.datasource.polymarket.data.PolymarketDataApi
+import com.tangem.grow.datasource.polymarket.relayer.PolymarketRelayerApi
 import com.tangem.grow.datasource.stakekit.StakeKitApi
 import com.tangem.grow.datasource.yield.YieldIncentivesApi
 import com.tangem.grow.datasource.yield.YieldSupplyApi
@@ -38,5 +43,10 @@ internal class GrowApisSerializationTest {
         YieldSupplyApi::class,
         YieldIncentivesApi::class,
         P2PEthPoolApi::class,
+        PolymarketApi::class,
+        PolymarketBridgeApi::class,
+        PolymarketDataApi::class,
+        PolymarketRelayerApi::class,
+        PolymarketClobApi::class,
     )
 }

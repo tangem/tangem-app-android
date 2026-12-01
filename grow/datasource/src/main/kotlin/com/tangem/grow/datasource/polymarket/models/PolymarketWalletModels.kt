@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import com.tangem.core.remote.json.SkipMalformedElementsSerializer
 import com.tangem.core.remote.moshi.SkipMalformedElements
+import kotlinx.serialization.Serializable
 
 /**
  * Response of `GET /api/predictions/v1/wallet` (BFF `WalletStatusResponse`).
@@ -12,16 +14,19 @@ import com.tangem.core.remote.moshi.SkipMalformedElements
  * @property sessionKeys every session key of the wallet in every status, newest first; empty or `null` on a lookup
  *  by `ownerAddress` and from a backend that predates session keys.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketWalletStatusResponse(
     @Json(name = "depositWalletAddress") val depositWalletAddress: String?,
     @Json(name = "status") val status: String,
     @SkipMalformedElements
     @Json(name = "sessionKeys")
-    val sessionKeys: List<PolymarketSessionKeyDto>? = emptyList(),
+    val sessionKeys: @Serializable(with = SkipMalformedElementsSerializer::class) List<PolymarketSessionKeyDto>? =
+        emptyList(),
 )
 
 /** Body of `POST /api/predictions/v1/wallet/deploy` (BFF `DeployRequest`). */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketWalletDeployRequest(
     @Json(name = "ownerAddress") val ownerAddress: String,
@@ -30,6 +35,7 @@ data class PolymarketWalletDeployRequest(
 )
 
 /** Body of `POST /api/predictions/v1/wallet/approvals` (BFF `ApprovalsRequest`) — the fully-signed batch. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketWalletApprovalsRequest(
     @Json(name = "ownerAddress") val ownerAddress: String,
@@ -41,6 +47,7 @@ data class PolymarketWalletApprovalsRequest(
 )
 
 /** BFF `ApprovalCall`. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketApprovalCallDto(
     @Json(name = "target") val target: String,
@@ -49,6 +56,7 @@ data class PolymarketApprovalCallDto(
 )
 
 /** Success/accepted body of the deploy & approvals endpoints (BFF `WalletOperationResponse`). */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketWalletOperationResponse(
     @Json(name = "status") val status: String,
@@ -60,6 +68,7 @@ data class PolymarketWalletOperationResponse(
  *
  * @property reason machine-readable cause, e.g. `SESSION_KEY_BUSY`; absent on a `401` and on older endpoints
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ProblemDetailResponse(
     @Json(name = "status") val status: Int?,

@@ -2,6 +2,7 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Answer of `GET /positions/redeem/call`.
@@ -10,6 +11,7 @@ import com.squareup.moshi.JsonClass
  * them. [target], [value] and [data] are the pre-V2 shape of the same answer and repeat `calls[0]`; a backend
  * that predates [calls] sends only them.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketRedeemCallResponse(
     @Json(name = "version") val version: String? = null,
