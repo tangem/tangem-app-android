@@ -5,6 +5,7 @@ import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.OnrampTransaction
 import com.tangem.domain.jointaccount.model.FinishedJointOperation
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
 
@@ -15,7 +16,7 @@ import com.tangem.domain.tangempay.model.TangemPayTxHistoryItem
  *  - [OnChainTx] — a blockchain transaction (the pagination backbone).
  *  - [ExpressTx] — an exchange (swap) or onramp operation persisted by the express sync. It may be a
  *    standalone live row (no on-chain leg loaded yet) or enriched with its matched on-chain leg.
- *  - [JointOperationTx] — a finished joint account transfer, standalone or enriched the same way.
+ *  - [JointOperationTx] — a finished joint account operation, standalone or enriched the same way.
  */
 sealed interface TxHistoryInfo {
 
@@ -177,19 +178,40 @@ sealed interface ExpressTx : TxHistoryInfo {
 }
 
 /**
- * A history row backed by a finished joint account transfer of the viewed currency. Its votes live only on the
+ * A history row backed by a finished joint account operation over the viewed currency. Its votes live only on the
  * backend, so the row exists even when the chain has nothing to show: a cancelled operation, or a failure before the
  * chain. Once the relayer transaction is in the loaded page it is matched by [FinishedJointOperation.txHash] and
- * carried as [txInfo] for the block time and fee only: a mined relayer transaction does not mean the transfer went
+ * carried as [txInfo] for the block time and fee only: a mined relayer transaction does not mean the operation went
  * through, [FinishedJointOperation.status] does.
  *
- * @property transfer what the operation moved, decoded from its Safe transaction
+ * Sealed over what the Safe transaction did, so a cell that reads a recipient or an amount cannot be handed a Yield
+ * Mode operation by mistake.
  */
-data class JointOperationTx(
-    val operation: FinishedJointOperation,
-    val transfer: JointOperationTransfer,
-    val txInfo: OnChainTx?,
-) : TxHistoryInfo {
+sealed interface JointOperationTx : TxHistoryInfo {
+
+    val operation: FinishedJointOperation
+    val txInfo: OnChainTx?
+
     override val txId: String get() = operation.operationId
     override val timestampMillis: Long get() = txInfo?.timestampMillis ?: operation.finishedAtMillis
+
+    fun withTxInfo(txInfo: OnChainTx): JointOperationTx
+
+    /** @property transfer what the operation moved, decoded from its Safe transaction */
+    data class Transfer(
+        override val operation: FinishedJointOperation,
+        val transfer: JointOperationTransfer,
+        override val txInfo: OnChainTx?,
+    ) : JointOperationTx {
+        override fun withTxInfo(txInfo: OnChainTx): JointOperationTx = copy(txInfo = txInfo)
+    }
+
+    /** @property yield the Yield Mode operation over the viewed token, decoded from its Safe transaction */
+    data class Yield(
+        override val operation: FinishedJointOperation,
+        val yield: JointOperationYield,
+        override val txInfo: OnChainTx?,
+    ) : JointOperationTx {
+        override fun withTxInfo(txInfo: OnChainTx): JointOperationTx = copy(txInfo = txInfo)
+    }
 }
