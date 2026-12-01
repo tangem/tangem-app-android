@@ -8,6 +8,7 @@ import androidx.work.WorkRequest
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.navigation.Router
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.error.LockWalletsError
@@ -46,6 +47,7 @@ internal class LockUserWalletsTimerTest {
     private val clearAllHotWalletContextualUnlockUseCase: ClearAllHotWalletContextualUnlockUseCase =
         mockk(relaxed = true)
     private val passwordRequester: HotWalletPasswordRequester = mockk(relaxUnitFun = true)
+    private val analyticsSessionHandler: AnalyticsSessionHandler = mockk(relaxed = true)
     private val rootRouter: Router = mockk(relaxed = true)
     private val workManager: WorkManager = mockk(relaxed = true)
     private val owner: LifecycleOwner = mockk()
@@ -57,6 +59,7 @@ internal class LockUserWalletsTimerTest {
             userWalletsListRepository,
             clearAllHotWalletContextualUnlockUseCase,
             passwordRequester,
+            analyticsSessionHandler,
             rootRouter,
             workManager,
         )
@@ -88,6 +91,7 @@ internal class LockUserWalletsTimerTest {
             verify(exactly = 1) { workManager.cancelAllWorkByTag(LockTimerWorker.TAG) }
             coVerify(exactly = 1) { passwordRequester.dismiss() }
             verify(exactly = 1) { clearAllHotWalletContextualUnlockUseCase.invoke() }
+            verify(exactly = 1) { analyticsSessionHandler.onLockScreenShown() }
             verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry, onComplete = any()) }
             coVerify(exactly = 1) { settingsRepository.setShouldOpenWelcomeScreenOnResume(value = false) }
         }
@@ -105,6 +109,7 @@ internal class LockUserWalletsTimerTest {
             // Assert
             verify(exactly = 1) { workManager.cancelAllWorkByTag(LockTimerWorker.TAG) }
             verify(exactly = 0) { rootRouter.replaceAll(*anyVararg(), onComplete = any()) }
+            verify(exactly = 0) { analyticsSessionHandler.onLockScreenShown() }
             coVerify(exactly = 0) { settingsRepository.setShouldOpenWelcomeScreenOnResume(any()) }
         }
     }
@@ -123,6 +128,7 @@ internal class LockUserWalletsTimerTest {
 
             // Assert
             coVerify(exactly = 1) { userWalletsListRepository.lockAllWallets() }
+            verify(exactly = 1) { analyticsSessionHandler.onLockScreenShown() }
             verify(exactly = 1) { rootRouter.replaceAll(WelcomeFeatureEntry, onComplete = any()) }
         }
 
@@ -315,6 +321,7 @@ internal class LockUserWalletsTimerTest {
         userWalletsListRepository = userWalletsListRepository,
         clearAllHotWalletContextualUnlockUseCase = clearAllHotWalletContextualUnlockUseCase,
         passwordRequester = passwordRequester,
+        analyticsSessionHandler = analyticsSessionHandler,
         appScope = TestAppCoroutineScope(backgroundScope.coroutineContext),
         dispatchers = createTestingCoroutineDispatcherProvider(),
     )

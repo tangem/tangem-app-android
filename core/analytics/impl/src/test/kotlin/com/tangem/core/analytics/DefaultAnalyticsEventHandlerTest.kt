@@ -10,6 +10,7 @@ import com.tangem.core.analytics.api.AnalyticsUserPropertiesHandler
 import com.tangem.core.analytics.api.ParamsInterceptor
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.ExceptionAnalyticsEvent
+import com.tangem.core.analytics.models.OncePerSignInSessionEvent
 import com.tangem.core.analytics.models.OneTimePerSessionEvent
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import dagger.Lazy
@@ -120,6 +121,102 @@ internal class DefaultAnalyticsEventHandlerTest {
             // Assert
             verify(exactly = 1) { plainHandler.send(any()) }
         }
+
+        @Test
+        fun `GIVEN sign-in session event WHEN sent twice in one session THEN handlers receive it once`() =
+            runTest {
+                // Arrange
+                val handler = createHandler()
+
+                // Act
+                handler.send(OncePerSignInSessionTestEvent(id = "a"))
+                handler.send(OncePerSignInSessionTestEvent(id = "a"))
+                handler.send(OncePerSignInSessionTestEvent(id = "b"))
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 2) { plainHandler.send(any()) }
+            }
+
+        @Test
+        fun `GIVEN sign-in session event sent WHEN lock screen shown and signed in again THEN it is sent again`() = runTest {
+            // Arrange
+            val handler = createHandler()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+
+            // Act
+            handler.onLockScreenShown()
+            handler.onSignedIn()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 2) { plainHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN sign-in session event sent WHEN sent while lock screen shown THEN it is dropped`() = runTest {
+            // Arrange
+            val handler = createHandler()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+
+            // Act
+            handler.onLockScreenShown()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { plainHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN lock screen shown WHEN event first sent before sign-in THEN it is sent once after`() =
+            runTest {
+                // Arrange
+                val handler = createHandler()
+                handler.onLockScreenShown()
+
+                // Act
+                handler.send(OncePerSignInSessionTestEvent(id = "a"))
+                handler.onSignedIn()
+                handler.send(OncePerSignInSessionTestEvent(id = "a"))
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { plainHandler.send(any()) }
+            }
+
+        @Test
+        fun `GIVEN sign-in session event sent WHEN signed in again without lock THEN it is sent again`() = runTest {
+            // Arrange
+            val handler = createHandler()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+
+            // Act
+            handler.onSignedIn()
+            handler.send(OncePerSignInSessionTestEvent(id = "a"))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 2) { plainHandler.send(any()) }
+        }
+
+        @Test
+        fun `GIVEN one-time-per-session event sent WHEN lock screen shown and signed in again THEN it is not sent again`() =
+            runTest {
+                // Arrange
+                val handler = createHandler()
+                handler.send(OneTimePerSessionTestEvent())
+
+                // Act
+                handler.onLockScreenShown()
+                handler.onSignedIn()
+                handler.send(OneTimePerSessionTestEvent())
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) { plainHandler.send(any()) }
+            }
 
         @Test
         fun `GIVEN static and added interceptors WHEN send THEN applicable ones enrich params`() = runTest {
@@ -316,5 +413,12 @@ internal class DefaultAnalyticsEventHandlerTest {
         OneTimePerSessionEvent {
 
         override val oneTimeEventId: String = "one-time"
+    }
+
+    private class OncePerSignInSessionTestEvent(id: String) :
+        AnalyticsEvent(category = "Test", event = "SignInSession"),
+        OncePerSignInSessionEvent {
+
+        override val oneTimeEventId: String = id
     }
 }
