@@ -6,7 +6,7 @@ import arrow.core.raise.ensure
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.core.remote.response.decode
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.promo.converter.PromoCampaignV3Converter
@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal class DefaultPromoRepository(
     private val tangemApi: TangemTechApi,
-    private val errorBodyDecoder: NetworkErrorBodyDecoder,
+    private val errorBodyDecoder: NetworkJsonDecoder,
     private val campaignsStore: RuntimeSharedStore<Map<UserWalletId, List<PromoCampaign>>>,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PromoRepository {

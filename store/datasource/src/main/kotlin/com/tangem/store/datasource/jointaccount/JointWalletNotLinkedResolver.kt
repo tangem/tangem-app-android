@@ -1,12 +1,12 @@
 package com.tangem.store.datasource.jointaccount
 
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonDecoder
 import com.tangem.core.remote.response.decode
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.store.datasource.jointaccount.models.JointAccountErrorDto
 
-class JointWalletNotLinkedResolver(private val errorBodyDecoder: NetworkErrorBodyDecoder) {
+class JointWalletNotLinkedResolver(private val errorBodyDecoder: NetworkJsonDecoder) {
 
     fun isWalletNotLinked(error: Throwable): Boolean {
         if (error !is ApiResponseError.HttpException || error.code != Code.FORBIDDEN) return false

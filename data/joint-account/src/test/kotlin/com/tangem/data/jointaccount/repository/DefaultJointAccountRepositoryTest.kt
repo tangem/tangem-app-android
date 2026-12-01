@@ -4,7 +4,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.test.core.network.createNetworkErrorBodyDecoder
+import com.tangem.test.core.network.createNetworkJsonDecoder
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.core.remote.response.ApiResponseError
@@ -79,7 +79,7 @@ internal class DefaultJointAccountRepositoryTest {
         operationConverter = JointOperationConverter(safeTxConverter = SafeTxConverter()),
         store = store,
         dispatchers = TestingCoroutineDispatcherProvider(),
-        errorBodyDecoder = createNetworkErrorBodyDecoder(),
+        errorBodyDecoder = createNetworkJsonDecoder(),
     )
 
     @BeforeEach
