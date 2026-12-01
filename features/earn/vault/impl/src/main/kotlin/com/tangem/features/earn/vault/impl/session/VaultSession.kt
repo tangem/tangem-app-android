@@ -221,7 +221,7 @@ internal class VaultSession @AssistedInject constructor(
                 withdrawBlockOf(state, preparations.now())?.let { raise(it.toRejection()) }
                 // The withdrawn amount arrives only after the batch: the fee is paid from what the wallet holds now
                 ensure(feeValue <= balance) { EarnSessionError.InsufficientBalance }
-                VaultRequest.Withdrawal(plan.amount)
+                VaultRequest.Withdrawal(plan.amount).also { ensureValid(it, state) }
             }
         }
         // Checked here, right before signing: the flow calls execute straight after verify, so execute does not recheck
@@ -247,7 +247,8 @@ internal class VaultSession @AssistedInject constructor(
 
     /**
      * The confirmed fee covers only the confirmed calls and their gas, and the user confirmed the withdrawal mode:
-     * a withdrawal that turned queued may take days
+     * a withdrawal that turned queued may take days. Only a lower expected amount asks again: the position of
+     * an entire withdrawal grows with the yield between quotes
      */
     private fun isRepriced(old: VaultPlan, new: VaultPlan): Boolean {
         val oldGas = old.totalGasLimit
@@ -256,8 +257,11 @@ internal class VaultSession @AssistedInject constructor(
             oldGas == null ||
             newGas == null ||
             newGas > oldGas ||
-            new.withdrawMode != old.withdrawMode
+            new.withdrawMode != old.withdrawMode ||
+            isExpectedLower(old = old.expectedAmount, new = new.expectedAmount)
     }
+
+    private fun isExpectedLower(old: BigDecimal?, new: BigDecimal?): Boolean = old != null && new != null && new < old
 
     private suspend fun Raise<EarnSessionError>.ensureValid(request: VaultRequest, state: VaultMarketState) {
         when (request) {
@@ -267,8 +271,13 @@ internal class VaultSession @AssistedInject constructor(
                 if (minimum != null) ensure(request.amount >= minimum) { EarnSessionError.BelowMinimum(minimum) }
             }
             is VaultRequest.Withdrawal -> {
-                val withdrawn = request.amount ?: state.position.lastKnown()?.balance
+                val position = state.position.lastKnown()?.balance
+                val withdrawn = request.amount ?: position
                 ensure(withdrawn != null && withdrawn.signum() > 0) { EarnSessionError.Failed() }
+                // A position that shrank after the quote, e.g. from another device, would revert the redeem on-chain
+                if (request.amount != null && position != null) {
+                    ensure(request.amount <= position) { EarnSessionError.Failed() }
+                }
             }
         }
     }
