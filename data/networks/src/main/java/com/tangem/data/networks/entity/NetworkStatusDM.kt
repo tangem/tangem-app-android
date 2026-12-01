@@ -44,6 +44,7 @@ sealed interface NetworkStatusDM {
         override val selectedAddress: String,
         @SerialName("available_addresses")
         override val availableAddresses: Set<Address>,
+        @SerialName("amounts")
         val amounts: List<CurrencyAmount>,
         @SerialName("yield_supply_statuses")
         val yieldSupplyStatuses: List<YieldSupplyStatus>,
@@ -82,12 +83,15 @@ sealed interface NetworkStatusDM {
      */
     @Serializable
     data class ID(
+        @SerialName("value")
         val value: String,
     )
 
     @Serializable
     data class DerivationPath(
+        @SerialName("value")
         val value: String,
+        @SerialName("type")
         val type: Type,
     ) {
 
@@ -110,7 +114,9 @@ sealed interface NetworkStatusDM {
 
     @Serializable
     data class Address(
+        @SerialName("value")
         val value: String,
+        @SerialName("type")
         val type: Type,
     ) {
 
@@ -127,12 +133,15 @@ sealed interface NetworkStatusDM {
 
     @Serializable
     data class CurrencyAmount(
+        @SerialName("id")
         val id: CurrencyId,
+        @SerialName("amount")
         val amount: SerializedBigDecimal,
     )
 
     @Serializable
     data class YieldSupplyStatus(
+        @SerialName("id")
         val id: CurrencyId,
         @SerialName("is_active")
         val isActive: Boolean,
@@ -146,6 +155,7 @@ sealed interface NetworkStatusDM {
 
     @Serializable
     data class CurrencyId(
+        @SerialName("value")
         val value: String,
     ) {
 
