@@ -37,6 +37,8 @@ fun interface StackAnimation<C : Any, T : Any> {
  * @param predictiveBackParams a function that returns [PredictiveBackParams] for the specified [ChildStack],
  * or `null`. The predictive back gesture is enabled if the value returned for the specified [ChildStack]
  * is *not* `null`, and disabled if the returned value is `null`.
+ * @param isOverlay whether the child with this configuration lets the one below it show through. That child
+ * stays composed under it, with the [StackAnimator] [selector] gives it for [Direction.EXIT_BACK] held at its end.
  * @param selector provides an optional [StackAnimator] for the current [Child], other [Child], [Direction] and
  * `isPredictiveBack` flag.
  */
@@ -44,6 +46,7 @@ fun interface StackAnimation<C : Any, T : Any> {
 fun <C : Any, T : Any> stackAnimation(
     disableInputDuringAnimation: Boolean = true,
     predictiveBackParams: (ChildStack<C, T>) -> PredictiveBackParams? = { null },
+    isOverlay: (configuration: C) -> Boolean = { false },
     selector: (
         child: Child.Created<C, T>,
         otherChild: Child.Created<C, T>,
@@ -53,6 +56,7 @@ fun <C : Any, T : Any> stackAnimation(
 ): StackAnimation<C, T> = DefaultStackAnimation(
     isInputDisabledDuringAnimation = disableInputDuringAnimation,
     predictiveBackParams = predictiveBackParams,
+    isOverlay = isOverlay,
     selector = selector,
 )
 
@@ -73,5 +77,6 @@ fun <C : Any, T : Any> stackAnimation(
 ): StackAnimation<C, T> = DefaultStackAnimation(
     isInputDisabledDuringAnimation = disableInputDuringAnimation,
     predictiveBackParams = predictiveBackParams,
+    isOverlay = { false },
     selector = { _, _, _, _ -> animator },
 )
