@@ -1,15 +1,11 @@
 package com.tangem.data.nft.store
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.adapter
-import com.squareup.moshi.adapters.PolymorphicJsonAdapterFactory
 import com.tangem.blockchain.nft.models.NFTAsset
 import com.tangem.blockchain.nft.models.NFTCollection
 import com.tangem.core.remote.json.NetworkJsonFactory
 import com.tangem.data.nft.custom.NFTPriceId
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson
 import kotlinx.serialization.builtins.ListSerializer
@@ -22,31 +18,10 @@ import java.math.BigDecimal
 import java.math.BigInteger
 
 /**
- * Guards the stored format of the NFT collections and prices: files written by the Moshi serializer must read back
- * unchanged after the stores moved to kotlinx, and new writes keep that format, so the Moshi serializer that is still
- * used while the kotlinx DataStore toggle is off reads them too.
+ * Guards the stored format of the NFT collections and prices: files written by the Moshi serializer before the stores
+ * moved to kotlinx must read back unchanged, and new writes keep that format.
  */
-@OptIn(ExperimentalStdlibApi::class)
 internal class NFTStoredFormatTest {
-
-    /** The production Moshi tags NFT identifiers by `"bc"`, as registered in `BlockchainSDKFactoryModule`. */
-    private val moshi: Moshi = legacyDataStoreMoshi.newBuilder()
-        .add(
-            PolymorphicJsonAdapterFactory.of(NFTCollection.Identifier::class.java, "bc")
-                .withSubtype(NFTCollection.Identifier.EVM::class.java, "evm")
-                .withSubtype(NFTCollection.Identifier.TON::class.java, "ton")
-                .withSubtype(NFTCollection.Identifier.Solana::class.java, "sol")
-                .withDefaultValue(NFTCollection.Identifier.Unknown),
-        )
-        .add(
-            PolymorphicJsonAdapterFactory.of(NFTAsset.Identifier::class.java, "bc")
-                .withSubtype(NFTAsset.Identifier.EVM::class.java, "evm")
-                .withSubtype(NFTAsset.Identifier.TON::class.java, "ton")
-                .withSubtype(NFTAsset.Identifier.Solana::class.java, "sol")
-                .withDefaultValue(NFTAsset.Identifier.Unknown),
-        )
-        .add(SolanaIdentifierJsonAdapterFactory)
-        .build()
 
     private val json: Json = NetworkJsonFactory.create()
 
@@ -55,26 +30,6 @@ internal class NFTStoredFormatTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Collections {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN collections WHEN encoded by Moshi THEN matches the stored format`(model: CollectionsModel) {
-            // Act
-            val actual = moshi.adapter<List<NFTCollection>>().toJson(model.value)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.json)
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN stored format WHEN decoded by Moshi THEN collections are kept`(model: CollectionsModel) {
-            // Act
-            val actual = moshi.adapter<List<NFTCollection>>().fromJson(model.json)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.value)
-        }
 
         @ParameterizedTest
         @ProvideTestModels
@@ -131,26 +86,6 @@ internal class NFTStoredFormatTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN prices WHEN encoded by Moshi THEN matches the stored format`(model: PricesModel) {
-            // Act
-            val actual = moshi.adapter<List<NFTPriceId>>().toJson(model.value)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.json)
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN stored format WHEN decoded by Moshi THEN prices are kept`(model: PricesModel) {
-            // Act
-            val actual = moshi.adapter<List<NFTPriceId>>().fromJson(model.json)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.value)
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
         fun `GIVEN stored format WHEN read from DataStore THEN prices are kept`(model: PricesModel) {
             // Act
             val actual = readStoredJson(json = model.json, defaultValue = emptyList<NFTPriceId>())
@@ -200,23 +135,6 @@ internal class NFTStoredFormatTest {
 
             // Act
             val decoded = json.decodeFromString(NFTAssetIdentifierSerializer, legacyJson)
-
-            // Assert
-            assertThat(decoded).isEqualTo(
-                NFTAsset.Identifier.Solana(tokenAddress = "SoLtoken", tokenStandard = model.expected),
-            )
-        }
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun `GIVEN legacy token standard WHEN decoded by Moshi THEN standard is normalized`(
-            model: LegacyTokenStandardModel,
-        ) {
-            // Arrange
-            val legacyJson = """{"bc":"sol","tokenAddress":"SoLtoken","tokenStandard":${model.rawJson}}"""
-
-            // Act
-            val decoded = moshi.adapter(NFTAsset.Identifier::class.java).fromJson(legacyJson)
 
             // Assert
             assertThat(decoded).isEqualTo(
