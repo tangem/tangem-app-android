@@ -37,6 +37,7 @@ dependencies {
     implementation(projects.features.wallet.api)
     implementation(projects.features.yieldSupply.api)
     implementation(projects.features.polymarket.api)
+    implementation(projects.features.swap.api)
 
     /* Data */
     implementation(projects.data.common)

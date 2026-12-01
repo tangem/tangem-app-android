@@ -3,14 +3,17 @@ package com.tangem.features.feed.components.market.details.portfolioblock.ui
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +37,12 @@ import com.tangem.core.ui.ds.row.TangemRowContainer
 import com.tangem.core.ui.ds.row.TangemRowLayoutId
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.fade.TangemFade
+import com.tangem.core.ui.ds2.footer.TangemFooter
+import com.tangem.core.ui.ds2.row.TangemRow
+import com.tangem.core.ui.ds2.row.TangemRowText
+import com.tangem.core.ui.ds2.row.TangemRowTextRole
+import com.tangem.core.ui.ds2.row.TangemRowVerticalAlignment
+import com.tangem.core.ui.ds2.surface.TangemSurface
 import com.tangem.core.ui.extensions.*
 import com.tangem.core.ui.haptic.TangemHapticEffect
 import com.tangem.core.ui.res.LocalHapticManager
@@ -47,10 +56,22 @@ import com.tangem.features.feed.impl.R
 internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifier) {
     val screenHeightPx = with(LocalDensity.current) { LocalWindowSize.current.height.toPx() }
 
+    val footerState = state.takeIf { it is PortfolioBlockUM.GetToken || it is PortfolioBlockUM.Swap }
+    val isFloatingCardShown = state !is PortfolioBlockUM.Hidden && footerState == null
+
     Box(modifier = modifier) {
         AnimatedVisibility(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            visible = footerState != null,
+            enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 300)),
+        ) {
+            rememberLastNonNull(footerState)?.let { GetAndSwapFooter(state = it) }
+        }
+
+        AnimatedVisibility(
             modifier = Modifier.matchParentSize(),
-            visible = state !is PortfolioBlockUM.Hidden,
+            visible = isFloatingCardShown,
             enter = fadeIn(animationSpec = tween(durationMillis = 300)),
         ) {
             TangemFade(
@@ -64,7 +85,7 @@ internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifi
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(top = 16.dp),
-            visible = state !is PortfolioBlockUM.Hidden,
+            visible = isFloatingCardShown,
             enter = fadeIn(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
             exit = fadeOut(animationSpec = tween(durationMillis = 300)),
         ) {
@@ -89,7 +110,10 @@ internal fun PortfolioBlock(state: PortfolioBlockUM, modifier: Modifier = Modifi
                     is PortfolioBlockUM.AddToken -> AddTokenBlock(state)
                     is PortfolioBlockUM.Content -> ContentBlock(state)
                     is PortfolioBlockUM.Unsupported -> UnsupportedTokenBlock(state.tokenIcon)
-                    is PortfolioBlockUM.Hidden -> Unit
+                    is PortfolioBlockUM.Hidden,
+                    is PortfolioBlockUM.GetToken,
+                    is PortfolioBlockUM.Swap,
+                    -> Unit
                 }
             }
         }
@@ -144,6 +168,77 @@ private fun ContentBlock(state: PortfolioBlockUM.Content, modifier: Modifier = M
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun GetAndSwapFooter(state: PortfolioBlockUM, modifier: Modifier = Modifier) {
+    val getToken = state as? PortfolioBlockUM.GetToken
+    val swap = state as? PortfolioBlockUM.Swap
+    val displayedGetToken = rememberLastNonNull(getToken)
+    val hapticManager = LocalHapticManager.current
+
+    TangemFooter(
+        modifier = modifier,
+        extraTop = swap?.let { { SwapRow(state = it) } },
+    ) {
+        AnimatedVisibility(
+            visible = getToken != null,
+            enter = fadeIn(animationSpec = tween(durationMillis = 300)) + expandVertically(),
+            exit = fadeOut(animationSpec = tween(durationMillis = 300)) + shrinkVertically(),
+        ) {
+            if (displayedGetToken != null) {
+                TangemButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X12,
+                    text = resourceReference(R.string.get_token_title, wrappedList(displayedGetToken.tokenName)),
+                    onClick = {
+                        hapticManager.perform(TangemHapticEffect.View.ContextClick)
+                        displayedGetToken.onClick()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwapRow(state: PortfolioBlockUM.Swap, modifier: Modifier = Modifier) {
+    val hapticManager = LocalHapticManager.current
+
+    TangemSurface(
+        modifier = modifier.fillMaxWidth(),
+        isMaterial = true,
+        shape = CircleShape,
+        onClick = state.onRowClick,
+    ) {
+        TangemRow(
+            verticalAlignment = TangemRowVerticalAlignment.Center,
+            titleSlot = {
+                TangemRowText(
+                    text = state.totalBalance.orMaskWithStars(state.isBalanceHidden).resolveAnnotatedReference(),
+                    role = TangemRowTextRole.Title,
+                )
+            },
+            subtitleSlot = {
+                TangemRowText(
+                    text = resourceReference(R.string.markets_portfolio_block_subtitle),
+                    role = TangemRowTextRole.Subtitle,
+                )
+            },
+            endSlot = {
+                TangemButton(
+                    variant = TangemButton.Variant.Primary,
+                    size = TangemButton.Size.X9,
+                    text = resourceReference(R.string.common_swap),
+                    onClick = {
+                        hapticManager.perform(TangemHapticEffect.View.ContextClick)
+                        state.onSwapClick()
+                    },
+                )
+            },
+        )
     }
 }
 
@@ -278,6 +373,31 @@ private fun AddTokenPreview() {
             state = PortfolioBlockUM.AddToken(
                 tokenIcon = previewCoinIcon,
                 onAddClick = {},
+            ),
+        )
+    }
+}
+
+@Preview
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GetTokenPreview() {
+    TangemThemePreviewRedesign {
+        PortfolioBlock(state = PortfolioBlockUM.GetToken(tokenName = "Bitcoin", onClick = {}))
+    }
+}
+
+@Preview
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SwapPreview() {
+    TangemThemePreviewRedesign {
+        PortfolioBlock(
+            state = PortfolioBlockUM.Swap(
+                totalBalance = stringReference("$10,175.86"),
+                isBalanceHidden = false,
+                onRowClick = {},
+                onSwapClick = {},
             ),
         )
     }
