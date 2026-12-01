@@ -440,10 +440,8 @@ private fun VaultSendError.StepFailed.lastSentBeforeMainStep(batch: VerifiedVaul
 private val VerifiedVaultBatch.operation: VaultOperation
     get() = when (this) {
         is VerifiedVaultBatch.Deposit -> VaultOperation.Deposit
-        is VerifiedVaultBatch.Withdrawal,
-        // A single-step batch: no step can fail before its main one, so this never names a result
-        is VerifiedVaultBatch.Unwrap,
-        -> VaultOperation.Withdraw
+        is VerifiedVaultBatch.Withdrawal -> VaultOperation.Withdraw
+        is VerifiedVaultBatch.Unwrap -> VaultOperation.Unwrap
     }
 
 private fun EarnBlock.toRejection(): EarnSessionError = EarnSessionError.Rejected(reason)
