@@ -18,7 +18,7 @@ internal class PolymarketCryptoUpDownDtoTest {
                   "windowStart": "2026-01-01T10:00:00Z",
                   "priceFeed": {
                     "channel": "price.crypto.twap",
-                    "filter": { "symbol": "coinusd", "window_seconds": 60 }
+                    "filter": { "symbol": "coinusd", "provider": "chainlink", "window_seconds": 60 }
                   },
                   "priceToBeat": 123.456,
                   "finalPrice": null,
@@ -39,7 +39,11 @@ internal class PolymarketCryptoUpDownDtoTest {
             windowStart = "2026-01-01T10:00:00Z",
             priceFeed = PolymarketCryptoPriceFeedDto(
                 channel = "price.crypto.twap",
-                filter = PolymarketCryptoPriceFeedFilterDto(symbol = "coinusd", provider = null, windowSeconds = 60),
+                filter = PolymarketCryptoPriceFeedFilterDto(
+                    symbol = "coinusd",
+                    provider = "chainlink",
+                    windowSeconds = 60,
+                ),
             ),
             priceToBeat = 123.456,
             finalPrice = null,
