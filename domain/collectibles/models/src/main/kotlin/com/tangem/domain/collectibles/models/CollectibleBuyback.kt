@@ -64,5 +64,5 @@ data class PreparedBuyback(
 ) {
 
     val isFlagged: Boolean
-        get() = verdict == BuybackBlockaidVerdict.Warning || verdict == BuybackBlockaidVerdict.Malicious
+        get() = verdict == BuybackBlockaidVerdict.Malicious
 }
