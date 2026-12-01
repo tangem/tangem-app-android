@@ -103,7 +103,7 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
             } ?: persistentListOf(),
             isSending = state.isSending,
             isSendEnabled = draft.toOrderRequest() != null &&
-                (!draft.isConverting() || charge is BankWithdrawCharge.Quoted),
+                (!draft.isConverting() || draft.isQuotedWithinBalance(charge)),
             sendText = createSendText(draft = draft, charge = charge),
             isColdWallet = state.isColdWallet,
             onBackClick = callbacks.onBackClick,
@@ -242,6 +242,11 @@ internal class TangemPayBankWithdrawPreviewUMFactory(
     }
 
     private fun BankWithdrawDraft.isConverting(): Boolean = isNetworkFeeCharged && destination?.rail == BankRail.SPEI
+
+    private fun BankWithdrawDraft.isQuotedWithinBalance(charge: BankWithdrawCharge?): Boolean {
+        val balance = source?.fiatBalance ?: return false
+        return charge is BankWithdrawCharge.Quoted && charge.total(networkFee) <= balance
+    }
 
     private fun BankWithdrawDraft.totalText(charge: BankWithdrawCharge?): String? {
         val destination = destination ?: return null
