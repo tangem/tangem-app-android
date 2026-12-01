@@ -7,6 +7,7 @@ import com.tangem.grow.datasource.express.models.response.TxDetails
 import com.tangem.grow.datasource.express.models.response.TxType
 import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.test.core.ProvideTestModels
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -137,6 +138,40 @@ internal class ExpressDataConverterTest {
     )
 
     data class SlippageModel(val responseSlippage: BigDecimal?, val expected: BigDecimal?)
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class TxExtraId {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN response txExtraId WHEN convert THEN a blank one becomes null`(model: TxExtraIdModel) {
+            // Arrange
+            val txDetails = buildTxDetails(
+                txType = model.txType,
+                externalTxId = "ext-tx-id-1",
+                externalTxUrl = "https://explorer.example/tx/ext-tx-id-1",
+                txExtraId = model.responseTxExtraId,
+            )
+
+            // Act
+            val result = sut.convert(ExchangeDataResponseWithTxDetails(buildDataResponse(), txDetails))
+
+            // Assert
+            assertThat(result.transaction.txExtraId).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(TxType.SEND, TxType.SWAP).flatMap { txType ->
+            listOf(
+                TxExtraIdModel(txType = txType, responseTxExtraId = "12345", expected = "12345"),
+                TxExtraIdModel(txType = txType, responseTxExtraId = null, expected = null),
+                TxExtraIdModel(txType = txType, responseTxExtraId = "", expected = null),
+                TxExtraIdModel(txType = txType, responseTxExtraId = "  ", expected = null),
+            )
+        }
+    }
+
+    data class TxExtraIdModel(val txType: TxType, val responseTxExtraId: String?, val expected: String?)
 
     // -------------------------------------------------------------------------
     // Builders

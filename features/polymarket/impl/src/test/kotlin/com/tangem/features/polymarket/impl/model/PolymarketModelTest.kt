@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Test
 import arrow.core.right
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM
@@ -335,9 +335,11 @@ internal class PolymarketModelTest {
     }
 
     @Test
-    fun `GIVEN visible host WHEN another operation leaves signing THEN nothing is sent`() = runTest {
+    fun `GIVEN visible host WHEN extension leaves signing THEN extension in progress toast is sent once`() = runTest {
         // Arrange
         createVisibleModel(USER_WALLET_ID)
+        val message = slot<SnackbarMessage>()
+        every { messageSender.send(capture(message)) } returns Unit
 
         // Act
         run(USER_WALLET_ID, EXTEND.copy(stage = PolymarketSessionKeyOperationStage.SIGNING))
@@ -345,7 +347,9 @@ internal class PolymarketModelTest {
         run(USER_WALLET_ID, EXTEND.copy(stage = PolymarketSessionKeyOperationStage.AUTHORIZING))
 
         // Assert
-        verify(exactly = 0) { messageSender.send(any()) }
+        verify(exactly = 1) { messageSender.send(any()) }
+        assertThat(message.captured.message)
+            .isEqualTo(resourceReference(R.string.prediction_session_key_toast_extension_in_progress))
     }
 
     @Test

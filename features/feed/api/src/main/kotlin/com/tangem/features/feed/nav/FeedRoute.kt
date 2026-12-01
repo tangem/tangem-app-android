@@ -1,6 +1,6 @@
 package com.tangem.features.feed.nav
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.markets.PreselectedMarketsInterval
 import com.tangem.domain.markets.PreselectedMarketsOrder

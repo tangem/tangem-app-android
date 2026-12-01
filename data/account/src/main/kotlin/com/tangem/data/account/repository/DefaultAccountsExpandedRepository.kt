@@ -1,7 +1,6 @@
 package com.tangem.data.account.repository
 
 import androidx.datastore.core.DataStore
-import com.squareup.moshi.JsonClass
 import com.tangem.data.account.converter.toAccountId
 import com.tangem.datasource.utils.AppDataStoreFactory
 import com.tangem.datasource.utils.create
@@ -12,6 +11,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 internal class DefaultAccountsExpandedRepository constructor(
@@ -80,8 +80,7 @@ internal class DefaultAccountsExpandedRepository constructor(
 }
 
 @Serializable
-@JsonClass(generateAdapter = true)
 internal data class AccountsExpandedDTO(
-    val accountId: String,
-    val isExpanded: Boolean,
+    @SerialName("accountId") val accountId: String,
+    @SerialName("isExpanded") val isExpanded: Boolean,
 )

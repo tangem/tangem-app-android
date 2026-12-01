@@ -4,7 +4,7 @@ import arrow.core.getOrElse
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -62,6 +62,7 @@ internal class PolymarketFastTradingSettingsModel(
     private val isRefreshing = MutableStateFlow(false)
     private val revokeConfirmation = MutableStateFlow<PendingRevocation?>(null)
     private val isFaqShown = MutableStateFlow(false)
+    private val isHotWallet: Boolean by lazy { getUserWallet(params.userWalletId).getOrNull()?.isHotWallet == true }
 
     val uiState: StateFlow<PolymarketFastTradingSettingsUM>
         field = MutableStateFlow<PolymarketFastTradingSettingsUM>(
@@ -90,9 +91,11 @@ internal class PolymarketFastTradingSettingsModel(
                     PolymarketFastTradingSettingsUM.Content(
                         onBackClick = ::onBackClick,
                         keys = keys,
+                        isHotWallet = isHotWallet,
                         pullToRefreshConfig = PullToRefreshConfig(isRefreshing = isRefreshing) { refresh() },
                         onActionClick = ::onActionClick,
                         onActivateClick = ::onActivateClick,
+                        onRetryClick = ::refresh,
                         revokeConfirmation = stillOffered?.confirmation,
                         isFaqShown = isFaqShown,
                         onFaqClick = { this.isFaqShown.value = true },

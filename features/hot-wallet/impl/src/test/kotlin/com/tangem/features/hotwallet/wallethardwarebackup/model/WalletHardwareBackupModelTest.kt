@@ -5,7 +5,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
@@ -182,9 +182,8 @@ internal class WalletHardwareBackupModelTest {
         paramsContainer = paramsContainer,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         router = router,
-        generateBuyTangemCardLinkUseCase = mockk(),
+        tangemShopOpener = mockk(),
         unlockHotWalletContextualUseCase = mockk(),
-        urlOpener = mockk(),
         getUserWalletUseCase = getUserWalletUseCase,
         messageSender = messageSender,
         trackingContextProxy = mockk(relaxUnitFun = true),

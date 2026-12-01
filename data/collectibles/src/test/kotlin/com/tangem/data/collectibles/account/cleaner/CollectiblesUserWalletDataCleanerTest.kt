@@ -2,6 +2,7 @@ package com.tangem.data.collectibles.account.cleaner
 
 import com.tangem.domain.collectibles.delegate.CollectiblesSessionKey
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
+import com.tangem.domain.collectibles.activitylog.CollectiblesActivityLogRepository
 import com.tangem.domain.collectibles.repository.CollectiblesInventoryRepository
 import com.tangem.domain.models.account.AccountId
 import com.tangem.domain.models.wallet.UserWalletId
@@ -16,17 +17,19 @@ internal class CollectiblesUserWalletDataCleanerTest {
     private val accountRepository: CollectiblesAccountRepository = mockk(relaxUnitFun = true)
     private val sessionKey: CollectiblesSessionKey = mockk(relaxUnitFun = true)
     private val inventoryRepository: CollectiblesInventoryRepository = mockk(relaxUnitFun = true)
+    private val activityLogRepository: CollectiblesActivityLogRepository = mockk(relaxUnitFun = true)
 
     private val cleaner = CollectiblesUserWalletDataCleaner(
         accountRepository = accountRepository,
         sessionKey = sessionKey,
         inventoryRepository = inventoryRepository,
+        activityLogRepository = activityLogRepository,
     )
 
     private val walletIds = listOf(UserWalletId("011"), UserWalletId("022"))
 
     @Test
-    fun `GIVEN deleted wallets WHEN clear THEN their account record and session key are removed`() = runTest {
+    fun `GIVEN deleted wallets WHEN clear THEN their account record, session key, inventory and activity log are removed`() = runTest {
         // Act
         cleaner.clear(walletIds)
 
@@ -37,6 +40,7 @@ internal class CollectiblesUserWalletDataCleanerTest {
             sessionKey.forget(AccountId.forCollectiblesAccount(userWalletId = walletIds[0]))
             sessionKey.forget(AccountId.forCollectiblesAccount(userWalletId = walletIds[1]))
             inventoryRepository.clear(walletIds)
+            activityLogRepository.clear(walletIds)
         }
     }
 

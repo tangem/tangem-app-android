@@ -1,9 +1,10 @@
 package com.tangem.features.walletconnect.connections.model
 
 import arrow.core.right
+import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.DialogMessage
@@ -22,6 +23,13 @@ import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
 import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
+import com.tangem.domain.core.lce.Lce
+import com.tangem.domain.models.wallet.UserWallet
+import com.tangem.domain.qrscanning.models.QrResultSource
+import com.tangem.domain.qrscanning.models.SourceType
+import com.tangem.features.walletconnect.connections.entity.WcConnections
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -65,6 +73,7 @@ internal class WcConnectionsModelTest {
             multiAccountListSupplier,
             isAccountsModeEnabledUseCase,
             mcpRepository,
+            wcPairService,
             analytics,
         )
         every { listenToQrScanningUseCase.listen(any()) } returns emptyFlow<RawQrResult>().right()
@@ -75,7 +84,83 @@ internal class WcConnectionsModelTest {
         every { mcpRepository.getSessions() } returns emptyFlow()
         coEvery { mcpRepository.revokeAllSessions() } returns Unit
         coEvery { wcDisconnectUseCase.disconnectAll() } returns Unit
+        every { wcPairService.pair(any()) } returns Unit
     }
+
+    @Test
+    fun `GIVEN another wallet tab selected WHEN dApp QR scanned THEN pairs with the selected wallet`() = runTest {
+        // Arrange
+        val qrResults = MutableSharedFlow<RawQrResult>()
+        every { listenToQrScanningUseCase.listen(any()) } returns qrResults.right()
+        givenUnlockedWallets(wallet(id = OPENER_WALLET_ID), wallet(id = OTHER_WALLET_ID))
+        val connectionsModel = createModel(testScope = this)
+        advanceUntilIdle()
+        (connectionsModel.uiState.value.connections as WcConnections.Content).onWalletSelect(OTHER_WALLET_ID)
+        advanceUntilIdle()
+
+        // Act
+        qrResults.emit(dAppQrResult())
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) { wcPairService.pair(match { it.userWalletId == UserWalletId(OTHER_WALLET_ID) }) }
+        connectionsModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN screen opened from a non-first wallet WHEN tabs built THEN that wallet's tab is selected`() = runTest {
+        // Arrange
+        givenUnlockedWallets(wallet(id = OTHER_WALLET_ID), wallet(id = OPENER_WALLET_ID))
+
+        // Act
+        val connectionsModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        val content = connectionsModel.uiState.value.connections as WcConnections.Content
+        assertThat(content.selectedWalletId).isEqualTo(OPENER_WALLET_ID)
+        connectionsModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN tabs not built yet WHEN dApp QR scanned THEN pairs with the wallet the screen was opened for`() =
+        runTest {
+            // Arrange
+            val qrResults = MutableSharedFlow<RawQrResult>()
+            every { listenToQrScanningUseCase.listen(any()) } returns qrResults.right()
+            val connectionsModel = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            qrResults.emit(dAppQrResult())
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { wcPairService.pair(match { it.userWalletId == UserWalletId(OPENER_WALLET_ID) }) }
+            connectionsModel.onDestroy()
+        }
+
+    private fun givenUnlockedWallets(vararg wallets: UserWallet) {
+        every { getWalletsUseCase() } returns flowOf(wallets.toList())
+        every { wcSessionsUseCase() } returns flowOf(emptyMap())
+        every { isAccountsModeEnabledUseCase() } returns flowOf(false)
+        every { multiAccountListSupplier(Unit) } returns flowOf(emptyList())
+        every { mcpRepository.getSessions() } returns flowOf(Lce.Content(emptyList()))
+    }
+
+    private fun wallet(id: String): UserWallet {
+        val hot: UserWallet.Hot = mockk()
+        every { hot.walletId } returns UserWalletId(id)
+        every { hot.name } returns "Wallet $id"
+        every { hot.isLocked } returns false
+        return hot
+    }
+
+    private fun dAppQrResult() = RawQrResult(
+        qrCode = "wc:topic@2?relay-protocol=irn&symKey=key",
+        resultSource = QrResultSource.CAMERA,
+        requestSource = SourceType.WALLET_CONNECT,
+    )
 
     @Test
     fun `GIVEN connections screen WHEN screen opened THEN connections screen opened event is sent`() = runTest {
@@ -141,6 +226,11 @@ internal class WcConnectionsModelTest {
         mcpRepository = mcpRepository,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
         analytics = analytics,
-        paramsContainer = MutableParamsContainer(WcConnectionsComponent.Params(UserWalletId("aabbcc"))),
+        paramsContainer = MutableParamsContainer(WcConnectionsComponent.Params(UserWalletId(OPENER_WALLET_ID))),
     )
+
+    private companion object {
+        const val OPENER_WALLET_ID = "aabbcc"
+        const val OTHER_WALLET_ID = "ddeeff"
+    }
 }

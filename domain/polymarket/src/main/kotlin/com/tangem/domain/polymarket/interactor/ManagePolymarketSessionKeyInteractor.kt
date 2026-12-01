@@ -28,6 +28,7 @@ import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyTradingStore
 import com.tangem.domain.polymarket.usecase.DeriveApiCredentialsUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketApiCredentialsUseCase
+import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +50,7 @@ class ManagePolymarketSessionKeyInteractor(
     private val deriveApiCredentials: DeriveApiCredentialsUseCase,
     private val depositWalletLock: PolymarketDepositWalletLock,
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
+    private val walletRelinker: PolymarketWalletRelinker,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -74,7 +76,7 @@ class ManagePolymarketSessionKeyInteractor(
     fun enable(
         userWalletId: UserWalletId,
         replacesSessionKeyAddress: String? = null,
-    ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
+    ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId, canAskToLink = true) {
         val sessionKeyAddress = sessionKeyStore.getOrCreate(userWalletId)
             .mapLeft(PolymarketSessionKeyLifecycleError::Failed)
             .bind()
@@ -93,7 +95,10 @@ class ManagePolymarketSessionKeyInteractor(
         with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
     }
 
-    fun renew(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
+    fun renew(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> = operation(
+        userWalletId = userWalletId,
+        canAskToLink = true,
+    ) {
         val sessionKeyAddress = sessionKeyStore.heldAddress(userWalletId)
             ?: raise(PolymarketSessionKeyLifecycleError.KeyMissing)
         revokeThenAuthorize(
@@ -107,7 +112,7 @@ class ManagePolymarketSessionKeyInteractor(
     fun replace(
         userWalletId: UserWalletId,
         replacement: PolymarketSessionKeyDeviceState.Replace,
-    ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
+    ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId, canAskToLink = true) {
         val sessionKeyAddress = sessionKeyStore.getOrCreate(userWalletId)
             .mapLeft(PolymarketSessionKeyLifecycleError::Failed)
             .bind()
@@ -133,7 +138,7 @@ class ManagePolymarketSessionKeyInteractor(
     }
 
     fun revoke(userWalletId: UserWalletId, sessionKeyAddress: String): Flow<PolymarketSessionKeyProgress> =
-        operation(userWalletId) {
+        operation(userWalletId, canAskToLink = true) {
             val revoke = PolymarketSessionKeyBatch.Revoke(sessionKeyAddress = sessionKeyAddress)
             emit(PolymarketSessionKeyProgress.Signing)
             val (signed, revoking) = depositWalletLock.withSessionKeyOperation(userWalletId) {
@@ -153,6 +158,20 @@ class ManagePolymarketSessionKeyInteractor(
         }
 
     suspend fun setEnabled(
+        userWalletId: UserWalletId,
+        sessionKeyAddress: String,
+        isEnabled: Boolean,
+    ): Either<PolymarketSessionKeyError, PolymarketSessionKey> {
+        val toggled = toggle(userWalletId, sessionKeyAddress, isEnabled)
+        if (toggled.leftOrNull() != PolymarketSessionKeyError.WalletNotAuthorized) return toggled
+        if (!walletRelinker.relink(userWalletId)) return toggled
+
+        return toggle(userWalletId, sessionKeyAddress, isEnabled).onLeft { error ->
+            if (error == PolymarketSessionKeyError.WalletNotAuthorized) walletRelinker.stopAsking(userWalletId)
+        }
+    }
+
+    private suspend fun toggle(
         userWalletId: UserWalletId,
         sessionKeyAddress: String,
         isEnabled: Boolean,
@@ -277,12 +296,14 @@ class ManagePolymarketSessionKeyInteractor(
     private fun operation(
         userWalletId: UserWalletId,
         isResume: Boolean = false,
+        canAskToLink: Boolean = false,
         block: suspend SessionKeyOperationScope.() -> PolymarketSessionKey,
     ): Flow<PolymarketSessionKeyProgress> = flow {
+        val walletLink = if (canAskToLink) SessionKeyWalletLink(walletRelinker, userWalletId) else null
         val result = exclusively(userWalletId) {
             either {
                 if (!isResume) with(renewal) { ensureNothingPending(userWalletId) }
-                SessionKeyOperationScope(raise = this, collector = this@flow).block()
+                SessionKeyOperationScope(raise = this, collector = this@flow, walletLink = walletLink).block()
             }
         }
         emit(PolymarketSessionKeyProgress.Finished(result))

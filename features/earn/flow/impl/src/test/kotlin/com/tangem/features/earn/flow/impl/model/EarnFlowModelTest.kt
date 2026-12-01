@@ -74,6 +74,7 @@ import com.tangem.features.earn.product.api.session.EarnResultButton
 import com.tangem.features.earn.product.api.session.EarnSession
 import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
+import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxRef
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.product.api.session.EarnTxTracker
@@ -1739,6 +1740,117 @@ internal class EarnFlowModelTest {
     }
 
     @Nested
+    inner class TrackedResult {
+
+        @Test
+        fun `GIVEN tracked status with result WHEN result shown THEN shown result replaced`() = runTest {
+            // Arrange
+            val completedResult = testResult().copy(title = stringReference("Deposit completed"))
+            every { session.track(ref = any()) } returns flowOf(
+                EarnTxStatus(TxInfo.TransactionStatus.Confirmed, result = completedResult),
+            )
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.result.value?.title).isEqualTo(completedResult.title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN failed status with error code WHEN support clicked THEN email sent and flow kept open`() = runTest {
+            // Arrange
+            val failedResult = testResult(primary = EarnResultButton(stringReference("Support"), EarnFlowExit.Support))
+            every { session.track(ref = any()) } returns flowOf(
+                EarnTxStatus(
+                    status = TxInfo.TransactionStatus.Failed,
+                    detail = EarnStatusDetail.ErrorCode("DROPPED"),
+                    result = failedResult,
+                ),
+            )
+            val metaInfo: WalletMetaInfo = mockk()
+            coEvery { getWalletMetaInfoUseCase.invoke(userWalletId = testUserWalletId) } returns metaInfo.right()
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Act
+            model.result.value?.primary?.onClick?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                saveBlockchainErrorUseCase.invoke(
+                    error = match { it.errorMessage == "Earn transaction ${txRef.id} failed: DROPPED" },
+                )
+            }
+            verify(exactly = 0) { callback.onFinished(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN failed status without error code WHEN support clicked THEN email carries UNKNOWN code`() = runTest {
+            // Arrange
+            val failedResult = testResult(primary = EarnResultButton(stringReference("Support"), EarnFlowExit.Support))
+            every { session.track(ref = any()) } returns flowOf(
+                EarnTxStatus(status = TxInfo.TransactionStatus.Failed, result = failedResult),
+            )
+            val metaInfo: WalletMetaInfo = mockk()
+            coEvery { getWalletMetaInfoUseCase.invoke(userWalletId = testUserWalletId) } returns metaInfo.right()
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Act
+            model.result.value?.primary?.onClick?.invoke()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                saveBlockchainErrorUseCase.invoke(
+                    error = match { it.errorMessage == "Earn transaction ${txRef.id} failed: UNKNOWN" },
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN tracked status without result WHEN result shown THEN initial result kept`() = runTest {
+            // Arrange
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.result.value?.title).isEqualTo(testResult().title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN new result shows explorer WHEN status tracked THEN explorer url set`() = runTest {
+            // Arrange
+            every { session.track(ref = any()) } returns flowOf(
+                EarnTxStatus(TxInfo.TransactionStatus.Confirmed, result = testResult().copy(isExplorerShown = true)),
+            )
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.state.value.explorerUrl).isEqualTo(TEST_EXPLORER_URL)
+            assertThat(model.result.value?.explorer).isNotNull()
+            model.onDestroy()
+        }
+    }
+
+    @Nested
     inner class Explorer {
 
         @Test
@@ -2155,15 +2267,18 @@ internal class EarnFlowModelTest {
             every { session.execute(plan = any()) } returns flowOf(
                 EarnSigningStep.Done(txRef, testResult(primary = EarnResultButton(stringReference("Exit"), model.exit))),
             )
+            val metaInfo: WalletMetaInfo = mockk()
+            coEvery { getWalletMetaInfoUseCase.invoke(userWalletId = testUserWalletId) } returns metaInfo.right()
             val flow = createConfirmedModel()
             flow.onConfirmClick()
             advanceUntilIdle()
 
             // Act
             flow.result.value?.primary?.onClick?.invoke()
+            advanceUntilIdle()
 
             // Assert
-            verify(exactly = 1) { callback.onFinished(model.exit) }
+            verify(exactly = model.expectedFinishes) { callback.onFinished(model.exit) }
             if (model.expectedDestination == null) {
                 verify(exactly = 0) { analyticsEventHandler.send(ofType<EarnFlowAnalyticsEvent.ResultAction>()) }
             } else {
@@ -3118,9 +3233,22 @@ internal class EarnFlowModelTest {
         )
 
         private fun provideResultExitModels() = listOf(
-            ResultExitModel(exit = EarnFlowExit.ToYield, expectedDestination = EarnResultDestination.Yield),
-            ResultExitModel(exit = EarnFlowExit.ToToken, expectedDestination = EarnResultDestination.Token),
-            ResultExitModel(exit = EarnFlowExit.Done, expectedDestination = null),
+            ResultExitModel(
+                exit = EarnFlowExit.ToYield,
+                expectedDestination = EarnResultDestination.Yield,
+                expectedFinishes = 1,
+            ),
+            ResultExitModel(
+                exit = EarnFlowExit.ToToken,
+                expectedDestination = EarnResultDestination.Token,
+                expectedFinishes = 1,
+            ),
+            ResultExitModel(exit = EarnFlowExit.Done, expectedDestination = null, expectedFinishes = 1),
+            ResultExitModel(
+                exit = EarnFlowExit.Support,
+                expectedDestination = EarnResultDestination.Support,
+                expectedFinishes = 0,
+            ),
         )
 
         private fun provideCurrencyModels() = listOf(
@@ -3270,7 +3398,11 @@ internal class EarnFlowModelTest {
         val expectedCapped: Boolean?,
     )
 
-    data class ResultExitModel(val exit: EarnFlowExit, val expectedDestination: EarnResultDestination?)
+    data class ResultExitModel(
+        val exit: EarnFlowExit,
+        val expectedDestination: EarnResultDestination?,
+        val expectedFinishes: Int,
+    )
 
     data class CurrencyToggleModel(
         val action: EarnFlowAction,

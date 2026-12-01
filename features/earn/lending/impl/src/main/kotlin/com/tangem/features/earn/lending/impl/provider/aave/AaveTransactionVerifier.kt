@@ -10,7 +10,6 @@ import com.tangem.blockchain.common.AmountType
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.TransactionData
 import com.tangem.blockchain.common.smartcontract.SmartContractCallData
-import com.tangem.blockchain.yieldsupply.YieldSupplyContractCallDataProviderFactory as CallDataFactory
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyEnterWithNativeCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyExitNativeCallData
 import com.tangem.blockchain.yieldsupply.providers.ethereum.yield.EthereumYieldSupplyUpgradeToAndCallCallData
@@ -18,11 +17,12 @@ import com.tangem.blockchainsdk.utils.toNetworkId
 import com.tangem.domain.yield.supply.models.YieldModulePreparation
 import com.tangem.features.earn.lending.impl.provider.LendingTxError
 import com.tangem.features.earn.lending.impl.provider.LendingTxExpectation
-import com.tangem.features.earn.lending.impl.provider.callData
-import com.tangem.features.earn.lending.impl.provider.isSameAddressAs
-import com.tangem.features.earn.lending.impl.provider.isSameCallAs
-import com.tangem.features.earn.lending.impl.provider.isSentTo
+import com.tangem.lib.crypto.ethCallData
+import com.tangem.lib.crypto.isSameAddressAs
+import com.tangem.lib.crypto.isSameCallAs
+import com.tangem.lib.crypto.isSentTo
 import javax.inject.Inject
+import com.tangem.blockchain.yieldsupply.YieldSupplyContractCallDataProviderFactory as CallDataFactory
 
 /** The contracts the transactions may touch; the caller resolves them, the verifier trusts none of its own */
 internal data class AaveVerifiedAddresses(
@@ -117,7 +117,7 @@ internal class AaveTransactionVerifier @Inject constructor() {
 
         if (preparation == YieldModulePreparation.Deploy) {
             val deploy = CallDataFactory.getNativeDeployCallData(owner, token, blockchain)
-            ensure(tx.callData.isSameCallAs(deploy)) { unverified("Unexpected preparation call") }
+            ensure(tx.ethCallData.isSameCallAs(deploy)) { unverified("Unexpected preparation call") }
             ensure(tx.isSentTo(addresses.factoryAddress, addresses.networkId)) {
                 unverified("Deploy goes to another address")
             }
@@ -183,7 +183,7 @@ internal class AaveTransactionVerifier @Inject constructor() {
         networkId: String,
         isUpgradeExpected: Boolean,
     ): SmartContractCallData {
-        val call = ensureNotNull(tx.callData) { unverified("Transaction has no call data") }
+        val call = ensureNotNull(tx.ethCallData) { unverified("Transaction has no call data") }
         if (call !is EthereumYieldSupplyUpgradeToAndCallCallData) {
             ensure(!isUpgradeExpected) { unverified("Module upgrade is missing") }
             return call

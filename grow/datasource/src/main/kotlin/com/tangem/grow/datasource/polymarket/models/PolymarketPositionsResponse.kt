@@ -46,6 +46,7 @@ data class PolymarketOpenPositionDto(
     @Json(name = "status") val status: String? = null,
     @Json(name = "outcomeIndex") val outcomeIndex: Int? = null,
     @Json(name = "gameId") val gameId: String? = null,
+    @Json(name = "parentEventId") val parentEventId: String? = null,
     @Json(name = "score") val score: String? = null,
     @Json(name = "period") val period: String? = null,
     @Json(name = "ended") val isEnded: Boolean? = null,

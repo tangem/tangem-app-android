@@ -29,7 +29,7 @@ import com.tangem.features.earn.lending.impl.provider.LendingProviderState
 import com.tangem.features.earn.lending.impl.provider.LendingTransactions
 import com.tangem.features.earn.lending.impl.provider.LendingTxError
 import com.tangem.features.earn.lending.impl.provider.LendingTxExpectation
-import com.tangem.features.earn.lending.impl.provider.callData
+import com.tangem.lib.crypto.ethCallData
 import com.tangem.utils.coroutines.runSuspendCatching
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -129,7 +129,7 @@ internal class AaveLendingTransactions @Inject constructor(
      */
     private fun simulationPolicyOf(txs: List<TransactionData.Uncompiled>) = SimulationPolicy(
         isRevertFatal = true,
-        isStaticFallbackAllowed = txs.firstOrNull()?.callData !is EthereumYieldSupplyDeployCallData,
+        isStaticFallbackAllowed = txs.firstOrNull()?.ethCallData !is EthereumYieldSupplyDeployCallData,
     )
 
     override suspend fun feeLevels(

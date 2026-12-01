@@ -173,6 +173,8 @@ internal fun bankOfframpQuote(
     destinationAmount: BigDecimal = BigDecimal("9350.00"),
     exchangeRate: BigDecimal = BigDecimal("18.70"),
     expiresAt: DateTime = DateTime.parse("2099-01-01T00:00:00Z"),
+    fee: OfframpFee = speiDestination().fee,
+    eta: OfframpEta = speiDestination().eta,
 ): BankOfframpQuote = BankOfframpQuote(
     quoteId = quoteId,
     bankAccountId = bankAccountId,
@@ -181,8 +183,8 @@ internal fun bankOfframpQuote(
     destinationAmount = destinationAmount,
     destinationCurrency = "MXN",
     exchangeRate = exchangeRate,
-    fee = speiDestination().fee,
-    eta = speiDestination().eta,
+    fee = fee,
+    eta = eta,
     expiresAt = expiresAt,
 )
 

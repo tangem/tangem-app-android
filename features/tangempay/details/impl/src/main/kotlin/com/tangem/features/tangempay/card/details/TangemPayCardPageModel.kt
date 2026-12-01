@@ -14,7 +14,7 @@ import com.tangem.core.analytics.models.Basic
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds.image.TangemIconUM
 import com.tangem.core.ui.ds2.menu.TangemMenu
@@ -159,7 +159,7 @@ internal class TangemPayCardPageModel @Inject constructor(
 
     private var isCloseUnavailableShownSent = false
 
-    private var removedSelectedCardId: String? = null
+    private var closingCardIds: Set<String> = emptySet()
 
     private var isPendingActivationOpen = params.shouldOpenActivation &&
         params.initialStatus.ifLoadedOrNull { it.findCardWithId(params.cardId) } == null
@@ -311,6 +311,12 @@ internal class TangemPayCardPageModel @Inject constructor(
         val cards = status.cards
         val newIds = cards.mapTo(mutableSetOf()) { it.id }
 
+        if (isSelectedCardClosed(newIds)) {
+            router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
+            return
+        }
+        closingCardIds = cards.filter { it.state == TangemPayCardState.Closing }.mapTo(mutableSetOf()) { it.id }
+
         cardControllers.keys.filterNot { it in newIds }.toList().forEach { removedId ->
             cardControllers.remove(removedId)?.let { controller ->
                 controller.dispose()
@@ -337,9 +343,14 @@ internal class TangemPayCardPageModel @Inject constructor(
         cardControllersState.update { ordered.values.toPersistentList() }
 
         if (selectedCardId.value !in newIds) {
-            removedSelectedCardId = selectedCardId.value
             ordered.keys.firstOrNull()?.let { selectedCardId.value = it }
         }
+    }
+
+    private fun isSelectedCardClosed(cardIds: Set<String>): Boolean {
+        val selectedId = selectedCardId.value
+        if (!tangemPayFeatureToggles.isCardActionsEnabled || selectedId in cardIds) return false
+        return selectedId in closingCardIds || closeCoordinator.isClosingOrClosed(selectedId)
     }
 
     private fun updateSelectedCardUi(
@@ -800,7 +811,7 @@ internal class TangemPayCardPageModel @Inject constructor(
     }
 
     private fun onCardClosed(cardId: String) {
-        if (selectedCardId.value == cardId || removedSelectedCardId == cardId) {
+        if (selectedCardId.value == cardId) {
             router.popTo(TangemPayAccountDetailsInnerRoute.AccountDetails)
         }
     }

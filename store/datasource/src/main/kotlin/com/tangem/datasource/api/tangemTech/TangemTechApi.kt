@@ -19,6 +19,7 @@ import com.tangem.datasource.api.tangemTech.models.account.GetWalletAccountsV2Re
 import com.tangem.datasource.api.tangemTech.models.account.GetWalletArchivedAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsResponse
 import com.tangem.datasource.api.tangemTech.models.account.SaveWalletAccountsV1Request
+import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
 import com.tangem.datasource.api.tangemTech.models.promobanners.DismissPromoBannerRequest
 import com.tangem.datasource.api.tangemTech.models.promobanners.DismissPromoBannerResponse
 import com.tangem.datasource.api.tangemTech.models.promobanners.PromoBannerDisplaysResponse
@@ -32,6 +33,7 @@ import retrofit2.http.*
 [REDACTED_AUTHOR]
  */
 @Suppress("TooManyFunctions")
+@RequiresSessionAuth
 interface TangemTechApi {
 
     @GET("v1/coins")
@@ -136,6 +138,9 @@ interface TangemTechApi {
         @Query("language") language: String,
     ): ApiResponse<StoriesV2Response>
 
+    @GET("api/v1/offers/{key}")
+    suspend fun getAdOffer(@Path("key") key: String, @Query("language") language: String): ApiResponse<AdOfferResponse>
+
     // region promotions
     @GET("/v2/promotion")
     suspend fun getPromotions(
@@ -143,7 +148,6 @@ interface TangemTechApi {
         @Header("Cache-Control") cacheControl: String = "max-age=600",
     ): ApiResponse<PromotionsResponse>
 
-    @RequiresSessionAuth
     @GET("/api/referral/v1/promotion")
     suspend fun getPromotionsV3(
         @Query("walletId") walletId: String,
@@ -156,7 +160,6 @@ interface TangemTechApi {
     @GET("/v2/promotion/yield-apr-boost/status")
     suspend fun getYieldBoostStatus(@Query("walletId") walletId: String): ApiResponse<YieldBoostStatusResponse>
 
-    @RequiresSessionAuth
     @POST("/api/referral/v1/promotion/{id}/registrations")
     suspend fun createPromotionRegistrations(
         @Path("id") promotionId: Int,
@@ -326,7 +329,6 @@ interface TangemTechApi {
     // endregion
 
     // region survey
-    @RequiresSessionAuth
     @POST("api/v1/wallets/{walletId}/survey-completions")
     suspend fun submitSurveyCompletion(
         @Path("walletId") walletId: String,
@@ -334,7 +336,6 @@ interface TangemTechApi {
     ): ApiResponse<SurveyCompletionResponse>
 
     /** A wallet that has not completed the survey gets 200 with `completed: false`, not 404 */
-    @RequiresSessionAuth
     @GET("api/v1/wallets/{walletId}/survey-completions/{surveyId}")
     suspend fun getSurveyCompletionStatus(
         @Path("walletId") walletId: String,

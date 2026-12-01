@@ -1,7 +1,7 @@
 package com.tangem.features.walletconnect.transaction.routes
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.components.bottomsheets.TangemBottomSheetConfigContent
 import com.tangem.core.ui.components.bottomsheets.message.MessageBottomSheetUM
 import kotlinx.serialization.Serializable

@@ -80,17 +80,29 @@ internal class CollectiblesActivityDetailsConverterTest {
     }
 
     @Test
-    fun `GIVEN details WHEN menu items clicked THEN the event is reported`() {
+    fun `GIVEN details WHEN the rows are clicked THEN only the tx id row opens the event in the explorer`() {
+        // Arrange
+        val event = createFundsAdded()
+        val rows = converter.convert(event = event, isBalanceHidden = false).rows
+
+        // Act
+        rows.forEach { row -> row.onExploreClick?.invoke() }
+
+        // Assert
+        assertThat(rows.map { row -> row.onExploreClick != null }).containsExactly(false, true).inOrder()
+        assertThat(exploredEvents).containsExactly(event)
+    }
+
+    @Test
+    fun `GIVEN details WHEN get assistance clicked THEN the event is reported`() {
         // Arrange
         val event = createFundsAdded()
         val details = converter.convert(event = event, isBalanceHidden = false)
 
         // Act
-        details.onExploreClick()
         details.onGetAssistanceClick()
 
         // Assert
-        assertThat(exploredEvents).containsExactly(event)
         assertThat(assistanceEvents).containsExactly(event)
     }
 
@@ -228,15 +240,13 @@ internal class CollectiblesActivityDetailsConverterTest {
         rows = (rows + row(R.string.common_transaction_id, TX_ID)).toImmutableList(),
         isBalanceHidden = false,
         onGetAssistanceClick = NO_ACTION,
-        onExploreClick = NO_ACTION,
     )
 
     private fun row(title: Int, value: String) = RowUM(title = resourceReference(title), value = stringReference(value))
 
     private fun CollectiblesActivityDetailsUM.withoutActions() = copy(
-        rows = rows.map { row -> row.copy(onCopyClick = null) }.toImmutableList(),
+        rows = rows.map { row -> row.copy(onCopyClick = null, onExploreClick = null) }.toImmutableList(),
         onGetAssistanceClick = NO_ACTION,
-        onExploreClick = NO_ACTION,
     )
 
     private fun createFundsAdded() = CollectibleActivityEvent.FundsAdded(

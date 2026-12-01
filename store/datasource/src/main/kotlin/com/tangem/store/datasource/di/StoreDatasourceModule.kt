@@ -1,11 +1,13 @@
 package com.tangem.store.datasource.di
 
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.Timeouts
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.TangemGatewayApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.header.CardAuthHeaderProvider
 import com.tangem.core.remote.header.TangemApiKeyHeaderProvider
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
@@ -38,6 +40,9 @@ internal object StoreDatasourceModule {
 
     private const val TIMEOUT_60_SECONDS = 60L
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @IntoMap
     @StringKey(TangemGatewayApiConfig.TANGEM_TECH_KEY)
@@ -55,12 +60,13 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideTangemTechApi(factory: RetrofitFactory): TangemTechApi {
+    fun provideTangemTechApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TangemTechApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -74,13 +80,17 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideSurveySparrowApi(factory: RetrofitFactory): SurveySparrowApi {
+    fun provideSurveySparrowApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): SurveySparrowApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = SurveySparrow.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
                 isLoggable = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -94,12 +104,13 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideBlockAidApi(factory: RetrofitFactory): BlockAidApi {
+    fun provideBlockAidApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): BlockAidApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = BlockAid.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -119,54 +130,64 @@ internal object StoreDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideNewsApi(factory: RetrofitFactory): NewsApi {
+    fun provideNewsApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): NewsApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = News.ID,
                 shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun provideAddressBookApi(factory: RetrofitFactory): AddressBookApi {
-        return factory.build(
-            RetrofitApiSpec(
-                apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
-                shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
-            ),
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun provideJointAccountApi(factory: RetrofitFactory): JointAccountApi {
+    fun provideAddressBookApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): AddressBookApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun provideTangemTechMarketsApi(factory: RetrofitFactory): TangemTechMarketsApi {
+    fun provideJointAccountApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): JointAccountApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
-                shouldUseSessionAuth = false,
+                shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
+            ),
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideTangemTechMarketsApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): TangemTechMarketsApi {
+        return factory.build(
+            RetrofitApiSpec(
+                apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
+                shouldApplyTimeoutAnnotations = false,
+                shouldUseSessionAuth = true,
                 timeouts = Timeouts(
                     callTimeoutSeconds = TIMEOUT_60_SECONDS,
                     connectTimeoutSeconds = TIMEOUT_60_SECONDS,
                     readTimeoutSeconds = TIMEOUT_60_SECONDS,
                 ),
                 shouldSaveLogs = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

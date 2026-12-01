@@ -10,8 +10,8 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -33,6 +33,7 @@ import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.time.CollectiblesClock
+import com.tangem.features.collectibles.impl.common.ui.rewardcard.DEFAULT_CARD_ASPECT
 import com.tangem.features.collectibles.impl.createImages
 import com.tangem.features.collectibles.impl.createInventoryItem
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBottomSheetConfig
@@ -127,8 +128,7 @@ internal class CollectiblesNftDetailsModelTest {
     inner class Load {
 
         @Test
-        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() =
-            runTest {
+        fun `GIVEN an owned card with an offer WHEN model created THEN the card is shown with the buyback`() = runTest {
                 // Act
                 val model = startModel()
 
@@ -200,27 +200,43 @@ internal class CollectiblesNftDetailsModelTest {
         }
 
         @Test
-        fun `GIVEN the back misses the timeout WHEN model created THEN the case takes the loaded front aspect`() =
+        fun `GIVEN the thumbnail loads in time WHEN model created THEN the case takes its aspect and both faces preload`() =
             runTest {
                 // Arrange
-                val front = mockk<Drawable> {
-                    every { intrinsicWidth } returns 1024
-                    every { intrinsicHeight } returns 1729
+                val thumbnail = mockk<Drawable> {
+                    every { intrinsicWidth } returns 512
+                    every { intrinsicHeight } returns 864
                 }
-                val frontLoad = mockk<Disposable> {
+                val thumbnailLoad = mockk<Disposable> {
                     every { job } returns CompletableDeferred<ImageResult>(mockk<SuccessResult> {
-                        every { drawable } returns front
+                        every { drawable } returns thumbnail
                     })
                 }
-                val backLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
-                every { imagePreloader.preload(createImages().front) } returns frontLoad
-                every { imagePreloader.preload(createImages().back) } returns backLoad
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
 
                 // Act
                 val model = startModel()
 
                 // Assert
-                assertThat(model.content().cardAspect).isEqualTo(1729f / 1024f)
+                assertThat(model.content().cardAspect).isEqualTo(864f / 512f)
+                verify(exactly = 1) {
+                    imagePreloader.preload(createImages().front)
+                    imagePreloader.preload(createImages().back)
+                }
+            }
+
+        @Test
+        fun `GIVEN the thumbnail misses the timeout WHEN model created THEN the case takes the default aspect`() =
+            runTest {
+                // Arrange
+                val thumbnailLoad = mockk<Disposable> { every { job } returns CompletableDeferred() }
+                every { imagePreloader.preload(createImages().thumbnail) } returns thumbnailLoad
+
+                // Act
+                val model = startModel()
+
+                // Assert
+                assertThat(model.content().cardAspect).isEqualTo(DEFAULT_CARD_ASPECT)
             }
 
         @Test
@@ -235,7 +251,9 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                     router.pop()
                 }
             }
@@ -367,7 +385,9 @@ internal class CollectiblesNftDetailsModelTest {
 
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
-                assertThat(shownSheet).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
+                assertThat(
+                    shownSheet,
+                ).isEqualTo(CollectiblesNftDetailsBottomSheetConfig.RegionRestricted(countryCode = "US"))
                 coVerify(exactly = 1) { getRegionStatusUseCase(USER_WALLET_ID, skipCache = false) }
                 coVerify(exactly = 0) { buybackCollectibleUseCase(any(), any()) }
             }
@@ -434,7 +454,9 @@ internal class CollectiblesNftDetailsModelTest {
                 // Assert
                 assertThat(model.buyback()).isEqualTo(AVAILABLE_BUYBACK)
                 verify(exactly = 1) {
-                    messageSender.send(SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)))
+                    messageSender.send(
+                        SnackbarMessage(message = resourceReference(R.string.common_something_went_wrong)),
+                    )
                 }
                 verify(exactly = 0) { router.pop() }
             }
@@ -523,6 +545,7 @@ internal class CollectiblesNftDetailsModelTest {
                 formatArgs = wrappedList("$42.50"),
             ),
             isLoading = false,
+            isHotWallet = false,
         )
         val SALE_SUCCESS_MESSAGE = resourceReference(
             id = R.string.collectibles_open_pack_sell_back_success,

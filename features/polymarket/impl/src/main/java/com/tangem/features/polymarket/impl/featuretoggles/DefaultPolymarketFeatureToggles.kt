@@ -25,4 +25,9 @@ internal class DefaultPolymarketFeatureToggles @Inject constructor(
 
     override val isPolymarketSoccerMatchEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.TWI_1882_POLYMARKET_SOCCER_MATCH_ENABLED)
+
+    override val isPolymarketAmericanFootballMatchEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(
+            FeatureToggles.TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED,
+        )
 }

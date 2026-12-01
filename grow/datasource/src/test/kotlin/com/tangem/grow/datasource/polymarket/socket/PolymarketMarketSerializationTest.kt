@@ -59,7 +59,7 @@ internal class PolymarketMarketSerializationTest {
                 """.trimIndent(),
                 expected = PolymarketMarketEventDto.PriceChange(
                     priceChanges = listOf(
-                        PolymarketMarketEventDto.Change("a", "0.42", "0.58"),
+                        PolymarketMarketEventDto.Change("a", "0.42", "0.58", side = "BUY", size = "0"),
                         PolymarketMarketEventDto.Change("b", bestAsk = "0.62"),
                         PolymarketMarketEventDto.Change("c"),
                     ),

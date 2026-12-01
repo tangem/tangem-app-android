@@ -139,6 +139,33 @@ selector's current `Content` state. `FeeItem.toFeeBucket()` maps UI → bucket.
 `applySwapFee` checks balance against `fee.amount.value + otherNativeFee`;
 `resolveOtherNativeFee()` re-reads it from `dataState.swapDataModel.transaction`.
 
+## Max fee coverage (`AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED`)
+
+`SwapFeatureToggles.isMaxFeeCoverageEnabled`. When the entered amount plus a fee paid from the same balance exceeds the
+balance, the swap is re-quoted for a cut amount, so the quote matches what is sent. The field keeps showing the entered
+amount. The cut depends on `QuotesLoadedState.quoteFlow`, the flow `loadSwapFee` prices the fee with:
+
+- **CexLike** (CEX, a quote with `txType = SEND`, or a yield-module send, i.e. a DEX `transfer` of a yield-active
+  token): exactly balance − fee, as in Send.
+- **DexLike**: `maxFeeCoverageAmount` (`domain/swap`). The quote is kept while it fits beside the fee; otherwise it is
+  cut to balance − fee − fee/5. The headroom is there because DEX gas moves on every reload. On rent networks (Solana)
+  there is no headroom: Max drains to zero, and a quote is kept only if its change is zero or at least the exemption.
+
+With the toggle off, CEX gets `FeeAdjustedAmount` but is quoted for the entered amount, and DEX is not covered.
+
+| Piece | Where | Rule |
+|---|---|---|
+| Cut amount | `SwapInteractorImpl.computeBalanceStatus` | `Included` is judged on the **entered** amount (`applySwapFee(enteredAmount)`). CexLike: exactly balance − fee, as in Send; DexLike: `feeCoveredAmount` → `maxFeeCoverageAmount`. Both round down to the token's decimals |
+| Requested amount | `SwapProcessDataState.feeAdjustedRequest` / `requestAmount` | The cut amount, valid only for its `SlippageQuoteKey` (pair + entered amount). `withFeeAdjustedRequestFor` ignores a quote whose from-amount isn't the requested one |
+| Re-quote | `SwapModel.requoteIfFeeAdjustedAmountChanged` | Runs after every `applySwapFee`, on a quote tick and on fee selector `onResult`, in both directions. The first tick asks only the selected provider (`firstTickProviders`, `withLastStatesOf` keeps the rest); if its quote is unusable, the rest are quoted in the same tick, since their kept quotes are for the previous amount. Skipped while the fee sheet is open. A CEX-like re-quote doesn't reload the fee (`updateFeeBlock = false`): the fee doesn't depend on the quote and would only move the cut and re-quote again |
+| Reset to entered | `SwapModel.resetFeeAdjustedRequestIfAny` | Runs on a provider pick, an approve-type change, or a fee sheet closed with a different fee. `startLoadingQuotes` also drops a request for another pair or amount, like a custom slippage, so it never comes back when they do |
+| Fee / send amount | `FeeSelectorRepository.loadFee` / `loadFeeExtended`, `performSwap` | `feeAmount`: CexLike estimates the fee for the entered amount, as in Send; DexLike for the quoted amount its swap data was built for. An integrated approval is sized the same way. `onSwap` sends `requestAmount` |
+| Banner | `SwapNotificationsFactory.maybeAddNetworkFeeCoverageWarning` | CexLike: the actual cut (entered − adjusted) in token and fiat; at Max it equals the fee block. DexLike: the fee, since the cut includes headroom |
+| Provider fallback | `SwapModel.selectProvider` → `SwapProviderResolver.fallback` | A provider with a loaded quote before one whose quote failed. With the toggle off: `preferAvailable(...).keys.first()` |
+
+`restartQuotesKeepingFeeSelector` re-quotes without setting the fee selector to `Loading`. `Loading` carries no fee
+token, so a gasless token the user picked would be lost. Only the swap button is disabled until the new quote.
+
 ## Key domain models
 
 `SwapState` (sealed, `domain/models/ui/SwapState.kt`): `QuotesLoadedState`, `Transfer`,
@@ -180,6 +207,12 @@ extend it and stub only what you need. Test files mirror topics: `…LoadSwapFee
 `…ApplySwapFeeTest`, `…FindBestQuoteTest`, `…LoadDexSwapDataNoFeeTest`,
 `fee/{Dex,Cex}SwapFeeCalculatorTest`, `fee/SwapFeeFactoryTest`, `fee/PatchEthGasLimitForSwapTest`,
 `transfer/SwapTransferInteractorImplTest`, `impl/StateBuilder*Test`.
+
+Max fee coverage: `SwapInteractorImplMaxFeeCoverageTest`, `SwapProcessDataStateFeeAdjustedRequestTest`, and
+`SwapModelMaxFeeCoverageTest` (re-quote, fee reload after it, reset on fee change, the swapped amount, provider
+fallback). Real swap states for impl tests come
+from `SwapStateFixtures.kt` (`createSwapCurrencyStatus`, `createQuotesLoadedState`). Use those, not the mock builders
+in `SwapModelTestBase`.
 
 ## Gotchas
 

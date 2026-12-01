@@ -117,6 +117,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
     private val closeCoordinator: TangemPayCardCloseCoordinator = mockk {
         every { closedCards } returns closedCardsFlow
         every { noMailAppCards } returns noMailAppCardsFlow
+        every { isClosingOrClosed(any()) } returns false
     }
     private val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     private val feedbackFeatureToggles: FeedbackFeatureToggles = mockk()
@@ -1078,24 +1079,102 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
             assertThat(openedSheets.contains(expected)).isEqualTo(isThisWallet)
         }
 
+        @ParameterizedTest
+        @MethodSource("droppedSelectedCardModels")
+        fun `GIVEN close state and toggle WHEN selected card dropped THEN pops to Pay main only for a card being closed`(
+            model: DroppedSelectedCardModel,
+        ) = runTest {
+            // Arrange
+            every { tangemPayFeatureToggles.isCardActionsEnabled } returns model.isCardActionsEnabled
+            every { closeCoordinator.isClosingOrClosed(firstCard.id) } returns model.isClosingInCoordinator
+            val pageModel = createModel().destroyAfterTest()
+            model.selectedCardStates.forEach { state ->
+                every { loadedStatus.cards } returns listOf(firstCard.copy(state = state), secondCard)
+                statusFlow.emit(paymentStatus)
+                runCurrent()
+            }
+            every { loadedStatus.cards } returns listOf(secondCard)
+
+            // Act
+            statusFlow.emit(paymentStatus)
+            runCurrent()
+
+            // Assert
+            verify(exactly = model.expectedPops) { router.popTo(PAY_MAIN_ROUTE, any()) }
+            assertThat(pageModel.cardPage()).isEqualTo(model.expectedPage)
+        }
+
+        private fun droppedSelectedCardModels(): List<DroppedSelectedCardModel> {
+            val stayedOnClosedCard = CardPage(
+                selectedCardId = firstCard.id,
+                pagerCardIds = listOf(firstCard.id, secondCard.id),
+            )
+            val switchedToRemainingCard = CardPage(selectedCardId = secondCard.id, pagerCardIds = listOf(secondCard.id))
+            return listOf(
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = true,
+                    selectedCardStates = listOf(TangemPayCardState.Active),
+                    isClosingInCoordinator = true,
+                    expectedPops = 1,
+                    expectedPage = stayedOnClosedCard,
+                ),
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = true,
+                    selectedCardStates = listOf(TangemPayCardState.Closing),
+                    isClosingInCoordinator = false,
+                    expectedPops = 1,
+                    expectedPage = stayedOnClosedCard,
+                ),
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = true,
+                    selectedCardStates = listOf(TangemPayCardState.Active),
+                    isClosingInCoordinator = false,
+                    expectedPops = 0,
+                    expectedPage = switchedToRemainingCard,
+                ),
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = true,
+                    selectedCardStates = listOf(TangemPayCardState.Reissuing),
+                    isClosingInCoordinator = false,
+                    expectedPops = 0,
+                    expectedPage = switchedToRemainingCard,
+                ),
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = true,
+                    selectedCardStates = listOf(TangemPayCardState.Closing, TangemPayCardState.Active),
+                    isClosingInCoordinator = false,
+                    expectedPops = 0,
+                    expectedPage = switchedToRemainingCard,
+                ),
+                DroppedSelectedCardModel(
+                    isCardActionsEnabled = false,
+                    selectedCardStates = listOf(TangemPayCardState.Closing),
+                    isClosingInCoordinator = true,
+                    expectedPops = 0,
+                    expectedPage = switchedToRemainingCard,
+                ),
+            )
+        }
+
         @Test
-        fun `GIVEN selected card dropped by status refresh WHEN it is reported closed THEN stack pops to Pay main`() =
+        fun `GIVEN user swiped to another card WHEN card being closed dropped THEN stays on the swiped card`() =
             runTest {
                 // Arrange
-                createModel().destroyAfterTest()
+                every { closeCoordinator.isClosingOrClosed(firstCard.id) } returns true
+                val pageModel = createModel().destroyAfterTest()
                 statusFlow.emit(paymentStatus)
                 runCurrent()
+                pageModel.onCardPageSelected(index = 1)
                 every { loadedStatus.cards } returns listOf(secondCard)
-                statusFlow.emit(paymentStatus)
-                runCurrent()
 
                 // Act
-                closedCardsFlow.emit(TangemPayClosedCard(userWalletId, firstCard.id))
+                statusFlow.emit(paymentStatus)
                 runCurrent()
 
                 // Assert
-                verify(exactly = 1) { router.popTo(PAY_MAIN_ROUTE, any()) }
-                verify(exactly = 0) { router.pop(any()) }
+                verify(exactly = 0) { router.popTo(PAY_MAIN_ROUTE, any()) }
+                assertThat(pageModel.cardPage())
+                    .isEqualTo(CardPage(selectedCardId = secondCard.id, pagerCardIds = listOf(secondCard.id)))
             }
     }
 
@@ -1466,6 +1545,16 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
     internal data class ClosedCardModel(val closedCard: TangemPayClosedCard, val expectedPops: Int)
 
+    internal data class DroppedSelectedCardModel(
+        val isCardActionsEnabled: Boolean,
+        val selectedCardStates: List<TangemPayCardState>,
+        val isClosingInCoordinator: Boolean,
+        val expectedPops: Int,
+        val expectedPage: CardPage,
+    )
+
+    internal data class CardPage(val selectedCardId: String, val pagerCardIds: List<String>)
+
     private fun enableCardActions() {
         clearMocks(analytics, router, changeCardFrozenStateUseCase)
         clearMocks(uiMessageSender, answers = false)
@@ -1474,6 +1563,7 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
         cashbackSummaryFlow.resetReplayCache()
         every { tangemPayFeatureToggles.isCardActionsEnabled } returns true
         every { tangemPayFeatureToggles.isCloseOnlyCardEnabled } returns false
+        every { closeCoordinator.isClosingOrClosed(any()) } returns false
         every { loadedStatus.cards } returns listOf(firstCard, secondCard)
         every { loadedStatus.customerId } returns CUSTOMER_ID
         every { loadedStatus.tariffPlan } returns null
@@ -1534,6 +1624,11 @@ internal class TangemPayCardPageModelTest : TangemPayModelTestBase() {
 
     private fun TangemPayCardPageModel.freezeRow(): TangemPayCardPageSetting =
         uiState.value.settings.first { it.id == TangemPayCardPageSetting.Id.Freeze }
+
+    private fun TangemPayCardPageModel.cardPage(): CardPage = CardPage(
+        selectedCardId = selectedCardId.value,
+        pagerCardIds = cardControllersState.value.map { it.cardId },
+    )
 
     private fun TangemPayCardPageModel.isDetailsSettingEnabled(): Boolean =
         uiState.value.settings.first { it.id == TangemPayCardPageSetting.Id.Details }.isEnabled

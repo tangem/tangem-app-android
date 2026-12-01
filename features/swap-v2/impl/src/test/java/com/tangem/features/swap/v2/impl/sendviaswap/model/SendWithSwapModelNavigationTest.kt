@@ -4,7 +4,7 @@ import arrow.core.left
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.wallets.models.errors.GetUserWalletError
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Guards the send-with-swap navigation refactor: [SendWithSwapModel.onBackClick] /
- * [SendWithSwapModel.onNextClick] now receive the active [com.tangem.core.decompose.navigation.Route]
+ * [SendWithSwapModel.onNextClick] now receive the active [com.tangem.core.navigation.Route]
  * as a parameter instead of reading an internal `currentRoute` StateFlow. Routing is a pure,
  * synchronous decision over [SendWithSwapRoute], so each method is asserted before any advance; the
  * model is then destroyed inside the test body so its `init {}` collectors (`initAppCurrency`,

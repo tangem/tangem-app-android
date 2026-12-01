@@ -13,6 +13,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -21,6 +22,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -69,6 +71,20 @@ internal class StaleWalletLinkCleanerTest {
 
         // Assert
         coVerify(exactly = 0) { walletRegistrar.forgetRefusedRegistration(any()) }
+    }
+
+    @Test
+    fun `GIVEN response other than 403 WHEN response handled THEN its body is not read`() = runTest {
+        // Arrange
+        val cleaner = createCleaner()
+        val body: ResponseBody = mockk(relaxed = true)
+        val response = response(code = 200, body = "").newBuilder().body(body).build()
+
+        // Act
+        cleaner.onResponse(response)
+
+        // Assert
+        verify(exactly = 0) { body.source() }
     }
 
     private fun provideTestModels() = listOf(

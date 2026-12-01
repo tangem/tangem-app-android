@@ -27,7 +27,6 @@ internal fun CollectiblesInventoryContent(
 ) {
     when (content) {
         is ContentUM.Loading -> CollectiblesInventorySkeleton(
-            info = content.info,
             contentPadding = contentPadding,
             modifier = modifier,
         )

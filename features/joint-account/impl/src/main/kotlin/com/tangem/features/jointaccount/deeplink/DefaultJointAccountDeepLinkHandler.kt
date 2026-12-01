@@ -1,9 +1,9 @@
 package com.tangem.features.jointaccount.deeplink
 
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.ACCOUNT_ID_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.ENTRY_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.TYPE_KEY
+import com.tangem.features.jointaccount.deeplink.JointAccountDeepLinkHandler.Companion.WALLET_ID_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest

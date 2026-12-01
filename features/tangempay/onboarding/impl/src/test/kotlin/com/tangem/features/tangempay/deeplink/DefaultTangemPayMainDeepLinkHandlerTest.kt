@@ -4,12 +4,9 @@ import android.net.Uri
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.StatusSource
@@ -53,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -203,7 +201,7 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
     @Test
     fun `GIVEN card_ready push WHEN handled THEN push opened event not sent`() = runTest {
         // Arrange
-        val queryParams = mapOf(TYPE_KEY to "card_ready", CUSTOMER_WALLET_ID_KEY to USER_WALLET_ID.stringValue)
+        val queryParams = mapOf("type" to "card_ready", "customer_wallet_id" to USER_WALLET_ID.stringValue)
 
         // Act
         handle(scope = this, queryParams = queryParams)
@@ -212,6 +210,47 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
         // Assert
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
+
+    @ParameterizedTest
+    @MethodSource("provideSpendPushModels")
+    fun `GIVEN spend push WHEN handled THEN transaction shown for push wallet with customer id from payload`(
+        model: SpendPushModel,
+    ) = runTest {
+        // Arrange
+        val queryParams = spendPushParams() + model.customerIdEntry
+
+        // Act
+        handle(scope = this, queryParams = queryParams)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            walletDeepLinkActionTrigger.showTangemPayTransaction(
+                userWalletId = USER_WALLET_ID,
+                transaction = any(),
+                customerId = model.expectedCustomerId,
+            )
+        }
+    }
+
+    private fun provideSpendPushModels() = listOf(
+        SpendPushModel(
+            case = "customer id present",
+            customerIdEntry = mapOf("customer_id" to "c1"),
+            expectedCustomerId = "c1",
+        ),
+        SpendPushModel(case = "customer id missing", customerIdEntry = emptyMap(), expectedCustomerId = null),
+        SpendPushModel(
+            case = "customer id empty",
+            customerIdEntry = mapOf("customer_id" to ""),
+            expectedCustomerId = null,
+        ),
+        SpendPushModel(
+            case = "customer id blank",
+            customerIdEntry = mapOf("customer_id" to "  "),
+            expectedCustomerId = null,
+        ),
+    )
 
     private fun provideTestModels() = listOf(
         ResolveAccountModel(
@@ -257,10 +296,29 @@ internal class DefaultTangemPayMainDeepLinkHandlerTest {
     )
 
     private fun kycPushParams(): Map<String, String> = mapOf(
-        TYPE_KEY to "kyc_additional_info",
-        CUSTOMER_ID_KEY to "c1",
-        CUSTOMER_WALLET_ID_KEY to USER_WALLET_ID.stringValue,
+        "type" to "kyc_additional_info",
+        "customer_id" to "c1",
+        "customer_wallet_id" to USER_WALLET_ID.stringValue,
     )
+
+    private fun spendPushParams(): Map<String, String> = mapOf(
+        "type" to "transaction_spend",
+        "customer_wallet_id" to USER_WALLET_ID.stringValue,
+        "transaction_id" to "txn-123",
+        "amount" to "5.24",
+        "currency" to "usd",
+        "merchant_name" to "Test",
+        "status" to "completed",
+        "authorized_at" to "2025-10-24T10:32:24.496Z",
+    )
+
+    internal data class SpendPushModel(
+        val case: String,
+        val customerIdEntry: Map<String, String>,
+        val expectedCustomerId: String?,
+    ) {
+        override fun toString(): String = case
+    }
 
     internal data class ResolveAccountModel(
         val case: String,

@@ -108,7 +108,6 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Other modules */
-    api(projects.common.routing)
     api(projects.libs.blockchainSdk)
     implementation(projects.common)
     implementation(projects.common.ui)

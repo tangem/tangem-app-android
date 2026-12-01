@@ -2,8 +2,8 @@ package com.tangem.features.feed.components.v2.blocks.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.ZoomTransitions
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.ZoomTransitions
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.account.models.AccountList
 import com.tangem.domain.account.supplier.MultiAccountListSupplier

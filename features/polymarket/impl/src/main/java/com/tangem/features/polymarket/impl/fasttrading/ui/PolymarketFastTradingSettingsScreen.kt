@@ -52,8 +52,10 @@ import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyAc
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyRowUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyStatusUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeysUM
+import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingThisDeviceNoticeUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingUnknownSignerUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.PolymarketFastTradingSettingsUM
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -91,13 +93,7 @@ internal fun PolymarketFastTradingSettingsScreen(
                     config = state.pullToRefreshConfig,
                     indicatorOffset = contentPadding.calculateTopPadding(),
                 ) {
-                    KeysList(
-                        keys = state.keys,
-                        onActionClick = state.onActionClick,
-                        onActivateClick = state.onActivateClick,
-                        onFaqClick = state.onFaqClick,
-                        contentPadding = contentPadding,
-                    )
+                    KeysList(state = state, contentPadding = contentPadding)
                     state.revokeConfirmation?.let { PolymarketRevokeConfirmationSheet(it) }
                     PolymarketFastTradingFaqSheet(isShown = state.isFaqShown, onDismiss = state.onFaqDismiss)
                 }
@@ -107,24 +103,15 @@ internal fun PolymarketFastTradingSettingsScreen(
 }
 
 @Composable
-private fun KeysList(
-    keys: FastTradingKeysUM,
-    onActionClick: (FastTradingKeyActionUM) -> Unit,
-    onActivateClick: () -> Unit,
-    onFaqClick: () -> Unit,
-    contentPadding: PaddingValues,
-) {
+private fun KeysList(state: PolymarketFastTradingSettingsUM.Content, contentPadding: PaddingValues) {
+    val keys = state.keys
+    val onActionClick = state.onActionClick
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
         unknownSignersSection(keys, onActionClick)
-        thisDeviceSection(
-            keys = keys,
-            onActionClick = onActionClick,
-            onActivateClick = onActivateClick,
-            onFaqClick = onFaqClick,
-        )
+        thisDeviceSection(state)
         if (keys.otherDevices.isNotEmpty()) {
             sectionHeader(key = "other_devices_header", title = R.string.prediction_session_key_other_devices)
             items(keys.otherDevices, key = { "other_device:${it.id}" }, contentType = { "key" }) { row ->
@@ -139,12 +126,8 @@ private fun KeysList(
     }
 }
 
-private fun LazyListScope.thisDeviceSection(
-    keys: FastTradingKeysUM,
-    onActionClick: (FastTradingKeyActionUM) -> Unit,
-    onActivateClick: () -> Unit,
-    onFaqClick: () -> Unit,
-) {
+private fun LazyListScope.thisDeviceSection(state: PolymarketFastTradingSettingsUM.Content) {
+    val keys = state.keys
     item(key = "this_device_header", contentType = "header") {
         TangemRow(
             titleSlot = {
@@ -153,18 +136,29 @@ private fun LazyListScope.thisDeviceSection(
                     role = TangemRowTextRole.Subtitle,
                 )
             },
-            endSlot = { FaqLink(onClick = onFaqClick) },
+            endSlot = { FaqLink(onClick = state.onFaqClick) },
         )
+    }
+    keys.thisDeviceNotice?.let { notice ->
+        item(key = "this_device_notice", contentType = "banner") {
+            ThisDeviceNotice(notice = notice, onRetryClick = state.onRetryClick)
+        }
     }
     keys.activateBanner?.let { banner ->
         item(key = "activate_banner", contentType = "banner") {
             TangemMessageBanner(
                 title = resourceReference(R.string.prediction_session_key_banner_activate_title),
-                description = resourceReference(R.string.prediction_session_key_banner_activate_text),
+                description = resourceReference(
+                    if (state.isHotWallet) {
+                        R.string.prediction_session_key_banner_activate_text_hot
+                    } else {
+                        R.string.prediction_session_key_banner_activate_text
+                    },
+                ),
                 variant = TangemMessageBanner.Variant.Default,
                 primaryButton = TangemMessageBanner.Button(
                     text = resourceReference(R.string.common_activate),
-                    onClick = onActivateClick,
+                    onClick = state.onActivateClick,
                     isEnabled = banner.isEnabled || banner.isLoading,
                     isLoading = banner.isLoading,
                 ),
@@ -177,7 +171,7 @@ private fun LazyListScope.thisDeviceSection(
             state = row,
             areActionsEnabled = keys.areActionsEnabled,
             isRevokeEnabled = keys.isRevokeEnabled,
-            onActionClick = onActionClick,
+            onActionClick = state.onActionClick,
         )
     }
 }
@@ -200,6 +194,33 @@ private fun FaqLink(onClick: () -> Unit) {
             contentDescription = null,
             tint = TangemTheme.colors3.icon.secondary,
             modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun ThisDeviceNotice(notice: FastTradingThisDeviceNoticeUM, onRetryClick: () -> Unit) {
+    val modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    when (notice) {
+        FastTradingThisDeviceNoticeUM.StatusUnavailable -> TangemMessageBanner(
+            title = resourceReference(R.string.prediction_session_key_error_status_unavailable),
+            variant = TangemMessageBanner.Variant.Error,
+            showGlowRing = false,
+            primaryButton = TangemMessageBanner.Button(
+                text = resourceReference(R.string.common_retry),
+                onClick = onRetryClick,
+            ),
+            modifier = modifier,
+        )
+        FastTradingThisDeviceNoticeUM.ChangeInProgress -> TangemMessageBanner(
+            title = resourceReference(R.string.prediction_session_key_error_change_in_progress),
+            showGlowRing = false,
+            modifier = modifier,
+        )
+        FastTradingThisDeviceNoticeUM.RevocationPending -> TangemMessageBanner(
+            title = resourceReference(R.string.prediction_session_key_error_revocation_pending),
+            showGlowRing = false,
+            modifier = modifier,
         )
     }
 }
@@ -277,6 +298,7 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                     previewRow("Pixel 9", FastTradingKeyStatusUM.Active("20 Apr 2027"), isExpiringSoon = true),
                 ),
                 activateBanner = null,
+                thisDeviceNotice = null,
                 otherDevices = persistentListOf(
                     previewRow("Galaxy S24", FastTradingKeyStatusUM.Paused("2 May 2027")),
                     previewRow("iPhone 16", FastTradingKeyStatusUM.Revoking),
@@ -287,9 +309,11 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                 areActionsEnabled = true,
                 isRevokeEnabled = true,
             ),
+            isHotWallet = false,
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
+            onRetryClick = {},
             revokeConfirmation = null,
             isFaqShown = false,
             onFaqClick = {},
@@ -302,22 +326,60 @@ private class SettingsPreviewProvider : PreviewParameterProvider<PolymarketFastT
                 unknownSigners = persistentListOf(),
                 thisDevice = persistentListOf(),
                 activateBanner = FastTradingActivateBannerUM(isLoading = false, isEnabled = true),
+                thisDeviceNotice = null,
                 otherDevices = persistentListOf(
                     previewRow("iPhone XR", FastTradingKeyStatusUM.Active("20 Apr 2027"), isExpiringSoon = true),
                 ),
                 areActionsEnabled = true,
                 isRevokeEnabled = true,
             ),
+            isHotWallet = false,
             pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
             onActionClick = {},
             onActivateClick = {},
+            onRetryClick = {},
             revokeConfirmation = null,
             isFaqShown = false,
             onFaqClick = {},
             onFaqDismiss = {},
         ),
+        noticePreview(FastTradingThisDeviceNoticeUM.StatusUnavailable),
+        noticePreview(FastTradingThisDeviceNoticeUM.ChangeInProgress),
+        noticePreview(FastTradingThisDeviceNoticeUM.RevocationPending),
+        noticePreview(
+            notice = FastTradingThisDeviceNoticeUM.ChangeInProgress,
+            thisDevice = persistentListOf(previewRow("Pixel 9", FastTradingKeyStatusUM.ReconnectNeeded)),
+        ),
         PolymarketFastTradingSettingsUM.Loading(onBackClick = {}),
         PolymarketFastTradingSettingsUM.Error(onBackClick = {}, onRetryClick = {}),
+    )
+
+    private fun noticePreview(
+        notice: FastTradingThisDeviceNoticeUM,
+        thisDevice: ImmutableList<FastTradingKeyRowUM> = persistentListOf(),
+    ) = PolymarketFastTradingSettingsUM.Content(
+        onBackClick = {},
+        keys = FastTradingKeysUM(
+            isUnknownSignersWarningShown = false,
+            unknownSigners = persistentListOf(),
+            thisDevice = thisDevice,
+            activateBanner = null,
+            thisDeviceNotice = notice,
+            otherDevices = persistentListOf(
+                previewRow("iPhone XR", FastTradingKeyStatusUM.Revoking),
+            ),
+            areActionsEnabled = true,
+            isRevokeEnabled = true,
+        ),
+        isHotWallet = false,
+        pullToRefreshConfig = PullToRefreshConfig(isRefreshing = false, onRefresh = {}),
+        onActionClick = {},
+        onActivateClick = {},
+        onRetryClick = {},
+        revokeConfirmation = null,
+        isFaqShown = false,
+        onFaqClick = {},
+        onFaqDismiss = {},
     )
 
     private fun previewRow(name: String, status: FastTradingKeyStatusUM, isExpiringSoon: Boolean = false) =

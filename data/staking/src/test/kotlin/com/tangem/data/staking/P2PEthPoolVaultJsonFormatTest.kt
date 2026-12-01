@@ -1,9 +1,6 @@
 package com.tangem.data.staking
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.FromJson
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.ToJson
 import com.tangem.domain.staking.model.ethpool.P2PEthPoolVault
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.readStoredJson
@@ -13,44 +10,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 
 /**
- * Guards the stored JSON format of [P2PEthPoolVault] now that it has a generated Moshi adapter. The expected
- * strings are what the reflective `KotlinJsonAdapterFactory` wrote before, so vaults already cached on devices
- * must still read back unchanged. The Moshi instance has no reflective factory on purpose: without the generated
- * adapter it could not serialize the class at all. The kotlinx cases check that the DataStore reads and writes the
- * same format.
+ * Guards the stored format of [P2PEthPoolVault]: vaults cached by Moshi before the store moved to kotlinx must read
+ * back unchanged, and new writes keep that format.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class P2PEthPoolVaultJsonFormatTest {
-
-    private object BigDecimalAdapter {
-        @FromJson
-        fun fromJson(value: String): BigDecimal = BigDecimal(value)
-
-        @ToJson
-        fun toJson(value: BigDecimal): String = value.toString()
-    }
-
-    private val adapter = Moshi.Builder().add(BigDecimalAdapter).build().adapter(P2PEthPoolVault::class.java)
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN json in the stored format WHEN fromJson THEN reads the same vault`(model: FormatModel) {
-        // Act
-        val actual = adapter.fromJson(model.json)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.vault)
-    }
-
-    @ParameterizedTest
-    @ProvideTestModels
-    fun `GIVEN vault WHEN toJson THEN writes the stored format`(model: FormatModel) {
-        // Act
-        val actual = adapter.toJson(model.vault)
-
-        // Assert
-        assertThat(actual).isEqualTo(model.json)
-    }
 
     @ParameterizedTest
     @ProvideTestModels

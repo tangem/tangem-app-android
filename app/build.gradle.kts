@@ -186,7 +186,6 @@ dependencies {
     implementation(projects.domain.cloudBackup)
 
     implementation(projects.common)
-    implementation(projects.common.routing)
     implementation(projects.common.google)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.impl)
@@ -216,6 +215,8 @@ dependencies {
         externalImplementation(projects.spend.pushProvisioning.noOp)
         releaseImplementation(projects.spend.pushProvisioning.noOp)
     }
+    implementation(projects.store.features.adOffer.api)
+    implementation(projects.store.features.adOffer.impl)
     implementation(projects.store.features.appSettings.api)
     implementation(projects.store.features.appSettings.impl)
     implementation(projects.store.features.cardSettings.api)

@@ -55,6 +55,9 @@ internal class MoneyAccountTransfer @Inject constructor(
         maxNetworkFee: BigDecimal,
     ): Either<MoneyAccountTransferError, Unit> = either {
         val source = source(userWalletId, token).getOrElse { notSent(step = "account lookup", cause = it) }
+        if (source.isOwnAddress(destination)) {
+            notSent(step = "destination check", cause = "it is the account's own address")
+        }
         val quote = quote(source = source, amount = amount, destination = destination)
             .getOrElse { notSent(step = "network fee", cause = it) }
         if (quote.feeAmount > maxNetworkFee) {
@@ -127,7 +130,10 @@ internal class MoneyAccountTransfer @Inject constructor(
         val userWallet: UserWallet,
         val token: CryptoCurrency.Token,
         val status: CryptoCurrencyStatus,
-    )
+    ) {
+        fun isOwnAddress(address: String): Boolean = status.value.networkAddress?.availableAddresses.orEmpty()
+            .any { own -> own.value.equals(address, ignoreCase = true) }
+    }
 
     private class Quote(val fee: TransactionFeeExtended, val feeAmount: BigDecimal)
 

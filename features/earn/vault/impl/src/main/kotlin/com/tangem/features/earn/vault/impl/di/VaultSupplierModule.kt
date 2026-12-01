@@ -1,5 +1,7 @@
 package com.tangem.features.earn.vault.impl.di
 
+import com.tangem.domain.models.currency.balance.BalanceContributionProvider
+import com.tangem.features.earn.vault.impl.contribution.VaultContributionProvider
 import com.tangem.features.earn.vault.impl.supplier.DefaultVaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.DefaultVaultProducer
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
@@ -10,6 +12,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 @Module
@@ -21,6 +24,10 @@ internal interface VaultSupplierBindsModule {
 
     @Binds
     fun bindFetcher(impl: DefaultVaultFetcher): VaultFetcher
+
+    @Binds
+    @IntoSet
+    fun bindContributionProvider(impl: VaultContributionProvider): BalanceContributionProvider
 }
 
 @Module

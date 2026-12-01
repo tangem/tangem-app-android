@@ -17,21 +17,27 @@ dependencies {
 
     /** Libs */
     implementation(projects.libs.blockchainSdk)
+    implementation(projects.libs.crypto)
 
     /** Core */
+    implementation(projects.core.analytics.models)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
 
     /** Domain */
     implementation(projects.domain.account)
+    implementation(projects.domain.account.status)
     implementation(projects.domain.core)
     implementation(projects.domain.earnVault)
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.models)
     implementation(projects.domain.networks)
     implementation(projects.domain.quotes)
+    implementation(projects.domain.transaction)
+    implementation(projects.domain.transaction.models)
     implementation(projects.domain.wallets)
+    implementation(projects.domain.yieldSupply)
 
     /** SDK */
     implementation(tangemDeps.blockchain)
@@ -47,6 +53,7 @@ dependencies {
 
     /** Tests */
     testImplementation(projects.test.core)
+    testImplementation(projects.test.mock)
     testImplementation(projects.common.test)
     testImplementation(tangemDeps.card.core)
 }

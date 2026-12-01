@@ -876,6 +876,162 @@ internal class PolymarketSessionKeyStateServiceTest {
         }
     }
 
+    @Test
+    fun `GIVEN signers reads keep failing WHEN observed THEN each retry waits twice as long`() = runTest {
+        // Arrange
+        val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+        var reconciles = 0
+        coEvery { reconcile(USER_WALLET_ID) } coAnswers {
+            reconciles++
+            unread.right()
+        }
+
+        service().observe(USER_WALLET_ID).test {
+            awaitItem()
+
+            // Act
+            advanceSeconds(29)
+            val before30Seconds = reconciles
+            advanceSeconds(1)
+            val at30Seconds = reconciles
+            advanceSeconds(59)
+            val before90Seconds = reconciles
+            advanceSeconds(1)
+            val at90Seconds = reconciles
+            advanceSeconds(119)
+            val before210Seconds = reconciles
+            advanceSeconds(1)
+            val at210Seconds = reconciles
+
+            // Assert
+            assertThat(listOf(before30Seconds, at30Seconds, before90Seconds, at90Seconds, before210Seconds, at210Seconds))
+                .containsExactly(1, 2, 2, 3, 3, 4)
+                .inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `GIVEN signers reads keep failing WHEN the backoff grows THEN retries are capped at five minutes`() = runTest {
+        // Arrange
+        val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+        var reconciles = 0
+        coEvery { reconcile(USER_WALLET_ID) } coAnswers {
+            reconciles++
+            unread.right()
+        }
+
+        service().observe(USER_WALLET_ID).test {
+            awaitItem()
+            advanceSeconds(30 + 60 + 120 + 240)
+            val afterFourRetries = reconciles
+
+            // Act
+            advanceSeconds(299)
+            val beforeCap = reconciles
+            advanceSeconds(1)
+            val atCap = reconciles
+            advanceSeconds(300)
+            val atNextCap = reconciles
+
+            // Assert
+            assertThat(listOf(afterFourRetries, beforeCap, atCap, atNextCap)).containsExactly(5, 5, 6, 7).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `GIVEN failed signers reads WHEN a read succeeds THEN the next failure is retried after thirty seconds`() =
+        runTest {
+            // Arrange
+            val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+            val read = overview(PolymarketSessionKeyStatus.ACTIVE)
+            val responses = listOf(unread, unread, read, unread)
+            var reconciles = 0
+            coEvery { reconcile(USER_WALLET_ID) } coAnswers { responses[reconciles++].right() }
+            val service = service()
+
+            service.observe(USER_WALLET_ID).test {
+                advanceSeconds(30 + 60)
+                assertThat(reconciles).isEqualTo(3)
+
+                // Act
+                service.refresh(USER_WALLET_ID)
+                runCurrent()
+                advanceSeconds(29)
+                val beforeRetry = reconciles
+                advanceSeconds(1)
+                val atRetry = reconciles
+
+                // Assert
+                assertThat(listOf(beforeRetry, atRetry)).containsExactly(4, 5).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `GIVEN signers reads keep failing WHEN refreshed by hand THEN the retry still waits thirty seconds`() =
+        runTest {
+            // Arrange
+            val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+            var reconciles = 0
+            coEvery { reconcile(USER_WALLET_ID) } coAnswers {
+                reconciles++
+                unread.right()
+            }
+            val service = service()
+
+            service.observe(USER_WALLET_ID).test {
+                awaitItem()
+
+                // Act
+                repeat(3) {
+                    service.refresh(USER_WALLET_ID)
+                    runCurrent()
+                }
+                val afterRefreshes = reconciles
+                advanceSeconds(29)
+                val beforeRetry = reconciles
+                advanceSeconds(1)
+                val atRetry = reconciles
+
+                // Assert
+                assertThat(listOf(afterRefreshes, beforeRetry, atRetry)).containsExactly(4, 4, 5).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `GIVEN a failed signers read WHEN the next reconcile fails THEN the signers retry does not back off further`() =
+        runTest {
+            // Arrange
+            val unread = overview(PolymarketSessionKeyStatus.ACTIVE, isSignersReadFailed = true)
+            val responses = listOf(unread.right(), PolymarketWalletError.Network.left(), unread.right(), unread.right())
+            var reconciles = 0
+            coEvery { reconcile(USER_WALLET_ID) } coAnswers { responses[reconciles++] }
+
+            service().observe(USER_WALLET_ID).test {
+                awaitItem()
+
+                // Act
+                advanceSeconds(30 + 60)
+                val afterFailedReconcile = reconciles
+                advanceSeconds(59)
+                val beforeRetry = reconciles
+                advanceSeconds(1)
+                val atRetry = reconciles
+
+                // Assert
+                assertThat(listOf(afterFailedReconcile, beforeRetry, atRetry)).containsExactly(3, 3, 4).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private fun TestScope.advanceSeconds(seconds: Long) {
+        advanceTimeBy(Duration.ofSeconds(seconds).toMillis())
+        runCurrent()
+    }
+
     private fun TestScope.service() = PolymarketSessionKeyStateService(
         reconcile = reconcile,
         scope = backgroundScope,
@@ -900,16 +1056,19 @@ internal class PolymarketSessionKeyStateServiceTest {
             status: PolymarketSessionKeyStatus,
             isTradable: Boolean = false,
             nextChangeAt: Instant? = null,
+            isSignersReadFailed: Boolean = false,
         ): PolymarketSessionKeyOverview = overview(
             statuses = listOf(status),
             isTradable = isTradable,
             nextChangeAt = nextChangeAt,
+            isSignersReadFailed = isSignersReadFailed,
         )
 
         fun overview(
             statuses: List<PolymarketSessionKeyStatus>,
             isTradable: Boolean = false,
             nextChangeAt: Instant? = null,
+            isSignersReadFailed: Boolean = false,
         ): PolymarketSessionKeyOverview {
             val keys = statuses.mapIndexed { index, status -> key(status, createdAt = NOW.plusSeconds(index.toLong())) }
             return PolymarketSessionKeyOverview(
@@ -926,6 +1085,7 @@ internal class PolymarketSessionKeyStateServiceTest {
                     nextChangeAt = nextChangeAt,
                 ),
                 isTradable = isTradable,
+                isSignersReadFailed = isSignersReadFailed,
             )
         }
 

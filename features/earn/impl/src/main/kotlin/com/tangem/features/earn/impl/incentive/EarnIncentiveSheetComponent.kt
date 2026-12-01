@@ -32,6 +32,7 @@ internal class EarnIncentiveSheetComponent @AssistedInject constructor(
                 defaultPeriod = request.periods.last(),
                 history = request.history,
                 currentRate = MutableStateFlow(request.rate),
+                rateType = request.rateType,
                 callback = null,
             ),
         )

@@ -1,6 +1,6 @@
 package com.tangem.features.send.common
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.features.send.api.subcomponents.amount.AmountRoute
 import com.tangem.features.send.api.subcomponents.destination.DestinationRoute
 import kotlinx.serialization.Serializable

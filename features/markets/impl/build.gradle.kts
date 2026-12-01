@@ -50,5 +50,4 @@ dependencies {
     /* Common */
     implementation(projects.common.uiMarkets)
     implementation(projects.common.uiCharts)
-    implementation(projects.common.routing)
 }

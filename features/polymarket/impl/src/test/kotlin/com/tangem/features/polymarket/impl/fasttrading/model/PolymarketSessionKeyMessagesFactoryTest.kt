@@ -103,6 +103,37 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             OutcomeModel(failure(ACTIVATE, error = UNSETTLED), expected = null),
             OutcomeModel(failure(ACTIVATE, error = UNSETTLED, isAfterRevocation = true), expected = null),
             OutcomeModel(failure(REVOKE, error = UNSETTLED), expected = null),
+            OutcomeModel(failure(ACTIVATE, error = refused(LIMIT_REACHED)), LIMIT_REACHED_TOAST),
+            OutcomeModel(failure(ACTIVATE_SIGNED, error = refused(LIMIT_REACHED)), LIMIT_REACHED_TOAST),
+            OutcomeModel(failure(REACTIVATE, error = refused(PolymarketSessionKeyError.WalletNotOwned)), NOT_READY),
+            OutcomeModel(failure(EXTEND, error = refused(PolymarketSessionKeyError.WalletNotReady)), NOT_READY),
+            OutcomeModel(
+                failure(ACTIVATE, error = refused(LIMIT_REACHED), isAfterRevocation = true),
+                error(R.string.prediction_session_key_toast_reactivation_failed_revoked),
+            ),
+            OutcomeModel(
+                failure(ACTIVATE, error = refused(PolymarketSessionKeyError.InvalidSignature)),
+                error(R.string.prediction_session_key_toast_activation_failed),
+            ),
+            OutcomeModel(
+                failure(EXTEND, error = refused(PolymarketSessionKeyError.NonceAlreadyUsed)),
+                error(R.string.prediction_session_key_toast_extension_failed),
+            ),
+            OutcomeModel(
+                failure(REVOKE, error = refused(LIMIT_REACHED)),
+                error(R.string.prediction_session_key_toast_revocation_failed),
+            ),
+            OutcomeModel(failure(PAUSE, error = PolymarketSessionKeyLifecycleError.StaleSignature(null)), EXPIRED),
+            OutcomeModel(failure(PAUSE, error = refused(PolymarketSessionKeyError.InvalidDeadline)), EXPIRED),
+            OutcomeModel(failure(RESUME, error = refused(PolymarketSessionKeyError.InvalidValidUntil)), EXPIRED),
+            OutcomeModel(failure(RESUME, error = refused(PolymarketSessionKeyError.InvalidSignature)), EXPIRED),
+            OutcomeModel(failure(PAUSE, error = refused(PolymarketSessionKeyError.NonceAlreadyUsed)), EXPIRED),
+            OutcomeModel(failure(PAUSE, error = refused(PolymarketSessionKeyError.RelayerRejected("reverted"))), EXPIRED),
+            OutcomeModel(failure(PAUSE, error = refused(LIMIT_REACHED)), LIMIT_REACHED_TOAST),
+            OutcomeModel(failure(RESUME, error = refused(PolymarketSessionKeyError.WalletNotReady)), NOT_READY),
+            OutcomeModel(failure(ACTIVATE, error = refused(PolymarketSessionKeyError.DeviceHasSessionKey)), BUSY),
+            OutcomeModel(failure(PAUSE, error = refused(RELAYER_IN_FLIGHT)), BUSY),
+            OutcomeModel(failure(EXTEND, error = refused(RELAYER_IN_FLIGHT)), BUSY),
         )
     }
 
@@ -112,7 +143,7 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun `GIVEN running operation WHEN create THEN only a submitted activation or revocation is toasted`(
+        fun `GIVEN running operation WHEN create THEN only a submitted activation, extension or revocation is toasted`(
             model: RunningModel,
         ) {
             // Arrange
@@ -143,7 +174,9 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.REVOKING, REVOKING),
             RunningModel(REVOKE, PolymarketSessionKeyOperationStage.REVOKED, expectedMessageId = null),
-            RunningModel(EXTEND, PolymarketSessionKeyOperationStage.AUTHORIZING, expectedMessageId = null),
+            RunningModel(EXTEND, PolymarketSessionKeyOperationStage.SIGNING, expectedMessageId = null),
+            RunningModel(EXTEND, PolymarketSessionKeyOperationStage.REVOKING, EXTENSION_IN_PROGRESS),
+            RunningModel(EXTEND, PolymarketSessionKeyOperationStage.AUTHORIZING, EXTENSION_IN_PROGRESS),
             RunningModel(PAUSE, PolymarketSessionKeyOperationStage.TOGGLING, expectedMessageId = null),
         )
     }
@@ -200,6 +233,9 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
         val GENERIC = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network)
         val UNSETTLED = PolymarketSessionKeyLifecycleError.Unsettled(sessionKey = mockk())
         val ACTIVATION_IN_PROGRESS = R.string.prediction_session_key_toast_activation_in_progress
+        val EXTENSION_IN_PROGRESS = R.string.prediction_session_key_toast_extension_in_progress
+        val LIMIT_REACHED = PolymarketSessionKeyError.SessionKeyLimitReached
+        val RELAYER_IN_FLIGHT = PolymarketSessionKeyError.RelayerRejected("Transaction already In-Flight")
         val REVOKING = R.string.prediction_session_key_toast_revoking
 
         val SUCCESS_REVOKED = ExpectedToast(
@@ -208,6 +244,11 @@ internal class PolymarketSessionKeyMessagesFactoryTest {
             isIconTinted = false,
         )
         val BUSY = error(R.string.prediction_session_key_toast_busy)
+        val EXPIRED = error(R.string.prediction_session_key_error_signature_expired)
+        val LIMIT_REACHED_TOAST = error(R.string.prediction_session_key_error_limit_reached)
+        val NOT_READY = error(R.string.prediction_session_key_error_not_ready)
+
+        fun refused(cause: PolymarketSessionKeyError) = PolymarketSessionKeyLifecycleError.Failed(cause)
 
         fun error(messageId: Int) = ExpectedToast(
             messageId = messageId,

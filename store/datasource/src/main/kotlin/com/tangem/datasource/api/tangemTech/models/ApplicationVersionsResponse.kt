@@ -2,6 +2,7 @@ package com.tangem.datasource.api.tangemTech.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Response of `GET v1/application/versions`. All fields are nullable — the backend may omit any, in
@@ -21,6 +22,7 @@ import com.squareup.moshi.JsonClass
  * @property latestVersion         latest available app version: if `installedVersion < latestVersion`
  *   an optional update is offered. Exclusive. E.g. "5.40".
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ApplicationVersionsResponse(
     @Json(name = "minSupportedVersion") val minSupportedVersion: String?,

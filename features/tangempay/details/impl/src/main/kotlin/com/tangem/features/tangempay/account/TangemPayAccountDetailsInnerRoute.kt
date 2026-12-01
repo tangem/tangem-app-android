@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.account
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.account.TangemPayTariffPlanState
 import com.tangem.domain.models.tangempay.TangemPayCard
 import com.tangem.domain.tangempay.model.BankCredentials

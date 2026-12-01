@@ -36,7 +36,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.error)
     implementation(projects.core.remote)
-    api(projects.common.routing)
     api(projects.common.ui)
 
     /** Data modules */
