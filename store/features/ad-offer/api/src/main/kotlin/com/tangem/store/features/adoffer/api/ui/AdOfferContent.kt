@@ -2,6 +2,7 @@ package com.tangem.store.features.adoffer.api.ui
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,13 +38,10 @@ import com.tangem.core.ui.test.AdOfferTestTags
 import com.tangem.store.features.adoffer.api.AdOfferUM
 
 private const val IMAGE_HEIGHT_FRACTION = 670f / 874f
+private const val TEXTS_FADE_STOPS = 16
 private val HeaderFadeBelowStatusBar = 16.dp
 private val TextsFadeOverhang = 58.dp
 private val TextsBlockPadding = 16.dp
-private val TextsFadeAlphas = listOf(
-    0f, 0.009f, 0.036f, 0.082f, 0.147f, 0.232f, 0.332f, 0.443f,
-    0.557f, 0.668f, 0.768f, 0.853f, 0.918f, 0.964f, 0.991f, 1f,
-)
 
 /** The start screen background with the offer: its picture on top under a status bar fade, the page colour below. */
 @Composable
@@ -86,7 +84,9 @@ fun AdOfferTexts(offer: AdOfferUM, modifier: Modifier = Modifier) {
             .drawWithCache {
                 val overhang = TextsFadeOverhang.toPx()
                 val fadeBrush = Brush.verticalGradient(
-                    colors = TextsFadeAlphas.map { alpha -> fadeColor.copy(alpha = alpha) },
+                    colors = List(TEXTS_FADE_STOPS) { stop ->
+                        fadeColor.copy(alpha = EaseInOut.transform(stop / (TEXTS_FADE_STOPS - 1f)))
+                    },
                     startY = -overhang,
                     endY = size.height - TextsBlockPadding.toPx(),
                 )
