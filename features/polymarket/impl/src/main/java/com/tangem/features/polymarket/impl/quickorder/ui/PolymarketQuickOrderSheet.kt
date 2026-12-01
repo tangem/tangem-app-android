@@ -116,7 +116,6 @@ private fun QuickOrderTitle(state: PolymarketQuickOrderUM, onCloseClick: () -> U
 private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: PolymarketQuickOrderIntents) {
     val order = state.order
     val isIdle = order.submit is SubmitUM.Idle
-    val isAdjustable = isIdle && !state.isExpired
 
     Column(modifier = Modifier.weight(weight = 1f, fill = false)) {
         Column(
@@ -126,12 +125,12 @@ private fun ColumnScope.OrderForm(state: PolymarketQuickOrderUM, intents: Polyma
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(space = 8.dp),
         ) {
-            PolymarketQuickOrderAmount(state = state, isAdjustable = isAdjustable, intents = intents)
+            PolymarketQuickOrderAmount(state = state, isAdjustable = state.isAdjustable, intents = intents)
             if (!state.isExpired) {
                 OrderDetails(
                     order = order,
                     hidesMarketClosed = state.hasWindow,
-                    isAdjustable = isAdjustable,
+                    isAdjustable = state.isAdjustable,
                     intents = intents,
                 )
             }

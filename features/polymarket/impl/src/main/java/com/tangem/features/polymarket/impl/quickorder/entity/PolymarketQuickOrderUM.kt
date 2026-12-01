@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.SubmitUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.isTradable
 import kotlinx.collections.immutable.ImmutableList
 
@@ -20,4 +21,7 @@ internal data class PolymarketQuickOrderUM(
 
     val isExpired: Boolean
         get() = hasWindow && !order.isTradable()
+
+    val isAdjustable: Boolean
+        get() = order.submit is SubmitUM.Idle && order.isTradable()
 }

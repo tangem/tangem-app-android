@@ -211,6 +211,37 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
     }
 
     @Test
+    fun `GIVEN an order with no window WHEN its market is closed THEN its inputs and fee breakdown are locked`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns
+                createEvent(isAcceptingOrders = false, conditionId = CONDITION_ID).right()
+            val model = openSheet(order = BUY_PARAMS.copy(amount = BigDecimal(10)), windowEndMillis = null)
+            val feeSlot = FakeSlotHost(model.feeSheet.navigation)
+
+            // Act
+            model.onFeeClick()
+            runCurrent()
+
+            // Assert
+            assertThat(model.uiState.value.isAdjustable).isFalse()
+            assertThat(feeSlot.configuration).isNull()
+        }
+
+    @Test
+    fun `GIVEN an order with no window WHEN its market accepts orders THEN its inputs are adjustable`() =
+        runSheetTest {
+            // Arrange
+            coEvery { getEventUseCase(any(), eventId = EVENT_ID) } returns createEvent(conditionId = CONDITION_ID).right()
+
+            // Act
+            val model = openSheet(order = BUY_PARAMS.copy(amount = BigDecimal(10)), windowEndMillis = null)
+
+            // Assert
+            assertThat(model.uiState.value.isAdjustable).isTrue()
+        }
+
+    @Test
     fun `GIVEN an event read without its window WHEN the window ends while the order is signed THEN nothing is sent`() =
         runSheetTest {
             // Arrange
