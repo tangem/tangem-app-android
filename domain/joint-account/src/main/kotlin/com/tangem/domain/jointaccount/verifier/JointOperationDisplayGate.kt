@@ -7,23 +7,29 @@ import com.tangem.domain.jointaccount.model.JointAccount
 import com.tangem.domain.jointaccount.model.JointOperation
 import com.tangem.domain.jointaccount.model.JointOperationIntent
 import com.tangem.domain.jointaccount.model.JointOperationTransfer
+import com.tangem.domain.jointaccount.model.JointOperationYield
+import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.network.Network
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.utils.logging.TangemLogger
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * An operation the Sign tap would refuse is not shown at all; its slot staying busy is accepted. The gas price
- * ceiling needs the network and stays with the Sign tap.
+ * ceiling needs the network and stays with the Sign tap. A Yield Mode operation is compared to the module the
+ * factory assigns to the Safe, which is one network read: while it cannot be made the operation stays hidden.
  */
 class JointOperationDisplayGate(
     private val verifier: JointOperationVerifier,
     private val compositionVerifier: JointAccountCompositionVerifier,
     private val refundReceiverProvider: JointRefundReceiverProvider,
     private val gasTokenResolver: JointGasTokenResolver,
+    private val networkReader: JointNetworkReader,
 ) {
 
     private val verdicts = ConcurrentHashMap<Verdict, Boolean>()
+    private val yieldBounds = ConcurrentHashMap<YieldBoundsKey, JointOperationVerifier.YieldBounds>()
 
     suspend fun isShown(
         account: Account.Joint,
@@ -31,6 +37,34 @@ class JointOperationDisplayGate(
         operation: JointOperation,
         network: Network,
         transfer: JointOperationTransfer,
+    ): Boolean = isShown(
+        account = account,
+        jointAccount = jointAccount,
+        operation = operation,
+        network = network,
+        displayed = JointOperationIntent.Transfer(transfer = transfer.intent),
+    )
+
+    suspend fun isYieldShown(
+        account: Account.Joint,
+        jointAccount: JointAccount,
+        operation: JointOperation,
+        network: Network,
+        yield: JointOperationYield,
+    ): Boolean = isShown(
+        account = account,
+        jointAccount = jointAccount,
+        operation = operation,
+        network = network,
+        displayed = JointOperationIntent.Yield(yield = yield.intent),
+    )
+
+    private suspend fun isShown(
+        account: Account.Joint,
+        jointAccount: JointAccount,
+        operation: JointOperation,
+        network: Network,
+        displayed: JointOperationIntent,
     ): Boolean {
         val ownerAddress = compositionVerifier.ownerAddress(
             userWalletId = account.accountId.userWalletId,
@@ -43,6 +77,7 @@ class JointOperationDisplayGate(
 
         val verdict = Verdict(
             operation = operation,
+            displayed = displayed,
             composition = Composition(jointAccount),
             ownerAddress = ownerAddress,
             networkId = network.id,
@@ -56,12 +91,28 @@ class JointOperationDisplayGate(
             return false
         }
 
+        val yieldBounds = if (displayed is JointOperationIntent.Yield) {
+            val bounds = yieldBounds(
+                userWalletId = account.accountId.userWalletId,
+                network = network,
+                safeAddress = jointAccount.safeAddress,
+            )
+            if (bounds == null) {
+                TangemLogger.e("Joint operation ${operation.operationId} is hidden: no Yield bounds to compare with")
+                return false
+            }
+            bounds
+        } else {
+            null
+        }
+
         val result = verifier.verify(
             jointAccount = jointAccount,
             operation = operation,
-            displayed = JointOperationIntent.Transfer(transfer = transfer.intent),
+            displayed = displayed,
             ownerAddress = ownerAddress,
             refundBounds = refundBounds,
+            yieldBounds = yieldBounds,
         )
         result.onLeft { error ->
             TangemLogger.e("Joint operation ${operation.operationId} is hidden: it does not verify, $error")
@@ -88,8 +139,39 @@ class JointOperationDisplayGate(
         )
     }
 
+    /** Only a successful read is kept: a failed one is asked again the next time the operation is looked at */
+    private suspend fun yieldBounds(
+        userWalletId: UserWalletId,
+        network: Network,
+        safeAddress: String?,
+    ): JointOperationVerifier.YieldBounds? {
+        val key = YieldBoundsKey(userWalletId = userWalletId, networkId = network.id, safeAddress = safeAddress)
+        yieldBounds[key]?.let { return it }
+
+        val moduleAddress = networkReader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+            .getOrNull()
+            ?: return null
+        val factoryAddress = networkReader.getYieldFactoryAddress(userWalletId = userWalletId, network = network)
+            .getOrNull()
+            ?: return null
+
+        return JointOperationVerifier.YieldBounds(
+            moduleAddress = moduleAddress,
+            factoryAddress = factoryAddress,
+            // The fee a module may charge is shown to the co-signer, not capped
+            maxNetworkFee = null,
+        ).also { bounds -> yieldBounds[key] = bounds }
+    }
+
+    private data class YieldBoundsKey(
+        val userWalletId: UserWalletId,
+        val networkId: Network.ID,
+        val safeAddress: String?,
+    )
+
     private data class Verdict(
         val operation: JointOperation,
+        val displayed: JointOperationIntent,
         val composition: Composition,
         val ownerAddress: String,
         val networkId: Network.ID,

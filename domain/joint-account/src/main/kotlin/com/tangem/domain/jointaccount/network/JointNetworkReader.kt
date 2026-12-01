@@ -40,6 +40,15 @@ interface JointNetworkReader {
     /** `eth_call` to the Safe contract itself with [data] calldata; returns the raw `0x`-prefixed result */
     suspend fun callSafeContract(userWalletId: UserWalletId, network: Network, data: String): Either<Throwable, String>
 
+    /**
+     * The Yield Module the factory assigns to the Safe, deployed or not. Asked from the factory every time: a
+     * stored or defaulted address must never stand in for it where a signature depends on the answer.
+     */
+    suspend fun getYieldModuleAddress(userWalletId: UserWalletId, network: Network): Either<Throwable, String>
+
+    /** The factory that deploys Yield Modules in [network]; a `Left` where Yield Mode has no contracts */
+    suspend fun getYieldFactoryAddress(userWalletId: UserWalletId, network: Network): Either<Throwable, String>
+
     companion object {
         const val EMPTY_CODE = "0x"
     }

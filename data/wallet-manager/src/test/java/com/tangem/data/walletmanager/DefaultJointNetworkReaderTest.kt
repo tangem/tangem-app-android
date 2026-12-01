@@ -13,6 +13,8 @@ import com.tangem.domain.walletmanager.WalletManagersFacade
 import dagger.Lazy
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -128,8 +130,62 @@ internal class DefaultJointNetworkReaderTest {
         assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
     }
 
+    @Test
+    fun `GIVEN a Safe manager WHEN getYieldModuleAddress THEN the calculated address is Right`() = runTest {
+        // Arrange
+        coEvery { manager.calculateYieldModuleAddress() } returns YIELD_MODULE
+
+        // Act
+        val actual = reader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+
+        // Assert
+        assertThat(actual).isEqualTo(YIELD_MODULE.right())
+        coVerify(exactly = 0) { manager.getYieldModuleAddress() }
+    }
+
+    @Test
+    fun `GIVEN the factory cannot be asked WHEN getYieldModuleAddress THEN the SDK error becomes Left`() = runTest {
+        // Arrange
+        val error = BlockchainSdkError.Ethereum.YieldModuleAddressUnavailable()
+        coEvery { manager.calculateYieldModuleAddress() } throws error
+
+        // Act
+        val actual = reader.getYieldModuleAddress(userWalletId = userWalletId, network = network)
+
+        // Assert
+        assertThat(actual.leftOrNull()).isEqualTo(error)
+    }
+
+    @Test
+    fun `GIVEN Yield Mode contracts WHEN getYieldFactoryAddress THEN the factory is Right`() = runTest {
+        // Arrange
+        every { manager.getYieldSupplyContractAddresses() } returns mockk {
+            every { factoryContractAddress } returns YIELD_FACTORY
+        }
+
+        // Act
+        val actual = reader.getYieldFactoryAddress(userWalletId = userWalletId, network = network)
+
+        // Assert
+        assertThat(actual).isEqualTo(YIELD_FACTORY.right())
+    }
+
+    @Test
+    fun `GIVEN no Yield Mode contracts WHEN getYieldFactoryAddress THEN Left with a state error`() = runTest {
+        // Arrange
+        every { manager.getYieldSupplyContractAddresses() } returns null
+
+        // Act
+        val actual = reader.getYieldFactoryAddress(userWalletId = userWalletId, network = network)
+
+        // Assert
+        assertThat(actual.leftOrNull()).isInstanceOf(IllegalStateException::class.java)
+    }
+
     private companion object {
         const val RECIPIENT = "0x1111111111111111111111111111111111111111"
         const val GET_OWNERS_SELECTOR = "0xa0e67e2b"
+        const val YIELD_MODULE = "0x2222222222222222222222222222222222222222"
+        const val YIELD_FACTORY = "0x3333333333333333333333333333333333333333"
     }
 }
