@@ -118,7 +118,7 @@ internal class TxHistoryInfoFieldConverterRowTest {
         ),
     )
 
-    private fun jointOperation(status: FinishedJointOperation.Status) = JointOperationTx(
+    private fun jointOperation(status: FinishedJointOperation.Status) = JointOperationTx.Transfer(
         operation = FinishedJointOperation(
             operationId = "operation-1",
             chainId = 1,

@@ -6,9 +6,11 @@ import com.tangem.domain.express.models.ExpressOnrampStatus
 import com.tangem.domain.models.network.SdkAmount
 import com.tangem.domain.models.network.TxInfo.TransactionStatus
 import com.tangem.domain.models.network.TxInfo.TransactionType
+import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
 import com.tangem.features.txhistory.converter.TxDetailsConverterTestBase
 import com.tangem.test.core.ProvideTestModels
+import io.mockk.mockk
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -60,6 +62,11 @@ internal class TxHistoryAnalyticsMappersTest : TxDetailsConverterTestBase() {
             TypeModel(onChain(TransactionType.UnknownOperation), expected = "Unknown"),
             TypeModel(expressSwap(status = ExpressExchangeStatus.Finished), expected = "Swap"),
             TypeModel(expressOnramp(status = ExpressOnrampStatus.Finished), expected = "Onramp"),
+            TypeModel(
+                JointOperationTx.Transfer(operation = mockk(), transfer = mockk(), txInfo = null),
+                expected = "Send",
+            ),
+            TypeModel(JointOperationTx.Yield(operation = mockk(), yield = mockk(), txInfo = null), expected = "Yield Supply"),
         )
     }
 

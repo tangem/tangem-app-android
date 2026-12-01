@@ -833,7 +833,7 @@ internal class MoneyAccountDetailsModelTest {
                 expectedStatus = "completed",
             ),
             TransactionClickModel(
-                item = JointOperationTx(operation = mockk(), transfer = mockk(), txInfo = null),
+                item = JointOperationTx.Transfer(operation = mockk(), transfer = mockk(), txInfo = null),
                 expectedType = "send",
                 expectedStatus = "unknown",
             ),

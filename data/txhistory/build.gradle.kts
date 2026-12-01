@@ -82,6 +82,10 @@ dependencies {
     implementation(projects.core.analytics.models)
     // endregion
 
+    // region Features
+    implementation(projects.features.jointAccount.api)
+    // endregion
+
     // region Libs
     api(projects.libs.blockchainSdk)
     api(deps.kotlin.coroutines)
