@@ -26,6 +26,8 @@ internal data class CollectiblesActivityLogDTO(
         val occurredAt: String,
         @SerialName("txId")
         val txId: String,
+        @SerialName("txHash")
+        val txHash: String,
         @SerialName("amount")
         val amount: String? = null,
         @SerialName("address")
