@@ -18,17 +18,24 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.tangem.core.ui.components.*
+import com.tangem.core.ui.components.SpacerH
+import com.tangem.core.ui.components.SpacerW
+import com.tangem.core.ui.components.SpacerWMax
+import com.tangem.core.ui.components.TextShimmer
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.surface.TangemSurface
-import com.tangem.core.ui.extensions.*
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_lightning_24
 import com.tangem.core.ui.test.OnrampOffersBlockTestTags
 import com.tangem.domain.onramp.model.OnrampPaymentMethod
+import com.tangem.domain.onramp.model.OnrampProcessingTime
 import com.tangem.features.onramp.impl.R
-import com.tangem.features.onramp.main.entity.*
+import com.tangem.features.onramp.main.entity.OnrampAllOffersButtonConfig
+import com.tangem.features.onramp.main.entity.OnrampOfferAdvantagesUM
+import com.tangem.features.onramp.main.entity.OnrampOfferUM
 import com.tangem.features.onramp.paymentmethod.ui.themedImageUrl
 import com.tangem.utils.annotations.RemoveWithToggle
 
@@ -91,6 +98,7 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
                 paymentMethod = onrampOfferUM.paymentMethod,
                 providerName = onrampOfferUM.providerName,
                 providerImageUrl = onrampOfferUM.providerImageUrl,
+                processingTime = onrampOfferUM.processingTime,
             )
         }
     }
@@ -98,7 +106,12 @@ internal fun OfferDs(onrampOfferUM: OnrampOfferUM, modifier: Modifier = Modifier
 
 @Composable
 @RemoveWithToggle(toggleName = "AND_19143_ONRAMP_DESIGN_SYSTEM_ENABLED", description = "Rename over the old file")
-private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerName: String, providerImageUrl: String) {
+private fun PaymentBlockInOfferDs(
+    paymentMethod: OnrampPaymentMethod,
+    providerName: String,
+    providerImageUrl: String,
+    processingTime: OnrampProcessingTime?,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             modifier = Modifier
@@ -111,7 +124,7 @@ private fun PaymentBlockInOfferDs(paymentMethod: OnrampPaymentMethod, providerNa
 
         SpacerW(2.dp)
 
-        TimingBlock(speed = paymentMethod.type.getProcessingSpeed())
+        TimingBlock(speed = paymentMethod.type.getProcessingSpeed(), processingTime = processingTime)
 
         SpacerW(8.dp)
 
