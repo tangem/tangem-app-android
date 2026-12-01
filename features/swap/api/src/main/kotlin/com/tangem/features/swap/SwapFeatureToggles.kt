@@ -8,4 +8,5 @@ interface SwapFeatureToggles {
     val isSolanaGaslessMinSwapAmountEnabled: Boolean
     val isSwapFromAmountBeforeToEnabled: Boolean
     val isSwapLiquidityImpactEnabled: Boolean
+    val isMaxFeeCoverageEnabled: Boolean
 }
