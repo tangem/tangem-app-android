@@ -5,10 +5,12 @@ import com.tangem.core.analytics.api.AppsFlyerDeepLink
 import com.tangem.core.analytics.api.AppsFlyerLinkParamsHandler
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -21,16 +23,23 @@ class TangemAFConversionListenerTest {
     private val firstHandler: AppsFlyerConversionDataHandler = mockk(relaxUnitFun = true)
     private val secondHandler: AppsFlyerConversionDataHandler = mockk(relaxUnitFun = true)
     private val googleAdsConversionDataReporter: GoogleAdsConversionDataReporter = mockk(relaxUnitFun = true)
-    private val linkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val firstLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
+    private val secondLinkParamsHandler: AppsFlyerLinkParamsHandler = mockk(relaxUnitFun = true)
     private val listener = TangemAFConversionListener(
         googleAdsConversionDataReporter = googleAdsConversionDataReporter,
         conversionDataHandlers = setOf(firstHandler, secondHandler),
-        linkParamsHandlers = setOf(linkParamsHandler),
+        linkParamsHandlers = setOf(firstLinkParamsHandler, secondLinkParamsHandler),
     )
 
     @AfterEach
     fun tearDown() {
-        clearMocks(googleAdsConversionDataReporter, firstHandler, secondHandler, linkParamsHandler)
+        clearMocks(
+            googleAdsConversionDataReporter,
+            firstHandler,
+            secondHandler,
+            firstLinkParamsHandler,
+            secondLinkParamsHandler,
+        )
     }
 
     @ParameterizedTest
@@ -86,6 +95,16 @@ class TangemAFConversionListenerTest {
             } else {
                 model.params
             }
+            val expectedDeepLink = AppsFlyerDeepLink(
+                deepLinkValue = expectedHandledData["deep_link_value"] as? String,
+                afDp = expectedHandledData["af_dp"] as? String,
+                deepLinkSub1 = null,
+                deepLinkSub2 = null,
+                deepLinkSub3 = null,
+                deepLinkSub4 = null,
+                deepLinkSub5 = null,
+                isDeferred = true,
+            )
 
             // Act
             listener.onConversionDataSuccess(p0 = model.params)
@@ -94,6 +113,7 @@ class TangemAFConversionListenerTest {
             verify(exactly = 1) { googleAdsConversionDataReporter.handle(conversionData = model.params) }
             verify(exactly = 1) { firstHandler.handle(conversionData = expectedHandledData) }
             verify(exactly = 1) { secondHandler.handle(conversionData = expectedHandledData) }
+            verify(exactly = 1) { firstLinkParamsHandler.handle(deepLink = expectedDeepLink) }
         }
 
         private fun provideTestModels(): List<TangemPayCampaignModel> = listOf(
@@ -174,10 +194,25 @@ class TangemAFConversionListenerTest {
 
             // Assert
             if (model.isHandled) {
-                verify(exactly = 1) { linkParamsHandler.handle(deepLink = expected) }
+                verify(exactly = 1) { firstLinkParamsHandler.handle(deepLink = expected) }
+                verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = expected) }
             } else {
-                verify(inverse = true) { linkParamsHandler.handle(deepLink = any()) }
+                verify(inverse = true) { firstLinkParamsHandler.handle(deepLink = any()) }
+                verify(inverse = true) { secondLinkParamsHandler.handle(deepLink = any()) }
             }
+        }
+
+        @Test
+        fun `GIVEN a link params handler throws WHEN onConversionDataSuccess THEN the next one still gets the link`() {
+            // Arrange
+            every { firstLinkParamsHandler.handle(deepLink = any()) } throws IllegalStateException("broken")
+            val params = mapOf<String?, Any?>("is_first_launch" to true, "deep_link_sub4" to "SEEDLESS")
+
+            // Act
+            listener.onConversionDataSuccess(p0 = params)
+
+            // Assert
+            verify(exactly = 1) { secondLinkParamsHandler.handle(deepLink = any()) }
         }
 
         private fun provideTestModels() = listOf(

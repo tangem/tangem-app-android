@@ -7,7 +7,7 @@ import com.tangem.domain.wallets.models.ShopExtraPromoCodes
 import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener
-import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
+import com.tangem.store.features.shop.api.ShopFeatureToggles
 import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.coroutines.runSuspendCatching
 import com.tangem.utils.logging.TangemLogger
@@ -26,7 +26,7 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private val shopPromoCodesRepository: ShopPromoCodesRepository,
     private val urlOpener: UrlOpener,
     private val trackedUrlOpener: TrackedUrlOpener,
-    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles,
+    private val shopFeatureToggles: ShopFeatureToggles,
     private val appCoroutineScope: AppCoroutineScope,
 ) : TangemShopOpener {
 
@@ -47,7 +47,7 @@ internal class DefaultTangemShopOpener @Inject constructor(
 
     private suspend fun openExclusively(source: TangemShopOpener.Source): Boolean {
         return runSuspendCatching {
-            val extraPromoCodes = if (shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled) {
+            val extraPromoCodes = if (shopFeatureToggles.isExtraPromoCodesEnabled) {
                 shopPromoCodesRepository.getExtraPromoCodes()
             } else {
                 ShopExtraPromoCodes()
@@ -69,7 +69,7 @@ internal class DefaultTangemShopOpener @Inject constructor(
 
         val isTracked = trackedUrlOpener.open(url) { result -> onPageLoadResult(result, extraPromoCodes) }
         if (!isTracked) {
-            TangemLogger.i("The shop page load can't be tracked, keeping $extraPromoCodes", shouldSanitize = false)
+            TangemLogger.i("The shop page load can't be tracked, keeping the codes")
             urlOpener.openUrl(url)
         }
     }
@@ -77,11 +77,11 @@ internal class DefaultTangemShopOpener @Inject constructor(
     private fun onPageLoadResult(result: PageLoadResult, sentPromoCodes: ShopExtraPromoCodes) {
         when (result) {
             PageLoadResult.Loaded -> {
-                TangemLogger.i("The shop page loaded, removing $sentPromoCodes", shouldSanitize = false)
+                TangemLogger.i("The shop page loaded, removing the sent codes")
                 appCoroutineScope.launch { shopPromoCodesRepository.removeExtraPromoCodes(sentPromoCodes) }
             }
             PageLoadResult.LeftBeforeLoad -> {
-                TangemLogger.i("The shop is left before loading, keeping $sentPromoCodes", shouldSanitize = false)
+                TangemLogger.i("The shop is left before loading, keeping the codes")
             }
         }
     }

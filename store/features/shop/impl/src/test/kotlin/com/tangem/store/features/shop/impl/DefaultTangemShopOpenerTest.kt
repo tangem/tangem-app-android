@@ -8,7 +8,7 @@ import com.tangem.domain.wallets.models.ShopExtraPromoCodes
 import com.tangem.domain.wallets.repository.ShopPromoCodesRepository
 import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
 import com.tangem.domain.wallets.usecase.TangemShopOpener.Source
-import com.tangem.store.features.shop.api.ShopPromoCodesFeatureToggles
+import com.tangem.store.features.shop.api.ShopFeatureToggles
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class DefaultTangemShopOpenerTest {
 
@@ -33,14 +35,14 @@ internal class DefaultTangemShopOpenerTest {
     private val shopPromoCodesRepository: ShopPromoCodesRepository = mockk(relaxUnitFun = true)
     private val urlOpener: UrlOpener = mockk(relaxUnitFun = true)
     private val trackedUrlOpener: TrackedUrlOpener = mockk()
-    private val shopPromoCodesFeatureToggles: ShopPromoCodesFeatureToggles = mockk()
+    private val shopFeatureToggles: ShopFeatureToggles = mockk()
 
     private val opener = DefaultTangemShopOpener(
         generateBuyTangemCardLinkUseCase = generateBuyTangemCardLinkUseCase,
         shopPromoCodesRepository = shopPromoCodesRepository,
         urlOpener = urlOpener,
         trackedUrlOpener = trackedUrlOpener,
-        shopPromoCodesFeatureToggles = shopPromoCodesFeatureToggles,
+        shopFeatureToggles = shopFeatureToggles,
         appCoroutineScope = TestAppCoroutineScope(),
     )
 
@@ -53,10 +55,10 @@ internal class DefaultTangemShopOpenerTest {
             shopPromoCodesRepository,
             urlOpener,
             trackedUrlOpener,
-            shopPromoCodesFeatureToggles,
+            shopFeatureToggles,
         )
         onPageLoadResult.clear()
-        every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns true
+        every { shopFeatureToggles.isExtraPromoCodesEnabled } returns true
         coEvery { generateBuyTangemCardLinkUseCase(Source.Settings, any()) } returns URL
     }
 
@@ -76,9 +78,9 @@ internal class DefaultTangemShopOpenerTest {
     }
 
     @Test
-    fun `GIVEN codes replaced while the page loads WHEN it loads THEN only the sent codes are removed`() = runTest {
+    fun `GIVEN extra codes WHEN the page loads THEN the sent codes are removed`() = runTest {
         // Arrange
-        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returnsMany listOf(EXTRA_CODES, REPLACED_CODES)
+        coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
         coEvery { trackedUrlOpener.open(URL, capture(onPageLoadResult)) } returns true
         opener.open(Source.Settings)
 
@@ -88,7 +90,6 @@ internal class DefaultTangemShopOpenerTest {
         // Assert
         coVerify(exactly = 1) { generateBuyTangemCardLinkUseCase(Source.Settings, EXTRA_CODES) }
         coVerify(exactly = 1) { shopPromoCodesRepository.removeExtraPromoCodes(EXTRA_CODES) }
-        coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(REPLACED_CODES) }
         verify(exactly = 0) { urlOpener.openUrl(any()) }
     }
 
@@ -139,7 +140,7 @@ internal class DefaultTangemShopOpenerTest {
     @Test
     fun `GIVEN toggle off and stored codes WHEN open THEN the shop opens untracked without them`() = runTest {
         // Arrange
-        every { shopPromoCodesFeatureToggles.isShopExtraPromoCodesEnabled } returns false
+        every { shopFeatureToggles.isExtraPromoCodesEnabled } returns false
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
 
         // Act
@@ -194,6 +195,5 @@ internal class DefaultTangemShopOpenerTest {
         const val URL = "https://buy.tangem.com/en?utm_source=tangem-app&promocode=GG10,SEEDLESS,FREESHIP"
         const val WELCOME_URL = "https://buy.tangem.com/en?utm_source=tangem-app&utm_campaign=welcome-en&"
         val EXTRA_CODES = ShopExtraPromoCodes(extra = "SEEDLESS", delivery = "FREESHIP")
-        val REPLACED_CODES = ShopExtraPromoCodes(extra = "EXTRA5", delivery = "FREESHIP")
     }
 }

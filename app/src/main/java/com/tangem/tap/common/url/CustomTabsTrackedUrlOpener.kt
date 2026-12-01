@@ -20,7 +20,8 @@ import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Uses the default browser, the one [CustomTabsUrlOpener] opens pages in too, so both share the site's cookies.
+ * Tracks the load only in the default browser, the one [CustomTabsUrlOpener] opens pages in too, so both share the
+ * site's cookies.
  */
 @Singleton
 internal class CustomTabsTrackedUrlOpener @Inject constructor(
@@ -119,8 +120,8 @@ internal class CustomTabsTrackedUrlOpener @Inject constructor(
     private companion object {
         val BIND_TIMEOUT = 1.seconds
 
-        // A browser that reports its offline error page as a finished load would report a page that never loaded;
-        // Chrome reports the failure first
+        // Only Chrome is known to report NAVIGATION_FAILED before the finished load of its offline error page
+        // (see PageLoadCallback); another browser would report that page as loaded
         val TRACKED_BROWSER_PACKAGES = setOf(
             "com.android.chrome",
             "com.chrome.beta",
