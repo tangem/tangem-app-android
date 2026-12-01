@@ -16,7 +16,7 @@ import com.tangem.core.analytics.models.event.JointAccountFakedoorAnalyticsEvent
 import com.tangem.core.analytics.models.event.MainScreenAnalyticsEvent
 import com.tangem.core.analytics.models.event.OfframpAnalyticsEvent
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.url.UrlOpener

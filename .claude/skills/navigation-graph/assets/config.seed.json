@@ -104,7 +104,7 @@
   ],
   "defaultGroup": "misc",
   "screenGroups": {
-    "AppRoute.Initial": "entry",
+    "InitialRoute": "entry",
     "IntroductionFeatureEntry": "entry",
     "WelcomeFeatureEntry": "entry",
     "DisclaimerFeatureEntry": "entry",

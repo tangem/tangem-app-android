@@ -3,7 +3,7 @@ package com.tangem.features.tangempay.deeplink
 import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.CUSTOMER_WALLET_ID_KEY
 import com.tangem.features.tangempay.deeplink.TangemPayMainDeepLinkHandler.Companion.TYPE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest

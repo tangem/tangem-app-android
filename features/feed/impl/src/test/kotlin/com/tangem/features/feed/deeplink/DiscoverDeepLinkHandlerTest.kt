@@ -1,7 +1,7 @@
 package com.tangem.features.feed.deeplink
 
 import android.net.Uri
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.models.earn.PreselectedEarnType

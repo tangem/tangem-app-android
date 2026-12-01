@@ -4,7 +4,7 @@ import android.net.Uri
 import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.common.uri.ExternalUrlValidator
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.deeplink.DeepLinkScheme
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry

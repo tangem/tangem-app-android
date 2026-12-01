@@ -1,7 +1,7 @@
 package com.tangem.features.send.feeselector.route
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.features.send.impl.R

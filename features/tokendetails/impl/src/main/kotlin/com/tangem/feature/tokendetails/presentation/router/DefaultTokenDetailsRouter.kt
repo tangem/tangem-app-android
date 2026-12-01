@@ -1,6 +1,6 @@
 package com.tangem.feature.tokendetails.presentation.router
 
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.staking.model.StakingIntegrationID
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.navigation.share.ShareManager
