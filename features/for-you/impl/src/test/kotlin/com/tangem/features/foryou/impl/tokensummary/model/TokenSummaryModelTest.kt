@@ -28,6 +28,7 @@ import com.tangem.features.foryou.impl.tokensummary.entity.IndicatorType
 import com.tangem.features.foryou.impl.tokensummary.entity.PeriodPickerUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenIndicatorUM
 import com.tangem.features.foryou.impl.tokensummary.entity.TokenSummaryUm
+import com.tangem.features.foryou.impl.toggles.ForYouFeatureToggles
 import com.tangem.features.foryou.model.ForYouPeriod
 import com.tangem.features.swap.SwapFeatureEntry
 import com.tangem.test.mock.MockAccounts
@@ -67,6 +68,9 @@ internal class TokenSummaryModelTest {
     private val fetchCoinIndicatorsUseCase: FetchCoinIndicatorsUseCase = mockk()
     private val getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase = mockk()
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxUnitFun = true)
+    private val forYouFeatureToggles: ForYouFeatureToggles = mockk {
+        every { isTokenOutlookStatesEnabled } returns false
+    }
 
     // Real, never-written channels: the model only collects them, so nothing has to be emitted.
     private val addToPortfolioManager: AddToPortfolioManager = mockk(relaxed = true) {
@@ -371,6 +375,7 @@ internal class TokenSummaryModelTest {
             analyticsEventHandler = analyticsEventHandler,
             getCoinIndicatorsUpdatesUseCase = getCoinIndicatorsUpdatesUseCase,
             swapHoldingsDelegateFactory = swapHoldingsDelegateFactory,
+            forYouFeatureToggles = forYouFeatureToggles,
         ).also { model = it }
     }
 

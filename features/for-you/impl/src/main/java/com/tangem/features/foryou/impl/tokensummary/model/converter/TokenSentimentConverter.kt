@@ -13,6 +13,7 @@ import com.tangem.core.ui.utils.formatAsDateTime
 import com.tangem.domain.markets.CoinIndicators
 import com.tangem.domain.markets.SentimentOutlook
 import com.tangem.domain.markets.findReading
+import com.tangem.domain.markets.hasEnoughIndicatorsForOutlook
 import com.tangem.domain.markets.sentimentOutlook
 import com.tangem.domain.markets.sentimentScaleMax
 import com.tangem.domain.markets.totalSentimentScore
@@ -33,9 +34,51 @@ import java.math.BigDecimal
  */
 internal class TokenSentimentConverter(
     private val timeframe: CoinIndicators.Reading.Timeframe,
+    private val isOutlookStatesEnabled: Boolean,
 ) : Converter<CoinIndicators, TokenSentimentUM> {
 
+    /** The state for a coin whose indicators could not be loaded */
+    fun convertNoResponse(): TokenSentimentUM {
+        return if (isOutlookStatesEnabled) {
+            TokenSentimentUM.Empty.CantLoadData(
+                indicators = IndicatorType.entries
+                    .map { TokenIndicatorUM.NoData(indicatorType = it, title = it.fallbackTitle) }
+                    .toImmutableList(),
+            )
+        } else {
+            TokenSentimentUM.Empty.NoResponse
+        }
+    }
+
     override fun convert(value: CoinIndicators): TokenSentimentUM {
+        return if (isOutlookStatesEnabled) convertWithOutlookStates(value) else convertLegacy(value)
+    }
+
+    private fun convertWithOutlookStates(value: CoinIndicators): TokenSentimentUM {
+        val readings = IndicatorType.entries.mapNotNull { indicatorType ->
+            value.findReading(indicatorType.toReadingType(), timeframe)?.let { indicatorType to it }
+        }
+        val indicators = IndicatorType.entries.map { indicatorType ->
+            readings.firstOrNull { (type, _) -> type == indicatorType }
+                ?.let { (_, reading) -> buildIndicator(indicatorType, reading) }
+                ?: TokenIndicatorUM.NoData(indicatorType = indicatorType, title = indicatorType.fallbackTitle)
+        }.toImmutableList()
+
+        return if (value.hasEnoughIndicatorsForOutlook(timeframe)) {
+            TokenSentimentUM.Content(
+                sentiment = calculateSentiment(outlook = value.sentimentOutlook(timeframe)),
+                totalScore = value.totalSentimentScore(timeframe),
+                scaleMax = value.sentimentScaleMax(timeframe),
+                lastUpdate = buildLastUpdate(readings),
+                indicators = indicators,
+                isOutlookInfoVisible = true,
+            )
+        } else {
+            TokenSentimentUM.Empty.NotEnoughIndicators(indicators = indicators)
+        }
+    }
+
+    private fun convertLegacy(value: CoinIndicators): TokenSentimentUM {
         // A row needs the name that comes with its reading, so a type with no reading for this timeframe has no row
         val readings = IndicatorType.entries.mapNotNull { indicatorType ->
             value.findReading(indicatorType.toReadingType(), timeframe)?.let { indicatorType to it }

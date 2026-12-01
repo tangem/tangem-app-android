@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -23,6 +24,8 @@ internal sealed class TokenSentimentUM {
         val scaleMax: Int,
         val lastUpdate: TextReference,
         override val indicators: ImmutableList<TokenIndicatorUM>,
+        /** Whether the (i) next to the header, explaining how the outlook is built, is shown. */
+        val isOutlookInfoVisible: Boolean = false,
     ) : TokenSentimentUM()
 
     /** No sentiment to show. The subtype carries the reason, which drives the message shown to the user. */
@@ -30,6 +33,9 @@ internal sealed class TokenSentimentUM {
 
         /** Explains to the user why the sentiment is missing. */
         abstract val message: TextReference
+
+        /** Whether the empty scale bar is drawn under the [message]. */
+        open val hasScale: Boolean = true
 
         /**
          * Indicators never arrived from the backend — nothing about the token could be loaded, not even the
@@ -48,6 +54,27 @@ internal sealed class TokenSentimentUM {
             override val indicators: ImmutableList<TokenIndicatorUM>,
         ) : Empty() {
             override val message: TextReference = resourceReference(R.string.token_summary_outlook_is_not_available)
+        }
+
+        /**
+         * Fewer than the minimum of indicators loaded, so no outlook is calculated. Rows keep the loaded
+         * indicators and show "None" for the rest.
+         */
+        data class NotEnoughIndicators(
+            override val indicators: ImmutableList<TokenIndicatorUM>,
+        ) : Empty() {
+            // TODO localise ([REDACTED_TASK_KEY])
+            override val message: TextReference = stringReference("Not enough indicators to calculate token outlook")
+            override val hasScale: Boolean = false
+        }
+
+        /** The request failed or the token is missing in the response; every row shows "None". */
+        data class CantLoadData(
+            override val indicators: ImmutableList<TokenIndicatorUM>,
+        ) : Empty() {
+            // TODO localise ([REDACTED_TASK_KEY])
+            override val message: TextReference = stringReference("Can't load data of the token")
+            override val hasScale: Boolean = false
         }
     }
 
