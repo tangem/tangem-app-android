@@ -53,7 +53,9 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
                 if (credentials == null) {
                     emit(PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.UNAVAILABLE))
                 } else {
-                    credentialsSource.authorize(credentials) { emitAll(observeSeries(key)) }
+                    credentialsSource.authorize(PolymarketPriceAuthDto.Authorization(credentials)) {
+                        emitAll(observeSeries(key))
+                    }
                 }
             }
             .flowOn(dispatchers.default)
