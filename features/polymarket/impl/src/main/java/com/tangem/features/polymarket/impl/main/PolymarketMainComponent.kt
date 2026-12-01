@@ -17,6 +17,7 @@ import com.tangem.features.polymarket.impl.main.addfunds.polymarketFundingSheetS
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainModel
 import com.tangem.features.polymarket.impl.main.model.PolymarketMainParams
 import com.tangem.features.polymarket.impl.main.ui.PolymarketMainScreen
+import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 import com.tangem.features.tokenreceive.TokenReceiveComponent
 
 /**
@@ -57,6 +58,12 @@ internal class PolymarketMainComponent(
         tokenReceiveComponentFactory = tokenReceiveComponentFactory,
     )
 
+    private val quickOrderSlot = polymarketQuickOrderSlot(
+        navigation = model.quickOrderNavigation,
+        hasLiveMarket = { false },
+        onLiveMarketClick = {},
+    )
+
     init {
         // Both an app sent to the background and an event opened on top of the feed pause the component, and
         // neither is a moment to keep refreshing what nobody is looking at.
@@ -68,6 +75,7 @@ internal class PolymarketMainComponent(
     override fun Content(modifier: Modifier) {
         val state by model.uiState.collectAsStateWithLifecycle()
         val fundingSheet by fundingSheetSlot.subscribeAsState()
+        val quickOrder by quickOrderSlot.subscribeAsState()
 
         PolymarketMainScreen(
             state = state,
@@ -86,5 +94,6 @@ internal class PolymarketMainComponent(
         )
 
         fundingSheet.child?.instance?.BottomSheet()
+        quickOrder.child?.instance?.BottomSheet()
     }
 }

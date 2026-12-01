@@ -20,9 +20,16 @@ import kotlinx.collections.immutable.toImmutableList
 import java.math.BigDecimal
 import java.util.Locale
 
+internal typealias PolymarketGameOutcomeClick = (
+    event: PolymarketEvent,
+    game: PolymarketSportsState.Game,
+    marketId: String,
+    assetId: String,
+) -> Unit
+
 internal class PolymarketSportsUMConverter(
     private val isTeamAbbreviationEnabled: Boolean,
-    private val onOutcomeClick: (eventId: String, marketId: String, assetId: String) -> Unit,
+    private val onOutcomeClick: PolymarketGameOutcomeClick,
 ) {
 
     fun convert(event: PolymarketEvent, game: PolymarketSportsState.Game): PolymarketSportsUM {
@@ -63,7 +70,7 @@ internal class PolymarketSportsUMConverter(
                     title = title,
                     price = stringReference(quotes[choice.assetId].buyPrice(choice.price).formatPolymarketPrice()),
                     accent = accent,
-                    onClick = { onOutcomeClick(event.id, choice.marketId, choice.assetId) },
+                    onClick = { onOutcomeClick(event, game, choice.marketId, choice.assetId) },
                 )
             }.toImmutableList(),
         )

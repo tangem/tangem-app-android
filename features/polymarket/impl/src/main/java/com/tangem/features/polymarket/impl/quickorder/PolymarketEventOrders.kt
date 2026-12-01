@@ -34,6 +34,7 @@ internal class PolymarketEventOrders(
         assetId: String,
         market: PolymarketMarket?,
         outcomePresentation: PolymarketOutcomePresentation? = null,
+        orderOrigin: PredictionsAnalytics.OrderOrigin = this.orderOrigin,
     ) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
 
