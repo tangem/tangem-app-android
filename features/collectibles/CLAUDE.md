@@ -474,7 +474,7 @@ moved between two page requests arrives in two batches. Duplicate lazy-list keys
 emptying the list, because Compose discards a `LazyListState`'s scroll position outright once the first
 visible index no longer exists.
 
-**Search activation swaps to a second `LazyListState`.** `createSearchEntry` seeds a fresh list state from
+**Search activation swaps to a second `LazyListState`.** `rememberSearchEntry` seeds a saveable list state from
 the main one's `firstVisibleItemIndex/Offset`; the hidden leading blocks are still emitted at zero height
 so indices keep their meaning. Changing what the header emits means revisiting that arithmetic.
 

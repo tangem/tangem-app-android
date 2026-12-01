@@ -1,14 +1,6 @@
 package com.tangem.tap.common.pushes
 
 import android.net.Uri
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WEBLINK_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
@@ -124,51 +116,51 @@ internal class PushMessageHandlerTest {
         // The token flat keys the backend sends — the reaction that existed before `link` was routed
         Model(
             payload = mapOf(
-                TYPE_KEY to "token",
-                NETWORK_ID_KEY to "ethereum",
-                TOKEN_ID_KEY to "0x123",
-                WALLET_ID_KEY to "wallet123",
+                "type" to "token",
+                "network_id" to "ethereum",
+                "token_id" to "0x123",
+                "user_wallet_id" to "wallet123",
             ),
             expectedTokenParams = mapOf(
-                NETWORK_ID_KEY to "ethereum",
-                TOKEN_ID_KEY to "0x123",
-                TYPE_KEY to "token",
-                WALLET_ID_KEY to "wallet123",
+                "network_id" to "ethereum",
+                "token_id" to "0x123",
+                "type" to "token",
+                "user_wallet_id" to "wallet123",
             ),
         ),
         // A ready-made deeplink still reacts the same way
         Model(
-            payload = mapOf(DEEPLINK_KEY to "tangem://token?network_id=ethereum&token_id=0x123"),
-            expectedTokenParams = mapOf(NETWORK_ID_KEY to "ethereum", TOKEN_ID_KEY to "0x123"),
+            payload = mapOf("deeplink" to "tangem://token?network_id=ethereum&token_id=0x123"),
+            expectedTokenParams = mapOf("network_id" to "ethereum", "token_id" to "0x123"),
         ),
         // New: a `link` pointing at a routable host reacts like a `deeplink`
         Model(
-            payload = mapOf(WEBLINK_KEY to "tangem://token?network_id=ethereum&token_id=0x123"),
-            expectedTokenParams = mapOf(NETWORK_ID_KEY to "ethereum", TOKEN_ID_KEY to "0x123"),
+            payload = mapOf("link" to "tangem://token?network_id=ethereum&token_id=0x123"),
+            expectedTokenParams = mapOf("network_id" to "ethereum", "token_id" to "0x123"),
         ),
         // A web page has no in-app reaction — a background push must not open a browser
-        Model(payload = mapOf(WEBLINK_KEY to "https://tangem.com/pricing/"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "https://tangem.com/pricing/"), expectedTokenParams = null),
         // Another routable host has no reaction in this path either
-        Model(payload = mapOf(WEBLINK_KEY to "tangem://main"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "tangem://main"), expectedTokenParams = null),
         // Their handlers are not openable from push, so no routing happens
-        Model(payload = mapOf(WEBLINK_KEY to "tangem://wc?uri=wc:topic@2"), expectedTokenParams = null),
-        Model(payload = mapOf(DEEPLINK_KEY to "tangem://redirect_sell?transactionId=1"), expectedTokenParams = null),
+        Model(payload = mapOf("link" to "tangem://wc?uri=wc:topic@2"), expectedTokenParams = null),
+        Model(payload = mapOf("deeplink" to "tangem://redirect_sell?transactionId=1"), expectedTokenParams = null),
         // Tangem Pay keys win over `link` and route to their own host, so no token reaction
         Model(
             payload = mapOf(
-                TYPE_KEY to "card_ready",
-                CUSTOMER_WALLET_ID_KEY to "wallet123",
-                WEBLINK_KEY to "tangem://token?network_id=ethereum&token_id=0x123",
+                "type" to "card_ready",
+                "customer_wallet_id" to "wallet123",
+                "link" to "tangem://token?network_id=ethereum&token_id=0x123",
             ),
             expectedTokenParams = null,
         ),
         Model(
-            payload = mapOf(TYPE_KEY to "joint_tokens", WALLET_ID_KEY to "wallet123", ACCOUNT_ID_KEY to "account123"),
+            payload = mapOf("type" to "joint_tokens", "user_wallet_id" to "wallet123", "account_id" to "account123"),
             expectedTokenParams = null,
             expectedJointParams = mapOf(
-                WALLET_ID_KEY to "wallet123",
-                ACCOUNT_ID_KEY to "account123",
-                TYPE_KEY to "joint_tokens",
+                "user_wallet_id" to "wallet123",
+                "account_id" to "account123",
+                "type" to "joint_tokens",
             ),
         ),
         // Nothing to convert

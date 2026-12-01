@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,14 +28,12 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesPackImage
 import com.tangem.features.collectibles.impl.discovery.ui.preview.CollectiblesDiscoveryPreviewData
 import com.tangem.features.collectibles.impl.discovery.ui.state.CollectiblesDiscoveryUM
-import kotlinx.coroutines.delay
 
 internal const val PACK_CARD_ASPECT_RATIO = 180f / 228f
 
 private val GLOW_BLUR_RADIUS = 24.dp
 private val PACK_CARD_RADIUS = 20.dp
 private val PACK_CARD_SHAPE = RoundedCornerShape(PACK_CARD_RADIUS)
-private const val SHIMMER_DELAY_MILLIS = 150L
 
 @Composable
 internal fun CollectiblesPackCard(state: CollectiblesDiscoveryUM.PackUM, modifier: Modifier = Modifier) {
@@ -45,6 +42,7 @@ internal fun CollectiblesPackCard(state: CollectiblesDiscoveryUM.PackUM, modifie
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = PACK_CARD_RADIUS, topEnd = PACK_CARD_RADIUS))
             .clickableSingle(
                 onClick = {
                     keyboardController?.hide()
@@ -82,14 +80,6 @@ internal fun CollectiblesPackCard(state: CollectiblesDiscoveryUM.PackUM, modifie
 @Composable
 private fun PackImage(imageUrl: String, modifier: Modifier = Modifier) {
     var isImageLoading by remember(imageUrl) { mutableStateOf(false) }
-    // A freshly composed card reports a cached image as loading for a frame, which would flash the shimmer.
-    val isShimmerShown by produceState(initialValue = false, isImageLoading) {
-        value = false
-        if (isImageLoading) {
-            delay(SHIMMER_DELAY_MILLIS)
-            value = true
-        }
-    }
 
     Box(
         modifier = modifier
@@ -107,7 +97,7 @@ private fun PackImage(imageUrl: String, modifier: Modifier = Modifier) {
                 .border(width = 1.dp, color = TangemTheme.colors3.border.primary, shape = PACK_CARD_SHAPE)
                 .padding(horizontal = 30.dp, vertical = 28.dp),
         )
-        if (isShimmerShown) {
+        if (isImageLoading) {
             TangemShimmer(modifier = Modifier.matchParentSize(), radius = PACK_CARD_RADIUS)
         }
     }

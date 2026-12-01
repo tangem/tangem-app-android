@@ -15,6 +15,7 @@ import com.tangem.features.polymarket.impl.common.polymarketTimeLeft
 import com.tangem.features.polymarket.impl.common.secondTicks
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -66,6 +67,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     quoteEngineFactory: PlacePredictionQuoteEngine.Factory,
     orderSubmitterFactory: PlacePredictionOrderSubmitter.Factory,
     buttonStyleFactory: PlacePredictionButtonStyle.Factory,
+    private val liveBuyPricing: PolymarketQuickBuyPricing,
     private val quoteFreshness: PlacePredictionQuoteFreshness,
 ) : Model(), PolymarketQuickOrderIntents {
 
@@ -126,7 +128,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         if (isStillProcessing.value) return
 
         modelScope.launch { clock.secondTicks().collect { nowMillis.value = it } }.saveIn(tickJob)
-        quoteEngine.onResume()
+        quoteEngine.onResume(liveBuyPricing.takeIf { order is PlacePredictionComponent.Params.Buy })
         buttonStyle.checkSessionKey()
     }
 
@@ -178,7 +180,12 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         quoteEngine.retryQuote()
     }
 
-    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) {
+    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM) {
+        if (order is PlacePredictionComponent.Params.Buy) {
+            val displayed = (displayedQuote as? QuoteUM.Content)?.signable?.quote
+            val current = (orderState.value.quote as? QuoteUM.Content)?.signable?.quote
+            if (displayed == null || displayed != current) return settleButtonIfIdle()
+        }
         val prepared = quoteEngine.prepare()
         if (prepared == null) settleButtonIfIdle() else place(prepared, confirmedWith)
     }

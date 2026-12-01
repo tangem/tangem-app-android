@@ -15,9 +15,9 @@ dependencies {
     api(projects.features.allServices.api)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Core */
+    implementation(projects.core.abTests)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     implementation(projects.core.configToggles)

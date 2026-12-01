@@ -8,7 +8,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -27,6 +27,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.usecase.RemoveCollectibleFromInventoryUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.common.buyback.BuybackState
 import com.tangem.features.collectibles.impl.common.formatter.formatUsd
@@ -37,7 +38,6 @@ import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsBo
 import com.tangem.features.collectibles.impl.nftdetails.CollectiblesNftDetailsComponent
 import com.tangem.features.collectibles.impl.nftdetails.model.converter.CollectiblesNftDetailsConverter
 import com.tangem.features.collectibles.impl.nftdetails.ui.state.CollectiblesNftDetailsUM
-import com.tangem.features.collectibles.impl.packopening.PackOpeningConst
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +69,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private val params = paramsContainer.require<CollectiblesNftDetailsComponent.Params>()
 
+    private val converter = CollectiblesNftDetailsConverter(
+        isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+    )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
     private val cardAspect = MutableStateFlow<Float?>(null)
@@ -79,7 +82,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         flow3 = cardAspect,
         flow4 = clock.ticks(),
     ) { nft, buyback, cardAspect, now ->
-        CollectiblesNftDetailsConverter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
+        converter.convert(nft = nft, buyback = buyback, cardAspect = cardAspect, now = now)
     }.stateIn(
         scope = modelScope,
         started = SharingStarted.WhileSubscribed(),
@@ -156,7 +159,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private fun showCard(item: CollectibleInventoryItem) {
         buyback.value = item.buybackOffer?.let(BuybackState::Available) ?: BuybackState.Unavailable
         nft.value = item.nft
-        showCaseOncePreloaded(item.nft)
+        preloadCase(item.nft)
     }
 
     private suspend fun onBuybackSucceeded(offer: CollectibleBuybackOffer) {
@@ -203,21 +206,15 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
         messageSender.send(SnackbarMessage(message = message))
     }
 
-    /**
-     * Like the reward card, the case appears once both faces are in the image cache, or at the timeout; its size
-     * comes from the preloaded front face, so it never resizes once shown.
-     */
-    private fun showCaseOncePreloaded(nft: CollectibleNft) {
-        val frontLoad = imagePreloader.preload(nft.images.front)
-        val backLoad = imagePreloader.preload(nft.images.back)
+    /** Preloads both faces; the starting aspect comes from the thumbnail, most likely cached already by the tile. */
+    private fun preloadCase(nft: CollectibleNft) {
+        imagePreloader.preload(nft.images.front)
+        imagePreloader.preload(nft.images.back)
+        val thumbnailLoad = imagePreloader.preload(nft.images.thumbnail)
 
         modelScope.launch {
-            withTimeoutOrNull(PackOpeningConst.CARD_IMAGES_TIMEOUT_MS.milliseconds) {
-                backLoad.job.await()
-                frontLoad.job.await()
-            }
-            val front = frontLoad.job.takeIf { it.isCompleted }?.await()
-            cardAspect.value = (front as? SuccessResult)?.drawable
+            val thumbnail = withTimeoutOrNull(100.milliseconds) { thumbnailLoad.job.await() }
+            cardAspect.value = (thumbnail as? SuccessResult)?.drawable
                 ?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
                 ?: DEFAULT_CARD_ASPECT

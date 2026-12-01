@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -50,6 +51,8 @@ import com.tangem.features.details.entity.DetailsItemUM
 import com.tangem.features.details.entity.DetailsUM
 import com.tangem.features.details.impl.R
 import kotlinx.collections.immutable.ImmutableList
+
+private const val DISABLED_ROW_ALPHA = 0.4f
 
 @Composable
 internal fun DetailsScreen(
@@ -205,8 +208,8 @@ private fun ConnectionsActionRow(
 ) {
     TangemRow(
         verticalAlignment = TangemRowVerticalAlignment.Center,
-        modifier = modifier,
-        onClick = item.onClick,
+        modifier = modifier.alpha(if (item.isDisabled) DISABLED_ROW_ALPHA else 1f),
+        onClick = if (item.isDisabled) item.onDisabledClick else item.onClick,
         startSlot = { ConnectionsIcon() },
         titleSlot = {
             TangemRowText(

@@ -93,7 +93,7 @@ internal class BuyAmountCalculatorTest {
             expected = BigDecimal.ONE,
             feeTotal = BigDecimal(fees),
             total = BigDecimal.ONE,
-            signable = SignableQuoteUM(quote = quote, receivedAtMillis = 0L, assetId = "asset"),
+            signable = SignableQuoteUM(quote = quote, request = mockk(), receivedAtMillis = 0L),
         )
     }
 

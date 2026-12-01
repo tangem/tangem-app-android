@@ -2,7 +2,7 @@ package com.tangem.features.details.utils
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.api.AnalyticsEventHandler
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.ui.components.block.model.BlockUM
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.models.wallet.UserWalletId
@@ -211,6 +211,67 @@ internal class ItemsBuilderTest {
 
         val settings = result.single { it.id == "settings" } as DetailsItemUM.Basic
         assertThat(settings.items.map { it.id }).containsExactly("app_settings")
+    }
+
+    @Test
+    fun `GIVEN connections row WHEN availability disabled THEN row is disabled with given callback`() {
+        // Arrange
+        var disabledClicks = 0
+        val items = buildAll(isWalletConnectAvailable = true)
+
+        // Act
+        val result = itemsBuilder.updateConnectionsAvailability(
+            items = items,
+            isDisabled = true,
+            onDisabledClick = { disabledClicks++ },
+        )
+
+        // Assert
+        val connections = (result.first() as DetailsItemUM.WalletActionBlock)
+            .items
+            .filterIsInstance<DetailsItemUM.WalletActionBlock.Item.WalletConnect>()
+            .single()
+        assertThat(connections.isDisabled).isTrue()
+        connections.onDisabledClick()
+        assertThat(disabledClicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `GIVEN disabled connections row WHEN availability enabled THEN row is enabled and keeps navigation`() {
+        // Arrange
+        val disabled = itemsBuilder.updateConnectionsAvailability(
+            items = buildAll(isWalletConnectAvailable = true),
+            isDisabled = true,
+            onDisabledClick = {},
+        )
+
+        // Act
+        val result = itemsBuilder.updateConnectionsAvailability(
+            items = disabled,
+            isDisabled = false,
+            onDisabledClick = {},
+        )
+
+        // Assert
+        val connections = (result.first() as DetailsItemUM.WalletActionBlock)
+            .items
+            .filterIsInstance<DetailsItemUM.WalletActionBlock.Item.WalletConnect>()
+            .single()
+        assertThat(connections.isDisabled).isFalse()
+        connections.onClick()
+        verify(exactly = 1) { router.push(route = WalletConnectFeatureEntry(USER_WALLET_ID), onComplete = any()) }
+    }
+
+    @Test
+    fun `GIVEN walletConnect unavailable WHEN availability updated THEN address book row is untouched`() {
+        // Arrange
+        val items = buildAll(isWalletConnectAvailable = false)
+
+        // Act
+        val result = itemsBuilder.updateConnectionsAvailability(items = items, isDisabled = true, onDisabledClick = {})
+
+        // Assert
+        assertThat(result).isEqualTo(items)
     }
 
     private fun buildAll(isWalletConnectAvailable: Boolean = false): ImmutableList<DetailsItemUM> =

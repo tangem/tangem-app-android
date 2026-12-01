@@ -23,11 +23,9 @@ dependencies {
     implementation(projects.domain.quotes)
 
     /** Common */
-    implementation(projects.common.routing)
 
     /** Core */
     implementation(projects.common)
-    implementation(projects.common.routing)
     implementation(projects.core.configToggles)
     implementation(projects.core.decompose)
     implementation(projects.core.navigation)

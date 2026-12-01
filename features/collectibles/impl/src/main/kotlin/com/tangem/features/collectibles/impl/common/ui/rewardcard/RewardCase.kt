@@ -61,6 +61,7 @@ internal fun rewardCaseSize(maxWidth: Dp, maxHeight: Dp, cardAspect: Float): DpS
  * The card in its case. The case and its glow stay still; only the card inside turns.
  *
  * @param isInteractive a tap turns the card over and a hold tilts it under a glare
+ * @param onFrontAspectLoaded the loaded front face's height to width, for a host that sizes the case by it
  */
 @Suppress("LongParameterList")
 @Composable
@@ -72,6 +73,7 @@ internal fun RewardCase(
     cameraDistance: Float,
     accent: RewardCardAccent = RewardCardAccent.Neutral,
     isInteractive: Boolean = progress.settle >= 1f,
+    onFrontAspectLoaded: ((Float) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cardWidth = maxWidth - SLAB_INSET_WIDTH
@@ -118,6 +120,7 @@ internal fun RewardCase(
             frontImageUrl = frontImageUrl,
             backImageUrl = backImageUrl,
             isInteractive = isInteractive,
+            onFrontAspectLoaded = onFrontAspectLoaded,
             modifier = place,
         )
 

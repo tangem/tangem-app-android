@@ -5,7 +5,7 @@ import com.tangem.blockchain.common.Blockchain
 import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
 import com.tangem.features.send.api.SendComponent
@@ -25,7 +25,7 @@ import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.CloseButt
 /**
  * Guards the navigation refactor that moved the footer/app-bar actions out of the model into
  * `DefaultSendComponent`. The model's [SendModel.onBackClick] / [SendModel.onNextClick] no longer read
- * an internal `currentRoute` StateFlow — they receive the active [com.tangem.core.decompose.navigation.Route]
+ * an internal `currentRoute` StateFlow — they receive the active [com.tangem.core.navigation.Route]
  * as a parameter and decide routing/analytics from it. These are pure, synchronous decisions, so each
  * method is asserted *before* advancing the scheduler; the model is then destroyed inside the test body
  * so its `init {}` collectors (all `modelScope.launch`/`launchIn`, including an infinite status collector)

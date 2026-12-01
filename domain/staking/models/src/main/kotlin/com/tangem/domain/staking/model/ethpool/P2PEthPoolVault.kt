@@ -1,7 +1,7 @@
 package com.tangem.domain.staking.model.ethpool
 
-import com.squareup.moshi.JsonClass
 import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,21 +9,20 @@ import kotlinx.serialization.Serializable
  * Simplified version for vault list display
  * Analogue of stakekit yield
  */
-@JsonClass(generateAdapter = true)
 @Serializable
 data class P2PEthPoolVault(
-    val vaultAddress: String,
-    val displayName: String,
-    val apy: SerializedBigDecimal,
-    val baseApy: SerializedBigDecimal,
-    val capacity: SerializedBigDecimal,
-    val totalAssets: SerializedBigDecimal,
-    val feePercent: SerializedBigDecimal,
-    val isPrivate: Boolean,
-    val isGenesis: Boolean,
-    val isSmoothingPool: Boolean,
-    val isErc20: Boolean,
-    val tokenName: String?,
-    val tokenSymbol: String?,
-    val createdAt: Long,
+    @SerialName("vaultAddress") val vaultAddress: String,
+    @SerialName("displayName") val displayName: String,
+    @SerialName("apy") val apy: SerializedBigDecimal,
+    @SerialName("baseApy") val baseApy: SerializedBigDecimal,
+    @SerialName("capacity") val capacity: SerializedBigDecimal,
+    @SerialName("totalAssets") val totalAssets: SerializedBigDecimal,
+    @SerialName("feePercent") val feePercent: SerializedBigDecimal,
+    @SerialName("isPrivate") val isPrivate: Boolean,
+    @SerialName("isGenesis") val isGenesis: Boolean,
+    @SerialName("isSmoothingPool") val isSmoothingPool: Boolean,
+    @SerialName("isErc20") val isErc20: Boolean,
+    @SerialName("tokenName") val tokenName: String?,
+    @SerialName("tokenSymbol") val tokenSymbol: String?,
+    @SerialName("createdAt") val createdAt: Long,
 )

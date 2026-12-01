@@ -3,7 +3,7 @@ package com.tangem.features.addressbook.list.model
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.addressbook.interactor.GetVerifiedContactsInteractor
 import com.tangem.domain.addressbook.model.*
 import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase

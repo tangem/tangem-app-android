@@ -4,6 +4,7 @@ package com.tangem.domain.appsflyer
 enum class AppsFlyerDeeplink(val deepLinkValue: String) {
     TangemPayMobileOnboarding(deepLinkValue = "tpay_mobileonboard"),
     Referral(deepLinkValue = "referral"),
+    Predictions(deepLinkValue = "predictions"),
     ;
 
     companion object {

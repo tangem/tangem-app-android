@@ -2,7 +2,6 @@ package com.tangem.data.earn.vault.converter
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.AS_OF
-import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createMarket
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPosition
 import com.tangem.data.earn.vault.converter.EarnVaultTestFactory.createPositionDto
 import com.tangem.domain.earn.vault.models.EarnVaultMarketId
@@ -10,6 +9,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultPosition
 import com.tangem.domain.earn.vault.models.EarnVaultPositions
 import com.tangem.grow.datasource.earnvault.models.EarnVaultPositionsResponse
 import com.tangem.grow.datasource.earnvault.models.EarnVaultUnavailableMarketDto
+import com.tangem.test.mock.earn.MockEarnVault.createMarket
 import kotlinx.datetime.Instant
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal

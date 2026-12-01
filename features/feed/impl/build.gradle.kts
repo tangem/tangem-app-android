@@ -29,7 +29,6 @@ dependencies {
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.product.api)
     implementation(projects.features.jointAccount.api)
-    implementation(projects.features.polymarket.api)
     implementation(projects.features.walletSettings.api)
     implementation(projects.features.account.api)
     implementation(projects.features.referral.api)
@@ -113,7 +112,6 @@ dependencies {
     implementation(projects.core.pagination)
 
     /* Common */
-    api(projects.common.routing)
     api(projects.common.ui)
     api(projects.common.uiMarkets)
     implementation(projects.common)

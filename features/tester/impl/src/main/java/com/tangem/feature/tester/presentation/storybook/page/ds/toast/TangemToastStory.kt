@@ -41,6 +41,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 @Composable
 internal fun TangemToastStory(state: TangemToastStory, modifier: Modifier = Modifier) {
@@ -63,9 +64,7 @@ internal fun TangemToastStory(state: TangemToastStory, modifier: Modifier = Modi
             ) {
                 Playback(
                     onShow = { scope.launch { toastStackState.show(state.toMessage()) } },
-                    onSingle = { scope.playSingle(toastStackState) },
-                    onMultiple = { scope.playMultiple(toastStackState) },
-                    onMultipleLong = { scope.playMultipleLong(toastStackState) },
+                    onPlay = { scenario -> scope.scenario(toastStackState) },
                 )
                 AppearanceSelector(selected = state.appearance, onSelect = state.onAppearanceChange)
                 DurationSelector(selected = state.duration, onSelect = state.onDurationChange)
@@ -141,8 +140,47 @@ private fun CoroutineScope.playMultipleLong(state: TangemToastStackState) {
     }
 }
 
+private fun CoroutineScope.playMixedDurations(state: TangemToastStackState) {
+    launch {
+        launch { state.show(scenarioToast(label = "Bottom · Long").copy(duration = TangemToast.Duration.Long)) }
+        delay(500)
+        launch { state.show(scenarioToast(label = "Middle · Short").copy(duration = TangemToast.Duration.Short)) }
+        delay(500)
+        launch { state.show(scenarioToast(label = "Top · Long").copy(duration = TangemToast.Duration.Long)) }
+    }
+}
+
+private fun CoroutineScope.playMixedWidths(state: TangemToastStackState) {
+    launch {
+        launch {
+            state.show(
+                scenarioToast(label = "Bottom · Long · ${randomWords(maxWords = 20)}")
+                    .copy(duration = TangemToast.Duration.Long, actionLabel = null, action = null),
+            )
+        }
+        delay(500)
+        launch {
+            state.show(
+                scenarioToast(label = "Middle · Short · ${randomWords(maxWords = 2)}")
+                    .copy(duration = TangemToast.Duration.Short, actionLabel = null, action = null),
+            )
+        }
+        delay(500)
+        launch {
+            state.show(
+                scenarioToast(label = "Top · Long · ${randomWords(maxWords = 20)}")
+                    .copy(duration = TangemToast.Duration.Long, actionLabel = null, action = null),
+            )
+        }
+    }
+}
+
+private fun randomWords(maxWords: Int): String {
+    return List(Random.nextInt(from = 1, until = maxWords + 1)) { FILLER_WORDS.random() }.joinToString(" ")
+}
+
 @Composable
-private fun Playback(onShow: () -> Unit, onSingle: () -> Unit, onMultiple: () -> Unit, onMultipleLong: () -> Unit) {
+private fun Playback(onShow: () -> Unit, onPlay: (CoroutineScope.(TangemToastStackState) -> Unit) -> Unit) {
     Section(label = "Show") {
         Column(
             modifier = Modifier
@@ -157,9 +195,33 @@ private fun Playback(onShow: () -> Unit, onSingle: () -> Unit, onMultiple: () ->
                 onClick = onShow,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScenarioButton(text = "Single", onClick = onSingle, modifier = Modifier.weight(1f))
-                ScenarioButton(text = "Multiple", onClick = onMultiple, modifier = Modifier.weight(1f))
-                ScenarioButton(text = "Multiple long", onClick = onMultipleLong, modifier = Modifier.weight(1f))
+                ScenarioButton(
+                    text = "Single",
+                    onClick = { onPlay(CoroutineScope::playSingle) },
+                    modifier = Modifier.weight(1f),
+                )
+                ScenarioButton(
+                    text = "Multiple",
+                    onClick = { onPlay(CoroutineScope::playMultiple) },
+                    modifier = Modifier.weight(1f),
+                )
+                ScenarioButton(
+                    text = "Multiple long",
+                    onClick = { onPlay(CoroutineScope::playMultipleLong) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScenarioButton(
+                    text = "Mixed durations",
+                    onClick = { onPlay(CoroutineScope::playMixedDurations) },
+                    modifier = Modifier.weight(1f),
+                )
+                ScenarioButton(
+                    text = "Mixed widths",
+                    onClick = { onPlay(CoroutineScope::playMixedWidths) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -295,3 +357,4 @@ private fun ToggleRow(label: String, checked: Boolean, onToggle: () -> Unit) {
 
 private const val SHORT_LABEL = "Balance is currently hidden"
 private const val MULTI_LINE_LABEL = "Balance is currently very very very hidden, tap Unhide to show it again"
+private val FILLER_WORDS = listOf("balance", "hidden", "wallet", "token", "is", "now", "very", "address")

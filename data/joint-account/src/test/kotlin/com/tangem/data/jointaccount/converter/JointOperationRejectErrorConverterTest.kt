@@ -1,12 +1,12 @@
 package com.tangem.data.jointaccount.converter
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.domain.jointaccount.model.JointOperationRejectError
 import com.tangem.store.datasource.jointaccount.JointWalletNotLinkedResolver
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkErrorBodyDecoder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -15,7 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest
 internal class JointOperationRejectErrorConverterTest {
 
     private val converter = JointOperationRejectErrorConverter(
-        walletNotLinkedResolver = JointWalletNotLinkedResolver(moshi = Moshi.Builder().build()),
+        walletNotLinkedResolver = JointWalletNotLinkedResolver(errorBodyDecoder = createNetworkErrorBodyDecoder()),
     )
 
     @ParameterizedTest

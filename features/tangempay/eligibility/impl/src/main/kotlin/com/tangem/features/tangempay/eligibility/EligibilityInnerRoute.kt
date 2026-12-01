@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.eligibility
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import kotlinx.serialization.Serializable
 
 @Serializable

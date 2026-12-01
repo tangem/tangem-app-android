@@ -1,6 +1,7 @@
 package com.tangem.store.datasource.news
 
 import com.tangem.core.remote.response.ApiResponse
+import com.tangem.lib.auth.api.RequiresSessionAuth
 import com.tangem.store.datasource.news.models.response.NewsCategoriesResponse
 import com.tangem.store.datasource.news.models.response.NewsDetailsResponse
 import com.tangem.store.datasource.news.models.response.NewsListResponse
@@ -8,6 +9,7 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+@RequiresSessionAuth
 interface NewsApi {
 
     @GET(NEWS_PATH)

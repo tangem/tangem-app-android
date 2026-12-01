@@ -5,7 +5,7 @@ import com.arkivanov.decompose.router.slot.activate
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.extensions.resourceReference
@@ -28,7 +28,9 @@ import com.tangem.features.polymarket.impl.R
 import com.tangem.features.polymarket.impl.common.feed.model.PolymarketStaleDataReporter
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessage
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
+import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
@@ -86,7 +88,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         scope = modelScope,
         getPrices = getPrices,
         observeQuotes = observeQuotes,
-        isEnabled = toggles.isPolymarketSoccerMatchEnabled,
+        isEnabled = toggles.isMatchScreenEnabled(params.sport),
         onStale = staleReporter::report,
         onQuoteRecovery = ::load,
     )
@@ -105,7 +107,7 @@ internal class PolymarketSoccerModel @Inject constructor(
         field = MutableStateFlow<PolymarketSoccerUM>(PolymarketSoccerUM.Loading)
 
     init {
-        if (toggles.isPolymarketSoccerMatchEnabled) {
+        if (toggles.isMatchScreenEnabled(params.sport)) {
             modelScope.launch {
                 observeSports.observeSoccer(
                     sportsEvents.filterNotNull(),
@@ -168,6 +170,7 @@ internal class PolymarketSoccerModel @Inject constructor(
                 eventId = target.eventId,
                 marketId = target.marketId,
                 assetId = target.assetId,
+                market = event?.findChildMarket(marketId = target.marketId),
             ),
         )
     }
@@ -179,7 +182,7 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     private fun load() {
-        if (!isResumed.value || !toggles.isPolymarketSoccerMatchEnabled) return
+        if (!isResumed.value || !toggles.isMatchScreenEnabled(params.sport)) return
         modelScope.launch {
             if (event == null) uiState.value = PolymarketSoccerUM.Loading
             do {
@@ -191,7 +194,8 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     private suspend fun loadSoccer() {
-        val result = withContext(dispatchers.default) { getEvent(params.userWalletId, event?.id ?: params.eventId) }
+        val eventId = event?.id ?: params.eventId
+        val result = withContext(dispatchers.default) { getEvent(params.userWalletId, params.sport, eventId) }
         coroutineContext.ensureActive()
         result.fold(
             ifLeft = { error ->
@@ -246,11 +250,11 @@ internal class PolymarketSoccerModel @Inject constructor(
     }
 
     private fun openAsEvent() {
-        TangemLogger.i("Soccer details: ${params.eventId} is not a match, opening it as an event")
+        TangemLogger.i("Match details: ${params.sport.value} ${params.eventId} is not a match, opening it as an event")
         router.navigate(transformer = { stack ->
             val current = stack.lastOrNull() as? PolymarketRoute.EventDetails
             if (current?.eventId == params.eventId && current.userWalletId == params.userWalletId) {
-                stack.dropLast(1) + current.copy(isSoccerMatch = false)
+                stack.dropLast(1) + current.copy(kind = PolymarketEventKind.Event)
             } else {
                 stack
             }
@@ -259,7 +263,7 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     private fun onRefreshFailed(error: PolymarketEventError) {
         chart.onRefreshFailed()
-        TangemLogger.e("Soccer details: load of ${params.eventId} failed: $error")
+        TangemLogger.e("Match details: load of ${params.sport.value} ${params.eventId} failed: $error")
         if (event == null) {
             uiState.value = PolymarketSoccerUM.Error
         } else if (!isStaleReported) {

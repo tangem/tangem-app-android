@@ -1,5 +1,6 @@
 package com.tangem.features.polymarket.impl.main.model
 
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.domain.polymarket.PolymarketLiveQuotesRepository
@@ -19,7 +20,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.message.ModalMessage
 import com.tangem.domain.core.error.DataError
@@ -59,6 +60,7 @@ import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedFo
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedScrollPosition
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent.Action as ActivationAction
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.pagination.Batch
 import com.tangem.pagination.BatchAction
@@ -161,6 +163,7 @@ internal class PolymarketMainModelTest {
     private val fastTradingRechecks = slot<Flow<Unit>>()
     private val fastTradingBannerSource: PolymarketFastTradingBannerSource = mockk {
         every { observe(any(), capture(fastTradingRechecks), any()) } returns fastTradingBanner
+        every { isHotWallet(any()) } returns false
         coEvery { refresh(any()) } just Runs
         coEvery { dismiss(any(), any()) } just Runs
     }
@@ -682,7 +685,7 @@ internal class PolymarketMainModelTest {
                     eventId = "event-1",
                     userWalletId = USER_WALLET_ID,
                     categoryLabel = "Trending",
-                    isSoccerMatch = true,
+                    kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER),
                 ),
                 any(),
             )
@@ -884,6 +887,26 @@ internal class PolymarketMainModelTest {
         // Assert
         assertThat((model.uiState.value.fastTradingBanner as PolymarketFastTradingBannerUM.Extend).daysLeft)
             .isEqualTo(7)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN activate and extend banners are shown THEN they carry the hot wallet`() = runTest {
+        // Arrange
+        every { fastTradingBannerSource.isHotWallet(USER_WALLET_ID) } returns true
+        val model = createModel(testScope = this)
+
+        // Act
+        fastTradingBanner.value = PolymarketFastTradingBanner.Activate
+        advanceUntilIdle()
+        val activate = model.uiState.value.fastTradingBanner
+        fastTradingBanner.value = PolymarketFastTradingBanner.Extend(daysLeft = 7)
+        advanceUntilIdle()
+        val extend = model.uiState.value.fastTradingBanner
+
+        // Assert
+        assertThat((activate as PolymarketFastTradingBannerUM.Activate).isHotWallet).isTrue()
+        assertThat((extend as PolymarketFastTradingBannerUM.Extend).isHotWallet).isTrue()
         model.onDestroy()
     }
 
@@ -2285,7 +2308,7 @@ internal class PolymarketMainModelTest {
             router.push(
                 PolymarketRoute.EventDetails(
                     eventId = "question-event", userWalletId = USER_WALLET_ID, categoryLabel = "Sports",
-                    isSoccerMatch = false,
+                    kind = PolymarketEventKind.Event,
                 ),
             )
         }

@@ -4,7 +4,7 @@ import arrow.core.right
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
@@ -16,6 +16,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketCollateralCurrencyFactory
+import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.main.addfunds.PolymarketReceiveSheetFactory
 import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.approval.PolymarketContracts
@@ -97,6 +98,7 @@ internal abstract class PlacePredictionModelTestBase {
     protected val getWalletMetaInfoUseCase: GetWalletMetaInfoUseCase = mockk(relaxed = true)
     protected val sendFeedbackEmailUseCase: SendFeedbackEmailUseCase = mockk(relaxed = true)
     protected val getEventUseCase: GetPolymarketEventUseCase = mockk()
+    protected val getSoccerEventUseCase: GetPolymarketSoccerEventUseCase = mockk()
     protected val deriveAddressesUseCase: DerivePolymarketAddressesUseCase = mockk()
     protected val getBalanceInteractor: GetPolymarketBalanceInteractor = mockk()
     protected val getQuoteUseCase: GetPredictionOrderQuoteUseCase = mockk()
@@ -136,6 +138,7 @@ internal abstract class PlacePredictionModelTestBase {
             urlOpener,
             messageSender,
             getEventUseCase,
+            getSoccerEventUseCase,
             deriveAddressesUseCase,
             getBalanceInteractor,
             getQuoteUseCase,
@@ -218,6 +221,7 @@ internal abstract class PlacePredictionModelTestBase {
                 messageSender = messageSender,
                 dispatchers = dispatchers,
                 getPolymarketEventUseCase = getEventUseCase,
+                getPolymarketSoccerEventUseCase = getSoccerEventUseCase,
                 getPolymarketCollateralCurrencyUseCase = getCollateralCurrencyUseCase,
                 derivePolymarketAddressesUseCase = deriveAddressesUseCase,
                 getPredictionOrderQuoteUseCase = getQuoteUseCase,

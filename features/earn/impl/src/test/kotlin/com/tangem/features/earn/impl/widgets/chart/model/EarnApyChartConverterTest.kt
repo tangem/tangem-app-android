@@ -2,6 +2,7 @@ package com.tangem.features.earn.impl.widgets.chart.model
 
 import arrow.core.left
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.res.R as CoreR
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
@@ -153,6 +154,24 @@ internal class EarnApyChartConverterTest {
 
         // Assert
         assertThat(actual.currentRate).isEqualTo(stringReference("5.50%"))
+    }
+
+    @Test
+    fun `GIVEN no current rate WHEN convert THEN header shows N-A under the APY title`() {
+        // Arrange
+        val withRate = convert(history, params = params(rate = rate("0.055", EarnRateType.APY)))
+
+        // Act
+        val actual = convert(history, params = params(rate = null))
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            withRate.copy(
+                periods = actual.periods,
+                rateTitle = resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
+                currentRate = resourceReference(CoreR.string.token_market_metrics_no_data),
+            ),
+        )
     }
 
     @Test
@@ -339,10 +358,34 @@ internal class EarnApyChartConverterTest {
             val loaded = convert(history).copy(selectedBar = 1)
 
             // Act
-            val actual = converter.updateRate(state = loaded, rate = rate("0.0612", EarnRateType.APY), locale = Locale.US)
+            val actual = converter.updateRate(
+                state = loaded,
+                rate = rate("0.0612", EarnRateType.APY),
+                rateType = EarnRateType.APY,
+                locale = Locale.US,
+            )
 
             // Assert
             assertThat(actual).isEqualTo(loaded.copy(currentRate = stringReference("6.12%")))
+        }
+
+        @Test
+        fun `GIVEN loaded state WHEN updateRate with no rate THEN header shows N-A`() {
+            // Arrange
+            val loaded = convert(history)
+
+            // Act
+            val actual = converter.updateRate(
+                state = loaded,
+                rate = null,
+                rateType = EarnRateType.APY,
+                locale = Locale.US,
+            )
+
+            // Assert
+            assertThat(actual).isEqualTo(
+                loaded.copy(currentRate = resourceReference(CoreR.string.token_market_metrics_no_data)),
+            )
         }
 
         @Test
@@ -351,6 +394,7 @@ internal class EarnApyChartConverterTest {
             val actual = converter.updateRate(
                 state = convert(history),
                 rate = rate("0.0612", EarnRateType.APY),
+                rateType = EarnRateType.APY,
                 locale = Locale.GERMANY,
             )
 
@@ -364,7 +408,12 @@ internal class EarnApyChartConverterTest {
             val loaded = convert(history.copy(average = null))
 
             // Act
-            val actual = converter.updateRate(state = loaded, rate = rate("0.0612", EarnRateType.APR), locale = Locale.US)
+            val actual = converter.updateRate(
+                state = loaded,
+                rate = rate("0.0612", EarnRateType.APR),
+                rateType = EarnRateType.APY,
+                locale = Locale.US,
+            )
 
             // Assert
             assertThat(actual.average).isNull()
@@ -376,7 +425,12 @@ internal class EarnApyChartConverterTest {
             val loaded = convert(history)
 
             // Act
-            val actual = converter.updateRate(state = loaded, rate = rate("0.055", EarnRateType.APY), locale = Locale.US)
+            val actual = converter.updateRate(
+                state = loaded,
+                rate = rate("0.055", EarnRateType.APY),
+                rateType = EarnRateType.APY,
+                locale = Locale.US,
+            )
 
             // Assert
             assertThat(actual).isEqualTo(loaded)
@@ -405,11 +459,41 @@ internal class EarnApyChartConverterTest {
             val loaded = convert(history, params = params(rate = rate("0.055", EarnRateType.APY)))
 
             // Act
-            val actual = converter.updateRate(state = loaded, rate = rate("0.055", model.type), locale = Locale.US)
+            val actual = converter.updateRate(
+                state = loaded,
+                rate = rate("0.055", model.type),
+                rateType = EarnRateType.APY,
+                locale = Locale.US,
+            )
 
             // Assert
             assertThat(actual.rateTitle).isEqualTo(model.expectedCurrent)
             assertThat(actual.average?.title).isEqualTo(model.expectedAverage)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no rate WHEN convert THEN titles follow the product rate type`(model: RateTitleModel) {
+            // Act
+            val actual = convert(history, params = params(rate = null, rateType = model.type))
+
+            // Assert
+            assertThat(actual.rateTitle to actual.average?.title)
+                .isEqualTo(model.expectedCurrent to model.expectedAverage)
+        }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN no rate WHEN updateRate THEN titles follow the product rate type`(model: RateTitleModel) {
+            // Arrange
+            val loaded = convert(history, params = params(rate = rate("0.055", EarnRateType.APY)))
+
+            // Act
+            val actual = converter.updateRate(state = loaded, rate = null, rateType = model.type, locale = Locale.US)
+
+            // Assert
+            assertThat(actual.rateTitle to actual.average?.title)
+                .isEqualTo(model.expectedCurrent to model.expectedAverage)
         }
 
         private fun provideTestModels() = listOf(
@@ -453,12 +537,14 @@ internal class EarnApyChartConverterTest {
     private fun params(
         callback: EarnApyChartComponent.ModelCallback? = null,
         hasCalculator: Boolean = false,
-        rate: EarnProductRate = rate("0.055", EarnRateType.APY),
+        rate: EarnProductRate? = rate("0.055", EarnRateType.APY),
+        rateType: EarnRateType = EarnRateType.APY,
     ) = EarnApyChartComponent.Params(
         periods = periods,
         defaultPeriod = periods[2],
         history = { IllegalStateException("unused").left() },
         currentRate = MutableStateFlow(rate),
+        rateType = rateType,
         hasCalculator = hasCalculator,
         callback = callback,
     )

@@ -1,7 +1,7 @@
 package com.tangem.feature.wallet.deeplink
 
 import android.net.Uri
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.features.wallet.WalletFeatureEntry
 import io.mockk.mockk

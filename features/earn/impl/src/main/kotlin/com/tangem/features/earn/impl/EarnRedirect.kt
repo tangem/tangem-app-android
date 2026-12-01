@@ -1,7 +1,7 @@
 package com.tangem.features.earn.impl
 
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 
 /**
  * Puts [replacement] in place of the redirecting screen's own [current] route, wherever it sits in the stack.

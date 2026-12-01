@@ -37,7 +37,7 @@ internal data class PolymarketSoccerCardUM(
         val appearance: PolymarketOutcomeAccent,
     )
 
-    /** The owning child event is needed by the existing order flow to reload the selected market. */
+    /** The owning event is how the order flow reloads a market it was not handed; a child event cannot be read. */
     @Immutable
     data class Target(val eventId: String, val marketId: String, val assetId: String)
 }

@@ -10,9 +10,8 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.GlobalUiMessageSender
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
-import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.R
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.dialog.Dialogs
@@ -29,11 +28,11 @@ import com.tangem.domain.hotwallet.IsHotWalletCreationSupported
 import com.tangem.domain.models.scan.ScanResponse
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.wallets.builder.ColdUserWalletBuilder
-import com.tangem.domain.wallets.usecase.GenerateBuyTangemCardLinkUseCase
+import com.tangem.domain.wallets.usecase.TangemShopOpener
 import com.tangem.domain.wallets.usecase.SaveWalletUseCase
 import com.tangem.features.createwalletstart.entity.CreateWalletStartUM
 import com.tangem.features.hotwallet.HotWalletFeatureEntry
-import com.tangem.features.onboarding.v2.OnboardingV2FeatureToggles
+import com.tangem.features.onboarding.v2.addresssync.AddressSyncAvailability
 import com.tangem.features.onboarding.v2.entry.OnboardingFeatureEntry
 import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -61,12 +60,11 @@ internal class CreateWalletStartModel @Inject constructor(
     private val isHotWalletCreationSupported: IsHotWalletCreationSupported,
     private val userWalletsListRepository: UserWalletsListRepository,
     @GlobalUiMessageSender private val uiMessageSender: UiMessageSender,
-    private val generateBuyTangemCardLinkUseCase: GenerateBuyTangemCardLinkUseCase,
-    private val urlOpener: UrlOpener,
+    private val tangemShopOpener: TangemShopOpener,
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
     private val appsFlyerRepository: AppsFlyerRepository,
-    private val onboardingV2FeatureToggles: OnboardingV2FeatureToggles,
+    private val addressSyncAvailability: AddressSyncAvailability,
 ) : Model() {
 
     internal val uiState: StateFlow<CreateWalletStartUM>
@@ -137,10 +135,7 @@ internal class CreateWalletStartModel @Inject constructor(
 
     private fun onBuyClick() {
         analyticsEventHandler.send(Basic.ButtonBuy(source = AnalyticsParam.ScreensSources.CreateWalletIntro))
-        modelScope.launch {
-            generateBuyTangemCardLinkUseCase
-                .invoke(GenerateBuyTangemCardLinkUseCase.Source.Creation).let { urlOpener.openUrl(it) }
-        }
+        modelScope.launch { tangemShopOpener.open(TangemShopOpener.Source.Creation) }
     }
 
     private fun scanCard() {
@@ -216,7 +211,7 @@ internal class CreateWalletStartModel @Inject constructor(
             },
             ifRight = {
                 setLoading(false)
-                val route = if (onboardingV2FeatureToggles.isAddressSyncEnabled) {
+                val route = if (addressSyncAvailability.isAvailable(scanResponse)) {
                     OnboardingFeatureEntry(
                         scanResponse = scanResponse,
                         mode = OnboardingFeatureEntry.Mode.AddressSync(

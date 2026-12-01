@@ -1,7 +1,7 @@
 package com.tangem.core.decompose.di
 
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import dagger.BindsInstance
 import dagger.hilt.DefineComponent

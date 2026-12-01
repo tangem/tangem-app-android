@@ -1,9 +1,10 @@
 package com.tangem.features.earn.impl.overview
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
@@ -157,12 +158,25 @@ internal class EarnHeadlineSelectorTest {
                 expected = apyHeadline(fraction = "0.03", percent = "3.00", isActive = true),
             ),
             SelectModel(
-                description = "active product without a rate and an inactive one with a rate",
+                description = "only active product with null rate, headline with null rate and N/A badge",
+                products = listOf(product(vaultId, rate = null, isActive = true)),
+                expected = notAvailableHeadline(isActive = true),
+            ),
+            SelectModel(
+                description = "inactive product with null rate and another with 3%, the other wins",
                 products = listOf(
-                    product(lendingId, rate = null, isActive = true),
-                    product(vaultId, rate = "0.04"),
+                    product(vaultId, rate = null),
+                    product(lendingId, rate = "0.03"),
                 ),
-                expected = apyHeadline(fraction = "0.04", percent = "4.00"),
+                expected = apyHeadline(fraction = "0.03", percent = "3.00"),
+            ),
+            SelectModel(
+                description = "active product with null rate and inactive 5%, the active wins",
+                products = listOf(
+                    product(lendingId, rate = "0.05"),
+                    product(vaultId, rate = null, isActive = true),
+                ),
+                expected = notAvailableHeadline(isActive = true),
             ),
             SelectModel(
                 description = "winner with the APR type gets the APR badge",
@@ -431,6 +445,7 @@ internal class EarnHeadlineSelectorTest {
             val inactiveVault = product(vaultId, rate = "0.08")
             val vaultWithoutRate = product(vaultId, rate = null)
             val fullVault = product(vaultId, rate = "0.09", availability = ProductAvailability.Full)
+            val activeLendingWithoutRate = product(lendingId, rate = null, isActive = true)
 
             return listOf(
                 BestActiveModel(
@@ -447,6 +462,11 @@ internal class EarnHeadlineSelectorTest {
                     description = "a product without a rate is not a candidate",
                     summaries = listOf(inactiveLending, vaultWithoutRate),
                     expected = inactiveLending,
+                ),
+                BestActiveModel(
+                    description = "an active product without a rate wins over a higher rate",
+                    summaries = listOf(inactiveVault, activeLendingWithoutRate),
+                    expected = activeLendingWithoutRate,
                 ),
                 BestActiveModel(
                     description = "a full product without a position is not a candidate",
@@ -579,6 +599,14 @@ internal class EarnHeadlineSelectorTest {
             badgeAccent = EarnBadgeAccent.Success,
             route = route,
         )
+
+    private fun notAvailableHeadline(isActive: Boolean) = EarnHeadline(
+        rate = null,
+        isActive = isActive,
+        badge = stringReference("rate"),
+        badgeAccent = EarnBadgeAccent.Success,
+        route = null,
+    )
 
     private fun aprHeadline(fraction: String, percent: String, isActive: Boolean = false, route: Route? = null) =
         EarnHeadline(

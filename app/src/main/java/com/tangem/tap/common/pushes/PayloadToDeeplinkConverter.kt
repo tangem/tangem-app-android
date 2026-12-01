@@ -2,18 +2,6 @@ package com.tangem.tap.common.pushes
 
 import android.os.Bundle
 import com.tangem.core.navigation.deeplink.DeepLinkBuilder
-import com.tangem.common.routing.deeplink.DeeplinkConst.ACCOUNT_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.CUSTOMER_WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.DERIVATION_PATH_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.ENTRY_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NAME_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.NETWORK_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TOKEN_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TRANSACTION_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.TYPE_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WALLET_ID_KEY
-import com.tangem.common.routing.deeplink.DeeplinkConst.WEBLINK_KEY
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.domain.notifications.models.NotificationType
 import com.tangem.domain.tangempay.model.TangemPayPushNotificationType
@@ -25,9 +13,10 @@ import com.tangem.utils.converter.Converter
 /**
  * Converts a push payload to a deeplink, in this precedence order:
  * 1. [DEEPLINK_KEY] — a ready-made deeplink, passed through verbatim.
- * 2. Tangem Pay flat keys ([CUSTOMER_WALLET_ID_KEY] + a known [TangemPayPushNotificationType]).
- * 3. Joint account flat keys ([TYPE_KEY] ∈ [jointAccountTypes] + [WALLET_ID_KEY] + [ACCOUNT_ID_KEY]).
- * 4. Token flat keys ([TYPE_KEY] + [NETWORK_ID_KEY] + [TOKEN_ID_KEY] + [WALLET_ID_KEY]).
+ * 2. Tangem Pay flat keys ([TangemPayMainDeepLinkHandler.CUSTOMER_WALLET_ID_KEY] + a known
+ *    [TangemPayPushNotificationType]).
+ * 3. Joint account flat keys (type ∈ [jointAccountTypes] + wallet id + account id, see [JointAccountDeepLinkHandler]).
+ * 4. Token flat keys (type + network id + token id + wallet id, see [TokenDetailsDeepLinkHandler]).
  * 5. [WEBLINK_KEY] — the destination of a marketing / Customer.io push (`link` is also Customer.io's own
  *    deeplink key). It is deliberately last, so it can never preempt a backend-generated transactional push.
  *
@@ -73,59 +62,59 @@ object PayloadToDeeplinkConverter : Converter<Map<String, String>, String?> {
     }
 
     fun isOpenReportedByTangemPayHandler(payload: Map<String, String>): Boolean {
-        val type = payload[TYPE_KEY]?.let(TangemPayPushNotificationType::fromValue)
+        val type = payload[TangemPayMainDeepLinkHandler.TYPE_KEY]?.let(TangemPayPushNotificationType::fromValue)
         return type == TangemPayPushNotificationType.KYC_ADDITIONAL_INFO && isConvertedToTangemPayDeeplink(payload)
     }
 
     @Suppress("ReturnCount")
     private fun buildNotificationDeeplink(payload: Map<String, String>): String? {
-        val type = payload[TYPE_KEY] ?: return null
-        val networkId = payload[NETWORK_ID_KEY] ?: return null
-        val tokenId = payload[TOKEN_ID_KEY] ?: return null
-        val walletId = payload[WALLET_ID_KEY] ?: return null
-        val derivationPath = payload[DERIVATION_PATH_KEY].orEmpty()
-        val transactionId = payload[TRANSACTION_ID_KEY]
+        val type = payload[TokenDetailsDeepLinkHandler.TYPE_KEY] ?: return null
+        val networkId = payload[TokenDetailsDeepLinkHandler.NETWORK_ID_KEY] ?: return null
+        val tokenId = payload[TokenDetailsDeepLinkHandler.TOKEN_ID_KEY] ?: return null
+        val walletId = payload[TokenDetailsDeepLinkHandler.WALLET_ID_KEY] ?: return null
+        val derivationPath = payload[TokenDetailsDeepLinkHandler.DERIVATION_PATH_KEY].orEmpty()
+        val transactionId = payload[TokenDetailsDeepLinkHandler.TRANSACTION_ID_KEY]
         val name = payload[NAME_KEY]
-        val accountId = payload[ACCOUNT_ID_KEY]?.takeIf(String::isNotBlank)
+        val accountId = payload[TokenDetailsDeepLinkHandler.ACCOUNT_ID_KEY]?.takeIf(String::isNotBlank)
 
         return deepLinkBuilder(key = TokenDetailsDeepLinkHandler.DEEPLINK_KEY).apply {
-            addQueryParam(NETWORK_ID_KEY, networkId)
-            addQueryParam(TOKEN_ID_KEY, tokenId)
-            addQueryParam(TYPE_KEY, type)
-            addQueryParam(WALLET_ID_KEY, walletId)
+            addQueryParam(TokenDetailsDeepLinkHandler.NETWORK_ID_KEY, networkId)
+            addQueryParam(TokenDetailsDeepLinkHandler.TOKEN_ID_KEY, tokenId)
+            addQueryParam(TokenDetailsDeepLinkHandler.TYPE_KEY, type)
+            addQueryParam(TokenDetailsDeepLinkHandler.WALLET_ID_KEY, walletId)
             if (derivationPath.isNotBlank()) {
-                addQueryParam(DERIVATION_PATH_KEY, derivationPath)
+                addQueryParam(TokenDetailsDeepLinkHandler.DERIVATION_PATH_KEY, derivationPath)
             }
 
             if (transactionId != null) {
-                addQueryParam(TRANSACTION_ID_KEY, transactionId)
+                addQueryParam(TokenDetailsDeepLinkHandler.TRANSACTION_ID_KEY, transactionId)
             }
             if (name != null) {
                 addQueryParam(NAME_KEY, name)
             }
             if (accountId != null) {
-                addQueryParam(ACCOUNT_ID_KEY, accountId)
+                addQueryParam(TokenDetailsDeepLinkHandler.ACCOUNT_ID_KEY, accountId)
             }
         }.build()
     }
 
     private fun isTangemPushNotificationPayload(payload: Map<String, String>): Boolean {
-        return payload.containsKey(TYPE_KEY) &&
-            payload.containsKey(NETWORK_ID_KEY) &&
-            payload.containsKey(TOKEN_ID_KEY) &&
-            payload.containsKey(WALLET_ID_KEY)
+        return payload.containsKey(TokenDetailsDeepLinkHandler.TYPE_KEY) &&
+            payload.containsKey(TokenDetailsDeepLinkHandler.NETWORK_ID_KEY) &&
+            payload.containsKey(TokenDetailsDeepLinkHandler.TOKEN_ID_KEY) &&
+            payload.containsKey(TokenDetailsDeepLinkHandler.WALLET_ID_KEY)
     }
 
     private fun isJointAccountPushNotificationPayload(payload: Map<String, String>): Boolean {
-        return payload[TYPE_KEY] in jointAccountTypes &&
-            !payload[WALLET_ID_KEY].isNullOrBlank() &&
-            !payload[ACCOUNT_ID_KEY].isNullOrBlank()
+        return payload[JointAccountDeepLinkHandler.TYPE_KEY] in jointAccountTypes &&
+            !payload[JointAccountDeepLinkHandler.WALLET_ID_KEY].isNullOrBlank() &&
+            !payload[JointAccountDeepLinkHandler.ACCOUNT_ID_KEY].isNullOrBlank()
     }
 
     private fun buildJointAccountNotificationDeeplink(payload: Map<String, String>): String? {
-        val type = payload[TYPE_KEY] ?: return null
-        val walletId = payload[WALLET_ID_KEY]?.takeIf(String::isNotBlank) ?: return null
-        val accountId = payload[ACCOUNT_ID_KEY]?.takeIf(String::isNotBlank) ?: return null
+        val type = payload[JointAccountDeepLinkHandler.TYPE_KEY] ?: return null
+        val walletId = payload[JointAccountDeepLinkHandler.WALLET_ID_KEY]?.takeIf(String::isNotBlank) ?: return null
+        val accountId = payload[JointAccountDeepLinkHandler.ACCOUNT_ID_KEY]?.takeIf(String::isNotBlank) ?: return null
         val entry = when (type) {
             NotificationType.JointMembers.type -> JointAccountDeepLinkHandler.ENTRY_MEMBERS
             NotificationType.JointOverview.type -> JointAccountDeepLinkHandler.ENTRY_OVERVIEW
@@ -135,17 +124,17 @@ object PayloadToDeeplinkConverter : Converter<Map<String, String>, String?> {
 
         return deepLinkBuilder(key = JointAccountDeepLinkHandler.DEEPLINK_KEY).apply {
             if (entry != null) {
-                addQueryParam(ENTRY_KEY, entry)
+                addQueryParam(JointAccountDeepLinkHandler.ENTRY_KEY, entry)
             }
-            addQueryParam(WALLET_ID_KEY, walletId)
-            addQueryParam(ACCOUNT_ID_KEY, accountId)
-            addQueryParam(TYPE_KEY, type)
+            addQueryParam(JointAccountDeepLinkHandler.WALLET_ID_KEY, walletId)
+            addQueryParam(JointAccountDeepLinkHandler.ACCOUNT_ID_KEY, accountId)
+            addQueryParam(JointAccountDeepLinkHandler.TYPE_KEY, type)
         }.build()
     }
 
     private fun isTangemPayPushNotificationPayload(payload: Map<String, String>): Boolean {
-        return payload.containsKey(CUSTOMER_WALLET_ID_KEY) &&
-            payload[TYPE_KEY]?.let(TangemPayPushNotificationType::fromValue) != null
+        return payload.containsKey(TangemPayMainDeepLinkHandler.CUSTOMER_WALLET_ID_KEY) &&
+            payload[TangemPayMainDeepLinkHandler.TYPE_KEY]?.let(TangemPayPushNotificationType::fromValue) != null
     }
 
     private fun isConvertedToTangemPayDeeplink(payload: Map<String, String>): Boolean {
@@ -154,8 +143,8 @@ object PayloadToDeeplinkConverter : Converter<Map<String, String>, String?> {
     }
 
     private fun buildTangemPayNotificationDeeplink(payload: Map<String, String>): String? {
-        val walletId = payload[CUSTOMER_WALLET_ID_KEY]
-        val type = payload[TYPE_KEY]
+        val walletId = payload[TangemPayMainDeepLinkHandler.CUSTOMER_WALLET_ID_KEY]
+        val type = payload[TangemPayMainDeepLinkHandler.TYPE_KEY]
         if (walletId.isNullOrEmpty() || type.isNullOrEmpty()) return null
 
         return deepLinkBuilder(key = TangemPayMainDeepLinkHandler.TANGEM_DEEPLINK_KEY).apply {
@@ -168,3 +157,7 @@ object PayloadToDeeplinkConverter : Converter<Map<String, String>, String?> {
         .setScheme(key.substringBefore(SCHEME_SEPARATOR))
         .setAction(key.substringAfter(SCHEME_SEPARATOR))
 }
+
+private const val DEEPLINK_KEY = "deeplink"
+private const val WEBLINK_KEY = "link"
+private const val NAME_KEY = "name"

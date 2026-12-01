@@ -26,8 +26,8 @@ import com.tangem.core.analytics.models.event.NetworkFeeUnavailableAnalyticsEven
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.popToOrReplaceCurrent
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.popToOrReplaceCurrent
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.domain.account.status.usecase.GetAccountCurrencyByAddressUseCase
 import com.tangem.domain.models.currency.CryptoCurrency

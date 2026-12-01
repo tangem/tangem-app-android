@@ -4,13 +4,12 @@ import android.net.Uri
 import arrow.core.getOrElse
 import com.arkivanov.decompose.router.slot.SlotNavigation
 import com.arkivanov.decompose.router.slot.activate
-import com.tangem.common.routing.deeplink.DeeplinkConst.USER_CODE_KEY
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.components.appbar.models.TopAppBarButtonUM
 import com.tangem.core.ui.components.dropdownmenu.TangemDropdownMenuItem
@@ -28,6 +27,7 @@ import com.tangem.domain.mcp.models.McpSession
 import com.tangem.domain.mcp.models.analytics.analyticsAgentName
 import com.tangem.domain.mcp.repository.McpRepository
 import com.tangem.domain.mcp.repository.McpSessionsLce
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.qrscanning.models.QrResultSource
 import com.tangem.domain.qrscanning.models.SourceType
 import com.tangem.domain.qrscanning.usecases.ListenToQrScanningUseCase
@@ -40,6 +40,7 @@ import com.tangem.domain.wallets.usecase.GetWalletsUseCase
 import com.tangem.domain.walletconnect.usecase.disconnect.WcDisconnectUseCase
 import com.tangem.feature.qrscanning.QrScanningFeatureEntry
 import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler
+import com.tangem.features.mcp.api.deeplink.McpDeepLinkHandler.Companion.USER_CODE_KEY
 import com.tangem.features.walletconnect.connections.components.McpIntentsHistoryComponent
 import com.tangem.features.walletconnect.connections.components.McpSessionInfoComponent
 import com.tangem.features.walletconnect.connections.components.WcConnectionsComponent
@@ -80,7 +81,7 @@ internal class WcConnectionsModel @Inject constructor(
         field = MutableStateFlow<WcConnectionsState>(getInitialState())
     val bottomSheetNavigation: SlotNavigation<WcConnectionsBottomSheetConfig> = SlotNavigation()
 
-    private val selectedWalletId = MutableStateFlow<String?>(value = null)
+    private val selectedWalletId = MutableStateFlow<String?>(value = params.userWalletId.stringValue)
 
     /** The owner's retry, which keeps the failed section in place and spins its button while it runs. */
     private val isAgentsReloading = MutableStateFlow(value = false)
@@ -111,7 +112,7 @@ internal class WcConnectionsModel @Inject constructor(
                 }
                 wcPairService.pair(
                     WcPairRequest(
-                        userWalletId = params.userWalletId,
+                        userWalletId = getPairingWalletId(),
                         uri = result.qrCode,
                         source = source,
                         screen = WcPairRequest.Screen.WALLET_CONNECT,
@@ -119,6 +120,15 @@ internal class WcConnectionsModel @Inject constructor(
                 )
             }
             .launchIn(modelScope)
+    }
+
+    /**
+     * A dApp is paired with the wallet whose tab is open, so it shows up where it was connected from. The wallet
+     * the screen was opened for is only a fallback for a scan that lands before the tabs are built.
+     */
+    private fun getPairingWalletId(): UserWalletId {
+        val content = uiState.value.connections as? WcConnections.Content ?: return params.userWalletId
+        return UserWalletId(content.selectedWalletId)
     }
 
     /**
@@ -150,7 +160,6 @@ internal class WcConnectionsModel @Inject constructor(
                         mcpSessions = agentSessions,
                         isAgentsReloading = isAgentsReloading,
                         isAccountMode = isAccountMode,
-                        currentWalletId = params.userWalletId,
                         selectedWalletId = selectedWalletId,
                         onWalletSelect = { walletId -> this.selectedWalletId.value = walletId },
                         onAgentsReloadClick = ::reloadAgents,

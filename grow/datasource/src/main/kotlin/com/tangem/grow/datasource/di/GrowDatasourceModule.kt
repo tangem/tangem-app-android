@@ -153,9 +153,9 @@ internal object GrowDatasourceModule {
     internal fun solanaGaslessApiSpec() = gaslessApiSpec(shouldApplyTimeoutAnnotations = true)
 
     /**
-     * Session auth is on for every gasless client, but it only acts on methods annotated with
+     * Session auth is on for every gasless client, but it only acts on APIs annotated with
      * [com.tangem.lib.auth.api.RequiresSessionAuth]; the rest keep the static Bearer from [GaslessTxService].
-     * Moving a network to DPoP is therefore just annotating its API methods.
+     * Moving a network to DPoP is therefore just annotating its API interface.
      */
     private fun gaslessApiSpec(shouldApplyTimeoutAnnotations: Boolean, timeouts: Timeouts? = null) = RetrofitApiSpec(
         apiConfigId = GaslessTxService.ID,

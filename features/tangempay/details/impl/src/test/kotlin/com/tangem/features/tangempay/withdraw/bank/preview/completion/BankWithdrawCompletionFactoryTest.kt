@@ -79,6 +79,7 @@ internal class BankWithdrawCompletionFactoryTest {
             speiCompletionFactory.create(
                 userWalletId,
                 PRODUCT_INSTANCE_ID,
+                onDestinationChanged,
                 onNetworkFeeChanged,
                 onQuoteExpired,
                 newRecipientListener,
@@ -107,7 +108,7 @@ internal class BankWithdrawCompletionFactoryTest {
         // Assert
         assertThat(actual).isSameInstanceAs(orderCompletion)
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -171,7 +172,7 @@ internal class BankWithdrawCompletionFactoryTest {
         // Assert
         assertThat(states).containsExactly(CompletionState.Failed(PreviewFailure.UnsupportedConfiguration))
         verify(exactly = 0) { routeCompletionFactory.create(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { speiCompletionFactory.create(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     private fun TestScope.createMoneyAccountCompletion() = factory.create(

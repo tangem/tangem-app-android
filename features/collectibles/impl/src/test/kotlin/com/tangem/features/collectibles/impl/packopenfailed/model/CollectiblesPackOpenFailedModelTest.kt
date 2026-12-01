@@ -1,7 +1,7 @@
 package com.tangem.features.collectibles.impl.packopenfailed.model
 
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.feature.usedesk.api.UsedeskFeatureEntry
 import com.tangem.features.collectibles.impl.CollectiblesRoute

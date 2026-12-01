@@ -28,6 +28,11 @@ internal class AppsFlyerDeeplinkTargetTest {
             expected = AppsFlyerDeeplinkTarget.Known(AppsFlyerDeeplink.TangemPayMobileOnboarding),
         ),
         FromModel(
+            deepLinkValue = "predictions",
+            expected = AppsFlyerDeeplinkTarget.Known(AppsFlyerDeeplink.Predictions),
+        ),
+        FromModel(deepLinkValue = "PREDICTIONS", expected = null),
+        FromModel(
             deepLinkValue = "tpay_for_oxford",
             expected = AppsFlyerDeeplinkTarget.TangemPayCampaign(key = "tpay_for_oxford"),
         ),

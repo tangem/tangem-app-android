@@ -5,9 +5,9 @@ import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.replaceCurrent
 import com.tangem.core.decompose.context.AppComponentContext
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.withDefaultCompletion
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.withDefaultCompletion
 import com.tangem.core.decompose.utils.stack
 import kotlinx.coroutines.withContext
 import kotlin.reflect.KClass

@@ -1,15 +1,16 @@
 ---
-description: Polymarket sports — live scores, the sports socket and the soccer match contract
+description: Polymarket sports — live scores, the sports socket and the match contract
 paths:
   - "**/polymarket/**/*Sport*"
   - "**/polymarket/**/*Soccer*"
+  - "**/polymarket/**/*Match*"
   - "**/polymarket/**/*Score*"
   - "**/polymarket/**/*soccer*"
 ---
 
 # Polymarket — sports
 
-What the contracts leave to the client for scores, the sports socket and the soccer match. The rest of the wire
+What the contracts leave to the client for scores, the sports socket and the match screen. The rest of the wire
 contract is in `data/polymarket/CLAUDE.md`; the pages are listed in `data/polymarket/CONTRACTS.md`.
 
 - **State.** REST `dataFetchedAt` competes with WS `last_update` (or receive time). Repeated frames refresh
@@ -24,8 +25,9 @@ contract is in `data/polymarket/CLAUDE.md`; the pages are listed in `data/polyma
   the fallback.
 - **Metadata** is optional and nullable; `live` is required. Keep scores and periods as raw provider strings and
   teams in provider order. `dataFetchedAt` dates the backend's snapshot, not the game's end.
-- **Soccer detail** always returns the main match, also for a child id. `NOT_A_MATCH` is a `404`, not a
-  generic-event fallback. Tabs, cards and positions keep BFF order; unknown keys or templates and invalid card
-  references are skipped. `startTime` is kickoff, `startDate` is event creation. Picker labels can repeat:
-  identify positions by market id, keep the signed position line apart from the raw market line, and use each
-  referenced market's trading metadata and outcome asset id.
+- **Match detail** (`/sports/{sport}/events/{id}`, one shape for soccer and american football) always
+  returns the main match, also for a child id. `NOT_A_MATCH` is a `404`, not a generic-event fallback. Tabs,
+  cards and positions keep BFF order; unknown keys or templates and invalid card references are skipped.
+  `startTime` is kickoff, `startDate` is event creation. Picker labels can repeat: identify positions by market
+  id, keep the signed position line apart from the raw market line, and use each referenced market's trading
+  metadata and outcome asset id.

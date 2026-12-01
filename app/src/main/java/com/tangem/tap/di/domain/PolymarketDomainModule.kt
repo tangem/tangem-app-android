@@ -547,6 +547,7 @@ internal object PolymarketDomainModule {
         deriveApiCredentials: DeriveApiCredentialsUseCase,
         depositWalletLock: PolymarketDepositWalletLock,
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
+        walletRelinker: PolymarketWalletRelinker,
     ): ManagePolymarketSessionKeyInteractor = ManagePolymarketSessionKeyInteractor(
         signBatches = signBatches,
         sessionKeyRepository = sessionKeyRepository,
@@ -559,6 +560,7 @@ internal object PolymarketDomainModule {
         deriveApiCredentials = deriveApiCredentials,
         depositWalletLock = depositWalletLock,
         pendingAuthorizations = pendingAuthorizations,
+        walletRelinker = walletRelinker,
     )
 
     @Provides

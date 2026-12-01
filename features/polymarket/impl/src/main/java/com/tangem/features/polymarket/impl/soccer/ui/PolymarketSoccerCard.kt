@@ -36,6 +36,9 @@ import com.tangem.features.polymarket.impl.common.ui.counter.PolymarketCounter
 import kotlinx.collections.immutable.ImmutableList
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 
+private const val ROOMY_OUTCOME_COUNT = 2
+private val CompactOutcomePadding = 8.dp
+
 @Composable
 internal fun PolymarketSoccerCard(
     state: PolymarketSoccerCardUM,
@@ -102,6 +105,7 @@ private fun OutcomeButtons(
                     appearance = outcome.appearance.toButtonAppearance(),
                     size = PolymarketOutcomeButton.Size.X9,
                     onClick = { onOutcomeClick(outcome.target) },
+                    horizontalPadding = CompactOutcomePadding.takeIf { outcomes.size > ROOMY_OUTCOME_COUNT },
                 )
             }
         }
