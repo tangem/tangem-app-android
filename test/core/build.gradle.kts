@@ -1,11 +1,12 @@
 plugins {
     alias(deps.plugins.kotlin.jvm)
+    alias(deps.plugins.kotlin.serialization)
     id("configuration")
 }
 
 dependencies {
     api(projects.core.local)
-    implementation(projects.core.remote)
+    api(projects.core.remote)
     api(projects.core.utils)
     api(projects.domain.core)
     api(deps.arrow.core)
@@ -22,4 +23,6 @@ dependencies {
     api(deps.moshi)
     implementation(deps.moshi.kotlin)
     api(deps.kotlin.serialization)
+    implementation(deps.okHttp)
+    implementation(deps.retrofit)
 }

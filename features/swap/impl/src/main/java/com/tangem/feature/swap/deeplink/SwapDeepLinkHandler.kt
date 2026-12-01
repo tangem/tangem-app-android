@@ -2,8 +2,8 @@ package com.tangem.feature.swap.deeplink
 
 import arrow.core.Either
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.decompose.navigation.Router
-import com.tangem.core.decompose.navigation.pushOrReplaceCurrent
+import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.pushOrReplaceCurrent
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier

@@ -16,4 +16,7 @@ interface PolymarketFeatureToggles {
 
     /** The soccer match screen with its own scores and quotes. Depends on no other toggle. */
     val isPolymarketSoccerMatchEnabled: Boolean
+
+    /** The american football match screen. Depends on no other toggle, the soccer one included. */
+    val isPolymarketAmericanFootballMatchEnabled: Boolean
 }

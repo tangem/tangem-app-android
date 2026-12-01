@@ -3,8 +3,8 @@ package com.tangem.features.feed.components.v2
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.bringToFront
 import com.tangem.core.decompose.context.AppComponentContext
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.navigation.inner.InnerRouter
 import com.tangem.features.feed.nav.FeedRoute
 import com.tangem.utils.logging.TangemLogger

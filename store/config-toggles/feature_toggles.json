@@ -70,5 +70,9 @@
     {
         "name": "TWI_1940_SHOP_EXTRA_PROMO_CODES_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
+        "version": "undefined"
     }
 ]

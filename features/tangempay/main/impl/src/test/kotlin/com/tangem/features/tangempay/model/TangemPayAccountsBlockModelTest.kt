@@ -3,7 +3,7 @@ package com.tangem.features.tangempay.model
 import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.button.TangemButton
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope

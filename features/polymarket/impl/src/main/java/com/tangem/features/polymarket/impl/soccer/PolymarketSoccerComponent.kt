@@ -17,6 +17,7 @@ import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerModel
 import com.tangem.features.polymarket.impl.soccer.ui.PolymarketSoccerScreen
 
@@ -62,7 +63,7 @@ internal class PolymarketSoccerComponent(
         rules.child?.instance?.BottomSheet()
     }
 
-    data class Params(val eventId: String, val userWalletId: UserWalletId)
+    data class Params(val eventId: String, val userWalletId: UserWalletId, val sport: PolymarketMatchSport)
 }
 
 private class SoccerRulesComponent(

@@ -177,7 +177,7 @@ private fun PlaceFooter(order: PlacePredictionUM, intents: PolymarketQuickOrderI
             isEnabled = order.isPlaceButtonEnabled,
             onClick = { confirmedWith ->
                 focusManager.clearFocus()
-                intents.onPlaceClick(confirmedWith = confirmedWith)
+                intents.onPlaceClick(confirmedWith = confirmedWith, displayedQuote = order.quote)
             },
             style = order.placeButtonStyle,
             holdResetKey = order.holdResetKey,
@@ -292,7 +292,7 @@ private object PolymarketQuickOrderPreviewIntents : PolymarketQuickOrderIntents 
     override fun onSlippageClick() = Unit
     override fun onFeeClick() = Unit
     override fun onQuoteRetryClick() = Unit
-    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM) = Unit
+    override fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM) = Unit
     override fun onLiveMarketClick() = Unit
     override fun onPolymarketTermsClick() = Unit
     override fun onTangemTermsClick() = Unit

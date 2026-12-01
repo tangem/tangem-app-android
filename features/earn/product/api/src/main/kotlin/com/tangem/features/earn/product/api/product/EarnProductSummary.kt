@@ -1,6 +1,6 @@
 package com.tangem.features.earn.product.api.product
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.earn.EarnProductId

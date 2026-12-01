@@ -4,7 +4,7 @@ import arrow.core.right
 import com.tangem.domain.polymarket.model.PolymarketGeoblock
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase

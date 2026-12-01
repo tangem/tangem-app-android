@@ -1,6 +1,6 @@
 package com.tangem.features.foryou.impl.entity
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.earn.EarnRewardType
 import com.tangem.domain.staking.model.StakingIntegrationID
 

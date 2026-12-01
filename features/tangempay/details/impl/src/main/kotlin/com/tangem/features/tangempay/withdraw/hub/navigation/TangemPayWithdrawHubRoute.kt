@@ -1,6 +1,6 @@
 package com.tangem.features.tangempay.withdraw.hub.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.features.tangempay.withdraw.bank.BankWithdrawEntry
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawOptions
 import kotlinx.coroutines.flow.StateFlow

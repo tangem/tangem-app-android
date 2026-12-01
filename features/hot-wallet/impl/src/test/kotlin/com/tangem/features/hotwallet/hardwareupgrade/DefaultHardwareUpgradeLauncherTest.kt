@@ -1,8 +1,8 @@
 package com.tangem.features.hotwallet.hardwareupgrade
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.hotwallet.HotWalletFeatureEntry

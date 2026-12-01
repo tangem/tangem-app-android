@@ -32,14 +32,14 @@ internal class SwapTransactionErrorStateConverterSolanaTest {
     }
 
     @Test
-    fun `GIVEN gasless error WHEN convert THEN OK button dismisses the dialog`() {
+    fun `GIVEN gasless error WHEN its alert is dismissed THEN onDismiss runs`() {
         // Arrange
         val dialog = requireNotNull(
             converter.convert(SwapTransactionState.Error.SolanaGaslessError(SolanaGaslessError.Disabled)),
         )
 
         // Act
-        dialog.firstAction.onClick()
+        dialog.onDismissRequest()
 
         // Assert
         assertThat(dialog.firstAction.title).isEqualTo(resourceReference(CoreUiR.string.common_ok))

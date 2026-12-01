@@ -2311,6 +2311,7 @@ internal class SwapInteractorImpl @Inject constructor(
         state: SwapState.QuotesLoadedState,
         fee: SwapFee,
         lastReducedBalanceBy: BigDecimal,
+        enteredAmount: SwapAmount?,
     ): SwapState.QuotesLoadedState {
         val fromSwapCurrencyStatus = state.fromTokenInfo.swapCurrencyStatus
         val amount = state.fromTokenInfo.tokenAmount
@@ -2327,6 +2328,7 @@ internal class SwapInteractorImpl @Inject constructor(
         val computedStatus = computeBalanceStatus(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             amount = amount,
+            enteredAmount = enteredAmount ?: amount,
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = nativeFee,
             selectedFeeToken = fee.selectedFeeToken,
@@ -2388,6 +2390,7 @@ internal class SwapInteractorImpl @Inject constructor(
         state: SwapState.QuotesLoadedState,
         userPaidFee: BigDecimal,
         lastReducedBalanceBy: BigDecimal,
+        enteredAmount: SwapAmount?,
     ): SponsoredFeeAvailability {
         val fromSwapCurrencyStatus = state.fromTokenInfo.swapCurrencyStatus
         solanaGaslessSwapResolver.resolveSponsorship(
@@ -2399,6 +2402,7 @@ internal class SwapInteractorImpl @Inject constructor(
         val userPaidStatus = computeBalanceStatus(
             fromSwapCurrencyStatus = fromSwapCurrencyStatus,
             amount = state.fromTokenInfo.tokenAmount,
+            enteredAmount = enteredAmount ?: state.fromTokenInfo.tokenAmount,
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = userPaidFee,
             selectedFeeToken = null,
@@ -2414,7 +2418,9 @@ internal class SwapInteractorImpl @Inject constructor(
 
     /**
      * Decision tree (matches the user-approved derivation table plus the implicit Token-fee sub-case):
-     *  1. `Included` from `getIncludeFeeInAmountInternal` ⇒ [SwapBalanceStatus.FeeAdjustedAmount].
+     *  1. `Included` from `getIncludeFeeInAmountInternal` ⇒ [SwapBalanceStatus.FeeAdjustedAmount]. CEX only.
+     *     With [SwapFeatureToggles.isMaxFeeCoverageEnabled] it is judged on [enteredAmount], so a quote already cut
+     *     by the fee stays cut, and the cut rounds down to the token's decimals.
      *  2. `!isBalanceEnough` (from-token balance can't cover the amount itself) ⇒
      *     [SwapBalanceStatus.InsufficientAmount].
      *  3. `feeBalanceState is NotEnough` ⇒ [SwapBalanceStatus.InsufficientFee]. This catches:
@@ -2432,6 +2438,7 @@ internal class SwapInteractorImpl @Inject constructor(
     private suspend fun computeBalanceStatus(
         fromSwapCurrencyStatus: SwapCurrencyStatus,
         amount: SwapAmount,
+        enteredAmount: SwapAmount,
         reduceBalanceBy: BigDecimal,
         feeValue: BigDecimal,
         selectedFeeToken: CryptoCurrencyStatus?,
@@ -2440,15 +2447,23 @@ internal class SwapInteractorImpl @Inject constructor(
     ): SwapBalanceStatus {
         when (resolveQuoteFlow(provider, txType)) {
             ResolvedFlow.CexLike -> {
+                val isMaxFeeCoverage = swapFeatureToggles.isMaxFeeCoverageEnabled
                 val includeStatus = getIncludeFeeInAmountInternal(
                     fromSwapCurrencyStatus = fromSwapCurrencyStatus,
-                    amount = amount,
+                    amount = if (isMaxFeeCoverage) enteredAmount else amount,
                     reduceBalanceBy = reduceBalanceBy,
                     feeValue = feeValue,
                     selectedFeeToken = selectedFeeToken,
                 )
                 if (includeStatus is IncludeFeeInAmountInternal.Included) {
-                    return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = includeStatus.amountSubtractFee)
+                    val cut = includeStatus.amountSubtractFee
+                    // A token fee carries more digits than the token; sending must not round up past the balance
+                    val adjustedAmount = if (isMaxFeeCoverage) {
+                        cut.copy(value = cut.value.setScale(cut.decimals, RoundingMode.DOWN))
+                    } else {
+                        cut
+                    }
+                    return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = adjustedAmount)
                 }
             }
             ResolvedFlow.DexLike -> Unit
@@ -3334,30 +3349,6 @@ internal class SwapInteractorImpl @Inject constructor(
         )
     }
     // endregion
-
-    /**
-     * Whether to drive the swap flow as a DEX (sign a provider-built transaction, possibly with
-     * allowance) or as a CEX-style transfer (send native funds to a provider-supplied address).
-     */
-    private enum class ResolvedFlow { DexLike, CexLike }
-
-    /**
-     * `provider.type` is the primary gate. Inside the DEX/DEX_BRIDGE branch a quote with
-     * `txType=SEND` switches to the CEX-style path; other values keep the DEX path.
-     */
-    private fun resolveQuoteFlow(
-        provider: SwapProvider,
-        quoteTxType: ExpressTxType?,
-        sendInsteadOfYieldSwap: TransferERC20TokenCallData? = null,
-    ): ResolvedFlow = when (provider.type) {
-        ExchangeProviderType.CEX -> ResolvedFlow.CexLike
-        ExchangeProviderType.DEX, ExchangeProviderType.DEX_BRIDGE -> when {
-            // The module transfers its own tokens, so the fee is priced like a CEX pay-in.
-            sendInsteadOfYieldSwap != null -> ResolvedFlow.CexLike
-            quoteTxType == ExpressTxType.SEND -> ResolvedFlow.CexLike
-            else -> ResolvedFlow.DexLike
-        }
-    }
 
     /**
      * Execution-stage counterpart of [resolveQuoteFlow]. For DEX/DEX_BRIDGE the shape is decided by

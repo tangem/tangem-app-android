@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Test
 import arrow.core.right
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.ui.ds2.modal.TangemModalActionScope
 import com.tangem.core.ui.ds2.modal.TangemModalContentUM

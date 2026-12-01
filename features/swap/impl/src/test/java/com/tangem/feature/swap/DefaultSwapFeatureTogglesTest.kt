@@ -78,6 +78,21 @@ internal class DefaultSwapFeatureTogglesTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
+    fun `GIVEN max fee coverage toggle WHEN read isMaxFeeCoverageEnabled THEN reflects toggle`(isEnabled: Boolean) {
+        // Arrange
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED)
+        } returns isEnabled
+
+        // Act
+        val actual = toggles.isMaxFeeCoverageEnabled
+
+        // Assert
+        assertThat(actual).isEqualTo(isEnabled)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
     fun `GIVEN toggle WHEN read isSwapFromAmountBeforeToEnabled THEN reflects toggle`(isEnabled: Boolean) {
         // Arrange
         every {

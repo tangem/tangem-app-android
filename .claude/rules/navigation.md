@@ -4,7 +4,7 @@
 
 - **One root stack** of `FeatureEntry` (`core:navigation`), hosted by `DefaultRoutingComponent` in `:app`. A screen
   another feature can open is a `FeatureEntry` declared in the owner's **api** module.
-- **`Router`** (`core:decompose`) is the only way to navigate: `push`, `replaceCurrent`, `replaceAll`, `pop`, `popTo`.
+- **`Router`** (`core:navigation`) is the only way to navigate: `push`, `replaceCurrent`, `replaceAll`, `pop`, `popTo`.
   Components and models use the `Router` of their context. Deep link handlers and app-level singletons get the root
   `Router` from the root component.
 - **The root does not know features.** `ChildFactory` passes every entry except the splash (`InitialRoute`) to

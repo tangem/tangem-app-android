@@ -4,8 +4,8 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.navigation.url.UrlOpener
@@ -17,6 +17,7 @@ import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketEvent
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketPriceHistoryUseCase
 import com.tangem.features.polymarket.impl.R
@@ -28,6 +29,7 @@ import com.tangem.features.polymarket.impl.createSoccerMatchTeams
 import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.details.PolymarketEventDetailsComponent
 import com.tangem.features.polymarket.impl.details.ui.state.PolymarketEventDetailsUM
+import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.coEvery
@@ -575,7 +577,9 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER)),
+        )
         advanceTimeBy(30_000)
         runCurrent()
         coVerify(exactly = 1) { getEventUseCase(any(), any()) }
@@ -619,15 +623,22 @@ internal class PolymarketEventDetailsModelTest {
     }
 
     @ParameterizedTest
-    @CsvSource(",false", "false,true")
-    fun `GIVEN no soccer match to move to WHEN loaded THEN the event stays on this screen`(
-        routeIsSoccerMatch: Boolean?,
+    @CsvSource("soccer,,false,false", "soccer,event,true,false", "american_football,,true,false")
+    fun `GIVEN no match to move to WHEN loaded THEN the event stays on this screen`(
+        eventType: String,
+        routeKind: String?,
         hasTeams: Boolean,
+        isAmericanFootballOn: Boolean,
     ) = runTest {
         // Arrange
-        val event = createEvent().copy(eventType = "soccer", teams = createSoccerMatchTeams().takeIf { hasTeams })
+        val event = createEvent().copy(eventType = eventType, teams = createSoccerMatchTeams().takeIf { hasTeams })
         coEvery { getEventUseCase(any(), any()) } returns event.right()
-        val model = createModel(this, soccerMatchEnabled = true, isSoccerMatch = routeIsSoccerMatch)
+        val model = createModel(
+            this,
+            soccerMatchEnabled = true,
+            americanFootballMatchEnabled = isAmericanFootballOn,
+            kind = PolymarketEventKind.Event.takeIf { routeKind == "event" },
+        )
 
         // Act
         model.onResume()
@@ -674,7 +685,9 @@ internal class PolymarketEventDetailsModelTest {
         runCurrent()
 
         // Assert
-        assertThat(transform.captured(listOf(original))).containsExactly(original.copy(isSoccerMatch = true))
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(kind = PolymarketEventKind.Match(PolymarketMatchSport.SOCCER)),
+        )
         model.onDestroy()
     }
 
@@ -694,6 +707,27 @@ internal class PolymarketEventDetailsModelTest {
         model.onDestroy()
     }
 
+    @Test
+    fun `GIVEN american football match and its toggle alone WHEN loaded THEN it moves to the match screen`() = runTest {
+        // Arrange
+        val event = createEvent().copy(eventType = "american_football", teams = createSoccerMatchTeams())
+        coEvery { getEventUseCase(any(), any()) } returns event.right()
+        val transform = slot<(List<Route>) -> List<Route>>()
+        every { router.navigate(capture(transform), any()) } returns Unit
+        val model = createModel(this, soccerMatchEnabled = false, americanFootballMatchEnabled = true)
+        val original = PolymarketRoute.EventDetails("event-1", UserWalletId("011"))
+
+        // Act
+        model.onResume()
+        runCurrent()
+
+        // Assert
+        assertThat(transform.captured(listOf(original))).containsExactly(
+            original.copy(kind = PolymarketEventKind.Match(PolymarketMatchSport.AMERICAN_FOOTBALL)),
+        )
+        model.onDestroy()
+    }
+
     private fun createModel(
         testScope: TestScope,
         regionAccess: PredictionRegionAccess = createPredictionRegionAccess(),
@@ -701,7 +735,8 @@ internal class PolymarketEventDetailsModelTest {
         eventChartsEnabled: Boolean = false,
         phaseTwoEnabled: Boolean = false,
         soccerMatchEnabled: Boolean = phaseTwoEnabled,
-        isSoccerMatch: Boolean? = null,
+        americanFootballMatchEnabled: Boolean = false,
+        kind: PolymarketEventKind? = null,
         cryptoUpDownEnabled: Boolean = false,
     ): PolymarketEventDetailsModel {
         return PolymarketEventDetailsModel(
@@ -710,7 +745,7 @@ internal class PolymarketEventDetailsModelTest {
                     eventId = "event-1",
                     userWalletId = UserWalletId("011"),
                     categoryLabel = categoryLabel,
-                    isSoccerMatch = isSoccerMatch,
+                    kind = kind,
                 ),
             ),
             router = router,
@@ -723,6 +758,7 @@ internal class PolymarketEventDetailsModelTest {
             polymarketFeatureToggles = mockk {
                 every { isPolymarketPhaseTwoEnabled } returns phaseTwoEnabled
                 every { isPolymarketSoccerMatchEnabled } returns soccerMatchEnabled
+                every { isPolymarketAmericanFootballMatchEnabled } returns americanFootballMatchEnabled
                 every { isPolymarketCryptoUpDownEnabled } returns cryptoUpDownEnabled
                 every { isPolymarketEventChartsEnabled } returns eventChartsEnabled
             },

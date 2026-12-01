@@ -2,8 +2,11 @@ package com.tangem.features.polymarket.impl.soccer.model
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.res.R
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketSoccerCard
 import com.tangem.domain.polymarket.model.PolymarketSoccerTab
 import com.tangem.features.polymarket.impl.common.PolymarketOutcomeAccent
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
 
@@ -157,5 +161,67 @@ internal class PolymarketSoccerCardConverterTest {
 
         // Assert
         assertThat(result).isNull()
+    }
+
+    @Test
+    fun `GIVEN two-way quarter moneyline WHEN converted THEN both team buttons and its title are shown`() {
+        // Arrange
+        val card = twoWayCard(PolymarketSoccerCard.Key.Q1_MONEYLINE)
+        val event = soccerEvent(listOf(card), PolymarketMatchSport.AMERICAN_FOOTBALL)
+
+        // Act
+        val result = requireNotNull(PolymarketSoccerCardConverter.convert(event, PolymarketSoccerTab.Key.FIRST_HALF, card))
+
+        // Assert
+        assertThat(result.title).isEqualTo(resourceReference(R.string.prediction_match_card_q1_winner))
+        assertThat(result.content).isEqualTo(
+            PolymarketSoccerCardUM.Content.Buttons(persistentListOf(
+                PolymarketSoccerCardUM.Outcome(
+                    PolymarketSoccerCardUM.Target("main", "moneyline", "left-asset"), stringReference("HOM"),
+                    stringReference("60¢"), PolymarketOutcomeAccent.Info,
+                ),
+                PolymarketSoccerCardUM.Outcome(
+                    PolymarketSoccerCardUM.Target("main", "moneyline", "right-asset"), stringReference("AWY"),
+                    stringReference("40¢"), PolymarketOutcomeAccent.Error,
+                ),
+            )),
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(PolymarketMatchSport::class)
+    fun `GIVEN team-scoped card WHEN converted THEN title names the team as the sport shows it`(
+        sport: PolymarketMatchSport,
+    ) {
+        // Arrange
+        val card = soccerPickerCard(PolymarketSoccerCard.Key.TEAM_OFFENSIVE_YARDS, PolymarketSoccerCard.TeamSide.RIGHT)
+        val base = soccerEvent(listOf(card), sport)
+        val event = base.copy(teams = base.teams.map { it.copy(alias = "${it.name} alias") })
+
+        // Act
+        val result = requireNotNull(PolymarketSoccerCardConverter.convert(event, PolymarketSoccerTab.Key.GAME_PROPS, card))
+
+        // Assert
+        val team = if (sport == PolymarketMatchSport.AMERICAN_FOOTBALL) "Away alias" else "Away"
+        assertThat(result.title)
+            .isEqualTo(resourceReference(R.string.prediction_match_card_team_offensive_yards, wrappedList(team)))
+    }
+
+    @Test
+    fun `GIVEN picker with a single position WHEN converted THEN only its buttons are shown`() {
+        // Arrange
+        val base = soccerPickerCard(PolymarketSoccerCard.Key.TWO_POINT_CONVERSIONS)
+        val positions = (base.content as PolymarketSoccerCard.Content.OverUnderPicker).positions
+        val card = base.copy(content = PolymarketSoccerCard.Content.OverUnderPicker(positions.takeLast(1), null))
+        val event = soccerEvent(listOf(card), PolymarketMatchSport.AMERICAN_FOOTBALL)
+
+        // Act
+        val result = requireNotNull(PolymarketSoccerCardConverter.convert(event, PolymarketSoccerTab.Key.GAME_PROPS, card))
+
+        // Assert
+        assertThat((result.content as PolymarketSoccerCardUM.Content.Buttons).outcomes.map { it.title }).containsExactly(
+            combinedReference(resourceReference(R.string.prediction_match_over_short), stringReference(" 2.5")),
+            combinedReference(resourceReference(R.string.prediction_match_under_short), stringReference(" 2.5")),
+        ).inOrder()
     }
 }

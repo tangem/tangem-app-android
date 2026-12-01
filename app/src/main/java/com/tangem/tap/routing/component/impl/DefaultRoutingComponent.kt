@@ -18,8 +18,8 @@ import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.context.AppComponentContext
 import com.tangem.core.decompose.context.child
 import com.tangem.core.decompose.context.childByContext
-import com.tangem.core.decompose.navigation.getOrCreateTyped
 import com.tangem.core.navigation.FeatureEntry
+import com.tangem.core.navigation.impl.router.RootNavigation
 import com.tangem.core.ui.UiDependencies
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.core.ui.extensions.resourceReference
@@ -50,6 +50,7 @@ import com.tangem.features.welcome.WelcomeFeatureEntry
 import com.tangem.hot.sdk.TangemHotSdk
 import com.tangem.hot.sdk.android.create
 import com.tangem.sdk.api.BackupServiceProvider
+import com.tangem.store.features.adoffer.api.AdOfferService
 import com.tangem.tap.LockUserWalletsTimer
 import com.tangem.tap.common.analytics.appsflyer.AppsFlyerDeeplinkRouter
 import com.tangem.tap.features.hot.TangemHotSDKProxy
@@ -77,6 +78,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     @Assisted context: AppComponentContext,
     @Assisted val launchMode: InitScreenLaunchMode,
     private val childFactory: ChildFactory,
+    rootNavigation: RootNavigation,
     private val uiDependencies: UiDependencies,
     private val wcRoutingComponentFactory: WcRoutingComponent.Factory,
     private val campaignsComponentFactory: CampaignsComponent.Factory,
@@ -102,6 +104,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     private val allServicesFeatureToggles: AllServicesFeatureToggles,
+    private val adOfferService: AdOfferService,
 ) : RoutingComponent,
     AppComponentContext by context {
 
@@ -143,7 +146,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     private val globalPortfolioSelectorComponent: GlobalPortfolioSelectorComponent =
         globalPortfolioSelectorComponentFactory.create(child("globalPortfolioSelectorComponent"), Unit)
 
-    private val navigation = navigationProvider.getOrCreateTyped<FeatureEntry>()
+    private val navigation = rootNavigation.stackNavigation
 
     private val stack: Value<ChildStack<FeatureEntry, ComposableContentComponent>> = childStack(
         source = navigation,
@@ -201,6 +204,7 @@ internal class DefaultRoutingComponent @AssistedInject constructor(
     }
 
     private suspend fun resolveAndNavigate() {
+        adOfferService.start()
         appStartupGateComponent.await()
         navigateToStartRoute()
     }
