@@ -40,6 +40,7 @@ dependencies {
 
     // region Domain
     api(projects.domain.earnVault)
+    implementation(projects.domain.common)
     implementation(projects.domain.earnVault.models)
     implementation(projects.domain.models)
     implementation(projects.domain.walletManager)
