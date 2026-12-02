@@ -1,38 +1,39 @@
 package com.tangem.domain.polymarket.interactor
 
-import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
-import com.tangem.domain.polymarket.sessionkey.createPendingAuthorization
 import arrow.core.left
+import arrow.core.nonEmptyListOf
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
-import com.tangem.domain.polymarket.SchedulerClock
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
+import com.tangem.domain.polymarket.PolymarketPositionsRepository
 import com.tangem.domain.polymarket.PolymarketRedeemRepository
 import com.tangem.domain.polymarket.PolymarketRepository
+import com.tangem.domain.polymarket.SchedulerClock
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
+import com.tangem.domain.polymarket.model.PolymarketMarketVersion
+import com.tangem.domain.polymarket.model.PolymarketPosition
+import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PolymarketRedeemError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
+import com.tangem.domain.polymarket.model.PredictionClaimBatch
 import com.tangem.domain.polymarket.model.PredictionClaimReceipt
 import com.tangem.domain.polymarket.model.PredictionClaimState
+import com.tangem.domain.polymarket.model.PredictionRedeemCalls
+import com.tangem.domain.polymarket.redeem.PredictionRedeemCallValidator
+import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
+import com.tangem.domain.polymarket.sessionkey.createPendingAuthorization
 import com.tangem.domain.polymarket.signing.PolymarketTypedDataSigner
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
-import io.mockk.every
-import com.tangem.domain.polymarket.redeem.PredictionRedeemCallValidator
-import com.tangem.domain.polymarket.model.PolymarketPositionId
-import com.tangem.domain.polymarket.model.PolymarketPosition
-import com.tangem.domain.polymarket.PolymarketPositionsRepository
-import arrow.core.nonEmptyListOf
-import io.mockk.slot
-import com.tangem.domain.polymarket.model.PredictionClaimBatch
-import com.tangem.domain.polymarket.model.PredictionRedeemCalls
-import com.tangem.domain.polymarket.model.PolymarketMarketVersion
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -43,10 +44,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
-import com.tangem.test.core.ProvideTestModels
-import org.junit.jupiter.api.Test
 import java.math.BigInteger
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -828,29 +828,48 @@ internal class SubmitPredictionClaimInteractorTest {
             assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
         }
 
-        @Test
-        fun `GIVEN an unanswered submit before the refusal WHEN claimed THEN the wallet is held until the deadline`() =
-            runTest {
+        @Nested
+        @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+        inner class AfterUnansweredSubmit {
+
+            @ParameterizedTest
+            @ProvideTestModels
+            fun `GIVEN an unanswered submit WHEN the retry is refused THEN only an unlinked wallet frees the wallet before the deadline`(
+                model: SubmitErrorModel,
+            ) = runTest {
                 // Arrange
                 val lock = lock()
                 val interactor = interactorOn(lock)
-                val rejection = PolymarketRedeemError.RelayerRejected(detail = "nonce already used")
                 coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
                     PolymarketRedeemError.Network.left(),
-                    rejection.left(),
+                    model.error.left(),
                 )
 
                 // Act
-                val actual = interactor.claim(params())
+                interactor.claim(params())
                 val heldAfterRefusal = lock.heldBy(USER_WALLET_ID)
                 advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
                 runCurrent()
 
                 // Assert
-                assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(rejection).left())
-                assertThat(heldAfterRefusal).isEqualTo(Busy.CLAIM)
+                assertThat(heldAfterRefusal).isEqualTo(model.expectedHeldBy)
                 assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
             }
+
+            private fun provideTestModels() = listOf(
+                SubmitErrorModel(
+                    error = PolymarketRedeemError.InvalidRequest(detail = "bad"),
+                    expectedHeldBy = Busy.CLAIM,
+                ),
+                SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(error = PolymarketRedeemError.WalletNotAuthorized, expectedHeldBy = null),
+                SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(
+                    error = PolymarketRedeemError.RelayerRejected(detail = "nonce already used"),
+                    expectedHeldBy = Busy.CLAIM,
+                ),
+            )
+        }
 
         @Test
         fun `GIVEN the submit refuses an unlinked wallet WHEN the batch is resubmitted THEN the wallet is held again`() =
