@@ -8,6 +8,7 @@ import com.tangem.features.earn.api.ui.EarnRowUM
 import com.tangem.features.earn.impl.picker.ui.state.EarnBenefitUM
 import kotlinx.collections.immutable.ImmutableList
 
+/** @property strategyDescription when set, the page shows the Strategy section with [details] instead of [tabs] */
 @Immutable
 internal data class EarnInfoUM(
     val title: TextReference,
@@ -22,6 +23,8 @@ internal data class EarnInfoUM(
     val secondary: ImmutableList<TangemButtonUM>,
     val primary: TangemButtonUM,
     val onClose: () -> Unit,
+    val footerNotice: TextReference? = null,
+    val strategyDescription: TextReference? = null,
 ) {
 
     /** @property onHowItWorksClick `null` when the product has no "How it works" explanation */

@@ -50,6 +50,7 @@ import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabNavigation
 import com.tangem.core.ui.ds2.topnavigation.TangemTopNavigation
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.features.earn.impl.info.ui.state.EarnInfoTab
@@ -82,7 +83,7 @@ private fun EarnInfoPage(state: EarnInfoUM, chart: (@Composable () -> Unit)?, pu
     var chipsHeightPx by remember { mutableIntStateOf(0) }
     var footerHeightPx by remember { mutableIntStateOf(0) }
     val hasChart = chart != null
-    val items = remember(state.rewards, state.tabs, hasChart) {
+    val items = remember(state.rewards, state.tabs, state.strategyDescription, hasChart) {
         buildPageItems(state = state, hasChart = hasChart)
     }
     val chipsIndex = remember(items) { items.indexOf(PageItem.Tabs) }
@@ -118,14 +119,16 @@ private fun EarnInfoPage(state: EarnInfoUM, chart: (@Composable () -> Unit)?, pu
                     chipsSpace = { ChipsSpace(heightPx = chipsHeightPx) },
                 )
             }
-            PinnedFade(isPinned = isChipsPinned, heightPx = navigationHeightPx + chipsHeightPx)
-            FloatingChips(
-                chips = chips,
-                listState = listState,
-                chipsIndex = chipsIndex,
-                navigationHeightPx = { navigationHeightPx },
-                onHeightChange = { chipsHeightPx = it },
-            )
+            if (chipsIndex >= 0) {
+                PinnedFade(isPinned = isChipsPinned, heightPx = navigationHeightPx + chipsHeightPx)
+                FloatingChips(
+                    chips = chips,
+                    listState = listState,
+                    chipsIndex = chipsIndex,
+                    navigationHeightPx = { navigationHeightPx },
+                    onHeightChange = { chipsHeightPx = it },
+                )
+            }
         }
         Navigation(
             state = state,
@@ -137,6 +140,7 @@ private fun EarnInfoPage(state: EarnInfoUM, chart: (@Composable () -> Unit)?, pu
         Footer(
             secondary = state.secondary,
             primary = state.primary,
+            notice = state.footerNotice,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { footerHeightPx = it.height },
@@ -185,6 +189,9 @@ private fun LazyListScope.pageContent(
             PageItem.Chart -> item(key = pageItem.key) { ChartSlot(chart = chart) }
             PageItem.Tabs -> item(key = pageItem.key) { chipsSpace() }
             is PageItem.Section -> item(key = pageItem.key) { SectionItem(tab = pageItem.tab, state = state) }
+            is PageItem.Strategy -> item(key = pageItem.key) {
+                StrategySection(description = pageItem.description, details = state.details)
+            }
         }
     }
 }
@@ -320,8 +327,16 @@ private fun SectionItem(tab: EarnInfoTab, state: EarnInfoUM) {
 }
 
 @Composable
-private fun Footer(secondary: ImmutableList<TangemButtonUM>, primary: TangemButtonUM, modifier: Modifier = Modifier) {
-    TangemFooter(modifier = modifier) {
+private fun Footer(
+    secondary: ImmutableList<TangemButtonUM>,
+    primary: TangemButtonUM,
+    notice: TextReference?,
+    modifier: Modifier = Modifier,
+) {
+    TangemFooter(
+        modifier = modifier,
+        extraTop = notice?.let { text -> { FooterNotice(text = text) } },
+    ) {
         TangemButtonGroup(
             modifier = Modifier.fillMaxWidth(),
             orientation = TangemButtonGroup.Orientation.Horizontal,
@@ -332,8 +347,19 @@ private fun Footer(secondary: ImmutableList<TangemButtonUM>, primary: TangemButt
     }
 }
 
+@Composable
+private fun FooterNotice(text: TextReference) {
+    Text(
+        text = text.resolveReference(),
+        style = TangemTheme.typography3.caption.medium,
+        color = TangemTheme.colors3.text.secondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 /** One entry is one list item, so the position in this list is the list index the scroll maths uses. */
-private sealed interface PageItem {
+internal sealed interface PageItem {
 
     val key: String
 
@@ -356,14 +382,23 @@ private sealed interface PageItem {
     data class Section(val tab: EarnInfoTab) : PageItem {
         override val key = tab.name
     }
+
+    data class Strategy(val description: TextReference) : PageItem {
+        override val key = "strategy"
+    }
 }
 
-private fun buildPageItems(state: EarnInfoUM, hasChart: Boolean): List<PageItem> = buildList {
+internal fun buildPageItems(state: EarnInfoUM, hasChart: Boolean): List<PageItem> = buildList {
     add(PageItem.Balance)
     state.rewards?.let { rewards -> add(PageItem.Rewards(rewards = rewards, isAboveChart = hasChart)) }
     if (hasChart) add(PageItem.Chart)
-    add(PageItem.Tabs)
-    state.tabs.forEach { tab -> add(PageItem.Section(tab = tab)) }
+    val description = state.strategyDescription
+    if (description != null) {
+        add(PageItem.Strategy(description = description))
+    } else {
+        add(PageItem.Tabs)
+        state.tabs.forEach { tab -> add(PageItem.Section(tab = tab)) }
+    }
 }
 
 private fun List<PageItem>.sectionIndices(): Map<EarnInfoTab, Int> = withIndex()

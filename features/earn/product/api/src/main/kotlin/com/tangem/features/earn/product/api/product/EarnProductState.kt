@@ -15,6 +15,8 @@ sealed interface EarnProductState {
      * @property rate `null`: not published yet, shown as N/A
      * @property howItWorks the sheet of this offer; `null` takes the one of the product
      * @property title the name of this offer; `null` takes the title of the product
+     * @property subtitle the Info screen subtitle; `null` keeps the host's default
+     * @property footerNotice a note above the Info screen buttons
      */
     data class Ready(
         val rate: EarnProductRate?,
@@ -31,7 +33,19 @@ sealed interface EarnProductState {
         val incentiveRate: EarnProductRate? = null,
         val howItWorks: EarnHowItWorks? = null,
         val title: TextReference? = null,
+        val subtitle: TextReference? = null,
+        val footerNotice: TextReference? = null,
+        val infoLayout: EarnInfoLayout = EarnInfoLayout.Sections,
     ) : EarnProductState
+}
+
+enum class EarnInfoLayout {
+
+    /** Section chips over My funds, Benefits and Details */
+    Sections,
+
+    /** One section with the strategy description and the details, without chips and My funds */
+    Strategy,
 }
 
 /**
