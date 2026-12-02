@@ -53,6 +53,19 @@ internal class VaultUnwrapCandidateTest {
     }
 
     @Test
+    fun `GIVEN two markets owing wrapped coin WHEN unwrapCandidate THEN the one owing the most`() {
+        // Arrange
+        val dust = marketState(vaultId = "first", owed = BigDecimal("0.0001"))
+        val owed = marketState(vaultId = "second", owed = BigDecimal("0.01"))
+
+        // Act
+        val actual = snapshotOf(dust, owed).unwrapCandidate(coin)
+
+        // Assert
+        assertThat(actual?.state).isEqualTo(owed)
+    }
+
+    @Test
     fun `GIVEN wrapping market with nothing owed WHEN unwrapCandidate THEN candidate owing zero`() {
         // Arrange
         val empty = marketState(vaultId = "gteth", owed = BigDecimal.ZERO)
