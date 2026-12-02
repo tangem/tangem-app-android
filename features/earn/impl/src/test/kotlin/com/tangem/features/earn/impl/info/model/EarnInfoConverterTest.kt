@@ -34,6 +34,7 @@ import com.tangem.features.earn.product.api.product.EarnActionItem
 import com.tangem.features.earn.product.api.product.EarnBlock
 import com.tangem.features.earn.product.api.product.EarnFreshness
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
+import com.tangem.features.earn.product.api.product.EarnInfoLayout
 import com.tangem.features.earn.product.api.product.EarnLimits
 import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
@@ -130,6 +131,47 @@ internal class EarnInfoConverterTest {
 
             // Assert
             assertThat(actual.title).isEqualTo(offerTitle)
+        }
+
+        @Test
+        fun `GIVEN Ready without subtitle and footer notice WHEN convert THEN default subtitle, no notice and no strategy`() {
+            // Act
+            val actual = requireNotNull(convert())
+
+            // Assert
+            assertThat(actual.subtitle).isEqualTo(resourceReference(CoreR.string.lending_position_subtitle))
+            assertThat(actual.footerNotice).isNull()
+            assertThat(actual.strategyDescription).isNull()
+        }
+
+        @Test
+        fun `GIVEN Ready with subtitle and footer notice WHEN convert THEN both are shown`() {
+            // Arrange
+            val subtitle = stringReference("Ethereum in Ethereum")
+            val notice = stringReference("Approximate time: 56 min.")
+
+            // Act
+            val actual = requireNotNull(convert(ready = ready.copy(subtitle = subtitle, footerNotice = notice)))
+
+            // Assert
+            assertThat(actual.subtitle).isEqualTo(subtitle)
+            assertThat(actual.footerNotice).isEqualTo(notice)
+        }
+
+        @Test
+        fun `GIVEN strategy layout WHEN convert THEN one strategy section with the description and details and no tabs`() {
+            // Arrange
+            val state = ready.copy(infoLayout = EarnInfoLayout.Strategy)
+
+            // Act
+            val actual = requireNotNull(convert(ready = state))
+
+            // Assert
+            assertThat(actual.tabs).isEmpty()
+            assertThat(actual.strategyDescription).isEqualTo(state.description)
+            assertThat(actual.details.map { it.label to it.value })
+                .containsExactlyElementsIn(state.details.map { it.label to it.textOf() })
+                .inOrder()
         }
 
         @Test
