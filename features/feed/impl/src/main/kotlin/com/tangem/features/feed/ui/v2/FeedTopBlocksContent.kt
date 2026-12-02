@@ -1,5 +1,8 @@
 package com.tangem.features.feed.ui.v2
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,12 +18,16 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tangem.features.feed.components.v2.blocks.FeedBlock
 import com.tangem.features.feed.v2.FeedV2Component
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.filter
 
 private val BlockGap = 8.dp
 private val RowHorizontalPadding = 16.dp
@@ -44,14 +51,31 @@ private const val SMALL_BLOCKS_PER_COLUMN = 2
 internal fun FeedTopBlocksContent(
     blocks: ImmutableList<FeedBlock>,
     onBlocksOnScreenChange: (Set<String>) -> Unit,
+    onUse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val columns = remember(blocks) { blocks.toColumns() }
     val listState = rememberLazyListState()
+    val currentOnUse by rememberUpdatedState(onUse)
 
     BlocksOnScreenTracker(listState = listState, onBlocksOnScreenChange = onBlocksOnScreenChange)
 
-    BoxWithConstraints(modifier = modifier) {
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .filter { isScrolling -> isScrolling }
+            .collect { currentOnUse() }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.pointerInput(Unit) {
+            // Seen before the cards consume it; a finger that travels is a scroll of the row or a drag of the sheet
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+                if ((up.position - down.position).getDistance() < viewConfiguration.touchSlop) currentOnUse()
+            }
+        },
+    ) {
         val largeBlockWidth = rememberLargeBlockWidth(columns = columns, rowWidth = maxWidth)
 
         LazyRow(

@@ -20,11 +20,6 @@ class PopUpMenuPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) 
         hasTestTag(PopUpMenuTestTags.BUTTON)
         hasText(getResourceString(R.string.token_details_hide_token))
     }
-
-    fun button(text: String): KNode = child {
-        hasTestTag(PopUpMenuTestTags.BUTTON)
-        hasText(text)
-    }
 }
 
 internal fun BaseTestCase.onPopUpMenu(function: PopUpMenuPageObject.() -> Unit) =

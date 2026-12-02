@@ -11,6 +11,7 @@ import com.tangem.domain.polymarket.model.PolymarketPositionId
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
+import com.tangem.features.polymarket.impl.common.positions.PolymarketAwaitedFill
 import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderPlacement
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.coroutines.JobHolder
@@ -48,7 +49,7 @@ internal class PolymarketCryptoPositions(
     val confirming: StateFlow<Set<String>>
         field = MutableStateFlow(emptySet<String>())
 
-    private val awaitedFills = mutableMapOf<String, AwaitedFill>()
+    private val awaitedFills = mutableMapOf<String, PolymarketAwaitedFill>()
     private var followed: Followed? = null
     private var readRevision = updateListener.currentRevision(userWalletId)
     private val job = JobHolder()
@@ -87,7 +88,10 @@ internal class PolymarketCryptoPositions(
         val assetId = placement.assetId
         if (followed?.assetIds?.contains(assetId) != true) return
 
-        val fill = AwaitedFill(side = placement.side, sizeBefore = held.value[assetId]?.size ?: BigDecimal.ZERO)
+        val fill = PolymarketAwaitedFill(
+            side = placement.side,
+            sizeBefore = held.value[assetId]?.size ?: BigDecimal.ZERO,
+        )
         settle(assetId)
         when (placement.side) {
             PredictionOrderSide.BUY -> {
@@ -171,18 +175,6 @@ internal class PolymarketCryptoPositions(
     }
 
     private data class Followed(val conditionId: String, val assetIds: List<String>)
-
-    /** @property sizeBefore what was held when the order went out: an answer of that size is not of the fill */
-    private data class AwaitedFill(val side: PredictionOrderSide, val sizeBefore: BigDecimal) {
-
-        fun isShownBy(position: PolymarketPosition.Open?): Boolean {
-            val size = position?.size ?: BigDecimal.ZERO
-            return when (side) {
-                PredictionOrderSide.BUY -> size > sizeBefore
-                PredictionOrderSide.SELL -> size < sizeBefore
-            }
-        }
-    }
 
     private companion object {
         const val FILL_READS = 40

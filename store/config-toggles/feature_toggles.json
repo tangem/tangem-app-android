@@ -4,16 +4,12 @@
         "version": "undefined"
     },
     {
-        "name": "ADDRESS_SYNC_ENABLED",
-        "version": "undefined"
-    },
-    {
         "name": "AND_14829_WARNINGS_REFACTORING_ENABLED",
         "version": "undefined"
     },
     {
         "name": "TWI_1611_JOINT_ACCOUNT_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "TWI_1785_JOINT_ACCOUNT_YIELD_MODE_ENABLED",
@@ -41,19 +37,23 @@
     },
     {
         "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_1_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "TWI_1958_ADD_FUNDS_RECEIVE_STAGE_2_ENABLED",
-        "version": "undefined"
+        "version": "6.11"
     },
     {
         "name": "TWI_1898_NPS_SURVEY_ENABLED",
         "version": "undefined"
     },
     {
-        "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
+        "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
+        "version": "6.11"
     },
     {
         "name": "AND_19354_NETWORKS_RANKING_REDESIGN_ENABLED",
@@ -73,6 +73,10 @@
     },
     {
         "name": "AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
         "version": "undefined"
     }
 ]

@@ -217,6 +217,40 @@ fun findWireMockRequestTimestamps(
     baseUrl = baseUrl,
 ).map { request -> request.getLong("loggedDate") }.sorted()
 
+fun getWireMockRequestCountByHeaderWithoutQueryParam(
+    method: String,
+    urlPath: String,
+    header: String,
+    headerValue: String,
+    absentQueryParam: String,
+    baseUrl: String = getWireMockBaseUrl(),
+): Int = findWireMockRequests(
+    requestPattern = JSONObject()
+        .put("method", method)
+        .put("urlPathPattern", urlPath)
+        .put("headers", JSONObject().put(header, JSONObject().put("equalTo", headerValue)))
+        .put("queryParameters", JSONObject().put(absentQueryParam, JSONObject().put("absent", true))),
+    baseUrl = baseUrl,
+).size
+
+fun findWireMockRequestHeaderValuesWithoutQueryParam(
+    method: String,
+    urlPath: String,
+    header: String,
+    absentQueryParam: String,
+    baseUrl: String = getWireMockBaseUrl(),
+): List<String> = findWireMockRequests(
+    requestPattern = JSONObject()
+        .put("method", method)
+        .put("urlPathPattern", urlPath)
+        .put("queryParameters", JSONObject().put(absentQueryParam, JSONObject().put("absent", true))),
+    baseUrl = baseUrl,
+).mapNotNull { request ->
+    val headers = request.optJSONObject("headers") ?: JSONObject()
+    headers.keys().asSequence().firstOrNull { name -> name.equals(header, ignoreCase = true) }
+        ?.let(headers::optString)
+}
+
 fun findWireMockRequestQueryParamValues(
     method: String,
     urlPath: String,

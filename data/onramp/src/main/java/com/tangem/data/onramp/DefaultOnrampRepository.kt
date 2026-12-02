@@ -4,6 +4,8 @@ import android.net.Uri
 import com.squareup.moshi.Moshi
 import com.tangem.blockchain.extensions.toBigDecimalOrDefault
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.onramp.converters.CountryConverter
@@ -15,7 +17,6 @@ import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.express.TangemExpressApi
 import com.tangem.grow.datasource.express.models.response.ExchangeProvider
 import com.tangem.grow.datasource.express.models.response.ExchangeProviderType
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.grow.datasource.onramp.OnrampApi
 import com.tangem.grow.datasource.onramp.models.common.OnrampDestinationDTO
 import com.tangem.grow.datasource.onramp.models.request.OnrampPairsRequest
@@ -82,6 +83,7 @@ internal class DefaultOnrampRepository(
     private val expressHistoryDao: ExpressHistoryDao,
     private val expressHistoryRepository: ExpressHistoryRepository,
     moshi: Moshi,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : OnrampRepository {
 
     private val countryByIpMutex = Mutex()
@@ -90,9 +92,7 @@ internal class DefaultOnrampRepository(
     private val countryConverter = CountryConverter(currencyConverter)
     private val statusConverter = StatusConverter(moshi)
     private val paymentMethodsConverter = PaymentMethodConverter()
-    private val onrampDataAdapter = moshi.adapter(OnrampDataJson::class.java)
-    private val onrampErrorAdapter = moshi.adapter(ExpressErrorResponse::class.java)
-    private val onrampErrorConverter = OnrampErrorConverter(onrampErrorAdapter)
+    private val onrampErrorConverter = OnrampErrorConverter(jsonDecoder)
 
     override fun getCurrencies(): Flow<List<OnrampCurrency>> = currenciesStore.get(CURRENCIES_KEY)
 
@@ -414,7 +414,7 @@ internal class DefaultOnrampRepository(
                 },
             )
             if (dataSignatureVerifier.verifySignature(data.signature, data.dataJson)) {
-                val dataJson = requireNotNull(onrampDataAdapter.fromJson(data.dataJson)) {
+                val dataJson = requireNotNull(jsonDecoder.decodeOrThrow<OnrampDataJson>(data.dataJson)) {
                     "Can not parse dataJson. ${data.dataJson}"
                 }
                 if (requestId != dataJson.requestId) throw OnrampRedirectError.WrongRequestId()

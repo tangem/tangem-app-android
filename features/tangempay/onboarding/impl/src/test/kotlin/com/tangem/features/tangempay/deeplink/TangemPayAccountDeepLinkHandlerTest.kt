@@ -222,9 +222,11 @@ internal class TangemPayAccountDeepLinkHandlerTest {
 
     private fun handle(scope: TestScope, queryParams: Map<String, String> = emptyMap()) =
         TangemPayAccountDeepLinkHandler(
-            userWalletsListRepository = userWalletsListRepository,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            paymentAccountDeepLinkResolver = PaymentAccountDeepLinkResolver(
+                userWalletsListRepository = userWalletsListRepository,
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            ),
         ).handle(
             DeepLinkRequest(
                 uri = mockk<Uri>(),

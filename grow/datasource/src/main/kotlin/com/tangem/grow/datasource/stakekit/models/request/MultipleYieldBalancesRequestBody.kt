@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.stakekit.models.request
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class MultipleYieldBalancesRequestBody(
     @Json(name = "addresses") val addresses: Address,
@@ -10,6 +12,7 @@ data class MultipleYieldBalancesRequestBody(
     @Json(name = "integrationId") val integrationId: String,
 ) {
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Address(
         @Json(name = "address") val address: String,
@@ -17,6 +20,7 @@ data class MultipleYieldBalancesRequestBody(
         @Json(name = "explorerUrl") val explorerUrl: String,
     ) {
 
+        @Serializable
         @JsonClass(generateAdapter = true)
         data class AdditionalAddresses(
             @Json(name = "cosmosPubKey") val cosmosPubKey: String? = null,
@@ -29,6 +33,7 @@ data class MultipleYieldBalancesRequestBody(
         )
     }
 
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class MultipleYieldBalancesRequestArgs(
         @Json(name = "validatorAddresses") val validatorAddresses: List<String>,

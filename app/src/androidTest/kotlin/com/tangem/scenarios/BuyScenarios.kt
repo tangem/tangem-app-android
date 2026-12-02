@@ -53,7 +53,10 @@ fun BaseTestCase.openBuyScreenFromTokenContextMenu(tokenTitle: String, fiatAmoun
 
 fun BaseTestCase.openBuyScreenFromAddFunds(tokenTitle: String, fiatAmount: String) {
     step("Click on 'Add Funds' button") {
-        onMainScreen { addFundsButton.clickWithAssertion() }
+        onMainScreen {
+            expandHeader()
+            addFundsButton.clickWithAssertion()
+        }
     }
     step("Click on $tokenTitle in Wallet list") {
         awaitSuccess { onAddFundsBottomSheet { userTokenWithTitle(tokenTitle).clickWithAssertion() } }

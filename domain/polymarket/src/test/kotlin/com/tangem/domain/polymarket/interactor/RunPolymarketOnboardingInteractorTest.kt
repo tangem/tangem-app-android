@@ -705,12 +705,17 @@ internal class RunPolymarketOnboardingInteractorTest {
             coVerify(exactly = 0) { walletRelinker.stopAsking(any()) }
         }
 
-    @Test
-    fun `GIVEN one poll fails WHEN collected THEN the run continues`() = runTest {
+    @ParameterizedTest
+    @MethodSource("transientPollFailures")
+    fun `GIVEN three polls fail transiently in a row WHEN collected THEN the run continues`(
+        failure: PolymarketOnboardingError,
+    ) = runTest {
         // Arrange
         coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
             walletState(PolymarketWalletStatus.DEPLOYED).right(),
-            PolymarketOnboardingError.Network.left(),
+            failure.left(),
+            failure.left(),
+            failure.left(),
             walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
         )
 
@@ -725,14 +730,19 @@ internal class RunPolymarketOnboardingInteractorTest {
         }
     }
 
-    @Test
-    fun `GIVEN three polls fail in a row WHEN collected THEN fails with Network`() = runTest {
+    @ParameterizedTest
+    @MethodSource("transientPollFailures")
+    fun `GIVEN four polls fail transiently in a row WHEN collected THEN fails with the last failure`(
+        failure: PolymarketOnboardingError,
+    ) = runTest {
         // Arrange
         coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
             walletState(PolymarketWalletStatus.DEPLOYED).right(),
-            PolymarketOnboardingError.Network.left(),
-            PolymarketOnboardingError.Network.left(),
-            PolymarketOnboardingError.Network.left(),
+            failure.left(),
+            failure.left(),
+            failure.left(),
+            failure.left(),
+            walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
         )
 
         // Act & Assert
@@ -742,20 +752,20 @@ internal class RunPolymarketOnboardingInteractorTest {
                 PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
             )
             assertThat(awaitItem()).isEqualTo(
-                PolymarketOnboardingProgress.Failed(
-                    error = PolymarketOnboardingError.Network,
-                    isRetryable = true,
-                ),
+                PolymarketOnboardingProgress.Failed(error = failure, isRetryable = true),
             )
             awaitComplete()
         }
-        coVerify(exactly = 4) { getWalletStatus(ADDRESSES) }
+        coVerify(exactly = 5) { getWalletStatus(ADDRESSES) }
     }
 
-    @Test
-    fun `GIVEN a non-network poll error WHEN collected THEN fails immediately`() = runTest {
+    @ParameterizedTest
+    @MethodSource("terminalPollFailures")
+    fun `GIVEN a poll error that is neither a network blip nor a server outage WHEN collected THEN fails immediately`(
+        row: TerminalPollFailureRow,
+    ) = runTest {
         // Arrange
-        val error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Unauthorized)
+        val error = row.error
         coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
             walletState(PolymarketWalletStatus.DEPLOYED).right(),
             error.left(),
@@ -768,11 +778,44 @@ internal class RunPolymarketOnboardingInteractorTest {
                 PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
             )
             assertThat(awaitItem()).isEqualTo(
-                PolymarketOnboardingProgress.Failed(error = error, isRetryable = false),
+                PolymarketOnboardingProgress.Failed(error = error, isRetryable = row.isRetryable),
             )
             awaitComplete()
         }
+        coVerify(exactly = 2) { getWalletStatus(ADDRESSES) }
     }
+
+    private fun transientPollFailures() = listOf(
+        PolymarketOnboardingError.Network,
+        PolymarketOnboardingError.Wallet(PolymarketWalletError.RelayerUnavailable),
+        PolymarketOnboardingError.Wallet(PolymarketWalletError.Unexpected(httpCode = 500, detail = null)),
+        PolymarketOnboardingError.Wallet(PolymarketWalletError.Unexpected(httpCode = 503, detail = "unavailable")),
+    )
+
+    data class TerminalPollFailureRow(val error: PolymarketOnboardingError, val isRetryable: Boolean)
+
+    private fun terminalPollFailures() = listOf(
+        TerminalPollFailureRow(
+            error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Unauthorized),
+            isRetryable = false,
+        ),
+        TerminalPollFailureRow(
+            error = PolymarketOnboardingError.Wallet(PolymarketWalletError.InvalidRequest),
+            isRetryable = false,
+        ),
+        TerminalPollFailureRow(
+            error = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotDeployed),
+            isRetryable = true,
+        ),
+        TerminalPollFailureRow(
+            error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Unexpected(httpCode = 404, detail = null)),
+            isRetryable = true,
+        ),
+        TerminalPollFailureRow(
+            error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Unexpected(httpCode = null, detail = null)),
+            isRetryable = true,
+        ),
+    )
 
     @Test
     fun `GIVEN the user cancels the tap WHEN collected THEN fails retryably and stops`() = runTest {

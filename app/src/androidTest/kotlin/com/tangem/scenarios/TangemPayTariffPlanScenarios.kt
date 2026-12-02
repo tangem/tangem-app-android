@@ -13,7 +13,6 @@ import com.tangem.common.utils.getWireMockRequestCount
 import com.tangem.common.utils.resetWireMockScenarioState
 import com.tangem.common.utils.setWireMockScenarioState
 import com.tangem.core.res.R as CoreResR
-import com.tangem.screens.onPopUpMenu
 import com.tangem.screens.tangempay.*
 import io.github.kakaocup.kakao.common.utilities.getResourceString
 import io.qameta.allure.kotlin.Allure.step
@@ -224,23 +223,24 @@ fun BaseTestCase.openTangemPaySelectPlanFromOnboarding() {
     openTangemPaySelectPlanFromVerified()
 }
 
-/** Opens 'Current plan' from the top bar menu; [assertMenuItems] also checks the items it offers. */
-fun BaseTestCase.openTangemPayCurrentPlan(assertMenuItems: Boolean = false) {
-    val changePlan = getResourceString(CoreResR.string.tangempay_current_plan_change)
-    val support = getResourceString(CoreResR.string.tangempay_pay_support)
+fun BaseTestCase.openTangemPayCurrentPlan(expectedPlanName: String? = null) {
     step("Click on 'More' button") {
         awaitSuccess { onTangemPayMainScreen { moreActionsButton.assertIsDisplayed() } }
         onTangemPayMainScreen { moreActionsButton.performClick() }
     }
-    if (assertMenuItems) {
-        step("Assert the more-actions menu offers '$changePlan' and '$support'") {
-            awaitSuccess { onPopUpMenu { button(changePlan).assertIsDisplayed() } }
-            onPopUpMenu { button(support).assertIsDisplayed() }
+    if (expectedPlanName != null) {
+        step("Assert 'Change plan' menu item with 'Current plan: $expectedPlanName' is displayed") {
+            awaitSuccess {
+                onTangemPayMainScreen { changePlanMenuItemWithCurrentPlan(expectedPlanName).assertIsDisplayed() }
+            }
+        }
+        step("Assert 'Support' menu item is displayed") {
+            onTangemPayMainScreen { paySupportMenuItem.assertIsDisplayed() }
         }
     }
-    step("Click on '$changePlan' menu item") {
-        awaitSuccess { onPopUpMenu { button(changePlan).assertIsDisplayed() } }
-        onPopUpMenu { button(changePlan).performClick() }
+    step("Click on 'Change plan' menu item") {
+        awaitSuccess { onTangemPayMainScreen { changePlanMenuItem.assertIsDisplayed() } }
+        onTangemPayMainScreen { changePlanMenuItem.performClick() }
     }
     step("Assert 'Current plan' screen is displayed") {
         awaitSuccess { onTangemPayCurrentPlanScreen { screen.assertIsDisplayed() } }

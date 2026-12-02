@@ -2,10 +2,13 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Response of `GET /api/predictions/v1/events` (BFF `EventsPageResponse`).
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketEventsResponse(
     @Json(name = "events") val events: List<PolymarketEventDto>,
@@ -19,6 +22,7 @@ data class PolymarketEventsResponse(
  * [status] and [displayMode] are kept as raw strings so that a value the app does not know about yet fails to
  * convert instead of failing to parse the whole feed.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketEventDto(
     @Json(name = "eventId") val eventId: String,
@@ -35,14 +39,14 @@ data class PolymarketEventDto(
     @Json(name = "volume24hr") val volume24hr: Double?,
     @Json(name = "liquidity") val liquidity: Double?,
     @Json(name = "totalMarketsCount") val totalMarketsCount: Int,
-    @Json(name = "negRisk") val isNegRisk: Boolean,
-    @Json(name = "live") val isLive: Boolean,
+    @SerialName("negRisk") @Json(name = "negRisk") val isNegRisk: Boolean,
+    @SerialName("live") @Json(name = "live") val isLive: Boolean,
     @Json(name = "displayMode") val displayMode: String,
     @Json(name = "markets") val markets: List<PolymarketMarketDto>,
     @Json(name = "gameId") val gameId: String? = null,
     @Json(name = "score") val score: String? = null,
     @Json(name = "period") val period: String? = null,
-    @Json(name = "ended") val isEnded: Boolean? = null,
+    @SerialName("ended") @Json(name = "ended") val isEnded: Boolean? = null,
     @Json(name = "dataFetchedAt") val dataFetchedAt: String? = null,
     @Json(name = "teams") val teams: List<PolymarketTeamDto>? = null,
     @Json(name = "resolutionSource") val resolutionSource: String? = null,
@@ -51,6 +55,7 @@ data class PolymarketEventDto(
 )
 
 /** BFF `Market`. The feed carries only the top active markets of an event, event details carry all of them. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketMarketDto(
     @Json(name = "id") val id: String,
@@ -63,8 +68,8 @@ data class PolymarketMarketDto(
     @Json(name = "icon") val icon: String?,
     @Json(name = "image") val image: String?,
     @Json(name = "status") val status: String,
-    @Json(name = "negRisk") val isNegRisk: Boolean,
-    @Json(name = "acceptingOrders") val isAcceptingOrders: Boolean?,
+    @SerialName("negRisk") @Json(name = "negRisk") val isNegRisk: Boolean,
+    @SerialName("acceptingOrders") @Json(name = "acceptingOrders") val isAcceptingOrders: Boolean?,
     @Json(name = "startDate") val startDate: String?,
     @Json(name = "endDate") val endDate: String?,
     @Json(name = "startDateIso") val startDateIso: String?,
@@ -80,6 +85,7 @@ data class PolymarketMarketDto(
 )
 
 /** BFF `OutcomeSummary`. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketOutcomeDto(
     @Json(name = "assetId") val assetId: String,

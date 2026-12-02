@@ -23,6 +23,7 @@ dependencies {
     api(deps.kotlin.coroutines)
     api(deps.kotlin.serialization)
     api(deps.okHttp)
+    api(deps.okio)
     kaptForObfuscatingVariants(deps.retrofit.response.type.keeper)
 
     implementation(deps.hilt.android)

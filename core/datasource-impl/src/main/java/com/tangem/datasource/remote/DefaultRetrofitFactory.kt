@@ -29,6 +29,7 @@ import com.tangem.datasource.remote.interceptors.SwitchEnvironmentInterceptor
 import com.tangem.datasource.remote.interceptors.WireMockRedirectInterceptor
 import com.tangem.datasource.remote.interceptors.createNetworkLoggingInterceptor
 import com.tangem.utils.JsonStringValuesExtractor
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -62,7 +63,7 @@ import javax.inject.Singleton
 internal class DefaultRetrofitFactory @Inject constructor(
     private val apiConfigs: ApiConfigs,
     private val apiConfigsManager: ApiConfigsManager,
-    @NetworkMoshi private val moshi: Moshi,
+    @RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED") @NetworkMoshi private val moshi: Moshi,
     @NetworkJson private val json: Json,
     private val analyticsErrorHandler: AnalyticsErrorHandler,
     @ApplicationContext private val context: Context,

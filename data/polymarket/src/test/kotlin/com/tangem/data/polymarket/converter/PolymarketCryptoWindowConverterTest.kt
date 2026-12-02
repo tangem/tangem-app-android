@@ -50,7 +50,7 @@ internal class PolymarketCryptoWindowConverterTest {
             priceFeed = PolymarketCryptoPriceFeed(
                 channel = "price.crypto.twap",
                 symbol = "coinusd",
-                provider = null,
+                provider = "chainlink",
                 windowSeconds = 60,
             ),
             priceToBeat = BigDecimal("123.456"),
@@ -155,14 +155,14 @@ internal class PolymarketCryptoWindowConverterTest {
                 ),
             ),
             PriceFeedModel(
+                case = "no provider",
+                feed = createFeed(provider = null),
+                expected = null,
+            ),
+            PriceFeedModel(
                 case = "blank provider",
                 feed = createFeed(provider = " "),
-                expected = PolymarketCryptoPriceFeed(
-                    channel = "price.crypto.twap",
-                    symbol = "coinusd",
-                    provider = null,
-                    windowSeconds = 60,
-                ),
+                expected = null,
             ),
             PriceFeedModel(case = "no feed", feed = null, expected = null),
             PriceFeedModel(case = "no channel", feed = createFeed(channel = null), expected = null),
@@ -264,7 +264,7 @@ internal class PolymarketCryptoWindowConverterTest {
         fun createFeed(
             channel: String? = "price.crypto.twap",
             symbol: String? = "coinusd",
-            provider: String? = null,
+            provider: String? = "chainlink",
             windowSeconds: Int? = 60,
         ) = PolymarketCryptoPriceFeedDto(
             channel = channel,

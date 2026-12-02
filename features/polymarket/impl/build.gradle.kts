@@ -18,6 +18,7 @@ dependencies {
     implementation(projects.features.tokenRecieve.api)
     implementation(projects.features.wallet.api)
     implementation(projects.features.stories.api)
+    implementation(projects.features.storiesV2.api)
     implementation(projects.features.swap.api)
     implementation(projects.features.usedesk.api)
 

@@ -53,6 +53,7 @@ internal class DefaultPolymarketComponentTest {
             portfolioSelectorComponentFactory = mockk(relaxed = true),
             tokenReceiveComponentFactory = mockk(relaxed = true),
             polymarketFeatureToggles = mockk(relaxed = true),
+            onboardingStoryComponentFactory = mockk(relaxed = true),
         )
 
         // Assert
