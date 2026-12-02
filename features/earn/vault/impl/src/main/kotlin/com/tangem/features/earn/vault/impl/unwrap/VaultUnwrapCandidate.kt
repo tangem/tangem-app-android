@@ -20,15 +20,16 @@ internal data class VaultUnwrapCandidate(
 }
 
 /**
- * Owing markets go first. A market owing nothing still counts, so a remembered dismissal can be dropped once the
+ * The market owing the most goes first: the fee threshold depends only on the owed amount, so if it hides that market
+ * it hides every other one. A market owing nothing still counts, so a remembered dismissal can be dropped once the
  * wrapped coin is gone
  */
 internal fun VaultSnapshot.unwrapCandidate(currency: CryptoCurrency): VaultUnwrapCandidate? {
     if (currency !is CryptoCurrency.Coin) return null
-    val candidates = markets.values
+    return markets.values
         .filter { it.currency.id == currency.id }
         .mapNotNull(::candidateOf)
-    return candidates.firstOrNull { it.owed.signum() > 0 } ?: candidates.firstOrNull()
+        .maxByOrNull { it.owed }
 }
 
 private fun candidateOf(state: VaultMarketState): VaultUnwrapCandidate? {

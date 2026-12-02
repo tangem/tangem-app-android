@@ -9,7 +9,9 @@ import com.tangem.core.ui.components.currency.icon.CurrencyIcon
 import com.tangem.core.ui.components.currency.icon.CurrencyIconState
 import com.tangem.core.ui.ds2.messagebanner.TangemMessageBanner
 import com.tangem.core.ui.ds2.messagebanner.CloseButton
+import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.stringResourceSafe
 import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.features.earn.vault.impl.product.VaultUnwrapTexts
 import com.tangem.features.earn.vault.impl.unwrap.ui.state.VaultUnwrapNoticeUM
@@ -26,7 +28,12 @@ internal fun VaultUnwrapNotice(state: VaultUnwrapNoticeUM, modifier: Modifier = 
         slotStart = shown.icon?.let { icon ->
             { CurrencyIcon(state = icon, shouldDisplayNetwork = false, iconSize = ICON_SIZE) }
         },
-        slotEnd = { TangemMessageBanner.CloseButton(onClick = shown.onCloseClick) },
+        slotEnd = {
+            TangemMessageBanner.CloseButton(
+                onClick = shown.onCloseClick,
+                contentDescription = stringResourceSafe(R.string.common_close),
+            )
+        },
     )
 }
 
