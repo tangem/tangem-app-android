@@ -170,7 +170,8 @@ class SubmitPredictionClaimInteractor(
         val wasUnanswered = first.leftOrNull() is PolymarketRedeemError.Network
         val submitted = if (wasUnanswered) redeemRepository.submit(walletId = params.walletId, batch = batch) else first
         val receipt = submitted.getOrElse { error ->
-            if (!wasUnanswered && error.isRefusal()) hold.release()
+            val isUnlinkedWallet = error == PolymarketRedeemError.WalletNotAuthorized
+            if (isUnlinkedWallet || !wasUnanswered && error.isRefusal()) hold.release()
             if (error == PolymarketRedeemError.WalletNotAuthorized) {
                 raise(PredictionClaimFailure.SignedNotAuthorized(batch))
             }
