@@ -245,6 +245,13 @@ internal class SwapTransactionSenderTest {
                 value = CryptoCurrencyStatus.Loading,
             ),
         ),
+        SourceWithoutMemoModel(
+            description = "Tron token",
+            fromStatus = CryptoCurrencyStatus(
+                currency = currencyFactory.createToken(Blockchain.Tron),
+                value = CryptoCurrencyStatus.Loading,
+            ),
+        ),
     )
 
     @Test
