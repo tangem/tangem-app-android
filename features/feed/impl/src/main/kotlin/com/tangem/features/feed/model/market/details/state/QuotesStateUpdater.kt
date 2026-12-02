@@ -27,14 +27,26 @@ internal class QuotesStateUpdater(
     private val lastUpdatedTimestamp: MutableStateFlow<Long>,
     private val currentTokenInfo: MutableStateFlow<TokenMarketInfo?>,
     private val onPricePerformanceIntervalChanged: (PriceChangeInterval) -> Unit,
+    hasPlaceholderPrice: Boolean = false,
 ) {
+    private var isPricePlaceholder = hasPlaceholderPrice
+
     private val pricePerformanceConverter = PricePerformanceConverter(
         currentAppCurrency,
         onIntervalChanged = onPricePerformanceIntervalChanged,
     )
 
+    fun onPriceKnown() {
+        isPricePlaceholder = false
+    }
+
     suspend fun updateQuotes(newQuotes: TokenQuotes) {
-        val triggerPriceChangeType = getFormattedPriceChange(
+        // wait until marker is removed
+        state.first { it.isMarkerSet.not() }
+
+        // A screen opened without a price starts on a zero placeholder: the first load is not a price change
+        val triggerPriceChangeType = resolvePriceChangeType(
+            isPricePlaceholder = isPricePlaceholder,
             currentPrice = currentQuotes.value.currentPrice,
             updatedPrice = newQuotes.currentPrice,
         )
@@ -52,10 +64,8 @@ internal class QuotesStateUpdater(
         val percent = newQuotes.getPercentByInterval(interval = state.value.selectedInterval)
         val priceChangeType = percent.percentChangeType()
 
-        // wait until marker is removed
-        state.first { it.isMarkerSet.not() }
-
         currentQuotes.value = newQuotes
+        isPricePlaceholder = false
         lastUpdatedTimestamp.value = DateTime.now().millis
 
         state.update { stateToUpdate ->
@@ -94,4 +104,14 @@ internal class QuotesStateUpdater(
             this
         }
     }
+}
+
+internal fun resolvePriceChangeType(
+    isPricePlaceholder: Boolean,
+    currentPrice: BigDecimal,
+    updatedPrice: BigDecimal,
+): PriceChangeType = if (isPricePlaceholder) {
+    PriceChangeType.NEUTRAL
+} else {
+    getFormattedPriceChange(currentPrice = currentPrice, updatedPrice = updatedPrice)
 }
