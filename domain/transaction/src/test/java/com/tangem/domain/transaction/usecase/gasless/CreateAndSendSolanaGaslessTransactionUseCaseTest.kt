@@ -54,7 +54,9 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
     )
 
     private val walletId = UserWalletId("011")
-    private val userWallet: UserWallet.Hot = mockk { every { walletId } returns this@CreateAndSendSolanaGaslessTransactionUseCaseTest.walletId }
+    private val userWallet: UserWallet.Hot = mockk {
+        every { walletId } returns this@CreateAndSendSolanaGaslessTransactionUseCaseTest.walletId
+    }
     private val sol = MockCryptoCurrencyFactory().createCoin(Blockchain.Solana)
     private val network = sol.network
     private val fee = TransactionFeeExtended(
@@ -111,7 +113,7 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
     }
 
     @Test
-    fun `GIVEN wallet not linked and user closes the link sheet WHEN invoke THEN returns UserCancelled without resubmit`() =
+    fun `GIVEN link sheet closed WHEN invoke THEN returns UserCancelled without resubmit`() =
         runTest {
             // Arrange
             givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
