@@ -18,7 +18,6 @@ import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineNftsBatchFlowUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
-import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
 import com.tangem.features.collectibles.impl.CollectiblesRoute
@@ -74,7 +73,6 @@ internal class CollectiblesMachineDetailsModel @Inject constructor(
             actionsFlow = actionsFlow,
             coroutineScope = modelScope,
         ),
-        userWalletId = UserWalletId("0x"), // TODO collectibles remove when back updates
     )
 
     private val machineJob = JobHolder()
