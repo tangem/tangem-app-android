@@ -197,6 +197,7 @@ internal class ResidencyListModel @Inject constructor(
                     userWalletId = params.userWalletId,
                     approved = customerInfo.kycStatus == KycStatus.APPROVED,
                     preserveStack = params.shouldPreserveStackThroughKyc,
+                    onApproved = params.onCloseClick,
                 )
             },
         )
