@@ -118,6 +118,22 @@ internal class PolymarketOrderSigningRouterTest {
         }
 
         @Test
+        fun `GIVEN an own operation starts while the credentials are derived WHEN route THEN signs with the owner key`() =
+            runTest {
+                // Arrange
+                coEvery { sessionCredentialsProvider.get(USER_WALLET_ID) } coAnswers {
+                    isOperationInFlight = true
+                    SESSION_IDENTITY.right()
+                }
+
+                // Act
+                val actual = router.route(addresses = ADDRESSES)
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionOrderSigningRoute.Owner)
+            }
+
+        @Test
         fun `GIVEN the exchange refused the key WHEN route THEN signs with the owner key`() = runTest {
             // Arrange
             every { tradingStore.isRefused(USER_WALLET_ID, SESSION_KEY) } returns true
