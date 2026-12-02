@@ -37,7 +37,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
    (including a final 403 `WALLET_NOT_AUTHORIZED`, via `discardUnsent`), or once an unsettled batch, acknowledged
    or not, is 5 min past its deadline (iOS rule). Any `409` is a rejected submit: the BFF answers our own batch,
    resent, with `202`.
-   Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress.
+   Only `409` "A different withdrawal with nonce" says a withdrawal is still in progress. A resend (the record's, or
+   the one after an unanswered submit) is refused only by a `409` or `403`; anything else keeps the record and is
+   `Unconfirmed`. An offline submit (`NoConnection`) left nothing: not resent, the record is cleared.
 10. **The local confirmation is a fallback.** The entry gate re-reads `GET /wallet`; `DEPLOYED` sends the user to
     the approvals step (not a new account), `NOT_CREATED` clears the record.
 
@@ -125,7 +127,9 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - Only BFF-served redeem calls that `PredictionRedeemCallValidator` accepted are signed; a position without a known
   `version` is never claimed.
 - A claim holds the deposit wallet from its send until `CONFIRMED`/`FAILED`, an answered refusal
-  (`WALLET_NOT_AUTHORIZED` even after an unanswered copy) or its deadline; a repeated claim meanwhile gets `WalletBusy`.
+  (`WALLET_NOT_AUTHORIZED` even after an unanswered copy) or its deadline; a repeated claim meanwhile, or a resend
+  refused otherwise, is `Unconfirmed` without a receipt (iOS #8494). An offline submit is not resent and holds nothing.
+- `POST redeem` declares no `409`: one is `Unexpected`, never a refusal or a claimed position.
 
 ## Funds
 

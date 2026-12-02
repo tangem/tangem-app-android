@@ -255,17 +255,133 @@ internal class SubmitPredictionWithdrawalInteractorTest {
     }
 
     @Test
-    fun `GIVEN the relayer rejects the resend WHEN resent THEN the record is cleared`() = runTest {
+    fun `GIVEN the relayer rejects the resend WHEN resent THEN the record is kept and it is Unconfirmed`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
-        val error = PredictionWithdrawError.RelayerRejected(detail = null)
-        coEvery { withdrawRepository.submit(any(), any()) } returns error.left()
+        coEvery { withdrawRepository.submit(any(), any()) } returns
+            PredictionWithdrawError.RelayerRejected(detail = null).left()
 
         // Act
         val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
 
         // Assert
-        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the relayer is unavailable WHEN resent THEN the record is kept and it is Unconfirmed`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.RelayerUnavailable.left()
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the resend refuses an unlinked wallet WHEN resent THEN it is rejected and the record is kept`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost WHEN resent THEN the same batch is sent once more`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+        coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+            PredictionWithdrawError.Network.left(),
+            receipt().right(),
+        )
+
+        // Act
+        val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID)
+
+        // Assert
+        assertThat(actual).isEqualTo(receipt().right())
+        coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, batch()) }
+    }
+
+    @Test
+    fun `GIVEN the connection fails twice WHEN confirmed THEN the record is kept and it is Unconfirmed`() = runTest {
+        // Arrange
+        val prepared = interactor.prepare(params()).getOrNull()!!
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.Network.left()
+
+        // Act
+        val actual = interactor.confirm(prepared)
+
+        // Assert
+        assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Unconfirmed.left())
+        coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN the connection is lost WHEN confirmed THEN the second attempt settles it and the record is saved`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                receipt().right(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(receipt().right())
+            coVerify(exactly = 2) { withdrawRepository.submit(WALLET_ID, any()) }
+            coVerify(exactly = 1) { store.save(USER_WALLET_ID, match { it.isSignedRecord(transactionId = TX_ID) }) }
+        }
+
+    @Test
+    fun `GIVEN the connection is lost and the retry conflicts WHEN confirmed THEN the record is cleared and Rejected is returned`() =
+        runTest {
+            // Arrange
+            val prepared = interactor.prepare(params()).getOrNull()!!
+            val error = PredictionWithdrawError.Conflict(detail = "The deposit wallet is DEPLOYMENT_IN_PROGRESS")
+            coEvery { withdrawRepository.submit(any(), any()) } returnsMany listOf(
+                PredictionWithdrawError.Network.left(),
+                error.left(),
+            )
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionWithdrawalFailure.Rejected(error).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
+
+    @Test
+    fun `GIVEN the device is offline WHEN confirmed THEN the record is cleared and it is submitted once`() = runTest {
+        // Arrange
+        val prepared = interactor.prepare(params()).getOrNull()!!
+        coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.NoConnection.left()
+
+        // Act
+        val actual = interactor.confirm(prepared)
+
+        // Assert
+        assertThat(actual)
+            .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NoConnection).left())
+        coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, any()) }
         coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
     }
 
