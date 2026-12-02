@@ -7,13 +7,10 @@ package com.tangem.features.storiesv2
  * started — and never on the tap that opens the player: by then the player must already have a local asset or at
  * least a poster.
  *
- * [prefetch] is fire-and-forget: it returns immediately, runs on an application scope, swallows failures into
- * analytics, and skips anything already warm. [awaitPrefetch] suspends until the story is downloaded and returns
- * whether it can be played: a slide whose file failed is dropped, so a story missing a later slide still plays.
+ * Fire-and-forget. Returns immediately, runs on an application scope, swallows failures into analytics, and skips
+ * anything already warm.
  */
 interface StoriesV2Prefetcher {
 
     fun prefetch(story: StoryV2Type)
-
-    suspend fun awaitPrefetch(story: StoryV2Type): Boolean
 }
