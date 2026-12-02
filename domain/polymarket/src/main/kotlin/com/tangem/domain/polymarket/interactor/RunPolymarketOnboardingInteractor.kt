@@ -5,6 +5,7 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.raise.either
+import arrow.core.right
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
@@ -94,6 +95,7 @@ class RunPolymarketOnboardingInteractor(
         userWalletId: UserWalletId,
         isFastTradingRequested: Boolean = false,
     ): Flow<PolymarketOnboardingProgress> = flow {
+        step { ensureNoForeignHold(userWalletId) } ?: return@flow
         emit(PolymarketOnboardingProgress.AwaitingSignature)
         val credentials = getApiCredentials(userWalletId)
         val wasOnboarded = polymarketOnboardedStore.isOnboardedSync(userWalletId)
@@ -119,6 +121,12 @@ class RunPolymarketOnboardingInteractor(
             TangemLogger.e("Onboarding run failed", throwable)
             emit(PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Unknown, isRetryable = true))
         }
+
+    private fun ensureNoForeignHold(userWalletId: UserWalletId): Either<PolymarketOnboardingError, Unit> {
+        val by = depositWalletLock.heldBy(userWalletId)
+        if (by == null || by == PolymarketDepositWalletLock.Busy.APPROVALS) return Unit.right()
+        return PolymarketOnboardingError.WalletBusy(by).left()
+    }
 
     private fun logProgress(progress: PolymarketOnboardingProgress) {
         if (progress is PolymarketOnboardingProgress.Failed) {
@@ -289,10 +297,9 @@ class RunPolymarketOnboardingInteractor(
         try {
             if (reportFailure(current)) return
             awaitStatus(addresses, PolymarketWalletStatus.READY_TO_TRADE, from = current) ?: return
-            approvalsHold?.release()
         } finally {
             approvalsHold?.releaseWhen(POLL_INTERVAL_MILLIS.milliseconds) {
-                getWalletStatus(addresses).getOrNull()?.status in APPROVALS_SETTLED
+                getWalletStatus(addresses).getOrNull()?.status == PolymarketWalletStatus.READY_TO_TRADE
             }
         }
         finish(addresses, activeCredentials, isNewAccount = isNewAccount)
@@ -358,6 +365,7 @@ class RunPolymarketOnboardingInteractor(
         credentials: PolymarketApiCredentials,
         isNewAccount: Boolean,
     ) {
+        depositWalletLock.releaseIfHeldBy(addresses.userWalletId, PolymarketDepositWalletLock.Busy.APPROVALS)
         polymarketOnboardedStore.markOnboarded(addresses.userWalletId)
         primeBalanceCache(addresses, credentials)
         refreshAccountStatus(addresses.userWalletId)
@@ -460,7 +468,6 @@ class RunPolymarketOnboardingInteractor(
         const val TOLERATED_CONSECUTIVE_POLL_FAILURES = 3
         const val MILLIS_IN_SECOND = 1000L
         const val NETWORK_IN_SESSION_TIMEOUT_MILLIS = 10_000L
-        val APPROVALS_SETTLED = setOf(PolymarketWalletStatus.READY_TO_TRADE, PolymarketWalletStatus.APPROVALS_FAILED)
     }
 }
 
@@ -477,7 +484,7 @@ private class OnceLinkedApprovalsSender(
         addresses: PolymarketAddresses,
         approvals: PolymarketSignedOnboarding.SignedApprovals,
     ): Either<PolymarketOnboardingError, SubmittedApprovals> = depositWalletLock
-        .withBatchOrBusy(addresses.userWalletId) {
+        .withBatchOrBusy(addresses.userWalletId, replacing = PolymarketDepositWalletLock.Busy.APPROVALS) {
             val hold = hold(by = PolymarketDepositWalletLock.Busy.APPROVALS, deadline = approvals.payload.deadline)
             submit(addresses, approvals)
                 .onLeft { error -> if (error.isDefiniteRefusal()) hold.release() }

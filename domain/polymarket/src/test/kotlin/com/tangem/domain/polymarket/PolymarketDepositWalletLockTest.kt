@@ -587,6 +587,80 @@ internal class PolymarketDepositWalletLockTest {
             assertThat(afterDeadline).isEqualTo(BATCH_RESULT.right())
         }
 
+    @Test
+    fun `GIVEN a hold of the named kind WHEN released by kind THEN the wallet is free`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+
+        // Act
+        lock.releaseIfHeldBy(WALLET, Busy.APPROVALS)
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
+
+    @Test
+    fun `GIVEN a hold of another kind WHEN released by kind THEN it stays`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.CLAIM)
+
+        // Act
+        lock.releaseIfHeldBy(WALLET, Busy.APPROVALS)
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.CLAIM)
+    }
+
+    @Test
+    fun `GIVEN an approvals hold WHEN a batch replacing approvals starts THEN it runs and holds anew`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.APPROVALS)
+
+        // Act
+        val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) {
+            hold(Busy.APPROVALS, deadlineIn(seconds = 600))
+            BATCH_RESULT
+        }
+
+        // Assert
+        assertThat(actual).isEqualTo(BATCH_RESULT.right())
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.APPROVALS)
+    }
+
+    @Test
+    fun `GIVEN a claim hold WHEN a batch replacing approvals starts THEN it is busy`() = runTest {
+        // Arrange
+        val lock = createLock()
+        holdIn(lock, by = Busy.CLAIM)
+        var isBatchRun = false
+
+        // Act
+        val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+        // Assert
+        assertThat(actual).isEqualTo(Busy.CLAIM.left())
+        assertThat(isBatchRun).isFalse()
+    }
+
+    @Test
+    fun `GIVEN an approvals hold was replaced WHEN the replaced one is released THEN the new one stays`() = runTest {
+        // Arrange
+        val lock = createLock()
+        val replaced = holdIn(lock, by = Busy.APPROVALS)
+        lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { hold(Busy.APPROVALS, deadlineIn(seconds = 600)) }
+
+        // Act
+        replaced.release()
+        replaced.releaseWhen(pollEvery = 1.seconds) { true }
+        runCurrent()
+
+        // Assert
+        assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.APPROVALS)
+    }
+
     private fun TestScope.createLock(appScope: CoroutineScope = backgroundScope) = PolymarketDepositWalletLock(
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = withdrawals,

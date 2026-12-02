@@ -37,13 +37,20 @@ class PolymarketDepositWalletLock(
             holder.first { it == null }
         }
         return holder.releasedAfter {
-            runUnlessBusy(userWalletId = userWalletId, isBatch = false, isOwnWithdrawal = false, action = action)
+            runUnlessBusy(
+                userWalletId = userWalletId,
+                isBatch = false,
+                isOwnWithdrawal = false,
+                replacing = null,
+                action = action,
+            )
         }
     }
 
     suspend fun <T> withBatchOrBusy(
         userWalletId: UserWalletId,
         isOwnWithdrawal: Boolean = false,
+        replacing: Busy? = null,
         action: suspend Section.() -> T,
     ): Either<Busy, T> {
         val holder = holderOf(userWalletId)
@@ -59,6 +66,7 @@ class PolymarketDepositWalletLock(
                 userWalletId = userWalletId,
                 isBatch = true,
                 isOwnWithdrawal = isOwnWithdrawal,
+                replacing = replacing,
                 action = action,
             )
         }
@@ -66,13 +74,18 @@ class PolymarketDepositWalletLock(
 
     fun heldBy(userWalletId: UserWalletId): Busy? = liveHold(userWalletId)?.by
 
+    fun releaseIfHeldBy(userWalletId: UserWalletId, by: Busy) {
+        liveHold(userWalletId)?.takeIf { it.by == by }?.release()
+    }
+
     private suspend fun <T> runUnlessBusy(
         userWalletId: UserWalletId,
         isBatch: Boolean,
         isOwnWithdrawal: Boolean,
+        replacing: Busy?,
         action: suspend Section.() -> T,
     ): Either<Busy, T> {
-        val busy = heldBy(userWalletId)
+        val busy = heldBy(userWalletId)?.takeIf { it != replacing }
             ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
             ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
         if (busy != null) return busy.left()
