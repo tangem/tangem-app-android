@@ -1,5 +1,6 @@
 package com.tangem.domain.polymarket.usecase
 
+import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRunner
 import io.mockk.every
@@ -13,14 +14,15 @@ internal class AcknowledgePolymarketSessionKeyOutcomeUseCaseTest {
     private val useCase = AcknowledgePolymarketSessionKeyOutcomeUseCase(runner)
 
     @Test
-    fun `GIVEN finished operation WHEN invoke THEN runner acknowledges it`() {
+    fun `GIVEN finished operation WHEN invoke THEN runner acknowledges it and its answer is returned`() {
         // Arrange
-        every { runner.acknowledge(USER_WALLET_ID, 3L) } returns Unit
+        every { runner.acknowledge(USER_WALLET_ID, 3L) } returns true
 
         // Act
-        useCase(USER_WALLET_ID, 3L)
+        val actual = useCase(USER_WALLET_ID, 3L)
 
         // Assert
+        assertThat(actual).isTrue()
         verify(exactly = 1) { runner.acknowledge(USER_WALLET_ID, 3L) }
     }
 

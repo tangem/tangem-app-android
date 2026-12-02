@@ -28,6 +28,7 @@ dependencies {
 
     /** Api */
     api(projects.features.storiesV2.api)
+    implementation(projects.features.polymarket.api)
 
     /** Compose */
     implementation(deps.compose.foundation)

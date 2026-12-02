@@ -329,7 +329,13 @@ internal class SwapNotificationsFactory(
                 if (!needShowNetworkFeeCoverageWarningShow(quoteModel)) return
                 if (isMaxFeeCoverageEnabled() && enteredAmount != null) {
                     val reducedBy = enteredAmount - balanceStatus.adjustedAmount.value
-                    if (reducedBy.signum() > 0) add(formatAmountCutNotification(quoteModel, reducedBy))
+                    if (reducedBy.signum() <= 0) return
+                    // A DEX cut includes headroom, so it names the fee instead
+                    if (quoteModel.quoteFlow == ResolvedFlow.DexLike) {
+                        add(formatFeeCoverageNotification(swapFee))
+                    } else {
+                        add(formatAmountCutNotification(quoteModel, reducedBy))
+                    }
                 } else {
                     add(formatFeeCoverageNotification(swapFee))
                 }

@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -34,7 +33,6 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_sign_plus_24
 import com.tangem.core.ui.test.MainScreenTestTags
-import com.tangem.core.ui.utils.zoomTransitionSource
 import com.tangem.feature.wallet.impl.R
 import com.tangem.feature.wallet.presentation.wallet.state.model.WalletTopBarConfig
 import kotlinx.collections.immutable.persistentListOf
@@ -119,12 +117,7 @@ private fun WalletTopBarStartButton(onAllServicesClick: (() -> Unit)?, isMateria
 
     val hapticManager = LocalHapticManager.current
     TangemButton(
-        modifier = Modifier
-            .zoomTransitionSource(
-                key = WalletTopBarConfig.ALL_SERVICES_SHARED_TRANSITION_KEY,
-                shape = CircleShape,
-            )
-            .testTag(MainScreenTestTags.ALL_SERVICES_BUTTON),
+        modifier = Modifier.testTag(MainScreenTestTags.ALL_SERVICES_BUTTON),
         variant = if (isMaterial) TangemButton.Variant.Material else TangemButton.Variant.Ghost,
         size = TangemButton.Size.X11,
         iconStart = TangemIconUM.Icon(imageVector = Icons.ic_sign_plus_24),

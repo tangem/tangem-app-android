@@ -4065,9 +4065,11 @@ internal class SwapModel @Inject constructor(
                 return Either.Left(GetFeeError.UnknownError)
             }
 
-            val amountDecimal = lastAmount.value.replace(",", ".").toBigDecimalOrNull()
-                ?: return Either.Left(GetFeeError.UnknownError)
-            val swapAmount = SwapAmount(amountDecimal, fromSwapCurrencyStatus.currency.decimals)
+            val swapAmount = feeAmount(
+                quoteState = quoteState,
+                enteredAmount = amount,
+                fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+            )
             val swapDataForCall = resolveDexSwapDataForFee(quoteState)
                 .getOrElse { return Either.Left(it) }
 
@@ -4096,7 +4098,7 @@ internal class SwapModel @Inject constructor(
                         fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                         quoteState = quoteState,
                         permissionSettings = integratedSettings,
-                        approvalAmount = amount,
+                        approvalAmount = swapAmount.value,
                         swapTxFee = swapTxFee,
                     )
                 } else {
@@ -4132,7 +4134,11 @@ internal class SwapModel @Inject constructor(
                     return Either.Left(GetFeeError.UnknownError)
                 }
 
-                val swapAmount = SwapAmount(amount, fromSwapCurrencyStatus.currency.decimals)
+                val swapAmount = feeAmount(
+                    quoteState = quoteState,
+                    enteredAmount = amount,
+                    fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                )
 
                 // swap-xyz native transfers (txType=SEND) re-route to the CEX-style flow, so they take the CEX
                 // fee path.
@@ -4175,9 +4181,23 @@ internal class SwapModel @Inject constructor(
                         feeExtended = feeExtended,
                         fromSwapCurrencyStatus = fromSwapCurrencyStatus,
                         quoteState = quoteState,
-                        approvalAmount = amount,
+                        approvalAmount = swapAmount.value,
                     )
                 }
+            }
+        }
+
+        /** DEX: the quoted amount its swap data was built for. CEX-like: the entered amount, as in Send. */
+        private fun feeAmount(
+            quoteState: SwapState.QuotesLoadedState,
+            enteredAmount: BigDecimal,
+            fromSwapCurrencyStatus: SwapCurrencyStatus,
+        ): SwapAmount {
+            val isDexQuote = quoteState.quoteFlow == ResolvedFlow.DexLike
+            return if (swapFeatureToggles.isMaxFeeCoverageEnabled && isDexQuote) {
+                quoteState.fromTokenInfo.tokenAmount
+            } else {
+                SwapAmount(enteredAmount, fromSwapCurrencyStatus.currency.decimals)
             }
         }
 

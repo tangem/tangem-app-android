@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,9 +33,14 @@ internal fun AllServicesScreen(
 ) {
     TangemTopBarScaffold(
         modifier = modifier.testTag(AllServicesTestTags.SCREEN),
+        // the app draws the blurred screen All Services was opened from behind it
+        containerColor = Color.Transparent,
+        rootBackgroundColor = TangemTheme.colors3.bg.primary,
         topBar = {
             TangemTopNavigation(
                 contentAlign = TangemTopNavigation.ContentAlign.Center,
+                // the haze would sample only the transparent list and tint over the blurred backdrop
+                blurBackground = false,
                 endButton = {
                     TangemButton.Close(onClick = state.onCloseClick)
                 },

@@ -22,6 +22,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
@@ -39,6 +40,7 @@ internal class RemoteStoryV2ContentSourceTest {
     private val localStore: StoryV2LocalStore = mockk(relaxUnitFun = true)
     private val assetStore: StoryV2AssetStore = mockk(relaxUnitFun = true)
     private val analytics: AnalyticsEventHandler = mockk(relaxed = true)
+    private val remoteStories: StoryV2RemoteStories = mockk()
 
     private lateinit var source: RemoteStoryV2ContentSource
 
@@ -57,7 +59,8 @@ internal class RemoteStoryV2ContentSourceTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(tangemTechApi, localStore, assetStore, analytics)
+        clearMocks(tangemTechApi, localStore, assetStore, analytics, remoteStories)
+        every { remoteStories.slugs } returns listOf(SLUG)
         coEvery { localStore.savedResponse(language = any(), slugs = any()) } returns null
         coEvery { localStore.shownSlugs() } returns emptySet()
         coEvery { assetStore.resolve(file = any(), keep = any()) } coAnswers {
@@ -68,6 +71,7 @@ internal class RemoteStoryV2ContentSourceTest {
             localStore = localStore,
             assetStore = assetStore,
             analytics = analytics,
+            remoteStories = remoteStories,
         )
     }
 
@@ -205,6 +209,22 @@ internal class RemoteStoryV2ContentSourceTest {
             coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG), language = "en") }
             coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG), language = "de") }
         }
+
+        @Test
+        fun `GIVEN a catalog loaded for some stories WHEN the requested stories change THEN the api is asked again`() =
+            runTest {
+                // Arrange
+                givenResponse(body)
+                source.load(slug = SLUG, language = "en")
+                every { remoteStories.slugs } returns listOf(SLUG, "other")
+
+                // Act
+                source.load(slug = SLUG, language = "en")
+
+                // Assert
+                coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG), language = "en") }
+                coVerify(exactly = 1) { tangemTechApi.getStoriesV2(slugs = listOf(SLUG, "other"), language = "en") }
+            }
 
         @Test
         fun `GIVEN a network error and a saved answer to the same question WHEN load THEN it is ready from it`() =

@@ -22,10 +22,14 @@ internal class DefaultWalletTxHistoryFetcher @AssistedInject constructor(
     private val singleAccountListSupplier: SingleAccountListSupplier,
     expressTxHistoryFetcher: DefaultExpressTxHistoryFetcher.Factory,
     private val jointOperationTxHistoryFetcher: DefaultJointOperationTxHistoryFetcher.Factory,
+    earnVaultTxHistoryFetcher: DefaultEarnVaultTxHistoryFetcher.Factory,
 ) : WalletTxHistoryFetcher, TxHistoryFetcherUtils by utils {
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     internal val expressFetcher: ExpressTxHistoryFetcher = expressTxHistoryFetcher.create(walletId)
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    internal val earnVaultFetcher: EarnVaultTxHistoryFetcher = earnVaultTxHistoryFetcher.create(walletId)
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     @Volatile
@@ -43,11 +47,13 @@ internal class DefaultWalletTxHistoryFetcher @AssistedInject constructor(
         cancelScope()
         expressFetcher.close()
         jointOperationFetcher?.close()
+        earnVaultFetcher.close()
     }
 
     private fun routeToWalletFetchers(trigger: TxHistoryFetchTrigger) {
         if (trigger is TxHistoryExpressTrigger) expressFetcher.invoke(trigger)
         if (trigger is TxHistoryJointOperationTrigger) jointOperationFetcher?.invoke(trigger)
+        if (trigger is TxHistoryEarnVaultTrigger) earnVaultFetcher.invoke(trigger)
     }
 
     private fun buildFlow(): Flow<Unit> = channelFlow {

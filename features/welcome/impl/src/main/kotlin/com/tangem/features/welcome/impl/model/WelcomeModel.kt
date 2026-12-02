@@ -4,12 +4,14 @@ import com.tangem.common.core.TangemError
 import com.tangem.common.ui.userwallet.handle
 import com.tangem.common.ui.userwallet.state.UserWalletItemUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
+import com.tangem.core.analytics.api.AnalyticsSessionHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.analytics.models.Basic
 import com.tangem.core.analytics.models.event.SignIn
 import com.tangem.core.analytics.utils.TrackingContextProxy
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.navigation.Route
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.extensions.resourceReference
@@ -59,6 +61,7 @@ internal class WelcomeModel @Inject constructor(
     private val walletsRepository: WalletsRepository,
     private val trackingContextProxy: TrackingContextProxy,
     private val analyticsEventHandler: AnalyticsEventHandler,
+    private val analyticsSessionHandler: AnalyticsSessionHandler,
     private val isWalletBackedUpUseCase: IsWalletBackedUpUseCase,
     private val getCompletedBackupsUseCase: GetCompletedBackupsUseCase,
     userWalletsFetcherFactory: UserWalletsFetcher.Factory,
@@ -85,6 +88,7 @@ internal class WelcomeModel @Inject constructor(
     private val walletsFetcherJobHolder = JobHolder()
     private val unlockWalletJobHolder = JobHolder()
     private val wallets = MutableStateFlow<ImmutableList<UserWalletItemUM>>(persistentListOf())
+    private var hasLeftLockScreen = false
     private var isRoutedOut = false
 
     init {
@@ -99,7 +103,7 @@ internal class WelcomeModel @Inject constructor(
                     .collectLatest { userWallets ->
                         if (userWallets.isEmpty()) {
                             val reason = IntroductionFeatureEntry.EntryReason.LastWalletForgotten
-                            router.replaceAll(IntroductionFeatureEntry(entryReason = reason))
+                            leaveLockScreen(IntroductionFeatureEntry(entryReason = reason))
                         }
 
                         wallets.value = userWallets
@@ -116,7 +120,7 @@ internal class WelcomeModel @Inject constructor(
                 userWalletsListRepository.unlockAllWallets()
                     .onRight {
                         isRoutedOut = true
-                        router.replaceAll(WalletFeatureEntry)
+                        leaveLockScreen(WalletFeatureEntry)
                     }
                     .onLeft { error ->
                         error.handle(
@@ -155,7 +159,7 @@ internal class WelcomeModel @Inject constructor(
                     modelScope.launch {
                         userWalletsListRepository.unlockAllWallets()
                             .onRight {
-                                router.replaceAll(WalletFeatureEntry)
+                                leaveLockScreen(WalletFeatureEntry)
                             }
                             .onLeft { error ->
                                 error.handle(
@@ -229,7 +233,7 @@ internal class WelcomeModel @Inject constructor(
                     ),
                 ).onRight {
                     userWalletsListRepository.select(userWallet.walletId)
-                    router.replaceAll(WalletFeatureEntry)
+                    leaveLockScreen(WalletFeatureEntry)
                 }
             }
         }
@@ -245,7 +249,7 @@ internal class WelcomeModel @Inject constructor(
                 } else {
                     WalletFeatureEntry
                 }
-                router.replaceAll(route)
+                leaveLockScreen(route)
             }
     }
 
@@ -284,7 +288,7 @@ internal class WelcomeModel @Inject constructor(
             // If the wallet is not locked, we can proceed to the wallet screen directly
             userWalletsListRepository.select(userWallet.walletId)
             trackSignInEvent(userWallet, AnalyticsParam.SignInType.NoSecurity)
-            router.replaceAll(WalletFeatureEntry)
+            leaveLockScreen(WalletFeatureEntry)
             return
         }
 
@@ -305,7 +309,7 @@ internal class WelcomeModel @Inject constructor(
             .onRight {
                 isRoutedOut = true
                 userWalletsListRepository.select(userWalletId)
-                router.replaceAll(WalletFeatureEntry)
+                leaveLockScreen(WalletFeatureEntry)
             }
             .onLeft { error ->
                 error.handle(
@@ -325,13 +329,25 @@ internal class WelcomeModel @Inject constructor(
             onAlreadyUnlocked = {
                 // this should not happen, as we check for locked state before this
                 specificWalletId?.let { userWalletsListRepository.select(it) }
-                router.replaceAll(WalletFeatureEntry)
+                leaveLockScreen(WalletFeatureEntry)
             },
             onUserCancelled = { onUserCancelled() },
             analyticsEventHandler = analyticsEventHandler,
             isFromUnlockAll = isFromUnlockAll,
             showMessage = uiMessageSender::send,
         )
+    }
+
+    private fun leaveLockScreen(route: Route) {
+        hasLeftLockScreen = true
+        analyticsSessionHandler.onSignedIn()
+        router.replaceAll(route)
+    }
+
+    /** The add wallet flow leaves the lock screen with its own navigation, so its sign-in is only seen here. */
+    override fun onDestroy() {
+        if (!hasLeftLockScreen) analyticsSessionHandler.onSignedIn()
+        super.onDestroy()
     }
 
     private fun updateSelectState(block: (WelcomeUM.SelectWallet) -> WelcomeUM.SelectWallet) {
