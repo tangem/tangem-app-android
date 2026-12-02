@@ -33,6 +33,7 @@ class PolymarketOrderSigningRouter(
         if (!identity.address.equals(sessionKeyAddress, ignoreCase = true)) {
             return owner(reason = "the session credentials belong to another key")
         }
+        if (operationsInFlight.isInFlight(userWalletId)) return owner(reason = OPERATION_IN_FLIGHT)
 
         return PredictionOrderSigningRoute.Session(identity = identity)
     }
@@ -69,7 +70,7 @@ class PolymarketOrderSigningRouter(
         sessionKeyAddress: String,
     ): PolymarketSessionKeyTradability {
         if (operationsInFlight.isInFlight(userWalletId)) {
-            return PolymarketSessionKeyTradability.Untradable(reason = "an own session key operation is in progress")
+            return PolymarketSessionKeyTradability.Untradable(reason = OPERATION_IN_FLIGHT)
         }
         return tradingStore.tradability(
             userWalletId = userWalletId,
@@ -82,5 +83,9 @@ class PolymarketOrderSigningRouter(
     private fun owner(reason: String): PredictionOrderSigningRoute {
         TangemLogger.i("The session key cannot sign the Polymarket order: $reason")
         return PredictionOrderSigningRoute.Owner
+    }
+
+    private companion object {
+        const val OPERATION_IN_FLIGHT = "an own session key operation is in progress or its state is unreadable"
     }
 }
