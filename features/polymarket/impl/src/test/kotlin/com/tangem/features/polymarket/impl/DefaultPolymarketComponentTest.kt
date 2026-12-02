@@ -73,6 +73,7 @@ internal class DefaultPolymarketComponentTest {
         every { entryPoint.models() } returns mapOf(
             PolymarketModel::class.java to Provider<Model> {
                 PolymarketModel(
+                    paramsContainer = paramsContainers.last(),
                     featureToggles = mockk(relaxed = true),
                     observeSessionKeyOutcome = mockk(relaxed = true),
                     observeSessionKeyOperation = mockk(relaxed = true),

@@ -13,7 +13,6 @@ import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorComponent
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.polymarket.api.PolymarketComponent
-import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkGate
 import com.tangem.features.polymarket.impl.entry.PolymarketEntryBottomSheetConfig
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
@@ -123,8 +122,7 @@ internal class PolymarketEntryModel @Inject constructor(
             }
 
             TangemLogger.i("Entry: handing over wallet $walletId to onboarding")
-            val entrySource = PredictionsAnalytics.EntrySource.Deeplink.takeIf { params.isFromDeeplink }
-            router.replaceAll(PolymarketRoute.Onboarding(userWalletId = walletId, entrySource = entrySource))
+            router.replaceAll(PolymarketRoute.Onboarding(userWalletId = walletId))
         }.saveIn(settleJob)
     }
 }
