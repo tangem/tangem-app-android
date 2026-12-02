@@ -8,6 +8,7 @@ import com.tangem.core.remote.Timeouts
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.ApiConfig
 import com.tangem.core.remote.config.TangemGatewayApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.header.CardAuthHeaderProvider
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.utils.AppDataStoreFactory
@@ -59,6 +60,9 @@ internal object GrowDatasourceModule {
     private const val TIMEOUT_90_SECONDS = 90L
     private const val TIMEOUT_120_SECONDS = 120L
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @Singleton
     fun provideExpressAuthProvider(): ExpressAuthProvider {
@@ -80,12 +84,13 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideMoonPayApi(factory: RetrofitFactory): MoonPayApi {
+    fun provideMoonPayApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): MoonPayApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = MoonPay.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -105,26 +110,35 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideGaslessTxServiceApi(factory: RetrofitFactory): GaslessTxServiceApi {
-        return factory.build(evmGaslessApiSpec())
+    fun provideGaslessTxServiceApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): GaslessTxServiceApi {
+        return factory.build(evmGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideGaslessTxServiceApiV2(factory: RetrofitFactory): GaslessTxServiceApiV2 {
-        return factory.build(evmGaslessApiSpec())
+    fun provideGaslessTxServiceApiV2(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): GaslessTxServiceApiV2 {
+        return factory.build(evmGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideTronGaslessApi(factory: RetrofitFactory): TronGaslessApi {
-        return factory.build(tronGaslessApiSpec())
+    fun provideTronGaslessApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TronGaslessApi {
+        return factory.build(tronGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideSolanaGaslessApi(factory: RetrofitFactory): SolanaGaslessApi {
-        return factory.build(solanaGaslessApiSpec())
+    fun provideSolanaGaslessApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): SolanaGaslessApi {
+        return factory.build(solanaGaslessApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @VisibleForTesting
@@ -173,14 +187,14 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideExpressApi(factory: RetrofitFactory): TangemExpressApi {
-        return factory.build(expressApiSpec())
+    fun provideExpressApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): TangemExpressApi {
+        return factory.build(expressApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     @Provides
     @Singleton
-    fun provideOnrampApi(factory: RetrofitFactory): OnrampApi {
-        return factory.build(expressApiSpec())
+    fun provideOnrampApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): OnrampApi {
+        return factory.build(expressApiSpec().copy(serialization = networkFeatureToggles.serialization))
     }
 
     private fun expressApiSpec() = RetrofitApiSpec(
@@ -198,7 +212,7 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideStakeKitApi(factory: RetrofitFactory): StakeKitApi {
+    fun provideStakeKitApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): StakeKitApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = StakeKit.ID,
@@ -210,6 +224,7 @@ internal object GrowDatasourceModule {
                     readTimeoutSeconds = TIMEOUT_60_SECONDS,
                     writeTimeoutSeconds = TIMEOUT_60_SECONDS,
                 ),
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -237,24 +252,29 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideYieldSupplyApi(factory: RetrofitFactory): YieldSupplyApi {
+    fun provideYieldSupplyApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): YieldSupplyApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = YieldSupply.ID,
                 shouldApplyTimeoutAnnotations = true,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun provideYieldIncentivesApi(factory: RetrofitFactory): YieldIncentivesApi {
+    fun provideYieldIncentivesApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): YieldIncentivesApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = YieldSupply.ID,
                 shouldApplyTimeoutAnnotations = true,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -292,7 +312,7 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun provideP2PEthPoolApi(factory: RetrofitFactory): P2PEthPoolApi {
+    fun provideP2PEthPoolApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): P2PEthPoolApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = P2PEthPool.ID,
@@ -304,6 +324,7 @@ internal object GrowDatasourceModule {
                     readTimeoutSeconds = TIMEOUT_90_SECONDS,
                     writeTimeoutSeconds = TIMEOUT_90_SECONDS,
                 ),
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -345,25 +366,30 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun providePolymarketBridgeApi(factory: RetrofitFactory): PolymarketBridgeApi {
+    fun providePolymarketBridgeApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketBridgeApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketBridge.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketApi(factory: RetrofitFactory): PolymarketApi {
+    fun providePolymarketApi(factory: RetrofitFactory, networkFeatureToggles: NetworkFeatureToggles): PolymarketApi {
         // Polymarket BFF Discovery lives on the main Tangem gateway — reuse the TangemTech config.
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -383,37 +409,49 @@ internal object GrowDatasourceModule {
 
     @Provides
     @Singleton
-    fun providePolymarketDataApi(factory: RetrofitFactory): PolymarketDataApi {
+    fun providePolymarketDataApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketDataApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketData.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketRelayerApi(factory: RetrofitFactory): PolymarketRelayerApi {
+    fun providePolymarketRelayerApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketRelayerApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketRelayer.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
 
     @Provides
     @Singleton
-    fun providePolymarketClobApi(factory: RetrofitFactory): PolymarketClobApi {
+    fun providePolymarketClobApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): PolymarketClobApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = PolymarketClob.ID,
                 shouldApplyTimeoutAnnotations = false,
                 shouldUseSessionAuth = false,
                 shouldSaveLogs = false,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }

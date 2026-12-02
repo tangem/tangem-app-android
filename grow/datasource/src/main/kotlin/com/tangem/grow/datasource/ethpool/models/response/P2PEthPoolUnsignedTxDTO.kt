@@ -2,13 +2,15 @@ package com.tangem.grow.datasource.ethpool.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
-import java.math.BigDecimal
+import com.tangem.domain.models.serialization.SerializedBigDecimal
+import kotlinx.serialization.Serializable
 
 /**
  * Unsigned transaction structure
  *
  * Used in deposit, withdraw responses
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class P2PEthPoolUnsignedTxDTO(
     @Json(name = "serializeTx")
@@ -24,9 +26,9 @@ data class P2PEthPoolUnsignedTxDTO(
     @Json(name = "chainId")
     val chainId: Int,
     @Json(name = "gasLimit")
-    val gasLimit: BigDecimal,
+    val gasLimit: SerializedBigDecimal,
     @Json(name = "maxFeePerGas")
-    val maxFeePerGas: BigDecimal,
+    val maxFeePerGas: SerializedBigDecimal,
     @Json(name = "maxPriorityFeePerGas")
-    val maxPriorityFeePerGas: BigDecimal,
+    val maxPriorityFeePerGas: SerializedBigDecimal,
 )
