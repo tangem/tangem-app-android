@@ -555,6 +555,90 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             }
 
         @Test
+        fun `GIVEN the authorization goes unanswered then the wallet is not ready WHEN enable THEN it stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.WalletNotReady.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.WalletNotReady).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN the wallet is linked and the resend goes unanswered WHEN enable THEN it stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.WalletNotAuthorized.left(),
+                    PolymarketSessionKeyError.Network.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterResend = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Network).left(),
+                    ),
+                )
+                coVerify(exactly = 1) { walletRelinker.relink(USER_WALLET_ID) }
+                assertThat(heldAfterResend).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN an expired previous key WHEN replace THEN the wallet is held until the new key is active`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization()) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(listOf(key(status = PolymarketSessionKeyStatus.PENDING)), listOf(key()))
+                val interactor = createInteractor()
+
+                // Act
+                val replacing = launch {
+                    interactor.replace(
+                        userWalletId = USER_WALLET_ID,
+                        replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(
+                            key(address = PREVIOUS, validUntil = null),
+                        ),
+                    ).toList()
+                }
+                runCurrent()
+                val whilePending = depositWalletLock.heldBy(USER_WALLET_ID)
+                replacing.join()
+                val afterActive = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(whilePending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(afterActive).isNull()
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization()) }
+            }
+
+        @Test
         fun `GIVEN a claim holds the wallet WHEN enable THEN it is in progress and nothing is signed`() = runTest {
             // Arrange
             depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { hold(by = Busy.CLAIM, deadline = DEADLINE) }
@@ -599,6 +683,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 PolymarketSessionKeyError.RelayerRejected(detail = null),
                 PolymarketSessionKeyError.Unauthorized,
                 PolymarketSessionKeyError.WalletNotAuthorized,
+                PolymarketSessionKeyError.WalletNotReady,
             )
             val refusals = listOf(
                 PolymarketSessionKeyError.KeyMissing,
@@ -614,7 +699,6 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 PolymarketSessionKeyError.InvalidSignature,
                 PolymarketSessionKeyError.WalletNotOwned,
                 PolymarketSessionKeyError.SessionKeyNotFound,
-                PolymarketSessionKeyError.WalletNotReady,
                 PolymarketSessionKeyError.SessionKeyOwnedByAnotherWallet,
                 PolymarketSessionKeyError.DeviceHasSessionKey,
                 PolymarketSessionKeyError.InvalidReplacement,
@@ -622,11 +706,11 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 PolymarketSessionKeyError.SessionKeyNotToggleable,
             )
             val staleEchoes = listOf(
+                null,
                 PolymarketSessionKeyError.NonceAlreadyUsed,
                 PolymarketSessionKeyError.RelayerRejected(detail = null),
             )
             val staleRefusals = listOf(
-                null,
                 PolymarketSessionKeyError.InvalidDeadline,
                 PolymarketSessionKeyError.InvalidValidUntil,
             )
