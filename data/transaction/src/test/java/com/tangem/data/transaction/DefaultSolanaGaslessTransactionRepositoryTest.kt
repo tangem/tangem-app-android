@@ -299,6 +299,14 @@ internal class DefaultSolanaGaslessTransactionRepositoryTest {
     private fun provideTestModels() = listOf(
         ErrorModel(httpError(ApiResponseError.HttpException.Code.UNAUTHORIZED), SolanaGaslessError.Unauthorized),
         ErrorModel(httpError(ApiResponseError.HttpException.Code.FORBIDDEN), SolanaGaslessError.Unauthorized),
+        ErrorModel(
+            httpError(ApiResponseError.HttpException.Code.FORBIDDEN, err("WALLET_NOT_BOUND_TO_DEVICE")),
+            SolanaGaslessError.WalletNotLinked,
+        ),
+        ErrorModel(
+            httpError(ApiResponseError.HttpException.Code.UNAUTHORIZED, err("WALLET_NOT_BOUND_TO_DEVICE")),
+            SolanaGaslessError.Unauthorized,
+        ),
         ErrorModel(httpError(ApiResponseError.HttpException.Code.BAD_REQUEST, err("UNSUPPORTED_CHAIN")), SolanaGaslessError.Disabled),
         ErrorModel(
             httpError(ApiResponseError.HttpException.Code.GONE, err("SOLANA_BLOCKHASH_EXPIRED")),
