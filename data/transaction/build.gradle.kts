@@ -66,6 +66,8 @@ dependencies {
     // endregion
 
     // region tests
+    testImplementation(deps.okHttp)
+    testImplementation(deps.okio)
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)

@@ -44,6 +44,7 @@ dependencies {
 
     /* Core */
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
 
