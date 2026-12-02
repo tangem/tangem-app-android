@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.right
-import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.lib.auth.api.AuthApi
 import com.tangem.lib.auth.api.models.request.NonceApiRequest
 import com.tangem.lib.auth.api.models.request.RegisterApiRequest
@@ -50,7 +49,6 @@ internal class DefaultDeviceRegistrar(
     // Lazy<DeviceRegistrar> for its "device not found" re-registration path).
     private val sessionTokenRefresher: Lazy<SessionTokenRefresher>,
     private val walletRegistrar: WalletRegistrar,
-    private val analyticsEventHandler: AnalyticsEventHandler,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : DeviceRegistrar {
 
@@ -109,13 +107,7 @@ internal class DefaultDeviceRegistrar(
             if (!isRegistered || !deviceKeyManager.isMigrationRequired()) return@withLock Unit.right()
 
             TangemLogger.i("Starting device key migration")
-            val deviceModel = signedRequestPayload.deviceMetadata.deviceModel
-            analyticsEventHandler.send(DeviceKeyMigrationAnalyticsEvent.Started(deviceModel))
             runMigrateDeviceKey()
-                .onRight { analyticsEventHandler.send(DeviceKeyMigrationAnalyticsEvent.Succeeded(deviceModel)) }
-                .onLeft { error ->
-                    analyticsEventHandler.send(DeviceKeyMigrationAnalyticsEvent.Failed(deviceModel, error))
-                }
         }
     }
 
