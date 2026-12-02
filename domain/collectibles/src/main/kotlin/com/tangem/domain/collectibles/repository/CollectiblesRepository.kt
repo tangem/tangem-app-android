@@ -29,7 +29,6 @@ interface CollectiblesRepository {
     fun getMachineNftsBatchFlow(
         context: CollectibleGachaMachineNftsBatchingContext,
         batchSize: Int,
-        userWalletId: UserWalletId,
     ): CollectibleGachaMachineNftsBatchFlow
 
     suspend fun generatePurchaseTx(userWalletId: UserWalletId, params: GeneratePurchaseTxParams): CollectiblePurchaseTx
