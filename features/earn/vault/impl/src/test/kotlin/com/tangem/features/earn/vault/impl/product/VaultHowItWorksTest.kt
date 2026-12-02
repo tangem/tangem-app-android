@@ -1,6 +1,7 @@
 package com.tangem.features.earn.vault.impl.product
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.combinedReference
@@ -24,7 +25,7 @@ import kotlin.time.Duration.Companion.minutes
 internal class VaultHowItWorksTest {
 
     @Test
-    fun `GIVEN market WHEN vaultHowItWorks THEN five steps and curator footnote from market`() {
+    fun `GIVEN market WHEN vaultHowItWorks THEN five steps, curator footnote and learn more article`() {
         // Arrange
         val market = MockEarnVault.createMarket(
             performanceFee = BigDecimal("0.15"),
@@ -66,6 +67,7 @@ internal class VaultHowItWorksTest {
                     ),
                 ),
                 footnote = stringReference("Audited strategy curated by Curator"),
+                learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
             ),
         )
     }
