@@ -417,10 +417,14 @@ internal class PolymarketDepositWalletLockTest {
             val beforeDeadline = lock.heldBy(WALLET)
             advanceTimeBy(1_000)
             runCurrent()
+            val pollsAtDeadline = polls
+            advanceTimeBy(60_000)
+            val pollsAfterDeadline = polls
 
             // Assert
             assertThat(beforeDeadline).isEqualTo(Busy.CLAIM)
-            assertThat(polls).isGreaterThan(1)
+            assertThat(pollsAtDeadline).isGreaterThan(1)
+            assertThat(pollsAfterDeadline).isEqualTo(pollsAtDeadline)
             assertThat(lock.heldBy(WALLET)).isNull()
         }
 
@@ -534,6 +538,53 @@ internal class PolymarketDepositWalletLockTest {
             // Assert
             assertThat(actual).isInstanceOf(IllegalStateException::class.java)
             assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.CLAIM)
+        }
+
+    @Test
+    fun `GIVEN a hold was set and the action threw WHEN another batch starts THEN it is busy until the deadline`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            runCatching {
+                lock.withBatchOrBusy(WALLET) {
+                    hold(Busy.CLAIM, deadlineIn(seconds = 600))
+                    error("send failed")
+                }
+            }
+
+            // Act
+            val beforeDeadline = lock.withBatchOrBusy(WALLET) { BATCH_RESULT }
+            advanceTimeBy(600_000)
+            val afterDeadline = lock.withBatchOrBusy(WALLET) { BATCH_RESULT }
+
+            // Assert
+            assertThat(beforeDeadline).isEqualTo(Busy.CLAIM.left())
+            assertThat(afterDeadline).isEqualTo(BATCH_RESULT.right())
+        }
+
+    @Test
+    fun `GIVEN a hold was set and the action was cancelled WHEN a batch starts THEN it is busy until the deadline`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            val batch = launch {
+                lock.withBatchOrBusy(WALLET) {
+                    hold(Busy.CLAIM, deadlineIn(seconds = 600))
+                    awaitCancellation()
+                }
+            }
+            runCurrent()
+            batch.cancel()
+            runCurrent()
+
+            // Act
+            val beforeDeadline = lock.withBatchOrBusy(WALLET) { BATCH_RESULT }
+            advanceTimeBy(600_000)
+            val afterDeadline = lock.withBatchOrBusy(WALLET) { BATCH_RESULT }
+
+            // Assert
+            assertThat(beforeDeadline).isEqualTo(Busy.CLAIM.left())
+            assertThat(afterDeadline).isEqualTo(BATCH_RESULT.right())
         }
 
     private fun TestScope.createLock(appScope: CoroutineScope = backgroundScope) = PolymarketDepositWalletLock(
