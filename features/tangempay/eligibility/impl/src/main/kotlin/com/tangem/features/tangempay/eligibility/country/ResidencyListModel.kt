@@ -196,7 +196,7 @@ internal class ResidencyListModel @Inject constructor(
                 router.continueToKyc(
                     userWalletId = params.userWalletId,
                     approved = customerInfo.kycStatus == KycStatus.APPROVED,
-                    preserveStack = params.preserveStackThroughKyc,
+                    preserveStack = params.shouldPreserveStackThroughKyc,
                 )
             },
         )

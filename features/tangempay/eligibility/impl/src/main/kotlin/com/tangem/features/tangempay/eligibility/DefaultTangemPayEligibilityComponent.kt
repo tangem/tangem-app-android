@@ -100,7 +100,7 @@ internal class DefaultTangemPayEligibilityComponent @AssistedInject constructor(
         params = ResidencyListComponent.Params(
             userWalletId = params.userWalletId,
             step = step,
-            preserveStackThroughKyc = params.preserveStackThroughKyc,
+            shouldPreserveStackThroughKyc = params.shouldPreserveStackThroughKyc,
             onCloseClick = router::pop,
         ),
     )
