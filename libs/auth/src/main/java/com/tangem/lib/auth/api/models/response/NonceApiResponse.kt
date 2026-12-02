@@ -2,8 +2,10 @@ package com.tangem.lib.auth.api.models.response
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /** Ciphered nonce response. */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class NonceApiResponse(
     /** RSA-OAEP ciphered nonce value (Base64). */
