@@ -3,7 +3,6 @@ package com.tangem.data.transaction
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessInstructionRule
 import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessSignedTransaction
 import com.tangem.blockchain.blockchains.solana.gasless.SolanaGaslessSimulation
@@ -19,12 +18,12 @@ import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.transaction.error.SolanaGaslessError
 import com.tangem.domain.walletmanager.WalletManagersFacade
 import com.tangem.grow.datasource.gasless.SolanaGaslessApi
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 import com.tangem.grow.datasource.gasless.models.GaslessServiceResponse
 import com.tangem.grow.datasource.gasless.models.solana.SolanaFeePayerResponse
 import com.tangem.grow.datasource.gasless.models.solana.SolanaSubmitRequestBody
 import com.tangem.grow.datasource.gasless.models.solana.SolanaSubmitResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -61,7 +60,7 @@ internal class DefaultSolanaGaslessTransactionRepositoryTest {
         repository = DefaultSolanaGaslessTransactionRepository(
             api = api,
             walletManagersFacade = walletManagersFacade,
-            errorAdapter = Moshi.Builder().build().adapter(GaslessErrorResponse::class.java),
+            errorBodyDecoder = createNetworkJsonCodec(),
             dispatchers = TestingCoroutineDispatcherProvider(),
             elapsedRealtimeMillis = { nowMillis },
         )
