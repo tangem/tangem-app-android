@@ -100,6 +100,34 @@ internal class VaultFeesTest {
         assertThat(actual).isEqualTo(Either.Left(GetFeeError.UnknownError))
     }
 
+    @Test
+    fun `GIVEN fee levels WHEN cheapestUnwrapFee THEN minimum level for the unwrap gas`() = runTest {
+        // Arrange
+        val eth = currencyFactory.createCoin(Blockchain.Ethereum)
+        coEvery { getEthSpecificFee(wallet, eth, 45_000.toBigInteger(), null) } returns Either.Right(
+            TransactionFee.Choosable(normal = legacy(3, 45_000), minimum = legacy(2, 45_000), priority = legacy(4, 45_000)),
+        )
+
+        // Act
+        val actual = fees.cheapestUnwrapFee(wallet, eth, 45_000.toBigInteger())
+
+        // Assert
+        assertThat(actual).isEqualTo(BigDecimal.valueOf(2))
+    }
+
+    @Test
+    fun `GIVEN pricing fails WHEN cheapestUnwrapFee THEN null`() = runTest {
+        // Arrange
+        val eth = currencyFactory.createCoin(Blockchain.Ethereum)
+        coEvery { getEthSpecificFee(wallet, eth, any(), any()) } returns Either.Left(GetFeeError.DataError(cause = null))
+
+        // Act
+        val actual = fees.cheapestUnwrapFee(wallet, eth, 45_000.toBigInteger())
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
     private fun legacy(value: Long, gasLimit: Long) = Fee.Ethereum.Legacy(
         amount = Amount(value = BigDecimal.valueOf(value), blockchain = Blockchain.Ethereum),
         gasLimit = gasLimit.toBigInteger(),
