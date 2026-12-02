@@ -40,12 +40,12 @@ data class PolymarketCryptoNextWindow(
  *
  * @property channel price channel of the live-data socket
  * @property symbol the coin's pair on that channel, e.g. `btcusd`
- * @property provider price provider the subscription is pinned to, when the backend names one
+ * @property provider price provider the subscription is pinned to, e.g. `chainlink` or `binance`
  * @property windowSeconds averaging window of a TWAP channel, absent for a spot channel
  */
 data class PolymarketCryptoPriceFeed(
     val channel: String,
     val symbol: String,
-    val provider: String?,
+    val provider: String,
     val windowSeconds: Int?,
 )

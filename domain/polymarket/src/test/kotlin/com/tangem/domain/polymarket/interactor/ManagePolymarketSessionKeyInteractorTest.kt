@@ -8,7 +8,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
@@ -31,6 +33,8 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
+import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
@@ -65,6 +69,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
@@ -87,7 +92,12 @@ internal class ManagePolymarketSessionKeyInteractorTest {
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase = mockk()
     private val deriveApiCredentials: DeriveApiCredentialsUseCase = mockk()
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
-    private val depositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations)
+    private val withdrawals = FakePredictionWithdrawalStore()
+    private val depositWalletLock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = withdrawals,
+        appScope = TestScope(),
+    )
     private val walletRelinker: PolymarketWalletRelinker = mockk()
 
     @BeforeEach
@@ -117,6 +127,38 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         coEvery { polymarketRepository.getWalletStatusByWalletId(USER_WALLET_ID.stringValue) } returns
             walletState(emptyList()).right()
     }
+
+    @ParameterizedTest
+    @EnumSource(LifecycleEntry::class)
+    fun `GIVEN a withdrawal record holds the wallet WHEN a lifecycle op starts THEN OperationInProgress, nothing sent`(
+        entry: LifecycleEntry,
+    ) = runTest {
+        // Arrange
+        withdrawals.save(USER_WALLET_ID, heldWithdrawal())
+        val interactor = createInteractor()
+
+        // Act
+        val actual = when (entry) {
+            LifecycleEntry.ENABLE -> interactor.enable(USER_WALLET_ID)
+            LifecycleEntry.REVOKE -> interactor.revoke(USER_WALLET_ID, KEY)
+            LifecycleEntry.RESUME -> interactor.resume(USER_WALLET_ID)
+            LifecycleEntry.RENEW -> interactor.renew(USER_WALLET_ID)
+            LifecycleEntry.REPLACE -> interactor.replace(
+                userWalletId = USER_WALLET_ID,
+                replacement = PolymarketSessionKeyDeviceState.Replace.ByRevocation(key(address = PREVIOUS)),
+            )
+        }.toList().last()
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+        )
+        coVerify(exactly = 0) { signBatches(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+        coVerify(exactly = 0) { sessionKeyRepository.revokeSessionKey(any(), any()) }
+    }
+
+    enum class LifecycleEntry { ENABLE, REVOKE, RESUME, RENEW, REPLACE }
 
     @Nested
     inner class Enable {
@@ -680,7 +722,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(batch).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(isBatchRun).isFalse()
                 enabling.join()
             }
@@ -1454,7 +1496,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
                 coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
                 renewing.join()
             }
@@ -1538,7 +1580,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(testScheduler.currentTime).isLessThan(FOLLOW_UP_DEADLINE_MILLIS + RELAY_POLL_MILLIS)
                 assertThat(progress).containsExactly(
@@ -1582,7 +1624,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -2668,7 +2710,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -2953,7 +2995,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
             // Assert
-            assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+            assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
             assertThat(batchAfterDeadline).isEqualTo(Unit.right())
             assertThat(progress.last()).isEqualTo(
                 PolymarketSessionKeyProgress.Finished(
@@ -3617,6 +3659,18 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         depositWalletAddress = DEPOSIT_WALLET,
         status = PolymarketWalletStatus.READY_TO_TRADE,
         sessionKeys = sessionKeys,
+    )
+
+    private fun heldWithdrawal() = PredictionWithdrawalRecord(
+        batch = PredictionWithdrawalBatch(
+            ownerAddress = "0xowner",
+            depositWalletAddress = "0xdeposit",
+            nonce = "9",
+            deadline = (Instant.now().epochSecond + 600).toString(),
+            call = PolymarketApprovalCall(target = "0xtarget", value = "0", data = "0xa9059cbb"),
+            signature = "0xsignature",
+        ),
+        transactionId = "0x4f2c",
     )
 
     private class SchedulerClock(private val scheduler: TestCoroutineScheduler) : Clock() {

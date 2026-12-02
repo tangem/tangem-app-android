@@ -26,6 +26,7 @@ import com.tangem.feature.tokendetails.presentation.tokendetails.ui.bottomsheet.
 import com.tangem.feature.tokendetails.presentation.tokendetails.ui.bottomsheet.TransferBottomSheetComponent
 import com.tangem.features.commonfeatures.api.managefunds.ManageFundsComponent
 import com.tangem.features.earn.api.EarnBannerComponent
+import com.tangem.features.earn.api.EarnUnwrapNoticeComponent
 import com.tangem.features.jointaccount.slotbusy.JointOperationSlotBusyComponent
 import com.tangem.features.marketing.api.MarketingBannerComponent
 import com.tangem.features.markets.token.block.TokenMarketBlockComponent
@@ -53,6 +54,7 @@ internal class DefaultTokenDetailsComponent @AssistedInject constructor(
     yieldSupplyComponentFactory: YieldSupplyComponent.Factory,
     marketingBannerComponentFactory: MarketingBannerComponent.Factory,
     earnBannerComponentFactory: EarnBannerComponent.Factory,
+    earnUnwrapNoticeComponentFactory: EarnUnwrapNoticeComponent.Factory,
 ) : TokenDetailsComponent, AppComponentContext by appComponentContext {
 
     private val model: TokenDetailsModel = getOrCreateModel(params)
@@ -108,6 +110,14 @@ internal class DefaultTokenDetailsComponent @AssistedInject constructor(
         ),
     )
 
+    private val earnUnwrapNoticeComponent = earnUnwrapNoticeComponentFactory.create(
+        context = child("earnUnwrapNotice"),
+        params = EarnUnwrapNoticeComponent.Params(
+            userWalletId = params.userWalletId,
+            cryptoCurrency = params.currency,
+        ),
+    )
+
     private val marketingBannerComponent = marketingBannerComponentFactory.create(
         context = child("tokenDetailsMarketingBanner"),
         params = MarketingBannerComponent.Params.Standalone(
@@ -131,6 +141,7 @@ internal class DefaultTokenDetailsComponent @AssistedInject constructor(
             jointCosignRequestsComponent = jointCosignRequestsComponent,
             marketingBannerComponent = marketingBannerComponent,
             earnBannerComponent = earnBannerComponent,
+            earnUnwrapNoticeComponent = earnUnwrapNoticeComponent,
             modifier = modifier,
         )
 

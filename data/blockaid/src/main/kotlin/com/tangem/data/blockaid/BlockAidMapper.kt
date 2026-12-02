@@ -53,6 +53,7 @@ internal object BlockAidMapper {
             validation = validation,
             description = from.result.validation.description,
             simulation = simulation,
+            classification = from.result.validation.classification,
         )
     }
 
@@ -70,6 +71,7 @@ internal object BlockAidMapper {
                 ?.let(::mapSimulationSuccessResult)
                 ?: SimulationResult.FailedToSimulate,
             description = from.validation.description,
+            classification = from.validation.classification,
         )
     }
 

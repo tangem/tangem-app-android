@@ -8,6 +8,7 @@ import com.tangem.datasource.local.preferences.utils.get
 import com.tangem.datasource.local.preferences.utils.getSyncOrDefault
 import com.tangem.datasource.local.preferences.utils.getSyncOrNull
 import com.tangem.datasource.local.preferences.utils.store
+import com.tangem.domain.settings.models.ShtorkaAutoOpenState
 import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.domain.settings.usercountry.models.UserCountry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -16,6 +17,8 @@ import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 @Suppress("TooManyFunctions")
@@ -130,6 +133,25 @@ internal class DefaultSettingsRepository(
 
     override suspend fun setMarketsTooltipShown(value: Boolean) {
         appPreferencesStore.store(key = storePreferencesKeys.shouldShowMarketsTooltipKey, value = !value)
+    }
+
+    override fun getShtorkaAutoOpenState(): Flow<ShtorkaAutoOpenState> {
+        return appPreferencesStore.data
+            .map { preferences ->
+                ShtorkaAutoOpenState(
+                    isDisabled = preferences[storePreferencesKeys.shtorkaAutoOpenDisabledKey] == true,
+                    lastOpenedAtMillis = preferences[storePreferencesKeys.shtorkaLastAutoOpenAtKey],
+                )
+            }
+            .distinctUntilChanged()
+    }
+
+    override suspend fun setShtorkaAutoOpenedAt(millis: Long) {
+        appPreferencesStore.store(key = storePreferencesKeys.shtorkaLastAutoOpenAtKey, value = millis)
+    }
+
+    override suspend fun disableShtorkaAutoOpen() {
+        appPreferencesStore.store(key = storePreferencesKeys.shtorkaAutoOpenDisabledKey, value = true)
     }
 
     override fun getUserCountryCodeSync(): UserCountry? = userCountryFlow.value
