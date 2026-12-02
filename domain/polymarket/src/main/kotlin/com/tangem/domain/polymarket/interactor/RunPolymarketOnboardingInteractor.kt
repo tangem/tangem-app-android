@@ -95,10 +95,11 @@ class RunPolymarketOnboardingInteractor(
         userWalletId: UserWalletId,
         isFastTradingRequested: Boolean = false,
     ): Flow<PolymarketOnboardingProgress> = flow {
-        step { ensureNoForeignHold(userWalletId) } ?: return@flow
         emit(PolymarketOnboardingProgress.AwaitingSignature)
         val credentials = getApiCredentials(userWalletId)
         val wasOnboarded = polymarketOnboardedStore.isOnboardedSync(userWalletId)
+        val canRelayBatch = isFastTradingRequested || !wasOnboarded
+        if (canRelayBatch) step { ensureWalletTakesBatch(userWalletId) } ?: return@flow
         // The key's address goes into the signed call, so the key exists before the session opens.
         val fastTradingDevice = if (isFastTradingRequested) fastTradingSigning.device(userWalletId) else null
         val session = signingSession
@@ -122,9 +123,9 @@ class RunPolymarketOnboardingInteractor(
             emit(PolymarketOnboardingProgress.Failed(error = PolymarketOnboardingError.Unknown, isRetryable = true))
         }
 
-    private fun ensureNoForeignHold(userWalletId: UserWalletId): Either<PolymarketOnboardingError, Unit> {
-        val by = depositWalletLock.heldBy(userWalletId)
-        if (by == null || by == PolymarketDepositWalletLock.Busy.APPROVALS) return Unit.right()
+    private suspend fun ensureWalletTakesBatch(userWalletId: UserWalletId): Either<PolymarketOnboardingError, Unit> {
+        val by = depositWalletLock.batchRefusal(userWalletId, replacing = PolymarketDepositWalletLock.Busy.APPROVALS)
+            ?: return Unit.right()
         return PolymarketOnboardingError.WalletBusy(by).left()
     }
 

@@ -26,6 +26,8 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
+import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketOnboardingAuthorizationSigning
@@ -174,7 +176,7 @@ internal class RunPolymarketOnboardingInteractorTest {
     inner class DepositWalletHold {
 
         @Test
-        fun `GIVEN a claim holds the wallet WHEN the run starts THEN it fails before asking for a signature`() =
+        fun `GIVEN a claim holds the wallet WHEN a new account starts onboarding THEN it fails before the signature`() =
             runTest {
                 // Arrange
                 val lock = lock()
@@ -186,13 +188,96 @@ internal class RunPolymarketOnboardingInteractorTest {
 
                 // Assert
                 assertThat(actual).containsExactly(
+                    PolymarketOnboardingProgress.AwaitingSignature,
                     PolymarketOnboardingProgress.Failed(
                         error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
                         isRetryable = true,
                     ),
-                )
+                ).inOrder()
                 assertThat(session.runs).isEqualTo(0)
                 coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a withdrawal is recorded WHEN a new account starts onboarding THEN it fails before the signature`() =
+            runTest {
+                // Arrange
+                val withdrawals = FakePredictionWithdrawalStore()
+                withdrawals.save(USER_WALLET_ID, withdrawalRecord(deadline = APPROVALS.deadline))
+                val lock = lock(withdrawals)
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.WalletBusy(Busy.WITHDRAWAL),
+                        isRetryable = true,
+                    ),
+                )
+                assertThat(session.runs).isEqualTo(0)
+            }
+
+        @Test
+        fun `GIVEN a claim holds the wallet WHEN an onboarded wallet reconnects THEN it signs in and is Ready`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+                coEvery { onboardedStore.isOnboardedSync(USER_WALLET_ID) } returns true
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = false))
+                assertThat(session.signedPayloads).containsExactly(listOf(CLOB_AUTH_PAYLOAD))
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.CLAIM)
+            }
+
+        @Test
+        fun `GIVEN a claim holds the wallet WHEN an onboarded wallet has nothing to sign THEN it is Ready`() = runTest {
+            // Arrange
+            val lock = lock()
+            lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+            coEvery { onboardedStore.isOnboardedSync(USER_WALLET_ID) } returns true
+            coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+
+            // Act
+            val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+            // Assert
+            assertThat(actual).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = false))
+            assertThat(session.signedPayloads).isEmpty()
+        }
+
+        @Test
+        fun `GIVEN an earlier run holds the wallet with approvals WHEN a retry is refused THEN the earlier hold stays`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val earlierDeadlineMillis = 300_000L
+                val earlierDeadline = ((NOW_MILLIS + earlierDeadlineMillis) / 1_000).toString()
+                lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.APPROVALS, earlierDeadline) }
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns
+                    PolymarketOnboardingError.Wallet(PolymarketWalletError.RelayerRejected.NonceReused).left()
+
+                // Act
+                useCaseOn(lock)(USER_WALLET_ID).toList()
+                val heldAfterRefusal = lock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(earlierDeadlineMillis - currentTime - 1_000)
+                val heldBeforeEarlierDeadline = lock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(1_000)
+
+                // Assert
+                assertThat(heldAfterRefusal).isEqualTo(Busy.APPROVALS)
+                assertThat(heldBeforeEarlierDeadline).isEqualTo(Busy.APPROVALS)
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
             }
 
         @Test
@@ -375,35 +460,42 @@ internal class RunPolymarketOnboardingInteractorTest {
                 assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
             }
 
-        @ParameterizedTest
-        @CsvSource("true, ", "false, APPROVALS")
-        fun `GIVEN the approvals are resent after linking WHEN the resend fails THEN only a refusal frees the wallet`(
-            isRefused: Boolean,
-            expectedHeldBy: Busy?,
-        ) = runTest {
-            // Arrange
-            val lock = lock()
-            val resendError = if (isRefused) {
-                PolymarketOnboardingError.Wallet(PolymarketWalletError.RelayerRejected.NonceReused)
-            } else {
-                PolymarketOnboardingError.Network
+        @Nested
+        @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+        inner class ResendAfterLinking {
+
+            @ParameterizedTest
+            @ProvideTestModels
+            fun `GIVEN the approvals are resent after linking WHEN the resend fails THEN only a refusal frees the wallet`(
+                model: SubmitErrorModel,
+            ) = runTest {
+                // Arrange
+                val lock = lock()
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returnsMany listOf(
+                    NOT_AUTHORIZED.left(),
+                    model.error.left(),
+                )
+                coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketOnboardingProgress.Failed(error = model.error, isRetryable = true),
+                )
+                coVerify(exactly = 2) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(model.expectedHeldBy)
             }
-            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
-            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returnsMany listOf(
-                NOT_AUTHORIZED.left(),
-                resendError.left(),
-            )
-            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
 
-            // Act
-            val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
-
-            // Assert
-            assertThat(actual).isEqualTo(
-                PolymarketOnboardingProgress.Failed(error = resendError, isRetryable = true),
+            private fun provideTestModels() = listOf(
+                SubmitErrorModel(
+                    error = PolymarketOnboardingError.Wallet(PolymarketWalletError.RelayerRejected.NonceReused),
+                    expectedHeldBy = null,
+                ),
+                SubmitErrorModel(PolymarketOnboardingError.Network, Busy.APPROVALS),
             )
-            coVerify(exactly = 2) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
-            assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(expectedHeldBy)
         }
 
         @Test
@@ -480,11 +572,25 @@ internal class RunPolymarketOnboardingInteractorTest {
             SubmitErrorModel(PolymarketOnboardingError.Network, Busy.APPROVALS),
         )
 
-        private fun TestScope.lock() = PolymarketDepositWalletLock(
+        private fun TestScope.lock(
+            withdrawals: FakePredictionWithdrawalStore = FakePredictionWithdrawalStore(),
+        ) = PolymarketDepositWalletLock(
             pendingAuthorizations = FakePolymarketPendingAuthorizationStore(),
-            withdrawals = FakePredictionWithdrawalStore(),
+            withdrawals = withdrawals,
             appScope = backgroundScope,
             clock = SchedulerClock(testScheduler, Instant.ofEpochMilli(NOW_MILLIS)),
+        )
+
+        private fun withdrawalRecord(deadline: String) = PredictionWithdrawalRecord(
+            batch = PredictionWithdrawalBatch(
+                ownerAddress = OWNER,
+                depositWalletAddress = DEPOSIT_WALLET,
+                nonce = "6",
+                deadline = deadline,
+                call = PolymarketApprovalCall(target = "0xtarget", value = "0", data = "0xa9059cbb"),
+                signature = "0xsignature",
+            ),
+            transactionId = "0x4f2c",
         )
 
         private fun TestScope.useCaseOn(lock: PolymarketDepositWalletLock) =
