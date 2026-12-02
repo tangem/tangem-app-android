@@ -318,7 +318,7 @@ internal class PredictionWithdrawalTrackerTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 0) { submitInteractor.resend(any(), any()) }
+        coVerify(exactly = 0) { submitInteractor.resend(any(), any(), any()) }
         coVerify(exactly = 0) { getState(any(), any()) }
     }
 
