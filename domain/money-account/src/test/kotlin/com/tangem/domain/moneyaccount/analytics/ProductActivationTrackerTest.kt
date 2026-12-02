@@ -172,6 +172,22 @@ internal class ProductActivationTrackerTest {
             expectedOnState = listOf(event(Product.CARD, ActivationResult.ACTIVE)),
         ),
         StateModel(
+            name = "eur account ordered",
+            state = BOTH_ACTIVE,
+            orderedProducts = BOTH + TangemPayProduct.BANKING_ACCOUNT_EUR,
+            expectedOnState = listOf(
+                event(Product.CARD, ActivationResult.ACTIVE),
+                event(Product.ACCOUNT, ActivationResult.ACTIVE),
+            ),
+        ),
+        StateModel(
+            name = "only eur account ordered",
+            state = TangemPayCustomerState.KycRequired,
+            orderedProducts = setOf(TangemPayProduct.BANKING_ACCOUNT_EUR),
+            expectedOnState = emptyList(),
+            expectedOnStop = emptyList(),
+        ),
+        StateModel(
             name = "verification declined",
             state = TangemPayCustomerState.KycDeclined,
             orderedProducts = BOTH,

@@ -16,7 +16,7 @@ internal class ProductActivationTracker(
     private val plan: TangemPayTariffPlan?,
     private val orderedAt: TimeMark,
 ) {
-    private val unfinished = orderedProducts.toMutableSet()
+    private val unfinished = orderedProducts.mapNotNullTo(mutableSetOf()) { product -> product.toAnalyticsProduct() }
 
     fun onState(state: TangemPayCustomerState): List<TangemPayAnalyticsEvents.ProductActivationFinished> {
         val finished = unfinished.mapNotNull { product ->
@@ -32,15 +32,16 @@ internal class ProductActivationTracker(
         return stopped
     }
 
-    private fun event(product: TangemPayProduct, outcome: Outcome) = TangemPayAnalyticsEvents.ProductActivationFinished(
-        product = product.toAnalyticsProduct(),
-        result = outcome.result,
-        failureReason = outcome.failureReason,
-        sinceOrder = orderedAt.elapsedNow(),
-        plan = plan,
-    )
+    private fun event(product: TangemPayAnalyticsEvents.Product, outcome: Outcome) =
+        TangemPayAnalyticsEvents.ProductActivationFinished(
+            product = product,
+            result = outcome.result,
+            failureReason = outcome.failureReason,
+            sinceOrder = orderedAt.elapsedNow(),
+            plan = plan,
+        )
 
-    private fun TangemPayCustomerState.outcomeOf(product: TangemPayProduct): Outcome? = when (this) {
+    private fun TangemPayCustomerState.outcomeOf(product: TangemPayAnalyticsEvents.Product): Outcome? = when (this) {
         is TangemPayCustomerState.Accounts -> product.outcomeIn(paymentAccount, moneyAccount)
         is TangemPayCustomerState.Former -> product.outcomeIn(paymentAccount, moneyAccount)
         TangemPayCustomerState.Blocked,
@@ -52,12 +53,12 @@ internal class ProductActivationTracker(
         -> null
     }
 
-    private fun TangemPayProduct.outcomeIn(
+    private fun TangemPayAnalyticsEvents.Product.outcomeIn(
         paymentAccount: PaymentAccountActivationState,
         moneyAccount: MoneyAccountActivationState,
     ): Outcome? = when (this) {
-        TangemPayProduct.PAYMENT_ACCOUNT -> paymentAccount.toOutcome()
-        TangemPayProduct.BANKING_ACCOUNT -> moneyAccount.toOutcome()
+        TangemPayAnalyticsEvents.Product.CARD -> paymentAccount.toOutcome()
+        TangemPayAnalyticsEvents.Product.ACCOUNT -> moneyAccount.toOutcome()
     }
 
     private fun PaymentAccountActivationState.toOutcome(): Outcome? = when (this) {
@@ -108,9 +109,10 @@ internal class ProductActivationTracker(
         failureReason = ActivationFailureReason.OTHER,
     )
 
-    private fun TangemPayProduct.toAnalyticsProduct(): TangemPayAnalyticsEvents.Product = when (this) {
+    private fun TangemPayProduct.toAnalyticsProduct(): TangemPayAnalyticsEvents.Product? = when (this) {
         TangemPayProduct.PAYMENT_ACCOUNT -> TangemPayAnalyticsEvents.Product.CARD
         TangemPayProduct.BANKING_ACCOUNT -> TangemPayAnalyticsEvents.Product.ACCOUNT
+        TangemPayProduct.BANKING_ACCOUNT_EUR -> null
     }
 
     private data class Outcome(
