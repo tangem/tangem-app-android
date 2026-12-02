@@ -1099,15 +1099,57 @@ internal class TxHistoryInfoMergerTest {
             assertThat(result).containsExactly(OnChainTx.BSDK(newer), row, OnChainTx.BSDK(older)).inOrder()
         }
 
+        @Test
+        fun `GIVEN late settlement with its settlement loaded WHEN merge THEN row dated at the settlement`() {
+            // Arrange
+            val newer = createTxInfo(txHash = "h1", timestamp = 300)
+            val settlement = createTxInfo(txHash = "0xsettle", timestamp = 200)
+            val older = createTxInfo(txHash = "h2", timestamp = 100)
+            val row = createVaultTx(txHash = "0xrequest", settlementTxHash = "0xsettle", submittedAtMillis = 10)
+
+            // Act
+            val result = merge(
+                onChain = listOf(newer, settlement, older),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = emptyList(), claimOnly = emptyList(), lateSettlements = listOf(row)),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(
+                OnChainTx.BSDK(newer),
+                row.copy(legs = listOf(OnChainTx.BSDK(settlement))),
+                OnChainTx.BSDK(older),
+            ).inOrder()
+        }
+
+        @Test
+        fun `GIVEN late settlement without loaded legs WHEN merge THEN no row`() {
+            // Arrange
+            val loaded = createTxInfo(txHash = "h1", timestamp = 300)
+            val row = createVaultTx(txHash = "0xrequest", settlementTxHash = "0xsettle", submittedAtMillis = 10)
+
+            // Act
+            val result = merge(
+                onChain = listOf(loaded),
+                express = emptyList(),
+                vault = EarnVaultOverlay(shown = emptyList(), claimOnly = emptyList(), lateSettlements = listOf(row)),
+            )
+
+            // Assert
+            assertThat(result).containsExactly(OnChainTx.BSDK(loaded))
+        }
+
         private fun createVaultTx(
             txHash: String?,
             stepTxHashes: List<String> = emptyList(),
+            settlementTxHash: String? = null,
             submittedAtMillis: Long = 50,
         ) = EarnVaultTx(
             operation = MockEarnVault.createEarnVaultOperation(
                 id = "vault-$txHash",
                 txHash = txHash,
                 stepTxHashes = stepTxHashes,
+                settlementTxHash = settlementTxHash,
                 submittedAtMillis = submittedAtMillis,
             ),
             isIncoming = false,
