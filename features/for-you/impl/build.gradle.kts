@@ -34,6 +34,7 @@ dependencies {
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.models)
     api(projects.core.decompose)
+    api(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.ui)
 

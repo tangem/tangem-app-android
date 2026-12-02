@@ -96,6 +96,7 @@ dependencies {
     api(projects.features.survey.api)
     api(projects.features.tester.api)
     implementation(projects.features.collectibles.api)
+    implementation(projects.features.commonFeatures.api)
     implementation(projects.features.earn.api)
     implementation(projects.features.earn.flow.api)
     implementation(projects.features.earn.impl)

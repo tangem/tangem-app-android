@@ -1,14 +1,13 @@
 package com.tangem.data.staking
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.data.staking.converters.error.StakeKitErrorConverter
 import com.tangem.domain.staking.analytics.StakingAnalyticsEvent
 import com.tangem.domain.staking.model.stakekit.StakingError
-import com.tangem.grow.datasource.stakekit.models.response.model.error.StakeKitErrorResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import io.mockk.clearMocks
 import io.mockk.mockk
 import io.mockk.verify
@@ -26,7 +25,7 @@ internal class DefaultStakingErrorResolverTest {
     private val resolver = DefaultStakingErrorResolver(
         analyticsEventHandler = analyticsEventHandler,
         stakeKitErrorConverter = StakeKitErrorConverter(
-            Moshi.Builder().build().adapter(StakeKitErrorResponse::class.java),
+            createNetworkJsonCodec(),
         ),
     )
 

@@ -21,4 +21,7 @@ dependencies {
     api(deps.compose.foundation)
     api(deps.compose.ui)
     implementation(deps.compose.runtime)
+
+    /** Kotlin */
+    api(deps.kotlin.coroutines)
 }

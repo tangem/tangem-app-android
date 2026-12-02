@@ -27,6 +27,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.network.assertDecodesLikeMoshi
 import com.tangem.test.core.network.assertEncodesLikeMoshi
 import com.tangem.test.core.network.assertFailsToDecodeLikeMoshi
+import com.tangem.test.core.network.assertWireNamesLikeMoshi
 import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.annotations.RemoveWithToggle
 import org.junit.jupiter.api.Nested
@@ -36,8 +37,22 @@ import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
 import org.joda.time.LocalDate
 import java.math.BigInteger
+import kotlin.reflect.KClass
 
 internal class StoreApisMoshiParityTest {
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class WireNames {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN Store API WHEN compare property and enum names THEN kotlinx uses the Moshi ones`(api: KClass<*>) {
+            assertWireNamesLikeMoshi(api)
+        }
+
+        private fun provideTestModels(): List<KClass<*>> = STORE_APIS
+    }
 
     @Nested
     inner class SurveySparrow {

@@ -9,7 +9,7 @@ import com.tangem.domain.onramp.model.cache.OnrampTransaction
 import com.tangem.grow.datasource.preferences.GrowPreferencesKeys
 import com.tangem.test.core.datastore.MockStateDataStore
 import com.tangem.test.core.datastore.createAppPreferencesStore
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.legacyNetworkMoshi
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -23,7 +23,7 @@ internal class DefaultOnrampTransactionRepositoryTest {
     private val dispatchers = TestingCoroutineDispatcherProvider()
     private val keys = GrowPreferencesKeys()
     private val preferences = createAppPreferencesStore(
-        moshi = legacyDataStoreMoshi,
+        moshi = legacyNetworkMoshi(),
         dispatchers = dispatchers,
         preferencesDataStore = MockStateDataStore(emptyPreferences()),
     )

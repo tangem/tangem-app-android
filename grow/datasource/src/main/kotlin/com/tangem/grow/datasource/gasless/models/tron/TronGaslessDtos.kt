@@ -2,7 +2,9 @@ package com.tangem.grow.datasource.gasless.models.tron
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronEstimateRequestBody(
     @Json(name = "fromAddress") val fromAddress: String,
@@ -14,11 +16,13 @@ data class TronEstimateRequestBody(
     @Json(name = "approve") val approve: TronApproveRequest? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronApproveRequest(
     @Json(name = "spender") val spender: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronSwapRequest(
     @Json(name = "contractAddress") val contractAddress: String,
@@ -26,6 +30,7 @@ data class TronSwapRequest(
     @Json(name = "spender") val spender: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronEstimateResponse(
     @Json(name = "quoteId") val quoteId: String,
@@ -37,6 +42,7 @@ data class TronEstimateResponse(
     @Json(name = "expiresAt") val expiresAt: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronEstimateBreakdown(
     @Json(name = "energy") val energy: Long,
@@ -44,6 +50,7 @@ data class TronEstimateBreakdown(
     @Json(name = "trxCost") val trxCost: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronSubmitRequestBody(
     @Json(name = "quoteId") val quoteId: String,
@@ -51,6 +58,7 @@ data class TronSubmitRequestBody(
     @Json(name = "signedOriginalTx") val signedOriginalTx: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronSubmitResponse(
     @Json(name = "compensationTxHash") val compensationTxHash: String,
@@ -58,11 +66,13 @@ data class TronSubmitResponse(
     @Json(name = "status") val status: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronTokensResponse(
     @Json(name = "tokens") val tokens: List<TronTokenDto>,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TronTokenDto(
     @Json(name = "address") val address: String,

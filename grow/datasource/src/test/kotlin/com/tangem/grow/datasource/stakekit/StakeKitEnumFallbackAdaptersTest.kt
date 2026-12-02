@@ -2,6 +2,7 @@ package com.tangem.grow.datasource.stakekit
 
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Moshi
+import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.grow.datasource.stakekit.models.response.model.BalanceDTO.BalanceTypeDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.NetworkTypeDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.TokenDTO
@@ -15,7 +16,7 @@ import com.tangem.grow.datasource.stakekit.models.response.model.action.StakingA
 import com.tangem.grow.datasource.stakekit.models.response.model.transaction.StakingTransactionStatusDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.transaction.StakingTransactionTypeDTO
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.datastore.legacyDataStoreMoshi
+import com.tangem.test.core.network.legacyNetworkMoshi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Nested
@@ -29,7 +30,7 @@ internal class StakeKitEnumFallbackAdaptersTest {
 
     private val moshi: Moshi = Moshi.Builder().addStakeKitEnumFallbackAdapters().build()
     private val plainMoshi: Moshi = Moshi.Builder().build()
-    private val dtoMoshi: Moshi = legacyDataStoreMoshi.newBuilder().addStakeKitEnumFallbackAdapters().build()
+    private val dtoMoshi: Moshi = legacyNetworkMoshi(NetworkMoshiConfigurer { it.addStakeKitEnumFallbackAdapters() })
 
     private fun decode(moshi: Moshi, enumClass: Class<out Enum<*>>, json: String): Enum<*>? =
         moshi.adapter<Enum<*>>(enumClass as Type).fromJson(json)

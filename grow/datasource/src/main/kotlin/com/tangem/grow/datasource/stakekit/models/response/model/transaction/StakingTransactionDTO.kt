@@ -3,7 +3,9 @@ package com.tangem.grow.datasource.stakekit.models.response.model.transaction
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.stakekit.models.response.model.NetworkTypeDTO
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class StakingTransactionDTO(
     @Json(name = "id")

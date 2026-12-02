@@ -9,8 +9,8 @@ import com.tangem.data.wallets.converters.UserWalletRemoteInfoConverter
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.datasource.api.common.response.fold
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.datasource.api.common.response.isNetworkError
@@ -49,7 +49,7 @@ internal class DefaultWalletsRepository(
     private val dispatchers: CoroutineDispatcherProvider,
     private val walletServerBinder: WalletServerBinder,
     private val walletRegistrar: WalletRegistrar,
-    private val errorBodyDecoder: NetworkErrorBodyDecoder,
+    private val errorBodyDecoder: NetworkJsonCodec,
 ) : WalletsRepository {
 
     override suspend fun useBiometricAuthentication(): Boolean {
@@ -262,7 +262,7 @@ internal class DefaultWalletsRepository(
                 val errorBody = (apiResponse.cause as? HttpException)?.errorBody
                     ?: error("Bad Request must have error body")
 
-                val errorResponse = errorBodyDecoder.decode<AssociateAppWithWalletsErrorResponse>(errorBody)
+                val errorResponse = errorBodyDecoder.decodeOrThrow<AssociateAppWithWalletsErrorResponse>(errorBody)
                     ?: error("Cannot parse error body: $errorBody")
 
                 errorResponse.missingWalletIds

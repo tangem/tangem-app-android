@@ -8,6 +8,7 @@ import com.tangem.common.test.domain.token.MockCryptoCurrencyFactory
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -24,6 +25,7 @@ import com.tangem.domain.earn.vault.models.EarnVaultTransactionType
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnValue
+import com.tangem.features.earn.product.api.rate.formatEarnPercent
 import com.tangem.features.earn.product.api.session.EarnFlowExit
 import com.tangem.features.earn.product.api.session.EarnResult
 import com.tangem.features.earn.product.api.session.EarnResultAsset
@@ -45,6 +47,15 @@ internal class VaultResultsTest {
     private val planned = BigDecimal("1.5")
     private val formattedPlanned = planned.format { crypto(currency) }
     private val expectedBy = Instant.fromEpochSeconds(1_800_000_000)
+    private val rate = BigDecimal("0.0509")
+    private val apyChip = combinedReference(
+        resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
+        stringReference(" ${rate.formatEarnPercent()}"),
+    )
+    private val accountName = stringReference("Main account")
+    private val goToYield =
+        EarnResultButton(resourceReference(R.string.yield_module_claim_go_to_yield_button), EarnFlowExit.ToYield)
+    private val goToToken = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken)
 
     @ParameterizedTest
     @ProvideTestModels
@@ -53,28 +64,58 @@ internal class VaultResultsTest {
         val transaction = transaction(model.type, model.status, model.receivedAmount, model.errorCode)
 
         // Act
-        val actual = transaction.toTxStatus(currency)
+        val actual = transaction.toTxStatus(currency, VaultTxContext(vaultName = VAULT_NAME, rate = rate))
 
         // Assert
         assertThat(actual).isEqualTo(model.expected)
     }
 
     @Test
-    fun `GIVEN deposit WHEN vaultDepositingResult THEN in-progress copy with logos`() {
+    fun `GIVEN rate and account WHEN vaultDepositingResult THEN depositing texts, APY chip and Go to yield`() {
+        // Arrange
+        val info = VaultDepositResultInfo(vaultName = VAULT_NAME, accountName = accountName, rate = rate)
+
         // Act
-        val actual = vaultDepositingResult(planned, currency)
+        val actual = vaultDepositingResult(planned, currency, info)
 
         // Assert
         assertThat(actual).isEqualTo(
             EarnResult(
                 title = stringReference("Depositing $formattedPlanned"),
-                subtitle = stringReference(
-                    "Your deposit is on its way to the vault. It starts earning once the network confirms it",
+                subtitle = combinedReference(
+                    stringReference("Your ETH in "),
+                    accountName,
+                    stringReference(" is being deposited into the $VAULT_NAME Vault, this may take a few minutes"),
+                ),
+                chip = apyChip,
+                rows = emptyList(),
+                primary = goToYield,
+                secondary = goToToken,
+            ),
+        )
+    }
+
+    @Test
+    fun `GIVEN no rate WHEN vaultDepositingResult THEN no chip`() {
+        // Arrange
+        val info = VaultDepositResultInfo(vaultName = VAULT_NAME, accountName = accountName, rate = null)
+
+        // Act
+        val actual = vaultDepositingResult(planned, currency, info)
+
+        // Assert
+        assertThat(actual).isEqualTo(
+            EarnResult(
+                title = stringReference("Depositing $formattedPlanned"),
+                subtitle = combinedReference(
+                    stringReference("Your ETH in "),
+                    accountName,
+                    stringReference(" is being deposited into the $VAULT_NAME Vault, this may take a few minutes"),
                 ),
                 chip = null,
                 rows = emptyList(),
-                primary = EarnResultButton(resourceReference(R.string.common_got_it), EarnFlowExit.Done),
-                secondary = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken),
+                primary = goToYield,
+                secondary = goToToken,
             ),
         )
     }
@@ -96,6 +137,9 @@ internal class VaultResultsTest {
     }
 
     private val fee = Fee.Common(Amount(currencySymbol = "ETH", value = BigDecimal("0.001"), decimals = 18))
+
+    private fun withdrawalInfo(mode: EarnVaultMode, expectedBy: Instant?) =
+        VaultWithdrawalInfo(mode = mode, expectedBy = expectedBy, fee = fee)
     private val formattedFee = fee.amount.value.format { crypto("ETH", 18).fee() }
 
     private fun transaction(
@@ -116,7 +160,7 @@ internal class VaultResultsTest {
 
     private fun depositError() = EarnResult(
         title = resourceReference(R.string.common_something_went_wrong),
-        subtitle = resourceReference(R.string.lending_deposit_failed_message),
+        subtitle = stringReference("We couldn't deposit your assets. Please try again."),
         chip = null,
         rows = emptyList(),
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
@@ -132,6 +176,16 @@ internal class VaultResultsTest {
         primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
         secondary = EarnResultButton(resourceReference(R.string.common_close), EarnFlowExit.Done),
         asset = EarnResultAsset.Status(TangemStatusIcon.Kind.HeartBroken),
+    )
+
+    private fun withdrawReturned() = EarnResult(
+        title = stringReference("Withdrawal returned"),
+        subtitle = stringReference("$formattedPlanned is back in ETH Enhanced Yield."),
+        chip = null,
+        rows = emptyList(),
+        primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
+        secondary = EarnResultButton(resourceReference(R.string.common_close), EarnFlowExit.Done),
+        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Info),
     )
 
     private fun withdrawDone(amount: BigDecimal) = EarnResult(
@@ -173,11 +227,11 @@ internal class VaultResultsTest {
 
     private fun depositDone() = EarnResult(
         title = resourceReference(R.string.lending_deposited_title, wrappedList(formattedPlanned)),
-        subtitle = stringReference("Your deposit is in the vault and earning"),
-        chip = null,
+        subtitle = stringReference("Now earning in the ETH Enhanced Yield Vault"),
+        chip = apyChip,
         rows = emptyList(),
-        primary = EarnResultButton(resourceReference(R.string.common_got_it), EarnFlowExit.Done),
-        secondary = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken),
+        primary = goToYield,
+        secondary = goToToken,
     )
 
     private fun provideTestModels(): List<ToTxStatusModel> {
@@ -247,9 +301,7 @@ internal class VaultResultsTest {
                 expected = EarnTxStatus(
                     status = TxInfo.TransactionStatus.Failed,
                     detail = EarnStatusDetail.Returned,
-                    result = withdrawError(
-                        "Your funds are safe and still earning in the vault. Please try again later.",
-                    ),
+                    result = withdrawReturned(),
                 ),
             ),
             ToTxStatusModel(
@@ -269,7 +321,8 @@ internal class VaultResultsTest {
                     status = TxInfo.TransactionStatus.Failed,
                     detail = EarnStatusDetail.ErrorCode("UNKNOWN"),
                     result = withdrawError(
-                        "Your funds are safe and still earning in the vault. Please try again later.",
+                        "We couldn't complete your withdrawal. " +
+                            "Your funds are safe and still earning in the vault. Please try again later.",
                     ),
                 ),
             ),
@@ -324,42 +377,16 @@ internal class VaultResultsTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-    inner class VaultStepFailedResult {
-
-        @ParameterizedTest
-        @ProvideTestModels
-        fun vaultStepFailedResult(model: StepFailedModel) {
-            // Act
-            val actual = vaultStepFailedResult(model.operation)
-
-            // Assert
-            assertThat(actual).isEqualTo(model.expected)
-        }
-
-        private fun provideTestModels() = listOf(
-            StepFailedModel(operation = VaultOperation.Deposit, expected = depositError()),
-            StepFailedModel(
-                operation = VaultOperation.Withdraw,
-                expected = withdrawError(
-                    "We couldn't complete your withdrawal. " +
-                        "Your funds are safe and still earning in the vault. Please try again later.",
-                ),
-            ),
-            StepFailedModel(operation = VaultOperation.Unwrap, expected = unwrapError()),
-        )
-    }
-
-    internal data class StepFailedModel(val operation: VaultOperation, val expected: EarnResult)
-
-    @Nested
-    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class VaultWithdrawingResult {
 
         @ParameterizedTest
         @ProvideTestModels
-        fun vaultWithdrawingResult(model: WithdrawingModel) {
+        fun `GIVEN mode WHEN vaultWithdrawingResult THEN checkmark, fiat subtitle and rows`(model: WithdrawingModel) {
+            // Arrange
+            val info = withdrawalInfo(mode = model.mode, expectedBy = model.expectedBy)
+
             // Act
-            val actual = vaultWithdrawingResult(planned, currency, model.mode, model.expectedBy, fee)
+            val actual = vaultWithdrawingResult(planned, currency, info)
 
             // Assert
             assertThat(actual).isEqualTo(
@@ -382,7 +409,40 @@ internal class VaultResultsTest {
                     ),
                     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
                     secondary = null,
+                    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
                     isExplorerShown = true,
+                ),
+            )
+        }
+
+        @Test
+        fun `GIVEN withdrawal sent here WHEN completed THEN result keeps period and fee rows`() {
+            // Arrange
+            val received = BigDecimal("0.25")
+            val info = withdrawalInfo(mode = EarnVaultMode.INSTANT, expectedBy = null)
+            val transaction = transaction(
+                type = EarnVaultTransactionType.WITHDRAW,
+                status = EarnVaultTransactionStatus.COMPLETED,
+                receivedAmount = received,
+                errorCode = EarnVaultTransactionErrorCode.UNKNOWN,
+            )
+
+            // Act
+            val actual = transaction.toTxStatus(currency, VaultTxContext(withdrawal = info))
+
+            // Assert
+            assertThat(actual.result).isEqualTo(
+                withdrawDone(received).copy(
+                    rows = listOf(
+                        EarnRow(
+                            label = resourceReference(R.string.earn_withdrawal_result_period),
+                            value = EarnValue.Text(resourceReference(R.string.earn_product_details_usually_instant)),
+                        ),
+                        EarnRow(
+                            label = resourceReference(R.string.common_network_fee_title),
+                            value = EarnValue.Text(stringReference(formattedFee)),
+                        ),
+                    ),
                 ),
             )
         }
@@ -413,4 +473,8 @@ internal class VaultResultsTest {
         val expectedBy: Instant?,
         val period: TextReference,
     )
+
+    private companion object {
+        const val VAULT_NAME = "ETH Enhanced Yield"
+    }
 }

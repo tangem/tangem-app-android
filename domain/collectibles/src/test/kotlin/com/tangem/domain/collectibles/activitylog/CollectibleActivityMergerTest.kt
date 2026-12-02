@@ -25,6 +25,7 @@ internal class CollectibleActivityMergerTest {
                 id = "in",
                 occurredAt = incoming.occurredAt,
                 txId = "in",
+                txHash = "in",
                 amount = incoming.amount,
                 fromAddress = "sender",
             ),
@@ -32,6 +33,7 @@ internal class CollectibleActivityMergerTest {
                 id = "out",
                 occurredAt = outgoing.occurredAt,
                 txId = "out",
+                txHash = "out",
                 amount = outgoing.amount,
                 toAddress = "recipient",
             ),
@@ -46,6 +48,7 @@ internal class CollectibleActivityMergerTest {
             id = "tx-uuid",
             occurredAt = purchaseTransfer.occurredAt,
             txId = "purchase",
+            txHash = "purchase",
             amount = BigDecimal("51"),
             machineName = "Pokemon 50",
         )
@@ -65,6 +68,7 @@ internal class CollectibleActivityMergerTest {
             id = "tx-uuid",
             occurredAt = transfer.occurredAt,
             txId = "abc",
+            txHash = "abc",
             amount = BigDecimal("51"),
             machineName = "Pokemon 50",
         )
@@ -85,6 +89,7 @@ internal class CollectibleActivityMergerTest {
             id = "nft",
             occurredAt = NOW.minus(Duration.ofMinutes(20)),
             txId = "nft-tx",
+            txHash = "nft-tx",
             card = CollectibleActivityEvent.Card(year = "2024", serialNumber = "1", cardName = "Pikachu"),
             insuredValue = null,
         )

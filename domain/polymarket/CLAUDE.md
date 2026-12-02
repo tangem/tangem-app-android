@@ -10,8 +10,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - **Owner EOA** — `m/44'/60'/999899'/0/0`, signs everything. Hardened, no network: onboarding needs nothing in the
   portfolio. Must match iOS and the SDK byte for byte.
 - **Deposit wallet** — CREATE2 proxy on Polygon from the owner EOA. Holds the funds; `maker`/`signer` of orders.
-- **`walletId`** = `UserWalletId.stringValue`. BFF correlation key only (`wallet-id` header on every call), never a
-  derivation input, never sent to the bridge.
+- **`walletId`** = `UserWalletId.stringValue`. BFF correlation key only: the `wallet-id` header on every call, never a
+  query or body field, never a derivation input, never sent to the bridge.
 - Onboarding falls back to one read by `ownerAddress` only when the `walletId` read is `NOT_CREATED` or fails:
   wallets deployed before the BFF bound them to a wallet id are found only so.
 
@@ -43,6 +43,7 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 ## Onboarding
 
 - `PolymarketWalletStatus.UNKNOWN` = keep polling. The run has no deadline and resumes from the reported status.
+- A status poll that fails on the network or with a `5xx` is skipped; the fourth such failure in a row ends the run.
 - Credentials: derive first, create only on "no key yet".
 - `PolymarketOnboardedStore` follows backend reads: `READY_TO_TRADE` records, `NOT_CREATED` clears, others keep.
 - Fast trading asked for with a run is authorized in its one tap: the session key authorization is signed on `n+1`

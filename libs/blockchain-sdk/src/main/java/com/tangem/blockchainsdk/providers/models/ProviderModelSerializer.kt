@@ -1,6 +1,5 @@
-package com.tangem.blockchainsdk.providers.dev
+package com.tangem.blockchainsdk.providers.models
 
-import com.tangem.blockchainsdk.providers.models.ProviderModel
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -17,8 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * Stores [ProviderModel] the way Moshi's polymorphic adapter did: the `"type"` label goes first, an unknown label
- * reads as [ProviderModel.UnsupportedType], which itself can't be written.
+ * Reads and writes [ProviderModel] the way Moshi's polymorphic adapter does: the `"type"` label goes first, an unknown
+ * label reads as [ProviderModel.UnsupportedType], which itself can't be written.
  */
 internal object ProviderModelSerializer : KSerializer<ProviderModel> {
 

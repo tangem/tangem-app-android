@@ -1,7 +1,10 @@
+@file:RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
+
 package com.tangem.core.remote.moshi
 
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.adapters.EnumJsonAdapter
+import com.tangem.utils.annotations.RemoveWithToggle
 
 /**
  * Creates a Moshi adapter for enum types with support for unknown enum values.
