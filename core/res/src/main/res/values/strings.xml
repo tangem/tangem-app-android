@@ -1943,6 +1943,7 @@
   <string name="money_account_balance_unavailable_title">Balance unavailable</string>
   <string name="money_account_banner_proceed">Proceed</string>
   <string name="money_account_close_account">Close account</string>
+  <string name="money_account_eur_main_name">EUR account</string>
   <string name="money_account_main_details_button">Details</string>
   <string name="money_account_main_name">USD account</string>
   <string name="money_account_main_status_action_required">Action required</string>
@@ -3790,6 +3791,7 @@
   <string name="tangempay_declined_reason_9">card locked</string>
   <string name="tangempay_declined_reason_reason">Reason</string>
   <string name="tangempay_digital_card">Digital card</string>
+  <string name="tangempay_eurc_on_base_network">EURC on Base network</string>
   <string name="tangempay_factory_settings_warning_title">I understand that I will completely lose access to my Tangem Pay Card and all funds on it without the possibility of recovery</string>
   <string name="tangempay_failed_to_issue_card">Failed to issue card</string>
   <string name="tangempay_failed_to_issue_card_retry_description">A technical error has occurred. Please try again by tapping the button below.</string>
