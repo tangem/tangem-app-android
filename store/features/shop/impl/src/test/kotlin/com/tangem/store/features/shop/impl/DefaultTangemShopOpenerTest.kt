@@ -14,6 +14,7 @@ import com.tangem.utils.annotations.RemoveWithToggle
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -108,7 +109,7 @@ internal class DefaultTangemShopOpenerTest {
     }
 
     @Test
-    fun `GIVEN extra codes and no load tracking WHEN open THEN the shop opens untracked with codes kept`() = runTest {
+    fun `GIVEN extra codes and no load tracking WHEN open THEN the shop opens and the codes are removed`() = runTest {
         // Arrange
         coEvery { shopPromoCodesRepository.getExtraPromoCodes() } returns EXTRA_CODES
         coEvery { trackedUrlOpener.open(URL, any()) } returns false
@@ -118,8 +119,10 @@ internal class DefaultTangemShopOpenerTest {
 
         // Assert
         assertThat(isOpened).isTrue()
-        verify(exactly = 1) { urlOpener.openUrl(URL) }
-        coVerify(exactly = 0) { shopPromoCodesRepository.removeExtraPromoCodes(any()) }
+        coVerifyOrder {
+            urlOpener.openUrl(URL)
+            shopPromoCodesRepository.removeExtraPromoCodes(EXTRA_CODES)
+        }
     }
 
     @Test

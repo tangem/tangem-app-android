@@ -18,7 +18,8 @@ import javax.inject.Singleton
 
 /**
  * Extra promo codes are dropped only after the shop page has loaded: the shop moves them into its cookies while
- * loading, so a page that never loaded leaves them for the next opening.
+ * loading, so a page that never loaded leaves them for the next opening. A page whose load can't be tracked drops
+ * them right after opening, or they would be sent with every later opening.
  */
 @Singleton
 internal class DefaultTangemShopOpener @Inject constructor(
@@ -69,8 +70,9 @@ internal class DefaultTangemShopOpener @Inject constructor(
 
         val isTracked = trackedUrlOpener.open(url) { result -> onPageLoadResult(result, extraPromoCodes) }
         if (!isTracked) {
-            TangemLogger.i("The shop page load can't be tracked, keeping the codes")
+            TangemLogger.i("The shop page load can't be tracked, removing the codes after opening")
             urlOpener.openUrl(url)
+            shopPromoCodesRepository.removeExtraPromoCodes(extraPromoCodes)
         }
     }
 
