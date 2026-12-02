@@ -166,9 +166,10 @@ class PolymarketDepositWalletLock(
 
         override fun hold(by: Busy, deadline: String): Hold {
             check(isOpen) { "The deposit wallet section has ended" }
-            val predecessor = liveHold(userWalletId)?.takeIf { it.by == replacing }
-            val held = listOfNotNull(deadline, predecessor?.deadline).maxBy { it.toLongOrNull() ?: Long.MIN_VALUE }
-            return HoldImpl(userWalletId = userWalletId, by = by, deadline = held, predecessor = predecessor)
+            check(replacing == null || by == replacing) { "Only a hold of the replaced kind can replace it" }
+            val replaced = liveHold(userWalletId)?.takeIf { it.by == replacing }
+            val held = listOfNotNull(deadline, replaced?.deadline).maxBy { it.toLongOrNull() ?: Long.MIN_VALUE }
+            return HoldImpl(userWalletId = userWalletId, by = by, deadline = held, isReplacement = replaced != null)
                 .also { holds[userWalletId] = it }
         }
     }
@@ -177,17 +178,13 @@ class PolymarketDepositWalletLock(
         private val userWalletId: UserWalletId,
         val by: Busy,
         val deadline: String,
-        private val predecessor: HoldImpl?,
+        private val isReplacement: Boolean,
     ) : Hold {
 
         fun isLive(): Boolean = !PolymarketRelayerDeadline.isExpired(deadline = deadline, nowMillis = clock.millis())
 
         override fun release() {
-            if (predecessor?.isLive() == true) {
-                holds.replace(userWalletId, this, predecessor)
-            } else {
-                holds.remove(userWalletId, this)
-            }
+            if (!isReplacement) holds.remove(userWalletId, this)
         }
 
         override fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean) {

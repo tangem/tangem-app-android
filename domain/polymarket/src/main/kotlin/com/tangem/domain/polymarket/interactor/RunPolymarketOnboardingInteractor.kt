@@ -86,6 +86,7 @@ class RunPolymarketOnboardingInteractor(
 
     private val approvalsSender = OnceLinkedApprovalsSender(
         submitApprovals = submitApprovals,
+        getWalletStatus = getWalletStatus,
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
         nowMillis = nowMillis,
@@ -299,9 +300,7 @@ class RunPolymarketOnboardingInteractor(
             if (reportFailure(current)) return
             awaitStatus(addresses, PolymarketWalletStatus.READY_TO_TRADE, from = current) ?: return
         } finally {
-            approvalsHold?.releaseWhen(POLL_INTERVAL_MILLIS.milliseconds) {
-                getWalletStatus(addresses).getOrNull()?.status == PolymarketWalletStatus.READY_TO_TRADE
-            }
+            approvalsHold?.let { hold -> approvalsSender.releaseOnceReady(addresses, hold) }
         }
         finish(addresses, activeCredentials, isNewAccount = isNewAccount)
     }
@@ -476,6 +475,7 @@ private class SubmittedApprovals(val status: PolymarketWalletStatus, val hold: P
 
 private class OnceLinkedApprovalsSender(
     private val submitApprovals: SubmitApprovalsUseCase,
+    private val getWalletStatus: GetPolymarketWalletStatusUseCase,
     private val walletRelinker: PolymarketWalletRelinker,
     private val depositWalletLock: PolymarketDepositWalletLock,
     private val nowMillis: () -> Long,
@@ -488,10 +488,18 @@ private class OnceLinkedApprovalsSender(
         .withBatchOrBusy(addresses.userWalletId, replacing = PolymarketDepositWalletLock.Busy.APPROVALS) {
             val hold = hold(by = PolymarketDepositWalletLock.Busy.APPROVALS, deadline = approvals.payload.deadline)
             submit(addresses, approvals)
-                .onLeft { error -> if (error.isDefiniteRefusal()) hold.release() }
+                .onLeft { error ->
+                    if (error.isDefiniteRefusal()) hold.release() else releaseOnceReady(addresses, hold)
+                }
                 .map { status -> SubmittedApprovals(status = status, hold = hold) }
         }
         .getOrElse { by -> PolymarketOnboardingError.WalletBusy(by).left() }
+
+    fun releaseOnceReady(addresses: PolymarketAddresses, hold: PolymarketDepositWalletLock.Hold) {
+        hold.releaseWhen(READY_POLL_INTERVAL) {
+            getWalletStatus(addresses).getOrNull()?.status == PolymarketWalletStatus.READY_TO_TRADE
+        }
+    }
 
     private suspend fun submit(
         addresses: PolymarketAddresses,
@@ -514,5 +522,6 @@ private class OnceLinkedApprovalsSender(
 
     private companion object {
         val UNLINKED = PolymarketOnboardingError.Wallet(PolymarketWalletError.WalletNotAuthorized)
+        val READY_POLL_INTERVAL = 2_500.milliseconds
     }
 }

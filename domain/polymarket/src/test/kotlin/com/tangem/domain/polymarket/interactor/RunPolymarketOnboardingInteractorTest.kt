@@ -256,12 +256,11 @@ internal class RunPolymarketOnboardingInteractorTest {
         }
 
         @Test
-        fun `GIVEN an earlier run holds the wallet with approvals WHEN a retry is refused THEN the earlier hold stays`() =
+        fun `GIVEN an earlier run holds the wallet with approvals WHEN a retry is refused THEN the wallet stays held`() =
             runTest {
                 // Arrange
                 val lock = lock()
-                val earlierDeadlineMillis = 300_000L
-                val earlierDeadline = ((NOW_MILLIS + earlierDeadlineMillis) / 1_000).toString()
+                val earlierDeadline = ((NOW_MILLIS + 300_000L) / 1_000).toString()
                 lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.APPROVALS, earlierDeadline) }
                 coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
                 coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns
@@ -270,13 +269,35 @@ internal class RunPolymarketOnboardingInteractorTest {
                 // Act
                 useCaseOn(lock)(USER_WALLET_ID).toList()
                 val heldAfterRefusal = lock.heldBy(USER_WALLET_ID)
-                advanceTimeBy(earlierDeadlineMillis - currentTime - 1_000)
-                val heldBeforeEarlierDeadline = lock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(APPROVALS_DEADLINE_WINDOW_MILLIS - currentTime - 1_000)
+                val heldBeforeLaterDeadline = lock.heldBy(USER_WALLET_ID)
                 advanceTimeBy(1_000)
 
                 // Assert
                 assertThat(heldAfterRefusal).isEqualTo(Busy.APPROVALS)
-                assertThat(heldBeforeEarlierDeadline).isEqualTo(Busy.APPROVALS)
+                assertThat(heldBeforeLaterDeadline).isEqualTo(Busy.APPROVALS)
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
+
+        @Test
+        fun `GIVEN the approvals submit is unanswered WHEN the wallet becomes ready to trade THEN it is freed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                var status = PolymarketWalletStatus.DEPLOYED
+                coEvery { getWalletStatus(ADDRESSES) } coAnswers { walletState(status).right() }
+                coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returns PolymarketOnboardingError.Network.left()
+                useCaseOn(lock)(USER_WALLET_ID).toList()
+                runCurrent()
+                val heldWhileDeployed = lock.heldBy(USER_WALLET_ID)
+
+                // Act
+                status = PolymarketWalletStatus.READY_TO_TRADE
+                advanceTimeBy(POLL_INTERVAL_MILLIS)
+                runCurrent()
+
+                // Assert
+                assertThat(heldWhileDeployed).isEqualTo(Busy.APPROVALS)
                 assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
             }
 
