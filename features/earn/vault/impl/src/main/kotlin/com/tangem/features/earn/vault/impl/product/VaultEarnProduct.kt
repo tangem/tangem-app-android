@@ -35,7 +35,9 @@ import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
+import com.tangem.features.earn.vault.impl.supplier.lastKnown
 import com.tangem.utils.logging.TangemLogger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -64,6 +67,7 @@ internal class VaultEarnProduct @Inject constructor(
     private val toggles: EarnFeatureToggles,
     private val stateMapper: VaultStateMapper,
     private val summaryConverter: VaultSummaryConverter,
+    private val lockTicks: VaultLockTicks,
 ) : EarnProduct {
 
     override val id: EarnProductId = ID
@@ -118,7 +122,7 @@ internal class VaultEarnProduct @Inject constructor(
                 .distinctUntilChanged()
                 .shareIn(scope = this, started = SharingStarted.Eagerly, replay = 1)
 
-            combine(lookups, minimumOf(lookups, params)) { lookup, minimum ->
+            combine(lookups, minimumOf(lookups, params), lockTicksOf(lookups)) { lookup, minimum, _ ->
                 when {
                     lookup !is MarketLookup.Done -> EarnProductState.Loading
                     lookup.state != null && minimum == Minimum.Pending -> EarnProductState.Loading
@@ -129,6 +133,12 @@ internal class VaultEarnProduct @Inject constructor(
                 .collect(::send)
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun lockTicksOf(lookups: Flow<MarketLookup>): Flow<Unit> = lookups
+        .map { (it as? MarketLookup.Done)?.state?.position?.lastKnown()?.unitsLockedUntil }
+        .distinctUntilChanged()
+        .flatMapLatest(lockTicks::of)
 
     /** Pending until the first answer, which [VaultMinDeposit] gives within its timeout; retried while unknown */
     private fun minimumOf(lookups: Flow<MarketLookup>, params: EarnProduct.Params): Flow<Minimum> = lookups

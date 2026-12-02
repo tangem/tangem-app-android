@@ -9,10 +9,8 @@ import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.features.earn.product.api.rate.formatEarnPercent
 import java.math.BigDecimal
-import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.DurationUnit
 
 private const val ETH_SYMBOL = "ETH"
 
@@ -72,7 +70,7 @@ private fun takeItBackText(market: EarnVaultMarket): TextReference {
 internal fun EarnVaultMarket.lockText(): TextReference? = unitLock.takeIf(Duration::isPositive)?.toLockText()
 
 private fun Duration.toLockText(): TextReference = if (this < 1.hours) {
-    VaultTexts.minutes(ceil(toDouble(DurationUnit.MINUTES)).toInt())
+    VaultTexts.minutes(toWholeMinutesUp())
 } else {
     VaultTexts.hours(toWholeHoursUp())
 }

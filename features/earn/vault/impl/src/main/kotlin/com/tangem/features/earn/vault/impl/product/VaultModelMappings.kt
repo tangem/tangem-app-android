@@ -24,3 +24,5 @@ internal fun EarnVaultRisk.toEarnRisk(): EarnRisk? = when (this) {
 
 /** Rounded up so that a payout or an unlock is never promised earlier than the vault allows */
 internal fun Duration.toWholeHoursUp(): Int = ceil(toDouble(DurationUnit.HOURS)).toInt()
+
+internal fun Duration.toWholeMinutesUp(): Int = ceil(toDouble(DurationUnit.MINUTES)).toInt()

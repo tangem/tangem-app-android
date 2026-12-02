@@ -35,6 +35,7 @@ import com.tangem.features.earn.vault.impl.apy.VaultApyHistoryLoader
 import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketKey
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
+import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
@@ -69,6 +70,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class VaultEarnProductTest {
@@ -85,6 +88,7 @@ internal class VaultEarnProductTest {
 
     private val stateMapper: VaultStateMapper = mockk()
     private val summaryConverter: VaultSummaryConverter = mockk()
+    private var clockMillis: () -> Long = { START.toEpochMilliseconds() }
 
     private val product = VaultEarnProduct(
         vaultSupplier = vaultSupplier,
@@ -94,6 +98,7 @@ internal class VaultEarnProductTest {
         toggles = toggles,
         stateMapper = stateMapper,
         summaryConverter = summaryConverter,
+        lockTicks = VaultLockTicks(timeProvider = { clockMillis() }),
     )
 
     private val marketA = marketState(vaultId = "a", performanceFee = BigDecimal("0.1"))
@@ -112,6 +117,7 @@ internal class VaultEarnProductTest {
             stateMapper,
             summaryConverter,
         )
+        clockMillis = { START.toEpochMilliseconds() }
         every { toggles.isGauntletVaultEnabled } returns true
         every { vaultSupplier(userWalletId) } returns flowOf(snapshot)
         coEvery { minDeposit.of(userWalletId, eth) } returns MIN_DEPOSIT
@@ -285,6 +291,29 @@ internal class VaultEarnProductTest {
             assertThat(actual.filterIsInstance<EarnProductState.Ready>())
                 .containsExactly(mappedState(marketB, minDeposit = MIN_DEPOSIT))
         }
+
+        @Test
+        fun `GIVEN units locked for 2 min 30 s WHEN state THEN mapped again on each minute boundary until unlock`() =
+            runTest {
+                // Arrange
+                clockMillis = { START.toEpochMilliseconds() + currentTime }
+                val locked = VaultTestFactory.createMarketState(
+                    currency = eth,
+                    market = MockEarnVault.createMarket(vaultId = "a"),
+                    position = VaultPositionState.Loaded(
+                        VaultTestFactory.createPosition(unitsLockedUntil = START + 2.minutes + 30.seconds),
+                    ),
+                )
+                every { vaultSupplier(userWalletId) } returns flowOf(snapshotOf(locked))
+
+                // Act
+                getEmittedValues(product.state(paramsOf(vaultOfferId("a"))))
+                advanceTimeBy(10.minutes)
+                runCurrent()
+
+                // Assert
+                verify(exactly = 4) { stateMapper.map(locked, MIN_DEPOSIT) }
+            }
 
         @Test
         fun `GIVEN loading snapshot WHEN state THEN Loading`() = runTest {
@@ -554,6 +583,7 @@ internal class VaultEarnProductTest {
 
     private companion object {
         val MIN_DEPOSIT = BigDecimal("0.01")
+        val START: Instant = Instant.parse("2026-11-25T12:00:00Z")
         val OFFER = EarnProductId("vault:a")
         val PERIOD = EarnPeriod(id = "1M", label = stringReference("1M"))
         val NO_HISTORY = EarnApyHistory(points = emptyList(), average = null)
