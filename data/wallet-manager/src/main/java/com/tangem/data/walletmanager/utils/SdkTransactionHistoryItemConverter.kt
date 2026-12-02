@@ -84,20 +84,27 @@ internal class SdkTransactionHistoryItemConverter(
     private fun SdkTransactionHistoryItem.isInternalTransfer(): Boolean =
         type == SdkTransactionHistoryItem.TransactionType.Transfer && fee.value?.isZero() == true
 
+    /**
+
+     * in, the reserve would be netted against the received amount.
+     */
     private fun List<TxInfo.Single>.toMultiTransfer(): List<TxInfo> {
         val yieldExits = filter { it.type is TransactionType.YieldSupply.Exit }
         val yieldSends = filter { it.type is TransactionType.YieldSupply.Send }
-        val merged = filterNot { it.isYieldExitOrSend() }
+        val activations = filter { it.type is TransactionType.AccountActivation }
+        val merged = filterNot { it.isKeptApart() }
 
         return buildList {
             addAll(yieldExits)
             addAll(merged.mergeIfSeveral())
             addAll(yieldSends)
+            addAll(activations)
         }
     }
 
-    private fun TxInfo.Single.isYieldExitOrSend(): Boolean =
-        type is TransactionType.YieldSupply.Exit || type is TransactionType.YieldSupply.Send
+    private fun TxInfo.Single.isKeptApart(): Boolean = type is TransactionType.YieldSupply.Exit ||
+        type is TransactionType.YieldSupply.Send ||
+        type is TransactionType.AccountActivation
 
     private fun List<TxInfo.Single>.mergeIfSeveral(): List<TxInfo> = when (size) {
         0, 1 -> this

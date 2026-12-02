@@ -558,16 +558,18 @@ internal class JointAccountMembersModelTest {
     }
 
     @Test
-    fun `GIVEN invite sheet WHEN share clicked THEN the message is shared`() = runTest {
+    fun `GIVEN invite sheet WHEN share clicked THEN the message is shared and the sheet closes`() = runTest {
         // Arrange
         stub(account = pendingAccount(members = listOf(creator)))
         val model = createModel()
+        val sheets = model.bottomSheetNavigation.trackSlot()
 
         // Act
         model.onShareInviteClick(message = INVITE_MESSAGE)
 
         // Assert
         verify(exactly = 1) { shareManager.shareTrackedText(text = INVITE_MESSAGE) }
+        assertThat(sheets).containsExactly(null)
     }
 
     @Test
@@ -998,9 +1000,10 @@ internal class JointAccountMembersModelTest {
 
         // Act
         model.onPushPermissionResult(PushPermissionResult.Blocked)
+        advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
+        coVerify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
     }
 
     private fun confirmingAccount() = pendingAccount(members = listOf(creator, member))

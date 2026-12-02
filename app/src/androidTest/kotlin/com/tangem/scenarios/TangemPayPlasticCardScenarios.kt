@@ -297,7 +297,7 @@ fun BaseTestCase.showTangemPayOrderedCard() {
 }
 
 fun BaseTestCase.assertTangemPayDeliveryBanner() {
-    step("Assert 'Activate card' button is displayed on the delivery banner") {
+    step("Assert 'I got my card' button is displayed on the delivery banner") {
         awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
             onTangemPayMainScreen { deliveryBannerActivateButton.assertIsDisplayed() }
         }
@@ -311,7 +311,7 @@ fun BaseTestCase.assertTangemPayDeliveryBanner() {
 }
 
 fun BaseTestCase.openTangemPayActivationFromDeliveryBanner() {
-    step("Click on 'Activate card' button on the delivery banner") {
+    step("Click on 'I got my card' button on the delivery banner") {
         onTangemPayMainScreen { deliveryBannerActivateButton.performClick() }
     }
     step("Assert card activation screen is displayed") {
@@ -320,7 +320,7 @@ fun BaseTestCase.openTangemPayActivationFromDeliveryBanner() {
 }
 
 fun BaseTestCase.openTangemPayActivationFromCardPage() {
-    step("Click on 'Activate card' button") {
+    step("Click on 'I got my card' button") {
         onTangemPayCardPageScreen { deliveryActivateButton.performClick() }
     }
     step("Assert card activation screen is displayed") {
@@ -329,8 +329,19 @@ fun BaseTestCase.openTangemPayActivationFromCardPage() {
 }
 
 fun BaseTestCase.assertTangemPayCardActivationScreen() {
-    step("Assert 'Activate card' header is displayed") {
-        onTangemPayCardActivationScreen { topBarHeader.assertIsDisplayed() }
+    step("Assert 'Activate your card' title is displayed under the card") {
+        onTangemPayCardActivationScreen { title.assertIsDisplayed() }
+    }
+    step("Assert the top bar has only the 'Close' button") {
+        onTangemPayCardActivationScreen {
+            closeButton.assertIsDisplayed()
+            topBarHeader.assertDoesNotExist()
+        }
+    }
+    step("Assert the activation description is displayed under the title") {
+        onTangemPayCardActivationScreen {
+            hint.assertTextEquals(getResourceString(CoreResR.string.tangempay_activate_card_description))
+        }
     }
     step("Assert last digits input is displayed") {
         onTangemPayCardActivationScreen { lastDigitsInput.assertIsDisplayed() }
@@ -338,14 +349,7 @@ fun BaseTestCase.assertTangemPayCardActivationScreen() {
 }
 
 fun BaseTestCase.assertTangemPayCardActivationInitialState() {
-    step("Assert 'Activate card' header is displayed") {
-        onTangemPayCardActivationScreen { topBarHeader.assertIsDisplayed() }
-    }
-    step("Assert 'Enter last 4 digits' hint is displayed") {
-        onTangemPayCardActivationScreen {
-            hint.assertTextEquals(getResourceString(CoreResR.string.tangempay_card_activation_description))
-        }
-    }
+    assertTangemPayCardActivationScreen()
     step("Assert 'Continue' button is disabled") {
         onTangemPayCardActivationScreen { continueButton.assertIsNotEnabled() }
     }
@@ -385,14 +389,21 @@ fun BaseTestCase.closeTangemPayCardActivation() {
     }
 }
 
-fun BaseTestCase.assertTangemPayPlasticDeliveryState(email: String) {
-    step("Assert delivery description with '$email' is displayed") {
-        awaitSuccess { onTangemPayCardPageScreen { deliveryDescription(email).assertIsDisplayed() } }
+fun BaseTestCase.assertTangemPayPlasticOnItsWayState() {
+    step("Assert 'Your card is on its way' title is displayed") {
+        awaitSuccess { onTangemPayCardPageScreen { onItsWayTitle.assertIsDisplayed() } }
     }
-    step("Assert 'Contact support' and 'Activate card' buttons are displayed") {
+    step("Assert 'I got my card' button is displayed") {
+        onTangemPayCardPageScreen { deliveryActivateButton.assertIsDisplayed() }
+    }
+    step("Assert 'Contact support' button is not displayed") {
+        onTangemPayCardPageScreen { deliveryContactSupportButton.assertDoesNotExist() }
+    }
+    step("Assert 'Details', 'PIN code' and 'Actions' buttons are not displayed") {
         onTangemPayCardPageScreen {
-            deliveryContactSupportButton.assertIsDisplayed()
-            deliveryActivateButton.assertIsDisplayed()
+            showDetailsButton.assertDoesNotExist()
+            changePinRow.assertDoesNotExist()
+            actionsButton.assertDoesNotExist()
         }
     }
 }
@@ -400,7 +411,7 @@ fun BaseTestCase.assertTangemPayPlasticDeliveryState(email: String) {
 fun BaseTestCase.assertTangemPayPlasticCardActivated(lastDigits: String) {
     step("Assert card management of the activated card is displayed") {
         awaitSuccess(timeoutMillis = WAIT_UNTIL_TIMEOUT_LONG) {
-            onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() }
+            onTangemPayCardPageScreen { actionsButton.assertIsDisplayed() }
         }
     }
     step("Assert the card ending with '$lastDigits' is displayed") {
@@ -426,7 +437,7 @@ fun BaseTestCase.openTangemPayCardAwaitingActivation() {
         awaitSuccess { onTangemPayMainScreen { cardAwaitingActivationTile.assertIsDisplayed() } }
         onTangemPayMainScreen { cardAwaitingActivationTile.performClick() }
     }
-    step("Assert card page 'Activate card' button is displayed") {
+    step("Assert card page 'I got my card' button is displayed") {
         awaitSuccess { onTangemPayCardPageScreen { deliveryActivateButton.assertIsDisplayed() } }
     }
 }
@@ -441,10 +452,8 @@ fun BaseTestCase.returnToTangemPayPaymentAccount() {
 }
 
 fun BaseTestCase.openTangemPayReplacePlasticSheet() {
-    step("Click on 'More' button") {
-        onTangemPayCardPageScreen { moreButton.performClick() }
-    }
-    step("Click on 'Replace card' menu item") {
+    openTangemPayCardActionsMenu()
+    step("Click on 'Replace' menu item") {
         awaitSuccess { onTangemPayCardPageScreen { replaceCardMenuItem.assertIsDisplayed() } }
         onTangemPayCardPageScreen { replaceCardMenuItem.performClick() }
     }

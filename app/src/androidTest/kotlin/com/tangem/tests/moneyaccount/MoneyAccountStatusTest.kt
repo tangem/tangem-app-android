@@ -49,14 +49,14 @@ class MoneyAccountStatusTest : BaseTestCase() {
         getResourceString(CoreResR.string.money_account_main_status_dialog_activating_title)
 
     @AllureId("13366")
-    @DisplayName("Money account: the active account tile on Main reads 'ACH'")
+    @DisplayName("Money account: the active account tile on Main reads 'Yield mode disabled'")
     @Test
-    fun activeAccountTileShowsAchSubtitleTest() {
+    fun activeAccountTileShowsYieldModeSubtitleTest() {
         val usdcBalanceFractionalCentsState = "FractionalCents"
         val usdcBalanceAfterDepositState = "AfterDeposit"
         val balanceRoundedDown = "$25.99"
         val accountName = getResourceString(CoreResR.string.money_account_main_name)
-        val achSubtitle = getResourceString(CoreResR.string.money_account_main_status_active_v2)
+        val yieldModeSubtitle = getResourceString(CoreResR.string.money_account_main_status_yield_mode_disabled)
         val refreshedBalance = "$35.00"
 
         setupHooks().run {
@@ -76,15 +76,15 @@ class MoneyAccountStatusTest : BaseTestCase() {
             step("Assert 'Money account' row shows '$accountName'") {
                 onMoneyAccountScreen { mainRowWithText(accountName).assertIsDisplayed() }
             }
-            step("Assert 'Money account' row shows '$achSubtitle'") {
-                onMoneyAccountScreen { mainRowWithText(achSubtitle).assertIsDisplayed() }
+            step("Assert 'Money account' row shows '$yieldModeSubtitle'") {
+                onMoneyAccountScreen { mainRowWithText(yieldModeSubtitle).assertIsDisplayed() }
             }
             step("Set WireMock scenario '$usdcBalanceScenario' to '$usdcBalanceAfterDepositState'") {
                 setWireMockScenarioState(usdcBalanceScenario, usdcBalanceAfterDepositState)
             }
             step("Refresh 'Main' screen") { refreshMainUntilMoneyAccountBalance(refreshedBalance) }
-            step("Assert 'Money account' row still shows '$achSubtitle'") {
-                onMoneyAccountScreen { mainRowWithText(achSubtitle).assertIsDisplayed() }
+            step("Assert 'Money account' row still shows '$yieldModeSubtitle'") {
+                onMoneyAccountScreen { mainRowWithText(yieldModeSubtitle).assertIsDisplayed() }
             }
         }
     }

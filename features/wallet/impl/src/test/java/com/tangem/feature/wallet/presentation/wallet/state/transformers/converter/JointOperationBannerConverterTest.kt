@@ -53,7 +53,7 @@ internal class JointOperationBannerConverterTest {
         assertThat(banner.title).isEqualTo(
             resourceReference(
                 id = CoreUiR.string.joint_operation_banner_title,
-                formatArgs = wrappedList(stringReference("Jacob"), "Ethereum"),
+                formatArgs = wrappedList(stringReference("Jacob"), "ETH"),
             ),
         )
         assertThat(banner.progress).isEqualTo(SignatureProgressUM(collected = 1, total = 3))
@@ -68,7 +68,7 @@ internal class JointOperationBannerConverterTest {
         assertThat(actual.single().banner.title).isEqualTo(
             resourceReference(
                 id = CoreUiR.string.joint_operation_banner_title_own,
-                formatArgs = wrappedList("Ethereum"),
+                formatArgs = wrappedList("ETH"),
             ),
         )
     }
@@ -135,7 +135,7 @@ internal class JointOperationBannerConverterTest {
             .isEqualTo(
                 resourceReference(
                     id = CoreUiR.string.joint_operation_banner_title,
-                    formatArgs = wrappedList(stringReference("0x333...3333"), "Ethereum"),
+                    formatArgs = wrappedList(stringReference("0x333...3333"), "ETH"),
                 ),
             )
     }
@@ -155,7 +155,7 @@ internal class JointOperationBannerConverterTest {
                 id = CoreUiR.string.joint_operation_banner_title,
                 formatArgs = wrappedList(
                     resourceReference(CoreUiR.string.joint_account_invite_members_member),
-                    "Ethereum",
+                    "ETH",
                 ),
             ),
         )
