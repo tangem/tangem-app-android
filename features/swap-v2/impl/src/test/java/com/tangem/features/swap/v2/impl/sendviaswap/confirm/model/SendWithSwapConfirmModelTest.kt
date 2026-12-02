@@ -44,10 +44,12 @@ import com.tangem.features.send.api.analytics.CommonSendAnalyticEvents.SendScree
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationTextFieldUM
 import com.tangem.features.send.api.subcomponents.destination.entity.DestinationUM
 import com.tangem.features.send.api.subcomponents.feeSelector.FeeSelectorReloadTrigger
+import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeItem
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateListener
 import com.tangem.features.send.api.subcomponents.notifications.SendNotificationsUpdateTrigger
 import com.tangem.features.swap.v2.api.subcomponents.SwapAmountUpdateTrigger
+import com.tangem.features.swap.v2.impl.SendWithSwapFeatureToggles
 import com.tangem.features.swap.v2.impl.amount.SwapAmountReduceTrigger
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountFieldUM
 import com.tangem.features.swap.v2.impl.amount.entity.SwapAmountUM
@@ -66,15 +68,18 @@ import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -108,6 +113,7 @@ internal class SendWithSwapConfirmModelTest {
     private val getAccountCurrencyByAddressUseCase: GetAccountCurrencyByAddressUseCase = mockk(relaxed = true)
     private val backupErrorWarningSender: BackupErrorWarningSender = mockk(relaxed = true)
     private val swapAmountReduceTrigger: SwapAmountReduceTrigger = mockk(relaxed = true)
+    private val sendWithSwapFeatureToggles: SendWithSwapFeatureToggles = mockk(relaxed = true)
     private val swapAmountUpdateTrigger: SwapAmountUpdateTrigger = mockk(relaxed = true)
     private val feeSelectorReloadTrigger: FeeSelectorReloadTrigger = mockk(relaxed = true)
     private val swapAlertFactory: SwapAlertFactory = mockk(relaxed = true)
@@ -160,6 +166,7 @@ internal class SendWithSwapConfirmModelTest {
             getAccountCurrencyByAddressUseCase,
             backupErrorWarningSender,
             swapAmountReduceTrigger,
+            sendWithSwapFeatureToggles,
             swapAmountUpdateTrigger,
             feeSelectorReloadTrigger,
             swapAlertFactory,
@@ -207,7 +214,59 @@ internal class SendWithSwapConfirmModelTest {
                 )
                 model.onDestroy()
             }
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN edited state WHEN updateEditedState THEN fee reloaded only for a changed amount under the toggle`(
+            case: EditedAmountCase,
+        ) = runTest {
+            // Arrange
+            every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns case.isToggleOn
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.updateEditedState(
+                defaultSendWithSwapUM.copy(amountUM = contentAmountUM(enteredFromAmount = case.editedAmount)),
+            )
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = case.expectedReloads) { feeSelectorReloadTrigger.triggerLoadingState() }
+            coVerify(exactly = case.expectedReloads) { feeSelectorReloadTrigger.triggerUpdate(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN toggle on AND amount changed WHEN updateEditedState THEN fee set to Loading before reload`() =
+            runTest {
+                // Arrange
+                every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns true
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.updateEditedState(
+                    defaultSendWithSwapUM.copy(amountUM = contentAmountUM(enteredFromAmount = BigDecimal("2.5"))),
+                )
+                advanceUntilIdle()
+
+                // Assert
+                coVerifyOrder {
+                    feeSelectorReloadTrigger.triggerLoadingState()
+                    feeSelectorReloadTrigger.triggerUpdate(any())
+                }
+                model.onDestroy()
+            }
+
+        private fun provideTestModels() = listOf(
+            EditedAmountCase(isToggleOn = true, editedAmount = BigDecimal("2.5"), expectedReloads = 1),
+            EditedAmountCase(isToggleOn = true, editedAmount = ENTERED_FROM_AMOUNT, expectedReloads = 0),
+            EditedAmountCase(isToggleOn = false, editedAmount = BigDecimal("2.5"), expectedReloads = 0),
+        )
     }
+
+    data class EditedAmountCase(val isToggleOn: Boolean, val editedAmount: BigDecimal, val expectedReloads: Int)
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -327,6 +386,445 @@ internal class SendWithSwapConfirmModelTest {
     }
 
     @Nested
+    inner class FeeAdjustedRequote {
+
+        private val fundedPrimaryStatus: CryptoCurrencyStatus = mockk(relaxed = true) {
+            every { currency } returns primaryCurrencyStatus.currency
+            every { value.amount } returns ENTERED_FROM_AMOUNT
+        }
+
+        @BeforeEach
+        fun setUp() {
+            every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns true
+            coEvery {
+                isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+            } returns true.right()
+        }
+
+        @Test
+        fun `GIVEN max entered AND fee from the same balance WHEN fee loaded THEN balance minus the fee is quoted`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+                advanceUntilIdle()
+
+                // Act
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    swapAmountReduceTrigger.triggerFeeAdjustedQuote(match { it?.compareTo(BigDecimal("1.49")) == 0 })
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN cut amount quoted WHEN the entered amount fits again THEN the entered amount is quoted`() = runTest {
+            // Arrange
+            val model = createModel(
+                testScope = this,
+                sendWithSwapUM = defaultSendWithSwapUM.copy(
+                    amountUM = contentAmountUM(enteredFromAmount = BigDecimal("1.0"))
+                        .withFeeAdjustedQuote(BigDecimal("0.99")),
+                ),
+                primaryStatus = fundedPrimaryStatus,
+            )
+            advanceUntilIdle()
+
+            // Act
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) { swapAmountReduceTrigger.triggerFeeAdjustedQuote(null) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN toggle off AND max entered WHEN fee loaded THEN nothing is re-quoted`() = runTest {
+            // Arrange
+            every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns false
+            val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+            advanceUntilIdle()
+
+            // Act
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 0) { swapAmountReduceTrigger.triggerFeeAdjustedQuote(any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN max entered AND cut not yet quoted WHEN primary button built THEN disabled`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+            advanceUntilIdle()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Act
+            val button = model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true))
+
+            // Assert
+            assertThat(button.isEnabled).isFalse()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN cut requested AND quote still for the entered amount WHEN primary button built THEN disabled`() =
+            runTest {
+                // Arrange
+                val model = createModel(
+                    testScope = this,
+                    sendWithSwapUM = defaultSendWithSwapUM.copy(
+                        amountUM = contentAmountUM().withFeeAdjustedQuote(BigDecimal("1.49")),
+                    ),
+                    primaryStatus = fundedPrimaryStatus,
+                )
+                advanceUntilIdle()
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+
+                // Act
+                val button = model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true))
+
+                // Assert
+                assertThat(button.isEnabled).isFalse()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN max entered AND cut quoted WHEN primary button built THEN enabled`() = runTest {
+            // Arrange
+            val cutQuote = contentQuote(fromAmount = BigDecimal("1.49"), toAmount = BigDecimal.ONE)
+            val model = createModel(
+                testScope = this,
+                sendWithSwapUM = defaultSendWithSwapUM.copy(
+                    amountUM = contentAmountUM(selectedQuote = cutQuote).withFeeAdjustedQuote(BigDecimal("1.49")),
+                ),
+                primaryStatus = fundedPrimaryStatus,
+            )
+            advanceUntilIdle()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Act
+            val button = model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true))
+
+            // Assert
+            assertThat(button.isEnabled).isTrue()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN subtract availability changed after the fee WHEN send clicked THEN cut is re-quoted and not sent`() =
+            runTest {
+                // Arrange
+                stubBackupCheckPassed()
+                coEvery {
+                    isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+                } returns false.right()
+                val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+                advanceUntilIdle()
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+                coEvery {
+                    isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+                } returns true.right()
+
+                // Act
+                model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true)).onClick()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    swapAmountReduceTrigger.triggerFeeAdjustedQuote(match { it?.compareTo(BigDecimal("1.49")) == 0 })
+                }
+                coVerify(exactly = 0) {
+                    swapTransactionSender.sendTransaction(any(), any(), any(), any(), any(), any(), any())
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN max entered AND cut quoted WHEN send clicked THEN transaction is sent`() = runTest {
+            // Arrange
+            stubBackupCheckPassed()
+            val cutQuote = contentQuote(fromAmount = BigDecimal("1.49"), toAmount = BigDecimal.ONE)
+            val model = createModel(
+                testScope = this,
+                sendWithSwapUM = defaultSendWithSwapUM.copy(
+                    amountUM = contentAmountUM(selectedQuote = cutQuote).withFeeAdjustedQuote(BigDecimal("1.49")),
+                ),
+                primaryStatus = fundedPrimaryStatus,
+            )
+            advanceUntilIdle()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Act
+            model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true)).onClick()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 1) {
+                swapTransactionSender.sendTransaction(any(), any(), any(), any(), any(), any(), any())
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN amount edited to max AND fee unchanged WHEN fee reloads through Loading THEN cut is re-quoted`() =
+            runTest {
+                // Arrange
+                val model = createModel(
+                    testScope = this,
+                    sendWithSwapUM = defaultSendWithSwapUM.copy(
+                        amountUM = contentAmountUM(enteredFromAmount = BigDecimal.ONE),
+                    ),
+                    primaryStatus = fundedPrimaryStatus,
+                )
+                advanceUntilIdle()
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+
+                // Act
+                model.updateEditedState(defaultSendWithSwapUM.copy(amountUM = contentAmountUM()))
+                model.onFeeResult(FeeSelectorUM.Loading)
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    swapAmountReduceTrigger.triggerFeeAdjustedQuote(match { it?.compareTo(BigDecimal("1.49")) == 0 })
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN cut quote arrives during the availability check WHEN send tapped THEN it sends the cut quote`() =
+            runTest {
+                // Arrange
+                stubBackupCheckPassed()
+                val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+                advanceUntilIdle()
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+                val availabilityCheck = CompletableDeferred<Boolean>()
+                coEvery {
+                    isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+                } coAnswers { availabilityCheck.await().right() }
+                val cutQuote = contentQuote(fromAmount = BigDecimal("1.49"), toAmount = BigDecimal.ONE)
+
+                // Act
+                model.primaryButtonUM(model.uiState.value.confirmUM).onClick()
+                runCurrent()
+                model.onAmountResult(
+                    contentAmountUM(selectedQuote = cutQuote).withFeeAdjustedQuote(BigDecimal("1.49")),
+                )
+                availabilityCheck.complete(true)
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    swapTransactionSender.sendTransaction(
+                        match { it.quote == cutQuote },
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
+                }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN availability check in progress WHEN send tapped twice THEN transaction is sent once`() = runTest {
+            // Arrange
+            stubBackupCheckPassed()
+            val cutQuote = contentQuote(fromAmount = BigDecimal("1.49"), toAmount = BigDecimal.ONE)
+            val model = createModel(
+                testScope = this,
+                sendWithSwapUM = defaultSendWithSwapUM.copy(
+                    amountUM = contentAmountUM(selectedQuote = cutQuote).withFeeAdjustedQuote(BigDecimal("1.49")),
+                    confirmUM = contentConfirmUM().copy(isPrimaryButtonEnabled = true),
+                ),
+                primaryStatus = fundedPrimaryStatus,
+            )
+            advanceUntilIdle()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+            val availabilityCheck = CompletableDeferred<Boolean>()
+            var availabilityChecks = 0
+            coEvery {
+                isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+            } coAnswers {
+                availabilityChecks++
+                availabilityCheck.await().right()
+            }
+
+            // Act
+            model.primaryButtonUM(model.uiState.value.confirmUM).onClick()
+            runCurrent()
+            model.primaryButtonUM(model.uiState.value.confirmUM).onClick()
+            runCurrent()
+            availabilityCheck.complete(true)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(availabilityChecks).isEqualTo(1)
+            coVerify(exactly = 1) {
+                swapTransactionSender.sendTransaction(any(), any(), any(), any(), any(), any(), any())
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN an older availability check finishes last WHEN fee reloaded THEN the newer answer is kept`() =
+            runTest {
+                // Arrange
+                val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+                advanceUntilIdle()
+                val olderCheck = CompletableDeferred<Boolean>()
+                coEvery {
+                    isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+                } coAnswers { olderCheck.await().right() }
+                model.onFeeResult(feeContent(fee = "0.01"))
+                runCurrent()
+                coEvery {
+                    isAmountSubtractAvailableUseCase(userWalletId = any(), currency = any(), maybeGaslessFee = any())
+                } returns true.right()
+                model.onFeeResult(feeContent(fee = "0.01"))
+                advanceUntilIdle()
+
+                // Act
+                olderCheck.complete(false)
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(model.primaryButtonUM(contentConfirmUM().copy(isPrimaryButtonEnabled = true)).isEnabled)
+                    .isFalse()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN max entered WHEN the cut quote arrives THEN Amount Ready is sent once with the requote`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+            advanceUntilIdle()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+            val cutQuote = contentQuote(fromAmount = BigDecimal("1.49"), toAmount = BigDecimal.ONE)
+            val cutAmountUM = contentAmountUM(selectedQuote = cutQuote).withFeeAdjustedQuote(BigDecimal("1.49"))
+
+            // Act
+            model.onAmountResult(cutAmountUM)
+            model.onAmountResult(cutAmountUM)
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    match {
+                        it is SendWithSwapAnalyticEvents.AmountReady &&
+                            it.params - "Duration" == mapOf(
+                                "Provider Type" to "CEX",
+                                "Fee Token" to "Coin",
+                                "Reduced" to "Yes",
+                                "Requotes" to "1",
+                            )
+                    },
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN cut quote requested but not arrived WHEN fee loaded THEN Amount Ready is not sent`() = runTest {
+            // Arrange
+            val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+            advanceUntilIdle()
+
+            // Act
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 0) { analyticsEventHandler.send(match { it is SendWithSwapAnalyticEvents.AmountReady }) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN fee loads and the quote arrives THEN no timing events are sent`() = runTest {
+            // Arrange
+            every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns false
+            coEvery {
+                estimateFeeUseCase(amount = any(), userWallet = any(), cryptoCurrencyStatus = any())
+            } returns commonTransactionFee.right()
+            val model = createModel(testScope = this, primaryStatus = fundedPrimaryStatus)
+            advanceUntilIdle()
+
+            // Act
+            model.loadFee()
+            model.onFeeResult(feeContent(fee = "0.01"))
+            advanceUntilIdle()
+            model.onAmountResult(contentAmountUM())
+
+            // Assert
+            verify(exactly = 0) {
+                analyticsEventHandler.send(
+                    match {
+                        it is SendWithSwapAnalyticEvents.AmountReady || it is SendWithSwapAnalyticEvents.FeeLoaded
+                    },
+                )
+            }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN fee estimated WHEN loadFee THEN Fee Loaded is sent with the provider type and result`() = runTest {
+            // Arrange
+            coEvery {
+                estimateFeeUseCase(amount = any(), userWallet = any(), cryptoCurrencyStatus = any())
+            } returns commonTransactionFee.right()
+            val model = createModel(testScope = this)
+
+            // Act
+            model.loadFee()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    match {
+                        it is SendWithSwapAnalyticEvents.FeeLoaded &&
+                            it.params - "Duration" == mapOf(
+                                "Provider Type" to "CEX",
+                                "Fee Token" to "Coin",
+                                "Result" to "OK",
+                            )
+                    },
+                )
+            }
+            model.onDestroy()
+        }
+
+        private fun stubBackupCheckPassed() {
+            every { backupErrorWarningSender.forAddress(any(), any(), any()) } answers {
+                thirdArg<() -> Unit>().invoke()
+            }
+        }
+
+        private fun feeContent(fee: String): FeeSelectorUM.Content {
+            val networkFee = Fee.Common(BlockchainAmount(currencySymbol = "ETH", value = BigDecimal(fee), decimals = 18))
+            return mockk(relaxed = true) { every { selectedFeeItem } returns FeeItem.Market(fee = networkFee) }
+        }
+    }
+
+    @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class ShowEdit {
 
@@ -401,6 +899,35 @@ internal class SendWithSwapConfirmModelTest {
             }
             model.onDestroy()
         }
+
+        @Test
+        fun `GIVEN fee-adjusted quote WHEN loadFee THEN estimated for the entered amount as swap does for CEX`() =
+            runTest {
+                // Arrange
+                every { sendWithSwapFeatureToggles.isFeeForSentAmountEnabled } returns true
+                coEvery {
+                    estimateFeeUseCase(amount = any(), userWallet = any(), cryptoCurrencyStatus = any())
+                } returns commonTransactionFee.right()
+                val model = createModel(
+                    testScope = this,
+                    sendWithSwapUM = defaultSendWithSwapUM.copy(
+                        amountUM = contentAmountUM().withFeeAdjustedQuote(FEE_ADJUSTED_FROM_AMOUNT),
+                    ),
+                )
+
+                // Act
+                model.loadFee()
+
+                // Assert
+                coVerify(exactly = 1) {
+                    estimateFeeUseCase(
+                        amount = ENTERED_FROM_AMOUNT,
+                        userWallet = userWallet,
+                        cryptoCurrencyStatus = primaryCurrencyStatus,
+                    )
+                }
+                model.onDestroy()
+            }
 
         @Test
         fun `GIVEN CEX quote and estimation fails WHEN loadFee THEN returns estimation error`() = runTest {
@@ -602,6 +1129,7 @@ internal class SendWithSwapConfirmModelTest {
         testScope: TestScope,
         sendWithSwapUM: SendWithSwapUM = defaultSendWithSwapUM,
         callback: SendWithSwapConfirmComponent.ModelCallback = mockk(relaxed = true),
+        primaryStatus: CryptoCurrencyStatus = primaryCurrencyStatus,
     ): SendWithSwapConfirmModel {
         val params = SendWithSwapConfirmComponent.Params(
             sendWithSwapUM = sendWithSwapUM,
@@ -611,7 +1139,7 @@ internal class SendWithSwapConfirmModelTest {
             appCurrency = AppCurrency.Default,
             swapDirection = SwapDirection.Direct,
             isBalanceHidingFlow = MutableStateFlow(false),
-            primaryCryptoCurrencyStatusFlow = MutableStateFlow(primaryCurrencyStatus),
+            primaryCryptoCurrencyStatusFlow = MutableStateFlow(primaryStatus),
             primaryFeePaidCurrencyStatusFlow = MutableStateFlow(primaryCurrencyStatus),
             accountFlow = MutableStateFlow<Account?>(null),
             isAccountModeFlow = MutableStateFlow(false),
@@ -641,6 +1169,7 @@ internal class SendWithSwapConfirmModelTest {
             swapAlertFactory = swapAlertFactory,
             analyticsEventHandler = analyticsEventHandler,
             appScope = TestAppCoroutineScope(testScope),
+            sendWithSwapFeatureToggles = sendWithSwapFeatureToggles,
             swapTransactionSenderFactory = swapTransactionSenderFactory,
             paramsContainer = MutableParamsContainer(value = params),
         )
@@ -667,6 +1196,9 @@ internal class SendWithSwapConfirmModelTest {
         appCurrency = AppCurrency.Default,
         isShowBestRateAnimation = false,
     )
+
+    private fun SwapAmountUM.Content.withFeeAdjustedQuote(amount: BigDecimal): SwapAmountUM.Content =
+        copy(feeAdjustedQuote = SwapAmountUM.FeeAdjustedQuote(key = requireNotNull(feeAdjustedQuoteKey), amount = amount))
 
     private fun contentDestinationUM(address: String): DestinationUM.Content = DestinationUM.Content(
         isPrimaryButtonEnabled = true,
@@ -735,5 +1267,6 @@ internal class SendWithSwapConfirmModelTest {
     private companion object {
         const val ANALYTICS_CATEGORY = "Token / Send"
         val ENTERED_FROM_AMOUNT = BigDecimal("1.5")
+        val FEE_ADJUSTED_FROM_AMOUNT = BigDecimal("1.49")
     }
 }

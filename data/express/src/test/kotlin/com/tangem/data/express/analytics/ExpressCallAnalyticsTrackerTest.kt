@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class ExpressCallAnalyticsTrackerTest {
@@ -37,6 +38,9 @@ internal class ExpressCallAnalyticsTrackerTest {
         clearMocks(analyticsEventHandler, featureTogglesManager)
         every {
             featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED)
+        } returns true
+        every {
+            featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED)
         } returns true
         nowMillis = 0L
         tracker = ExpressCallAnalyticsTracker(
@@ -121,6 +125,34 @@ internal class ExpressCallAnalyticsTrackerTest {
         verify(exactly = 0) { analyticsEventHandler.send(any()) }
     }
 
+    @ParameterizedTest
+    @EnumSource(Flow::class)
+    fun `GIVEN only the other flow's toggle on WHEN call tracked THEN nothing is sent`(flow: Flow) = runTest {
+        // Arrange
+        every { featureTogglesManager.isFeatureEnabled(any()) } returns true
+        every { featureTogglesManager.isFeatureEnabled(flow.expectedToggle()) } returns false
+
+        // Act
+        tracker.track(quoteCall(providerId = "changelly").copy(flow = flow)) { ApiResponse.Success(data = "quote") }
+
+        // Assert
+        verify(exactly = 0) { analyticsEventHandler.send(any()) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Flow::class)
+    fun `GIVEN only the flow's own toggle on WHEN call tracked THEN it is sent`(flow: Flow) = runTest {
+        // Arrange
+        every { featureTogglesManager.isFeatureEnabled(any()) } returns false
+        every { featureTogglesManager.isFeatureEnabled(flow.expectedToggle()) } returns true
+
+        // Act
+        tracker.track(quoteCall(providerId = "changelly").copy(flow = flow)) { ApiResponse.Success(data = "quote") }
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(any()) }
+    }
+
     @Test
     fun `GIVEN call sent WHEN same provider and endpoint called within 60 s THEN only the first is sent`() = runTest {
         // Arrange
@@ -197,6 +229,11 @@ internal class ExpressCallAnalyticsTrackerTest {
             // Assert
             assertThat(event.captured.params["Flow"]).isEqualTo("Send With Swap")
         }
+
+    private fun Flow.expectedToggle(): FeatureToggles = when (this) {
+        Flow.SWAP -> FeatureToggles.AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED
+        Flow.SEND_WITH_SWAP -> FeatureToggles.AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED
+    }
 
     private fun quoteCall(providerId: String) = ExpressCall(
         flow = Flow.SWAP,
