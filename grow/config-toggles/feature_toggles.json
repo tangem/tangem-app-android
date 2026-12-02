@@ -82,5 +82,9 @@
     {
         "name": "AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED",
         "version": "undefined"
+    },
+    {
+        "name": "AND_16208_SEND_WITH_SWAP_FEE_FOR_SENT_AMOUNT_ENABLED",
+        "version": "undefined"
     }
 ]
