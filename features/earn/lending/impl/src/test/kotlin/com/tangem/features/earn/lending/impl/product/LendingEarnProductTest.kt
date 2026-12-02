@@ -43,6 +43,7 @@ import com.tangem.features.earn.product.api.product.EarnPosition
 import com.tangem.features.earn.product.api.product.EarnPositionState
 import com.tangem.features.earn.product.api.product.EarnPositionSummary
 import com.tangem.features.earn.product.api.product.EarnProduct
+import com.tangem.features.earn.product.api.product.EarnProductCard
 import com.tangem.features.earn.product.api.product.EarnProductState
 import com.tangem.features.earn.product.api.product.EarnProductSummary
 import com.tangem.features.earn.product.api.product.EarnRisk
@@ -706,6 +707,10 @@ internal class LendingEarnProductTest {
         position = position,
         source = StatusSource.ACTUAL,
         onClickAction = onClickAction,
+        card = EarnProductCard(
+            label = resourceReference(R.string.earn_yield_picker_card_lending_label),
+            withdrawals = resourceReference(R.string.earn_yield_picker_card_instant_withdrawals),
+        ),
     )
 
     private fun snapshotOf(state: LendingAssetState) =
