@@ -1,11 +1,13 @@
 package com.tangem.features.feed.components.market.details.portfolioblock.model
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.abtests.manager.ABTestTarget
 import com.tangem.core.abtests.manager.ABTestsManager
 import com.tangem.test.core.ProvideTestModels
 import io.mockk.clearMocks
-import io.mockk.every
+import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -23,9 +25,15 @@ internal class GetMarketsAddFundsButtonVariantUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN cached value WHEN invoke THEN only treatment shows the new buttons`(model: VariantModel) {
+    fun `GIVEN device variant WHEN invoke THEN only treatment shows the new buttons`(model: VariantModel) = runTest {
         // Arrange
-        every { abTestsManager.getCachedValue("twi_1975_markets_add_funds_button") } returns model.cachedValue
+        coEvery {
+            abTestsManager.getValue(
+                key = "twi_1975_markets_add_funds_button",
+                defaultValue = "control",
+                target = ABTestTarget.Device,
+            )
+        } returns model.value
 
         // Act
         val actual = useCase()
@@ -35,11 +43,10 @@ internal class GetMarketsAddFundsButtonVariantUseCaseTest {
     }
 
     private fun provideTestModels() = listOf(
-        VariantModel(cachedValue = "treatment", expected = MarketsAddFundsButtonVariant.TREATMENT),
-        VariantModel(cachedValue = "control", expected = MarketsAddFundsButtonVariant.CONTROL),
-        VariantModel(cachedValue = "unknown", expected = MarketsAddFundsButtonVariant.CONTROL),
-        VariantModel(cachedValue = null, expected = MarketsAddFundsButtonVariant.CONTROL),
+        VariantModel(value = "treatment", expected = MarketsAddFundsButtonVariant.TREATMENT),
+        VariantModel(value = "control", expected = MarketsAddFundsButtonVariant.CONTROL),
+        VariantModel(value = "unknown", expected = MarketsAddFundsButtonVariant.CONTROL),
     )
 
-    data class VariantModel(val cachedValue: String?, val expected: MarketsAddFundsButtonVariant)
+    data class VariantModel(val value: String, val expected: MarketsAddFundsButtonVariant)
 }

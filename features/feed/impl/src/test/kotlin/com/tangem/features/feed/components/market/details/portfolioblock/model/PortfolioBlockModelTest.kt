@@ -29,6 +29,7 @@ import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -84,7 +85,7 @@ internal class PortfolioBlockModelTest {
             getWalletsUseCase,
             analyticsEventHandler,
         )
-        every { getVariant() } returns MarketsAddFundsButtonVariant.TREATMENT
+        coEvery { getVariant() } returns MarketsAddFundsButtonVariant.TREATMENT
         every { getWalletsUseCase() } returns flowOf(listOf(wallet))
         every { swapSupportResolver.observe(any()) } returns flowOf(SwapSupport.SUPPORTED)
         every { getUserWalletUseCase.invokeFlow(WALLET_ID) } returns flowOf(wallet.right())
@@ -97,7 +98,7 @@ internal class PortfolioBlockModelTest {
     fun state(model: StateModel) = runTest {
         // Arrange
         givenToggle(model.isGetAndSwapEnabled)
-        every { getVariant() } returns model.variant
+        coEvery { getVariant() } returns model.variant
         every { swapSupportResolver.observe(any()) } returns flowOf(model.swapSupport)
         givenHoldings(model.holdings)
 
@@ -248,7 +249,7 @@ internal class PortfolioBlockModelTest {
 
             // Assert
             assertThat(actual).isInstanceOf(PortfolioBlockUM.Content::class.java)
-            verify(exactly = 0) { getVariant() }
+            coVerify(exactly = 0) { getVariant() }
         }
 
     @Test
@@ -262,7 +263,7 @@ internal class PortfolioBlockModelTest {
 
         // Assert
         assertThat(actual).isInstanceOf(PortfolioBlockUM.Unsupported::class.java)
-        verify(exactly = 0) { getVariant() }
+        coVerify(exactly = 0) { getVariant() }
     }
 
     @Test
@@ -280,6 +281,20 @@ internal class PortfolioBlockModelTest {
 
         // Assert
         assertThat(actual).isInstanceOf(PortfolioBlockUM.GetToken::class.java)
+    }
+
+    @Test
+    fun `GIVEN the block rebuilt several times WHEN loaded THEN the experiment is read once`() = runTest {
+        // Arrange
+        givenToggle(isEnabled = true)
+        givenHoldings(listOf(status(BigDecimal.ONE)))
+        every { getBalanceHidingSettingsUseCase.isBalanceHidden() } returns flowOf(false, true, false)
+
+        // Act
+        loadState()
+
+        // Assert
+        coVerify(exactly = 1) { getVariant() }
     }
 
     @Test

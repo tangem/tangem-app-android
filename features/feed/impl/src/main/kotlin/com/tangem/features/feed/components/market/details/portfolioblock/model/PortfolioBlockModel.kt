@@ -78,7 +78,7 @@ internal class PortfolioBlockModel @Inject constructor(
     private val currencyRawId: CryptoCurrency.RawID = params.token.id
     private val parentRouter: PortfolioBlockParentClickIntents? = params.parentRouter
     private val isGetAndSwapToggleOn = feedFeatureToggles.isGetAndSwapPortfolioBlockEnabled
-    private val isTreatment by lazy { getMarketsAddFundsButtonVariant() == MarketsAddFundsButtonVariant.TREATMENT }
+    private var variant: MarketsAddFundsButtonVariant? = null
     private val analyticsEventBuilder = MarketDetailsAnalyticsEvent.EventBuilder(token = params.token)
 
     private val tokenIcon: CurrencyIconState = CurrencyIconState.CoinIcon(
@@ -150,12 +150,17 @@ internal class PortfolioBlockModel @Inject constructor(
                 isEligibleForGetAndSwap = isEligibleForGetAndSwap,
             )
         }.flatMapLatest { snapshot ->
-            if (snapshot.isEligibleForGetAndSwap && snapshot.isBlockShown && isTreatment) {
+            if (snapshot.isEligibleForGetAndSwap && snapshot.isBlockShown && isTreatment()) {
                 getAndSwapStateFlow(snapshot)
             } else {
                 flowOf(buildState(snapshot.portfolios, snapshot.appCurrency, snapshot.isBalanceHidden))
             }
         }.distinctUntilChanged()
+    }
+
+    private suspend fun isTreatment(): Boolean {
+        val resolved = variant ?: getMarketsAddFundsButtonVariant().also { variant = it }
+        return resolved == MarketsAddFundsButtonVariant.TREATMENT
     }
 
     private fun isEligibleForGetAndSwapFlow(): Flow<Boolean> {
