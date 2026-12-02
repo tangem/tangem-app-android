@@ -8,7 +8,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.PolymarketSessionKeyRepository
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
@@ -87,7 +89,11 @@ internal class ManagePolymarketSessionKeyInteractorTest {
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase = mockk()
     private val deriveApiCredentials: DeriveApiCredentialsUseCase = mockk()
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
-    private val depositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations)
+    private val depositWalletLock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = FakePredictionWithdrawalStore(),
+        appScope = TestScope(),
+    )
     private val walletRelinker: PolymarketWalletRelinker = mockk()
 
     @BeforeEach
@@ -680,7 +686,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(batch).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batch).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(isBatchRun).isFalse()
                 enabling.join()
             }
@@ -1454,7 +1460,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 advanceUntilIdle()
 
                 // Assert
-                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+                assertThat(claim).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
                 coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) }
                 renewing.join()
             }
@@ -1538,7 +1544,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(testScheduler.currentTime).isLessThan(FOLLOW_UP_DEADLINE_MILLIS + RELAY_POLL_MILLIS)
                 assertThat(progress).containsExactly(
@@ -1582,7 +1588,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -2668,7 +2674,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
                 // Assert
-                assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+                assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
                 assertThat(batchAfterDeadline).isEqualTo(Unit.right())
                 assertThat(progress.last()).isEqualTo(
                     PolymarketSessionKeyProgress.Finished(
@@ -2953,7 +2959,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             val batchAfterDeadline = depositWalletLock.withBatchOrBusy(USER_WALLET_ID) {}
 
             // Assert
-            assertThat(batchBeforeDeadline).isEqualTo(PolymarketDepositWalletLock.Busy.left())
+            assertThat(batchBeforeDeadline).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
             assertThat(batchAfterDeadline).isEqualTo(Unit.right())
             assertThat(progress.last()).isEqualTo(
                 PolymarketSessionKeyProgress.Finished(
