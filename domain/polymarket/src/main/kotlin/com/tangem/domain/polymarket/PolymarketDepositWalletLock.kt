@@ -21,7 +21,7 @@ class PolymarketDepositWalletLock(
     private val pendingAuthorizations: PolymarketPendingAuthorizationStore,
     private val withdrawals: PredictionWithdrawalStore,
     private val appScope: CoroutineScope,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     private val holders = ConcurrentHashMap<UserWalletId, MutableStateFlow<Holder?>>()

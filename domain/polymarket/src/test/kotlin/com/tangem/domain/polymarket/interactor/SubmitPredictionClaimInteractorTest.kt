@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.time.Clock
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -64,6 +65,7 @@ internal class SubmitPredictionClaimInteractorTest {
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = FakePredictionWithdrawalStore(),
         appScope = TestScope(),
+        clock = Clock.systemUTC(),
     )
 
     private val interactor = SubmitPredictionClaimInteractor(
@@ -435,6 +437,21 @@ internal class SubmitPredictionClaimInteractorTest {
             assertThat(actual)
                 .isEqualTo(PredictionClaimFailure.SigningFailed(PolymarketSigningError.UserCancelled).left())
             coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the server time differs from the phone WHEN claimed THEN the batch deadline is ten minutes past the server time`() =
+        runTest {
+            // Arrange
+            nowMillis = SERVER_MILLIS
+
+            // Act
+            interactor.claim(params())
+
+            // Assert
+            coVerify(exactly = 1) {
+                signer.signRelayedBatch(USER_WALLET_ID, match { it.deadline == (SERVER_MILLIS / 1000 + 600).toString() })
+            }
         }
 
     @Test
@@ -1209,6 +1226,7 @@ internal class SubmitPredictionClaimInteractorTest {
         const val SIGNATURE = "0xsignature"
         const val NOW_MILLIS = 1_787_346_200_000L
         const val DEADLINE_MILLIS = 600_000L
+        const val SERVER_MILLIS = 4_000_000_000_000L
         const val ASSET_POSITION_WORD = "3011e4ede0f6befa0ad3f571001d3e1ffeef3d4af78c3112aaac90416e3a4300"
         val CALL = PolymarketApprovalCall(
             target = "0xada2005600dec949baf300f4c6120000bdb6eaab",

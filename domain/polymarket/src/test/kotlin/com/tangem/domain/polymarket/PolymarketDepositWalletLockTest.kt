@@ -36,7 +36,12 @@ internal class PolymarketDepositWalletLockTest {
 
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
     private val withdrawals = FakePredictionWithdrawalStore()
-    private val lock = PolymarketDepositWalletLock(pendingAuthorizations, withdrawals, appScope = TestScope())
+    private val lock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = withdrawals,
+        appScope = TestScope(),
+        clock = Clock.systemUTC(),
+    )
 
     @Test
     fun `GIVEN a session key operation holds the wallet WHEN a batch starts THEN it is busy at once`() = runTest {

@@ -580,6 +580,7 @@ internal object PolymarketDomainModule {
         codec: PredictionTransferCallCodec,
         depositWalletLock: PolymarketDepositWalletLock,
         walletRelinker: PolymarketWalletRelinker,
+        serverClock: PolymarketServerClock,
     ): SubmitPredictionWithdrawalInteractor = SubmitPredictionWithdrawalInteractor(
         bridgeRepository = bridgeRepository,
         withdrawRepository = withdrawRepository,
@@ -589,6 +590,7 @@ internal object PolymarketDomainModule {
         codec = codec,
         depositWalletLock = depositWalletLock,
         walletRelinker = walletRelinker,
+        clock = serverClock.asClock(),
     )
 
     @Provides
@@ -599,12 +601,14 @@ internal object PolymarketDomainModule {
         positionsRepository: PolymarketPositionsRepository,
         signer: PolymarketTypedDataSigner,
         depositWalletLock: PolymarketDepositWalletLock,
+        serverClock: PolymarketServerClock,
     ): SubmitPredictionClaimInteractor = SubmitPredictionClaimInteractor(
         redeemRepository = redeemRepository,
         polymarketRepository = polymarketRepository,
         positionsRepository = positionsRepository,
         signer = signer,
         depositWalletLock = depositWalletLock,
+        currentTimeMillis = serverClock::nowMillis,
     )
 
     @Provides
