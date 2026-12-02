@@ -773,6 +773,29 @@ internal class SubmitPredictionClaimInteractorTest {
             }
 
         @Test
+        fun `GIVEN an unanswered submit then an unlinked wallet WHEN resubmitted THEN the wallet is free`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.WalletNotAuthorized.left(),
+                    receipt(PredictionClaimState.CONFIRMED).right(),
+                )
+                val refused = interactor.claim(params()).leftOrNull() as PredictionClaimFailure.SignedNotAuthorized
+                val heldAfterRefusal = lock.heldBy(USER_WALLET_ID)
+
+                // Act
+                val actual = interactor.resubmit(params(), refused.batch)
+
+                // Assert
+                assertThat(heldAfterRefusal).isNull()
+                assertThat(actual).isEqualTo(receipt(PredictionClaimState.CONFIRMED).right())
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
+
+        @Test
         fun `GIVEN the poll answers NotFound WHEN claimed THEN the wallet is held until the deadline`() = runTest {
             // Arrange
             val lock = lock()
