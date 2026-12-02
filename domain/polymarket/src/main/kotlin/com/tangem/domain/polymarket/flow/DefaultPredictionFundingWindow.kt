@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
@@ -38,8 +39,16 @@ class DefaultPredictionFundingWindow(
     }
 
     private fun open(userWalletId: UserWalletId, isDeposit: Boolean) {
-        val sent = State.Sent(sentAt = currentTimeMillis(), balanceAtOpen = null, isDeposit = isDeposit)
-        states.update { it + (userWalletId to sent) }
+        val sentAt = currentTimeMillis()
+        val updated = states.updateAndGet { current ->
+            val sent = State.Sent(
+                sentAt = sentAt,
+                balanceAtOpen = null,
+                isDeposit = isDeposit || current[userWalletId]?.isDeposit == true,
+            )
+            current + (userWalletId to sent)
+        }
+        val sent = updated.getValue(userWalletId) as State.Sent
         appScope.launch { snapshotBalance(userWalletId = userWalletId, sent = sent) }
     }
 

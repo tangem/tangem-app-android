@@ -202,6 +202,24 @@ internal class DefaultPredictionAccountStatusFetcherTest {
     }
 
     @ParameterizedTest
+    @MethodSource("provideUnreadBalances")
+    fun `GIVEN the balance read fails WHEN invoke THEN a launch deposits scan follows the error`(
+        model: UnreadBalanceModel,
+    ) = runTest {
+        // Arrange
+        coEvery { deriveAddresses.stored(WALLET) } returns ADDRESSES
+        coEvery { getWalletStatus.invoke(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+        coEvery { getBalance.invoke(ADDRESSES) } returns model.error.left()
+        val store = createStore(testScope = this)
+
+        // Act
+        createFetcher(store).invoke(PredictionAccountStatusFetcher.Params(WALLET))
+
+        // Assert
+        verify(exactly = model.expectedScans) { reconcileDeposits.reconcileOncePerLaunch(ADDRESSES) }
+    }
+
+    @ParameterizedTest
     @MethodSource("provideUnusableCredentials")
     fun `GIVEN unusable credentials WHEN invoke THEN no launch deposits scan is requested`(
         error: PolymarketAuthError,
@@ -902,6 +920,15 @@ internal class DefaultPredictionAccountStatusFetcherTest {
         coEvery { getBalance.invoke(ADDRESSES) } returns
             PolymarketBalanceAllowance(balance = balance, allowances = null).right()
     }
+
+    private fun provideUnreadBalances() = listOf(
+        UnreadBalanceModel(error = PolymarketAuthError.Network, expectedScans = 0),
+        UnreadBalanceModel(error = PolymarketAuthError.RateLimited, expectedScans = 0),
+        UnreadBalanceModel(error = PolymarketAuthError.Unknown(httpCode = 500, detail = null), expectedScans = 1),
+        UnreadBalanceModel(error = PolymarketAuthError.Unknown(httpCode = null, detail = null), expectedScans = 1),
+    )
+
+    internal data class UnreadBalanceModel(val error: PolymarketAuthError, val expectedScans: Int)
 
     private fun provideUnusableCredentials() = listOf(
         PolymarketAuthError.KeyNotFound,
