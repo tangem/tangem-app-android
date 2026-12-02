@@ -1,15 +1,21 @@
 package com.tangem.scenarios
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
 import com.tangem.common.BaseTestCase
+import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_LONG
 import com.tangem.common.constants.TestConstants.WAIT_UNTIL_TIMEOUT_VERY_LONG
 import com.tangem.common.extensions.clickAndWaitFor
 import com.tangem.common.extensions.clickWithAssertion
 import com.tangem.common.extensions.isDisplayedSafely
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.settings.repositories.SettingsRepository
 import com.tangem.screens.*
 import com.tangem.tap.domain.sdk.mocks.MockContent
 import com.tangem.tap.domain.sdk.mocks.MockProvider
 import io.qameta.allure.kotlin.Allure.step
+import kotlinx.coroutines.runBlocking
 
 private fun BaseTestCase.chooseHardwareWalletInAddWalletSheet() {
     step("Assert 'Add wallet' sheet is displayed") {
@@ -184,3 +190,19 @@ fun BaseTestCase.addMissingReceiveTokenToWallet(token: String, recipientWalletNa
 }
 
 private const val SYNC_ADDRESSES_CLICK_ATTEMPTS = 2
+
+@OptIn(ExperimentalTestApi::class)
+fun BaseTestCase.clickWalletOnWelcomeScreen(walletName: String) {
+    composeTestRule.waitUntilAtLeastOneExists(hasText(walletName), timeoutMillis = WAIT_UNTIL_TIMEOUT)
+    onWelcomeScreen { walletItem(walletName).performClick() }
+}
+
+fun BaseTestCase.lockWalletsByAutoLockTimer(
+    userWalletsListRepository: UserWalletsListRepository,
+    settingsRepository: SettingsRepository,
+) {
+    runBlocking {
+        userWalletsListRepository.lockAllWallets().onLeft { throw AssertionError("Unable to lock wallets: $it") }
+        settingsRepository.setShouldOpenWelcomeScreenOnResume(value = true)
+    }
+}

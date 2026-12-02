@@ -2,7 +2,7 @@ package com.tangem.features.txhistory.joint.operation.model
 
 import arrow.core.Either
 import arrow.core.getOrElse
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.supplier.SingleAccountListSupplier
 import com.tangem.domain.addressbook.usecase.IsAddressBookCompatibleUseCase
 import com.tangem.domain.jointaccount.fetcher.SingleJointAccountListFetcher
@@ -248,7 +248,7 @@ internal class JointOperationDelegate @Inject constructor(
         ) ?: return null
 
         return JointOperationSnapshot.Finished(
-            tx = JointOperationTx(operation = operation, transfer = transfer, txInfo = null),
+            tx = JointOperationTx.Transfer(operation = operation, transfer = transfer, txInfo = null),
             signatures = finishedSigners.signatures(jointAccount = jointAccount, operation = operation),
         )
     }

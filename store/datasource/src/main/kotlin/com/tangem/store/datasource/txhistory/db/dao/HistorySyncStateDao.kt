@@ -59,6 +59,15 @@ interface HistorySyncStateDao {
 
     @Query(
         """
+        DELETE FROM history_sync_state
+        WHERE substr(type, 1, length(:typePrefix)) = :typePrefix
+          AND user_wallet_id IN (:userWalletIds)
+        """,
+    )
+    suspend fun deleteByTypePrefix(typePrefix: String, userWalletIds: List<String>)
+
+    @Query(
+        """
         SELECT *
         FROM history_sync_state
         WHERE type = :type

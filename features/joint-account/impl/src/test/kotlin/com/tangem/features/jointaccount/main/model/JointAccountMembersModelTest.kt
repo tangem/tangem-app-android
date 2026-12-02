@@ -9,7 +9,7 @@ import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.common.ui.account.AccountIconUM
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.share.ShareManager
 import com.tangem.core.ui.clipboard.ClipboardManager
@@ -558,16 +558,18 @@ internal class JointAccountMembersModelTest {
     }
 
     @Test
-    fun `GIVEN invite sheet WHEN share clicked THEN the message is shared`() = runTest {
+    fun `GIVEN invite sheet WHEN share clicked THEN the message is shared and the sheet closes`() = runTest {
         // Arrange
         stub(account = pendingAccount(members = listOf(creator)))
         val model = createModel()
+        val sheets = model.bottomSheetNavigation.trackSlot()
 
         // Act
         model.onShareInviteClick(message = INVITE_MESSAGE)
 
         // Assert
         verify(exactly = 1) { shareManager.shareTrackedText(text = INVITE_MESSAGE) }
+        assertThat(sheets).containsExactly(null)
     }
 
     @Test
@@ -998,9 +1000,10 @@ internal class JointAccountMembersModelTest {
 
         // Act
         model.onPushPermissionResult(PushPermissionResult.Blocked)
+        advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
+        coVerify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
     }
 
     private fun confirmingAccount() = pendingAccount(members = listOf(creator, member))

@@ -1,10 +1,12 @@
 package com.tangem.domain.collectibles.activitylog
 
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
+import com.tangem.domain.collectibles.models.CollectibleActivityEventsPage
 import com.tangem.domain.collectibles.models.CollectibleVaultTransfer
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState.NextPage
@@ -29,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -132,33 +135,124 @@ internal class CollectiblesActivityLogManagerTest {
     }
 
     @Test
-    fun `GIVEN more pages WHEN the history is read THEN it reaches back an hour past the oldest transfer`() = runTest {
-        // Arrange
-        val transfers = List(AUTO_LOAD_MORE_TARGET_COUNT) { index ->
-            createTransfer(txHash = "tx$index", minutesAgo = index.toLong())
+    fun `GIVEN more pages WHEN the history is merged THEN it reaches back an hour past the oldest transfer`() =
+        runTest {
+            // Arrange
+            val transfers = List(AUTO_LOAD_MORE_TARGET_COUNT) { index ->
+                createTransfer(txHash = "tx$index", minutesAgo = index.toLong())
+            }
+            val oldestMinutesAgo = (AUTO_LOAD_MORE_TARGET_COUNT - 1).toLong()
+            val inWindow = createHistoryEvent(id = "inWindow", minutesAgo = oldestMinutesAgo + 59)
+            val outOfWindow = createHistoryEvent(id = "outOfWindow", minutesAgo = oldestMinutesAgo + 61)
+            val repository = FakeRepository(
+                firstPages = listOf(BatchFetchResult.Success(transfers, isEmpty = false, isLast = false)),
+                historyPages = listOf(historyPage(inWindow, outOfWindow, nextCursor = "older")),
+            )
+
+            // Act
+            val states = collectStates(repository)
+
+            // Assert
+            val expectedEvents = mergeCollectibleActivity(transfers = transfers, historyEvents = listOf(inWindow))
+            assertThat(states.last()).isEqualTo(content(events = expectedEvents))
         }
-        val repository = FakeRepository(
-            firstPages = listOf(BatchFetchResult.Success(transfers, isEmpty = false, isLast = false)),
-        )
 
-        // Act
-        collectStates(repository)
+    @Test
+    fun `GIVEN the history fails WHEN the transfers load THEN they show unlabelled and the failure is reported`() =
+        runTest {
+            // Arrange
+            val transfer = createTransfer(txHash = "in")
+            val repository = FakeRepository(
+                firstPages = listOf(lastPage(transfer)),
+                historyFailure = CollectiblesError.Api(IllegalStateException("offline")),
+            )
 
-        // Assert
-        val oldest = transfers.minOf(CollectibleVaultTransfer::occurredAt)
-        assertThat(repository.historyFromRequests).containsExactly(oldest.minus(Duration.ofHours(1)))
-    }
+            // Act
+            val states = collectStates(repository)
+
+            // Assert
+            val expectedEvents = mergeCollectibleActivity(transfers = listOf(transfer), historyEvents = emptyList())
+            assertThat(states.last()).isEqualTo(content(events = expectedEvents, isRefreshFailed = true))
+        }
 
     @Test
     fun `GIVEN the last page WHEN the history is read THEN it is read to its beginning`() = runTest {
         // Arrange
-        val repository = FakeRepository(firstPages = listOf(lastPage(createTransfer(txHash = "only"))))
+        val transfer = createTransfer(txHash = "only")
+        val newer = createHistoryEvent(id = "newer", minutesAgo = 0)
+        val older = createHistoryEvent(id = "older", minutesAgo = 10_000)
+        val repository = FakeRepository(
+            firstPages = listOf(lastPage(transfer)),
+            historyPages = listOf(
+                historyPage(newer, nextCursor = "c1"),
+                historyPage(older, nextCursor = null),
+            ),
+        )
 
         // Act
-        collectStates(repository)
+        val states = collectStates(repository)
 
         // Assert
-        assertThat(repository.historyFromRequests).containsExactly(null)
+        assertThat(repository.historyCursorRequests).containsExactly(null, "c1").inOrder()
+        val expectedEvents = mergeCollectibleActivity(transfers = listOf(transfer), historyEvents = listOf(newer, older))
+        assertThat(states.last()).isEqualTo(content(events = expectedEvents))
+    }
+
+    @Test
+    fun `GIVEN the history covers the loaded transfers WHEN the next page loads THEN it is not read again`() =
+        runTest {
+            // Arrange
+            val transfers = List(AUTO_LOAD_MORE_TARGET_COUNT) { index ->
+                createTransfer(txHash = "tx$index", minutesAgo = index.toLong())
+            }
+            val repository = FakeRepository(
+                firstPages = listOf(BatchFetchResult.Success(transfers, isEmpty = false, isLast = false)),
+                nextPages = listOf(
+                    BatchFetchResult.Success(
+                        listOf(createTransfer(txHash = "older", minutesAgo = 60)),
+                        isEmpty = false,
+                        isLast = false,
+                    ),
+                ),
+                historyPages = listOf(
+                    historyPage(createHistoryEvent(id = "old", minutesAgo = 300), nextCursor = "c1"),
+                ),
+            )
+
+            // Act
+            collectStates(repository) { log -> log.loadMore() }
+
+            // Assert
+            assertThat(repository.historyCursorRequests).containsExactly(null)
+        }
+
+    @Test
+    fun `GIVEN a cache whose refresh failed twice WHEN more is asked for again THEN it still refreshes`() = runTest {
+        // Arrange
+        val transfers = List(AUTO_LOAD_MORE_TARGET_COUNT) { index ->
+            createTransfer(txHash = "tx$index", minutesAgo = index.toLong())
+        }
+        val olderTransfer = createTransfer(txHash = "older", minutesAgo = 60)
+        val repository = FakeRepository(
+            cachedEvents = listOf(createEvent(id = "cached")),
+            firstPages = listOf(
+                BatchFetchResult.Error(IllegalStateException("offline")),
+                BatchFetchResult.Error(IllegalStateException("still offline")),
+                BatchFetchResult.Success(transfers, isEmpty = false, isLast = false),
+            ),
+            nextPages = listOf(lastPage(olderTransfer)),
+        )
+
+        // Act
+        val states = collectStates(repository, isFetchImmediate = true) { log ->
+            log.loadMore()
+            log.loadMore()
+        }
+
+        // Assert
+        assertThat(repository.requestedConfigs).hasSize(3)
+        val expectedEvents = mergeCollectibleActivity(transfers = transfers + olderTransfer, historyEvents = emptyList())
+        assertThat(states.last()).isEqualTo(content(events = expectedEvents))
     }
 
     @Test
@@ -275,13 +369,21 @@ internal class CollectiblesActivityLogManagerTest {
         )
     }
 
-    /** @param duringRefresh runs in its own coroutine right after the refresh is asked for, so it sees it under way */
+    /**
+     * @param duringRefresh runs in its own coroutine right after the refresh is asked for, so it sees it under way
+     * @param isFetchImmediate a page fails or loads before any collector sees it loading, as a fast failure does
+     */
     private suspend fun TestScope.collectStates(
         repository: FakeRepository,
         duringRefresh: (suspend (CollectiblesActivityLogManager) -> Unit)? = null,
+        isFetchImmediate: Boolean = false,
         afterLoad: suspend (CollectiblesActivityLogManager) -> Unit = {},
     ): List<CollectiblesActivityLogState> {
-        repository.fetchDispatcher = StandardTestDispatcher(testScheduler)
+        repository.fetchDispatcher = if (isFetchImmediate) {
+            UnconfinedTestDispatcher(testScheduler)
+        } else {
+            StandardTestDispatcher(testScheduler)
+        }
         // advanceUntilIdle() leaves backgroundScope alone, so the log runs in a child scope cancelled at the end
         val logJob = Job()
         val logScope = this + logJob
@@ -329,23 +431,39 @@ internal class CollectiblesActivityLogManagerTest {
         id = id,
         occurredAt = NOW,
         txId = id,
+        txHash = id,
         amount = BigDecimal("10"),
         fromAddress = "sender",
+    )
+
+    private fun historyPage(vararg events: CollectibleActivityEvent, nextCursor: String?) =
+        CollectibleActivityEventsPage(events = events.toList(), nextCursor = nextCursor)
+
+    private fun createHistoryEvent(id: String, minutesAgo: Long) = CollectibleActivityEvent.PackPurchased(
+        id = id,
+        occurredAt = NOW.minus(Duration.ofMinutes(minutesAgo)),
+        txId = id,
+        txHash = id,
+        amount = BigDecimal("51"),
+        machineName = "Machine",
     )
 
     private class FakeRepository(
         private val cachedEvents: List<CollectibleActivityEvent>? = null,
         firstPages: List<BatchFetchResult<List<CollectibleVaultTransfer>>>,
         nextPages: List<BatchFetchResult<List<CollectibleVaultTransfer>>> = emptyList(),
+        historyPages: List<CollectibleActivityEventsPage> = emptyList(),
+        private val historyFailure: CollectiblesError? = null,
     ) : CollectiblesActivityLogRepository {
 
         lateinit var fetchDispatcher: CoroutineDispatcher
         var storedEvents: List<CollectibleActivityEvent>? = null
-        val historyFromRequests = mutableListOf<Instant?>()
+        val historyCursorRequests = mutableListOf<String?>()
         val requestedConfigs = mutableListOf<CollectibleVaultTransfersListConfig>()
 
         private val firstPages = ArrayDeque(firstPages)
         private val nextPages = ArrayDeque(nextPages)
+        private val historyPages = ArrayDeque(historyPages)
 
         override fun getVaultTransfersBatchFlow(
             context: CollectibleVaultTransfersBatchingContext,
@@ -369,12 +487,14 @@ internal class CollectiblesActivityLogManagerTest {
             },
         ).toBatchFlow()
 
-        override suspend fun getHistoryEvents(
+        override suspend fun getHistoryEventsPage(
             userWalletId: UserWalletId,
-            from: Instant?,
-        ): Either<CollectiblesError, List<CollectibleActivityEvent>> {
-            historyFromRequests += from
-            return emptyList<CollectibleActivityEvent>().right()
+            cursor: String?,
+            limit: Int,
+        ): Either<CollectiblesError, CollectibleActivityEventsPage> {
+            historyCursorRequests += cursor
+            historyFailure?.let { error -> return error.left() }
+            return (historyPages.removeFirstOrNull() ?: CollectibleActivityEventsPage(emptyList(), null)).right()
         }
 
         override suspend fun getCachedEvents(userWalletId: UserWalletId) = cachedEvents

@@ -3,7 +3,7 @@ package com.tangem.features.onramp.root
 import com.google.common.truth.Truth.assertThat
 import com.tangem.features.onramp.OnrampFeatureEntry
 import com.tangem.features.onramp.entry.OnrampInnerRoute
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.onramp.model.OnrampSource

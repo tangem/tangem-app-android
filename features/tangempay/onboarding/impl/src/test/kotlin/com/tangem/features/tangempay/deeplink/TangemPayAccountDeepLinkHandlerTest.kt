@@ -1,7 +1,7 @@
 package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -222,9 +222,11 @@ internal class TangemPayAccountDeepLinkHandlerTest {
 
     private fun handle(scope: TestScope, queryParams: Map<String, String> = emptyMap()) =
         TangemPayAccountDeepLinkHandler(
-            userWalletsListRepository = userWalletsListRepository,
-            paymentAccountStatusFetcher = paymentAccountStatusFetcher,
-            paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            paymentAccountDeepLinkResolver = PaymentAccountDeepLinkResolver(
+                userWalletsListRepository = userWalletsListRepository,
+                paymentAccountStatusFetcher = paymentAccountStatusFetcher,
+                paymentAccountStatusSupplier = paymentAccountStatusSupplier,
+            ),
         ).handle(
             DeepLinkRequest(
                 uri = mockk<Uri>(),

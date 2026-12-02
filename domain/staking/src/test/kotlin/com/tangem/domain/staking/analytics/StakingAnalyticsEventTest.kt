@@ -11,9 +11,12 @@ internal class StakingAnalyticsEventTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN source WHEN StakingInfoScreenOpened created THEN Source sent only when present`(model: InfoModel) {
+    fun `GIVEN validators count and source WHEN StakingInfoScreenOpened created THEN each sent only when present`(model: InfoModel) {
         // Act
-        val event = StakingAnalyticsEvent.StakingInfoScreenOpened(validatorsCount = 3, source = model.source)
+        val event = StakingAnalyticsEvent.StakingInfoScreenOpened(
+            validatorsCount = model.validatorsCount,
+            source = model.source,
+        )
 
         // Assert
         assertThat(event.category).isEqualTo("Staking")
@@ -23,16 +26,24 @@ internal class StakingAnalyticsEventTest {
 
     private fun provideTestModels() = listOf(
         InfoModel(
+            validatorsCount = 3,
             source = null,
             expectedParams = mapOf("Validators Count" to "3"),
         ),
         InfoModel(
+            validatorsCount = 3,
             source = AnalyticsParam.ScreensSources.AllServices,
             expectedParams = mapOf("Validators Count" to "3", "Source" to "All Services"),
+        ),
+        InfoModel(
+            validatorsCount = null,
+            source = AnalyticsParam.ScreensSources.AllServices,
+            expectedParams = mapOf("Source" to "All Services"),
         ),
     )
 
     internal data class InfoModel(
+        val validatorsCount: Int?,
         val source: AnalyticsParam.ScreensSources?,
         val expectedParams: Map<String, String>,
     )

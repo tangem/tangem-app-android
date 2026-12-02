@@ -57,6 +57,7 @@ internal fun TangemError.toVaultFailure(): CollectiblesAccountError = when (this
 internal fun SolanaGaslessError.toVaultFailure(): CollectiblesAccountError = when (this) {
     is SolanaGaslessError.MaybeSent -> CollectiblesAccountError.MaybeSent(txHash = signature)
     SolanaGaslessError.Unauthorized,
+    SolanaGaslessError.WalletNotLinked,
     SolanaGaslessError.Disabled,
     is SolanaGaslessError.ServiceUnavailable,
     is SolanaGaslessError.Unknown,

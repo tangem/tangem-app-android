@@ -4,7 +4,7 @@ import androidx.core.net.toUri
 import com.tangem.tap.routing.InitialRoute
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.features.introduction.InitScreenLaunchMode
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.core.navigation.impl.deeplink.DeepLinkHandlerRegistry
 import com.tangem.domain.appsflyer.AppsFlyerDeeplink

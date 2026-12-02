@@ -4,8 +4,8 @@ import android.net.Uri
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.analytics.models.AnalyticsParam
-import com.tangem.core.decompose.navigation.Route
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Route
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.account.models.AccountStatusList
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier

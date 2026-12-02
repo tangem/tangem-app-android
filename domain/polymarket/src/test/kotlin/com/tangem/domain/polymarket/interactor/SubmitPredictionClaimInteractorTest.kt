@@ -7,7 +7,9 @@ import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.core.error.DataError
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
+import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketRedeemRepository
 import com.tangem.domain.polymarket.PolymarketRepository
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
@@ -32,6 +34,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
@@ -47,7 +50,11 @@ internal class SubmitPredictionClaimInteractorTest {
     private val positionsRepository: PolymarketPositionsRepository = mockk()
     private val signer: PolymarketTypedDataSigner = mockk()
     private var nowMillis = NOW_MILLIS
-    private val depositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations)
+    private val depositWalletLock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = FakePredictionWithdrawalStore(),
+        appScope = TestScope(),
+    )
 
     private val interactor = SubmitPredictionClaimInteractor(
         redeemRepository = redeemRepository,
@@ -221,7 +228,7 @@ internal class SubmitPredictionClaimInteractorTest {
             val actual = interactor.resubmit(params(), signedBatch())
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }
             operating.complete(Unit)
         }
@@ -382,7 +389,7 @@ internal class SubmitPredictionClaimInteractorTest {
             val actual = interactor.claim(params())
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { polymarketRepository.getRelayerNonce(any()) }
             coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
             coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }
@@ -399,7 +406,7 @@ internal class SubmitPredictionClaimInteractorTest {
             val actual = interactor.claim(params())
 
             // Assert
-            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy.left())
+            assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.FAST_TRADING_CHANGE).left())
             coVerify(exactly = 0) { polymarketRepository.getRelayerNonce(any()) }
             coVerify(exactly = 0) { signer.signRelayedBatch(any(), any()) }
             coVerify(exactly = 0) { redeemRepository.submit(any(), any()) }

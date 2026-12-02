@@ -98,7 +98,7 @@ internal class TangemPayOrderCardDataModelTest : TangemPayModelTestBase() {
         coEvery { reissuePlasticCard(userWalletId, any(), any(), any(), any()) } coAnswers {
             submitted = arg(n = 3)
             submittedKeys += arg<String>(n = 4)
-            createdOrder(productInstanceId = REISSUED_PRODUCT_INSTANCE_ID).right()
+            Unit.right()
         }
     }
 
@@ -1352,6 +1352,5 @@ internal class TangemPayOrderCardDataModelTest : TangemPayModelTestBase() {
     companion object {
 
         private const val ORDERED_PRODUCT_INSTANCE_ID = "pi-ordered"
-        private const val REISSUED_PRODUCT_INSTANCE_ID = "pi-reissued"
     }
 }

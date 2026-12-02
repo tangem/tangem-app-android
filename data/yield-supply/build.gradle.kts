@@ -52,6 +52,7 @@ dependencies {
     // endregion
 
     // region Domain
+    api(projects.domain.core)
     api(projects.domain.transaction)
     api(projects.domain.walletManager)
     api(projects.domain.yieldSupply)
@@ -70,6 +71,7 @@ dependencies {
 
     // region tests
     testImplementation(deps.arrow.core)
+    testImplementation(deps.kotlin.serialization)
     testImplementation(deps.kotlin.serialization.core)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)

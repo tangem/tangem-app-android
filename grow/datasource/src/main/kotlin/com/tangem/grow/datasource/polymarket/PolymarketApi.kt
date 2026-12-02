@@ -175,8 +175,7 @@ interface PolymarketApi {
      */
     @GET("api/predictions/v1/wallet")
     suspend fun getWalletStatusByWalletId(
-        @Header("wallet-id") walletIdHeader: String,
-        @Query("walletId") walletId: String,
+        @Header("wallet-id") walletId: String,
     ): ApiResponse<PolymarketWalletStatusResponse>
 
     /** @param walletId Tangem wallet id, 64 hex without the `0x` prefix. */

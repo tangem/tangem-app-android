@@ -4,7 +4,7 @@ import androidx.compose.runtime.Stable
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.R as CoreUiR
 import com.tangem.core.ui.extensions.resourceReference
@@ -101,6 +101,7 @@ internal class JointAccountCreationModel @Inject constructor(
             // Dismissing the card session is not a failure: the form stays as it was
             JointAccountFlowError.UserCancelled -> Unit
             JointAccountCreationError.ExistingAccountNotFound,
+            JointAccountCreationError.IndexTakenByAnotherAccount,
             is JointAccountFlowError.InvalidDerivationIndex,
             -> {
                 logger.e(messageString = "Joint account creation failed: $error")

@@ -2,6 +2,7 @@ package com.tangem.store.datasource.jointaccount.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
 /**
  * Request body for `POST /v1/wallets/{walletId}/joint-accounts/confirm`.
@@ -10,6 +11,7 @@ import com.squareup.moshi.JsonClass
  * `0x` + 130 hex chars (65 bytes R‖S‖V, v ∈ {27, 28}); the recovered address must be the owner address of
  * this wallet's slot — every member confirms, the creator included.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ConfirmJointAccountRequest(
     @Json(name = "payload") val payload: Payload,
@@ -21,6 +23,7 @@ data class ConfirmJointAccountRequest(
      *
      * @property safeAddress strictly lower-case — a checksummed copy is a 400
      */
+    @Serializable
     @JsonClass(generateAdapter = true)
     data class Payload(
         @Json(name = "name") val name: String,

@@ -81,6 +81,7 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Test libraries */
+    testImplementation(deps.kotlin.serialization)
     testImplementation(deps.test.junit5)
     testRuntimeOnly(deps.orgJson)
     testImplementation(deps.test.truth)

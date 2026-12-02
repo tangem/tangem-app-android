@@ -1,7 +1,7 @@
 package com.tangem.features.walletconnect.connections.routes
 
 import androidx.compose.runtime.Immutable
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 import com.tangem.domain.models.network.Network
 import kotlinx.serialization.Serializable
 

@@ -3,6 +3,7 @@ package com.tangem.store.datasource.txhistory
 import android.content.Context
 import androidx.room.Room
 import com.tangem.store.datasource.txhistory.db.TxHistoryDatabase
+import com.tangem.store.datasource.txhistory.db.dao.EarnVaultTransactionDao
 import com.tangem.store.datasource.txhistory.db.dao.ExpressHistoryDao
 import com.tangem.store.datasource.txhistory.db.dao.HistoryIndexDao
 import com.tangem.store.datasource.txhistory.db.dao.HistorySyncStateDao
@@ -58,5 +59,9 @@ internal interface TxHistoryModule {
 
         @Provides
         fun provideJointOperationDao(database: TxHistoryDatabase): JointOperationDao = database.jointOperationDao()
+
+        @Provides
+        fun provideEarnVaultTransactionDao(database: TxHistoryDatabase): EarnVaultTransactionDao =
+            database.earnVaultTransactionDao()
     }
 }

@@ -22,6 +22,9 @@ internal class DefaultTangemPayFeatureToggles(
             FeatureToggles.AND_19790_ORDER_FRAMEWORK_CARD_CLOSE_REISSUE_ENABLED,
         )
 
+    override val isPlasticOrderFrameworkEnabled: Boolean
+        get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19789_ORDER_FRAMEWORK_PLASTIC_ENABLED)
+
     override val isCardActionsEnabled: Boolean
         get() = featureTogglesManager.isFeatureEnabled(FeatureToggles.AND_19693_PAY_CARD_ACTIONS_ENABLED)
 

@@ -4,7 +4,7 @@ import arrow.core.getOrElse
 import com.tangem.feature.stories.api.StoriesFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry
 import com.tangem.features.yield.supply.api.YieldSupplyFeatureEntry.AccountKind
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.account.status.provider.NonPortfolioCurrenciesFetcher
 import com.tangem.features.yield.supply.impl.common.YieldSupplyCurrencyStatusResolver
 import com.tangem.utils.logging.TangemLogger

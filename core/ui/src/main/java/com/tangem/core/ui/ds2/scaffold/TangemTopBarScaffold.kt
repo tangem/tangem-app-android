@@ -30,6 +30,8 @@ private enum class ScaffoldSlot { TopBar, Content, Overlay }
  *
  * @param modifier applied to the scaffold root.
  * @param containerColor background behind [content], and what the blur samples.
+ * @param rootBackgroundColor color the screen reports as its root background (blur fallback tint, shadows); set it
+ *   when [containerColor] is translucent and the screen sits over a backdrop drawn by its host.
  * @param topBar bar overlaid on [content]; blurs the content beneath it (usually a top navigation).
  * @param overlay optional chrome drawn above [content] but below [topBar], outside the blur source —
  *   e.g. a band of pinned tabs or a custom fade shared by the bar and the band. Kept out of the haze
@@ -41,6 +43,7 @@ private enum class ScaffoldSlot { TopBar, Content, Overlay }
 fun TangemTopBarScaffold(
     modifier: Modifier = Modifier,
     containerColor: Color = TangemTheme.colors3.bg.primary,
+    rootBackgroundColor: Color = containerColor,
     topBar: @Composable () -> Unit,
     overlay: (@Composable BoxScope.(contentPadding: PaddingValues) -> Unit)? = null,
     content: @Composable BoxScope.(contentPadding: PaddingValues) -> Unit,
@@ -48,7 +51,7 @@ fun TangemTopBarScaffold(
     val systemBars = WindowInsets.systemBars.asPaddingValues()
     val layoutDirection = LocalLayoutDirection.current
 
-    ChangeRootBackgroundColorEffect(color = containerColor)
+    ChangeRootBackgroundColorEffect(color = rootBackgroundColor)
 
     SubcomposeLayout(modifier = modifier) { constraints ->
         val topBarPlaceables = subcompose(ScaffoldSlot.TopBar) {

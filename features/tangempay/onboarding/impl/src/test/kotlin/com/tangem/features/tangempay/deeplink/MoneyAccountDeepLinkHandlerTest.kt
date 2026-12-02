@@ -2,7 +2,7 @@ package com.tangem.features.tangempay.deeplink
 
 import android.net.Uri
 import arrow.core.right
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -164,7 +164,6 @@ internal class MoneyAccountDeepLinkHandlerTest {
         userWalletsListRepository = userWalletsListRepository,
         moneyAccountStatusFetcher = moneyAccountStatusFetcher,
         moneyAccountStatusSupplier = moneyAccountStatusSupplier,
-        onboardDeepLinkHandler = DefaultTangemPayOnboardDeepLinkHandler(),
     ).handle(
         DeepLinkRequest(
             uri = mockk<Uri> { every { this@mockk.toString() } returns LINK },

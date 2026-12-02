@@ -6,7 +6,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.ui.message.DialogMessage
@@ -18,6 +18,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
 import com.tangem.domain.collectibles.CollectiblesAccountError
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.features.collectibles.impl.CollectiblesRoute
 import com.tangem.features.collectibles.impl.R
 import com.tangem.features.collectibles.impl.common.ui.handleRegionStatus
@@ -54,7 +55,9 @@ internal class CollectiblesOnboardingModel @Inject constructor(
 
     val uiState: StateFlow<CollectiblesOnboardingUM>
         field = MutableStateFlow(
-            CollectiblesOnboardingUMConverter().convert(
+            CollectiblesOnboardingUMConverter(
+                isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+            ).convert(
                 value = CollectiblesOnboardingUMConverter.Callbacks(
                     onCloseClick = ::onCloseClick,
                     onCreateAccountClick = ::onCreateAccountClick,

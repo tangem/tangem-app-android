@@ -18,7 +18,7 @@ dependencies {
 
     /** Core */
     implementation(projects.core.analytics.models)
-    implementation(projects.core.decompose)
+    implementation(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)
