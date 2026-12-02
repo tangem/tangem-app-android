@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
 import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
@@ -14,6 +15,7 @@ import com.tangem.domain.polymarket.model.PolymarketWalletStatus
 import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
+import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
 import com.tangem.domain.polymarket.model.PredictionOrderValidationError
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
@@ -174,6 +176,14 @@ internal class PredictionsAnalyticsMappingTest {
                 expectedParams = mapOf("Result" to "Canceled"),
             ),
             failed(
+                error = PolymarketOnboardingError.Signing(
+                    PolymarketSigningError.SessionKey(
+                        PolymarketSessionKeyError.SigningFailed(PolymarketSigningError.UserCancelled),
+                    ),
+                ),
+                expectedParams = mapOf("Result" to "Canceled"),
+            ),
+            failed(
                 error = PolymarketOnboardingError.Signing(PolymarketSigningError.NotDerived),
                 expectedParams = mapOf("Result" to "Failed", "Error Code" to "Derivation"),
             ),
@@ -208,11 +218,23 @@ internal class PredictionsAnalyticsMappingTest {
                 expectedParams = mapOf("Result" to "Failed", "Error Code" to "Server Error"),
             ),
             failed(
+                error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Network),
+                expectedParams = mapOf("Result" to "Failed", "Error Code" to "Server Error"),
+            ),
+            failed(
                 error = PolymarketOnboardingError.Network,
                 expectedParams = mapOf("Result" to "Failed", "Error Code" to "Server Error"),
             ),
             failed(
+                error = PolymarketOnboardingError.Auth(PolymarketAuthError.Network),
+                expectedParams = mapOf("Result" to "Failed", "Error Code" to "Server Error"),
+            ),
+            failed(
                 error = PolymarketOnboardingError.Auth(PolymarketAuthError.InvalidSignature),
+                expectedParams = mapOf("Result" to "Failed", "Error Code" to "Credentials"),
+            ),
+            failed(
+                error = PolymarketOnboardingError.Auth(PolymarketAuthError.RateLimited),
                 expectedParams = mapOf("Result" to "Failed", "Error Code" to "Credentials"),
             ),
             failed(
@@ -268,7 +290,9 @@ internal class PredictionsAnalyticsMappingTest {
 
         private val sampleOrder = PredictionsAnalytics.Order(
             action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category("Sports")),
+            origin = PredictionsAnalytics.OrderOrigin.feed(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+            ),
         )
 
         @ParameterizedTest
@@ -346,7 +370,21 @@ internal class PredictionsAnalyticsMappingTest {
                     expectedParams = base + ("Result" to "Canceled"),
                 ),
                 OrderFailureModel(
+                    failure = PredictionOrderFailure.Signing(
+                        PolymarketSigningError.SessionKey(
+                            PolymarketSessionKeyError.SigningFailed(PolymarketSigningError.UserCancelled),
+                        ),
+                    ),
+                    expectedParams = base + ("Result" to "Canceled"),
+                ),
+                OrderFailureModel(
                     failure = PredictionOrderFailure.Signing(PolymarketSigningError.CardError),
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Not Sent"),
+                ),
+                OrderFailureModel(
+                    failure = PredictionOrderFailure.Signing(
+                        PolymarketSigningError.SessionKey(PolymarketSessionKeyError.KeyMissing),
+                    ),
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Not Sent"),
                 ),
                 OrderFailureModel(
@@ -358,6 +396,66 @@ internal class PredictionsAnalyticsMappingTest {
                         PredictionOrderValidationError.PriceOutOfRange(BigDecimal.TEN),
                     ),
                     expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Not Sent"),
+                ),
+            )
+        }
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class SubmitOrderErrorMapping {
+
+        private val sampleOrder = PredictionsAnalytics.Order(
+            action = PredictionsAnalytics.OrderAction.Buy,
+            origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            ),
+        )
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN PredictionSubmitOrderError WHEN toOrderResultAnalyticsEvent THEN maps to expected event or null`(
+            model: SubmitOrderErrorModel,
+        ) {
+            // Act
+            val actual = model.error.toOrderResultAnalyticsEvent(order = sampleOrder)
+
+            // Assert
+            val expectedId = if (model.expectedParams != null) "[Predictions] Order Result" else null
+            assertThat(actual?.id).isEqualTo(expectedId)
+            assertThat(actual?.params).isEqualTo(model.expectedParams)
+        }
+
+        private fun provideTestModels(): List<SubmitOrderErrorModel> {
+            val base = mapOf("Action" to "Buy", "Source" to "Event Details", "Category" to "Crypto")
+            return listOf(
+                SubmitOrderErrorModel(
+                    error = PredictionSubmitOrderError.SessionKeyUnavailable,
+                    expectedParams = null,
+                ),
+                SubmitOrderErrorModel(
+                    error = PredictionSubmitOrderError.Unanswered(
+                        orderHash = "0xabc",
+                        route = PredictionOrderSigningRoute.Owner,
+                        detail = "timeout",
+                    ),
+                    expectedParams = null,
+                ),
+                SubmitOrderErrorModel(
+                    error = PredictionSubmitOrderError.MarketClosed,
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
+                ),
+                SubmitOrderErrorModel(
+                    error = PredictionSubmitOrderError.NotSigned(
+                        PredictionOrderFailure.Signing(PolymarketSigningError.UserCancelled),
+                    ),
+                    expectedParams = base + ("Result" to "Canceled"),
+                ),
+                SubmitOrderErrorModel(
+                    error = PredictionSubmitOrderError.NotPlaced(
+                        PredictionPlaceOrderError.Rejected(detail = "insufficient"),
+                    ),
+                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Rejected"),
                 ),
             )
         }
@@ -414,7 +512,7 @@ internal class PredictionsAnalyticsMappingTest {
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.Ambiguous(detail = null, orderHash = "0xabc"),
-                    expectedParams = base + mapOf("Result" to "Failed", "Error Code" to "Unknown"),
+                    expectedParams = base + ("Result" to "Processing"),
                 ),
                 PlaceOrderErrorModel(
                     error = PredictionPlaceOrderError.MarketClosed,
@@ -448,5 +546,10 @@ internal class PredictionsAnalyticsMappingTest {
     internal data class PlaceOrderErrorModel(
         val error: PredictionPlaceOrderError,
         val expectedParams: Map<String, String>,
+    )
+
+    internal data class SubmitOrderErrorModel(
+        val error: PredictionSubmitOrderError,
+        val expectedParams: Map<String, String>?,
     )
 }

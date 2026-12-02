@@ -1,46 +1,20 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
+import com.tangem.domain.polymarket.interactor.PredictionSubmitOrderError
+import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketCategory
-import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketNewAccountAllowance
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
+import com.tangem.domain.polymarket.model.PolymarketSessionKeyError
 import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionPlaceOrderError
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceResultUM
 
-internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category {
-    if (this == null) return PredictionsAnalytics.Category.None
-    val icon = icon ?: return PredictionsAnalytics.Category.Unknown
-    return PredictionsAnalytics.Category(value = icon.toAnalyticsName())
-}
-
-@Suppress("CyclomaticComplexMethod")
-internal fun PolymarketCategoryIcon.toAnalyticsName(): String = when (this) {
-    PolymarketCategoryIcon.WORLD -> "World"
-    PolymarketCategoryIcon.GEOPOLITICS -> "Geopolitics"
-    PolymarketCategoryIcon.ELECTIONS -> "Elections"
-    PolymarketCategoryIcon.SOCCER -> "Soccer"
-    PolymarketCategoryIcon.NBA -> "NBA"
-    PolymarketCategoryIcon.NFL -> "NFL"
-    PolymarketCategoryIcon.HOCKEY -> "Hockey"
-    PolymarketCategoryIcon.TENNIS -> "Tennis"
-    PolymarketCategoryIcon.FORMULA_1 -> "Formula 1"
-    PolymarketCategoryIcon.TECH -> "Tech"
-    PolymarketCategoryIcon.ECONOMY -> "Economy"
-    PolymarketCategoryIcon.MENTIONS -> "Mentions"
-    PolymarketCategoryIcon.TRENDING -> "Trending"
-    PolymarketCategoryIcon.NEW -> "New"
-    PolymarketCategoryIcon.POLITICS -> "Politics"
-    PolymarketCategoryIcon.SPORTS -> "Sports"
-    PolymarketCategoryIcon.ESPORTS -> "Esports"
-    PolymarketCategoryIcon.CULTURE -> "Culture"
-    PolymarketCategoryIcon.WEATHER -> "Weather"
-    PolymarketCategoryIcon.FINANCE -> "Finance"
-    PolymarketCategoryIcon.CRYPTO -> "Crypto"
-}
+internal fun PolymarketCategory?.toAnalyticsCategory(): PredictionsAnalytics.Category =
+    PredictionsAnalytics.Category.from(this)
 
 internal fun PolymarketNewAccountAllowance.toAccountSetupAnalyticsEvent():
     PredictionsAnalyticsEvent.AccountSetupResult? {
@@ -75,7 +49,7 @@ internal fun PolymarketOnboardingProgress.toAccountSetupAnalyticsEvent():
 }
 
 internal fun PolymarketOnboardingError.toAccountSetupAnalyticsEvent(): PredictionsAnalyticsEvent.AccountSetupResult =
-    if (this is PolymarketOnboardingError.Signing && cause == PolymarketSigningError.UserCancelled) {
+    if (this is PolymarketOnboardingError.Signing && cause.isUserCancelled()) {
         PredictionsAnalyticsEvent.AccountSetupResult(
             result = PredictionsAnalytics.AccountSetupResult.Canceled,
         )
@@ -101,7 +75,11 @@ private fun PolymarketOnboardingError.toAnalyticsErrorCode(): PredictionsAnalyti
     is PolymarketOnboardingError.Wallet,
     PolymarketOnboardingError.Network,
     -> PredictionsAnalytics.AccountSetupErrorCode.ServerError
-    is PolymarketOnboardingError.Auth -> PredictionsAnalytics.AccountSetupErrorCode.Credentials
+    is PolymarketOnboardingError.Auth -> if (cause == PolymarketAuthError.Network) {
+        PredictionsAnalytics.AccountSetupErrorCode.ServerError
+    } else {
+        PredictionsAnalytics.AccountSetupErrorCode.Credentials
+    }
     is PolymarketOnboardingError.AddressMismatch -> PredictionsAnalytics.AccountSetupErrorCode.AddressMismatch
     PolymarketOnboardingError.DeploymentFailed -> PredictionsAnalytics.AccountSetupErrorCode.DeploymentFailed
     PolymarketOnboardingError.ApprovalsFailed -> PredictionsAnalytics.AccountSetupErrorCode.ApprovalsFailed
@@ -125,21 +103,35 @@ internal fun PlaceResultUM.toOrderResultAnalyticsEvent(
     },
 )
 
+internal fun PredictionSubmitOrderError.toOrderResultAnalyticsEvent(
+    order: PredictionsAnalytics.Order,
+): PredictionsAnalyticsEvent.OrderResult? = when (this) {
+    is PredictionSubmitOrderError.NotSigned -> failure.toOrderResultAnalyticsEvent(order = order)
+    is PredictionSubmitOrderError.NotPlaced -> error.toOrderResultAnalyticsEvent(order = order)
+    PredictionSubmitOrderError.SessionKeyUnavailable,
+    is PredictionSubmitOrderError.Unanswered,
+    -> null
+    PredictionSubmitOrderError.MarketClosed -> PredictionsAnalyticsEvent.OrderResult(
+        order = order,
+        result = PredictionsAnalytics.OrderResult.Failed,
+        errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
+    )
+}
+
 internal fun PredictionOrderFailure.toOrderResultAnalyticsEvent(
     order: PredictionsAnalytics.Order,
-): PredictionsAnalyticsEvent.OrderResult =
-    if (this is PredictionOrderFailure.Signing && error == PolymarketSigningError.UserCancelled) {
-        PredictionsAnalyticsEvent.OrderResult(
-            order = order,
-            result = PredictionsAnalytics.OrderResult.Canceled,
-        )
-    } else {
-        PredictionsAnalyticsEvent.OrderResult(
-            order = order,
-            result = PredictionsAnalytics.OrderResult.Failed,
-            errorCode = PredictionsAnalytics.OrderErrorCode.NotSent,
-        )
-    }
+): PredictionsAnalyticsEvent.OrderResult = if (this is PredictionOrderFailure.Signing && error.isUserCancelled()) {
+    PredictionsAnalyticsEvent.OrderResult(
+        order = order,
+        result = PredictionsAnalytics.OrderResult.Canceled,
+    )
+} else {
+    PredictionsAnalyticsEvent.OrderResult(
+        order = order,
+        result = PredictionsAnalytics.OrderResult.Failed,
+        errorCode = PredictionsAnalytics.OrderErrorCode.NotSent,
+    )
+}
 
 internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     order: PredictionsAnalytics.Order,
@@ -147,6 +139,10 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     is PredictionPlaceOrderError.NoLiquidity -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.NotFilled,
+    )
+    is PredictionPlaceOrderError.Ambiguous -> PredictionsAnalyticsEvent.OrderResult(
+        order = order,
+        result = PredictionsAnalytics.OrderResult.Processing,
     )
     is PredictionPlaceOrderError.Rejected -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
@@ -162,11 +158,17 @@ internal fun PredictionPlaceOrderError.toOrderResultAnalyticsEvent(
     )
     is PredictionPlaceOrderError.Unauthorized,
     is PredictionPlaceOrderError.SessionKeyRefused,
-    is PredictionPlaceOrderError.Ambiguous,
     PredictionPlaceOrderError.MarketClosed,
     -> PredictionsAnalyticsEvent.OrderResult(
         order = order,
         result = PredictionsAnalytics.OrderResult.Failed,
         errorCode = PredictionsAnalytics.OrderErrorCode.Unknown,
     )
+}
+
+private fun PolymarketSigningError.isUserCancelled(): Boolean = when (this) {
+    PolymarketSigningError.UserCancelled -> true
+    is PolymarketSigningError.SessionKey ->
+        (error as? PolymarketSessionKeyError.SigningFailed)?.cause?.isUserCancelled() == true
+    else -> false
 }
