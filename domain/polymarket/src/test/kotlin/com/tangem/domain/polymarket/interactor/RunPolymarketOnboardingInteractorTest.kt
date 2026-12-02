@@ -73,6 +73,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigInteger
 import java.time.Clock
@@ -380,9 +381,10 @@ internal class RunPolymarketOnboardingInteractorTest {
                 // Arrange
                 val lock = lock()
                 coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
-                coEvery { getRelayerNonce(ADDRESSES) } coAnswers {
+                val signing = session.signing
+                session.signing = { payloads ->
                     lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
-                    NONCE.right()
+                    signing(payloads)
                 }
 
                 // Act
@@ -398,6 +400,62 @@ internal class RunPolymarketOnboardingInteractorTest {
                 assertThat(session.signedPayloads).containsExactly(listOf(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD))
                 coVerify(exactly = 0) { submitApprovals(any(), any()) }
             }
+
+        @Test
+        fun `GIVEN a claim takes the wallet after the early check WHEN approvals are prepared THEN nothing is signed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { getRelayerNonce(ADDRESSES) } coAnswers {
+                    lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+                    NONCE.right()
+                }
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketOnboardingProgress.AwaitingSignature,
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
+                        isRetryable = true,
+                    ),
+                ).inOrder()
+                assertThat(session.runs).isEqualTo(1)
+                assertThat(session.signedPayloads).isEmpty()
+                coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            }
+
+        @ParameterizedTest
+        @EnumSource(value = PolymarketWalletStatus::class, names = ["DEPLOYED", "APPROVALS_FAILED"])
+        fun `GIVEN a claim holds an onboarded wallet that owes approvals WHEN it reconnects THEN nothing is signed`(
+            status: PolymarketWalletStatus,
+        ) = runTest {
+            // Arrange
+            val lock = lock()
+            lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+            coEvery { onboardedStore.isOnboardedSync(USER_WALLET_ID) } returns true
+            coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(status).right()
+
+            // Act
+            val actual = useCaseOn(lock)(USER_WALLET_ID).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(
+                PolymarketOnboardingProgress.AwaitingSignature,
+                PolymarketOnboardingProgress.Failed(
+                    error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
+                    isRetryable = true,
+                ),
+            ).inOrder()
+            assertThat(session.runs).isEqualTo(1)
+            assertThat(session.signedPayloads).isEmpty()
+            coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.CLAIM)
+        }
 
         @Test
         fun `GIVEN an earlier run holds the wallet with approvals WHEN a retry sends new ones THEN they go through`() =
@@ -1437,14 +1495,15 @@ internal class RunPolymarketOnboardingInteractorTest {
     private class FakeSigningSession(
         private val ownerAddress: String = OWNER,
         var derivation: Either<PolymarketSigningError, Unit> = Unit.right(),
-        var signing: (List<PolymarketTypedPayload>) -> Either<PolymarketSigningError, List<String>> = { payloads ->
-            payloads.map { payload ->
-                when (payload) {
-                    is PolymarketTypedPayload.ClobAuth -> L1_SIGNATURE
-                    is PolymarketTypedPayload.RelayedBatch -> BATCH_SIGNATURE
-                }
-            }.right()
-        },
+        var signing: suspend (List<PolymarketTypedPayload>) -> Either<PolymarketSigningError, List<String>> =
+            { payloads ->
+                payloads.map { payload ->
+                    when (payload) {
+                        is PolymarketTypedPayload.ClobAuth -> L1_SIGNATURE
+                        is PolymarketTypedPayload.RelayedBatch -> BATCH_SIGNATURE
+                    }
+                }.right()
+            },
     ) : PolymarketSigningSession {
 
         val signedPayloads = mutableListOf<List<PolymarketTypedPayload>>()
