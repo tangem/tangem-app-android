@@ -43,6 +43,7 @@ internal class FeedTopBlocksComponent(
     portfolioSelectorComponentFactory: PortfolioSelectorComponent.Factory,
     addAccountTypeComponentFactory: AddAccountTypeComponent.Factory,
     private val blocksAnalytics: FeedBlocksAnalytics,
+    private val onUse: () -> Unit,
 ) : ComposableContentComponent, AppComponentContext by context {
 
     private val blocks: List<FeedBlock> = listOf(
@@ -112,6 +113,7 @@ internal class FeedTopBlocksComponent(
         FeedTopBlocksContent(
             blocks = visible,
             onBlocksOnScreenChange = { keys -> blocksOnScreen.value = keys },
+            onUse = onUse,
             modifier = modifier,
         )
         // Outside the row: it is lazy, so a card scrolled out of sight would take its sheet with it.

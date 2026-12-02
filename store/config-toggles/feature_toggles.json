@@ -48,6 +48,10 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1961_SHTORKA_AUTO_OPEN_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1821_PERMANENT_UPGRADE_BANNER_ENABLED",
         "version": "6.11"
     },
