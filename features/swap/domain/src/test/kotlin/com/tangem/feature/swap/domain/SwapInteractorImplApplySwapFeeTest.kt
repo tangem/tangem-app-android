@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 /**
@@ -265,9 +266,45 @@ internal class SwapInteractorImplApplySwapFeeTest : SwapInteractorImplTestBase()
         assertThat(patched.preparedSwapConfigState.balanceStatus).isInstanceOf(model.expected)
     }
 
+    @ParameterizedTest
+    @MethodSource("provideNativeCoinMaxModels")
+    fun `GIVEN native coin swapped WHEN applySwapFee THEN amount plus fee up to balance is sufficient`(
+        model: NativeCoinMaxModel,
+    ) = runTest {
+        // Arrange
+        coEvery { currenciesRepository.getFeePaidCurrency(any(), any()) } returns model.feePaidCurrency
+        coEvery { walletManagersFacade.getNativeTokenBalance(any(), any(), any()) } returns BigDecimal("10")
+        val state = buildQuotesLoadedState(
+            fromAmount = SwapAmount(model.amount, 18),
+            isCoin = true,
+            fromBalance = BigDecimal("10"),
+        )
+        val swapFee = buildSwapFee(feeValue = BigDecimal("0.01"))
+
+        // Act
+        val patched = sut.applySwapFee(state, swapFee, lastReducedBalanceBy)
+
+        // Assert
+        assertThat(patched.preparedSwapConfigState.balanceStatus).isInstanceOf(model.expected)
+    }
+
+    private fun provideNativeCoinMaxModels() = listOf(FeePaidCurrency.Coin, FeePaidCurrency.SameCurrency).flatMap {
+        listOf(
+            NativeCoinMaxModel(it, BigDecimal("9.98"), SwapBalanceStatus.Sufficient::class.java),
+            NativeCoinMaxModel(it, BigDecimal("9.99"), SwapBalanceStatus.Sufficient::class.java),
+            NativeCoinMaxModel(it, BigDecimal("9.995"), SwapBalanceStatus.InsufficientAmount::class.java),
+        )
+    }
+
     private fun provideTestModels() = listOf(
         FeeInSwappedTokenModel(amount = BigDecimal("96"), expected = SwapBalanceStatus.Sufficient::class.java),
         FeeInSwappedTokenModel(amount = BigDecimal("100"), expected = SwapBalanceStatus.InsufficientFee::class.java),
+    )
+
+    data class NativeCoinMaxModel(
+        val feePaidCurrency: FeePaidCurrency,
+        val amount: BigDecimal,
+        val expected: Class<out SwapBalanceStatus>,
     )
 
     data class FeeInSwappedTokenModel(val amount: BigDecimal, val expected: Class<out SwapBalanceStatus>)
