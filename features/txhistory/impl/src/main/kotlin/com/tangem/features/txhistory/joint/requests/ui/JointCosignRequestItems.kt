@@ -16,7 +16,7 @@ internal fun LazyListScope.jointCosignRequestItems(state: JointCosignRequestsUM)
         val title = if (state.isSending) {
             R.string.joint_operation_sending_to_network
         } else {
-            R.string.transaction_history_pending
+            R.string.transaction_history_awaiting_signatures
         }
         TxHistoryDateHeader(title = stringResourceSafe(title))
     }

@@ -3,7 +3,7 @@ package com.tangem.data.promo.di
 import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.data.promo.DefaultPromoRepository
 import com.tangem.datasource.api.tangemTech.TangemTechApi
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.promo.PromoRepository
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Module
@@ -20,7 +20,7 @@ object PromoDataModule {
     @Singleton
     fun providePromoRepository(
         tangemApi: TangemTechApi,
-        errorBodyDecoder: NetworkErrorBodyDecoder,
+        errorBodyDecoder: NetworkJsonCodec,
         dispatchers: CoroutineDispatcherProvider,
     ): PromoRepository {
         return DefaultPromoRepository(

@@ -3,7 +3,10 @@ package com.tangem.grow.datasource.express.models.response
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.express.models.request.LeastTokenInfo
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class SwapPair(
     @Json(name = "from")
@@ -17,6 +20,7 @@ data class SwapPair(
 
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class SwapPairProvider(
     @Json(name = "providerId")
@@ -30,11 +34,14 @@ data class SwapPairProvider(
     }
 }
 
+@Serializable
 @JsonClass(generateAdapter = false)
 enum class RateType {
+    @SerialName("float")
     @Json(name = "float")
     FLOAT,
 
+    @SerialName("fixed")
     @Json(name = "fixed")
     FIXED,
 }

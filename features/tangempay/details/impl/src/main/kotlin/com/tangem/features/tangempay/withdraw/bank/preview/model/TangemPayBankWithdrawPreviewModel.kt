@@ -29,6 +29,7 @@ import com.tangem.utils.coroutines.saveIn
 import com.tangem.utils.logging.TangemLogger
 import com.tangem.utils.time.CurrentTimeProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.joda.time.DateTime
 import javax.inject.Inject
 
@@ -195,6 +198,18 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         isScreenVisible = isVisible
     }
 
+    private fun acknowledgeOutcomeIfVisible() {
+        if (!isScreenVisible) return
+        modelScope.launch { withContext(NonCancellable) { completion.acknowledgeOutcome() } }
+    }
+
+    private fun acknowledgeOutcomeOnceSuccessShown() {
+        modelScope.launch {
+            params.isSuccessShown.first { isShown -> isShown }
+            withContext(NonCancellable) { completion.acknowledgeOutcome() }
+        }
+    }
+
     private fun reportQuoteExpired() {
         if (!isScreenVisible) return
         val quoteId = state.value.quote?.quote?.quoteId
@@ -232,12 +247,18 @@ internal class TangemPayBankWithdrawPreviewModel @Inject constructor(
         state.update { it.copy(completion = completionState) }
         when (completionState) {
             CompletionState.Completed -> {
+                acknowledgeOutcomeOnceSuccessShown()
                 params.callback.onSendAttempted(draft)
                 params.onCompleted()
             }
-            CompletionState.WithdrawalInProgress -> uiMessageSender.send(
-                TangemPayMessagesFactory.createErrorMessage(errorType = TangemPayDetailsErrorType.WithdrawInProgress),
-            )
+            CompletionState.WithdrawalInProgress -> {
+                acknowledgeOutcomeIfVisible()
+                uiMessageSender.send(
+                    TangemPayMessagesFactory.createErrorMessage(
+                        errorType = TangemPayDetailsErrorType.WithdrawInProgress,
+                    ),
+                )
+            }
             is CompletionState.Failed -> onCompletionFailed(failed = completionState, draft = draft)
             CompletionState.Idle,
             CompletionState.Sending,

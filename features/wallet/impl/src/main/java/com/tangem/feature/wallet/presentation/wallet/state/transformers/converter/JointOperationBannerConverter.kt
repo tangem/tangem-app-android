@@ -104,12 +104,12 @@ internal class JointOperationBannerConverter(
             title = if (operation.isOwn) {
                 resourceReference(
                     id = CoreUiR.string.joint_operation_banner_title_own,
-                    formatArgs = wrappedList(currency.name),
+                    formatArgs = wrappedList(currency.symbol),
                 )
             } else {
                 resourceReference(
                     id = CoreUiR.string.joint_operation_banner_title,
-                    formatArgs = wrappedList(initiatorOf(operation), currency.name),
+                    formatArgs = wrappedList(initiatorOf(operation), currency.symbol),
                 )
             },
             subtitle = resourceReference(

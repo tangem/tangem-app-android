@@ -23,6 +23,7 @@ import com.tangem.features.earn.product.api.session.EarnVerification
 import com.tangem.features.earn.product.api.session.VerifiedPlan
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.product.api.session.WithdrawMode
+import com.tangem.features.earn.vault.impl.rate.displayedRate
 import com.tangem.features.earn.vault.impl.supplier.VaultMarketState
 import com.tangem.features.earn.vault.impl.supplier.VaultPositionState
 import com.tangem.features.earn.vault.impl.supplier.VaultTestFactory
@@ -34,6 +35,7 @@ import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.slot
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -398,7 +400,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             EarnSigningStep.Sent(ref),
             EarnSigningStep.Done(
                 ref,
-                vaultWithdrawingResult(amount, currency, EarnVaultMode.INSTANT, expectedBy = null, fee = fee),
+                instantWithdrawingResult(),
             ),
         ).inOrder()
         coVerify(exactly = 1) { vaultFetcher(any()) }
@@ -452,7 +454,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
         val completed = EarnTxStatus(
             status = TxInfo.TransactionStatus.Confirmed,
             detail = EarnStatusDetail.Received(amount),
-            result = vaultWithdrawingResult(amount, currency, EarnVaultMode.INSTANT, expectedBy = null, fee = fee),
+            result = instantWithdrawingResult(),
         )
         every { txTracking.track(any()) } returns flowOf(awaiting, completed)
 
@@ -510,6 +512,37 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
     }
 
     @Test
+    fun `GIVEN step before redeem sent and redeem failed WHEN execute THEN partly sent with withdrawal texts`() =
+        runTest {
+            // Arrange
+            val session = createSession()
+            val verified = verifiedPlan(session)
+            coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Left(
+                VaultSendError.StepFailed(
+                    sent = listOf(VaultSentTransaction(type = EarnVaultStepType.APPROVE, txHash = "0xapprove")),
+                    failedStep = EarnVaultStepType.REDEEM,
+                    error = SendTransactionError.NetworkError(message = "nonce too low", code = null),
+                ),
+            )
+
+            // Act
+            val actual = session.execute(verified).toList()
+
+            // Assert
+            assertThat(actual).containsExactly(
+                EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
+                EarnSigningStep.PartlySent(
+                    lastSentHash = "0xapprove",
+                    title = stringReference("Withdrawal failed"),
+                    message = stringReference(
+                        "We couldn't complete your withdrawal. " +
+                            "Your funds are safe and still earning in the vault. Please try again later.",
+                    ),
+                ),
+            ).inOrder()
+        }
+
+    @Test
     fun `GIVEN fee loaded for entire amount WHEN prepare entire THEN backend prepared once`() = runTest {
         // Arrange
         val session = createSession()
@@ -539,6 +572,7 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
             vaultId = state.market.id.vaultId,
             txHash = "0xredeem",
             currency = currency,
+            context = VaultTxContext(vaultName = state.market.name, rate = state.market.displayedRate()?.fraction),
         )
         val status = EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed)
         every { txTracking.track(target) } returns flowOf(status)
@@ -548,6 +582,31 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
 
         // Assert
         assertThat(actual).containsExactly(status)
+    }
+
+    @Test
+    fun `GIVEN withdrawal sent by this session WHEN track THEN target carries the withdrawal info`() = runTest {
+        // Arrange
+        val session = createSession()
+        val verified = verifiedPlan(session)
+        coEvery { sender.send(userWallet, currency.network, instantBatch, withdrawSteps) } returns Either.Right(
+            listOf(VaultSentTransaction(type = EarnVaultStepType.REDEEM, txHash = "0xredeem")),
+        )
+        val ref = (session.execute(verified).toList()[1] as EarnSigningStep.Sent).ref
+        val target = slot<VaultTrackTarget>()
+        every { txTracking.track(capture(target)) } returns flowOf()
+
+        // Act
+        session.track(ref).toList()
+
+        // Assert
+        assertThat(target.captured.context.withdrawal).isEqualTo(
+            VaultWithdrawalInfo(
+                mode = EarnVaultMode.INSTANT,
+                expectedBy = null,
+                fee = fee,
+            ),
+        )
     }
 
     @Nested
@@ -631,11 +690,27 @@ internal class VaultSessionWithdrawTest : VaultSessionTestBase() {
                 position = VaultPositionState.Unknown(VaultTestFactory.createPosition(balance = BigDecimal("3"))),
                 expected = Either.Right(BigDecimal("3")),
             ),
+            MaxAmountModel(
+                position = VaultPositionState.Loaded(
+                    VaultTestFactory.createPosition(balance = positionBalance, pendingWithdraw = BigDecimal("0.4")),
+                ),
+                expected = Either.Right(positionBalance),
+            ),
             MaxAmountModel(position = VaultPositionState.Unknown(null), expected = failed),
             MaxAmountModel(position = VaultPositionState.None, expected = failed),
             MaxAmountModel(position = VaultPositionState.Loading, expected = failed),
         )
     }
+
+    private fun instantWithdrawingResult() = vaultWithdrawingResult(
+        amount = amount,
+        currency = currency,
+        info = VaultWithdrawalInfo(
+            mode = EarnVaultMode.INSTANT,
+            expectedBy = null,
+            fee = fee,
+        ),
+    )
 
     private suspend fun verifiedPlan(session: VaultSession): VerifiedPlan {
         val plan = session.prepare(withdraw, exactAmount, feeSelection).getOrNull()!!

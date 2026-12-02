@@ -4,7 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
@@ -60,7 +60,7 @@ internal class DefaultJointAccountRepository @Inject constructor(
     private val operationConverter: JointOperationConverter,
     private val store: JointAccountsStore,
     private val dispatchers: CoroutineDispatcherProvider,
-    errorBodyDecoder: NetworkErrorBodyDecoder,
+    errorBodyDecoder: NetworkJsonCodec,
 ) : JointAccountRepository {
 
     private val logger = TangemLogger.withTag(tag = TAG)

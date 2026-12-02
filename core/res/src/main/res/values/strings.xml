@@ -210,6 +210,7 @@
   <string name="all_services_title">Services</string>
   <string name="all_services_tokenized_stocks_subtitle">Invest in stocks with crypto</string>
   <string name="all_services_tokenized_stocks_title">Tokenized stocks</string>
+  <string name="all_services_usd_account_subtitle">Get your own US account details</string>
   <string name="all_services_yield_mode_intro_custody_description">Only your Tangem wallet can withdraw your funds.</string>
   <string name="all_services_yield_mode_intro_interest_description">Interest comes from Aave, a leading DeFi lending protocol.</string>
   <string name="all_services_yield_mode_intro_interest_title">Earn every day.</string>
@@ -1935,7 +1936,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Swap %1$s to %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">You must update to %1$s before creating a mobile wallet</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Mobile Wallet requires %1$s or later</string>
-  <string name="money_account_add_funds_bank_description">Receive USD from US banks via ACH or MXN from Mexican banks via SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD via ACH from the US, MXN via SPEI from Mexico</string>
   <string name="money_account_add_funds_receive_description">Send USDC on Polygon to your account address</string>
   <string name="money_account_add_funds_swap_description">Use crypto from your wallet to top up your USD account</string>
   <string name="money_account_balance_unavailable_description">We’re having trouble loading your balance. Try again later</string>

@@ -3,24 +3,24 @@ package com.tangem.features.earn.vault.impl.session
 import app.cash.turbine.test
 import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
+import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.blockchain.common.transaction.TransactionFee
+import com.tangem.blockchain.common.transaction.withGasLimit
 import com.tangem.core.res.R
-import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
+import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
+import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
-import com.tangem.core.ui.format.bigdecimal.crypto
-import com.tangem.core.ui.format.bigdecimal.format
+import com.tangem.core.ui.extensions.wrappedList
 import com.tangem.domain.earn.vault.models.EarnVaultError
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
+import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.features.earn.product.api.analytics.EarnTxAnalytics
 import com.tangem.features.earn.product.api.session.EarnAmount
-import com.tangem.features.earn.product.api.session.EarnFlowExit
-import com.tangem.features.earn.product.api.session.EarnResult
-import com.tangem.features.earn.product.api.session.EarnResultAsset
-import com.tangem.features.earn.product.api.session.EarnResultButton
 import com.tangem.features.earn.product.api.session.EarnSessionError
 import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnTxRef
@@ -29,20 +29,32 @@ import com.tangem.features.earn.product.api.session.EarnVerification
 import com.tangem.features.earn.product.api.session.VerifiedPlan
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.vault.impl.product.VaultTexts
+import com.tangem.features.earn.vault.impl.product.vaultHowItWorks
+import com.tangem.features.earn.vault.impl.rate.displayedRate
+import com.tangem.features.earn.vault.impl.supplier.VaultSnapshot
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory
 import com.tangem.features.earn.vault.impl.transaction.VaultBatchTestFactory.createStepTransaction
 import com.tangem.features.earn.vault.impl.transaction.VaultSendError
 import com.tangem.features.earn.vault.impl.transaction.VaultSentTransaction
 import com.tangem.features.earn.vault.impl.transaction.VaultTxError
+import com.tangem.test.core.ProvideTestModels
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
 import java.math.BigDecimal
+import java.math.BigInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 internal class VaultSessionDepositTest : VaultSessionTestBase() {
@@ -166,7 +178,7 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
     }
 
     @Test
-    fun `GIVEN sent batch WHEN execute THEN sent with deposit hash then depositing result`() = runTest {
+    fun `GIVEN sent batch WHEN execute THEN depositing result with account and rate`() = runTest {
         // Arrange
         val session = createSession()
         val plan = session.prepare(deposit, exactAmount, feeSelection).getOrNull()!!
@@ -187,14 +199,24 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             assertThat(sent.ref.productId).isEqualTo(params.productId)
             val done = awaitItem() as EarnSigningStep.Done
             assertThat(done.ref).isEqualTo(sent.ref)
-            assertThat(done.result.title).isEqualTo(stringReference("Depositing ${amount.format { crypto(currency) }}"))
+            assertThat(done.result).isEqualTo(
+                vaultDepositingResult(
+                    amount = amount,
+                    currency = currency,
+                    info = VaultDepositResultInfo(
+                        vaultName = state.market.name,
+                        accountName = accountName,
+                        rate = state.market.displayedRate()?.fraction,
+                    ),
+                ),
+            )
             awaitComplete()
         }
         coVerify(exactly = 1) { vaultFetcher(any()) }
     }
 
     @Test
-    fun `GIVEN wrap and approve sent and deposit failed WHEN execute THEN deposit failure result without sent`() =
+    fun `GIVEN wrap and approve sent and deposit failed WHEN execute THEN partly sent with deposit texts`() =
         runTest {
             // Arrange
             val session = createSession()
@@ -216,7 +238,11 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
             // Assert
             assertThat(actual).containsExactly(
                 EarnSigningStep.AwaitingConfirmation(null, EarnTxAnalytics()),
-                EarnSigningStep.Done(ref = refOf("0xapprove"), result = depositFailedResult()),
+                EarnSigningStep.PartlySent(
+                    lastSentHash = "0xapprove",
+                    title = resourceReference(R.string.common_something_went_wrong),
+                    message = stringReference("We couldn't deposit your assets. Please try again."),
+                ),
             ).inOrder()
             coVerify(exactly = 1) { vaultFetcher(any()) }
         }
@@ -243,28 +269,6 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         assertThat((actual[1] as EarnSigningStep.Failed).error)
             .isInstanceOf(SendTransactionError.UnknownError::class.java)
         coVerify(exactly = 1) { vaultFetcher(any()) }
-    }
-
-    @Test
-    fun `GIVEN batch failed before deposit WHEN track its ref THEN single failed status without polling`() = runTest {
-        // Arrange
-        val session = createSession()
-        val verified = verifiedPlan(session)
-        coEvery { sender.send(userWallet, currency.network, batch, steps) } returns Either.Left(
-            VaultSendError.StepFailed(
-                sent = listOf(VaultSentTransaction(type = EarnVaultStepType.APPROVE, txHash = "0xapprove")),
-                failedStep = EarnVaultStepType.DEPOSIT,
-                error = SendTransactionError.NetworkError(message = "nonce too low", code = null),
-            ),
-        )
-        val ref = (session.execute(verified).toList().last() as EarnSigningStep.Done).ref
-
-        // Act
-        val actual = session.track(ref).toList()
-
-        // Assert
-        assertThat(actual).containsExactly(EarnTxStatus(TxInfo.TransactionStatus.Failed))
-        verify(exactly = 0) { txTracking.track(any()) }
     }
 
     @Test
@@ -335,6 +339,42 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
 
         // Assert
         coVerify(exactly = 1) { transactions.prepareDeposit(any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN deposit WHEN load fee THEN batch built with a fee that takes the step gas limits`() = runTest {
+        // Arrange
+        val builtFee = slot<Fee.Ethereum>()
+        every { transactions.build(batch, capture(builtFee)) } returns Either.Right(steps)
+        coEvery { fees.levels(userWallet, currency, steps) } returns Either.Right(TransactionFee.Single(fee))
+
+        // Act
+        createSession().loadFee(deposit, exactAmount)
+
+        // Assert
+        assertThat(builtFee.captured.withGasLimit(BigInteger.valueOf(180_000))?.gasLimit)
+            .isEqualTo(BigInteger.valueOf(180_000))
+    }
+
+    @Test
+    fun `GIVEN market loaded WHEN how it works requested THEN sheet built from the market`() = runTest {
+        // Act
+        val actual = createSession().howItWorks()
+
+        // Assert
+        assertThat(actual).isEqualTo(vaultHowItWorks(state.market))
+    }
+
+    @Test
+    fun `GIVEN market missing WHEN how it works requested THEN no sheet`() = runTest {
+        // Arrange
+        every { vaultSupplier(userWallet.walletId) } returns flowOf(VaultSnapshot(emptyMap(), StatusSource.ACTUAL))
+
+        // Act
+        val actual = createSession().howItWorks()
+
+        // Assert
+        assertThat(actual).isNull()
     }
 
     @Test
@@ -424,13 +464,45 @@ internal class VaultSessionDepositTest : VaultSessionTestBase() {
         analytics = EarnTxAnalytics(),
     )
 
-    private fun depositFailedResult() = EarnResult(
-        title = resourceReference(R.string.common_something_went_wrong),
-        subtitle = resourceReference(R.string.lending_deposit_failed_message),
-        chip = null,
-        rows = emptyList(),
-        primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
-        secondary = EarnResultButton(resourceReference(R.string.common_close), EarnFlowExit.Done),
-        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.HeartBroken),
-    )
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class LockNotice {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN unit lock WHEN prepare deposit THEN notice tells when withdrawals open`(model: LockNoticeModel) =
+            runTest {
+                // Arrange
+                val lockedState = state.copy(market = state.market.copy(unitLock = model.unitLock))
+                every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(lockedState))
+
+                // Act
+                val plan = createSession().prepare(deposit, exactAmount, feeSelection).getOrNull()!!
+
+                // Assert
+                assertThat(plan.notice).isEqualTo(model.expected)
+            }
+
+        private fun provideTestModels() = listOf(
+            LockNoticeModel(unitLock = Duration.ZERO, expected = null),
+            LockNoticeModel(
+                unitLock = 1.hours,
+                expected = combinedReference(
+                    stringReference("You can withdraw "),
+                    pluralReference(R.plurals.common_hours, 1, wrappedList(1)),
+                    stringReference(" after this deposit"),
+                ),
+            ),
+            LockNoticeModel(
+                unitLock = 30.minutes,
+                expected = combinedReference(
+                    stringReference("You can withdraw "),
+                    stringReference("30 minutes"),
+                    stringReference(" after this deposit"),
+                ),
+            ),
+        )
+    }
+
+    internal data class LockNoticeModel(val unitLock: Duration, val expected: TextReference?)
 }

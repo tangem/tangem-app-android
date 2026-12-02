@@ -35,7 +35,7 @@ sealed interface PredictionClaimFailure {
 
     data object NonceUnavailable : PredictionClaimFailure
 
-    data object WalletBusy : PredictionClaimFailure
+    data class WalletBusy(val by: PolymarketDepositWalletLock.Busy) : PredictionClaimFailure
 
     data object WalletNotAuthorized : PredictionClaimFailure
 
@@ -78,9 +78,9 @@ class SubmitPredictionClaimInteractor(
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
         val submitted = depositWalletLock.withBatchOrBusy(params.userWalletId) { submit(params) }
-            .getOrElse {
-                TangemLogger.i("Polymarket claim refused: a session key operation holds the deposit wallet")
-                raise(PredictionClaimFailure.WalletBusy)
+            .getOrElse { by ->
+                TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
+                raise(PredictionClaimFailure.WalletBusy(by))
             }
         settle(params, submitted)
     }
@@ -94,9 +94,9 @@ class SubmitPredictionClaimInteractor(
                 PredictionClaimFailure.Expired
             }
             send(params, batch)
-        }.getOrElse {
-            TangemLogger.i("Polymarket claim resend refused: a session key operation holds the deposit wallet")
-            raise(PredictionClaimFailure.WalletBusy)
+        }.getOrElse { by ->
+            TangemLogger.i("Polymarket claim resend refused: the deposit wallet is held by $by")
+            raise(PredictionClaimFailure.WalletBusy(by))
         }
         settle(params, submitted)
     }

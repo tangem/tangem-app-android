@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
@@ -31,6 +32,7 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
     private val subscriptions: PolymarketPriceSubscriptions,
     private val credentialsSource: DefaultPolymarketPriceCredentialsSource,
     private val credentialsStore: PolymarketCredentialsStore,
+    private val configurationSource: PolymarketConfigurationSource,
     private val dispatchers: CoroutineDispatcherProvider,
 ) : PolymarketCryptoPriceRepository {
 
@@ -52,14 +54,59 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
             .transformLatest { credentials ->
                 if (credentials == null) {
                     emit(PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.UNAVAILABLE))
-                } else {
-                    credentialsSource.authorize(credentials) { emitAll(observeSeries(key)) }
+                    return@transformLatest
                 }
+
+                // Load configuration before opening the socket so chainlink_api_key rides in the first auth frame
+                // even for Binance feeds; PolyBolt does not accept the key on an already-authenticated connection.
+                configurationSource.get(userWalletId.stringValue)
+
+                emitAll(
+                    observeAuthorizedSeries(
+                        userWalletId = userWalletId,
+                        credentials = credentials,
+                        feed = feed,
+                        key = key,
+                    ),
+                )
             }
             .flowOn(dispatchers.default)
     }
 
-    private fun observeSeries(key: PolymarketPriceFeedKey): Flow<PolymarketCryptoPriceSeries> = channelFlow {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeAuthorizedSeries(
+        userWalletId: UserWalletId,
+        credentials: PolymarketPriceAuthDto.Credentials,
+        feed: PolymarketCryptoPriceFeed,
+        key: PolymarketPriceFeedKey,
+    ): Flow<PolymarketCryptoPriceSeries> {
+        if (!feed.requiresChainlinkKey()) {
+            return flow {
+                credentialsSource.authorize(credentials) {
+                    emitAll(observeSeries(userWalletId = userWalletId, feed = feed, key = key))
+                }
+            }
+        }
+
+        return configurationSource.chainlinkApiKey
+            .map { it != null }
+            .distinctUntilChanged()
+            .transformLatest { hasKey ->
+                if (!hasKey) {
+                    emit(PolymarketCryptoPriceSeries(status = PolymarketCryptoPriceSeries.Status.UNAVAILABLE))
+                } else {
+                    credentialsSource.authorize(credentials) {
+                        emitAll(observeSeries(userWalletId = userWalletId, feed = feed, key = key))
+                    }
+                }
+            }
+    }
+
+    private fun observeSeries(
+        userWalletId: UserWalletId,
+        feed: PolymarketCryptoPriceFeed,
+        key: PolymarketPriceFeedKey,
+    ): Flow<PolymarketCryptoPriceSeries> = channelFlow {
         val series = MutableStateFlow(PolymarketCryptoPriceSeries())
         launch {
             subscriptions.observeState(key).collect { state ->
@@ -68,7 +115,23 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
         }
         launch {
             var isSnapshotRequested = false
+            var isChainlinkKeyRefreshed = false
+            val initialKey = credentialsSource.authorization.value?.chainlinkApiKey
+                ?: configurationSource.chainlinkApiKey.value
             subscriptions.observe(key).collect { message ->
+                if (message.isChainlinkKeyRequired()) {
+                    if (!feed.requiresChainlinkKey()) return@collect
+                    if (!isChainlinkKeyRefreshed) {
+                        isChainlinkKeyRefreshed = true
+                        val refreshedKey = configurationSource.refresh(
+                            walletId = userWalletId.stringValue,
+                            rejectedKey = initialKey,
+                        ).getOrNull()?.chainlinkApiKey
+                        // A new key updates configurationSource.chainlinkApiKey and reconnects via reconnectOn;
+                        // deliberately skip reducing this error frame so the series does not flicker to UNAVAILABLE.
+                        if (refreshedKey != null && refreshedKey != initialKey) return@collect
+                    }
+                }
                 // A stream somebody else already observes sends a newcomer ticks only
                 if (!isSnapshotRequested && message.isTick() && series.value.points.isEmpty()) {
                     isSnapshotRequested = true
@@ -93,5 +156,16 @@ internal class DefaultPolymarketCryptoPriceRepository @Inject constructor(
         )
     }
 
+    private fun PolymarketCryptoPriceFeed.requiresChainlinkKey(): Boolean =
+        provider.equals(CHAINLINK_PROVIDER, ignoreCase = true) || channel.equals(TWAP_CHANNEL, ignoreCase = true)
+
+    private fun PolymarketPriceMessageDto.isChainlinkKeyRequired(): Boolean =
+        op == PolymarketPriceMessageDto.OP_ERROR && code == PolymarketPriceMessageDto.CODE_CHAINLINK_KEY_REQUIRED
+
     private fun PolymarketPriceMessageDto.isTick(): Boolean = payload != null && payload?.points == null
+
+    private companion object {
+        const val CHAINLINK_PROVIDER = "chainlink"
+        const val TWAP_CHANNEL = "price.crypto.twap"
+    }
 }

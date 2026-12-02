@@ -60,6 +60,7 @@ internal class SwapTransactionErrorStateConverter(
             is SolanaGaslessError.MaybeSent -> R.string.gasless_solana_error_maybe_sent
             is SolanaGaslessError.Rejected -> R.string.gasless_solana_error_rejected
             SolanaGaslessError.Unauthorized,
+            SolanaGaslessError.WalletNotLinked,
             SolanaGaslessError.Disabled,
             is SolanaGaslessError.ServiceUnavailable,
             is SolanaGaslessError.Unknown,

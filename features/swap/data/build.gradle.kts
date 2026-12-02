@@ -45,6 +45,7 @@ dependencies {
 
     /** Data */
     api(projects.data.common)
+    implementation(projects.data.express)
 
     /** Tangem SDKs */
     implementation(tangemDeps.blockchain)
@@ -59,6 +60,8 @@ dependencies {
 
     /** Test */
     testImplementation(projects.test.core)
+    testImplementation(projects.core.analytics)
+    testImplementation(projects.core.configToggles)
     testImplementation(projects.common.test)
     testImplementation(projects.domain.card)
     testRuntimeOnly(deps.orgJson)
