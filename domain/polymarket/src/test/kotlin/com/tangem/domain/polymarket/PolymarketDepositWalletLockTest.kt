@@ -662,7 +662,7 @@ internal class PolymarketDepositWalletLockTest {
     }
 
     @Test
-    fun `GIVEN an approvals hold was replaced WHEN the replacing one is released THEN the replaced one holds again`() =
+    fun `GIVEN an approvals hold was replaced WHEN the replacing one is released THEN the later deadline holds`() =
         runTest {
             // Arrange
             val lock = createLock()
@@ -672,15 +672,84 @@ internal class PolymarketDepositWalletLockTest {
             // Act
             replacing.release()
             val heldAfterRelease = lock.heldBy(WALLET)
-            advanceTimeBy(299.seconds)
-            val heldBeforeReplacedDeadline = lock.heldBy(WALLET)
+            advanceTimeBy(599.seconds)
+            val heldBeforeLaterDeadline = lock.heldBy(WALLET)
             advanceTimeBy(1.seconds)
 
             // Assert
             assertThat(heldAfterRelease).isEqualTo(Busy.APPROVALS)
-            assertThat(heldBeforeReplacedDeadline).isEqualTo(Busy.APPROVALS)
+            assertThat(heldBeforeLaterDeadline).isEqualTo(Busy.APPROVALS)
             assertThat(lock.heldBy(WALLET)).isNull()
         }
+
+    @Test
+    fun `GIVEN an approvals hold is replaced twice WHEN time passes THEN one hold lasts to the latest deadline`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS, deadline = deadlineIn(seconds = 600))
+            replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 300))
+            val last = replaceApprovalsIn(lock, deadline = deadlineIn(seconds = 200))
+
+            // Act
+            last.release()
+            advanceTimeBy(599.seconds)
+            val heldBeforeLatestDeadline = lock.heldBy(WALLET)
+            advanceTimeBy(1.seconds)
+
+            // Assert
+            assertThat(heldBeforeLatestDeadline).isEqualTo(Busy.APPROVALS)
+            assertThat(lock.heldBy(WALLET)).isNull()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold and an authorization in flight WHEN approvals replace it THEN it is still busy`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS)
+            pendingAuthorizations.store(WALLET, createPendingAuthorization(deadline = deadlineIn(seconds = 600)))
+            var isBatchRun = false
+
+            // Act
+            val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+            // Assert
+            assertThat(actual).isEqualTo(Busy.FAST_TRADING_CHANGE.left())
+            assertThat(isBatchRun).isFalse()
+        }
+
+    @Test
+    fun `GIVEN an approvals hold and a recorded withdrawal WHEN approvals replace it THEN it is still busy`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            holdIn(lock, by = Busy.APPROVALS)
+            withdrawals.save(WALLET, withdrawalRecord(deadline = deadlineIn(seconds = 600)))
+            var isBatchRun = false
+
+            // Act
+            val actual = lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { isBatchRun = true }
+
+            // Assert
+            assertThat(actual).isEqualTo(Busy.WITHDRAWAL.left())
+            assertThat(isBatchRun).isFalse()
+        }
+
+    @Test
+    fun `GIVEN a section replacing approvals WHEN it holds for another kind THEN it fails`() = runTest {
+        // Arrange
+        val lock = createLock()
+
+        // Act
+        val actual = runCatching {
+            lock.withBatchOrBusy(WALLET, replacing = Busy.APPROVALS) { hold(Busy.CLAIM, deadlineIn(seconds = 600)) }
+        }.exceptionOrNull()
+
+        // Assert
+        assertThat(actual).isInstanceOf(IllegalStateException::class.java)
+        assertThat(lock.heldBy(WALLET)).isNull()
+    }
 
     @Test
     fun `GIVEN an approvals hold is replaced by an earlier deadline WHEN time passes THEN the later deadline holds`() =
@@ -701,7 +770,7 @@ internal class PolymarketDepositWalletLockTest {
         }
 
     @Test
-    fun `GIVEN an approvals hold was replaced WHEN released by kind THEN both are gone`() = runTest {
+    fun `GIVEN an approvals hold was replaced WHEN released by kind THEN the wallet is free`() = runTest {
         // Arrange
         val lock = createLock()
         holdIn(lock, by = Busy.APPROVALS)
@@ -715,7 +784,7 @@ internal class PolymarketDepositWalletLockTest {
     }
 
     @Test
-    fun `GIVEN an approvals hold was replaced WHEN the replacing one settles THEN both are gone`() = runTest {
+    fun `GIVEN an approvals hold was replaced WHEN the replacing one settles THEN the wallet is free`() = runTest {
         // Arrange
         val lock = createLock()
         holdIn(lock, by = Busy.APPROVALS)
