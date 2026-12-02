@@ -5,7 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
@@ -145,6 +145,21 @@ internal class PolymarketFastTradingSettingsModelTest {
         assertThat(hiddenAtStart).isFalse()
         assertThat(shown).isTrue()
         assertThat(content(model).isFaqShown).isFalse()
+    }
+
+    @Test
+    fun `GIVEN content WHEN status retry clicked THEN refresh is requested`() = runTest {
+        // Arrange
+        val model = createModel()
+        states.emit(createState(OVERVIEW.right()))
+        advanceUntilIdle()
+
+        // Act
+        content(model).onRetryClick()
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { refreshFastTrading(USER_WALLET_ID) }
     }
 
     @Test
@@ -422,6 +437,30 @@ internal class PolymarketFastTradingSettingsModelTest {
             // Assert
             verify(exactly = 1) { startOperation(USER_WALLET_ID, REVOKE) }
         }
+
+    @Test
+    fun `GIVEN a hot wallet WHEN content is shown THEN it is marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns HOT_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isTrue()
+    }
+
+    @Test
+    fun `GIVEN a cold wallet WHEN content is shown THEN it is not marked hot`() = runTest {
+        // Arrange
+        every { getUserWallet(USER_WALLET_ID) } returns COLD_WALLET.right()
+
+        // Act
+        val settingsModel = createContentModel()
+
+        // Assert
+        assertThat(content(settingsModel).isHotWallet).isFalse()
+    }
 
     @ParameterizedTest
     @MethodSource("provideRevokePathModels")
@@ -754,6 +793,7 @@ internal class PolymarketFastTradingSettingsModelTest {
                 nextChangeAt = null,
             ),
             isTradable = false,
+            isSignersReadFailed = false,
         )
 
         val SETTLING_OVERVIEW = OVERVIEW.copy(

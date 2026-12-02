@@ -7,7 +7,7 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.VideoLoadState
 import com.tangem.core.res.R
@@ -32,6 +32,7 @@ import com.tangem.domain.collectibles.usecase.GetCollectibleGachaMachineUseCase
 import com.tangem.domain.collectibles.usecase.OpenCollectiblePackUseCase
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.common.wallets.getSyncOrNull
+import com.tangem.domain.models.wallet.isHotWallet
 import com.tangem.domain.models.account.CollectiblesAccountStatusValue
 import com.tangem.domain.models.account.CollectiblesVaultBalance
 import com.tangem.domain.collectibles.usecase.GetCollectiblesRegionStatusUseCase
@@ -123,6 +124,10 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
         },
     )
 
+    private val sellBackButtonConverter = CollectiblesSellBackButtonConverter(
+        isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+    )
+
     private val orderConverter = CollectiblesPackOpeningConverter(
         onBackClick = ::onBackClick,
         onCloseClick = ::onCloseClick,
@@ -131,7 +136,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
             card = null,
             onKeepCardClick = ::onKeepCardClick,
             onSellBackClick = ::onSellBackClick,
-            sellBack = CollectiblesSellBackButtonConverter.convert(BuybackState.Unavailable),
+            sellBack = sellBackButtonConverter.convert(BuybackState.Unavailable),
             onPackAnimationFinished = ::onPackAnimationFinished,
             onRevealTap = ::onRevealTap,
             onSurfaceAttached = player::attachSurface,
@@ -233,7 +238,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
                     stage = reveal.stage,
                     isFullReveal = reveal.isFullReveal,
                     isSkipped = reveal.isSkipped,
-                    sellBack = CollectiblesSellBackButtonConverter.convert(buyback),
+                    sellBack = sellBackButtonConverter.convert(buyback),
                     isKeepCardEnabled = buyback !is BuybackState.InProgress,
                 ),
             )

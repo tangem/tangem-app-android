@@ -10,8 +10,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - **Owner EOA** — `m/44'/60'/999899'/0/0`, signs everything. Hardened, no network: onboarding needs nothing in the
   portfolio. Must match iOS and the SDK byte for byte.
 - **Deposit wallet** — CREATE2 proxy on Polygon from the owner EOA. Holds the funds; `maker`/`signer` of orders.
-- **`walletId`** = `UserWalletId.stringValue`. BFF correlation key only (`wallet-id` header on every call), never a
-  derivation input, never sent to the bridge.
+- **`walletId`** = `UserWalletId.stringValue`. BFF correlation key only: the `wallet-id` header on every call, never a
+  query or body field, never a derivation input, never sent to the bridge.
 - Onboarding falls back to one read by `ownerAddress` only when the `walletId` read is `NOT_CREATED` or fails:
   wallets deployed before the BFF bound them to a wallet id are found only so.
 
@@ -43,6 +43,7 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 ## Onboarding
 
 - `PolymarketWalletStatus.UNKNOWN` = keep polling. The run has no deadline and resumes from the reported status.
+- A status poll that fails on the network or with a `5xx` is skipped; the fourth such failure in a row ends the run.
 - Credentials: derive first, create only on "no key yet".
 - `PolymarketOnboardedStore` follows backend reads: `READY_TO_TRADE` records, `NOT_CREATED` clears, others keep.
 - Fast trading asked for with a run is authorized in its one tap: the session key authorization is signed on `n+1`
@@ -57,6 +58,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   batch past its deadline with `Expired` and keeps it until the 5 min grace ends.
 - `signatureType = 3` (deposit wallet) in ERC-7739. Exchange and domain only via `PolymarketExchangeDomain.of`;
   anything else is refused before the card is asked. The signed order is re-validated before it is sent.
+- The quote is checked against the request before the card is asked (iOS rule): same side, no more given than
+  entered, implied price within the user's slippage plus a tick of the quoted average price.
 - SELL: `makerAmount = shares`, `takerAmount = collateral`; BUY the reverse.
 - An order sent without a usable answer is looked up by its EIP-712 hash, the CLOB order id, for 30 s like a delayed
   one; "not found" means not visible yet. An outcome still unknown then is "still processing", never a failure.
@@ -86,8 +89,10 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   for a key the device no longer holds `KeyMissing`, and nothing is sent. Refused, it never resumes a kept renewal
   pair: that pair belongs to the operation that signed it.
 - Nothing is signed twice without the user: a refused or expired signature → `StaleSignature`. Only an unanswered or
-  `502` send is repeated. Exception: the authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says
-  `REVOKED` while the revocation is in flight; iOS does not resend).
+  `502` send is repeated, or a `WALLET_NOT_AUTHORIZED` one once the user linked the wallet; the link sheet waits
+  under the deposit wallet lock, so claims and withdrawals answer `WalletBusy` meanwhile. Exception: the
+  authorization after a revocation is resent on `RELAYER_REJECTED` (BFF says `REVOKED` while the revocation is in
+  flight; iOS does not resend).
 - A key the BFF stops listing while `REVOKING` counts as revoked only once Polymarket no longer lists the signer;
   otherwise the outcome is unsettled and the next refresh shows the truth.
 - The outcome stays in the runner until the host acknowledges it; nothing offers Activate while an operation runs.
@@ -96,7 +101,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 - The session key signs an order only when its BFF record is scoped to `CLOB` alone too (iOS #8329).
 - Readiness lives in memory only, as on iOS: reconciliation restores it from the signer list (Predictions screens,
   fast trading settings, and an order sheet whose held key is not tradable). An unread signer list drops it: the
-  owner signs until a read lists the key again.
+  owner signs until a read lists the key again; a failed read is repeated while observed, backing off from 30 s
+  to 5 min.
 - An `ACTIVE` key Polymarket does not list after 10 reads (~27 s) still finishes the operation successfully, not
   ready: the owner signs until reconciliation marks it ready (iOS rule). Only a key that is not `ACTIVE` fails.
 

@@ -1,6 +1,6 @@
 package com.tangem.features.jointaccount.creation.navigation
 
-import com.tangem.core.decompose.navigation.Route
+import com.tangem.core.navigation.Route
 
 internal sealed interface JointAccountCreationRoute : Route {
 

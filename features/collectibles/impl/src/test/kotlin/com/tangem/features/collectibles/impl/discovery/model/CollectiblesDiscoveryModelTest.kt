@@ -3,7 +3,6 @@ package com.tangem.features.collectibles.impl.discovery.model
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.core.decompose.navigation.Router
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.core.ui.ds2.tabnavigation.TangemTabItemUM
@@ -59,7 +58,6 @@ internal class CollectiblesDiscoveryModelTest {
     private val getCategoriesUseCase: GetCollectibleGachaMachineCategoriesUseCase = mockk()
     private val modelCallbacks: CollectiblesDiscoveryComponent.ModelCallbacks = mockk(relaxed = true)
     private val getMachinesBatchFlowUseCase: GetCollectibleGachaMachinesBatchFlowUseCase = mockk()
-    private val router: Router = mockk(relaxed = true)
     private val clearMachinesCacheUseCase: ClearCollectibleGachaMachinesCacheUseCase = mockk(relaxed = true)
 
     private val batchListState = MutableStateFlow(
@@ -82,7 +80,7 @@ internal class CollectiblesDiscoveryModelTest {
 
     @BeforeEach
     fun setUp() {
-        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, router, clearMachinesCacheUseCase)
+        clearMocks(getCategoriesUseCase, getMachinesBatchFlowUseCase, clearMachinesCacheUseCase)
         batchListState.value = createBatchListState(batches = emptyList(), status = PaginationStatus.None)
         coEvery { getCategoriesUseCase() } returns createCategories().right()
         every {
@@ -599,32 +597,73 @@ internal class CollectiblesDiscoveryModelTest {
     }
 
     @Test
-    fun `GIVEN an active search WHEN back is pressed THEN search is closed and the screen stays`() = runTest {
+    fun `GIVEN a typed query WHEN the field loses focus THEN search stays across all categories`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+        advanceUntilIdle()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        fixture.model.uiState.value.search.onQueryChange("pokemon")
+        advanceUntilIdle()
+
+        // Act
+        fixture.model.uiState.value.search.onActiveChange(false)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(fixture.model.uiState.value.isSearchMode).isTrue()
+        assertThat(fixture.actions)
+            .containsExactly(reload(), reload(categoryId = "sports"), reload(search = "pokemon"))
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN an empty query WHEN the field loses focus THEN search ends and the category is restored`() = runTest {
+        // Arrange
+        val fixture = startModel()
+        fixture.model.clickTab(id = "sports")
+        advanceUntilIdle()
+        fixture.model.uiState.value.search.onActiveChange(true)
+        advanceUntilIdle()
+
+        // Act
+        fixture.model.uiState.value.search.onActiveChange(false)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(fixture.model.uiState.value.isSearchMode).isFalse()
+        assertThat(fixture.actions)
+            .containsExactly(reload(), reload(categoryId = "sports"), reload(), reload(categoryId = "sports"))
+            .inOrder()
+    }
+
+    @Test
+    fun `GIVEN an active search WHEN search is closed by back THEN it is closed and back is consumed`() = runTest {
         // Arrange
         val fixture = startModel()
         fixture.model.uiState.value.search.onActiveChange(true)
         fixture.model.uiState.value.search.onQueryChange("pokemon")
 
         // Act
-        fixture.model.onBack()
+        val isConsumed = fixture.model.closeSearch()
 
         // Assert
         val search = fixture.model.uiState.value.search
+        assertThat(isConsumed).isTrue()
         assertThat(search.query).isEmpty()
         assertThat(search.isActive).isFalse()
-        verify(exactly = 0) { router.pop() }
     }
 
     @Test
-    fun `GIVEN no active search WHEN back is pressed THEN the screen is left`() = runTest {
+    fun `GIVEN no active search WHEN search is closed by back THEN back is not consumed`() = runTest {
         // Arrange
         val fixture = startModel()
 
         // Act
-        fixture.model.onBack()
+        val isConsumed = fixture.model.closeSearch()
 
         // Assert
-        verify(exactly = 1) { router.pop() }
+        assertThat(isConsumed).isFalse()
     }
 
     @Test
@@ -699,7 +738,6 @@ internal class CollectiblesDiscoveryModelTest {
         val model = CollectiblesDiscoveryModel(
             dispatchers = createTestingCoroutineDispatcherProvider(),
             getCategoriesUseCase = getCategoriesUseCase,
-            router = router,
             clearMachinesCacheUseCase = clearMachinesCacheUseCase,
             paramsContainer = MutableParamsContainer(CollectiblesDiscoveryComponent.Params(modelCallbacks = modelCallbacks)),
             getMachinesBatchFlowUseCase = getMachinesBatchFlowUseCase,

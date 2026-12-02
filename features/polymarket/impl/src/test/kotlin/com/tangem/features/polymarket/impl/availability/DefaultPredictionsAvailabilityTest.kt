@@ -46,14 +46,14 @@ internal class DefaultPredictionsAvailabilityTest {
         }
 
     @Test
-    fun `GIVEN variants already fetched WHEN availability checked THEN value is read without waiting`() = runTest {
+    fun `GIVEN variants fetched WHEN checked for wallet THEN read without waiting`() = runTest {
         // Arrange
         val abTestsManager = abTestsManager(variant = "on")
         every { abTestsManager.hasFetchedVariants(WALLET_HASH) } returns true
         val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet()))
 
         // Act
-        val actual = availability.isAvailable()
+        val actual = availability.isAvailableForSelectedWallet()
 
         // Assert
         assertThat(actual).isTrue()
@@ -61,7 +61,7 @@ internal class DefaultPredictionsAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN variants fetched after one second WHEN availability checked THEN waits then reads on`() = runTest {
+    fun `GIVEN variants fetched after one second WHEN checked for wallet THEN waits then reads on`() = runTest {
         // Arrange
         var fetched = false
         val abTestsManager = abTestsManager(variant = "on")
@@ -69,7 +69,7 @@ internal class DefaultPredictionsAvailabilityTest {
         val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet()))
 
         // Act
-        val actual = async { availability.isAvailable() }
+        val actual = async { availability.isAvailableForSelectedWallet() }
         advanceTimeBy(1_000)
         runCurrent()
         coVerify(exactly = 0) { abTestsManager.getValue(any(), any<String>()) }
@@ -83,7 +83,38 @@ internal class DefaultPredictionsAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN variants never fetched WHEN availability checked THEN unavailable after timeout without stale value`() =
+    fun `GIVEN variants never fetched WHEN checked for selected wallet THEN unavailable after timeout`() =
+        runTest {
+            // Arrange
+            val abTestsManager = abTestsManager(variant = "on")
+            every { abTestsManager.hasFetchedVariants(WALLET_HASH) } returns false
+            val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet()))
+
+            // Act
+            val actual = availability.isAvailableForSelectedWallet()
+
+            // Assert
+            assertThat(actual).isFalse()
+            assertThat(currentTime).isEqualTo(5_000L)
+            coVerify(exactly = 0) { abTestsManager.getValue(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN no selected wallet WHEN checked for selected wallet THEN variants are not awaited`() = runTest {
+        // Arrange
+        val abTestsManager = abTestsManager(variant = "on")
+        val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet = null))
+
+        // Act
+        val actual = availability.isAvailableForSelectedWallet()
+
+        // Assert
+        assertThat(actual).isTrue()
+        verify(exactly = 0) { abTestsManager.hasFetchedVariants(any()) }
+    }
+
+    @Test
+    fun `GIVEN wallet variants not fetched WHEN availability checked THEN cached variant read at once`() =
         runTest {
             // Arrange
             val abTestsManager = abTestsManager(variant = "on")
@@ -94,24 +125,10 @@ internal class DefaultPredictionsAvailabilityTest {
             val actual = availability.isAvailable()
 
             // Assert
-            assertThat(actual).isFalse()
-            assertThat(currentTime).isEqualTo(5_000L)
-            coVerify(exactly = 0) { abTestsManager.getValue(any(), any()) }
+            assertThat(actual).isTrue()
+            assertThat(currentTime).isEqualTo(0L)
+            verify(exactly = 0) { abTestsManager.hasFetchedVariants(any()) }
         }
-
-    @Test
-    fun `GIVEN no selected wallet WHEN availability checked THEN hasFetchedVariants is not called`() = runTest {
-        // Arrange
-        val abTestsManager = abTestsManager(variant = "on")
-        val availability = DefaultPredictionsAvailability(abTestsManager, repositoryWith(wallet = null))
-
-        // Act
-        val actual = availability.isAvailable()
-
-        // Assert
-        assertThat(actual).isTrue()
-        verify(exactly = 0) { abTestsManager.hasFetchedVariants(any()) }
-    }
 
     private fun abTestsManager(variant: String): ABTestsManager = mockk {
         coEvery { getValue(key = "twi_1576_polymarket", defaultValue = "off") } returns variant

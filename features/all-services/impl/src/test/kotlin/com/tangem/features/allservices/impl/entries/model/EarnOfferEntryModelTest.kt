@@ -2,7 +2,7 @@ package com.tangem.features.allservices.impl.entries.model
 
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.domain.models.earn.PreselectedEarnType
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsEvent
 import com.tangem.features.allservices.impl.analytics.AllServicesAnalyticsSender
@@ -99,7 +99,7 @@ internal class EarnOfferEntryModelTest {
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(AllServicesAnalyticsEvent.ItemClicked(model.item)) }
         verify(exactly = 1) {
-            router.push(
+            router.replaceCurrent(
                 FeedFeatureEntry.Earn(
                     preselectedEarnType = model.preselectedType,
                     isTypeLocked = true,

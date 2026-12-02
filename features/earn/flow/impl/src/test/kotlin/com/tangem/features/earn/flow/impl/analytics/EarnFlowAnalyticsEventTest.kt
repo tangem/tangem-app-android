@@ -302,6 +302,7 @@ internal class EarnFlowAnalyticsEventTest {
             EnumValueModel(EarnErrorPopupAction.Support, EarnErrorPopupAction.Support.value, expected = "Support"),
             EnumValueModel(EarnResultDestination.Token, EarnResultDestination.Token.value, expected = "Token"),
             EnumValueModel(EarnResultDestination.Yield, EarnResultDestination.Yield.value, expected = "Yield"),
+            EnumValueModel(EarnResultDestination.Support, EarnResultDestination.Support.value, expected = "Support"),
         )
     }
 

@@ -12,13 +12,18 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.containers.pullToRefresh.PullToRefreshConfig
 import com.tangem.core.ui.components.containers.pullToRefresh.TangemPullToRefreshSlidingContainer
@@ -48,15 +53,16 @@ internal fun CollectiblesMainScreen(
     pullToRefresh: PullToRefreshConfig,
     discoveryComponent: CollectiblesDiscoveryComponent,
     discoveryState: CollectiblesDiscoveryUM,
+    onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isSearchActive = discoveryState.search.isActive
+    val isSearchActive = discoveryState.isSearchMode
     val mainListState = rememberLazyListState()
-    val searchEntry = remember(isSearchActive, discoveryState.hasTabs) {
-        Snapshot.withoutReadObservation {
-            createSearchEntry(mainListState = mainListState, hasTabs = discoveryState.hasTabs)
-        }
-    }
+    val searchEntry = rememberSearchEntry(
+        mainListState = mainListState,
+        isSearchActive = isSearchActive,
+        hasTabs = discoveryState.hasTabs,
+    )
     val listState = if (isSearchActive) searchEntry.listState else mainListState
     val lead = rememberSearchLead(
         mainListState = mainListState,
@@ -76,7 +82,11 @@ internal fun CollectiblesMainScreen(
         modifier = modifier,
         containerColor = TangemTheme.colors3.bg.primary,
         topBar = {
-            CollectiblesTopBar(state = state, isBalanceShown = isTabBandPinned || isSearchActive)
+            CollectiblesTopBar(
+                state = state,
+                isBalanceShown = isTabBandPinned || isSearchActive,
+                onBackClick = onBackClick,
+            )
         },
         overlay = { contentPadding ->
             CollectiblesPinnedHeader(
@@ -118,13 +128,13 @@ internal fun CollectiblesMainScreen(
 }
 
 @Composable
-private fun CollectiblesTopBar(state: CollectiblesMainUM, isBalanceShown: Boolean) {
+private fun CollectiblesTopBar(state: CollectiblesMainUM, isBalanceShown: Boolean, onBackClick: () -> Unit) {
     TangemTopNavigation(
         title = state.title,
         subtitle = if (isBalanceShown) state.balance.fiatPlain else null,
         contentAlign = TangemTopNavigation.ContentAlign.Center,
         fadeEnabled = false,
-        onBack = state.onBackClick,
+        onBack = onBackClick,
         endButton = { CollectiblesMainMenu(menu = state.menu) },
     )
 }
@@ -140,7 +150,7 @@ private fun RefreshableList(
     lead: CollectiblesLeadingBlocks,
     contentPadding: PaddingValues,
 ) {
-    val isSearchActive = discoveryState.search.isActive
+    val isSearchActive = discoveryState.isSearchMode
 
     FirstRowOnReloadEffect(
         listState = listState,
@@ -161,22 +171,11 @@ private fun RefreshableList(
     )
 
     MaterialBackdrop {
-        if (isSearchActive) {
-            CollectiblesMainList(
-                state = state,
-                discoveryComponent = discoveryComponent,
-                discoveryState = discoveryState,
-                listState = listState,
-                lead = lead,
-                fillerHeight = fillerHeight,
-                statusHeight = fill.statusHeight,
-                contentPadding = contentPadding,
-            )
-        } else {
-            TangemPullToRefreshSlidingContainer(
-                config = pullToRefresh,
-                indicatorOffset = contentPadding.calculateTopPadding(),
-            ) {
+        TangemPullToRefreshSlidingContainer(
+            config = if (isSearchActive) pullToRefresh.copy(isRefreshing = false) else pullToRefresh,
+            indicatorOffset = contentPadding.calculateTopPadding(),
+        ) {
+            Box(modifier = Modifier.nestedScroll(rememberPullToRefreshBlocker(isBlocked = isSearchActive))) {
                 CollectiblesMainList(
                     state = state,
                     discoveryComponent = discoveryComponent,
@@ -188,6 +187,20 @@ private fun RefreshableList(
                     contentPadding = contentPadding,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberPullToRefreshBlocker(isBlocked: Boolean): NestedScrollConnection {
+    val isBlockedNow by rememberUpdatedState(isBlocked)
+    return remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (isBlockedNow) available else Offset.Zero
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
+                if (isBlockedNow) available else Velocity.Zero
         }
     }
 }

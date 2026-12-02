@@ -4,10 +4,6 @@
         "version": "undefined"
     },
     {
-        "name": "ADDRESS_SYNC_ENABLED",
-        "version": "undefined"
-    },
-    {
         "name": "AND_14829_WARNINGS_REFACTORING_ENABLED",
         "version": "undefined"
     },
@@ -65,6 +61,14 @@
     },
     {
         "name": "TWI_1900_AD_LINK_OFFER_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20241_KOTLINX_NETWORK_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED",
         "version": "undefined"
     },
     {

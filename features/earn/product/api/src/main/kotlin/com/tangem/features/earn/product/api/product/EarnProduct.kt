@@ -7,6 +7,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.earn.EarnProductId
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.features.earn.api.overview.EarnBadgeAccent
+import com.tangem.features.earn.api.overview.EarnRateType
 import com.tangem.features.earn.product.api.analytics.EarnProductAnalytics
 import com.tangem.features.earn.product.api.navigation.EarnNavigator
 import com.tangem.features.earn.product.api.session.EarnAction
@@ -23,6 +24,10 @@ interface EarnProduct {
     val title: TextReference
 
     val provider: EarnProvider
+
+    /** Labels the product's rate while its value is unknown */
+    val rateType: EarnRateType
+        get() = EarnRateType.APY
 
     val analytics: EarnProductAnalytics
 

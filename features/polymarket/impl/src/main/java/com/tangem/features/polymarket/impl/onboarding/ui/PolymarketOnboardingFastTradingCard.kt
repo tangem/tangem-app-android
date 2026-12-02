@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.onboarding.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.res.R
@@ -59,6 +61,11 @@ internal fun PolymarketOnboardingFastTradingCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
+                modifier = Modifier.clickable(
+                    onClickLabel = stringResourceSafe(R.string.prediction_session_key_what_is),
+                    role = Role.Button,
+                    onClick = state.onInfoClick,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -108,7 +115,13 @@ private fun PolymarketOnboardingFastTradingCardPreview() {
             modifier = Modifier
                 .background(TangemTheme.colors3.bg.primary)
                 .padding(all = 24.dp),
-            state = PolymarketOnboardingUM.FastTrading(isEnabled = isEnabled, onToggle = { isEnabled = it }),
+            state = PolymarketOnboardingUM.FastTrading(
+                isEnabled = isEnabled,
+                onToggle = { isEnabled = it },
+                isFaqShown = false,
+                onInfoClick = {},
+                onFaqDismiss = {},
+            ),
             isLocked = false,
         )
     }

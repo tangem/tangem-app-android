@@ -23,6 +23,7 @@ import com.tangem.grow.datasource.polymarket.models.PolymarketClosedPositionsRes
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionResponse
 import com.tangem.grow.datasource.polymarket.models.PolymarketPositionsResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -32,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -43,7 +45,7 @@ internal class DefaultPolymarketPositionsRepositoryTest {
     private val repository = DefaultPolymarketPositionsRepository(
         api = api,
         dataApi = dataApi,
-        problemDetailParser = ProblemDetailParser(moshi),
+        problemDetailParser = ProblemDetailParser(createNetworkJsonCodec()),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )
     private val addresses: PolymarketAddresses = mockk {
@@ -272,16 +274,36 @@ internal class DefaultPolymarketPositionsRepositoryTest {
         assertThat(result?.result).isEqualTo(PolymarketPositionResult.UNKNOWN)
     }
 
+    @ParameterizedTest
+    @MethodSource("provideParentEventModels")
+    fun `GIVEN a parent event id WHEN reading a position THEN only a real one is kept`(model: ParentEventModel) =
+        runTest {
+            // Arrange
+            val link = """{"eventId":"child","parentEventId":${model.raw?.let { "\"$it\"" }},"""
+            val json = openResponseJson().replaceFirst("{\"conditionId\"", "$link\"conditionId\"")
+            val dto = requireNotNull(moshi.adapter(PolymarketPositionsResponse::class.java).fromJson(json))
+            coEvery { api.getPosition(any(), any(), any(), any()) } returns
+                ApiResponse.Success(PolymarketPositionResponse(dto.positions.single()))
+
+            // Act
+            val result = repository.getPosition(addresses, POSITION_ID).getOrNull()
+
+            // Assert
+            assertThat(result?.eventId).isEqualTo("child")
+            assertThat(result?.parentEventId).isEqualTo(model.expected)
+        }
+
     private fun openResponse(): PolymarketPositionsResponse =
-        moshi.adapter(PolymarketPositionsResponse::class.java).fromJson(
-            """
-                {"positions":[{"conditionId":"condition","assetId":"asset","title":"Will it happen?",
-                "outcome":"Over","size":"123456789.123456789123456789","avgPrice":"0.3157","curPrice":"0.5",
-                "initialValue":"10","currentValue":"20","cashPnl":"10","percentPnl":"100","realizedPnl":"12.34",
-                "totalBought":"5","redeemable":false,"negRisk":true,"acceptingOrders":false,"live":false,
-                "resolutionStatus":"UNKNOWN"}],"nextCursor":"cursor-1"}
-            """.trimIndent(),
-        )!!
+        moshi.adapter(PolymarketPositionsResponse::class.java).fromJson(openResponseJson())!!
+
+    private fun openResponseJson(): String =
+        """
+            {"positions":[{"conditionId":"condition","assetId":"asset","title":"Will it happen?",
+            "outcome":"Over","size":"123456789.123456789123456789","avgPrice":"0.3157","curPrice":"0.5",
+            "initialValue":"10","currentValue":"20","cashPnl":"10","percentPnl":"100","realizedPnl":"12.34",
+            "totalBought":"5","redeemable":false,"negRisk":true,"acceptingOrders":false,"live":false,
+            "resolutionStatus":"UNKNOWN"}],"nextCursor":"cursor-1"}
+        """.trimIndent()
 
     private fun closedResponse(closedAt: String = "2026-09-07T10:00:00Z"): PolymarketClosedPositionsResponse =
         moshi.adapter(PolymarketClosedPositionsResponse::class.java).fromJson(
@@ -304,11 +326,20 @@ internal class DefaultPolymarketPositionsRepositoryTest {
 
     data class ApiErrorTestModel(val apiError: ApiResponseError, val expected: PolymarketPositionsError)
 
+    data class ParentEventModel(val raw: String?, val expected: String?)
+
     private companion object {
         val WALLET_ID = "a".repeat(64)
         const val DEPOSIT_ADDRESS = "0x1234567890123456789012345678901234567890"
         val POSITION_ID = PolymarketPositionId(conditionId = "condition", assetId = "asset")
         const val WALLET_NOT_AUTHORIZED = """{"status":403,"code":"WALLET_NOT_AUTHORIZED"}"""
+
+        @JvmStatic
+        fun provideParentEventModels() = listOf(
+            ParentEventModel(raw = "match", expected = "match"),
+            ParentEventModel(raw = " ", expected = null),
+            ParentEventModel(raw = null, expected = null),
+        )
 
         @JvmStatic
         fun provideTestModels() = listOf(

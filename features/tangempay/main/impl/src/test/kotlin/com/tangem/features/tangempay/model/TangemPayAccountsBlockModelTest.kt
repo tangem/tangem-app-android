@@ -3,8 +3,11 @@ package com.tangem.features.tangempay.model
 import com.tangem.features.tangempay.components.TangemPayDetailsFeatureEntry
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
+import com.tangem.core.ui.ds2.button.TangemButton
+import com.tangem.core.ui.ds2.modal.TangemModalActionScope
+import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.account.status.supplier.SingleAccountStatusListSupplier
 import com.tangem.domain.account.status.utils.MainExpandedAccountsHolder
 import com.tangem.domain.feedback.SendFeedbackEmailUseCase
@@ -103,13 +106,16 @@ internal class TangemPayAccountsBlockModelTest {
     }
 
     @Test
-    fun `GIVEN rejected kyc sheet WHEN go to support clicked THEN kyc rejected email sent for sheet wallet`() =
+    fun `GIVEN rejected kyc modal WHEN go to support clicked THEN kyc rejected email sent and modal closed`() =
         runTest {
             // Arrange
             val model = createModel(scope = this)
+            model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
+            val modal = requireNotNull(model.kycRejectedModal.value)
+            val goToSupportButton = modal.buttons.single { it.variant == TangemButton.Variant.Primary }
 
             // Act
-            model.onClickGoToSupport(userWalletId = MockAccounts.userWalletId, customerId = "customer")
+            goToSupportButton.onClick(TangemModalActionScope { model.onKycRejectedDismiss() })
             advanceUntilIdle()
 
             // Assert
@@ -121,8 +127,23 @@ internal class TangemPayAccountsBlockModelTest {
                     ),
                 )
             }
+            assertThat(model.kycRejectedModal.value).isNull()
             model.onDestroy()
         }
+
+    @Test
+    fun `GIVEN kyc rejected status WHEN clicked THEN modal shown and host notified`() = runTest {
+        // Arrange
+        val model = createModel(scope = this)
+
+        // Act
+        model.onKycRejectedClicked(userWalletId = MockAccounts.userWalletId, customerId = "customer")
+
+        // Assert
+        assertThat(model.kycRejectedModal.value).isNotNull()
+        verify(exactly = 1) { callback.onBottomSheetShown() }
+        model.onDestroy()
+    }
 
     @Test
     fun `GIVEN money account opened WHEN callback received THEN host notified`() = runTest {

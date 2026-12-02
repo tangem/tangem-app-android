@@ -456,7 +456,7 @@ internal class DefaultHistoryTxListManagerTest {
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(any<UserWalletId>(), any<CryptoCurrency>()) } returns
             mockk<AccountCryptoCurrencyStatus>().some()
         val leg = mockk<OnChainTx.BSDK> { every { txId } returns "leg" }
-        val joint = JointOperationTx(
+        val joint = JointOperationTx.Transfer(
             operation = mockk { every { operationId } returns "op" },
             transfer = mockk(),
             txInfo = leg,

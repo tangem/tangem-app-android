@@ -11,17 +11,18 @@ the date the code last matched each one; move that date in the same PR as the co
 
 ## What the contracts leave to the client
 
-- **Live quotes.** The repository overlays prices only; callers keep BFF polling for metadata and for quotes
+- **Live quotes.** Feed subscriptions overlay prices only; callers keep BFF polling for metadata and for quotes
   whose status is not LIVE. After 60 s without a book update it asks for a fresh subscription snapshot and waits
   5 s before marking the quote STALE. The 5 s are a client policy; the spec fixes only the 60 s.
+  The quick-buy subscription also tracks depth from snapshots and size changes for its one asset.
 - **Categories** (v1, checked on `api.tangem.org`) come with nested `subcategories` and `filters`, as iOS #7571
   reads them; the older MB-691 description of a flat v2 list does not match. A subcategory is requested through
   the same `category` parameter; All uses the parent id. `filter=games|props` is optional and must survive
   pagination. Missing or null lists stay compatible with old responses. Category labels may be Lokalise keys:
   preserve them as supplied.
-- **Sports** (state, the observer, metadata, the soccer match) are a rule of their own,
-  `.claude/rules/polymarket/sports.md`. It loads by itself with any Polymarket file named `*Sport*`, `*Soccer*`
-  or `*Score*`; read it before other work on scores.
+- **Sports** (state, the observer, metadata, the match detail) are a rule of their own,
+  `.claude/rules/polymarket/sports.md`. It loads by itself with any Polymarket file named `*Sport*`, `*Soccer*`,
+  `*Match*` or `*Score*`; read it before other work on scores.
 
 ## Wire-format traps (each one cost a device session)
 
@@ -107,8 +108,8 @@ nonce" is `NonceTaken`, "Nothing to redeem" is `NothingToRedeem`; any other `409
 ## Account status
 
 - The fetcher runs for every wallet on the wallet screen, including ones that never opened the feature, so
-  it never derives. Without stored addresses it reads `GET /wallet?walletId` — that serves a wallet
-  onboarded on another device but yields no balance (no credentials here).
+  it never derives. Without stored addresses it reads `GET /wallet` by the `wallet-id` header alone — that
+  serves a wallet onboarded on another device but yields no balance (no credentials here).
 - On failure it keeps the cached value and marks it un-refreshed; it never writes "empty" on the strength
   of a failed question. Exception: a balance `KeyNotFound` / `InvalidSignature` commits `Onboarded` — after
   a `401` the credentials are gone, so that is a fact, not a failed read.

@@ -273,6 +273,7 @@ internal class PolymarketCryptoEventUMConverter(
                 price = stringReference(price.formatPolymarketPrice()),
                 accent = polymarketOutcomeAccent(outcomeIndex = index, outcome = outcome.title),
                 isEnabled = options.isNotEmpty() && !isMenuOpen,
+                hasPrediction = state.hasPrediction(assetId = outcome.assetId),
                 quickBet = options.takeIf { isMenuOpen }?.let(PolymarketCryptoQuickBetUMConverter::convert),
             )
         }.toImmutableList()

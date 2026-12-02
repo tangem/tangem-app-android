@@ -57,9 +57,10 @@ data class EarnVaultTransactionsResponse(
 )
 
 /**
- * A batch signed in one tap is one transaction with the status of its main step. [expectedBy] is set on
- * withdrawals only, [receivedAmount] once a withdrawal completes, [txHash] stays `null` on a gasless batch until
- * the gasless service returns it.
+ * A batch signed in one tap is one transaction with the status of its main step. [expectedBy] is set on queued
+ * withdrawals; an instant one may carry it too, and then [withdrawMode] decides — without a mode, [expectedBy]
+ * alone marks the withdrawal as queued. [receivedAmount] is set once a withdrawal completes, [txHash] stays `null`
+ * on a gasless batch until the gasless service returns it.
  */
 @Serializable
 data class EarnVaultTransactionDto(
@@ -89,6 +90,20 @@ data class EarnVaultTransactionDto(
     val expectedBy: String?,
     @SerialName("errorCode")
     val errorCode: EarnVaultTransactionErrorCodeDto? = EarnVaultTransactionErrorCodeDto.UNKNOWN,
+    @SerialName("steps")
+    val steps: List<EarnVaultTransactionStepDto>? = null,
+    @SerialName("settlementTxHash")
+    val settlementTxHash: String? = null,
+    @SerialName("withdrawMode")
+    val withdrawMode: EarnVaultModeDto? = null,
+)
+
+@Serializable
+data class EarnVaultTransactionStepDto(
+    @SerialName("stepType")
+    val stepType: EarnVaultStepTypeDto = EarnVaultStepTypeDto.UNKNOWN,
+    @SerialName("txHash")
+    val txHash: String?,
 )
 
 @Serializable

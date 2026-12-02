@@ -1,20 +1,17 @@
 package com.tangem.store.datasource.jointaccount
 
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decode
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.store.datasource.jointaccount.models.JointAccountErrorDto
 
-class JointWalletNotLinkedResolver(moshi: Moshi) {
-
-    private val errorAdapter = moshi.adapter(JointAccountErrorDto::class.java)
+class JointWalletNotLinkedResolver(private val errorBodyDecoder: NetworkJsonCodec) {
 
     fun isWalletNotLinked(error: Throwable): Boolean {
         if (error !is ApiResponseError.HttpException || error.code != Code.FORBIDDEN) return false
 
-        val bodyCode = error.errorBody
-            ?.let { body -> runCatching { errorAdapter.fromJson(body) }.getOrNull() }
-            ?.code
+        val bodyCode = error.errorBody?.let { body -> errorBodyDecoder.decode<JointAccountErrorDto>(body) }?.code
 
         return bodyCode == WALLET_NOT_AUTHORIZED
     }

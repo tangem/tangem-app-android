@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.quickorder.model
 
 import com.tangem.features.polymarket.impl.placeprediction.entity.AmountPresetUM
+import com.tangem.features.polymarket.impl.placeprediction.entity.QuoteUM
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlaceButtonStyleUM
 
 internal interface PolymarketQuickOrderIntents {
@@ -17,7 +18,7 @@ internal interface PolymarketQuickOrderIntents {
 
     fun onQuoteRetryClick()
 
-    fun onPlaceClick(confirmedWith: PlaceButtonStyleUM)
+    fun onPlaceClick(confirmedWith: PlaceButtonStyleUM, displayedQuote: QuoteUM)
 
     fun onLiveMarketClick()
 

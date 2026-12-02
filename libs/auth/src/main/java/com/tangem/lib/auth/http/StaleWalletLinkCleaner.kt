@@ -1,6 +1,7 @@
 package com.tangem.lib.auth.http
 
 import com.tangem.common.extensions.hexToBytes
+import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.lib.auth.session.WalletNotAuthorizedErrorParser
 import com.tangem.lib.auth.session.WalletRegistrar
 import com.tangem.utils.coroutines.AppCoroutineScope
@@ -24,7 +25,7 @@ internal class StaleWalletLinkCleaner(
 ) {
 
     fun onResponse(response: Response) {
-        if (!response.request.requiresDpopProof()) return
+        if (response.code != Code.FORBIDDEN.numericCode || !response.request.requiresDpopProof()) return
 
         val body = runCatching { response.peekBody(MAX_BODY_BYTES).string() }.getOrNull()
         val hexWalletId = errorParser.refusedWalletId(response.code, body) ?: return

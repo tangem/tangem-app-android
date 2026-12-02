@@ -12,11 +12,12 @@ sealed interface EarnProductState {
     data object Unavailable : EarnProductState
 
     /**
+     * @property rate `null`: not published yet, shown as N/A
      * @property howItWorks the sheet of this offer; `null` takes the one of the product
      * @property title the name of this offer; `null` takes the title of the product
      */
     data class Ready(
-        val rate: EarnProductRate,
+        val rate: EarnProductRate?,
         val description: TextReference,
         val projection: EarnProjection?,
         val benefits: List<EarnTextBlock>,

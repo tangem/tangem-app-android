@@ -32,6 +32,10 @@
         "version": "undefined"
     },
     {
+        "name": "TWI_1882_POLYMARKET_AMERICAN_FOOTBALL_MATCH_ENABLED",
+        "version": "undefined"
+    },
+    {
         "name": "TWI_1912_POLYMARKET_EVENT_CHARTS_ENABLED",
         "version": "6.11"
     },
@@ -73,6 +77,10 @@
     },
     {
         "name": "AND_19148_SWAP_LIQUIDITY_IMPACT_ENABLED",
+        "version": "undefined"
+    },
+    {
+        "name": "AND_20016_SWAP_MAX_FEE_COVERAGE_ENABLED",
         "version": "undefined"
     }
 ]

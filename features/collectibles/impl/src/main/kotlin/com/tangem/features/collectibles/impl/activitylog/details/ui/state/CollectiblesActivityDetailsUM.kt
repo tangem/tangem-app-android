@@ -21,10 +21,15 @@ internal data class CollectiblesActivityDetailsUM(
     val rows: ImmutableList<RowUM>,
     val isBalanceHidden: Boolean,
     val onGetAssistanceClick: () -> Unit,
-    val onExploreClick: () -> Unit,
 ) : TangemBottomSheetConfigContent {
 
     enum class StatusUM { Completed, Refunded }
 
-    data class RowUM(val title: TextReference, val value: TextReference, val onCopyClick: (() -> Unit)? = null)
+    /** @property onExploreClick opens the transaction in the explorer: the title does, the value and the copy icon copy */
+    data class RowUM(
+        val title: TextReference,
+        val value: TextReference,
+        val onCopyClick: (() -> Unit)? = null,
+        val onExploreClick: (() -> Unit)? = null,
+    )
 }

@@ -41,7 +41,7 @@ internal class ExpressDataConverter : Converter<ExchangeDataResponseWithTxDetail
                 txTo = transactionDto.txTo,
                 txFrom = requireNotNull(transactionDto.txFrom),
                 txData = requireNotNull(transactionDto.txData),
-                txExtraId = transactionDto.txExtraId,
+                txExtraId = transactionDto.txExtraId?.ifBlank { null },
                 otherNativeFeeWei = otherNativeFeeWei,
                 // Nullable: providers may omit gas; the fee-fallback path handles null.
                 gas = transactionDto.gas?.toBigIntegerOrNull(),
@@ -57,7 +57,7 @@ internal class ExpressDataConverter : Converter<ExchangeDataResponseWithTxDetail
                 externalTxId = requireNotNull(transactionDto.externalTxId),
                 externalTxUrl = requireNotNull(transactionDto.externalTxUrl),
                 txExtraIdName = transactionDto.txExtraIdName,
-                txExtraId = transactionDto.txExtraId,
+                txExtraId = transactionDto.txExtraId?.ifBlank { null },
             )
         }
     }

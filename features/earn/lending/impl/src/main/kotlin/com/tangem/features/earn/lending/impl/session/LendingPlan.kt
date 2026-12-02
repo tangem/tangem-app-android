@@ -5,13 +5,14 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.transaction.models.TransactionFeeExtended
-import com.tangem.features.earn.lending.impl.provider.isSameTransactionAs
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.session.Deposit
 import com.tangem.features.earn.product.api.session.EarnFlowAction
 import com.tangem.features.earn.product.api.session.EarnPlan
 import com.tangem.features.earn.product.api.session.Withdraw
 import com.tangem.features.earn.product.api.session.WithdrawMode
+import com.tangem.lib.crypto.ethGasLimit
+import com.tangem.lib.crypto.isSameTransactionAs
 import java.math.BigDecimal
 import java.math.BigInteger
 import kotlin.time.Duration
@@ -45,7 +46,9 @@ internal data class LendingPlan(
 
     override val isEstimate: Boolean = false
 
-    val totalGasLimit: BigInteger = txs.fold(BigInteger.ZERO) { total, tx -> total + (tx.gasLimit ?: BigInteger.ZERO) }
+    val totalGasLimit: BigInteger = txs.fold(BigInteger.ZERO) { total, tx ->
+        total + (tx.ethGasLimit ?: BigInteger.ZERO)
+    }
 
     /** The selected fee was set below the estimate of [txs], which only a custom gas limit does */
     val isFeeBelowEstimate: Boolean
@@ -61,7 +64,7 @@ internal data class LendingPlan(
         if (gaslessFee != null) return gaslessFee.callGasLimits
         val selected = fee as? Fee.Ethereum ?: return null
         if (txs.isEmpty()) return null
-        val preparationLimits = txs.dropLast(1).map { tx -> tx.gasLimit ?: return null }
+        val preparationLimits = txs.dropLast(1).map { tx -> tx.ethGasLimit ?: return null }
         val preparationGas = preparationLimits.fold(BigInteger.ZERO, BigInteger::add)
         return preparationLimits + (selected.gasLimit - preparationGas)
     }
@@ -69,9 +72,6 @@ internal data class LendingPlan(
     fun hasSameTransactionsAs(other: LendingPlan, networkId: String): Boolean = txs.size == other.txs.size &&
         txs.zip(other.txs).all { (tx, otherTx) -> tx.isSameTransactionAs(otherTx, networkId) }
 }
-
-internal val TransactionData.Uncompiled.gasLimit: BigInteger?
-    get() = (fee as? Fee.Ethereum)?.gasLimit
 
 internal sealed interface LendingPlannedOperation {
 

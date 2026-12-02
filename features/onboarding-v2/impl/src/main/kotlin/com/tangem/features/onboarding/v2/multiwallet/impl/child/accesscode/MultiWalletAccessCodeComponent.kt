@@ -12,6 +12,7 @@ import com.tangem.core.ui.decompose.ComposableBottomSheetComponent
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.MultiWalletChildParams
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.model.MultiWalletAccessCodeModel
 import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.MultiWalletAccessCodeBS
+import com.tangem.features.onboarding.v2.multiwallet.impl.child.accesscode.ui.MultiWalletAccessCodeModal
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -56,11 +57,19 @@ class MultiWalletAccessCodeComponent(
             )
         }
 
-        MultiWalletAccessCodeBS(
-            config = bsConfig,
-            state = state,
-            onBack = { model.onBack() },
-        )
+        if (model.isNewUserCodeFlowsEnabled) {
+            MultiWalletAccessCodeModal(
+                config = bsConfig,
+                state = state,
+                onBack = { model.onBack() },
+            )
+        } else {
+            MultiWalletAccessCodeBS(
+                config = bsConfig,
+                state = state,
+                onBack = { model.onBack() },
+            )
+        }
     }
 
     @JvmInline

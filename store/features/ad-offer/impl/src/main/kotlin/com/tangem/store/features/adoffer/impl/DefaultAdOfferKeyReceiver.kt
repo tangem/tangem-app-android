@@ -4,25 +4,19 @@ import android.net.Uri
 import com.tangem.core.analytics.api.AppsFlyerDeepLinkValueHandler
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
 import com.tangem.store.features.adoffer.api.AdOfferKeyReceiver
-import com.tangem.utils.coroutines.AppCoroutineScope
 import com.tangem.utils.logging.TangemLogger
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 internal class DefaultAdOfferKeyReceiver @Inject constructor(
     private val featureToggles: AdOfferFeatureToggles,
-    private val keyStore: AdOfferKeyStore,
-    private val appCoroutineScope: AppCoroutineScope,
+    private val service: DefaultAdOfferService,
 ) : AdOfferKeyReceiver, AppsFlyerDeepLinkValueHandler {
 
     override fun handle(deepLinkValue: String): Boolean {
         if (!featureToggles.isAdLinkOfferEnabled) return false
         val key = AdOfferKey.from(deepLinkValue) ?: return false
 
-        appCoroutineScope.launch {
-            keyStore.save(key)
-            TangemLogger.i("Ad offer key stored: ${key.value}")
-        }
+        service.receive(key)
         return true
     }
 

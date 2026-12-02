@@ -22,6 +22,7 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.models.network.TxInfo.TransactionType
 import com.tangem.domain.txhistory.model.ExpressTx
+import com.tangem.domain.jointaccount.model.JointYieldIntent
 import com.tangem.domain.txhistory.model.JointOperationTx
 import com.tangem.domain.txhistory.model.OnChainTx
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -33,7 +34,9 @@ import com.tangem.features.txhistory.converter.IncentiveClaimSpec
 import com.tangem.features.txhistory.converter.PillSpec
 import com.tangem.features.txhistory.converter.RestakeSpec
 import com.tangem.features.txhistory.converter.StakeSpec
+import com.tangem.features.txhistory.converter.NoClick
 import com.tangem.features.txhistory.converter.TxHistoryStatusPillConverter
+import com.tangem.features.txhistory.converter.toYieldPillOrNull
 import com.tangem.features.txhistory.converter.UnstakeSpec
 import com.tangem.features.txhistory.converter.VoteSpec
 import com.tangem.features.txhistory.converter.WithdrawSpec
@@ -58,6 +61,7 @@ import com.tangem.features.txhistory.model.resolveSwapLegOwners
 import com.tangem.utils.StringsSigns
 import com.tangem.utils.converter.Converter
 import java.math.BigDecimal
+import java.math.BigInteger
 
 /**
  * Converts a merged [TxHistoryInfo] row to [TransactionItemUM] **cell by cell**.
@@ -134,7 +138,14 @@ internal class TxHistoryInfoFieldConverter(
             prefix = row.amountPrefix(),
         )
         is ExpressTx.Onramp -> formatAmount(amount = row.tx.toAsset.amount, prefix = row.amountPrefix())
-        is JointOperationTx -> formatAmount(amount = row.transferredAmount(), prefix = row.amountPrefix())
+        is JointOperationTx.Transfer -> formatAmount(
+            amount = row.transfer.intent.amountWei.toCurrencyAmount(),
+            prefix = row.amountPrefix(),
+        )
+        is JointOperationTx.Yield -> formatAmount(
+            amount = row.sendOrNull()?.amountWei?.toCurrencyAmount(),
+            prefix = row.amountPrefix(),
+        )
     }
 
     private fun currencySymbol(row: TxHistoryInfo): String = when (row) {
@@ -163,8 +174,10 @@ internal class TxHistoryInfoFieldConverter(
             is OnChainTx.BSDK,
             is ExpressTx.Swap,
             is ExpressTx.Onramp,
-            is JointOperationTx,
+            is JointOperationTx.Transfer,
             -> clickRow
+            // No details card yet: its amounts and fee rows wait for the Yield Mode screens
+            is JointOperationTx.Yield -> NoClick
         }
     }
 
@@ -204,12 +217,10 @@ internal class TxHistoryInfoFieldConverter(
                 fallbackResId = R.drawable.ic_currency_24,
             ),
         )
-        is JointOperationTx -> lookup
-            .resolveCounterparty(
-                address = row.transfer.intent.recipient,
-                networkRawId = currency.network.id.rawId,
-            )
-            .toSubtitle(ContentSubtitle.Direction.TO)
+        is JointOperationTx.Transfer -> recipientSubtitle(address = row.transfer.intent.recipient)
+        is JointOperationTx.Yield -> recipientSubtitle(
+            address = row.sendOrNull()?.recipient ?: row.yield.intent.moduleAddress,
+        )
     }
 
     /**
@@ -243,8 +254,9 @@ internal class TxHistoryInfoFieldConverter(
         is OnChainTx.TangemPay,
         is ExpressTx.Swap,
         is ExpressTx.Onramp,
-        is JointOperationTx,
+        is JointOperationTx.Transfer,
         -> null
+        is JointOperationTx.Yield -> toYieldPillOrNull(txHash = txHash(this), currencySymbol = currency.symbol)
     }
 
     /** The single place deciding that a row is a pill rather than content; `null` keeps it on the content cells. */
@@ -299,9 +311,15 @@ internal class TxHistoryInfoFieldConverter(
         is Status.Unconfirmed, is Status.PendingSignature -> StringsSigns.TILDE_SIGN
     }
 
-    /** What the Safe transaction moved, decoded in the smallest unit of the viewed currency. */
-    private fun JointOperationTx.transferredAmount(): BigDecimal =
-        transfer.intent.amountWei.toBigDecimal().movePointLeft(currency.decimals)
+    /** What the Safe transaction moved is decoded in the smallest unit of the viewed currency. */
+    private fun BigInteger.toCurrencyAmount(): BigDecimal = toBigDecimal().movePointLeft(currency.decimals)
+
+    /** A token earning yield is sent through its module: the one Yield Mode operation that is a transfer row. */
+    private fun JointOperationTx.Yield.sendOrNull(): JointYieldIntent.Send? = yield.intent as? JointYieldIntent.Send
+
+    private fun recipientSubtitle(address: String): ContentSubtitle = lookup
+        .resolveCounterparty(address = address, networkRawId = currency.network.id.rawId)
+        .toSubtitle(ContentSubtitle.Direction.TO)
 
     private fun JointOperationTx.amountPrefix(): String =
         if (operation.status == FinishedJointOperation.Status.EXECUTED) StringsSigns.MINUS_SIGN else ""

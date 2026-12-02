@@ -7,7 +7,6 @@ class AcknowledgePolymarketSessionKeyOutcomeUseCase(
     private val runner: PolymarketSessionKeyOperationRunner,
 ) {
 
-    operator fun invoke(userWalletId: UserWalletId, operationId: Long) {
+    operator fun invoke(userWalletId: UserWalletId, operationId: Long): Boolean =
         runner.acknowledge(userWalletId, operationId)
-    }
 }

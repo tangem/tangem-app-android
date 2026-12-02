@@ -13,6 +13,7 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderDraftError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderQuote
+import com.tangem.domain.polymarket.model.PredictionOrderQuoteRequest
 import com.tangem.domain.polymarket.model.PredictionOrderSide
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class SubmitPredictionOrderInteractorTest {
@@ -59,8 +61,13 @@ internal class SubmitPredictionOrderInteractorTest {
     private val request = PredictionSignRequest(
         addresses = ADDRESSES,
         quote = quote,
-        assetId = "1",
-        side = PredictionOrderSide.BUY,
+        quoteRequest = PredictionOrderQuoteRequest(
+            marketId = "market",
+            assetId = "1",
+            side = PredictionOrderSide.BUY,
+            amount = BigDecimal.TEN,
+            slippagePercent = BigDecimal("3"),
+        ),
         isNegRisk = false,
     )
     private val ownerRequest = request.copy(route = PredictionOrderSigningRoute.Owner)

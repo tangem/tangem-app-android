@@ -8,12 +8,12 @@ internal sealed class TangemPayPushAction {
 
     data class TransactionSpend(
         val transaction: TangemPayTxHistoryItem.Spend,
-        val customerId: String,
+        val customerId: String?,
     ) : TangemPayPushAction()
 
     data class CollateralTransaction(
         val transaction: TangemPayTxHistoryItem.Collateral,
-        val customerId: String,
+        val customerId: String?,
     ) : TangemPayPushAction()
 
     data object TopUp : TangemPayPushAction()

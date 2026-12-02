@@ -1,12 +1,12 @@
 package com.tangem.feature.swap.di
 
 import com.squareup.moshi.Moshi
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.data.common.network.NetworkFactory
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.grow.datasource.express.ExpressUtils
 import com.tangem.grow.datasource.express.TangemExpressApi
-import com.tangem.grow.datasource.express.models.response.ExpressErrorResponse
 import com.tangem.store.datasource.config.StoreEnvironmentConfig
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
 import com.tangem.grow.datasource.crypto.DataSignatureVerifier
@@ -46,6 +46,7 @@ internal class SwapDataModule {
         dataSignature: DataSignatureVerifier,
         errorsDataConverter: ErrorsDataConverter,
         @NetworkMoshi moshi: Moshi,
+        jsonDecoder: NetworkJsonCodec,
         appPreferencesStore: AppPreferencesStore,
         growPreferencesKeys: GrowPreferencesKeys,
         expressUtils: ExpressUtils,
@@ -58,6 +59,7 @@ internal class SwapDataModule {
             errorsDataConverter = errorsDataConverter,
             dataSignatureVerifier = dataSignature,
             moshi = moshi,
+            jsonDecoder = jsonDecoder,
             appPreferencesStore = appPreferencesStore,
             growPreferencesKeys = growPreferencesKeys,
             expressUtils = expressUtils,
@@ -88,9 +90,8 @@ internal class SwapDataModule {
 
     @Provides
     @Singleton
-    internal fun provideErrorsConverter(@NetworkMoshi moshi: Moshi): ErrorsDataConverter {
-        val jsonAdapter = moshi.adapter(ExpressErrorResponse::class.java)
-        return ErrorsDataConverter(jsonAdapter)
+    internal fun provideErrorsConverter(errorBodyDecoder: NetworkJsonCodec): ErrorsDataConverter {
+        return ErrorsDataConverter(errorBodyDecoder)
     }
 
     @Provides

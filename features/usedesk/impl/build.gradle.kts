@@ -21,7 +21,6 @@ dependencies {
     implementation(projects.core.analytics.models)
     implementation(projects.domain.feedback.models)
     implementation(projects.domain.models)
-    implementation(projects.common.routing)
 
     /** Features api */
     api(projects.features.usedesk.api)

@@ -44,6 +44,7 @@ import com.tangem.core.ui.components.transactions.state.asImageVector
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.ds.image.TangemDeviceIcon
 import com.tangem.core.ui.ds2.transactionrow.TangemTransactionRow
+import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resolveReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.stringResourceSafe
@@ -81,7 +82,9 @@ private fun ContentItem(state: TransactionItemUM.Content, isBalanceHidden: Boole
             title = state.title,
             status = state.status.toRowStatus(),
             modifier = Modifier.testTag(TransactionHistoryItemTestTags.STATUS_PREFIX + state.status.testTagSuffix),
-            subtitle = { SubtitleText(subtitle = state.subtitle, status = state.status) },
+            subtitle = state.subtitle
+                .takeIf { it.isShown }
+                ?.let { subtitle -> { SubtitleText(subtitle = subtitle, status = state.status) } },
             amount = state.amount?.let { amount ->
                 stringReference(if (state.status is Status.Failed) amount.stripLeadingSign() else amount)
             },
@@ -92,6 +95,10 @@ private fun ContentItem(state: TransactionItemUM.Content, isBalanceHidden: Boole
         )
     }
 }
+
+/** An empty plain subtitle drops the second line, so the title is not pushed off-centre by a blank caption. */
+internal val ContentSubtitle.isShown: Boolean
+    get() = this != ContentSubtitle.Plain(TextReference.EMPTY)
 
 private fun Status.toRowStatus(): TangemTransactionRow.Status = when (this) {
     is Status.Confirmed -> TangemTransactionRow.Status.Finished

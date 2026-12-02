@@ -19,6 +19,7 @@ import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.TangemTheme
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_error_20
+import com.tangem.core.ui.res.generated.icons.ic_logo_tangem_24
 import com.tangem.features.collectibles.impl.common.ui.CollectiblesLoadMoreEffect
 import com.tangem.features.collectibles.impl.discovery.CollectiblesDiscoveryComponent
 import com.tangem.features.collectibles.impl.discovery.ui.CollectiblesDiscoveryListContext
@@ -124,6 +125,7 @@ private fun RelinkBanner(relink: CollectiblesMainUM.RelinkUM.Shown) {
             primaryButton = TangemMessageBanner.Button(
                 text = resourceReference(R.string.collectibles_main_relink_button),
                 onClick = relink.onRelinkClick,
+                iconEnd = TangemIconUM.Icon(imageVector = Icons.ic_logo_tangem_24).takeUnless { relink.isHotWallet },
                 isLoading = relink.isLoading,
             ),
         )

@@ -16,6 +16,16 @@ internal class AdOfferKeyStore @Inject constructor(
         appPreferencesStore.store(AD_OFFER_KEY, key.value)
     }
 
+    suspend fun remove(key: AdOfferKey) {
+        appPreferencesStore.editData { preferences ->
+            if (preferences[AD_OFFER_KEY] == key.value) preferences.remove(AD_OFFER_KEY)
+        }
+    }
+
+    suspend fun clear() {
+        appPreferencesStore.editData { preferences -> preferences.remove(AD_OFFER_KEY) }
+    }
+
     private companion object {
         val AD_OFFER_KEY = stringPreferencesKey("ad_offer_key")
     }

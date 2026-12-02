@@ -290,7 +290,9 @@ TxHistoryInfo                       txId: String, timestampMillis: Long
 ├── ExpressTx                       an express operation (+ its matched on-chain leg, optionally)
 │   ├── ExpressTx.Swap(tx: ExchangeTransaction, isOutgoing, txInfo: OnChainTx?)
 │   └── ExpressTx.Onramp(tx: OnrampTransaction, txInfo: OnChainTx?)
-└── JointOperationTx(operation, transfer, txInfo: OnChainTx?)
+└── JointOperationTx
+    ├── JointOperationTx.Transfer(operation, transfer, txInfo: OnChainTx?)
+    └── JointOperationTx.Yield(operation, yield, txInfo: OnChainTx?)
 ```
 
 Invariants worth knowing before making changes:
@@ -425,7 +427,7 @@ page in batches (like `IndexTable`) has no use for it.
 4. **Overlay window.** `oldestLoadedTimestamp(batchState)` — the minimum timestamp of the loaded
    on-chain rows. It is the lower bound the express and joint overlays are requested by, so the working
    set does not grow to the whole history.
-5. **Merge.** `combine(getExpressHistory(...), finishedJointTransfers.observe(...))` →
+5. **Merge.** `combine(getExpressHistory(...), finishedJointOperations.observe(...))` →
    `mergeTxHistoryInfos(onChain, express, currency, joint)`.
 6. **Status.** `PaginationStatus` → `HistoryState` (`InitialLoading` → `Loading`,
    `InitialLoadingError` → `Error`, `NextBatchLoading` → `Content(isLoadingMore = true)`,
@@ -541,12 +543,13 @@ themselves, that is, when they can be the only content of the timeline.
 **Express** comes from `getExpressHistory` (§2.5) as a `List<ExpressTx>` — already with the provider, the
 fiat currency and both legs' assets, but **without** the on-chain leg (`txInfo = null`).
 
-**Joint** — `FinishedJointTransfers`. It works only for `currency.isJoint` (the network's derivation path
+**Joint** — `FinishedJointOperations`. It works only for `currency.isJoint` (the network's derivation path
 is `Joint`), otherwise an empty list straight away. The steps: find the `Account.Joint` with that network
 → get the `chainId` through `JointNetworkReader` →
 `repository.getFinishedOperations(accountId, chainId, fromFinishedAtMillis)` → for each operation decode
-the Safe transaction through `JointOperationTransferResolver.resolve(...)`; operations that are not a
-transfer of **this** currency are dropped (`mapNotNull`). No skew is applied to the time bound here: the
+the Safe transaction through `JointOperationTransferResolver.resolve(...)` and, when it is not a transfer
+and the joint Yield Mode toggle is on, through `JointOperationYieldResolver.resolve(...)`; operations that
+are neither over **this** currency are dropped (`mapNotNull`). No skew is applied to the time bound here: the
 backend marks an operation finished only after its receipt, so it cannot finish earlier than its block.
 
 The point of a separate entity: a joint operation's votes live only on the backend, so the row must exist
@@ -561,7 +564,8 @@ A pure function. All the logic is four phases over a set of "claimed" on-chain r
 
 ```
 Phase 0  joint     an operation claims its relayer transaction by txHash
-                   (the payload row only; a row holding nothing but the refund stays the fee it is)
+                   (the payload row only; a row holding nothing but the refund stays the fee it is;
+                   a Yield Mode operation claims every row of its hash but the refund)
 Phase 1  express   deterministic match on payin_hash / payout_hash (ExpressTx.matchHash)
 Phase 2  express   heuristics for the ops whose hash the provider never returned:
                    direction + address + amount + time window; on a tie, the on-chain tx
@@ -610,7 +614,7 @@ row through `TxHistoryInfoFieldConverter` — that is already part 3.
 **A new overlay on top of an existing backbone** (the way joint accounts were done):
 
 1. a `TxHistoryInfo` subtype (or reuse an existing one);
-2. an observer source in `data/txhistory/list` modelled on `FinishedJointTransfers`: a Room subscription,
+2. an observer source in `data/txhistory/list` modelled on `FinishedJointOperations`: a Room subscription,
    a "does it belong to this currency" filter, a time bound;
 3. add it to the `combine` inside `BsdkOnChainHistory.buildState` and pass it to `mergeTxHistoryInfos`;
 4. a matching phase in the merger — **before** the express phases, if the overlay outranks them for an

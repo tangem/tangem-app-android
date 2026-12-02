@@ -3,6 +3,9 @@ package com.tangem.feature.swap.converters
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.swap.models.SwapCurrencyStatus
+import com.tangem.feature.swap.createTokenSwapInfo
+import com.tangem.feature.swap.domain.models.ExpressDataError
+import com.tangem.feature.swap.domain.models.domain.SwapBalanceStatus
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.ui.PermissionDataState
@@ -610,6 +613,55 @@ internal class SwapProviderResolverTest {
 
     // endregion
 
+    // region fallback
+
+    @Test
+    fun `GIVEN first provider failed AND a later one has a quote WHEN fallback THEN the provider with the quote`() {
+        // Arrange
+        val states = mapOf(
+            cex1 to quoteError(),
+            dex1 to quote(fromFiat = "100", toFiat = "110"),
+        )
+
+        // Act
+        val fallback = SwapProviderResolver.fallback(states)
+
+        // Assert
+        assertThat(fallback).isEqualTo(dex1)
+    }
+
+    @Test
+    fun `GIVEN first loaded quote is region restricted WHEN fallback THEN the available loaded provider`() {
+        // Arrange
+        val states = mapOf(
+            cex1 to quote(fromFiat = "100", toFiat = "120", restricted = true),
+            dex1 to quote(fromFiat = "100", toFiat = "110"),
+        )
+
+        // Act
+        val fallback = SwapProviderResolver.fallback(states)
+
+        // Assert
+        assertThat(fallback).isEqualTo(dex1)
+    }
+
+    @Test
+    fun `GIVEN every provider failed WHEN fallback THEN the first provider`() {
+        // Arrange
+        val states = mapOf(
+            cex1 to quoteError(),
+            cex2 to quoteError(),
+        )
+
+        // Act
+        val fallback = SwapProviderResolver.fallback(states)
+
+        // Assert
+        assertThat(fallback).isEqualTo(cex1)
+    }
+
+    // endregion
+
     private fun provider(
         id: String,
         type: ExchangeProviderType,
@@ -619,6 +671,12 @@ internal class SwapProviderResolverTest {
         every { this@mockk.type } returns type
         every { this@mockk.isRecommended } returns isRecommended
     }
+
+    private fun quoteError(): SwapState.SwapError = SwapState.SwapError(
+        fromTokenInfo = createTokenSwapInfo(),
+        error = ExpressDataError.UnknownError(),
+        balanceStatus = SwapBalanceStatus.Pending,
+    )
 
     private fun quote(
         fromFiat: String,

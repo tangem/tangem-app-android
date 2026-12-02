@@ -43,7 +43,8 @@ import kotlin.math.abs
  * Finished joint operations ([joint]) claim their relayer transaction by hash before any express op, and stay standalone
  * when it is not in the loaded page — a cancelled one never has it. A failed one carries it too, for the refund the Safe
  * paid. Only the transfer row is claimed: a hash holding nothing but the refund passes through as the fee row it is,
- * rather than standing for the transfer.
+ * rather than standing for the transfer. A Yield Mode operation claims every row of its hash but the refund: the
+ * deployment, the approval and the entry are steps of the one operation its chip stands for.
  *
  * On-chain transactions no express op claimed pass through as [OnChainTx]. Claiming is per *tx identity*
  * ([identityKey]), not per hash: one on-chain hash can surface as several rows — the deal's payload and the events
@@ -68,12 +69,12 @@ internal fun mergeTxHistoryInfos(
 
     // Phase 0 — a finished joint operation claims its relayer transaction by hash.
     joint.forEach { op ->
-        val leg = op.operation.txHash
+        val sameHash = op.operation.txHash
             ?.asHashKey()
             ?.let(onChainByHash::get)
-            ?.firstOrNull { it.type.isDealPayload() }
-            ?.takeIf { claimedKeys.add(it.identityKey()) }
-        result += if (leg != null) op.copy(txInfo = OnChainTx.BSDK(leg)) else op
+            .orEmpty()
+        val leg = op.claimLeg(sameHash = sameHash, claimedKeys = claimedKeys)
+        result += if (leg != null) op.withTxInfo(OnChainTx.BSDK(leg)) else op
     }
 
     // Phase 1 — deterministic hash match takes priority (payin_hash / payout_hash via ExpressTx.matchHash).
@@ -165,6 +166,20 @@ internal fun mergeTangemPay(onChain: List<OnChainTx.TangemPay>, express: List<Ex
     }
 
     return result.sortedByDescending(TxHistoryInfo::timestampMillis)
+}
+
+/**
+ * The row of the relayer transaction a joint operation carries, marking what it stands for as claimed. A transfer
+ * claims its payload only. A Yield Mode operation claims every step — the deployment, the approval, the entry are the
+ * one operation its chip stands for — but the refund, which stays the fee row it is.
+ */
+private fun JointOperationTx.claimLeg(sameHash: List<TxInfo>, claimedKeys: MutableSet<String>): TxInfo? = when (this) {
+    is JointOperationTx.Transfer -> sameHash
+        .firstOrNull { it.type.isDealPayload() }
+        ?.takeIf { claimedKeys.add(it.identityKey()) }
+    is JointOperationTx.Yield -> sameHash
+        .filter { it.type !is TxInfo.TransactionType.GaslessFee && claimedKeys.add(it.identityKey()) }
+        .firstOrNull()
 }
 
 /**

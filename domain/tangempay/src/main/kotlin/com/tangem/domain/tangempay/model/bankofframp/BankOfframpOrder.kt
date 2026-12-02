@@ -14,11 +14,19 @@ data class BankOfframpOrderRequest(
 )
 
 sealed interface BankOfframpRecipient {
-    data class Saved(val bankAccountId: String) : BankOfframpRecipient
-    data class New(val details: BankAccountDetails) : BankOfframpRecipient
+
+    fun matchesBankAccount(id: String): Boolean
+
+    data class Saved(val bankAccountId: String) : BankOfframpRecipient {
+        override fun matchesBankAccount(id: String): Boolean = bankAccountId.equals(id, ignoreCase = true)
+    }
+
+    data class New(val details: BankAccountDetails) : BankOfframpRecipient {
+        override fun matchesBankAccount(id: String): Boolean = true
+    }
 }
 
-/** [bankAccountId] is null when the backend does not return the id of a recipient created by the order. */
+/** [bankAccountId] is null while the backend leaves it out of the order, which its contract still allows. */
 data class BankOfframpOrderResult(
     val orderId: String,
     val bankAccountId: String?,

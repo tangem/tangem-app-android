@@ -2,6 +2,7 @@ package com.tangem.data.walletmanager
 
 import arrow.core.Either
 import arrow.core.left
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import arrow.core.right
@@ -71,23 +72,49 @@ internal class DefaultJointNetworkReader @Inject constructor(
         return withManager(userWalletId, network) { manager -> manager.callSafeContract(data = data) }
     }
 
-    /** No manager means the account has no Safe address yet — an operation cannot be built for it */
+    override suspend fun getYieldModuleAddress(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): Either<Throwable, String> = either {
+        val manager = safeManager(userWalletId, network)
+
+        Either.catch { manager.calculateYieldModuleAddress() }.bind()
+    }
+
+    override suspend fun getYieldFactoryAddress(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): Either<Throwable, String> = either {
+        val addresses = safeManager(userWalletId, network).getYieldSupplyContractAddresses()
+
+        ensureNotNull(addresses?.factoryContractAddress) {
+            IllegalStateException("No Yield Mode contracts in the joint network ${network.id}")
+        }
+    }
+
     private suspend fun <T> withManager(
         userWalletId: UserWalletId,
         network: Network,
         read: suspend (SafeEthereumWalletManager) -> Result<T>,
     ): Either<Throwable, T> = either {
+        when (val result = read(safeManager(userWalletId, network))) {
+            is Result.Success -> result.data
+            is Result.Failure -> raise(r = result.error)
+        }
+    }
+
+    /** No manager means the account has no Safe address yet — an operation cannot be built for it */
+    private suspend fun Raise<Throwable>.safeManager(
+        userWalletId: UserWalletId,
+        network: Network,
+    ): SafeEthereumWalletManager {
         val manager = walletManagersFacade.get().getOrCreateWalletManager(
             userWalletId = userWalletId,
             network = network,
         )
-        val safeManager = ensureNotNull(manager as? SafeEthereumWalletManager) {
-            IllegalStateException("No Safe wallet manager for the joint network ${network.id}")
-        }
 
-        when (val result = read(safeManager)) {
-            is Result.Success -> result.data
-            is Result.Failure -> raise(r = result.error)
+        return ensureNotNull(manager as? SafeEthereumWalletManager) {
+            IllegalStateException("No Safe wallet manager for the joint network ${network.id}")
         }
     }
 

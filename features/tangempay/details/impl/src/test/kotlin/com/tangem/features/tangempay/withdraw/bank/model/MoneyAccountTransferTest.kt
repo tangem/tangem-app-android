@@ -15,9 +15,11 @@ import com.tangem.domain.models.currency.CryptoCurrencyStatus
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.moneyaccount.flow.MoneyAccountStatusSupplier
+import com.tangem.domain.transaction.error.GaslessSendFailure
 import com.tangem.domain.transaction.error.GetFeeError
 import com.tangem.domain.transaction.error.SendTransactionError
 import com.tangem.domain.transaction.models.GaslessProtocolData
+import com.tangem.domain.transaction.models.GaslessSignedMessage
 import com.tangem.domain.transaction.models.TransactionFeeExtended
 import com.tangem.domain.transaction.usecase.CreateTransferTransactionUseCase
 import com.tangem.domain.transaction.usecase.gasless.CreateAndSendGaslessTransactionUseCase
@@ -40,7 +42,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.math.BigDecimal
+import java.math.BigInteger
 
 internal class MoneyAccountTransferTest {
 
@@ -193,17 +197,19 @@ internal class MoneyAccountTransferTest {
                 )
             } returns feeTransaction.right()
             coEvery { getFeeForTokenUseCase(userWallet, token, transaction, AMOUNT) } returns fee.right()
-            coEvery { createAndSendGaslessTransactionUseCase(userWallet, feeTransaction, fee) } returns TX_HASH.right()
+            coEvery {
+                createAndSendGaslessTransactionUseCase.sendTracked(userWallet, feeTransaction, fee, any(), any())
+            } returns TX_HASH.right()
         }
 
         @Test
         fun `GIVEN balance covers amount and network fee WHEN send THEN that amount signed and sent gasless`() =
             runTest {
                 // Act
-                val actual = transfer.send(userWalletId, token, AMOUNT, DEPOSIT_ADDRESS, SHOWN_NETWORK_FEE)
+                val actual = send()
 
                 // Assert
-                assertThat(actual).isEqualTo(Unit.right())
+                assertThat(actual).isEqualTo(TX_HASH.right())
                 coVerify(exactly = 1) { getFeeForTokenUseCase(userWallet, token, transaction, AMOUNT) }
                 coVerify(exactly = 1) {
                     createTransferTransactionUseCase(
@@ -215,8 +221,54 @@ internal class MoneyAccountTransferTest {
                         network = token.network,
                     )
                 }
-                coVerify(exactly = 1) { createAndSendGaslessTransactionUseCase(userWallet, feeTransaction, fee) }
+                coVerify(exactly = 1) {
+                    createAndSendGaslessTransactionUseCase.sendTracked(userWallet, feeTransaction, fee, null, any())
+                }
             }
+
+        @Test
+        fun `GIVEN executor nonce and signed listener WHEN send THEN both reach the gasless send as given`() = runTest {
+            // Arrange
+            val onSigned: suspend (GaslessSignedMessage) -> Unit = {}
+
+            // Act
+            transfer.send(
+                userWalletId = userWalletId,
+                token = token,
+                amount = AMOUNT,
+                destination = DEPOSIT_ADDRESS,
+                maxNetworkFee = SHOWN_NETWORK_FEE,
+                executorNonce = EXECUTOR_NONCE,
+                onSigned = onSigned,
+            )
+
+            // Assert
+            coVerify(exactly = 1) {
+                createAndSendGaslessTransactionUseCase.sendTracked(
+                    userWallet = userWallet,
+                    transactionData = feeTransaction,
+                    fee = fee,
+                    executorNonce = EXECUTOR_NONCE,
+                    onSigned = onSigned,
+                )
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = ["0xaccount", "0xACCOUNT"])
+        fun `GIVEN destination is the account's own address WHEN send THEN not sent and nothing quoted or signed`(
+            destination: String,
+        ) = runTest {
+            // Act
+            val actual = transfer.send(userWalletId, token, AMOUNT, destination, SHOWN_NETWORK_FEE)
+
+            // Assert
+            assertThat(actual).isEqualTo(MoneyAccountTransferError.NotSent.left())
+            coVerify(exactly = 0) { getFeeForTokenUseCase(any(), any(), any(), any()) }
+            coVerify(exactly = 0) {
+                createAndSendGaslessTransactionUseCase.sendTracked(any(), any(), any(), any(), any())
+            }
+        }
 
         @ParameterizedTest
         @MethodSource("provideBalanceModels")
@@ -227,7 +279,7 @@ internal class MoneyAccountTransferTest {
             accountTokenStatus(balance = model.balance)
 
             // Act
-            val actual = transfer.send(userWalletId, token, AMOUNT, DEPOSIT_ADDRESS, SHOWN_NETWORK_FEE)
+            val actual = send()
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
@@ -239,12 +291,12 @@ internal class MoneyAccountTransferTest {
             model: NetworkFeeModel,
         ) = runTest {
             // Act
-            val actual = transfer.send(userWalletId, token, AMOUNT, DEPOSIT_ADDRESS, model.shownNetworkFee)
+            val actual = send(maxNetworkFee = model.shownNetworkFee)
 
             // Assert
             assertThat(actual).isEqualTo(model.expected)
             coVerify(exactly = model.expectedSignedCount) {
-                createAndSendGaslessTransactionUseCase(any(), any(), any())
+                createAndSendGaslessTransactionUseCase.sendTracked(any(), any(), any(), any(), any())
             }
         }
 
@@ -257,11 +309,13 @@ internal class MoneyAccountTransferTest {
             model.arrange()
 
             // Act
-            val actual = transfer.send(userWalletId, token, AMOUNT, DEPOSIT_ADDRESS, SHOWN_NETWORK_FEE)
+            val actual = send()
 
             // Assert
             assertThat(actual).isEqualTo(MoneyAccountTransferError.NotSent.left())
-            coVerify(exactly = 0) { createAndSendGaslessTransactionUseCase(any(), any(), any()) }
+            coVerify(exactly = 0) {
+                createAndSendGaslessTransactionUseCase.sendTracked(any(), any(), any(), any(), any())
+            }
         }
 
         @ParameterizedTest
@@ -270,19 +324,30 @@ internal class MoneyAccountTransferTest {
             model: SendErrorModel,
         ) = runTest {
             // Arrange
-            coEvery { createAndSendGaslessTransactionUseCase(userWallet, feeTransaction, fee) } returns
-                model.error.left()
+            coEvery {
+                createAndSendGaslessTransactionUseCase.sendTracked(userWallet, feeTransaction, fee, any(), any())
+            } returns model.failure.left()
 
             // Act
-            val actual = transfer.send(userWalletId, token, AMOUNT, DEPOSIT_ADDRESS, SHOWN_NETWORK_FEE)
+            val actual = send()
 
             // Assert
             assertThat(actual).isEqualTo(model.expected.left())
         }
 
+        private suspend fun send(maxNetworkFee: BigDecimal = SHOWN_NETWORK_FEE) = transfer.send(
+            userWalletId = userWalletId,
+            token = token,
+            amount = AMOUNT,
+            destination = DEPOSIT_ADDRESS,
+            maxNetworkFee = maxNetworkFee,
+            executorNonce = null,
+            onSigned = {},
+        )
+
         private fun provideNetworkFeeModels() = listOf(
-            NetworkFeeModel(shownNetworkFee = BigDecimal("0.03"), expected = Unit.right(), expectedSignedCount = 1),
-            NetworkFeeModel(shownNetworkFee = BigDecimal("0.02"), expected = Unit.right(), expectedSignedCount = 1),
+            NetworkFeeModel(shownNetworkFee = BigDecimal("0.03"), expected = TX_HASH.right(), expectedSignedCount = 1),
+            NetworkFeeModel(shownNetworkFee = BigDecimal("0.02"), expected = TX_HASH.right(), expectedSignedCount = 1),
             NetworkFeeModel(
                 shownNetworkFee = BigDecimal("0.01"),
                 expected = MoneyAccountTransferError.NetworkFeeIncreased(BigDecimal("0.02")).left(),
@@ -291,8 +356,8 @@ internal class MoneyAccountTransferTest {
         )
 
         private fun provideBalanceModels() = listOf(
-            BalanceModel(balance = BALANCE, expected = Unit.right()),
-            BalanceModel(balance = BigDecimal("501.02"), expected = Unit.right()),
+            BalanceModel(balance = BALANCE, expected = TX_HASH.right()),
+            BalanceModel(balance = BigDecimal("501.02"), expected = TX_HASH.right()),
             BalanceModel(balance = BigDecimal("501.01"), expected = MoneyAccountTransferError.NotSent.left()),
         )
 
@@ -315,6 +380,7 @@ internal class MoneyAccountTransferTest {
                 arrange = {
                     val value: CryptoCurrencyStatus.Value = mockk {
                         every { amount } returns null
+                        every { networkAddress } returns null
                         every { yieldSupplyStatus } returns null
                         every { contributions } returns emptyList()
                     }
@@ -329,18 +395,31 @@ internal class MoneyAccountTransferTest {
         )
 
         private fun provideTestModels() = listOf(
-            SendErrorModel(SendTransactionError.UserCancelledError, MoneyAccountTransferError.Cancelled),
-            SendErrorModel(SendTransactionError.DataError("Signing failed"), MoneyAccountTransferError.NotSent),
+            SendErrorModel(GaslessSendFailure.Cancelled, MoneyAccountTransferError.Cancelled),
             SendErrorModel(
-                SendTransactionError.NetworkError("Bad request", "400"),
+                GaslessSendFailure.NotSent(SendTransactionError.DataError("Signing failed")),
+                MoneyAccountTransferError.NotSent,
+            ),
+            SendErrorModel(
+                GaslessSendFailure.NotSent(
+                    cause = SendTransactionError.NetworkError("Bad Request", "400"),
+                    serviceErrorCode = "GAS_ESTIMATION_FAILED",
+                ),
+                MoneyAccountTransferError.NotSent,
+            ),
+            SendErrorModel(
+                GaslessSendFailure.OutcomeUnknown(
+                    cause = SendTransactionError.NetworkError("Bad Request", "400"),
+                    serviceErrorCode = "CONFLICT",
+                ),
                 MoneyAccountTransferError.OutcomeUnknown,
             ),
             SendErrorModel(
-                SendTransactionError.NetworkError("Server error", "500"),
+                GaslessSendFailure.OutcomeUnknown(SendTransactionError.NetworkError("Server error", "500")),
                 MoneyAccountTransferError.OutcomeUnknown,
             ),
             SendErrorModel(
-                SendTransactionError.NetworkError("Gasless service request timed out", null),
+                GaslessSendFailure.OutcomeUnknown(SendTransactionError.DataError("Malformed answer")),
                 MoneyAccountTransferError.OutcomeUnknown,
             ),
         )
@@ -383,7 +462,7 @@ internal class MoneyAccountTransferTest {
 
     internal data class NetworkFeeModel(
         val shownNetworkFee: BigDecimal,
-        val expected: Either<MoneyAccountTransferError, Unit>,
+        val expected: Either<MoneyAccountTransferError, String>,
         val expectedSignedCount: Int,
     )
 
@@ -395,9 +474,9 @@ internal class MoneyAccountTransferTest {
         override fun toString(): String = name
     }
 
-    internal data class SendErrorModel(val error: SendTransactionError, val expected: MoneyAccountTransferError)
+    internal data class SendErrorModel(val failure: GaslessSendFailure, val expected: MoneyAccountTransferError)
 
-    internal data class BalanceModel(val balance: BigDecimal, val expected: Either<MoneyAccountTransferError, Unit>)
+    internal data class BalanceModel(val balance: BigDecimal, val expected: Either<MoneyAccountTransferError, String>)
 
     internal data class PreSignFailureModel(val name: String, val arrange: () -> Unit) {
         override fun toString(): String = name
@@ -407,6 +486,7 @@ internal class MoneyAccountTransferTest {
         const val POLYGON_ESTIMATION_ADDRESS = "0x52bb4012854f808CF9BAbd855e44E506dAf6C077"
         const val DEPOSIT_ADDRESS = "0x0000000000000000000000000000000000000003"
         const val TX_HASH = "0xhash"
+        val EXECUTOR_NONCE: BigInteger = BigInteger.valueOf(7)
         val BALANCE = BigDecimal("2325.55")
         val AMOUNT = BigDecimal("501.00")
         val SHOWN_NETWORK_FEE = BigDecimal("0.03")

@@ -36,7 +36,6 @@ dependencies {
     api(projects.core.utils)
     implementation(projects.core.error)
     implementation(projects.core.remote)
-    api(projects.common.routing)
     api(projects.common.ui)
 
     /** Data modules */
@@ -122,4 +121,5 @@ dependencies {
     /** Test */
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
+    testImplementation(tangemDeps.hot.core)
 }

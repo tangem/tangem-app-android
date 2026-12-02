@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tangem.core.ui.components.SpacerH
 import com.tangem.core.ui.ds2.badge.TangemBadge
+import com.tangem.core.ui.ds2.shimmers.TangemShimmer
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.clickableSingle
 import com.tangem.core.ui.extensions.resolveReference
@@ -32,7 +37,8 @@ import com.tangem.core.ui.res.TangemThemePreviewRedesign
 /** The slab's frame in the design (Figma `2919:60250`): 179 × 228 dp. */
 internal const val COLLECTIBLES_NFT_TILE_ASPECT_RATIO = 179f / 228f
 
-private val SLAB_SHAPE = RoundedCornerShape(20.dp)
+private val SLAB_RADIUS = 20.dp
+private val SLAB_SHAPE = RoundedCornerShape(SLAB_RADIUS)
 
 /**
  * A graded card in a grid: the slab with the grade in its corner, the card name and a second line under it.
@@ -52,6 +58,7 @@ internal fun CollectiblesNftTile(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = SLAB_RADIUS, topEnd = SLAB_RADIUS))
             .clickableSingle(onClick = onClick),
     ) {
         CardSlab(imageUrl = imageUrl, grade = grade, endBadge = endBadge)
@@ -76,6 +83,8 @@ internal fun CollectiblesNftTile(
 
 @Composable
 private fun CardSlab(imageUrl: String?, grade: TextReference?, endBadge: TextReference?) {
+    var isImageLoading by remember(imageUrl) { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -87,10 +96,14 @@ private fun CardSlab(imageUrl: String?, grade: TextReference?, endBadge: TextRef
         CollectiblesPackImage(
             imageUrl = imageUrl,
             glowRadius = 24.dp,
+            onLoadingChange = { isImageLoading = it },
             modifier = Modifier
                 .matchParentSize()
                 .padding(start = 44.dp, end = 44.dp, top = 48.dp, bottom = 24.dp),
         )
+        if (isImageLoading) {
+            TangemShimmer(modifier = Modifier.matchParentSize(), radius = SLAB_RADIUS)
+        }
 
         if (grade != null || endBadge != null) {
             Row(

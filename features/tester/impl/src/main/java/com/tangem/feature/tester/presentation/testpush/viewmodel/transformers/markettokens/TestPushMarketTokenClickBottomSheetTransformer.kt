@@ -1,7 +1,6 @@
 package com.tangem.feature.tester.presentation.testpush.viewmodel.transformers.markettokens
 
 import androidx.compose.ui.text.input.TextFieldValue
-import com.tangem.common.routing.deeplink.DeeplinkConst.DEEPLINK_KEY
 import com.tangem.domain.markets.TokenMarket
 import com.tangem.feature.tester.presentation.testpush.entity.TestPushUM
 import com.tangem.utils.transformer.Transformer
@@ -24,3 +23,5 @@ internal class TestPushMarketTokenClickBottomSheetTransformer(
         )
     }
 }
+
+private const val DEEPLINK_KEY = "deeplink"

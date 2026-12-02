@@ -4,7 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.ui.ds2.util.TangemPriceChange
 import com.tangem.core.ui.extensions.stringReference
@@ -23,6 +23,7 @@ import com.tangem.domain.polymarket.model.PolymarketPositionsError
 import com.tangem.domain.polymarket.model.PolymarketResolutionStatus
 import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketEventUseCase
+import com.tangem.domain.polymarket.usecase.GetPolymarketSoccerEventUseCase
 import com.tangem.features.polymarket.impl.common.PolymarketConst
 import com.tangem.features.polymarket.impl.common.region.PredictionRegionAccess
 import com.tangem.features.polymarket.impl.common.region.createPredictionRegionAccess
@@ -36,6 +37,8 @@ import com.tangem.features.polymarket.impl.common.formatPolymarketVolume
 import com.tangem.features.polymarket.impl.positiondetails.PolymarketPositionDetailsComponent
 import com.tangem.features.polymarket.impl.positiondetails.ui.state.PolymarketPositionDetailsUM.Content
 import com.tangem.features.polymarket.impl.positions.model.createPolymarketPosition
+import com.tangem.features.polymarket.impl.soccer.model.soccerEvent
+import com.tangem.features.polymarket.impl.soccer.model.threeWayCard
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
@@ -67,6 +70,7 @@ internal class PolymarketPositionDetailsModelTest {
     private val repository: PolymarketPositionsRepository = mockk()
     private val deriveAddresses: DerivePolymarketAddressesUseCase = mockk()
     private val getEvent: GetPolymarketEventUseCase = mockk()
+    private val getMatch: GetPolymarketSoccerEventUseCase = mockk()
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val addresses: PolymarketAddresses = mockk()
@@ -788,6 +792,56 @@ internal class PolymarketPositionDetailsModelTest {
     }
 
     @Test
+    fun `GIVEN a position of a match's child event WHEN buy, close and event tapped THEN they follow the match`() =
+        runModelTest {
+            // Arrange
+            val child = position.copy(parentEventId = "match")
+            val market = createMarket().copy(id = "market")
+            coEvery { repository.getPosition(addresses, position.id) } returns child.right()
+            coEvery { getMatch(wallet, "match") } returns
+                soccerEvent(listOf(threeWayCard().copy(markets = listOf(market)))).right()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+            requireNotNull(model.data().onClosePositionClick).invoke()
+            requireNotNull(model.data().event?.onClick).invoke()
+
+            // Assert
+            val assetId = position.id.assetId
+            verify(exactly = 1) {
+                router.push(PolymarketRoute.PlacePrediction(wallet, "event", "market", assetId, market), any())
+            }
+            verify(exactly = 1) {
+                router.push(PolymarketRoute.ClosePosition(wallet, position.id, "market"), any())
+            }
+            verify(exactly = 1) { router.push(PolymarketRoute.EventDetails("match", wallet, "market", assetId), any()) }
+            coVerify(exactly = 0) { getEvent(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the match of a child event could not be read WHEN buy tapped THEN market closed sheet is shown`() =
+        runModelTest {
+            // Arrange
+            coEvery { repository.getPosition(addresses, position.id) } returns
+                position.copy(parentEventId = "match").right()
+            coEvery { getMatch(wallet, "match") } returns PolymarketEventError.Network.left()
+            val model = createModel()
+            model.onResume()
+            runCurrent()
+
+            // Act
+            requireNotNull(model.data().onBuyMoreClick).invoke()
+
+            // Assert
+            assertThat(model.uiState.value.isMarketClosedSheetShown).isTrue()
+            verify(exactly = 0) { router.push(any(), any()) }
+            coVerify(exactly = 1) { getMatch(wallet, "match") }
+        }
+
+    @Test
     fun `GIVEN the event could not be read WHEN buy tapped THEN market closed sheet is shown`() = runModelTest {
         // Arrange
         val model = createModel()
@@ -826,6 +880,7 @@ internal class PolymarketPositionDetailsModelTest {
             repository = repository,
             deriveAddresses = deriveAddresses,
             getEvent = getEvent,
+            getMatch = getMatch,
             messageSender = messageSender,
             regionAccess = regionAccess,
             urlOpener = mockk(relaxed = true),

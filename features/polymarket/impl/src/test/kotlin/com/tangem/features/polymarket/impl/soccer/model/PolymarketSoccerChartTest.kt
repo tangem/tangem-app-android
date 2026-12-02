@@ -4,6 +4,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketHistoryToken
 import com.tangem.domain.polymarket.model.PolymarketLiveQuote
 import com.tangem.domain.polymarket.model.PolymarketMarketVersion
@@ -82,6 +83,24 @@ internal class PolymarketSoccerChartTest {
 
         // Assert
         assertThat(content.outcomes.map { it.title }).containsExactly("Home", "Away", "").inOrder()
+    }
+
+    @Test
+    fun `GIVEN two-way moneyline WHEN mapped THEN team series form a complementary pair without draw`() {
+        // Arrange
+        val event = soccerEvent(listOf(twoWayCard()), PolymarketMatchSport.AMERICAN_FOOTBALL)
+
+        // Act
+        val content = requireNotNull(PolymarketSoccerChartContent.create(event, emptyMap()))
+
+        // Assert
+        assertThat(content.outcomes.map { it.key.assetId }).containsExactly("left-asset", "right-asset").inOrder()
+        assertThat(content.outcomes.map { it.title }).containsExactly("HOM", "AWY").inOrder()
+        assertThat(content.outcomes.map { it.color }).containsExactly(
+            PolymarketProbabilityChart.SeriesColor.Blue, PolymarketProbabilityChart.SeriesColor.Red,
+        ).inOrder()
+        assertThat(content.isComplementaryPair).isTrue()
+        assertThat(content.localizedTitles).isEmpty()
     }
 
     @Test

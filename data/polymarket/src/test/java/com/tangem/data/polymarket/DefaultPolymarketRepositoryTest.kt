@@ -34,6 +34,7 @@ import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.grow.datasource.polymarket.PolymarketApi
 import com.tangem.grow.datasource.polymarket.clob.PolymarketClobApi
+import com.tangem.grow.datasource.polymarket.clob.models.PolymarketClobMarketInfoResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketApiKeyResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketBalanceAllowanceResponse
 import com.tangem.grow.datasource.polymarket.clob.models.PolymarketOrderResponse
@@ -63,6 +64,7 @@ import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
 import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.domain.polymarket.model.PolymarketEventError
+import com.tangem.domain.polymarket.model.PolymarketMatchSport
 import com.tangem.domain.polymarket.model.PolymarketEventsListConfig
 import com.tangem.domain.polymarket.model.PolymarketSearchConfig
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
@@ -86,6 +88,7 @@ import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchingContext
 import com.tangem.pagination.PaginationStatus
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -124,7 +127,7 @@ internal class DefaultPolymarketRepositoryTest {
     private val geoApi: PolymarketGeoApi = mockk()
     private val relayerApi: PolymarketRelayerApi = mockk()
     private val clobApi: PolymarketClobApi = mockk()
-    private val problemDetailParser = ProblemDetailParser(Moshi.Builder().build())
+    private val problemDetailParser = ProblemDetailParser(createNetworkJsonCodec())
     private val walletErrorResolver = PolymarketWalletErrorResolver(problemDetailParser)
     private val authErrorResolver = PolymarketAuthErrorResolver()
     private val eventErrorResolver = PolymarketEventErrorResolver()
@@ -154,6 +157,19 @@ internal class DefaultPolymarketRepositoryTest {
         networkConnectionManager = networkConnectionManager,
         dispatchers = dispatchers,
     )
+
+    @Test
+    fun `GIVEN numeric CLOB fee details WHEN loading terms THEN prices use six decimal precision`() = runTest {
+        val adapter = Moshi.Builder().build().adapter(PolymarketClobMarketInfoResponse::class.java)
+        val json = """{"mts":0.00999999,"fd":{"r":0.06999999,"e":1.9}}"""
+        coEvery { clobApi.getMarketInfo("condition") } returns ApiResponse.Success(requireNotNull(adapter.fromJson(json)))
+
+        val info = requireNotNull(repository.getClobMarketInfo("condition").getOrNull())
+
+        assertThat(info.tickSize).isEqualTo(BigDecimal("0.01"))
+        assertThat(info.feeRate).isEqualTo(BigDecimal("0.07"))
+        assertThat(info.feeExponent).isEqualTo(1)
+    }
 
     @Nested
     inner class GetBuilderCode {
@@ -357,25 +373,46 @@ internal class DefaultPolymarketRepositoryTest {
         fun `GIVEN child id WHEN soccer fetched THEN wallet header is forwarded and main match returned`() = runTest {
             // Arrange
             val dto = SoccerFixtures.event()
-            coEvery { api.getSoccerEvent(walletId = WALLET_ID, eventId = "child") } returns
+            coEvery { api.getSoccerEvent(walletId = WALLET_ID, sport = "soccer", eventId = "child") } returns
                 ApiResponse.Success(PolymarketSoccerEventResponse(dto))
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "child")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "child")
 
             // Assert
-            assertThat(result).isEqualTo(PolymarketSoccerEventConverter.convert(dto).right())
-            coVerify(exactly = 1) { api.getSoccerEvent(walletId = WALLET_ID, eventId = "child") }
+            assertThat(result).isEqualTo(
+                PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.SOCCER).right(),
+            )
+            coVerify(exactly = 1) { api.getSoccerEvent(walletId = WALLET_ID, sport = "soccer", eventId = "child") }
             coVerify(exactly = 0) { api.getEvent(any(), any()) }
+        }
+
+        @Test
+        fun `GIVEN american football WHEN match fetched THEN its sport path is requested`() = runTest {
+            // Arrange
+            val dto = SoccerFixtures.event()
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns
+                ApiResponse.Success(PolymarketSoccerEventResponse(dto))
+
+            // Act
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.AMERICAN_FOOTBALL, "main")
+
+            // Assert
+            assertThat(result).isEqualTo(
+                PolymarketSoccerEventConverter.convert(dto, PolymarketMatchSport.AMERICAN_FOOTBALL).right(),
+            )
+            coVerify(exactly = 1) {
+                api.getSoccerEvent(walletId = WALLET_ID, sport = "american_football", eventId = "main")
+            }
         }
 
         @Test
         fun `GIVEN NOT_A_MATCH WHEN soccer fetched THEN returns not found without generic fallback`() = runTest {
             // Arrange
-            coEvery { api.getSoccerEvent(any(), any()) } returns httpError(Code.NOT_FOUND, "NOT_A_MATCH")
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns httpError(Code.NOT_FOUND, "NOT_A_MATCH")
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "child")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "child")
 
             // Assert
             assertThat(result).isEqualTo(PolymarketEventError.NotFound.left())
@@ -385,10 +422,10 @@ internal class DefaultPolymarketRepositoryTest {
         @Test
         fun `GIVEN timeout WHEN soccer fetched THEN network error is returned`() = runTest {
             // Arrange
-            coEvery { api.getSoccerEvent(any(), any()) } returns timeoutError()
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns timeoutError()
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "main")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main")
 
             // Assert
             assertThat(result).isEqualTo(PolymarketEventError.Network.left())
@@ -400,10 +437,10 @@ internal class DefaultPolymarketRepositoryTest {
             // Arrange
             val dto = if (field == "startTime") SoccerFixtures.event().copy(startTime = "invalid")
             else SoccerFixtures.event().copy(dataFetchedAt = "invalid")
-            coEvery { api.getSoccerEvent(any(), any()) } returns ApiResponse.Success(PolymarketSoccerEventResponse(dto))
+            coEvery { api.getSoccerEvent(any(), any(), any()) } returns ApiResponse.Success(PolymarketSoccerEventResponse(dto))
 
             // Act
-            val result = repository.getSoccerEvent(userWalletId, "main")
+            val result = repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main")
 
             // Assert
             assertThat(result.leftOrNull()).isInstanceOf(PolymarketEventError.Unknown::class.java)
@@ -413,10 +450,10 @@ internal class DefaultPolymarketRepositoryTest {
         fun `GIVEN cancelled request WHEN soccer fetched THEN cancellation propagates`() = runTest {
             // Arrange
             val cancellation = CancellationException("screen closed")
-            coEvery { api.getSoccerEvent(any(), any()) } throws cancellation
+            coEvery { api.getSoccerEvent(any(), any(), any()) } throws cancellation
 
             // Act
-            val result = runCatching { repository.getSoccerEvent(userWalletId, "main") }
+            val result = runCatching { repository.getSoccerEvent(userWalletId, PolymarketMatchSport.SOCCER, "main") }
 
             // Assert
             assertThat(result.exceptionOrNull()).isSameInstanceAs(cancellation)
@@ -675,7 +712,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN stored wallet WHEN getWalletStatusByWalletId THEN maps to domain state`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns
             ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = DW, status = "DEPLOYED"))
 
         // Act
@@ -686,23 +723,9 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
-    fun `GIVEN a wallet id WHEN getWalletStatusByWalletId THEN it is both the lookup key and the wallet-id header`() =
-        runTest {
-            // Arrange
-            coEvery { api.getWalletStatusByWalletId(walletIdHeader = any(), walletId = any()) } returns
-                ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = DW, status = "DEPLOYED"))
-
-            // Act
-            repository.getWalletStatusByWalletId(walletId = WALLET_ID)
-
-            // Assert
-            coVerify(exactly = 1) { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) }
-        }
-
-    @Test
     fun `GIVEN unknown status string WHEN getWalletStatusByWalletId THEN maps to UNKNOWN`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns
             ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = null, status = "SOME_FUTURE_STATE"))
 
         // Act
@@ -715,7 +738,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN 409 WHEN getWalletStatusByWalletId THEN WalletNotDeployed error (delegated to resolver)`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns httpError(Code.CONFLICT, body = null)
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns httpError(Code.CONFLICT, body = null)
 
         // Act
         val result = repository.getWalletStatusByWalletId(walletId = WALLET_ID)
@@ -727,7 +750,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN network exception WHEN getWalletStatusByWalletId THEN Network error`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns networkError()
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns networkError()
 
         // Act
         val result = repository.getWalletStatusByWalletId(walletId = WALLET_ID)
@@ -739,7 +762,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN cancellation WHEN getWalletStatusByWalletId THEN it propagates and is not mapped to a domain error`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } throws CancellationException("cancelled")
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } throws CancellationException("cancelled")
 
         // Act
         val thrown = runCatching { repository.getWalletStatusByWalletId(walletId = WALLET_ID) }.exceptionOrNull()
@@ -779,9 +802,12 @@ internal class DefaultPolymarketRepositoryTest {
 
         // Assert
         assertThat(result).isEqualTo(PolymarketWalletStatus.DEPLOYMENT_IN_PROGRESS.right())
-        assertThat(request.captured.ownerAddress).isEqualTo(OWNER)
-        assertThat(request.captured.walletId).isEqualTo(WALLET_ID)
-        assertThat(request.captured.depositWalletAddress).isEqualTo("0xDeF0000000000000000000000000000000000002")
+        assertThat(request.captured).isEqualTo(
+            PolymarketWalletDeployRequest(
+                ownerAddress = OWNER,
+                depositWalletAddress = "0xDeF0000000000000000000000000000000000002",
+            ),
+        )
     }
 
     @Test

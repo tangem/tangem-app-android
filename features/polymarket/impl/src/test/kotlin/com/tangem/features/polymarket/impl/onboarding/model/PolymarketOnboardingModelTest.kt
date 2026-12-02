@@ -5,7 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.media.LoopingVideoController
@@ -1220,6 +1220,41 @@ internal class PolymarketOnboardingModelTest {
 
             // Assert
             assertThat(model.welcome().fastTrading).isNull()
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN Welcome with fast trading WHEN the info is tapped THEN the FAQ opens and the choice stays`() =
+            runTest {
+                // Arrange
+                every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+                owesOnboarding()
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                model.welcome().fastTrading?.onInfoClick?.invoke()
+
+                // Assert
+                assertThat(model.welcome().fastTrading?.isFaqShown).isTrue()
+                assertThat(model.welcome().fastTrading?.isEnabled).isTrue()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN the FAQ is open WHEN it is dismissed THEN it closes`() = runTest {
+            // Arrange
+            every { featureToggles.isPolymarketFastOrdersEnabled } returns true
+            owesOnboarding()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            model.welcome().fastTrading?.onInfoClick?.invoke()
+
+            // Act
+            model.welcome().fastTrading?.onFaqDismiss?.invoke()
+
+            // Assert
+            assertThat(model.welcome().fastTrading?.isFaqShown).isFalse()
             model.onDestroy()
         }
 

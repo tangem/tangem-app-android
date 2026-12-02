@@ -186,7 +186,6 @@ dependencies {
     implementation(projects.domain.cloudBackup)
 
     implementation(projects.common)
-    implementation(projects.common.routing)
     implementation(projects.common.google)
     implementation(projects.core.analytics)
     implementation(projects.core.analytics.impl)
@@ -200,6 +199,7 @@ dependencies {
     implementation(projects.core.datasourceImpl)
     implementation(projects.core.local)
     implementation(projects.core.remote)
+    implementation(projects.core.socket)
     implementation(projects.spend.datasource)
     implementation(projects.spend.pushProvisioning.api)
     mockedImplementation(projects.spend.pushProvisioning.mock)
@@ -506,7 +506,6 @@ dependencies {
     testImplementation(deps.test.classgraph)
     testImplementation(deps.arrow.core)
     testImplementation(deps.kotlin.coroutines)
-    androidTestImplementation(projects.core.socket)
     androidTestImplementation(deps.test.junit.android)
     androidTestImplementation(deps.test.espresso)
     androidTestImplementation(deps.test.espresso.intents)

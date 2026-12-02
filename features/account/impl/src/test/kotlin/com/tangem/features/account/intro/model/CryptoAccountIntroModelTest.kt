@@ -5,7 +5,7 @@ import com.tangem.common.ui.account.accountLimitReachedDialog
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam.ScreensSources
 import com.tangem.core.decompose.model.MutableParamsContainer
-import com.tangem.core.decompose.navigation.Router
+import com.tangem.core.navigation.Router
 import com.tangem.features.account.AccountFeatureEntry
 import com.tangem.features.account.CryptoAccountIntroComponent
 import com.tangem.features.account.analytics.CryptoAccountAnalyticsEvent

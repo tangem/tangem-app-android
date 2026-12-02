@@ -1327,7 +1327,7 @@ internal class JointOperationModelTest {
 
     private val finishedSnapshot: JointOperationSnapshot.Finished
         get() = JointOperationSnapshot.Finished(
-            tx = JointOperationTx(
+            tx = JointOperationTx.Transfer(
                 operation = FinishedJointOperation(
                     operationId = OPERATION_ID,
                     chainId = 1L,

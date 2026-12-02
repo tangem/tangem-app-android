@@ -19,7 +19,6 @@ dependencies {
     implementation(projects.features.qrScanning.api)
 
     /** Common */
-    implementation(projects.common.routing)
     implementation(projects.common.ui)
 
     /** Core */
@@ -82,6 +81,7 @@ dependencies {
     implementation(tangemDeps.blockchain)
 
     /** Test libraries */
+    testImplementation(deps.kotlin.serialization)
     testImplementation(deps.test.junit5)
     testRuntimeOnly(deps.orgJson)
     testImplementation(deps.test.truth)

@@ -136,11 +136,41 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
             }
 
         @Test
-        fun `GIVEN no answer from the exchange WHEN place clicked THEN the still-processing result replaces the stack`() =
+        fun `GIVEN no answer from the exchange WHEN place clicked THEN the order is read back by its hash while awaiting the fill`() =
             runOrderTest {
                 // Arrange
                 coEvery { placeOrderUseCase(any(), any(), any()) } returns
                     PredictionPlaceOrderError.Ambiguous(detail = "timeout", orderHash = ORDER_HASH).left()
+                val model = createQuotedModel()
+                var submitWhileReading: SubmitUM? = null
+                coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH) } answers {
+                    submitWhileReading = model.uiState.value.submit
+                    DelayedPredictionOrderOutcome.Unconfirmed
+                }
+
+                // Act
+                model.tapPlace()
+                runCurrent()
+
+                // Assert
+                val submit = model.uiState.value.submit as SubmitUM.Result
+                assertThat(submitWhileReading).isEqualTo(SubmitUM.AwaitingFill)
+                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                verify(exactly = 0) { messageSender.send(any()) }
+                verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
+                verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
+                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
+                coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN no answer from the exchange AND the book cancels the order unfilled WHEN place clicked THEN the not-filled result is shown`() =
+            runOrderTest {
+                // Arrange
+                coEvery { placeOrderUseCase(any(), any(), any()) } returns
+                    PredictionPlaceOrderError.Ambiguous(detail = "502", orderHash = ORDER_HASH).left()
+                coEvery { awaitDelayedOrderUseCase(addresses = ADDRESSES, orderId = ORDER_HASH) } returns
+                    DelayedPredictionOrderOutcome.NotFilled
                 val model = createQuotedModel()
 
                 // Act
@@ -149,11 +179,8 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
 
                 // Assert
                 val submit = model.uiState.value.submit as SubmitUM.Result
-                assertThat(submit.result).isEqualTo(PlaceResultUM.StillProcessing(placedAt = submit.result.placedAt))
+                assertThat(submit.result).isEqualTo(PlaceResultUM.NotFilled(placedAt = submit.result.placedAt))
                 verify(exactly = 0) { messageSender.send(any()) }
-                verify(exactly = 1) { router.replaceAll(any<PlacePredictionRoute.Status>(), onComplete = any()) }
-                verify(exactly = 1) { fundingWindow.open(userWalletId = USER_WALLET_ID) }
-                verify(exactly = 1) { positionsUpdateEmitter.triggerUpdate(USER_WALLET_ID) }
             }
 
         @Test
@@ -1212,7 +1239,7 @@ internal class PlacePredictionOrderModelTest : PlacePredictionModelTestBase() {
                 assertThat(status.captured).isEqualTo(expectedRoute)
                 coVerify(exactly = 1) {
                     signOrderInteractor(
-                        request = match { it.side == PredictionOrderSide.SELL && it.assetId == ASSET_ID },
+                        request = match { it.quoteRequest.side == PredictionOrderSide.SELL && it.quoteRequest.assetId == ASSET_ID },
                     )
                 }
                 coVerify(exactly = 1) { placeOrderUseCase(any(), any(), any()) }

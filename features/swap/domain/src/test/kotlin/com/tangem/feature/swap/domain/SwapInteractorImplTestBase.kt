@@ -181,6 +181,18 @@ internal open class SwapInteractorImplTestBase {
         clearAllMocks()
         unmockkAll()
     }
+
+    protected fun stubExchangeData(exchangeData: SwapDataModel) {
+        coEvery {
+            repository.getExchangeData(
+                userWallet = any(), fromContractAddress = any(), fromNetwork = any(),
+                toContractAddress = any(), fromAddress = any(), toNetwork = any(),
+                fromAmount = any(), fromDecimals = any(), toDecimals = any(),
+                providerId = any(), rateType = any(), toAddress = any(),
+                expressOperationType = any(), refundAddress = any(),
+            )
+        } returns exchangeData.right()
+    }
 }
 
 // region — Test Builders
@@ -207,6 +219,7 @@ internal fun buildSwapCurrencyStatus(
     yieldSupplyActive: Boolean = false,
     yieldSupplyAllowedToSpend: Boolean = true,
     fiatRate: BigDecimal = BigDecimal.ONE,
+    transactionExtrasType: Network.TransactionExtrasType = Network.TransactionExtrasType.NONE,
 ): SwapCurrencyStatus {
     val networkId = mockk<Network.ID>(relaxed = true) {
         every { rawId } returns Network.RawID(networkRawId)
@@ -215,6 +228,7 @@ internal fun buildSwapCurrencyStatus(
         every { rawId } returns networkRawId
         every { id } returns networkId
         every { derivationPath } returns Network.DerivationPath.None
+        every { this@mockk.transactionExtrasType } returns transactionExtrasType
     }
 
     val currencyId = mockk<CryptoCurrency.ID>(relaxed = true) {
@@ -324,6 +338,28 @@ internal fun buildSwapProvider(
     slippage = slippage,
     isExtraIdSupported = false,
     isCustomSlippageSupported = isCustomSlippageSupported,
+)
+
+internal fun buildCexSwapData(
+    txExtraId: String? = null,
+    txTo: String = "0xCexDepositAddress",
+    txId: String = "cex-tx-id",
+    fromAmount: BigDecimal = BigDecimal("10"),
+    toAmount: BigDecimal = BigDecimal("9"),
+    decimals: Int = 6,
+): SwapDataModel = SwapDataModel(
+    toTokenAmount = SwapAmount(toAmount, decimals),
+    transaction = ExpressTransactionModel.CEX(
+        fromAmount = SwapAmount(fromAmount, decimals),
+        toAmount = SwapAmount(toAmount, decimals),
+        txValue = null,
+        txId = txId,
+        txTo = txTo,
+        txExtraId = txExtraId,
+        externalTxId = "ext-id",
+        externalTxUrl = "https://explorer/tx",
+        txExtraIdName = null,
+    ),
 )
 
 /**
