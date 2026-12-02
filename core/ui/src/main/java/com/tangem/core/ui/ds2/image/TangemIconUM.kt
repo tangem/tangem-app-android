@@ -1,4 +1,4 @@
-package com.tangem.core.ui.ds.image
+package com.tangem.core.ui.ds2.image
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
