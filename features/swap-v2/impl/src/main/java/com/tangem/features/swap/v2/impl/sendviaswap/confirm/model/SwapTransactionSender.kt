@@ -11,6 +11,7 @@ import com.tangem.domain.express.models.ExpressProvider
 import com.tangem.domain.express.models.ExpressProviderType
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.swap.models.SwapAmountType
 import com.tangem.domain.swap.models.SwapDataModel
@@ -167,6 +168,11 @@ internal class SwapTransactionSender @AssistedInject constructor(
             return
         }
 
+        if (!canSendExtraId(swapTransaction, fromStatus.currency.network)) {
+            onExpressError(ExpressError.UnknownError())
+            return
+        }
+
         val txData = createTransferTransactionUseCase(
             amount = fromAmount.convertToSdkAmount(fromStatus),
             fee = fee,
@@ -226,6 +232,12 @@ internal class SwapTransactionSender @AssistedInject constructor(
                 onSendSuccess(txHash, timestamp, swapData)
             },
         )
+    }
+
+    private fun canSendExtraId(swapTransaction: SwapDataTransactionModel, network: Network): Boolean {
+        val canSend = swapTransaction.txExtraId == null || network.transactionExtrasType.isTxExtrasSupported()
+        if (!canSend) TangemLogger.e("Send with swap CEX pay-in extra id cannot be sent from ${network.rawId}")
+        return canSend
     }
 
     @AssistedFactory
