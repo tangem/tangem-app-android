@@ -1066,6 +1066,48 @@ internal class PlacePredictionAmountModelTest : PlacePredictionModelTestBase() {
         }
 
         @Test
+        fun `GIVEN a region re-check in flight WHEN retry is tapped twice THEN it is read once more`() = runTest {
+            // Arrange
+            var calls = 0
+            coEvery { checkGeoblockUseCase() } coAnswers {
+                if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+            }
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+            model.onQuoteRetryClick()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkGeoblockUseCase() }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN a region re-check in flight WHEN the screen is shown again THEN it is read once more`() = runTest {
+            // Arrange
+            var calls = 0
+            coEvery { checkGeoblockUseCase() } coAnswers {
+                if (++calls == 1) PolymarketOnboardingError.Network.left() else awaitCancellation()
+            }
+            val model = createAmountModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onQuoteRetryClick()
+            runCurrent()
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            coVerify(exactly = 2) { checkGeoblockUseCase() }
+            model.onDestroy()
+        }
+
+        @Test
         fun `GIVEN the region was read WHEN retry is tapped THEN it is not read again`() = runTest {
             // Arrange
             val model = createAmountModel(testScope = this)
