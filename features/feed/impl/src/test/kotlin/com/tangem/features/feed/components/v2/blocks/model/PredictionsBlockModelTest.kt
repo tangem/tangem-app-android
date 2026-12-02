@@ -166,7 +166,7 @@ internal class PredictionsBlockModelTest {
     }
 
     @Test
-    fun `GIVEN experiment off and a non-selected wallet has an account WHEN created THEN block is shown`() =
+    fun `GIVEN experiment off and another eligible wallet has an account WHEN created THEN block is shown`() =
         runTest {
             // Arrange
             coEvery { predictionsAvailability.isAvailable() } returns false
@@ -272,6 +272,23 @@ internal class PredictionsBlockModelTest {
             assertThat(blockModel.isVisible.value).isTrue()
             blockModel.onDestroy()
         }
+
+    @Test
+    fun `GIVEN no account and experiment turning off WHEN refreshed THEN block hides`() = runTest {
+        // Arrange
+        coEvery { predictionsAvailability.isAvailable() } returnsMany listOf(true, false)
+        userWallets.value = listOf(wallet(id = WALLET_ID))
+        val blockModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        blockModel.refreshVisibility()
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(blockModel.isVisible.value).isFalse()
+        blockModel.onDestroy()
+    }
 
     @Test
     fun `GIVEN an account and experiment turning off WHEN refreshed THEN block stays visible`() = runTest {
