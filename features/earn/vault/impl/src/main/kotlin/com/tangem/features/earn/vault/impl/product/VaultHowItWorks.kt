@@ -14,6 +14,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.DurationUnit
 
+private const val ETH_SYMBOL = "ETH"
+
 internal fun vaultHowItWorks(market: EarnVaultMarket): EarnHowItWorks = EarnHowItWorks(
     title = resourceReference(R.string.earn_how_it_works_title),
     entries = listOf(
@@ -39,8 +41,14 @@ internal fun vaultHowItWorks(market: EarnVaultMarket): EarnHowItWorks = EarnHowI
         ),
     ),
     footnote = VaultTexts.curatedFootnote(market.curator.name),
-    learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
+    learnMore = learnMoreArticle(market),
 )
+
+/** The help center has an article for the ETH vault only; other markets show no Learn more until they get theirs */
+private fun learnMoreArticle(market: EarnVaultMarket): TangemBlogUrlBuilder.Post? {
+    val isEthCoin = market.token.contractAddress == null && market.token.symbol == ETH_SYMBOL
+    return TangemBlogUrlBuilder.Post.EthEnhancedYield.takeIf { isEthCoin }
+}
 
 private fun feesText(market: EarnVaultMarket): TextReference {
     val performanceFee = market.performanceFee.formatEarnPercent()
