@@ -110,19 +110,23 @@ internal class TokenSummaryModel @Inject constructor(
         val (token, network) = params.token.toAnalyticsTokenAndNetwork()
         analyticsEventHandler.send(ForYouAnalyticsEvent.TokenSummary(token = token, blockchain = network))
 
+        val isIndicatorsRequestPending = MutableStateFlow(true)
         modelScope.launch {
             fetchCoinIndicatorsUseCase(symbols = listOf(tokenSymbol))
+            isIndicatorsRequestPending.value = false
         }
 
         combine(
             getCoinIndicatorsUpdatesUseCase().map { it[tokenSymbol.uppercase()] }.distinctUntilChanged(),
             selectedTokenPeriodId,
-        ) { coinIndicators, periodId ->
+            isIndicatorsRequestPending,
+        ) { coinIndicators, periodId, isRequestPending ->
             uiState.update(
                 SetTokenSentimentTransformer(
                     coinIndicators = coinIndicators,
                     periodId = periodId,
                     isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
+                    isRequestPending = isRequestPending,
                 ),
             )
         }

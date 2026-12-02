@@ -46,15 +46,18 @@ internal class TokenSummaryBlockModel @Inject constructor(
         )
 
     init {
+        val isIndicatorsRequestPending = MutableStateFlow(true)
         modelScope.launch {
             fetchCoinIndicatorsUseCase(symbols = listOf(params.symbol))
+            isIndicatorsRequestPending.value = false
         }
 
         combine(
-            getCoinIndicatorsUpdatesUseCase().map { it[params.symbol.uppercase()] }.distinctUntilChanged(),
-            params.selectedPeriod,
-            params.isHostLoading.distinctUntilChanged(),
-        ) { coinIndicators, period, isHostLoading ->
+            flow = getCoinIndicatorsUpdatesUseCase().map { it[params.symbol.uppercase()] }.distinctUntilChanged(),
+            flow2 = params.selectedPeriod,
+            flow3 = params.isHostLoading.distinctUntilChanged(),
+            flow4 = isIndicatorsRequestPending,
+        ) { coinIndicators, period, isHostLoading, isRequestPending ->
             uiState.update { state ->
                 state.copy(
                     sentiment = if (isHostLoading) {
@@ -64,7 +67,7 @@ internal class TokenSummaryBlockModel @Inject constructor(
                             timeframe = period.timeframe,
                             isOutlookStatesEnabled = forYouFeatureToggles.isTokenOutlookStatesEnabled,
                         )
-                        coinIndicators?.let(converter::convert) ?: converter.convertNoResponse()
+                        coinIndicators?.let(converter::convert) ?: converter.convertNoResponse(isRequestPending)
                     },
                 )
             }

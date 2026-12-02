@@ -69,11 +69,59 @@ internal class SetTokenSentimentTransformerTest {
         assertThat(result.tokenSentiment).isInstanceOf(TokenSentimentUM.Empty.NoOutlook::class.java)
     }
 
-    private fun transform(coinIndicators: CoinIndicators?, prevPeriodPicker: PeriodPickerUM): TokenSummaryUm {
+    @Test
+    fun `GIVEN states enabled and request pending WHEN no indicators cached THEN sentiment stays Loading`() {
+        // Act
+        val result = transform(
+            coinIndicators = null,
+            prevPeriodPicker = PeriodPickerUM.Loading,
+            isOutlookStatesEnabled = true,
+            isRequestPending = true,
+        )
+
+        // Assert
+        assertThat(result.tokenSentiment).isEqualTo(TokenSentimentUM.Loading)
+    }
+
+    @Test
+    fun `GIVEN states enabled and request finished WHEN no indicators cached THEN sentiment is CantLoadData`() {
+        // Act
+        val result = transform(
+            coinIndicators = null,
+            prevPeriodPicker = PeriodPickerUM.Loading,
+            isOutlookStatesEnabled = true,
+            isRequestPending = false,
+        )
+
+        // Assert
+        assertThat(result.tokenSentiment).isInstanceOf(TokenSentimentUM.Empty.CantLoadData::class.java)
+    }
+
+    @Test
+    fun `GIVEN states disabled and request pending WHEN no indicators cached THEN sentiment is NoResponse as before`() {
+        // Act
+        val result = transform(
+            coinIndicators = null,
+            prevPeriodPicker = PeriodPickerUM.Loading,
+            isOutlookStatesEnabled = false,
+            isRequestPending = true,
+        )
+
+        // Assert
+        assertThat(result.tokenSentiment).isEqualTo(TokenSentimentUM.Empty.NoResponse)
+    }
+
+    private fun transform(
+        coinIndicators: CoinIndicators?,
+        prevPeriodPicker: PeriodPickerUM,
+        isOutlookStatesEnabled: Boolean = false,
+        isRequestPending: Boolean = false,
+    ): TokenSummaryUm {
         return SetTokenSentimentTransformer(
             coinIndicators = coinIndicators,
             periodId = null,
-            isOutlookStatesEnabled = false,
+            isOutlookStatesEnabled = isOutlookStatesEnabled,
+            isRequestPending = isRequestPending,
         )
             .transform(createState(periodPicker = prevPeriodPicker))
     }
