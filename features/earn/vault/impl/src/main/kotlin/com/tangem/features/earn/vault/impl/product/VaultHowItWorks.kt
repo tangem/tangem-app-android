@@ -1,5 +1,6 @@
 package com.tangem.features.earn.vault.impl.product
 
+import com.tangem.common.TangemBlogUrlBuilder
 import com.tangem.core.res.R
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
@@ -38,6 +39,7 @@ internal fun vaultHowItWorks(market: EarnVaultMarket): EarnHowItWorks = EarnHowI
         ),
     ),
     footnote = VaultTexts.curatedFootnote(market.curator.name),
+    learnMore = TangemBlogUrlBuilder.Post.EthEnhancedYield,
 )
 
 private fun feesText(market: EarnVaultMarket): TextReference {
