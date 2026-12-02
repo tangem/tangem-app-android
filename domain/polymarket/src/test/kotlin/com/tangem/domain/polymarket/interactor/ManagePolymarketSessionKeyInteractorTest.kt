@@ -119,6 +119,7 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             deriveApiCredentials,
             walletRelinker,
         )
+        pendingAuthorizations.afterClear = {}
         coEvery { walletRelinker.relink(USER_WALLET_ID) } returns false
         every { walletRelinker.stopAsking(USER_WALLET_ID) } returns Unit
         coEvery { sessionKeyStore.getOrCreate(USER_WALLET_ID) } returns KEY.right()
@@ -368,6 +369,34 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 assertThat(whileAuthorizing).isEqualTo(Busy.FAST_TRADING_CHANGE)
                 assertThat(pairWhileAuthorizing).isNull()
                 assertThat(afterActive).isNull()
+            }
+
+        @Test
+        fun `GIVEN renew is cancelled while the accepted pair is cleared WHEN a batch starts THEN the wallet is held`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(nonce = "7")
+                val authorization = authorization(nonce = "8", deadline = FOLLOW_UP_DEADLINE)
+                givenSigned(
+                    nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(KEY), authorize()),
+                    signed(revocation, authorization),
+                )
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returns
+                    key(status = PolymarketSessionKeyStatus.REVOKING).right()
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, authorization) } returns
+                    key(status = PolymarketSessionKeyStatus.PENDING).right()
+                givenWalletReads(emptyList(), listOf(key(status = PolymarketSessionKeyStatus.REVOKED)), listOf(key()))
+                pendingAuthorizations.afterClear = { awaitCancellation() }
+                val renewing = launch { createInteractor().renew(USER_WALLET_ID).toList() }
+                advanceUntilIdle()
+
+                // Act
+                renewing.cancel()
+                advanceUntilIdle()
+
+                // Assert
+                assertThat(pendingAuthorizations.stored(USER_WALLET_ID)).isNull()
+                assertThat(depositWalletLock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.FAST_TRADING_CHANGE)
             }
 
         @Test
