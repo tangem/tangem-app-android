@@ -172,6 +172,7 @@ class RunPolymarketOnboardingInteractor(
                 calls = PolymarketApprovalCalls.build(),
             )
         }
+        if (approvals != null || fastTrading != null) approvalsSender.ensureWalletTakesBatch(userWalletId).bind()
         Prepared.ToSign(
             addresses = addresses,
             entry = entry,
