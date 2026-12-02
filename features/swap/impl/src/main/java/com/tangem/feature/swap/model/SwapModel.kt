@@ -2347,6 +2347,12 @@ internal class SwapModel @Inject constructor(
         showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
     }
 
+    private fun trackPredictionWithdrawalInFlight() {
+        predictionWithdrawalTracker.track(params.userWalletId)
+        startLoadingQuotesFromLastState()
+        showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+    }
+
     private fun showPredictionWithdrawalSent() {
         predictionWithdrawalTracker.track(params.userWalletId)
         uiState = swapTransferStateBuilder.createPredictionWithdrawalSentState(uiState = uiState, dataState = dataState)
@@ -2381,6 +2387,10 @@ internal class SwapModel @Inject constructor(
             return
         }
         when (failure) {
+            PredictionWithdrawalFailure.Unconfirmed -> {
+                TangemLogger.i("onTransferClick: the resent prediction withdrawal is unconfirmed, tracking it")
+                trackPredictionWithdrawalInFlight()
+            }
             PredictionWithdrawalFailure.AlreadyInFlight -> {
                 TangemLogger.i("onTransferClick: a prediction withdrawal is already in flight, tracking it")
                 val resent = resendUnacknowledgedPredictionWithdrawal()
@@ -2402,9 +2412,7 @@ internal class SwapModel @Inject constructor(
                         )
                     }
                 }
-                predictionWithdrawalTracker.track(params.userWalletId)
-                startLoadingQuotesFromLastState()
-                showAlert(resourceReference(R.string.prediction_withdraw_in_progress_message))
+                trackPredictionWithdrawalInFlight()
             }
             is PredictionWithdrawalFailure.WalletBusy -> {
                 startLoadingQuotesFromLastState()

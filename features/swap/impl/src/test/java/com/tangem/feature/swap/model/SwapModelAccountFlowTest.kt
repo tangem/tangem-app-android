@@ -2107,6 +2107,28 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
     }
 
     @Test
+    fun `GIVEN the withdrawal is unconfirmed WHEN confirmed THEN it is tracked, an alert is shown and the screen stays`() =
+        runTest {
+            // Arrange
+            stubPredictionWithdrawal()
+            coEvery { submitPredictionWithdrawalInteractor.confirm(any()) } returns
+                PredictionWithdrawalFailure.Unconfirmed.left()
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { predictionWithdrawalTracker.track(userWalletId) }
+            val alert = slot<DialogMessage>()
+            verify(exactly = 1) { messageSender.send(capture(alert)) }
+            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
+            verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
     fun `GIVEN a session key operation holds the wallet WHEN confirmed THEN the wallet busy alert is shown`() = runTest {
         // Arrange
         stubResolvedPredictionPair(destination = polygonUsdcDestination())

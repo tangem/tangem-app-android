@@ -117,6 +117,7 @@ class PredictionWithdrawalTracker(
             -> true
             PredictionWithdrawError.RelayerUnavailable,
             PredictionWithdrawError.Network,
+            PredictionWithdrawError.NoConnection,
             PredictionWithdrawError.Unauthorized,
             PredictionWithdrawError.WalletNotAuthorized,
             is PredictionWithdrawError.Unexpected,
