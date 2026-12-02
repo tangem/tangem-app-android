@@ -17,7 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
-import kotlin.reflect.KClass
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PlaceResultUMConverterTest {
@@ -221,24 +220,14 @@ internal class PlaceResultUMConverterTest {
         )
 
         // Assert
-        val result = (actual as PlaceOutcome.Reportable).result
-        val executionPrice = when (result) {
-            is PlaceResultUM.Filled -> result.executionPrice
-            is PlaceResultUM.PartiallyFilled -> result.executionPrice
-            is PlaceResultUM.NotFilled,
-            is PlaceResultUM.StillProcessing,
-            -> error("A matched sell must report its fill")
-        }
-        assertThat(result::class).isEqualTo(model.expectedKind)
-        assertThat(executionPrice).isEqualTo(model.expectedPrice)
+        assertThat(actual).isEqualTo(PlaceOutcome.Reportable(result = model.expected))
     }
 
     internal data class SellExecutionPriceModel(
         val name: String,
         val sold: BigDecimal,
         val received: BigDecimal,
-        val expectedKind: KClass<out PlaceResultUM>,
-        val expectedPrice: BigDecimal?,
+        val expected: PlaceResultUM,
     ) {
         override fun toString(): String = name
     }
@@ -248,36 +237,66 @@ internal class PlaceResultUMConverterTest {
             name = "a full sell below the quote is priced by its fill",
             sold = QUOTED_SHARES,
             received = BigDecimal("66.612245"),
-            expectedKind = PlaceResultUM.Filled::class,
-            expectedPrice = BigDecimal("0.6799999987750000"),
+            expected = PlaceResultUM.Filled(
+                placedAt = PLACED_AT,
+                collateralAmount = BigDecimal("66.612245"),
+                shares = QUOTED_SHARES,
+                fee = QUOTED_FEE,
+                total = BigDecimal("65.21"),
+                executionPrice = BigDecimal("0.6799999987750000"),
+            ),
         ),
         SellExecutionPriceModel(
             name = "a partial sell is priced by its fill",
             sold = BigDecimal("0.5"),
             received = BigDecimal("0.34"),
-            expectedKind = PlaceResultUM.PartiallyFilled::class,
-            expectedPrice = BigDecimal("0.68"),
+            expected = PlaceResultUM.PartiallyFilled(
+                placedAt = PLACED_AT,
+                filledCollateral = BigDecimal("0.34"),
+                requestedCollateral = QUOTED_AMOUNT,
+                shares = BigDecimal("0.5"),
+                total = BigDecimal("0.33"),
+                executionPrice = BigDecimal("0.68"),
+            ),
         ),
         SellExecutionPriceModel(
             name = "the price is left unrounded for the display to round once",
             sold = BigDecimal("2"),
             received = BigDecimal("1.224999"),
-            expectedKind = PlaceResultUM.PartiallyFilled::class,
-            expectedPrice = BigDecimal("0.6124995"),
+            expected = PlaceResultUM.PartiallyFilled(
+                placedAt = PLACED_AT,
+                filledCollateral = BigDecimal("1.224999"),
+                requestedCollateral = QUOTED_AMOUNT,
+                shares = BigDecimal("2"),
+                total = BigDecimal("1.19"),
+                executionPrice = BigDecimal("0.6124995"),
+            ),
         ),
         SellExecutionPriceModel(
             name = "a fill without proceeds has no execution price",
             sold = QUOTED_SHARES,
             received = BigDecimal.ZERO,
-            expectedKind = PlaceResultUM.Filled::class,
-            expectedPrice = null,
+            expected = PlaceResultUM.Filled(
+                placedAt = PLACED_AT,
+                collateralAmount = BigDecimal.ZERO,
+                shares = QUOTED_SHARES,
+                fee = QUOTED_FEE,
+                total = BigDecimal("0.00"),
+                executionPrice = null,
+            ),
         ),
         SellExecutionPriceModel(
             name = "a partial fill without proceeds has no execution price",
-            sold = QUOTED_SHARES.half(),
+            sold = BigDecimal("48.979592"),
             received = BigDecimal.ZERO,
-            expectedKind = PlaceResultUM.PartiallyFilled::class,
-            expectedPrice = null,
+            expected = PlaceResultUM.PartiallyFilled(
+                placedAt = PLACED_AT,
+                filledCollateral = BigDecimal.ZERO,
+                requestedCollateral = QUOTED_AMOUNT,
+                shares = BigDecimal("48.979592"),
+                total = BigDecimal("0.00"),
+                executionPrice = null,
+            ),
         ),
     )
 
@@ -291,7 +310,18 @@ internal class PlaceResultUMConverterTest {
         )
 
         // Assert
-        assertThat(((actual as PlaceOutcome.Reportable).result as PlaceResultUM.Filled).executionPrice).isNull()
+        assertThat(actual).isEqualTo(
+            PlaceOutcome.Reportable(
+                result = PlaceResultUM.Filled(
+                    placedAt = PLACED_AT,
+                    collateralAmount = BigDecimal("73.50"),
+                    shares = ORDERED_SHARES,
+                    fee = QUOTED_FEE,
+                    total = BigDecimal("72.10"),
+                    executionPrice = null,
+                ),
+            ),
+        )
     }
 
     internal data class ConvertModel(
