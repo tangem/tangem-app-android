@@ -193,7 +193,7 @@ internal class DefaultCurrencyChecksRepository(
         if (currencyStatus == null) return null
         val rentData = walletManagersFacade.getRentInfo(userWalletId, currencyStatus.currency.network) ?: return null
         return when {
-            balanceAfterTransaction.isZero() -> null
+            balanceAfterTransaction <= BigDecimal.ZERO -> null
             balanceAfterTransaction < rentData.exemptionAmount -> {
                 CryptoCurrencyWarning.Rent(
                     rent = rentData.rent,

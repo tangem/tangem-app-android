@@ -4,6 +4,7 @@ import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.core.res.R
 import com.tangem.core.ui.ds2.statusscreen.TangemStatusIcon
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.combinedReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
@@ -20,10 +21,12 @@ import com.tangem.domain.models.currency.CryptoCurrency
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.features.earn.product.api.product.EarnRow
 import com.tangem.features.earn.product.api.product.EarnValue
+import com.tangem.features.earn.product.api.rate.formatEarnPercent
 import com.tangem.features.earn.product.api.session.EarnFlowExit
 import com.tangem.features.earn.product.api.session.EarnResult
 import com.tangem.features.earn.product.api.session.EarnResultAsset
 import com.tangem.features.earn.product.api.session.EarnResultButton
+import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.vault.impl.product.VaultTexts
@@ -33,33 +36,52 @@ import java.math.BigDecimal
 
 internal enum class VaultOperation { Deposit, Withdraw, Unwrap }
 
-internal fun vaultDepositingResult(amount: BigDecimal, currency: CryptoCurrency): EarnResult = EarnResult(
-    title = VaultTexts.depositing(amount.format { crypto(currency) }),
-    subtitle = VaultTexts.depositInProgressSubtitle,
-    chip = null,
-    rows = emptyList(),
-    primary = EarnResultButton(resourceReference(R.string.common_got_it), EarnFlowExit.Done),
-    secondary = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken),
+internal data class VaultDepositResultInfo(
+    val vaultName: String,
+    val accountName: TextReference,
+    val rate: BigDecimal?,
 )
 
-internal fun vaultWithdrawingResult(
-    amount: BigDecimal,
-    currency: CryptoCurrency,
-    mode: EarnVaultMode,
-    expectedBy: Instant?,
-    fee: Fee,
-): EarnResult = EarnResult(
-    title = resourceReference(
-        id = R.string.earn_withdrawal_result_in_progress,
-        formatArgs = wrappedList(amount.format { crypto(currency) }),
-    ),
-    subtitle = null,
-    chip = null,
-    rows = withdrawalRows(period = periodValue(mode, expectedBy), fee = fee),
-    primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
-    secondary = null,
-    isExplorerShown = true,
+internal data class VaultWithdrawalInfo(
+    val mode: EarnVaultMode,
+    val expectedBy: Instant?,
+    val fee: Fee,
 )
+
+/**
+ * What only the session knows about the sent operation, which its tracked results keep showing. A withdrawal tracked
+ * by another session, e.g. the background tracker, has no [withdrawal] and gets a result without it.
+ */
+internal data class VaultTxContext(
+    val vaultName: String = VaultTexts.FALLBACK_VAULT_NAME,
+    val rate: BigDecimal? = null,
+    val withdrawal: VaultWithdrawalInfo? = null,
+)
+
+internal fun vaultDepositingResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultDepositResultInfo) =
+    EarnResult(
+        title = VaultTexts.depositing(amount.format { crypto(currency) }),
+        subtitle = VaultTexts.depositingSubtitle(currency.symbol, info.accountName, info.vaultName),
+        chip = apyChip(info.rate),
+        rows = emptyList(),
+        primary = goToYieldButton(),
+        secondary = goToTokenButton(),
+    )
+
+internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo) =
+    EarnResult(
+        title = resourceReference(
+            id = R.string.earn_withdrawal_result_in_progress,
+            formatArgs = wrappedList(amount.format { crypto(currency) }),
+        ),
+        subtitle = null,
+        chip = null,
+        rows = withdrawalRows(period = periodValue(info.mode, info.expectedBy), fee = info.fee),
+        primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+        secondary = null,
+        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+        isExplorerShown = true,
+    )
 
 internal fun vaultUnwrappingResult(amount: BigDecimal, currency: CryptoCurrency): EarnResult = EarnResult(
     title = VaultUnwrapTexts.unwrapping(
@@ -99,7 +121,7 @@ internal fun vaultUnwrapPendingResult(
  * A null [EarnTxStatus.result] keeps what the screen shows. The operation and its amount come from the transaction:
 
  */
-internal fun EarnVaultTransaction.toTxStatus(currency: CryptoCurrency): EarnTxStatus {
+internal fun EarnVaultTransaction.toTxStatus(currency: CryptoCurrency, context: VaultTxContext): EarnTxStatus {
     val operation = type.toOperation()
     return when (status) {
         EarnVaultTransactionStatus.SUBMITTED,
@@ -110,16 +132,20 @@ internal fun EarnVaultTransaction.toTxStatus(currency: CryptoCurrency): EarnTxSt
             status = TxInfo.TransactionStatus.Unconfirmed,
             detail = EarnStatusDetail.AwaitingSettlement(expectedBy),
         )
-        EarnVaultTransactionStatus.COMPLETED -> completedStatus(operation, currency)
+        EarnVaultTransactionStatus.COMPLETED -> completedStatus(operation, currency, context)
         EarnVaultTransactionStatus.RETURNED -> EarnTxStatus(
             status = TxInfo.TransactionStatus.Failed,
             detail = EarnStatusDetail.Returned,
-            result = operation?.let(::errorResult),
+            result = when (operation) {
+                VaultOperation.Withdraw -> returnedResult(amount, currency, context.vaultName)
+                VaultOperation.Deposit, VaultOperation.Unwrap -> failureResult(operation)
+                null -> null
+            },
         )
         EarnVaultTransactionStatus.FAILED -> EarnTxStatus(
             status = TxInfo.TransactionStatus.Failed,
             detail = EarnStatusDetail.ErrorCode(errorCode.name),
-            result = operation?.let(::errorResult),
+            result = operation?.let { failureResult(it) },
         )
     }
 }
@@ -131,44 +157,59 @@ private fun EarnVaultTransactionType.toOperation(): VaultOperation? = when (this
     EarnVaultTransactionType.UNKNOWN -> null
 }
 
-private fun EarnVaultTransaction.completedStatus(operation: VaultOperation?, currency: CryptoCurrency): EarnTxStatus =
-    when (operation) {
-        VaultOperation.Deposit -> EarnTxStatus(
+private fun EarnVaultTransaction.completedStatus(
+    operation: VaultOperation?,
+    currency: CryptoCurrency,
+    context: VaultTxContext,
+): EarnTxStatus = when (operation) {
+    VaultOperation.Deposit -> EarnTxStatus(
+        status = TxInfo.TransactionStatus.Confirmed,
+        result = depositDoneResult(amount, currency, context),
+    )
+    VaultOperation.Withdraw -> {
+        val received = receivedAmount ?: amount
+        EarnTxStatus(
             status = TxInfo.TransactionStatus.Confirmed,
-            result = depositDoneResult(amount, currency),
+            detail = EarnStatusDetail.Received(received),
+            result = withdrawDoneResult(received, currency, context.withdrawal),
         )
-        VaultOperation.Withdraw -> {
-            val received = receivedAmount ?: amount
-            EarnTxStatus(
-                status = TxInfo.TransactionStatus.Confirmed,
-                detail = EarnStatusDetail.Received(received),
-                result = withdrawDoneResult(received, currency),
-            )
-        }
-        VaultOperation.Unwrap -> EarnTxStatus(
-            status = TxInfo.TransactionStatus.Confirmed,
-            result = unwrapDoneResult(amount, currency),
-        )
-        null -> EarnTxStatus(status = TxInfo.TransactionStatus.Confirmed)
     }
+    VaultOperation.Unwrap -> EarnTxStatus(
+        status = TxInfo.TransactionStatus.Confirmed,
+        result = unwrapDoneResult(amount, currency),
+    )
+    null -> EarnTxStatus(status = TxInfo.TransactionStatus.Confirmed)
+}
 
-private fun depositDoneResult(amount: BigDecimal, currency: CryptoCurrency) = EarnResult(
+private fun depositDoneResult(amount: BigDecimal, currency: CryptoCurrency, context: VaultTxContext) = EarnResult(
     title = resourceReference(R.string.lending_deposited_title, wrappedList(amount.format { crypto(currency) })),
-    subtitle = VaultTexts.depositDoneSubtitle,
-    chip = null,
+    subtitle = VaultTexts.depositedSubtitle(context.vaultName),
+    chip = apyChip(context.rate),
     rows = emptyList(),
-    primary = EarnResultButton(resourceReference(R.string.common_got_it), EarnFlowExit.Done),
-    secondary = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken),
+    primary = goToYieldButton(),
+    secondary = goToTokenButton(),
 )
 
-private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency) = EarnResult(
+private fun apyChip(rate: BigDecimal?): TextReference? = rate?.let { apy ->
+    combinedReference(
+        resourceReference(R.string.yield_module_earn_sheet_current_apy_title),
+        stringReference(" ${apy.formatEarnPercent()}"),
+    )
+}
+
+private fun goToYieldButton() =
+    EarnResultButton(resourceReference(R.string.yield_module_claim_go_to_yield_button), EarnFlowExit.ToYield)
+
+private fun goToTokenButton() = EarnResultButton(resourceReference(R.string.common_go_to_token), EarnFlowExit.ToToken)
+
+private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency, info: VaultWithdrawalInfo?) = EarnResult(
     title = resourceReference(
         id = R.string.earn_withdrawal_result_withdrawn,
         formatArgs = wrappedList(amount.format { crypto(currency) }),
     ),
     subtitle = null,
     chip = null,
-    rows = emptyList(),
+    rows = info?.let { withdrawalRows(period = periodValue(it.mode, it.expectedBy), fee = it.fee) }.orEmpty(),
     primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
     secondary = null,
     asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
@@ -188,24 +229,51 @@ private fun unwrapDoneResult(amount: BigDecimal, currency: CryptoCurrency) = Ear
     isExplorerShown = true,
 )
 
-private fun errorResult(operation: VaultOperation): EarnResult =
-    failureResult(operation = operation, withdrawalSubtitle = VaultTexts.withdrawalFailedSubtitle)
+/**
+ * A step before the main one failed: the batch never reached the vault, so the backend has nothing to report on, while
+ * the steps already sent make a retry of the whole plan unsafe
+ */
+internal fun vaultPartlySent(operation: VaultOperation, lastSentHash: String): EarnSigningStep.PartlySent =
+    when (operation) {
+        VaultOperation.Deposit -> EarnSigningStep.PartlySent(
+            lastSentHash = lastSentHash,
+            title = resourceReference(R.string.common_something_went_wrong),
+            message = VaultTexts.depositFailedMessage,
+        )
+        VaultOperation.Withdraw -> EarnSigningStep.PartlySent(
+            lastSentHash = lastSentHash,
+            title = VaultTexts.withdrawalFailedTitle,
+            message = VaultTexts.withdrawalFailedMessage,
+        )
+        VaultOperation.Unwrap -> EarnSigningStep.PartlySent(
+            lastSentHash = lastSentHash,
+            title = VaultUnwrapTexts.failedTitle,
+            message = VaultUnwrapTexts.failedSubtitle(WRAPPED_SYMBOL),
+        )
+    }
 
-/** A step before the main one failed: the batch never reached the vault, so the backend has nothing to report on */
-internal fun vaultStepFailedResult(operation: VaultOperation): EarnResult =
-    failureResult(operation = operation, withdrawalSubtitle = VaultTexts.withdrawalStepFailedSubtitle)
+/** The push of a returned withdrawal reads the same: the ETH is back in the vault, nothing is lost */
+private fun returnedResult(amount: BigDecimal, currency: CryptoCurrency, vaultName: String) = EarnResult(
+    title = VaultTexts.withdrawalReturnedTitle,
+    subtitle = VaultTexts.withdrawalReturned(amount.format { crypto(currency) }, vaultName),
+    chip = null,
+    rows = emptyList(),
+    primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
+    secondary = EarnResultButton(resourceReference(R.string.common_close), EarnFlowExit.Done),
+    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Info),
+)
 
-private fun failureResult(operation: VaultOperation, withdrawalSubtitle: TextReference): EarnResult {
+private fun failureResult(operation: VaultOperation): EarnResult {
     val title: TextReference
     val subtitle: TextReference
     when (operation) {
         VaultOperation.Deposit -> {
             title = resourceReference(R.string.common_something_went_wrong)
-            subtitle = resourceReference(R.string.lending_deposit_failed_message)
+            subtitle = VaultTexts.depositFailedMessage
         }
         VaultOperation.Withdraw -> {
             title = VaultTexts.withdrawalFailedTitle
-            subtitle = withdrawalSubtitle
+            subtitle = VaultTexts.withdrawalFailedMessage
         }
         VaultOperation.Unwrap -> {
             title = VaultUnwrapTexts.failedTitle

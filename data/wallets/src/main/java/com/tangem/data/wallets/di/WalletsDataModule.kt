@@ -22,7 +22,7 @@ import com.tangem.data.wallets.store.PendingWalletCardsBackupStore
 import com.tangem.data.wallets.store.RegisteredWalletCard
 import com.tangem.data.wallets.store.WalletCardsRegistryStore
 import com.tangem.datasource.api.tangemTech.TangemTechApi
-import com.tangem.core.remote.response.NetworkErrorBodyDecoder
+import com.tangem.core.remote.response.NetworkJsonCodec
 import com.tangem.domain.appsflyer.repository.AppsFlyerRepository
 import com.tangem.datasource.local.preferences.AppPreferencesStore
 import com.tangem.store.datasource.preferences.StorePreferencesKeys
@@ -68,7 +68,7 @@ internal object WalletsDataModule {
         dispatchers: CoroutineDispatcherProvider,
         walletServerBinder: WalletServerBinder,
         walletRegistrar: WalletRegistrar,
-        errorBodyDecoder: NetworkErrorBodyDecoder,
+        errorBodyDecoder: NetworkJsonCodec,
     ): WalletsRepository {
         return DefaultWalletsRepository(
             appPreferencesStore = appPreferencesStore,

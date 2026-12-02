@@ -12,6 +12,7 @@ import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabili
 import com.tangem.grow.datasource.collectibles.models.response.BuybackAvailabilityResponse
 import com.tangem.grow.datasource.collectibles.models.response.BuybackStatusResponse
 import com.tangem.grow.datasource.collectibles.models.response.CollectibleTxResponse
+import com.tangem.grow.datasource.collectibles.models.response.CollectiblesHistoryResponse
 import com.tangem.grow.datasource.collectibles.models.response.GenerateBuybackDataResponse
 import com.tangem.grow.datasource.collectibles.models.response.GeneratePurchaseTxResponse
 import com.tangem.grow.datasource.collectibles.models.response.GeoblockResponse
@@ -131,6 +132,14 @@ interface CollectiblesApi {
         @Header("user-id") userWalletId: String,
         @Query("buybackId") buybackId: String,
     ): ApiResponse<BuybackStatusResponse>
+
+    @RequiresSessionAuth
+    @GET("api/v1/history")
+    suspend fun getHistory(
+        @Header("user-id") userWalletId: String,
+        @Query("limit") limit: Int,
+        @Query("cursor") cursor: String? = null,
+    ): ApiResponse<CollectiblesHistoryResponse>
 
     /** The country is taken from the request's IP, so the answer follows the network, not the wallet. */
     @GET("api/v1/geoblock")

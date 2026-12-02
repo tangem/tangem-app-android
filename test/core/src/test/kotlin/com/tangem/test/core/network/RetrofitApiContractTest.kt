@@ -4,7 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponse
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.MediaType
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
+import okio.BufferedSink
 import org.junit.jupiter.api.Test
 import retrofit2.Call
 import retrofit2.Response
@@ -55,6 +58,9 @@ internal class RetrofitApiContractTest {
 
         @GET("raw")
         suspend fun getRaw(): ResponseBody
+
+        @POST("raw")
+        suspend fun postRaw(@Body body: OneShotBody): ApiResponse<Dto>
     }
 
     private interface BrokenApi {
@@ -73,4 +79,13 @@ internal class RetrofitApiContractTest {
     data class Dto(@SerialName("id") val id: String)
 
     data class PlainDto(val id: String)
+
+    class OneShotBody : RequestBody() {
+
+        override fun contentType(): MediaType? = null
+
+        override fun writeTo(sink: BufferedSink) = Unit
+
+        override fun isOneShot(): Boolean = true
+    }
 }

@@ -1,11 +1,16 @@
 package com.tangem.grow.datasource.stakekit.models.response.model
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.FallbackEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = NetworkTypeDTO.Serializer::class)
 @JsonClass(generateAdapter = false)
 enum class NetworkTypeDTO {
     @SerialName("avalanche-c")
@@ -281,4 +286,7 @@ enum class NetworkTypeDTO {
     TON,
 
     UNKNOWN,
+    ;
+
+    object Serializer : FallbackEnumSerializer<NetworkTypeDTO>(generatedSerializer(), UNKNOWN)
 }

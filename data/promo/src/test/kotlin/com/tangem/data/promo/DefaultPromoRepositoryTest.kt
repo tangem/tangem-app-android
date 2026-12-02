@@ -2,7 +2,7 @@ package com.tangem.data.promo
 
 import org.junit.jupiter.params.ParameterizedTest
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkErrorBodyDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import arrow.core.right
 import arrow.core.left
@@ -46,7 +46,7 @@ internal class DefaultPromoRepositoryTest {
 
     private fun createRepository() = DefaultPromoRepository(
         tangemApi = tangemApi,
-        errorBodyDecoder = createNetworkErrorBodyDecoder(),
+        errorBodyDecoder = createNetworkJsonCodec(),
         campaignsStore = RuntimeSharedStore(),
         dispatchers = TestingCoroutineDispatcherProvider(),
     )

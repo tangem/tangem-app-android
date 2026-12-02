@@ -1,10 +1,9 @@
 package com.tangem.data.transaction
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponseError
-import com.tangem.grow.datasource.gasless.models.GaslessErrorResponse
 import com.tangem.test.core.ProvideTestModels
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
@@ -14,7 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class EvmGaslessSignErrorMapperTest {
 
-    private val mapper = EvmGaslessSignErrorMapper(Moshi.Builder().build().adapter(GaslessErrorResponse::class.java))
+    private val mapper = EvmGaslessSignErrorMapper(createNetworkJsonCodec())
 
     @ParameterizedTest
     @ValueSource(

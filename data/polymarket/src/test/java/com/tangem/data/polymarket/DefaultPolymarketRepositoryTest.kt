@@ -88,6 +88,7 @@ import com.tangem.domain.polymarket.model.PredictionSignedOrder
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchingContext
 import com.tangem.pagination.PaginationStatus
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -126,7 +127,7 @@ internal class DefaultPolymarketRepositoryTest {
     private val geoApi: PolymarketGeoApi = mockk()
     private val relayerApi: PolymarketRelayerApi = mockk()
     private val clobApi: PolymarketClobApi = mockk()
-    private val problemDetailParser = ProblemDetailParser(Moshi.Builder().build())
+    private val problemDetailParser = ProblemDetailParser(createNetworkJsonCodec())
     private val walletErrorResolver = PolymarketWalletErrorResolver(problemDetailParser)
     private val authErrorResolver = PolymarketAuthErrorResolver()
     private val eventErrorResolver = PolymarketEventErrorResolver()
@@ -711,7 +712,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN stored wallet WHEN getWalletStatusByWalletId THEN maps to domain state`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns
             ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = DW, status = "DEPLOYED"))
 
         // Act
@@ -722,23 +723,9 @@ internal class DefaultPolymarketRepositoryTest {
     }
 
     @Test
-    fun `GIVEN a wallet id WHEN getWalletStatusByWalletId THEN it is both the lookup key and the wallet-id header`() =
-        runTest {
-            // Arrange
-            coEvery { api.getWalletStatusByWalletId(walletIdHeader = any(), walletId = any()) } returns
-                ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = DW, status = "DEPLOYED"))
-
-            // Act
-            repository.getWalletStatusByWalletId(walletId = WALLET_ID)
-
-            // Assert
-            coVerify(exactly = 1) { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) }
-        }
-
-    @Test
     fun `GIVEN unknown status string WHEN getWalletStatusByWalletId THEN maps to UNKNOWN`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns
             ApiResponse.Success(PolymarketWalletStatusResponse(depositWalletAddress = null, status = "SOME_FUTURE_STATE"))
 
         // Act
@@ -751,7 +738,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN 409 WHEN getWalletStatusByWalletId THEN WalletNotDeployed error (delegated to resolver)`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns httpError(Code.CONFLICT, body = null)
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns httpError(Code.CONFLICT, body = null)
 
         // Act
         val result = repository.getWalletStatusByWalletId(walletId = WALLET_ID)
@@ -763,7 +750,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN network exception WHEN getWalletStatusByWalletId THEN Network error`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } returns networkError()
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } returns networkError()
 
         // Act
         val result = repository.getWalletStatusByWalletId(walletId = WALLET_ID)
@@ -775,7 +762,7 @@ internal class DefaultPolymarketRepositoryTest {
     @Test
     fun `GIVEN cancellation WHEN getWalletStatusByWalletId THEN it propagates and is not mapped to a domain error`() = runTest {
         // Arrange
-        coEvery { api.getWalletStatusByWalletId(walletIdHeader = WALLET_ID, walletId = WALLET_ID) } throws CancellationException("cancelled")
+        coEvery { api.getWalletStatusByWalletId(walletId = WALLET_ID) } throws CancellationException("cancelled")
 
         // Act
         val thrown = runCatching { repository.getWalletStatusByWalletId(walletId = WALLET_ID) }.exceptionOrNull()
@@ -815,9 +802,12 @@ internal class DefaultPolymarketRepositoryTest {
 
         // Assert
         assertThat(result).isEqualTo(PolymarketWalletStatus.DEPLOYMENT_IN_PROGRESS.right())
-        assertThat(request.captured.ownerAddress).isEqualTo(OWNER)
-        assertThat(request.captured.walletId).isEqualTo(WALLET_ID)
-        assertThat(request.captured.depositWalletAddress).isEqualTo("0xDeF0000000000000000000000000000000000002")
+        assertThat(request.captured).isEqualTo(
+            PolymarketWalletDeployRequest(
+                ownerAddress = OWNER,
+                depositWalletAddress = "0xDeF0000000000000000000000000000000000002",
+            ),
+        )
     }
 
     @Test

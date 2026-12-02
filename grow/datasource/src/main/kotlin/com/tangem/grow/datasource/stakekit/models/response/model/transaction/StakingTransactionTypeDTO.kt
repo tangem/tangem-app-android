@@ -1,8 +1,15 @@
 package com.tangem.grow.datasource.stakekit.models.response.model.transaction
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.FallbackEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.Serializable
 
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = StakingTransactionTypeDTO.Serializer::class)
 @JsonClass(generateAdapter = false)
 enum class StakingTransactionTypeDTO {
     @Json(name = "SWAP")
@@ -123,4 +130,7 @@ enum class StakingTransactionTypeDTO {
     INFSTONES_CLAIM_REQUEST,
 
     UNKNOWN,
+    ;
+
+    object Serializer : FallbackEnumSerializer<StakingTransactionTypeDTO>(generatedSerializer(), UNKNOWN)
 }

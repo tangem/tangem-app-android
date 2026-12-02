@@ -1,12 +1,17 @@
 package com.tangem.grow.datasource.stakekit.models.request
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.StrictEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.grow.datasource.stakekit.models.request.ConstructTransactionRequestBody.GasArgs
 import com.tangem.grow.datasource.stakekit.models.response.model.BalanceDTO
 import com.tangem.grow.datasource.stakekit.models.response.model.TokenDTO
 import com.tangem.domain.staking.model.action.StakingActionType
+import kotlinx.serialization.Serializable
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PendingActionRequestBody(
     @Json(name = "type")
@@ -21,6 +26,7 @@ data class PendingActionRequestBody(
     val gasArgs: GasArgs? = null, // used only in estimate_gas request
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class ActionRequestBody(
     @Json(name = "integrationId")
@@ -35,6 +41,7 @@ data class ActionRequestBody(
     val gasArgs: GasArgs? = null, // used only in estimate_gas request
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 @Suppress("BooleanPropertyNaming")
 data class ActionRequestBodyArgs(
@@ -60,6 +67,7 @@ data class ActionRequestBodyArgs(
     val inputToken: TokenDTO? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class SignatureVerification(
     @Json(name = "message")
@@ -68,6 +76,9 @@ data class SignatureVerification(
     val signed: String,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
+@KeepGeneratedSerializer
+@Serializable(with = TronResource.Serializer::class)
 @JsonClass(generateAdapter = false)
 enum class TronResource {
     @Json(name = "ENERGY")
@@ -75,4 +86,7 @@ enum class TronResource {
 
     @Json(name = "BANDWIDTH")
     BANDWIDTH,
+    ;
+
+    object Serializer : StrictEnumSerializer<TronResource>(generatedSerializer())
 }

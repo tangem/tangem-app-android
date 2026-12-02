@@ -136,6 +136,7 @@ internal class CollectiblesActivityLogModelTest {
             // Not today or yesterday: those are worded by android.text.format.DateUtils, a stub on the JVM
             occurredAt = Instant.parse("2025-01-15T12:00:00Z"),
             txId = "tx",
+            txHash = "tx",
             amount = BigDecimal("10"),
             fromAddress = "sender",
         )

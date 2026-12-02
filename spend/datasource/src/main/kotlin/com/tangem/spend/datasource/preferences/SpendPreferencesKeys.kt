@@ -34,6 +34,9 @@ class SpendPreferencesKeys @Inject constructor() {
     fun moneyAccountRecents(userWalletId: UserWalletId): Preferences.Key<String> =
         stringPreferencesKey("money_account_recents_${userWalletId.stringValue}")
 
+    fun moneyAccountWithdrawAttempts(userWalletId: UserWalletId): Preferences.Key<String> =
+        stringPreferencesKey("money_account_withdraw_attempts_${userWalletId.stringValue}")
+
     fun getAddToWalletKey(customerWalletAddress: String): Preferences.Key<Boolean> =
         booleanPreferencesKey("tangem_pay_add_to_wallet_done_key_$customerWalletAddress")
 

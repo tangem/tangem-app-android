@@ -6,9 +6,11 @@ import com.tangem.common.ui.amountScreen.models.AmountState
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.domain.appcurrency.model.AppCurrency
 import com.tangem.domain.models.currency.CryptoCurrencyStatus
+import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.session.EarnFeeSelection
 import com.tangem.features.earn.product.api.session.EarnPlan
 import com.tangem.features.earn.product.api.session.EarnResult
+import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnTxRef
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.send.api.subcomponents.feeSelector.entity.FeeSelectorUM
@@ -49,6 +51,9 @@ internal data class EarnFlowState(
     val sentAmount: BigDecimal? = null,
     val sentPlan: EarnPlan? = null,
     val sentRef: EarnTxRef? = null,
+    /** Set once some transactions went out and the operation did not: the flow may only close after it */
+    val partlySent: EarnSigningStep.PartlySent? = null,
+    val howItWorks: EarnHowItWorks? = null,
     @DrawableRes val walletIcon: Int? = null,
     val isHoldToConfirm: Boolean = false,
     val source: AccountTitleUM? = null,

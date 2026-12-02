@@ -57,14 +57,14 @@ internal fun vaultWithdrawalPlan(
     )
 }
 
+internal fun VaultPlan.withdrawalInfo(): VaultWithdrawalInfo? =
+    (batch as? VerifiedVaultBatch.Withdrawal)?.let { withdrawalInfo(it) }
+
 internal fun VaultPlan.withdrawingResult(batch: VerifiedVaultBatch.Withdrawal, currency: CryptoCurrency): EarnResult =
-    vaultWithdrawingResult(
-        amount = withdrawnAmount(batch),
-        currency = currency,
-        mode = batch.preparation.batch.mode,
-        expectedBy = null,
-        fee = fee,
-    )
+    vaultWithdrawingResult(amount = withdrawnAmount(batch), currency = currency, info = withdrawalInfo(batch))
+
+private fun VaultPlan.withdrawalInfo(batch: VerifiedVaultBatch.Withdrawal) =
+    VaultWithdrawalInfo(mode = batch.preparation.batch.mode, expectedBy = null, fee = fee)
 
 /** The withdrawal itself went through and paid out the wrapped token; only its unwrap is left to the user */
 internal fun VaultPlan.unwrapPendingResult(batch: VerifiedVaultBatch.Withdrawal, currency: CryptoCurrency): EarnResult =

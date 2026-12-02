@@ -3,10 +3,10 @@ package com.tangem.data.swap
 import arrow.core.getOrElse
 import arrow.core.some
 import arrow.core.toOption
-import com.squareup.moshi.Moshi
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchainsdk.utils.toNetworkId
-import com.tangem.core.remote.moshi.NetworkMoshi
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.swap.converter.SwapDataConverter
 import com.tangem.data.swap.converter.TokenInfoConverter
@@ -59,12 +59,11 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
     private val singleQuoteStatusSupplier: SingleQuoteStatusSupplier,
     private val singleQuoteStatusFetcher: SingleQuoteStatusFetcher,
     private val walletManagersFacade: WalletManagersFacade,
-    @NetworkMoshi moshi: Moshi,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepositoryV2 {
 
     private val swapDataConverter = SwapDataConverter()
     private val tokenInfoConverter = TokenInfoConverter()
-    private val txDetailsMoshiAdapter = moshi.adapter(TxDetails::class.java)
 
     override suspend fun getPairs(
         primarySwapCurrencyStatus: SwapCurrencyStatus,
@@ -494,7 +493,7 @@ internal class DefaultSwapRepositoryV2 @Inject constructor(
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
         return try {
-            txDetailsMoshiAdapter.fromJson(txDetailsJson)
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
         } catch (e: IOException) {
             TangemLogger.e("error parsing txDetailsJson", e)
             null
