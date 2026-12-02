@@ -21,6 +21,7 @@ dependencies {
 
     /** Project - Core */
     implementation(projects.core.decompose)
+    api(projects.core.navigation)
     implementation(projects.core.res)
     implementation(projects.core.ui)
     implementation(projects.core.utils)

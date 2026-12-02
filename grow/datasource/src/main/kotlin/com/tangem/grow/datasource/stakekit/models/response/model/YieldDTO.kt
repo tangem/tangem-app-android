@@ -2,6 +2,9 @@
 
 package com.tangem.grow.datasource.stakekit.models.response.model
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.FallbackEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.domain.models.serialization.SerializedBigDecimal
@@ -95,7 +98,9 @@ data class YieldDTO(
         @Json(name = "preferred")
         val preferred: Boolean?,
     ) {
-        @Serializable
+        @OptIn(ExperimentalSerializationApi::class)
+        @KeepGeneratedSerializer
+        @Serializable(with = ValidatorStatusDTO.Serializer::class)
         @JsonClass(generateAdapter = false)
         enum class ValidatorStatusDTO {
             @SerialName("active")
@@ -119,6 +124,9 @@ data class YieldDTO(
             FULL,
 
             UNKNOWN,
+            ;
+
+            object Serializer : FallbackEnumSerializer<ValidatorStatusDTO>(generatedSerializer(), UNKNOWN)
         }
     }
 
@@ -181,7 +189,9 @@ data class YieldDTO(
             val enabled: Boolean?,
         )
 
-        @Serializable
+        @OptIn(ExperimentalSerializationApi::class)
+        @KeepGeneratedSerializer
+        @Serializable(with = RewardScheduleDTO.Serializer::class)
         @JsonClass(generateAdapter = false)
         enum class RewardScheduleDTO {
             @SerialName("block")
@@ -213,9 +223,14 @@ data class YieldDTO(
             EPOCH,
 
             UNKNOWN,
+            ;
+
+            object Serializer : FallbackEnumSerializer<RewardScheduleDTO>(generatedSerializer(), UNKNOWN)
         }
 
-        @Serializable
+        @OptIn(ExperimentalSerializationApi::class)
+        @KeepGeneratedSerializer
+        @Serializable(with = RewardClaimingDTO.Serializer::class)
         @JsonClass(generateAdapter = false)
         enum class RewardClaimingDTO {
             @SerialName("auto")
@@ -227,10 +242,15 @@ data class YieldDTO(
             MANUAL,
 
             UNKNOWN,
+            ;
+
+            object Serializer : FallbackEnumSerializer<RewardClaimingDTO>(generatedSerializer(), UNKNOWN)
         }
     }
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = RewardTypeDTO.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class RewardTypeDTO {
         @SerialName("apy")
@@ -242,5 +262,8 @@ data class YieldDTO(
         APR, // simple rate,
 
         UNKNOWN,
+        ;
+
+        object Serializer : FallbackEnumSerializer<RewardTypeDTO>(generatedSerializer(), UNKNOWN)
     }
 }

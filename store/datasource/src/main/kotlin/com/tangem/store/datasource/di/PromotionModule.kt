@@ -8,6 +8,7 @@ import com.tangem.core.local.datastore.RuntimeSharedStore
 import com.tangem.datasource.local.promotion.DefaultPromotionsSupplier
 import com.tangem.datasource.local.promotion.PromotionsSupplier
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import dagger.Module
 import dagger.Provides
@@ -33,6 +34,7 @@ object PromotionModule {
         )
     }
 
+    @RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
     @Provides
     @IntoSet
     fun providePromotionEnumFallbackConfigurer(): NetworkMoshiConfigurer {

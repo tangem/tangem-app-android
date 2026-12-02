@@ -99,5 +99,6 @@ dependencies {
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
     testImplementation(deps.kotlin.coroutines)
+    testImplementation(deps.kotlin.datetime)
     // endregion
 }

@@ -53,7 +53,7 @@ import java.math.BigDecimal
 import javax.inject.Inject
 
 /**
- * An order placed from a sheet over the crypto Up/Down screen. Quotes, signing and sending are those of the
+ * An order placed from a sheet over an event screen. Quotes, signing and sending are those of the
  * order screens; what is its own is the end: a toast and the screen underneath instead of a result screen.
  */
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -173,7 +173,7 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     override fun onFeeClick() {
-        feeSheet.onFeeClick()
+        if (!isLocked()) feeSheet.onFeeClick()
     }
 
     override fun onQuoteRetryClick() {
@@ -280,8 +280,9 @@ internal class PolymarketQuickOrderModel @Inject constructor(
     }
 
     /** An input is judged by the clock at the tap: the order learns of the window's end up to a second later. */
-    private fun isLocked(): Boolean =
-        isSubmitting() || !orderState.value.isTradable() || clock.nowMillis() >= config.windowEndMillis
+    private fun isLocked(): Boolean = isSubmitting() || !orderState.value.isTradable() || hasWindowEnded()
+
+    private fun hasWindowEnded(): Boolean = config.windowEndMillis?.let { clock.nowMillis() >= it } == true
 
     private fun createState(
         order: PlacePredictionUM,
@@ -291,9 +292,11 @@ internal class PolymarketQuickOrderModel @Inject constructor(
         eventTitle = config.eventTitle,
         order = order,
         presets = presets,
-        countdown = polymarketTimeLeft(endMillis = config.windowEndMillis, nowMillis = nowMillis)
-            .takeIf { order.isTradable() && !isStillProcessing },
+        countdown = config.windowEndMillis
+            ?.let { polymarketTimeLeft(endMillis = it, nowMillis = nowMillis) }
+            ?.takeIf { order.isTradable() && !isStillProcessing },
         canGoToLiveMarket = params.hasLiveMarket(),
+        hasWindow = config.windowEndMillis != null,
         isStillProcessing = isStillProcessing,
     )
 }

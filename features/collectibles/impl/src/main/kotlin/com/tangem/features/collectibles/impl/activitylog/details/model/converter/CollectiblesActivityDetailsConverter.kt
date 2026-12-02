@@ -105,8 +105,8 @@ internal class CollectiblesActivityDetailsConverter(
 
     private fun txIdRow(event: CollectibleActivityEvent) = RowUM(
         title = resourceReference(R.string.common_transaction_id),
-        value = stringReference(event.txId),
-        onCopyClick = { onCopyTxId(event.txId) },
+        value = stringReference(event.txHash),
+        onCopyClick = { onCopyTxId(event.txHash) },
         onExploreClick = { onExploreClick(event) },
     )
 }

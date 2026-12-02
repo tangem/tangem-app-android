@@ -58,6 +58,7 @@ dependencies {
     // region Tests
     testImplementation(projects.test.core)
     testImplementation(deps.androidx.datastore)
+    testImplementation(deps.okio)
     testImplementation(deps.test.coroutine)
     testImplementation(deps.test.junit5)
     testImplementation(deps.test.mockk)

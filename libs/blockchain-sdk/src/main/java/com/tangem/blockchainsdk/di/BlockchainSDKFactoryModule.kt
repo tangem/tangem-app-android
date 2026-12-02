@@ -18,14 +18,18 @@ import com.tangem.blockchainsdk.providers.BlockchainProvidersTypesManager
 import com.tangem.blockchainsdk.providers.DefaultBlockchainProvidersStorage
 import com.tangem.blockchainsdk.providers.DevBlockchainProvidersTypesManager
 import com.tangem.blockchainsdk.providers.ProdBlockchainProvidersTypesManager
-import com.tangem.blockchainsdk.providers.dev.ProviderModelSerializer
 import com.tangem.blockchainsdk.providers.models.ProviderModel
+import com.tangem.blockchainsdk.providers.models.ProviderModelSerializer
+import com.tangem.core.configtoggle.FeatureToggles
+import com.tangem.core.configtoggle.feature.FeatureTogglesManager
 import com.tangem.core.local.assets.AssetLoader
 import com.tangem.core.local.datastore.RuntimeStateStore
+import com.tangem.core.remote.ApiSerialization
 import com.tangem.core.remote.RetrofitApiSpec
 import com.tangem.core.remote.RetrofitFactory
 import com.tangem.core.remote.build
 import com.tangem.core.remote.config.TangemGatewayApiConfig
+import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.moshi.NetworkMoshiConfigurer
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.local.preferences.AppPreferencesStore
@@ -46,6 +50,9 @@ import kotlinx.serialization.builtins.serializer
 @InstallIn(SingletonComponent::class)
 internal object BlockchainSDKFactoryModule {
 
+    private val NetworkFeatureToggles.serialization: ApiSerialization
+        get() = if (isKotlinxSerializationEnabled) ApiSerialization.KOTLINX else ApiSerialization.MOSHI
+
     @Provides
     @Singleton
     fun provideBlockchainProvidersStorage(assetLoader: AssetLoader): BlockchainProvidersStorage {
@@ -57,12 +64,16 @@ internal object BlockchainSDKFactoryModule {
 
     @Provides
     @Singleton
-    fun provideBlockchainProvidersApi(factory: RetrofitFactory): BlockchainProvidersApi {
+    fun provideBlockchainProvidersApi(
+        factory: RetrofitFactory,
+        networkFeatureToggles: NetworkFeatureToggles,
+    ): BlockchainProvidersApi {
         return factory.build(
             RetrofitApiSpec(
                 apiConfigId = TangemGatewayApiConfig.TANGEM_TECH_ID,
                 shouldApplyTimeoutAnnotations = true,
                 shouldUseSessionAuth = true,
+                serialization = networkFeatureToggles.serialization,
             ),
         )
     }
@@ -134,6 +145,7 @@ internal object BlockchainSDKFactoryModule {
         tangemTechApi: TangemTechApi,
         appPreferencesStore: AppPreferencesStore,
         blockchainSDKLogger: BlockchainSDKLogger,
+        featureTogglesManager: FeatureTogglesManager,
     ): WalletManagerFactoryCreator {
         return WalletManagerFactoryCreator(
             accountCreator = DefaultAccountCreator(tangemTechApi),
@@ -144,6 +156,9 @@ internal object BlockchainSDKFactoryModule {
                 isYieldModuleV3Enabled = true,
                 isSolanaCoreNftEnabled = true,
                 isYieldBalanceSeparated = true,
+                isSolanaPnftUniversalApiEnabled = featureTogglesManager.isFeatureEnabled(
+                    FeatureToggles.AND_20127_SOLANA_PNFT_UNIVERSAL_API_ENABLED,
+                ),
             ),
         )
     }

@@ -1,7 +1,6 @@
-package com.tangem.blockchainsdk.providers.dev
+package com.tangem.blockchainsdk.providers.models
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.blockchainsdk.providers.models.ProviderModel
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.datastore.readStoredJson
 import com.tangem.test.core.datastore.writeStoredJson

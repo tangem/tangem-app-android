@@ -15,7 +15,7 @@ import com.tangem.core.ui.coil.ImagePreloader
 import com.tangem.datasource.api.tangemTech.TangemTechApi
 import com.tangem.datasource.api.tangemTech.models.adoffer.AdOfferResponse
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkErrorBodyDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.logging.TangemLogger
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -48,7 +48,7 @@ internal class AdOfferLoaderTest {
     private val loader = AdOfferLoader(
         tangemTechApi = tangemTechApi,
         imagePreloader = imagePreloader,
-        errorBodyDecoder = createNetworkErrorBodyDecoder(),
+        errorBodyDecoder = createNetworkJsonCodec(),
     )
 
     @BeforeEach

@@ -49,7 +49,6 @@ internal class VaultStateMapper @Inject constructor(private val timeProvider: Cu
             secondary = if (position != null) listOf(withdrawOf(state)) else emptyList(),
             freshness = freshness,
             position = positionOf(state.position, position, freshness),
-            howItWorks = vaultHowItWorks(market),
             title = stringReference(market.name),
         )
     }

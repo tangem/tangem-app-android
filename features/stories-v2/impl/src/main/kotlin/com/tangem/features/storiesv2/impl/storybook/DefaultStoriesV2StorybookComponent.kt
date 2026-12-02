@@ -23,7 +23,7 @@ import com.tangem.features.storiesv2.StoryV2Type
 import com.tangem.features.storiesv2.impl.content.BundledStoryV2ContentSource
 import com.tangem.features.storiesv2.impl.content.StoryV2ContentRepository
 import com.tangem.features.storiesv2.impl.content.StoryV2PreviewContent
-import com.tangem.features.storiesv2.impl.content.remote.StoryV2Registry
+import com.tangem.features.storiesv2.impl.content.remote.StoryV2RemoteStories
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -40,6 +40,7 @@ internal class DefaultStoriesV2StorybookComponent @AssistedInject constructor(
     private val contentRepository: StoryV2ContentRepository,
     private val prefetcher: StoriesV2Prefetcher,
     private val playerFactory: StoriesV2Component.Factory,
+    private val remoteStories: StoryV2RemoteStories,
 ) : StoriesV2StorybookComponent, AppComponentContext by appComponentContext {
 
     private val lastResult = MutableStateFlow<String?>(null)
@@ -84,7 +85,7 @@ internal class DefaultStoriesV2StorybookComponent @AssistedInject constructor(
         } else {
             StoriesV2StorybookScreen(
                 lastResult = result,
-                remoteStories = StoryV2Registry.remoteTypes,
+                remoteStories = remoteStories.types,
                 onPresetClick = ::onPresetClick,
                 onRemoteStoryClick = ::onRemoteStoryClick,
                 onPrefetchClick = ::onPrefetchClick,
@@ -125,7 +126,7 @@ internal class DefaultStoriesV2StorybookComponent @AssistedInject constructor(
     }
 
     private fun prefetchRemoteStories() {
-        StoryV2Registry.remoteTypes.forEach(prefetcher::prefetch)
+        remoteStories.types.forEach(prefetcher::prefetch)
     }
 
     private fun onResult(result: StoriesV2Result) {

@@ -2,12 +2,15 @@
 
 package com.tangem.domain.collectibles.activitylog
 
+import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.right
 import com.tangem.domain.collectibles.account.repository.CollectiblesAccountRepository
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
 import com.tangem.domain.collectibles.models.CollectibleVaultTransfer
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState
 import com.tangem.domain.collectibles.models.CollectiblesActivityLogState.NextPage
+import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchFetchResult
@@ -46,6 +49,11 @@ class CollectiblesActivityLogManager internal constructor(
 
     private val actions = MutableSharedFlow<CollectibleVaultTransfersBatchAction>(replay = 1)
     private val loadMoreLock = Mutex()
+    private val historyEventsLoader = CollectibleHistoryEventsLoader(
+        userWalletId = userWalletId,
+        repository = repository,
+        pageSize = HISTORY_PAGE_SIZE,
+    )
 
     private val transfersBatchFlow = repository.getVaultTransfersBatchFlow(
         context = CollectibleVaultTransfersBatchingContext(actionsFlow = actions, coroutineScope = scope),
@@ -78,6 +86,7 @@ class CollectiblesActivityLogManager internal constructor(
             vault = accountRepository.getStatusSync(userWalletId)?.balance,
         )
 
+        historyEventsLoader.reset()
         actions.emit(BatchAction.Reload(config))
     }
 
@@ -85,12 +94,13 @@ class CollectiblesActivityLogManager internal constructor(
         if (!loadMoreLock.tryLock()) return
 
         try {
-            val isRefreshFailed = transfersBatchFlow.state.value.status is PaginationStatus.InitialLoadingError
+            val failedState = transfersBatchFlow.state.value
+                .takeIf { state -> state.status is PaginationStatus.InitialLoadingError }
 
-            if (isRefreshFailed) refresh()
+            if (failedState != null) refresh()
 
             val status = transfersBatchFlow.state
-                .dropWhile { state -> isRefreshFailed && state.status is PaginationStatus.InitialLoadingError }
+                .dropWhile { state -> state === failedState }
                 .first { state -> !state.status.isInitialLoad() }
                 .status
 
@@ -128,9 +138,10 @@ class CollectiblesActivityLogManager internal constructor(
                 val transfers = batchState.transfers()
                 val hasMore = status == PaginationStatus.NextBatchLoading ||
                     status is PaginationStatus.Paginating && status.hasMore()
+                val historyEvents = historyEvents(transfers = transfers, hasMore = hasMore)
                 val events = mergeCollectibleActivity(
                     transfers = transfers,
-                    historyEvents = historyEvents(transfers = transfers, hasMore = hasMore),
+                    historyEvents = historyEvents.getOrElse { emptyList() },
                 )
 
                 repository.storeEvents(userWalletId = userWalletId, events = events, cachedCount = PAGE_SIZE)
@@ -138,7 +149,7 @@ class CollectiblesActivityLogManager internal constructor(
                 CollectiblesActivityLogState.Content(
                     events = events,
                     isRefreshing = false,
-                    isRefreshFailed = false,
+                    isRefreshFailed = historyEvents.isLeft(),
                     nextPage = status.toNextPage(),
                 )
             }
@@ -160,17 +171,15 @@ class CollectiblesActivityLogManager internal constructor(
     private suspend fun historyEvents(
         transfers: List<CollectibleVaultTransfer>,
         hasMore: Boolean,
-    ): List<CollectibleActivityEvent> {
+    ): Either<CollectiblesError, List<CollectibleActivityEvent>> {
         val from = when {
             !hasMore -> null
-            transfers.isEmpty() -> return emptyList()
+            transfers.isEmpty() -> return emptyList<CollectibleActivityEvent>().right()
             else -> transfers.minOf(CollectibleVaultTransfer::occurredAt).minus(HISTORY_EVENT_SKEW)
         }
 
-        return repository.getHistoryEvents(userWalletId = userWalletId, from = from)
+        return historyEventsLoader.eventsSince(from)
             .onLeft { error -> TangemLogger.e("Collectibles: activity log history events failed", error.cause) }
-            .getOrElse { emptyList() }
-            .filter { event -> from == null || !event.occurredAt.isBefore(from) }
     }
 
     private fun CollectibleVaultTransfersBatchListState.transfers(): List<CollectibleVaultTransfer> =
@@ -209,6 +218,7 @@ class CollectiblesActivityLogManager internal constructor(
 
     private companion object {
         const val PAGE_SIZE = 50
+        const val HISTORY_PAGE_SIZE = 75
 
         /** Number of loaded transfers considered enough to make the list scrollable. */
         const val AUTO_LOAD_MORE_TARGET_COUNT = 20

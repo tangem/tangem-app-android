@@ -42,6 +42,7 @@ dependencies {
     api(projects.domain.tangempay)
     api(projects.domain.tangempay.models)
     api(projects.domain.wallets)
+    implementation(projects.domain.wallets.models)
     implementation(projects.domain.models)
     implementation(projects.domain.moneyAccount)
 
@@ -76,7 +77,6 @@ dependencies {
     implementation(deps.kotlin.serialization.core)
 
     /** Test */
-    testImplementation(projects.domain.wallets.models)
     testImplementation(projects.test.core)
     testImplementation(projects.test.mock)
 }

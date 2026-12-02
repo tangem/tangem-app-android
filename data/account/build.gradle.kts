@@ -20,6 +20,7 @@ dependencies {
     implementation(deps.androidx.annotation)
     implementation(deps.androidx.datastore)
     implementation(deps.arrow.core)
+    implementation(deps.moshi)
     // endregion
 
     // region Tangem dependencies

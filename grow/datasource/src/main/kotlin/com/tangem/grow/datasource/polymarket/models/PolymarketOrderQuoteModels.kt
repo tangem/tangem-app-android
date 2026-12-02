@@ -2,6 +2,8 @@ package com.tangem.grow.datasource.polymarket.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Body of `POST /api/predictions/v1/orders/quote` (BFF `OrderQuoteRequest`).
@@ -9,6 +11,7 @@ import com.squareup.moshi.JsonClass
  * @property amount BUY: collateral to spend. SELL: shares to sell. Sent as a string, as the BFF expects.
  * @property slippage tolerance in percent; omitted to let the BFF apply its default.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketOrderQuoteRequest(
     @Json(name = "marketId") val marketId: String,
@@ -24,6 +27,7 @@ data class PolymarketOrderQuoteRequest(
  * Every amount arrives as a decimal string, large ones in exponential notation, so none of them are
  * declared numeric here — they are parsed into `BigDecimal` by the converter.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketOrderQuoteResponse(
     @Json(name = "status") val status: String,
@@ -39,13 +43,14 @@ data class PolymarketOrderQuoteResponse(
     @Json(name = "minOrderSize") val minOrderSize: String,
     @Json(name = "minOrderAmount") val minOrderAmount: String?,
     @Json(name = "tickSize") val tickSize: String,
-    @Json(name = "live") val isLive: Boolean,
+    @SerialName("live") @Json(name = "live") val isLive: Boolean,
     @Json(name = "version") val version: String? = null,
     @Json(name = "exchange") val exchange: String? = null,
     @Json(name = "signingDomainVersion") val signingDomainVersion: String? = null,
 )
 
 /** Fee breakdown of an order quote (BFF `OrderQuoteFees`). */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class PolymarketOrderQuoteFeesResponse(
     @Json(name = "market") val market: String,

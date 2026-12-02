@@ -8,6 +8,8 @@ import arrow.core.right
 import com.squareup.moshi.Moshi
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.NetworkJsonCodec
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.datasource.api.common.response.getOrThrow
 import com.tangem.grow.datasource.express.models.response.TxDetails
@@ -54,13 +56,13 @@ internal class DefaultSwapRepository(
     private val expressHistoryRepository: ExpressHistoryRepository,
     private val expressExchangeSentRepository: ExpressExchangeSentRepository,
     moshi: Moshi,
+    private val jsonDecoder: NetworkJsonCodec,
 ) : SwapRepository {
 
     private val expressDataConverter = ExpressDataConverter()
     private val leastTokenInfoConverter = LeastTokenInfoConverter()
     private val swapPairInfoConverter = SwapPairInfoConverter()
     private val exchangeStatusConverter = ExchangeStatusConverter(moshi)
-    private val txDetailsMoshiAdapter = moshi.adapter(TxDetails::class.java)
 
     override suspend fun getPairs(
         userWallet: UserWallet,
@@ -306,7 +308,7 @@ internal class DefaultSwapRepository(
 
     private fun parseTxDetails(txDetailsJson: String): TxDetails? {
         return try {
-            txDetailsMoshiAdapter.fromJson(txDetailsJson)
+            jsonDecoder.decodeOrThrow<TxDetails>(txDetailsJson)
         } catch (e: IOException) {
             TangemLogger.e("error parsing txDetailsJson", e)
             null
