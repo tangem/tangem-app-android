@@ -9,6 +9,7 @@ import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
 import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
+import com.tangem.core.navigation.url.UrlOpener
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.res.R
 import com.tangem.core.ui.coil.ImagePreloader
@@ -20,6 +21,7 @@ import com.tangem.domain.collectibles.models.BuybackError
 import com.tangem.domain.collectibles.models.CollectibleBuybackOffer
 import com.tangem.domain.collectibles.models.CollectibleInventoryItem
 import com.tangem.domain.collectibles.models.CollectibleNft
+import com.tangem.domain.collectibles.models.CollectibleNftOwnership
 import com.tangem.domain.collectibles.usecase.BuybackCollectibleUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleBuybackOfferUseCase
 import com.tangem.domain.collectibles.usecase.GetCollectibleNftDetailsUseCase
@@ -61,6 +63,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
     private val getRegionStatusUseCase: GetCollectiblesRegionStatusUseCase,
     private val userWalletsListRepository: UserWalletsListRepository,
     private val router: Router,
+    private val urlOpener: UrlOpener,
     private val messageSender: UiMessageSender,
     private val imagePreloader: ImagePreloader,
     private val clock: CollectiblesClock,
@@ -71,6 +74,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     private val converter = CollectiblesNftDetailsConverter(
         isHotWallet = userWalletsListRepository.getSyncOrNull(params.userWalletId)?.isHotWallet == true,
+        isOwned = params.ownership == CollectibleNftOwnership.Owned,
     )
     private val nft = MutableStateFlow<CollectibleNft?>(null)
     private val buyback = MutableStateFlow<BuybackState>(BuybackState.Unavailable)
@@ -109,6 +113,16 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
 
     fun onDismissBottomSheet() {
         bottomSheetNavigation.dismiss()
+    }
+
+    fun onPhysicalDeliveryClick() {
+        if (isBuybackRunning()) return
+
+        bottomSheetNavigation.activate(CollectiblesNftDetailsBottomSheetConfig.PhysicalDeliveryComingSoon)
+    }
+
+    fun onPhysicalDeliveryPartnerClick() {
+        urlOpener.openUrl(COLLECTOR_CRYPT_URL)
     }
 
     fun onBuybackClick() {
@@ -219,5 +233,9 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
                 ?.let { it.intrinsicHeight.toFloat() / it.intrinsicWidth }
                 ?: DEFAULT_CARD_ASPECT
         }
+    }
+
+    private companion object {
+        const val COLLECTOR_CRYPT_URL = "https://collectorcrypt.com"
     }
 }
