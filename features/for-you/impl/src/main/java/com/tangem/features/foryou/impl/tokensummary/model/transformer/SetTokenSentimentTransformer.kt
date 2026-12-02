@@ -11,6 +11,7 @@ internal class SetTokenSentimentTransformer(
     private val coinIndicators: CoinIndicators?,
     private val periodId: String?,
     private val isOutlookStatesEnabled: Boolean,
+    private val isRequestPending: Boolean = false,
 ) : Transformer<TokenSummaryUm> {
 
     private val converter = TokenSentimentConverter(
@@ -28,7 +29,7 @@ internal class SetTokenSentimentTransformer(
             tokenSentiment = if (coinIndicators != null) {
                 converter.convert(coinIndicators)
             } else {
-                converter.convertNoResponse()
+                converter.convertNoResponse(isRequestPending)
             },
         )
     }

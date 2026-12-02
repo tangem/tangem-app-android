@@ -37,9 +37,14 @@ internal class TokenSentimentConverter(
     private val isOutlookStatesEnabled: Boolean,
 ) : Converter<CoinIndicators, TokenSentimentUM> {
 
-    /** The state for a coin whose indicators could not be loaded */
-    fun convertNoResponse(): TokenSentimentUM {
+    /**
+     * The state for a coin that has no indicators in the cache. With outlook states enabled it stays
+     * [TokenSentimentUM.Loading] while the request is [isRequestPending] and becomes "Can't load data" once
+     * the request has finished without readings for the coin.
+     */
+    fun convertNoResponse(isRequestPending: Boolean = false): TokenSentimentUM {
         return if (isOutlookStatesEnabled) {
+            if (isRequestPending) return TokenSentimentUM.Loading
             TokenSentimentUM.Empty.CantLoadData(
                 indicators = IndicatorType.entries
                     .map { TokenIndicatorUM.NoData(indicatorType = it, title = it.fallbackTitle) }
