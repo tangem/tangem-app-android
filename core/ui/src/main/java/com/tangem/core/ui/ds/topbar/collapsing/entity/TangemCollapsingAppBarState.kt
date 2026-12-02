@@ -29,12 +29,15 @@ import kotlin.math.min
 class TangemCollapsingAppBarState(
     val initialHeightOffset: Float = 0f,
     heightOffsetLimit: Float = 0f,
-    val partialHeightLimit: Float = heightOffsetLimit,
+    partialHeightLimit: Float = heightOffsetLimit,
     var isTopOverscrollEnabled: Boolean = true,
 ) : ScrollableState {
 
     private val _heightOffsetLimit = mutableFloatStateOf(heightOffsetLimit)
     val heightOffsetLimit: Float get() = _heightOffsetLimit.floatValue
+
+    private val _partialHeightLimit = mutableFloatStateOf(partialHeightLimit)
+    val partialHeightLimit: Float get() = _partialHeightLimit.floatValue
 
     private val _heightOffset = mutableFloatStateOf(initialHeightOffset)
     private var deferredConsumption: Float = 0f
@@ -95,6 +98,11 @@ class TangemCollapsingAppBarState(
         val wasCollapsed = heightOffsetLimit < 0f && heightOffset == heightOffsetLimit
         _heightOffsetLimit.floatValue = limit
         heightOffset = if (wasCollapsed) limit else heightOffset
+    }
+
+    /** Updates the height left visible when partially collapsed, e.g. when the top inset available to it changes. */
+    fun updatePartialHeightLimit(limit: Float) {
+        _partialHeightLimit.floatValue = limit
     }
 
     /**
