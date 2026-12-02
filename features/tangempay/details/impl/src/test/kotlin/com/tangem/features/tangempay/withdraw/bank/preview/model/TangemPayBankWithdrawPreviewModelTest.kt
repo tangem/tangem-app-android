@@ -93,6 +93,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     private val newRecipientListener: NewRecipientListener = mockk()
     private val shownQuotes = mutableListOf<BankOfframpQuote>()
     private val quote = MutableStateFlow<BankOfframpQuote?>(null)
+    private val isSuccessShown = MutableStateFlow(false)
     private val onCloseFlow: () -> Unit = mockk(relaxed = true)
     private var completedCount = 0
     private var outcomeUnknownCount = 0
@@ -124,6 +125,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         coEvery { completion.prepare(any(), any()) } returns Unit
         coEvery { completion.acknowledgeOutcome() } returns Unit
         quote.value = null
+        isSuccessShown.value = false
         every { completion.quote } returns quote
         completionInFlight()
     }
@@ -327,11 +329,12 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
 
         @ParameterizedTest
         @MethodSource("provideAcknowledgeModels")
-        fun `GIVEN send outcome WHEN shown THEN acknowledged only while the preview is visible`(
+        fun `GIVEN send outcome WHEN reported THEN acknowledged only where the customer sees it`(
             model: AcknowledgeModel,
         ) {
             // Arrange
             completionReports(CompletionState.Sending, model.outcome)
+            isSuccessShown.value = model.isSuccessShown
             val previewModel = createModel()
             previewModel.onScreenVisibilityChanged(isVisible = model.isVisible)
 
@@ -344,24 +347,52 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
         }
 
         private fun provideAcknowledgeModels() = listOf(
-            AcknowledgeModel(outcome = CompletionState.Completed, isVisible = true, expectedAcknowledgements = 1),
-            AcknowledgeModel(outcome = CompletionState.Completed, isVisible = false, expectedAcknowledgements = 0),
+            AcknowledgeModel(
+                outcome = CompletionState.Completed,
+                isVisible = false,
+                isSuccessShown = true,
+                expectedAcknowledgements = 1,
+            ),
+            AcknowledgeModel(
+                outcome = CompletionState.Completed,
+                isVisible = true,
+                isSuccessShown = false,
+                expectedAcknowledgements = 0,
+            ),
             AcknowledgeModel(
                 outcome = CompletionState.WithdrawalInProgress,
                 isVisible = true,
+                isSuccessShown = false,
                 expectedAcknowledgements = 1,
             ),
             AcknowledgeModel(
                 outcome = CompletionState.WithdrawalInProgress,
                 isVisible = false,
+                isSuccessShown = false,
                 expectedAcknowledgements = 0,
             ),
             AcknowledgeModel(
                 outcome = CompletionState.Failed(PreviewFailure.General),
                 isVisible = true,
+                isSuccessShown = true,
                 expectedAcknowledgements = 0,
             ),
         )
+
+        @Test
+        fun `GIVEN completed send WHEN the success screen is shown later THEN the outcome is acknowledged then`() {
+            // Arrange
+            completionReports(CompletionState.Sending, CompletionState.Completed)
+            val model = createModel()
+            summary(model).onSendClick()
+
+            // Act
+            isSuccessShown.value = true
+
+            // Assert
+            coVerify(exactly = 1) { completion.acknowledgeOutcome() }
+            model.onDestroy()
+        }
 
         @Test
         fun `GIVEN completion completed WHEN send THEN completion reported and sending ends`() {
@@ -1367,6 +1398,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
     data class AcknowledgeModel(
         val outcome: CompletionState,
         val isVisible: Boolean,
+        val isSuccessShown: Boolean,
         val expectedAcknowledgements: Int,
     )
 
@@ -1425,6 +1457,7 @@ internal class TangemPayBankWithdrawPreviewModelTest : TangemPayModelTestBase() 
                 TangemPayBankWithdrawPreviewComponent.Params(
                     sourceAccount = sourceAccount,
                     draft = draftFlow,
+                    isSuccessShown = isSuccessShown,
                     onOrderCreated = onOrderCreated,
                     onTransferSent = onTransferSent,
                     onDestinationChanged = onDestinationChanged,

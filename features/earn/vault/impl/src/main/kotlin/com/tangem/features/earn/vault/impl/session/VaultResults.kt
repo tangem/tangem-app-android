@@ -30,10 +30,11 @@ import com.tangem.features.earn.product.api.session.EarnSigningStep
 import com.tangem.features.earn.product.api.session.EarnStatusDetail
 import com.tangem.features.earn.product.api.session.EarnTxStatus
 import com.tangem.features.earn.vault.impl.product.VaultTexts
+import com.tangem.features.earn.vault.impl.product.VaultUnwrapTexts
 import kotlinx.datetime.Instant
 import java.math.BigDecimal
 
-internal enum class VaultOperation { Deposit, Withdraw }
+internal enum class VaultOperation { Deposit, Withdraw, Unwrap }
 
 internal data class VaultDepositResultInfo(
     val vaultName: String,
@@ -82,6 +83,18 @@ internal fun vaultWithdrawingResult(amount: BigDecimal, currency: CryptoCurrency
         isExplorerShown = true,
     )
 
+internal fun vaultUnwrappingResult(amount: BigDecimal, currency: CryptoCurrency): EarnResult = EarnResult(
+    title = VaultUnwrapTexts.unwrapping(
+        amount.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) },
+    ),
+    subtitle = VaultUnwrapTexts.inProgressSubtitle(currency.symbol),
+    chip = null,
+    rows = emptyList(),
+    primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+    secondary = null,
+    isExplorerShown = true,
+)
+
 internal fun vaultUnwrapPendingResult(
     amount: BigDecimal,
     currency: CryptoCurrency,
@@ -125,7 +138,7 @@ internal fun EarnVaultTransaction.toTxStatus(currency: CryptoCurrency, context: 
             detail = EarnStatusDetail.Returned,
             result = when (operation) {
                 VaultOperation.Withdraw -> returnedResult(amount, currency, context.vaultName)
-                VaultOperation.Deposit -> failureResult(operation)
+                VaultOperation.Deposit, VaultOperation.Unwrap -> failureResult(operation)
                 null -> null
             },
         )
@@ -140,9 +153,8 @@ internal fun EarnVaultTransaction.toTxStatus(currency: CryptoCurrency, context: 
 private fun EarnVaultTransactionType.toOperation(): VaultOperation? = when (this) {
     EarnVaultTransactionType.DEPOSIT -> VaultOperation.Deposit
     EarnVaultTransactionType.WITHDRAW -> VaultOperation.Withdraw
-    EarnVaultTransactionType.UNWRAP,
-    EarnVaultTransactionType.UNKNOWN,
-    -> null
+    EarnVaultTransactionType.UNWRAP -> VaultOperation.Unwrap
+    EarnVaultTransactionType.UNKNOWN -> null
 }
 
 private fun EarnVaultTransaction.completedStatus(
@@ -162,6 +174,10 @@ private fun EarnVaultTransaction.completedStatus(
             result = withdrawDoneResult(received, currency, context.withdrawal),
         )
     }
+    VaultOperation.Unwrap -> EarnTxStatus(
+        status = TxInfo.TransactionStatus.Confirmed,
+        result = unwrapDoneResult(amount, currency),
+    )
     null -> EarnTxStatus(status = TxInfo.TransactionStatus.Confirmed)
 }
 
@@ -200,6 +216,19 @@ private fun withdrawDoneResult(amount: BigDecimal, currency: CryptoCurrency, inf
     isExplorerShown = true,
 )
 
+private fun unwrapDoneResult(amount: BigDecimal, currency: CryptoCurrency) = EarnResult(
+    title = VaultUnwrapTexts.unwrapped(
+        amount.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) },
+    ),
+    subtitle = null,
+    chip = null,
+    rows = emptyList(),
+    primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+    secondary = null,
+    asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+    isExplorerShown = true,
+)
+
 /**
  * A step before the main one failed: the batch never reached the vault, so the backend has nothing to report on, while
  * the steps already sent make a retry of the whole plan unsafe
@@ -215,6 +244,11 @@ internal fun vaultPartlySent(operation: VaultOperation, lastSentHash: String): E
             lastSentHash = lastSentHash,
             title = VaultTexts.withdrawalFailedTitle,
             message = VaultTexts.withdrawalFailedMessage,
+        )
+        VaultOperation.Unwrap -> EarnSigningStep.PartlySent(
+            lastSentHash = lastSentHash,
+            title = VaultUnwrapTexts.failedTitle,
+            message = VaultUnwrapTexts.failedSubtitle(WRAPPED_SYMBOL),
         )
     }
 
@@ -240,6 +274,10 @@ private fun failureResult(operation: VaultOperation): EarnResult {
         VaultOperation.Withdraw -> {
             title = VaultTexts.withdrawalFailedTitle
             subtitle = VaultTexts.withdrawalFailedMessage
+        }
+        VaultOperation.Unwrap -> {
+            title = VaultUnwrapTexts.failedTitle
+            subtitle = VaultUnwrapTexts.failedSubtitle(WRAPPED_SYMBOL)
         }
     }
     return EarnResult(

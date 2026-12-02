@@ -189,20 +189,20 @@ class TangemPayTest : BaseTestCase() {
             }
         ).run {
             step("Open Tangem Pay card page") { openTangemPayCardPage() }
-            step("Assert card is active (Freeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() } }
+            step("Assert card is active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
             }
             step("Assert card actions are enabled") { assertTangemPayCardActionsEnabled() }
             step("Freeze card via confirmation sheet") { freezeCardFromCardPage() }
-            step("Assert card is frozen (Unfreeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { unfreezeCardRow.assertIsDisplayed() } }
+            step("Assert card is frozen ('Unfreeze' item in 'Actions' menu)") {
+                assertTangemPayCardFrozenInActionsMenu()
             }
             step("Assert 'Details' and 'PIN code' are disabled while the card is frozen") {
                 assertTangemPayCardActionsLockedWhileFrozen()
             }
             step("Unfreeze card via confirmation sheet") { unfreezeCardFromCardPage() }
-            step("Assert card is active (Freeze row is displayed)") {
-                awaitSuccess { onTangemPayCardPageScreen { freezeCardRowActive.assertIsDisplayed() } }
+            step("Assert card is active ('Freeze' item in 'Actions' menu)") {
+                assertTangemPayCardActiveInActionsMenu()
             }
             step("Assert card actions are enabled") { assertTangemPayCardActionsEnabled() }
         }

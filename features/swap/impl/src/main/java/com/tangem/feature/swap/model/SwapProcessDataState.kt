@@ -60,13 +60,19 @@ data class SwapProcessDataState(
             return request.amount.takeIf { request.quoteKey == currentQuoteKey() } ?: amount
         }
 
+    val isRequestFeeAdjusted: Boolean
+        get() = requestAmount != amount
+
+    fun isSelectedQuoteForRequest(state: SwapState.QuotesLoadedState): Boolean =
+        state.swapProvider == selectedProvider && answersRequest(state)
+
     /**
      * The state to re-quote with when [state] asks for another amount than the one requested: the amount cut by the
      * fee, or [amount] itself once it fits. `null` when nothing changes, or when [state] answers an older request.
      */
     fun withFeeAdjustedRequestFor(state: SwapState.QuotesLoadedState): SwapProcessDataState? {
+        if (!answersRequest(state)) return null
         val requestAmount = requestAmount?.parseBigDecimalOrNull() ?: return null
-        if (state.fromTokenInfo.tokenAmount.value.compareTo(requestAmount) != 0) return null
         val quoteKey = currentQuoteKey() ?: return null
         val adjustedAmount = (state.preparedSwapConfigState.balanceStatus as? SwapBalanceStatus.FeeAdjustedAmount)
             ?.adjustedAmount
@@ -75,6 +81,11 @@ data class SwapProcessDataState(
         if (targetAmount.compareTo(requestAmount) == 0) return null
         val request = adjustedAmount?.let { FeeAdjustedRequest(quoteKey = quoteKey, amount = it.toPlainString()) }
         return copy(feeAdjustedRequest = request)
+    }
+
+    private fun answersRequest(state: SwapState.QuotesLoadedState): Boolean {
+        val requestAmount = requestAmount?.parseBigDecimalOrNull() ?: return false
+        return state.fromTokenInfo.tokenAmount.value.compareTo(requestAmount) == 0
     }
 
     private fun currentQuoteKey(): SlippageQuoteKey? {

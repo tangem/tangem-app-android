@@ -12,11 +12,13 @@ import com.tangem.core.ui.components.transactions.state.TxIcon
 import com.tangem.core.ui.ds.image.DeviceIconUM
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.TextReference
+import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.res.generated.icons.Icons
 import com.tangem.core.ui.res.generated.icons.ic_arrow_down_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_refresh_20
 import com.tangem.core.ui.res.generated.icons.ic_arrow_up_20
 import com.tangem.core.ui.res.generated.icons.ic_document_20
+import com.tangem.core.ui.res.generated.icons.ic_success_20
 import com.tangem.domain.addressbook.model.Contact
 import com.tangem.domain.addressbook.model.ContactAddressLookup
 import com.tangem.domain.models.account.Account
@@ -994,6 +996,28 @@ internal class TxHistoryInfoFieldConverterOnChainTest {
                 iconResId = R.drawable.img_merkl_22,
             ),
         )
+    }
+
+    @Test
+    fun `GIVEN account activation WHEN convert THEN unsigned reserve row for network reserve`() {
+        // Arrange
+        val tx = txInfo(type = TransactionType.AccountActivation, isOutgoing = true, amount = BigDecimal.ONE)
+
+        // Act
+        val result = coinConverter.convert(tx) as TransactionItemUM.Content
+
+        // Assert
+        val expected = TransactionItemUM.Content(
+            txHash = TX_HASH,
+            amount = "1.00",
+            currencySymbol = coin.symbol,
+            status = TransactionItemUM.Content.Status.Confirmed,
+            onClick = result.onClick,
+            icon = TxIcon.Vector(Icons.ic_success_20),
+            title = resourceReference(R.string.transaction_history_account_activated),
+            subtitle = ContentSubtitle.Plain(resourceReference(R.string.transaction_history_account_activated_subtitle)),
+        )
+        assertThat(result).isEqualTo(expected)
     }
 
     @Test
