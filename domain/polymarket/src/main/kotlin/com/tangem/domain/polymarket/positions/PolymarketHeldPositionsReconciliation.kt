@@ -34,14 +34,13 @@ fun PolymarketHeldPositions.applying(
     snapshot: PolymarketHeldSharesSnapshot,
     conditionIds: Set<String>,
 ): PolymarketHeldPositions {
-    val fresh = conditionIds.filterNotTo(mutableSetOf()) { snapshot.isOlderThan(fetchedAt[it]) }
+    val fresh = conditionIds.filterNotTo(mutableSetOf()) { snapshot.fetchedAt[it].isOlderThan(fetchedAt[it]) }
     if (fresh.isEmpty()) return this
 
     val answers = snapshot.shares.filter { it.id.conditionId in fresh }.associateBy { it.id }
     val known = (shares.keys + pendingIds + staleSizes.keys).filter { it.conditionId in fresh }
     val applied = (known + answers.keys).toSet().fold(this) { held, id -> held.answered(id, answers[id]) }
-    val fetchedAt = snapshot.fetchedAt ?: return applied
-    return applied.copy(fetchedAt = applied.fetchedAt + fresh.associateWith { fetchedAt })
+    return applied.copy(fetchedAt = applied.fetchedAt + snapshot.fetchedAt.filterKeys { it in fresh })
 }
 
 fun PolymarketHeldPositions.expiring(id: PolymarketPositionId): PolymarketHeldPositions =
@@ -64,10 +63,7 @@ private fun PolymarketHeldPositions.answered(
     )
 }
 
-private fun PolymarketHeldSharesSnapshot.isOlderThan(applied: Instant?): Boolean {
-    val fetchedAt = fetchedAt ?: return false
-    return applied != null && fetchedAt < applied
-}
+private fun Instant?.isOlderThan(applied: Instant?): Boolean = this != null && applied != null && this < applied
 
 private fun Map<PolymarketPositionId, Set<BigDecimal>>.adding(id: PolymarketPositionId, size: BigDecimal) =
     this + (id to this[id].orEmpty() + size)

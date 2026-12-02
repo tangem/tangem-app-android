@@ -229,6 +229,28 @@ internal class PolymarketHeldPositionsReconciliationTest {
         }
 
         @Test
+        fun `GIVEN conditions read at different times WHEN an answer between them arrives THEN only the older condition takes it`() {
+            // Arrange
+            val newer = createShares(size = "15")
+            val batch = PolymarketHeldSharesSnapshot(
+                shares = listOf(newer),
+                fetchedAt = mapOf(CONDITION to LATER, OTHER_CONDITION to EARLIER),
+            )
+            val held = PolymarketHeldPositions().applying(batch, setOf(CONDITION, OTHER_CONDITION))
+            val between = PolymarketHeldSharesSnapshot(
+                shares = listOf(createShares(size = "10")),
+                fetchedAt = mapOf(CONDITION to BETWEEN, OTHER_CONDITION to BETWEEN),
+            )
+
+            // Act
+            val actual = held.applying(between, setOf(CONDITION, OTHER_CONDITION))
+
+            // Assert
+            val fetchedAt = mapOf(CONDITION to LATER, OTHER_CONDITION to BETWEEN)
+            assertThat(actual).isEqualTo(createPositions(newer).copy(fetchedAt = fetchedAt))
+        }
+
+        @Test
         fun `GIVEN two stale sizes WHEN either is answered THEN both answers are ignored`() {
             // Arrange
             val held = createPositions(createShares(size = "10"))
@@ -313,8 +335,10 @@ internal class PolymarketHeldPositionsReconciliationTest {
         curPrice = BigDecimal("0.5"),
     )
 
-    private fun createSnapshot(fetchedAt: Instant?, vararg shares: PolymarketHeldShares) =
-        PolymarketHeldSharesSnapshot(shares = shares.toList(), fetchedAt = fetchedAt)
+    private fun createSnapshot(fetchedAt: Instant?, vararg shares: PolymarketHeldShares) = PolymarketHeldSharesSnapshot(
+        shares = shares.toList(),
+        fetchedAt = fetchedAt?.let { mapOf(CONDITION to it) }.orEmpty(),
+    )
 
     private fun createOrder(side: PredictionOrderSide, fill: PolymarketPlacedOrder.Fill, shares: String? = "4") =
         PolymarketPlacedOrder(
@@ -327,9 +351,11 @@ internal class PolymarketHeldPositionsReconciliationTest {
 
     private companion object {
         const val CONDITION = "condition"
+        const val OTHER_CONDITION = "other condition"
         const val ASSET = "asset"
         val ID = PolymarketPositionId(conditionId = CONDITION, assetId = ASSET)
         val EARLIER: Instant = Instant.parse("2026-12-02T11:00:00Z")
+        val BETWEEN: Instant = Instant.parse("2026-12-02T11:00:02Z")
         val LATER: Instant = Instant.parse("2026-12-02T11:00:05Z")
     }
 }
