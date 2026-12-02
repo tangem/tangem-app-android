@@ -35,6 +35,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -42,6 +43,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Test
 import java.math.BigInteger
 import java.time.Instant
@@ -594,7 +598,110 @@ internal class SubmitPredictionClaimInteractorTest {
         }
 
     @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class DepositWalletHold {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun `GIVEN the first answered submit fails WHEN claimed THEN only a refusal frees the wallet`(
+            model: SubmitErrorModel,
+        ) = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            coEvery { redeemRepository.submit(any(), any()) } returns model.error.left()
+
+            // Act
+            interactor.claim(params())
+
+            // Assert
+            assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(model.expectedHeldBy)
+        }
+
+        @Test
+        fun `GIVEN the connection fails twice WHEN claimed THEN the wallet is held until the deadline`() = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            coEvery { redeemRepository.submit(any(), any()) } returns PolymarketRedeemError.Network.left()
+
+            // Act
+            val actual = interactor.claim(params())
+            advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime - 1_000)
+            val heldBeforeDeadline = lock.heldBy(USER_WALLET_ID)
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.Rejected(PolymarketRedeemError.Network).left())
+            assertThat(heldBeforeDeadline).isEqualTo(Busy.CLAIM)
+            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+        }
+
+        @Test
+        fun `GIVEN the signature fails WHEN claimed THEN the wallet is not held`() = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            coEvery { signer.signRelayedBatch(any(), any()) } returns PolymarketSigningError.UserCancelled.left()
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionClaimFailure.SigningFailed(PolymarketSigningError.UserCancelled).left())
+            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+        }
+
+        @Test
+        fun `GIVEN the signature outlives the deadline WHEN claimed THEN the wallet is not held`() = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            coEvery { signer.signRelayedBatch(any(), any()) } coAnswers {
+                delay(11.minutes)
+                SIGNATURE.right()
+            }
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.Expired.left())
+            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+        }
+
+        @Test
+        fun `GIVEN the nonce is unavailable WHEN claimed THEN the wallet is not held`() = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            coEvery { polymarketRepository.getRelayerNonce(any()) } returns
+                DataError.NetworkError.NoInternetConnection().left()
+
+            // Act
+            val actual = interactor.claim(params())
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.NonceUnavailable.left())
+            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+        }
+
+        @Test
+        fun `GIVEN an expired batch WHEN resubmitted THEN the wallet is not held`() = runTest {
+            // Arrange
+            val lock = lock()
+            val interactor = interactorOn(lock)
+            val batch = signedBatch(deadline = (NOW_MILLIS / 1000 - 1).toString())
+
+            // Act
+            val actual = interactor.resubmit(params(), batch)
+
+            // Assert
+            assertThat(actual).isEqualTo(PredictionClaimFailure.Expired.left())
+            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+        }
 
         @Test
         fun `GIVEN the claim is accepted IN_PROGRESS WHEN another batch takes the lock THEN it is refused as CLAIM`() =
@@ -817,6 +924,20 @@ internal class SubmitPredictionClaimInteractorTest {
             assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
         }
 
+        private fun provideTestModels() = listOf(
+            SubmitErrorModel(error = PolymarketRedeemError.InvalidRequest(detail = "bad"), expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.WalletNotAuthorized, expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.NothingToRedeem(detail = "redeemed"), expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.RelayerRejected(detail = "nonce"), expectedHeldBy = null),
+            SubmitErrorModel(error = PolymarketRedeemError.RelayerUnavailable, expectedHeldBy = Busy.CLAIM),
+            SubmitErrorModel(
+                error = PolymarketRedeemError.Unexpected(httpCode = 500, detail = null),
+                expectedHeldBy = Busy.CLAIM,
+            ),
+        )
+
         private fun TestScope.lock() = PolymarketDepositWalletLock(
             pendingAuthorizations = pendingAuthorizations,
             withdrawals = FakePredictionWithdrawalStore(),
@@ -833,6 +954,8 @@ internal class SubmitPredictionClaimInteractorTest {
             currentTimeMillis = { NOW_MILLIS + testScheduler.currentTime },
         )
     }
+
+    data class SubmitErrorModel(val error: PolymarketRedeemError, val expectedHeldBy: Busy?)
 
     private fun params(version: PolymarketMarketVersion? = PolymarketMarketVersion.V1) =
         SubmitPredictionClaimInteractor.Params(

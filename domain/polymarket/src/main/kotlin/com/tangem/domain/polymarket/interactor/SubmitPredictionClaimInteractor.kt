@@ -73,8 +73,8 @@ class SubmitPredictionClaimInteractor(
 ) {
 
     /**
-     * @return the settled receipt of the claim; the backend keys a claim on (wallet, market), so a resumed
-     *  screen or a repeated tap converges on the claim already in flight rather than relaying a second one
+     * @return the settled receipt of the claim; [PredictionClaimFailure.WalletBusy] while an earlier claim or other
+     *  batch of the wallet may still execute
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
         val submitted = depositWalletLock.withBatchOrBusy(params.userWalletId) { submit(section = this, params) }
@@ -171,8 +171,9 @@ class SubmitPredictionClaimInteractor(
         val submitted = if (wasUnanswered) redeemRepository.submit(walletId = params.walletId, batch = batch) else first
         val receipt = submitted.getOrElse { error ->
             val isUnlinkedWallet = error == PolymarketRedeemError.WalletNotAuthorized
-            if (isUnlinkedWallet || !wasUnanswered && error.isRefusal()) hold.release()
-            if (error == PolymarketRedeemError.WalletNotAuthorized) {
+            val isDefinitelyRefused = !wasUnanswered && error.isRefusal()
+            if (isUnlinkedWallet || isDefinitelyRefused) hold.release()
+            if (isUnlinkedWallet) {
                 raise(PredictionClaimFailure.SignedNotAuthorized(batch))
             }
             raise(PredictionClaimFailure.Rejected(error))
