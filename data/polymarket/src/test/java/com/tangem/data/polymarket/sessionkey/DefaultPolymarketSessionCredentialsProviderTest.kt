@@ -40,6 +40,7 @@ internal class DefaultPolymarketSessionCredentialsProviderTest {
             sessionKeyStore = sessionKeyStore,
             polymarketRepository = repository,
             digestFactory = PolymarketDigestFactory(),
+            serverClock = { SERVER_NOW_MILLIS },
         )
         coEvery { sessionKeyStore.heldAddress(WALLET_ID) } returns KEY_ADDRESS
         coEvery { sessionKeyStore.sign(WALLET_ID, any(), any()) } returns SIGNATURE.right()
@@ -73,7 +74,7 @@ internal class DefaultPolymarketSessionCredentialsProviderTest {
     }
 
     @Test
-    fun `GIVEN derive succeeds WHEN get THEN the key signs ClobAuth for its own address with nonce 0`() = runTest {
+    fun `GIVEN derive succeeds WHEN get THEN the key signs ClobAuth for its own address at the server time`() = runTest {
         // Arrange
         val headers = slot<PolymarketL1Headers>()
         coEvery { repository.deriveApiCredentials(capture(headers)) } returns CREDENTIALS.right()
@@ -85,6 +86,7 @@ internal class DefaultPolymarketSessionCredentialsProviderTest {
         assertThat(actual).isEqualTo(PolymarketClobIdentity.Session(address = KEY_ADDRESS, credentials = CREDENTIALS).right())
         assertThat(headers.captured.address).isEqualTo(KEY_ADDRESS)
         assertThat(headers.captured.nonce).isEqualTo("0")
+        assertThat(headers.captured.timestamp).isEqualTo("1789430520")
         assertThat(headers.captured.signature).isEqualTo("0x" + "1b".repeat(SIGNATURE.size))
         coVerify(exactly = 1) { sessionKeyStore.sign(WALLET_ID, KEY_ADDRESS, any()) }
         coVerify(exactly = 0) { repository.createApiCredentials(any()) }
@@ -215,6 +217,7 @@ internal class DefaultPolymarketSessionCredentialsProviderTest {
     )
 
     private companion object {
+        const val SERVER_NOW_MILLIS = 1_789_430_520_750L
         val WALLET_ID = UserWalletId("11")
         val OTHER_WALLET_ID = UserWalletId("22")
         const val KEY_ADDRESS = "0x5e55000000000000000000000000000000000001"
