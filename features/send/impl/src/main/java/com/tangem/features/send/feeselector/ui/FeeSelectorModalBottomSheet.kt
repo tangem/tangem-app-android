@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.stack.Children
@@ -38,12 +37,6 @@ internal fun FeeSelectorModalBottomSheet(
     onDismiss: () -> Unit,
     onBack: () -> Unit,
 ) {
-    if (state is FeeSelectorUM.Error) {
-        // Nothing is drawn without content, so the sheet would stay open unseen and swallow every later attempt
-        // to show it again.
-        LaunchedEffect(Unit) { onDismiss() }
-        return
-    }
     if (state !is FeeSelectorUM.Content) return
 
     TangemModalBottomSheetWithFooter<TangemBottomSheetConfigContent.Empty>(
