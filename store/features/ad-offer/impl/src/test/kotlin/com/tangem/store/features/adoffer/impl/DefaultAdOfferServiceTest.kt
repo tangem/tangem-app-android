@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.common.wallets.UserWalletsListRepository
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.store.features.adoffer.api.AdOfferFeatureToggles
+import com.tangem.store.features.adoffer.api.AdOfferUM
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.core.TestAppCoroutineScope
 import com.tangem.test.core.datastore.MockStateDataStore
@@ -528,6 +529,83 @@ internal class DefaultAdOfferServiceTest {
                 assertThat(service.state.value).isEqualTo(AdOfferState.Shown(offer(FIRST_KEY)))
                 assertThat(keyStore.get()).isNull()
             }
+    }
+
+    @Nested
+    inner class ReadyOffer {
+
+        @Test
+        fun `GIVEN an offer loaded and then shown WHEN readyOffer collected THEN it comes only while ready`() =
+            runTest {
+                // Arrange
+                val service = startService()
+                val emitted = collectReadyOffers(service)
+
+                // Act
+                service.receive(FIRST_KEY)
+                runCurrent()
+                service.claim(FIRST_KEY)
+                runCurrent()
+
+                // Assert
+                assertThat(emitted).containsExactly(null, offer(FIRST_KEY).toUM(), null).inOrder()
+            }
+
+        @Test
+        fun `GIVEN ready offer WHEN another key received THEN it is dropped before the new one comes`() = runTest {
+            // Arrange
+            val secondLoad = CompletableDeferred<AdOfferLoadResult>()
+            coEvery { loader.load(SECOND_KEY) } coAnswers { secondLoad.await() }
+            val service = readyService()
+            val emitted = collectReadyOffers(service)
+
+            // Act
+            service.receive(SECOND_KEY)
+            runCurrent()
+            val emittedWhileLoading = emitted.toList()
+            secondLoad.complete(AdOfferLoadResult.Loaded(offer(SECOND_KEY)))
+            runCurrent()
+
+            // Assert
+            assertThat(emittedWhileLoading).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
+            assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null, offer(SECOND_KEY).toUM()).inOrder()
+        }
+
+        @Test
+        fun `GIVEN ready offer WHEN first wallet appears THEN it is dropped`() = runTest {
+            // Arrange
+            val service = readyService()
+            val emitted = collectReadyOffers(service)
+
+            // Act
+            userWallets.value = listOf(wallet)
+            runCurrent()
+
+            // Assert
+            assertThat(emitted).containsExactly(offer(FIRST_KEY).toUM(), null).inOrder()
+        }
+
+        @Test
+        fun `GIVEN toggle off WHEN a key is received THEN no offer comes`() = runTest {
+            // Arrange
+            every { featureToggles.isAdLinkOfferEnabled } returns false
+            val service = startService()
+            val emitted = collectReadyOffers(service)
+
+            // Act
+            service.receive(FIRST_KEY)
+            runCurrent()
+
+            // Assert
+            assertThat(emitted).containsExactly(null)
+        }
+
+        private fun TestScope.collectReadyOffers(service: DefaultAdOfferService): List<AdOfferUM?> {
+            val emitted = mutableListOf<AdOfferUM?>()
+            backgroundScope.launch { service.readyOffer.collect(emitted::add) }
+            runCurrent()
+            return emitted
+        }
     }
 
     @Nested
