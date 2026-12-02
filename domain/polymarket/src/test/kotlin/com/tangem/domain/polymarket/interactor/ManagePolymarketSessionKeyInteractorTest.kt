@@ -677,6 +677,33 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             }
 
         @Test
+        fun `GIVEN the send in flight WHEN enable is cancelled THEN the wallet stays held until the deadline`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } coAnswers {
+                    awaitCancellation()
+                }
+                val interactor = createInteractor()
+                val enabling = launch { interactor.enable(USER_WALLET_ID).toList() }
+                runCurrent()
+
+                // Act
+                val heldWhileSending = depositWalletLock.heldBy(USER_WALLET_ID)
+                enabling.cancel()
+                enabling.join()
+                val heldAfterCancel = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                coVerify(exactly = 1) { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) }
+                assertThat(heldWhileSending).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAfterCancel).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
         fun `GIVEN a claim holds the wallet WHEN enable THEN it is in progress and nothing is signed`() = runTest {
             // Arrange
             depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { hold(by = Busy.CLAIM, deadline = DEADLINE) }
