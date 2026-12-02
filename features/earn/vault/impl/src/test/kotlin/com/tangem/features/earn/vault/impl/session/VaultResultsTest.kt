@@ -202,6 +202,29 @@ internal class VaultResultsTest {
         isExplorerShown = true,
     )
 
+    private fun unwrapDone() = EarnResult(
+        title = stringReference(
+            "Unwrapped ${planned.format { crypto("WETH", currency.decimals, ignoreSymbolPosition = true) }}",
+        ),
+        subtitle = null,
+        chip = null,
+        rows = emptyList(),
+        primary = EarnResultButton(resourceReference(R.string.common_done), EarnFlowExit.Done),
+        secondary = null,
+        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.Checkmark),
+        isExplorerShown = true,
+    )
+
+    private fun unwrapError() = EarnResult(
+        title = stringReference("Unwrap failed"),
+        subtitle = stringReference("Your WETH is still in your wallet. Please try again later."),
+        chip = null,
+        rows = emptyList(),
+        primary = EarnResultButton(resourceReference(R.string.common_support), EarnFlowExit.Support),
+        secondary = EarnResultButton(resourceReference(R.string.common_close), EarnFlowExit.Done),
+        asset = EarnResultAsset.Status(TangemStatusIcon.Kind.HeartBroken),
+    )
+
     private fun depositDone() = EarnResult(
         title = resourceReference(R.string.lending_deposited_title, wrappedList(formattedPlanned)),
         subtitle = stringReference("Now earning in the ETH Enhanced Yield Vault"),
@@ -307,7 +330,7 @@ internal class VaultResultsTest {
             ToTxStatusModel(
                 type = unwrap,
                 status = EarnVaultTransactionStatus.COMPLETED,
-                expected = EarnTxStatus(TxInfo.TransactionStatus.Confirmed),
+                expected = EarnTxStatus(status = TxInfo.TransactionStatus.Confirmed, result = unwrapDone()),
             ),
             ToTxStatusModel(
                 type = unknown,
@@ -317,7 +340,20 @@ internal class VaultResultsTest {
             ToTxStatusModel(
                 type = unwrap,
                 status = EarnVaultTransactionStatus.RETURNED,
-                expected = EarnTxStatus(TxInfo.TransactionStatus.Failed, detail = EarnStatusDetail.Returned),
+                expected = EarnTxStatus(
+                    status = TxInfo.TransactionStatus.Failed,
+                    detail = EarnStatusDetail.Returned,
+                    result = unwrapError(),
+                ),
+            ),
+            ToTxStatusModel(
+                type = unwrap,
+                status = EarnVaultTransactionStatus.FAILED,
+                expected = EarnTxStatus(
+                    status = TxInfo.TransactionStatus.Failed,
+                    detail = EarnStatusDetail.ErrorCode("UNKNOWN"),
+                    result = unwrapError(),
+                ),
             ),
             ToTxStatusModel(
                 type = unknown,

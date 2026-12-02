@@ -8,6 +8,7 @@ import com.tangem.data.txhistory.list.chain.BsdkOnChainHistory.Companion.AUTO_LO
 import com.tangem.data.txhistory.list.mergeTxHistoryInfos
 import com.tangem.domain.models.network.TxInfo
 import com.tangem.domain.quotes.GetCurrencyUSDQuoteUseCase
+import com.tangem.domain.txhistory.TxHistoryFeatureToggles
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryEnvironment
 import com.tangem.domain.txhistory.list.HistoryTxListManager.HistoryState
 import com.tangem.domain.txhistory.model.TxHistoryInfo
@@ -19,6 +20,7 @@ import com.tangem.pagination.BatchAction
 import com.tangem.pagination.BatchFetchResult
 import com.tangem.pagination.BatchListState
 import com.tangem.pagination.PaginationStatus
+import com.tangem.utils.annotations.RemoveWithToggle
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -39,6 +41,7 @@ internal class BsdkOnChainHistory @AssistedInject constructor(
     private val currencyUSDQuote: GetCurrencyUSDQuoteUseCase,
     private val finishedJointOperations: FinishedJointOperations,
     private val earnVaultTransfers: EarnVaultTransfers,
+    private val txHistoryFeatureToggles: TxHistoryFeatureToggles,
     @Assisted private val env: HistoryEnvironment,
 ) : OnChainHistory {
     private val userWalletId get() = env.userWalletId
@@ -65,6 +68,7 @@ internal class BsdkOnChainHistory @AssistedInject constructor(
 
         return batchFlow.state
             .map { batchState -> dropDust(batchState, usdQuote = usdQuoteLoad.await()) }
+            .map(::dropAccountActivationsIfDisabled)
             .onEach { batchState -> autoLoadMoreUntilScrollable(batchState) }
             .flatMapLatest { batchState -> buildState(batchState) }
     }
@@ -83,6 +87,23 @@ internal class BsdkOnChainHistory @AssistedInject constructor(
         return batchState.copy(
             data = batchState.data.map { batch ->
                 val items = batch.data.items.filterNot { isDust(it, usdQuote) }
+                batch.copy(data = batch.data.copy(items = items))
+            },
+        )
+    }
+
+    @RemoveWithToggle(
+        toggleName = "AND_19401_XRPL_ACCOUNT_ACTIVATION_ENABLED",
+        description = "Remove together with its .map call in history()",
+    )
+    private fun dropAccountActivationsIfDisabled(
+        batchState: BatchListState<Int, PaginationWrapper<TxInfo>>,
+    ): BatchListState<Int, PaginationWrapper<TxInfo>> {
+        if (txHistoryFeatureToggles.isAccountActivationEnabled) return batchState
+
+        return batchState.copy(
+            data = batchState.data.map { batch ->
+                val items = batch.data.items.filterNot { it.type is TxInfo.TransactionType.AccountActivation }
                 batch.copy(data = batch.data.copy(items = items))
             },
         )

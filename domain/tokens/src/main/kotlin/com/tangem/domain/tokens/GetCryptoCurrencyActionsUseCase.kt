@@ -72,17 +72,20 @@ class GetCryptoCurrencyActionsUseCase(
     ): Flow<TokenActionsState> {
         return when {
             cryptoCurrencyStatus.currency.isJoint -> {
-                getStakingAvailabilityFlow(
-                    userWalletId = userWallet.walletId,
-                    currency = cryptoCurrencyStatus.currency,
-                )
-                    .mapLatest { stakingAvailability ->
-                        jointAccountActionsFactory.create(
-                            userWallet = userWallet,
-                            cryptoCurrencyStatus = cryptoCurrencyStatus,
-                            stakingAvailability = stakingAvailability,
-                        )
-                    }
+                combine(
+                    flow = getStakingAvailabilityFlow(
+                        userWalletId = userWallet.walletId,
+                        currency = cryptoCurrencyStatus.currency,
+                    ),
+                    flow2 = isExpressUnreachableFlow(userWalletId = userWallet.walletId),
+                ) { stakingAvailability, isExpressUnreachable ->
+                    jointAccountActionsFactory.create(
+                        userWallet = userWallet,
+                        cryptoCurrencyStatus = cryptoCurrencyStatus,
+                        stakingAvailability = stakingAvailability,
+                        isExpressUnreachable = isExpressUnreachable,
+                    )
+                }
             }
             cryptoCurrencyStatus.value is CryptoCurrencyStatus.MissedDerivation -> {
                 flowOf(value = MissedDerivationsActionsFactory.create())

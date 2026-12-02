@@ -1,43 +1,47 @@
 package com.tangem.screens.tangempay
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import com.tangem.common.BaseTestCase
-import com.tangem.core.ui.test.TangemPayTestTags
+import com.tangem.core.res.R as CoreResR
+import com.tangem.core.ui.test.ModalStatusTestTags
+import com.tangem.core.ui.test.WarningBottomSheetTestTags
 import io.github.kakaocup.compose.node.element.ComposeScreen
 import io.github.kakaocup.compose.node.element.ComposeScreen.Companion.onComposeScreen
 import io.github.kakaocup.compose.node.element.KNode
+import io.github.kakaocup.kakao.common.utilities.getResourceString
 
 class TangemPayCloseCardSheetPageObject(semanticsProvider: SemanticsNodeInteractionsProvider) :
     ComposeScreen<TangemPayCloseCardSheetPageObject>(semanticsProvider = semanticsProvider) {
 
-    val icon: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_ICON)
-        useUnmergedTree = true
-    }
-
     val title: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_TITLE)
+        hasTestTag(ModalStatusTestTags.TITLE)
         useUnmergedTree = true
     }
 
     val description: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_DESCRIPTION)
+        hasTestTag(ModalStatusTestTags.DESCRIPTION)
         useUnmergedTree = true
     }
 
-    val cancelButton: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_CANCEL_BUTTON)
-        useUnmergedTree = true
-    }
+    val closeCardButton: KNode = button(
+        tag = WarningBottomSheetTestTags.BUTTON_SECONDARY,
+        label = CoreResR.string.tangempay_close_card_sheet_confirm,
+    )
 
-    val closeCardButton: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_CONFIRM_BUTTON)
-        useUnmergedTree = true
-    }
+    val freezeInsteadButton: KNode = button(
+        tag = WarningBottomSheetTestTags.BUTTON_PRIMARY,
+        label = CoreResR.string.tangempay_close_card_sheet_freeze_instead,
+    )
 
-    val dismissButton: KNode = child {
-        hasTestTag(TangemPayTestTags.CLOSE_CARD_SHEET_DISMISS_BUTTON)
-        useUnmergedTree = true
+    val keepCardButton: KNode = button(
+        tag = WarningBottomSheetTestTags.BUTTON_PRIMARY,
+        label = CoreResR.string.tangempay_close_card_sheet_keep,
+    )
+
+    private fun button(tag: String, @StringRes label: Int): KNode = child {
+        hasTestTag(tag)
+        hasText(getResourceString(label))
     }
 }
 

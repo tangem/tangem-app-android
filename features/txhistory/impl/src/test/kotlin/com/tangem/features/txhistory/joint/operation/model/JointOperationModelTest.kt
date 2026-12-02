@@ -587,6 +587,24 @@ internal class JointOperationModelTest {
     }
 
     @Test
+    fun `GIVEN members cancelled the operation WHEN shown THEN the signatures row says so with no progress`() =
+        runTest {
+            // Arrange
+            every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns
+                flowOf(cancelledSnapshot)
+
+            // Act
+            val model = createModel()
+            advanceUntilIdle()
+
+            // Assert
+            val cosign = (model.uiState.value as JointOperationUM.Content).operation.cosign
+            assertThat(cosign?.title).isEqualTo(resourceReference(CoreUiR.string.joint_operation_canceled_by_members))
+            assertThat(cosign?.progress).isNull()
+            assertThat(cosign?.onClick).isNotNull()
+        }
+
+    @Test
     fun `GIVEN the backend no longer knows the operation WHEN polled THEN the sheet is gone`() = runTest {
         // Arrange
         every { delegate.observe(userWalletId = any(), currency = any(), operationId = any()) } returns

@@ -23,6 +23,7 @@ internal fun VaultTxError.toSessionError(): EarnSessionError = when (this) {
     }
     VaultTxError.MissingAddress,
     VaultTxError.ProvisionerUnavailable,
+    VaultTxError.BalanceUnavailable,
     is VaultTxError.Unverified,
     -> EarnSessionError.Failed()
 }

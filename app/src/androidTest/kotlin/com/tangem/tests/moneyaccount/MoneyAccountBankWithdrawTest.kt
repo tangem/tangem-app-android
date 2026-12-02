@@ -111,7 +111,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
         val amount = "1"
         val wireMaxAmount = "8"
         val achMaxAmount = "6.49"
-        val payTotal = "$2.51"
+        val sendTotal = "$2.51"
         val providersPolygonMockOnlyState = "PolygonMockOnly"
 
         setupHooks(
@@ -230,8 +230,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Fill in '$ownAccount' '$checkingAccount' recipient '${EMILY.fullName}'") {
                 fillTangemPayNewBankRecipient(ownAccount, checkingAccount, EMILY)
             }
-            step("Assert 'Pay $payTotal' button is displayed") {
-                flakySafely { onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() } }
+            step("Assert 'Send $sendTotal' button is displayed") {
+                flakySafely { onTangemPayBankWithdrawPreviewScreen { sendButton(sendTotal).assertIsDisplayed() } }
             }
             step("Click on 'Back' button") { tapBackButton() }
             step("Assert bank name '${EMILY.bankName}' is kept") {
@@ -253,7 +253,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
     fun newBankRecipientThroughFormTest() {
         val amount = "1"
         val balance = "$25"
-        val payTotal = "$2.51"
+        val sendTotal = "$2.51"
         val invalidRoutingNumber = "12345"
         val routingNumberError = getResourceString(CoreResR.string.tangempay_withdraw_bank_field_error_routing_number)
         val feesFooter = getResourceString(CoreResR.string.money_account_send_fees_footer, achRoute.title)
@@ -430,8 +430,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Assert '$feesFooter' footer is displayed") {
                 onTangemPayBankWithdrawPreviewScreen { detailValue(feesFooter).assertIsDisplayed() }
             }
-            step("Assert 'Pay $payTotal' button is displayed") {
-                onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() }
+            step("Assert 'Send $sendTotal' button is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { sendButton(sendTotal).assertIsDisplayed() }
             }
             step("Assert no bank-offramp route is created") {
                 assertEquals(routeCountBefore, countMoneyAccountBankWithdrawRoutes())
@@ -455,7 +455,7 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
         val productInstanceParam = "product_instance_id"
         val paymentAccountType = "PAYMENT_ACCOUNT"
         val amount = "1"
-        val payTotal = "$16.01"
+        val sendTotal = "$16.01"
 
         setupHooks().run {
             step("Set WireMock scenarios for a Money account bank transfer") { setMoneyAccountBankWithdrawScenarios() }
@@ -498,8 +498,8 @@ class MoneyAccountBankWithdrawTest : BaseTestCase() {
             step("Assert '${wireRoute.title}' route with fee '${wireRoute.fee}' is displayed on 'Confirm transfer'") {
                 flakySafely { onTangemPayBankWithdrawPreviewScreen { routeRow(wireRoute).assertIsDisplayed() } }
             }
-            step("Assert 'Pay $payTotal' button is displayed") {
-                onTangemPayBankWithdrawPreviewScreen { payButton(payTotal).assertIsDisplayed() }
+            step("Assert 'Send $sendTotal' button is displayed") {
+                onTangemPayBankWithdrawPreviewScreen { sendButton(sendTotal).assertIsDisplayed() }
             }
             step("Close 'Confirm transfer' screen") { closeMoneyAccountBankWithdrawPreview() }
             step("Return to 'Main' screen") { returnToMainFromMoneyAccount() }
