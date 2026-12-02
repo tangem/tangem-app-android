@@ -1641,7 +1641,7 @@
   <string name="mcp_swap_intent_processed_subtitle">%1$sを%2$sにスワップ</string>
   <string name="mobile_wallet_requires_min_os_warning_body">モバイルウォレットを作成するには、%1$sにアップデートする必要があります</string>
   <string name="mobile_wallet_requires_min_os_warning_title">モバイルウォレットを使用するには、%1$s以降が必要です</string>
-  <string name="money_account_add_funds_bank_description">米国の銀行からACHでUSDを、メキシコの銀行からSPEIでMXNを受け取る</string>
+  <string name="money_account_add_funds_bank_description">米国からACHでUSD、メキシコからSPEIでMXN</string>
   <string name="money_account_add_funds_receive_description">Polygon の USDC を口座アドレスに送金</string>
   <string name="money_account_add_funds_swap_description">ウォレットの暗号資産でUSD口座に入金</string>
   <string name="money_account_balance_unavailable_description">残高の読み込みに問題が発生しています。しばらくしてから再試行してください。</string>
@@ -1962,6 +1962,9 @@
   <string name="organize_tokens_sort_by_balance">残高順</string>
   <string name="organize_tokens_title">トークンを整理する</string>
   <string name="organize_tokens_ungroup">グループ解除</string>
+  <string name="phone_call_protection_banner_title">通話相手はTangemではありません</string>
+  <string name="phone_call_protection_warning_description">Tangemを名乗る電話は詐欺です。すぐに電話を切ってください。シードフレーズやアクセスコードは絶対に他人に教えないでください。また、他人の指示に従って暗号資産を移動したり、カードをスキャンしたりしないでください。</string>
+  <string name="phone_call_protection_warning_title">Tangemから電話をかけることはありません</string>
   <string name="prediction_account_open_detailed_view">詳細表示を開く</string>
   <string name="prediction_account_subtitle">資金を追加して予測を開始</string>
   <string name="prediction_account_title">予測アカウント</string>
@@ -2015,6 +2018,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Polymarket手数料</string>
   <string name="prediction_fee_sheet_sell_description">%1$sシェアを1シェアあたり%2$s¢で売却します。最終的なシェア数（および約定する%3$sの金額）は、マーケットの流動性に応じて%4$sのスリッページ許容範囲内で変動する場合があります。</string>
   <string name="prediction_fee_sheet_total">合計</string>
+  <string name="prediction_feed_banner_caption">マーケットを見る</string>
+  <string name="prediction_feed_banner_message">今日の注目ニュースの行方を予測</string>
   <string name="prediction_history_bought">購入済み</string>
   <string name="prediction_history_csv_average_price">平均価格</string>
   <string name="prediction_history_csv_date">日時</string>
@@ -2149,8 +2154,10 @@
   <string name="prediction_position_result_split_title">分割決済 %s</string>
   <string name="prediction_position_result_won_title">%sを獲得しました</string>
   <string name="prediction_positions_active">有効</string>
+  <string name="prediction_positions_active_count">%s件進行中</string>
   <string name="prediction_positions_closed">終了</string>
   <string name="prediction_positions_closure_date">終了日</string>
+  <string name="prediction_positions_current_value">現在の評価額</string>
   <string name="prediction_positions_disputed">異議申し立て中</string>
   <string name="prediction_positions_disputed_description">提案された結果は現在審査中です。</string>
   <string name="prediction_positions_disputed_title">異議審査中</string>
@@ -2158,10 +2165,12 @@
   <string name="prediction_positions_empty_finished">完了したポジションはまだありません</string>
   <string name="prediction_positions_finished">完了</string>
   <string name="prediction_positions_finished_title">完了したポジション</string>
+  <string name="prediction_positions_if_you_win">的中時の受取額</string>
   <string name="prediction_positions_invested">投資額</string>
   <string name="prediction_positions_load_error">ポジションを読み込めませんでした</string>
   <string name="prediction_positions_lost">外れ</string>
   <string name="prediction_positions_main_title">マイ予測</string>
+  <string name="prediction_positions_notional">投資額</string>
   <string name="prediction_positions_open">オープン</string>
   <string name="prediction_positions_outcome">結果</string>
   <string name="prediction_positions_payout">的中時の受取額 %s</string>
@@ -2169,6 +2178,7 @@
   <string name="prediction_positions_pending_description">マーケットは終了し、最終結果の確定を待っています。</string>
   <string name="prediction_positions_pending_title">最終結果の確定待ち</string>
   <string name="prediction_positions_price_changes">ポジション価格の推移</string>
+  <string name="prediction_positions_profit_amount">利益 %s</string>
   <string name="prediction_positions_quantity">シェア数</string>
   <string name="prediction_positions_realized_description">すでに確定した損益です。（一部または全部）売却したシェアや、的中・外れ・分割決済として確定したポジションから算出されます。実現損益にはすべての手数料が含まれます。</string>
   <string name="prediction_positions_realized_pnl">実現損益</string>
@@ -2180,6 +2190,7 @@
   <string name="prediction_positions_unknown">不明</string>
   <string name="prediction_positions_unrealized_description">現在の価格でポジションを決済した場合の推定損益です。売却するかイベントが確定するまでリアルタイムに変動します。</string>
   <string name="prediction_positions_unrealized_pnl">評価損益</string>
+  <string name="prediction_positions_value">ポジションの合計評価額</string>
   <string name="prediction_positions_view_all_active">すべての有効なポジションを表示</string>
   <string name="prediction_positions_won">的中</string>
   <string name="prediction_region_restrictions_subtitle">IPアドレスに基づき、お住まいの地域では予測機能をご利用いただけません。イベントの閲覧は引き続き可能です。</string>

@@ -1696,7 +1696,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Обмін %1$s на %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Оновіться до версії %1$s, щоб створити мобільний гаманець</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Мобільний гаманець потребує %1$s або новіше.</string>
-  <string name="money_account_add_funds_bank_description">Отримуйте USD з банків США через ACH або MXN з мексиканських банків через SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD через ACH зі США, MXN через SPEI з Мексики</string>
   <string name="money_account_add_funds_receive_description">Надішліть USDC у мережі Polygon на адресу рахунку</string>
   <string name="money_account_add_funds_swap_description">Поповніть рахунок у USD криптовалютою з вашого гаманця</string>
   <string name="money_account_balance_unavailable_description">Не вдалося завантажити баланс. Спробуйте пізніше.</string>

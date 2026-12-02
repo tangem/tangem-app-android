@@ -1644,7 +1644,7 @@
   <string name="mcp_swap_intent_processed_subtitle">交换 %1$s 到 %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">创建手机钱包前必须更新至 %1$s</string>
   <string name="mobile_wallet_requires_min_os_warning_title">手机钱包需要 %1$s 或更高版本</string>
-  <string name="money_account_add_funds_bank_description">通过 ACH 从美国的银行接收 USD，或通过 SPEI 从墨西哥的银行接收 MXN</string>
+  <string name="money_account_add_funds_bank_description">通过 ACH 从美国接收 USD，通过 SPEI 从墨西哥接收 MXN</string>
   <string name="money_account_add_funds_receive_description">将 Polygon 网络的 USDC 发送至账户地址</string>
   <string name="money_account_add_funds_swap_description">使用钱包中的加密资产为美元账户充值</string>
   <string name="money_account_balance_unavailable_description">加载余额时遇到问题。请稍后重试。</string>
@@ -1965,6 +1965,9 @@
   <string name="organize_tokens_sort_by_balance">按余额</string>
   <string name="organize_tokens_title">整理代币</string>
   <string name="organize_tokens_ungroup">取消分组</string>
+  <string name="phone_call_protection_banner_title">Tangem 不会给您打电话</string>
+  <string name="phone_call_protection_warning_description">如果来电者声称来自Tangem，那肯定是诈骗。您可以放心挂断电话。切勿透露您的助记词或访问码，也不要应任何人要求转移加密货币或刷卡。</string>
+  <string name="phone_call_protection_warning_title">Tangem 从来不打电话</string>
   <string name="prediction_account_open_detailed_view">打开详细视图</string>
   <string name="prediction_account_subtitle">添加资金并开始预测</string>
   <string name="prediction_account_title">预测账户</string>
@@ -2018,6 +2021,8 @@
   <string name="prediction_fee_sheet_polymarket_fee">Polymarket 手续费</string>
   <string name="prediction_fee_sheet_sell_description">以每份 %2$s¢ 的价格卖出 %1$s 份。根据市场撮合情况，最终成交份额（及相应的 %3$s 成交金额）可能会在您设置的 %4$s 滑点限制内浮动。</string>
   <string name="prediction_fee_sheet_total">总计</string>
+  <string name="prediction_feed_banner_caption">探索市场</string>
+  <string name="prediction_feed_banner_message">预测今日突发事件</string>
   <string name="prediction_history_bought">已买入</string>
   <string name="prediction_history_csv_average_price">平均价格</string>
   <string name="prediction_history_csv_date">日期</string>
@@ -2152,8 +2157,10 @@
   <string name="prediction_position_result_split_title">平分结算 %s</string>
   <string name="prediction_position_result_won_title">您赢得了 %s</string>
   <string name="prediction_positions_active">进行中</string>
+  <string name="prediction_positions_active_count">%s 活跃</string>
   <string name="prediction_positions_closed">已关闭</string>
   <string name="prediction_positions_closure_date">关闭日期</string>
+  <string name="prediction_positions_current_value">当前值</string>
   <string name="prediction_positions_disputed">争议中</string>
   <string name="prediction_positions_disputed_description">提议的结果正在审核中。</string>
   <string name="prediction_positions_disputed_title">处于争议中</string>
@@ -2161,10 +2168,12 @@
   <string name="prediction_positions_empty_finished">暂无已结束的持仓</string>
   <string name="prediction_positions_finished">已结束</string>
   <string name="prediction_positions_finished_title">已结束持仓</string>
+  <string name="prediction_positions_if_you_win">如果您获胜</string>
   <string name="prediction_positions_invested">已投入</string>
   <string name="prediction_positions_load_error">无法加载持仓</string>
   <string name="prediction_positions_lost">失败</string>
   <string name="prediction_positions_main_title">我的预测</string>
+  <string name="prediction_positions_notional">持仓名义金额</string>
   <string name="prediction_positions_open">持仓中</string>
   <string name="prediction_positions_outcome">结果</string>
   <string name="prediction_positions_payout">获胜赔付 %s</string>
@@ -2172,6 +2181,7 @@
   <string name="prediction_positions_pending_description">市场已关闭，正在等待最终结果。</string>
   <string name="prediction_positions_pending_title">等待最终结果</string>
   <string name="prediction_positions_price_changes">持仓价格变动</string>
+  <string name="prediction_positions_profit_amount">%s 利润</string>
   <string name="prediction_positions_quantity">份额</string>
   <string name="prediction_positions_realized_description">已锁定的盈利或亏损。来源于您已（部分或全部）卖出的份额，以及已结算为获胜、失败或平分的持仓。已实现盈亏包含所有手续费。</string>
   <string name="prediction_positions_realized_pnl">已实现盈亏</string>
@@ -2183,6 +2193,7 @@
   <string name="prediction_positions_unknown">未知</string>
   <string name="prediction_positions_unrealized_description">若以当前价格平仓，您的预计盈利或亏损。在您卖出或事件结算前会动态变化。</string>
   <string name="prediction_positions_unrealized_pnl">未实现盈亏</string>
+  <string name="prediction_positions_value">持仓总值</string>
   <string name="prediction_positions_view_all_active">查看全部进行中的持仓</string>
   <string name="prediction_positions_won">获胜</string>
   <string name="prediction_region_restrictions_subtitle">根据您的 IP 地址，预测功能在您所在的地区不可用。您仍可以浏览事件。</string>

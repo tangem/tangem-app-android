@@ -1534,7 +1534,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Scambia %1$s con %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">È necessario aggiornare a %1$s prima di creare un portafoglio mobile</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Il portafoglio mobile richiede %1$s o versione successiva</string>
-  <string name="money_account_add_funds_bank_description">Ricevi USD da banche USA tramite ACH o MXN da banche messicane tramite SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD via ACH dagli USA, MXN via SPEI dal Messico</string>
   <string name="money_account_add_funds_receive_description">Invio di USDC su Polygon all’indirizzo del conto</string>
   <string name="money_account_add_funds_swap_description">Ricarica del conto in USD con le criptovalute del wallet</string>
   <string name="money_account_balance_unavailable_description">Si è verificato un problema nel caricamento del saldo. Riprovi più tardi</string>

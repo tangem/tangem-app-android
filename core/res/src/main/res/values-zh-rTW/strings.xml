@@ -1537,7 +1537,7 @@
   <string name="mcp_swap_intent_processed_subtitle">將 %1$s 兌換為 %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">建立行動錢包前，您必須更新至 %1$s</string>
   <string name="mobile_wallet_requires_min_os_warning_title">行動錢包需要 %1$s 或更新版本</string>
-  <string name="money_account_add_funds_bank_description">透過 ACH 從美國的銀行接收 USD，或透過 SPEI 從墨西哥的銀行接收 MXN</string>
+  <string name="money_account_add_funds_bank_description">透過 ACH 從美國接收 USD，透過 SPEI 從墨西哥接收 MXN</string>
   <string name="money_account_add_funds_receive_description">將 Polygon 網路的 USDC 發送至帳戶地址</string>
   <string name="money_account_add_funds_swap_description">使用錢包中的加密資產為美元帳戶儲值</string>
   <string name="money_account_balance_unavailable_description">載入餘額時發生問題，請稍後再試</string>
