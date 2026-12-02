@@ -25,6 +25,8 @@ internal class PredictionWithdrawAvailability(
 
     private val probeAttempts = MutableStateFlow(value = 0)
 
+    private var isSettledWithAddress = false
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<State> = combine(
         requisites,
@@ -33,11 +35,21 @@ internal class PredictionWithdrawAvailability(
     ) { requisites, hasDepositAddress, _ -> requisites to hasDepositAddress }
         .transformLatest { (requisites, hasDepositAddress) ->
             when (requisites) {
-                RequisitesState.Loading -> emit(State.LOADING)
-                is RequisitesState.Ready -> emit(State.AVAILABLE)
+                RequisitesState.Loading -> {
+                    isSettledWithAddress = false
+                    emit(State.LOADING)
+                }
+                is RequisitesState.Ready -> {
+                    isSettledWithAddress = true
+                    emit(State.AVAILABLE)
+                }
                 RequisitesState.Failed -> if (hasDepositAddress) {
-                    emit(if (checkAvailability(userWalletId = userWalletId)) State.AVAILABLE else State.UNAVAILABLE)
+                    if (!isSettledWithAddress) emit(State.LOADING)
+                    val isAvailable = checkAvailability(userWalletId = userWalletId)
+                    isSettledWithAddress = true
+                    emit(if (isAvailable) State.AVAILABLE else State.UNAVAILABLE)
                 } else {
+                    isSettledWithAddress = false
                     emit(State.UNAVAILABLE)
                 }
             }

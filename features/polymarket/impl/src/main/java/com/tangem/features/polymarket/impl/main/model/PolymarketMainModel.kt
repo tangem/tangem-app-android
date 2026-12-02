@@ -517,8 +517,9 @@ internal class PolymarketMainModel @Inject constructor(
                         },
                     ).awaitAll()
                 }
+                val requisitesBeforeRefresh = fundingRequisites.state.value
                 fundingRequisites.refresh()
-                withdrawAvailability.recheck()
+                if (fundingRequisites.state.value == requisitesBeforeRefresh) withdrawAvailability.recheck()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }
