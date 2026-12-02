@@ -120,7 +120,7 @@ internal class ProductActivationTrackerTest {
                     reason = CustomerSummary.PaymentAccount.Activation.FailureReason.RAIN_REJECTED,
                 ),
                 moneyAccount = MoneyAccountActivationState.Failed(
-                    reason = CustomerSummary.MoneyAccount.Activation.FailureReason.TECHNICAL,
+                    reason = CustomerSummary.MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
                 ),
             ),
             orderedProducts = BOTH,
@@ -134,7 +134,7 @@ internal class ProductActivationTrackerTest {
             state = accounts(
                 paymentAccount = PaymentAccountActivationState.Unavailable,
                 moneyAccount = MoneyAccountActivationState.Failed(
-                    reason = CustomerSummary.MoneyAccount.Activation.FailureReason.RAIN_REJECTED,
+                    reason = CustomerSummary.MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED,
                 ),
             ),
             orderedProducts = BOTH,

@@ -2,7 +2,7 @@ package com.tangem.data.tangempay.util
 
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.KycStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
@@ -47,10 +47,10 @@ internal class CustomerSummaryConverterTest {
                     step = PaymentAccount.Activation.Step.AWAITING_DEPOSIT,
                     failureReason = null,
                 ),
-                bankingActivation = MoneyAccount.Activation(
-                    status = MoneyAccount.Activation.Status.FAILED,
-                    step = MoneyAccount.Activation.Step.ISSUING,
-                    failureReason = MoneyAccount.Activation.FailureReason.RAIN_REJECTED,
+                bankingActivation = MoneyAccountUsd.Activation(
+                    status = MoneyAccountUsd.Activation.Status.FAILED,
+                    step = MoneyAccountUsd.Activation.Step.ISSUING,
+                    failureReason = MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED,
                 ),
             ),
         ),
@@ -70,10 +70,10 @@ internal class CustomerSummaryConverterTest {
                     step = PaymentAccount.Activation.Step.UNKNOWN,
                     failureReason = PaymentAccount.Activation.FailureReason.UNKNOWN,
                 ),
-                bankingActivation = MoneyAccount.Activation(
-                    status = MoneyAccount.Activation.Status.UNKNOWN,
-                    step = MoneyAccount.Activation.Step.UNKNOWN,
-                    failureReason = MoneyAccount.Activation.FailureReason.UNKNOWN,
+                bankingActivation = MoneyAccountUsd.Activation(
+                    status = MoneyAccountUsd.Activation.Status.UNKNOWN,
+                    step = MoneyAccountUsd.Activation.Step.UNKNOWN,
+                    failureReason = MoneyAccountUsd.Activation.FailureReason.UNKNOWN,
                 ),
             ),
         ),
@@ -93,10 +93,10 @@ internal class CustomerSummaryConverterTest {
                     step = null,
                     failureReason = null,
                 ),
-                bankingActivation = MoneyAccount.Activation(
-                    status = MoneyAccount.Activation.Status.FAILED,
-                    step = MoneyAccount.Activation.Step.AWAITING_DEPOSIT,
-                    failureReason = MoneyAccount.Activation.FailureReason.UNKNOWN,
+                bankingActivation = MoneyAccountUsd.Activation(
+                    status = MoneyAccountUsd.Activation.Status.FAILED,
+                    step = MoneyAccountUsd.Activation.Step.AWAITING_DEPOSIT,
+                    failureReason = MoneyAccountUsd.Activation.FailureReason.UNKNOWN,
                 ),
             ),
         ),
@@ -116,8 +116,8 @@ internal class CustomerSummaryConverterTest {
                     step = null,
                     failureReason = null,
                 ),
-                bankingActivation = MoneyAccount.Activation(
-                    status = MoneyAccount.Activation.Status.DEACTIVATED,
+                bankingActivation = MoneyAccountUsd.Activation(
+                    status = MoneyAccountUsd.Activation.Status.DEACTIVATED,
                     step = null,
                     failureReason = null,
                 ),
@@ -153,9 +153,14 @@ internal class CustomerSummaryConverterTest {
             activation = paymentActivation,
             cards = CustomerSummaryResponse.Cards(active = 1, frozen = 2, pending = 3),
         ),
-        bankingAccount = CustomerSummaryResponse.BankingAccount(
+        bankingAccount = CustomerSummaryResponse.BankingAccountUsd(
             id = bankingAccountId,
             activation = bankingActivation,
+        ),
+        bankingAccountEur = CustomerSummaryResponse.BankingAccountEur(
+            id = null,
+            orderId = null,
+            activation = activation(status = "NOT_STARTED"),
         ),
     )
 
@@ -169,9 +174,9 @@ internal class CustomerSummaryConverterTest {
             step = null,
             failureReason = null,
         ),
-        bankingActivation: MoneyAccount.Activation = MoneyAccount.Activation(
-            status = MoneyAccount.Activation.Status.PROCESSING,
-            step = MoneyAccount.Activation.Step.ISSUING,
+        bankingActivation: MoneyAccountUsd.Activation = MoneyAccountUsd.Activation(
+            status = MoneyAccountUsd.Activation.Status.PROCESSING,
+            step = MoneyAccountUsd.Activation.Step.ISSUING,
             failureReason = null,
         ),
     ) = CustomerSummary(
@@ -184,9 +189,18 @@ internal class CustomerSummaryConverterTest {
             activation = paymentActivation,
             cards = CustomerSummary.Cards(active = 1, frozen = 2, pending = 3),
         ),
-        moneyAccount = MoneyAccount(
+        moneyAccountUsd = MoneyAccountUsd(
             id = bankingAccountId,
             activation = bankingActivation,
+        ),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
         ),
     )
 

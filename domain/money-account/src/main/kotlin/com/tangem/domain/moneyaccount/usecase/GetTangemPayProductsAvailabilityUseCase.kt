@@ -24,7 +24,7 @@ class GetTangemPayProductsAvailabilityUseCase(
         userWalletId: UserWalletId,
     ): Boolean = when (this) {
         TangemPayProduct.BANKING_ACCOUNT -> {
-            val moneyAccount = summary.moneyAccount.activation
+            val moneyAccount = summary.moneyAccountUsd.activation
             moneyAccount.status.canStartActivation && !isMoneyAccountPathOccupiedUseCase(userWalletId)
         }
         TangemPayProduct.PAYMENT_ACCOUNT -> {
@@ -34,16 +34,16 @@ class GetTangemPayProductsAvailabilityUseCase(
     }
 }
 
-private val CustomerSummary.MoneyAccount.Activation.Status.canStartActivation: Boolean
+private val CustomerSummary.MoneyAccountUsd.Activation.Status.canStartActivation: Boolean
     get() = when (this) {
-        CustomerSummary.MoneyAccount.Activation.Status.NOT_STARTED,
-        CustomerSummary.MoneyAccount.Activation.Status.FAILED,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.NOT_STARTED,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.FAILED,
         -> true
-        CustomerSummary.MoneyAccount.Activation.Status.UNAVAILABLE,
-        CustomerSummary.MoneyAccount.Activation.Status.PROCESSING,
-        CustomerSummary.MoneyAccount.Activation.Status.COMPLETED,
-        CustomerSummary.MoneyAccount.Activation.Status.DEACTIVATED,
-        CustomerSummary.MoneyAccount.Activation.Status.UNKNOWN,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.UNAVAILABLE,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.PROCESSING,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.COMPLETED,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.DEACTIVATED,
+        CustomerSummary.MoneyAccountUsd.Activation.Status.UNKNOWN,
         -> false
     }
 
