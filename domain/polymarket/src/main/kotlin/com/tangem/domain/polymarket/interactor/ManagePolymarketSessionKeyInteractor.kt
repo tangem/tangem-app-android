@@ -399,7 +399,7 @@ private suspend fun <T> SessionKeyOperationScope.releasingOnOutcome(
     await: suspend SessionKeyOperationScope.() -> T,
 ): T {
     val outcome = attempt(await)
-    if (outcome.fold(ifLeft = { it.settlesHold() }, ifRight = { true })) hold.release()
+    if (outcome.settlesHold()) hold.release()
     return outcome.bind()
 }
 
@@ -457,7 +457,8 @@ private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
     -> false
 }
 
-private fun PolymarketSessionKeyLifecycleError.settlesHold(): Boolean = when (this) {
+internal fun Either<PolymarketSessionKeyLifecycleError, *>.settlesHold(): Boolean = when (leftOrNull()) {
+    null,
     is PolymarketSessionKeyLifecycleError.AuthorizationFailed,
     is PolymarketSessionKeyLifecycleError.RevocationFailed,
     is PolymarketSessionKeyLifecycleError.CredentialsUnavailable,
