@@ -1,16 +1,13 @@
 package com.tangem.features.polymarket.impl.main.model
 
-import arrow.core.left
-import arrow.core.right
 import com.google.common.truth.Truth.assertThat
-import com.tangem.domain.polymarket.PolymarketBridgeRepository
+import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.approval.PolymarketContracts
-import com.tangem.domain.polymarket.model.PolymarketBridgeAsset
-import com.tangem.domain.polymarket.model.PolymarketBridgeError
 import com.tangem.domain.polymarket.model.PolymarketChainFamily
 import com.tangem.domain.polymarket.model.PolymarketDepositNetwork
 import com.tangem.domain.polymarket.model.PolymarketDepositTarget
 import com.tangem.domain.polymarket.model.PolymarketDepositToken
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -30,14 +27,16 @@ import java.math.BigDecimal
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class PredictionWithdrawAvailabilityTest {
 
-    private val bridgeRepository: PolymarketBridgeRepository = mockk()
+    private val checkAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk()
     private val requisites = MutableStateFlow<RequisitesState>(RequisitesState.Loading)
+    private val hasDepositAddress = MutableStateFlow(value = true)
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(bridgeRepository)
+        clearMocks(checkAvailability)
         requisites.value = RequisitesState.Loading
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(POLYGON_USDC).right()
+        hasDepositAddress.value = true
+        coEvery { checkAvailability(USER_WALLET_ID) } returns true
     }
 
     @Test
@@ -53,7 +52,7 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN requisites ready WHEN observed THEN withdraw is available without asking the bridge`() = runTest {
+    fun `GIVEN requisites ready WHEN observed THEN withdraw is available unchecked`() = runTest {
         // Arrange
         val availability = createAvailability()
 
@@ -63,11 +62,11 @@ internal class PredictionWithdrawAvailabilityTest {
 
         // Assert
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
-        coVerify(exactly = 0) { bridgeRepository.refreshSupportedAssets() }
+        coVerify(exactly = 0) { checkAvailability(any()) }
     }
 
     @Test
-    fun `GIVEN requisites failed and polygon usdc listed WHEN observed THEN withdraw is available`() = runTest {
+    fun `GIVEN requisites failed and the bridge allows withdraw WHEN observed THEN withdraw is available`() = runTest {
         // Arrange
         val availability = createAvailability()
 
@@ -80,72 +79,73 @@ internal class PredictionWithdrawAvailabilityTest {
     }
 
     @Test
-    fun `GIVEN requisites failed and supported assets failed WHEN observed THEN withdraw is unavailable`() = runTest {
-        // Arrange
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
-        val availability = createAvailability()
+    fun `GIVEN requisites failed and the bridge refuses withdraw WHEN observed THEN withdraw is unavailable`() =
+        runTest {
+            // Arrange
+            coEvery { checkAvailability(USER_WALLET_ID) } returns false
+            val availability = createAvailability()
 
-        // Act
+            // Act
+            requisites.value = RequisitesState.Failed
+            runCurrent()
+
+            // Assert
+            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
+        }
+
+    @Test
+    fun `GIVEN requisites failed and no deposit address WHEN observed THEN withdraw is unavailable unchecked`() =
+        runTest {
+            // Arrange
+            hasDepositAddress.value = false
+            val availability = createAvailability()
+
+            // Act
+            requisites.value = RequisitesState.Failed
+            runCurrent()
+
+            // Assert
+            assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
+            coVerify(exactly = 0) { checkAvailability(any()) }
+        }
+
+    @Test
+    fun `GIVEN no deposit address WHEN the address becomes known THEN withdraw is checked`() = runTest {
+        // Arrange
+        hasDepositAddress.value = false
+        val availability = createAvailability()
         requisites.value = RequisitesState.Failed
         runCurrent()
 
-        // Assert
-        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
-    }
-
-    @Test
-    fun `GIVEN requisites failed and polygon usdc unlisted WHEN observed THEN withdraw is unavailable`() = runTest {
-        // Arrange
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(
-            POLYGON_USDC.copy(chainId = "8453", chainName = "Base"),
-            POLYGON_USDC.copy(tokenAddress = "0x2791bca1f2de4661ed88a30c99a7a9449aa84174"),
-        ).right()
-        val availability = createAvailability()
-
         // Act
-        requisites.value = RequisitesState.Failed
-        runCurrent()
-
-        // Assert
-        assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.UNAVAILABLE)
-    }
-
-    @Test
-    fun `GIVEN polygon usdc listed in another case WHEN requisites failed THEN withdraw is available`() = runTest {
-        // Arrange
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(
-            POLYGON_USDC.copy(tokenAddress = PolymarketContracts.USDC_TOKEN_ADDRESS.uppercase()),
-        ).right()
-        val availability = createAvailability()
-
-        // Act
-        requisites.value = RequisitesState.Failed
+        hasDepositAddress.value = true
         runCurrent()
 
         // Assert
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
+        coVerify(exactly = 1) { checkAvailability(USER_WALLET_ID) }
     }
 
     @Test
-    fun `GIVEN withdraw unavailable WHEN retried THEN supported assets are requested again`() = runTest {
+    fun `GIVEN withdraw unavailable WHEN retried THEN withdraw is checked again`() = runTest {
         // Arrange
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
+        coEvery { checkAvailability(USER_WALLET_ID) } returns false
         val availability = createAvailability()
         requisites.value = RequisitesState.Failed
         runCurrent()
-        coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(POLYGON_USDC).right()
+        coEvery { checkAvailability(USER_WALLET_ID) } returns true
 
         // Act
         availability.retryIfUnavailable()
         runCurrent()
 
         // Assert
-        coVerify(exactly = 2) { bridgeRepository.refreshSupportedAssets() }
+        coVerify(exactly = 2) { checkAvailability(USER_WALLET_ID) }
         assertThat(availability.state.value).isEqualTo(PredictionWithdrawAvailability.State.AVAILABLE)
     }
 
     @Test
-    fun `GIVEN withdraw available WHEN retried THEN the bridge is not asked again`() = runTest {
+    fun `GIVEN withdraw available WHEN retried THEN withdraw is not checked again`() = runTest {
         // Arrange
         val availability = createAvailability()
         requisites.value = RequisitesState.Failed
@@ -156,24 +156,19 @@ internal class PredictionWithdrawAvailabilityTest {
         runCurrent()
 
         // Assert
-        coVerify(exactly = 1) { bridgeRepository.refreshSupportedAssets() }
+        coVerify(exactly = 1) { checkAvailability(USER_WALLET_ID) }
     }
 
     private fun TestScope.createAvailability() = PredictionWithdrawAvailability(
-        bridgeRepository = bridgeRepository,
+        checkAvailability = checkAvailability,
+        userWalletId = USER_WALLET_ID,
         requisites = requisites,
+        hasDepositAddress = hasDepositAddress,
         scope = backgroundScope,
     )
 
     private companion object {
-        val POLYGON_USDC = PolymarketBridgeAsset(
-            chainId = PolymarketContracts.CHAIN_ID.toString(),
-            chainName = "Polygon",
-            tokenSymbol = "USDC",
-            tokenAddress = PolymarketContracts.USDC_TOKEN_ADDRESS,
-            decimals = 6,
-            minCheckoutUsd = BigDecimal(2),
-        )
+        val USER_WALLET_ID = UserWalletId(stringValue = "011")
 
         val READY = RequisitesState.Ready(
             target = PolymarketDepositTarget(

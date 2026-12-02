@@ -16,7 +16,7 @@ import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.models.account.PredictionAccountStatusValue
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
-import com.tangem.domain.polymarket.PolymarketBridgeRepository
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.model.PolymarketCategory
 import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.model.PolymarketCategoryFilter
@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
@@ -99,7 +100,7 @@ internal class PolymarketMainModel @Inject constructor(
     private val getPolymarketCategoriesUseCase: GetPolymarketCategoriesUseCase,
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier,
     private val refreshPredictionDepositRequisitesInteractor: RefreshPredictionDepositRequisitesInteractor,
-    bridgeRepository: PolymarketBridgeRepository,
+    checkPredictionWithdrawAvailabilityUseCase: CheckPredictionWithdrawAvailabilityUseCase,
     private val regionAccess: PredictionRegionAccess,
     private val predictionAccountStatusFetcher: PredictionAccountStatusFetcher,
     private val predictionBalancePoller: PredictionBalancePoller,
@@ -134,8 +135,10 @@ internal class PolymarketMainModel @Inject constructor(
     )
 
     private val withdrawAvailability = PredictionWithdrawAvailability(
-        bridgeRepository = bridgeRepository,
+        checkAvailability = checkPredictionWithdrawAvailabilityUseCase,
+        userWalletId = params.userWalletId,
         requisites = fundingRequisites.state,
+        hasDepositAddress = activeStatus.map { it?.cryptoCurrencyStatus != null },
         scope = modelScope,
     )
 
@@ -515,6 +518,7 @@ internal class PolymarketMainModel @Inject constructor(
                     ).awaitAll()
                 }
                 fundingRequisites.refresh()
+                withdrawAvailability.retryIfUnavailable()
             }.onFailure { error ->
                 TangemLogger.e("Failed to refresh Polymarket main screen", error)
             }

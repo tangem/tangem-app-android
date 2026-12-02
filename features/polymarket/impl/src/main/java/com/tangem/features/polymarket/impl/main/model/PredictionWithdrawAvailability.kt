@@ -1,8 +1,7 @@
 package com.tangem.features.polymarket.impl.main.model
 
-import com.tangem.domain.polymarket.PolymarketBridgeRepository
-import com.tangem.domain.polymarket.approval.PolymarketContracts
-import com.tangem.domain.polymarket.model.PolymarketBridgeAsset
+import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.features.polymarket.impl.common.funding.RequisitesState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,27 +10,36 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 
 internal class PredictionWithdrawAvailability(
-    private val bridgeRepository: PolymarketBridgeRepository,
+    private val checkAvailability: CheckPredictionWithdrawAvailabilityUseCase,
+    private val userWalletId: UserWalletId,
     requisites: Flow<RequisitesState>,
+    hasDepositAddress: Flow<Boolean>,
     scope: CoroutineScope,
 ) {
 
     private val probeAttempts = MutableStateFlow(value = 0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<State> = combine(requisites, probeAttempts) { requisites, _ -> requisites }
-        .transformLatest { requisites ->
+    val state: StateFlow<State> = combine(
+        requisites,
+        hasDepositAddress.distinctUntilChanged(),
+        probeAttempts,
+    ) { requisites, hasDepositAddress, _ -> requisites to hasDepositAddress }
+        .transformLatest { (requisites, hasDepositAddress) ->
             when (requisites) {
                 RequisitesState.Loading -> emit(State.LOADING)
                 is RequisitesState.Ready -> emit(State.AVAILABLE)
-                RequisitesState.Failed -> {
+                RequisitesState.Failed -> if (hasDepositAddress) {
                     emit(State.LOADING)
-                    emit(probeSupportedAssets())
+                    emit(if (checkAvailability(userWalletId = userWalletId)) State.AVAILABLE else State.UNAVAILABLE)
+                } else {
+                    emit(State.UNAVAILABLE)
                 }
             }
         }
@@ -41,17 +49,5 @@ internal class PredictionWithdrawAvailability(
         if (state.value == State.UNAVAILABLE) probeAttempts.update { it + 1 }
     }
 
-    private suspend fun probeSupportedAssets(): State = bridgeRepository.refreshSupportedAssets().fold(
-        ifLeft = { State.UNAVAILABLE },
-        ifRight = { assets -> if (assets.any { it.isCollateral() }) State.AVAILABLE else State.UNAVAILABLE },
-    )
-
-    private fun PolymarketBridgeAsset.isCollateral(): Boolean = chainId == POLYGON_CHAIN_ID &&
-        tokenAddress.equals(PolymarketContracts.USDC_TOKEN_ADDRESS, ignoreCase = true)
-
     enum class State { LOADING, AVAILABLE, UNAVAILABLE }
-
-    private companion object {
-        val POLYGON_CHAIN_ID: String = PolymarketContracts.CHAIN_ID.toString()
-    }
 }
