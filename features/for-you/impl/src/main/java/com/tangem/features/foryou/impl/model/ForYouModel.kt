@@ -92,7 +92,7 @@ internal class ForYouModel @Inject constructor(
     paramsContainer: ParamsContainer,
     private val multiAccountStatusListSupplier: MultiAccountStatusListSupplier,
     yieldSupplyApyFlowUseCase: YieldSupplyApyFlowUseCase,
-    getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase,
+    private val getCoinIndicatorsUpdatesUseCase: GetCoinIndicatorsUpdatesUseCase,
     private val router: Router,
     override val dispatchers: CoroutineDispatcherProvider,
     private val getSelectedAppCurrencyUseCase: GetSelectedAppCurrencyUseCase,
@@ -468,9 +468,16 @@ internal class ForYouModel @Inject constructor(
     private fun claimIndicatorSymbols(symbols: Set<String>): Set<String> =
         symbols.filterTo(mutableSetOf()) { requestedIndicatorSymbols.add(it) }
 
+    /**
+     * A successful response is final even when it omits a symbol (the backend has no indicators for it). A failed
+     * request may still have stored some chunks, so only the symbols without a stored reading are released for retry.
+     */
     private suspend fun fetchClaimedIndicators(symbols: Set<String>) {
         val result = fetchCoinIndicatorsUseCase(symbols = symbols.sorted())
-        if (result.isLeft()) requestedIndicatorSymbols -= symbols
+        if (result.isLeft()) {
+            val stored = getCoinIndicatorsUpdatesUseCase().first().keys
+            requestedIndicatorSymbols -= symbols.filterNot { it in stored }.toSet()
+        }
     }
 
     private fun List<AccountCryptoCurrencyStatus>.otherAssetSymbols(): Set<String> = rankForYouAssets()

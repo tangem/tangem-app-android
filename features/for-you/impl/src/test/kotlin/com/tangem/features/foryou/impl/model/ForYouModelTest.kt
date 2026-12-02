@@ -479,13 +479,13 @@ internal class ForYouModelTest {
 
             // Assert
             val dropdown = model.uiState.value.periodDropdown!!
-            assertThat(dropdown.selectedLabel).isEqualTo(stringReference("24 hours"))
+            assertThat(dropdown.selectedLabel).isEqualTo(resourceReference(R.string.for_you_period_24_hours))
             assertThat(dropdown.menu.isSelectable).isTrue()
-            assertThat(dropdown.menu.selectedItems()).containsExactly(stringReference("24 hours"))
+            assertThat(dropdown.menu.selectedItems()).containsExactly(resourceReference(R.string.for_you_period_24_hours))
             assertThat(dropdown.menu.items().map { it.label }).containsExactly(
-                stringReference("24 hours"),
-                stringReference("Week"),
-                stringReference("Month"),
+                resourceReference(R.string.for_you_period_24_hours),
+                resourceReference(R.string.for_you_period_week),
+                resourceReference(R.string.for_you_period_month),
             ).inOrder()
         }
 
@@ -513,8 +513,8 @@ internal class ForYouModelTest {
 
             // Assert
             val dropdown = model.uiState.value.periodDropdown!!
-            assertThat(dropdown.selectedLabel).isEqualTo(stringReference("Week"))
-            assertThat(dropdown.menu.selectedItems()).containsExactly(stringReference("Week"))
+            assertThat(dropdown.selectedLabel).isEqualTo(resourceReference(R.string.for_you_period_week))
+            assertThat(dropdown.menu.selectedItems()).containsExactly(resourceReference(R.string.for_you_period_week))
             verify(exactly = 1) { analyticsEventHandler.send(ForYouAnalyticsEvent.FilterInterval(period = "Week")) }
         }
 
@@ -534,7 +534,7 @@ internal class ForYouModelTest {
 
             // Assert
             assertThat(model.uiState.value.periodDropdown!!.selectedLabel)
-                .isEqualTo(stringReference("Month"))
+                .isEqualTo(resourceReference(R.string.for_you_period_month))
         }
 
         @Test
@@ -727,6 +727,51 @@ internal class ForYouModelTest {
             assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, false)
             assertThat(titles.mapNotNull { it.badge }).isEmpty()
         }
+
+        @Test
+        fun `GIVEN successful response omits a symbol WHEN Other expanded again THEN it is final and not loading`() =
+            runTest {
+                // Arrange — the use case returns Right while the store has no reading for the symbols
+                stubTwelveAssets()
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                repeat(3) {
+                    (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                        .onItemClick?.invoke()
+                    advanceUntilIdle()
+                }
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+                val titles = model.uiState.value.portfolioReviewUM.otherRow().tokenList
+                    .map { (it as TangemTokenRowUM.Content).titleUM as TangemTokenRowUM.TitleUM.Content }
+                assertThat(titles.map { it.isBadgeLoading }).containsExactly(false, false)
+            }
+
+        @Test
+        fun `GIVEN fetch failed after storing part of the symbols WHEN Other expanded again THEN only the rest is retried`() =
+            runTest {
+                // Arrange — A11 was stored by a successful chunk, A12 was not
+                stubTwelveAssets()
+                every { getCoinIndicatorsUpdatesUseCase() } returns
+                    MutableStateFlow(mapOf("A11" to CoinIndicators(symbol = "A11", readings = emptyList())))
+                coEvery { fetchCoinIndicatorsUseCase(otherSymbols, any()) } returns RuntimeException("chunk").left()
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act — expand (partially fails), collapse, expand again
+                repeat(3) {
+                    (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                        .onItemClick?.invoke()
+                    advanceUntilIdle()
+                }
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(otherSymbols, any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(listOf("A12"), any()) }
+            }
 
         @Test
         fun `GIVEN only zero balances and toggle on WHEN advanced THEN displayed asset symbols are fetched`() =

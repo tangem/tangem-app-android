@@ -77,7 +77,7 @@ internal class DefaultMarketIndicatorsRepository(
         }
     }
 
-    private suspend inline fun <T> catchKeepingCancellation(block: () -> T): Either<Throwable, T> {
+    private inline fun <T> catchKeepingCancellation(block: () -> T): Either<Throwable, T> {
         return Either.catch { block() }.onLeft { if (it is CancellationException) throw it }
     }
 

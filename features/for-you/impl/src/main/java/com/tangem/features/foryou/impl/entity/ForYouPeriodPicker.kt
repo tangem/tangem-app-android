@@ -5,7 +5,8 @@ import com.tangem.core.ui.ds2.menu.TangemMenu
 import com.tangem.core.ui.ds2.menu.tangemMenuUi
 import com.tangem.core.ui.ds2.segmentedcontrol.TangemSegmentedControl
 import com.tangem.core.ui.extensions.TextReference
-import com.tangem.core.ui.extensions.stringReference
+import com.tangem.core.ui.extensions.resourceReference
+import com.tangem.features.foryou.impl.R
 import com.tangem.features.foryou.model.ForYouPeriod
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -39,7 +40,7 @@ internal data class ForYouPeriodDropdownUM(
 internal fun forYouPeriodDropdown(selected: ForYouPeriod, onClick: (ForYouPeriod) -> Unit): ForYouPeriodDropdownUM {
     return ForYouPeriodDropdownUM(
         selectedLabel = selected.dropdownTitle(),
-        contentDescription = stringReference("$PERIOD_FILTER_NAME, ${selected.dropdownLabel()}"),
+        contentDescription = selected.dropdownTitle(),
         menu = tangemMenuUi(isSelectable = true) {
             ForYouPeriod.entries.forEach { period ->
                 item(label = period.dropdownTitle(), isSelected = period == selected) { onClick(period) }
@@ -48,14 +49,10 @@ internal fun forYouPeriodDropdown(selected: ForYouPeriod, onClick: (ForYouPeriod
     )
 }
 
-private fun ForYouPeriod.dropdownTitle(): TextReference = stringReference(dropdownLabel())
-
-// TODO localise ([REDACTED_TASK_KEY])
-private const val PERIOD_FILTER_NAME = "Period"
-
-// TODO localise ([REDACTED_TASK_KEY])
-private fun ForYouPeriod.dropdownLabel(): String = when (this) {
-    ForYouPeriod.Day -> "24 hours"
-    ForYouPeriod.Week -> "Week"
-    ForYouPeriod.Month -> "Month"
-}
+private fun ForYouPeriod.dropdownTitle(): TextReference = resourceReference(
+    when (this) {
+        ForYouPeriod.Day -> R.string.for_you_period_24_hours
+        ForYouPeriod.Week -> R.string.for_you_period_week
+        ForYouPeriod.Month -> R.string.for_you_period_month
+    },
+)
