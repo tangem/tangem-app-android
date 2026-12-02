@@ -110,8 +110,28 @@ internal class CreateAndSendSolanaGaslessTransactionUseCaseTest {
         coVerify(exactly = 1) { repository.sign(any(), any(), any(), any(), any(), any()) }
     }
 
+    @Test
+    fun `GIVEN wallet not linked and user closes the link sheet WHEN invoke THEN returns UserCancelled without resubmit`() =
+        runTest {
+            // Arrange
+            givenSignedAndRejected(error = SolanaGaslessError.WalletNotLinked)
+            coEvery { ensureWalletLinkedUseCase.requestIfNeeded(userWallet) } returns
+                EnsureWalletLinkedUseCase.Result.Dismissed
+
+            // Act
+            val actual = useCase(userWallet, txData, fee)
+
+            // Assert
+            assertThat(actual).isEqualTo(SendTransactionError.UserCancelledError.left())
+            coVerify(exactly = 1) { repository.submit(any(), any(), any()) }
+        }
+
     @ParameterizedTest
-    @EnumSource(value = EnsureWalletLinkedUseCase.Result::class, names = ["Linked"], mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(
+        value = EnsureWalletLinkedUseCase.Result::class,
+        names = ["Linked", "Dismissed"],
+        mode = EnumSource.Mode.EXCLUDE,
+    )
     fun `GIVEN wallet not linked and not linked again WHEN invoke THEN returns WalletNotLinked without resubmit`(
         linkResult: EnsureWalletLinkedUseCase.Result,
     ) = runTest {
