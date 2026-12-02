@@ -681,7 +681,7 @@ internal class SubmitPredictionClaimInteractorTest {
 
             // Assert
             assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
-            assertThat(heldBeforeDeadline).isEqualTo(Busy.CLAIM)
+            assertThat(heldBeforeDeadline).isEqualTo(Busy.UNCONFIRMED_CLAIM)
             assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
         }
 
@@ -772,7 +772,7 @@ internal class SubmitPredictionClaimInteractorTest {
             }
 
         @Test
-        fun `GIVEN an earlier claim holds the wallet WHEN claimed THEN it is Unconfirmed and nothing is signed`() =
+        fun `GIVEN an accepted claim is settling WHEN another position is claimed THEN it is WalletBusy and not signed`() =
             runTest {
                 // Arrange
                 val lock = lock()
@@ -788,14 +788,14 @@ internal class SubmitPredictionClaimInteractorTest {
                 val actual = interactor.claim(params())
 
                 // Assert
-                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.CLAIM).left())
                 coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
                 coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
                 earlier.await()
             }
 
         @Test
-        fun `GIVEN an earlier claim holds the wallet WHEN resubmitted THEN it is Unconfirmed and nothing is submitted`() =
+        fun `GIVEN an accepted claim is settling WHEN another batch is resubmitted THEN it is WalletBusy and not sent`() =
             runTest {
                 // Arrange
                 val lock = lock()
@@ -811,9 +811,69 @@ internal class SubmitPredictionClaimInteractorTest {
                 val actual = interactor.resubmit(params(), signedBatch())
 
                 // Assert
-                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(actual).isEqualTo(PredictionClaimFailure.WalletBusy(Busy.CLAIM).left())
                 coVerify(exactly = 1) { redeemRepository.submit(any(), any()) }
                 earlier.await()
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend is rejected WHEN claimed THEN the wallet is held as UNCONFIRMED_CLAIM`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.UNCONFIRMED_CLAIM)
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend was rejected WHEN claimed again THEN it is Unconfirmed and not signed`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+                interactor.claim(params())
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                coVerify(exactly = 1) { signer.signRelayedBatch(any(), any()) }
+                coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN an unanswered resend was rejected WHEN resubmitted THEN it is Unconfirmed and not sent`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.RelayerRejected(detail = "nonce already used").left(),
+                )
+                interactor.claim(params())
+
+                // Act
+                val actual = interactor.resubmit(params(), signedBatch())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                coVerify(exactly = 2) { redeemRepository.submit(any(), any()) }
             }
 
         @Test
@@ -975,14 +1035,14 @@ internal class SubmitPredictionClaimInteractorTest {
             private fun provideTestModels() = listOf(
                 SubmitErrorModel(
                     error = PolymarketRedeemError.InvalidRequest(detail = "bad"),
-                    expectedHeldBy = Busy.CLAIM,
+                    expectedHeldBy = Busy.UNCONFIRMED_CLAIM,
                 ),
-                SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(error = PolymarketRedeemError.Unauthorized, expectedHeldBy = Busy.UNCONFIRMED_CLAIM),
                 SubmitErrorModel(error = PolymarketRedeemError.WalletNotAuthorized, expectedHeldBy = null),
-                SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = Busy.CLAIM),
+                SubmitErrorModel(error = PolymarketRedeemError.NotFound, expectedHeldBy = Busy.UNCONFIRMED_CLAIM),
                 SubmitErrorModel(
                     error = PolymarketRedeemError.RelayerRejected(detail = "nonce already used"),
-                    expectedHeldBy = Busy.CLAIM,
+                    expectedHeldBy = Busy.UNCONFIRMED_CLAIM,
                 ),
             )
         }

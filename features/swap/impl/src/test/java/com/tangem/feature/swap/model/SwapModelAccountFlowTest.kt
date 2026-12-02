@@ -2331,7 +2331,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Arrange
             val prepared = stubUnlinkedWithdrawal()
             coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true) } returns
                 mockk<PredictionWithdrawalReceipt>().right()
             every { swapTransferStateBuilder.createPredictionWithdrawalSentState(any(), any()) } answers { firstArg() }
             val model = createPredictionWithdrawModel()
@@ -2344,7 +2344,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             coVerifyOrder {
                 submitPredictionWithdrawalInteractor.confirm(prepared)
                 polymarketWalletRelinker.relink(userWalletId)
-                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue)
+                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true)
                 predictionWithdrawalTracker.track(userWalletId)
             }
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.confirm(any()) }
@@ -2369,7 +2369,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
             // Assert
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.confirm(any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any(), any()) }
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
             verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
@@ -2383,7 +2383,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Arrange
             stubUnlinkedWithdrawal()
             coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true) } returns
                 PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
             val model = createPredictionWithdrawModel()
 
@@ -2392,7 +2392,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             advanceUntilIdle()
 
             // Assert
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(any(), any(), any()) }
             verify(exactly = 1) { polymarketWalletRelinker.stopAsking(userWalletId) }
             coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
@@ -2415,7 +2415,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
 
             // Assert
             coVerify(exactly = 0) { polymarketWalletRelinker.relink(any()) }
-            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any()) }
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.resend(any(), any(), any()) }
             coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
             verify(exactly = 1) { messageSender.send(any()) }
             model.onDestroy()
@@ -2449,7 +2449,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Arrange
             stubUnlinkedWithdrawal()
             coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true) } returns
                 PredictionWithdrawalFailure.Rejected(
                     PredictionWithdrawError.NonceTaken(detail = "A different withdrawal with nonce 9"),
                 ).left()
@@ -2463,9 +2463,36 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             val alert = slot<DialogMessage>()
             verify(exactly = 1) { messageSender.send(capture(alert)) }
             assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.prediction_withdraw_in_progress_message))
-            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) }
+            coVerify(exactly = 1) { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true) }
             verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
             verify(exactly = 0) { router.replaceAll(SwapRoute.Success) }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN the relinked resend is rejected by the relayer WHEN confirmed THEN the generic alert is shown`() =
+        runTest {
+            // Arrange
+            stubUnlinkedWithdrawal()
+            coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
+            coEvery {
+                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true)
+            } returns PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.RelayerRejected(detail = null)).left()
+            val model = createPredictionWithdrawModel()
+
+            // Act
+            model.uiState.swapButton.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            val alert = slot<DialogMessage>()
+            verify(exactly = 1) { messageSender.send(capture(alert)) }
+            assertThat(alert.captured.message).isEqualTo(resourceReference(R.string.common_unknown_error))
+            coVerify(exactly = 1) {
+                submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true)
+            }
+            coVerify(exactly = 0) { submitPredictionWithdrawalInteractor.discardUnsent(any()) }
+            verify(exactly = 0) { predictionWithdrawalTracker.track(any()) }
             model.onDestroy()
         }
 
@@ -2475,7 +2502,7 @@ internal class SwapModelAccountFlowTest : SwapModelTestBase() {
             // Arrange
             stubUnlinkedWithdrawal()
             coEvery { polymarketWalletRelinker.relink(userWalletId) } returns true
-            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue) } returns
+            coEvery { submitPredictionWithdrawalInteractor.resend(userWalletId, userWalletId.stringValue, followsRefusal = true) } returns
                 PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.Conflict(detail = "not deployed")).left()
             val model = createPredictionWithdrawModel()
 
