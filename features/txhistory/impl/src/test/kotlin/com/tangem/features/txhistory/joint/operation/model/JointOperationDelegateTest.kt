@@ -216,7 +216,7 @@ internal class JointOperationDelegateTest {
         // Assert
         assertThat(values).containsExactly(
             JointOperationSnapshot.Finished(
-                tx = JointOperationTx(
+                tx = JointOperationTx.Transfer(
                     operation = finishedOperation,
                     transfer = JointOperationTransfer(currency = jointCurrency, intent = TRANSFER_INTENT),
                     txInfo = null,

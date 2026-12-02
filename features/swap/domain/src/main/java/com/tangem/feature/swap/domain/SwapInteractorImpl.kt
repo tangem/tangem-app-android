@@ -43,6 +43,7 @@ import com.tangem.domain.tangempay.TangemPayWithdrawExchangeState
 import com.tangem.domain.tangempay.usecase.recents.RecordTokenTransferFromSwapUseCase
 import com.tangem.domain.quotes.QuotesRepository
 import com.tangem.domain.quotes.multi.MultiQuoteStatusFetcher
+import com.tangem.domain.swap.maxFeeCoverageAmount
 import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.domain.swap.models.SwapSourceAmountScale
 import com.tangem.domain.swap.models.SwapTxType
@@ -226,7 +227,7 @@ internal class SwapInteractorImpl @Inject constructor(
     ): Boolean {
         if (fromSwapCurrencyStatus.currency !is CryptoCurrency.Token) return true
         if (!fromSwapCurrencyStatus.isYieldSwapActive) return true
-        if (resolveSendInsteadOfYieldSwap(fromSwapCurrencyStatus, swapData) != null) return true
+        if (fromSwapCurrencyStatus.sendInsteadOfYieldSwap(swapData) != null) return true
         val dexTransaction = swapData.transaction as? ExpressTransactionModel.DEX ?: return true
 
         val spender = dexTransaction.allowanceContract
@@ -240,26 +241,6 @@ internal class SwapInteractorImpl @Inject constructor(
             )
         }
         return isAllowed
-    }
-
-    /**
-     * The provider's plain ERC-20 transfer to be performed by the yield module via `send()` instead of
-     * being wrapped into its `swap()`, or `null` when that substitution does not apply: a non-yield
-     * swap, a coin, a flow with no provider call data, or genuine swap call data.
-     *
-     * A decodable transfer can only mean the send path here, because [isYieldPayloadConsistent] has
-     * already refused every payload where the destination and the call data disagree — see the gate in
-     * [loadDexSwapDataNoFee], the single place a payload enters the quote state.
-     */
-    private fun resolveSendInsteadOfYieldSwap(
-        fromSwapCurrencyStatus: SwapCurrencyStatus,
-        swapData: SwapDataModel?,
-    ): TransferERC20TokenCallData? {
-        if (fromSwapCurrencyStatus.currency !is CryptoCurrency.Token) return null
-        if (!fromSwapCurrencyStatus.isYieldSwapActive) return null
-        val dexTransaction = swapData?.transaction as? ExpressTransactionModel.DEX ?: return null
-
-        return TransferERC20TokenCallData(dexTransaction.txData)
     }
 
     /**
@@ -918,7 +899,7 @@ internal class SwapInteractorImpl @Inject constructor(
             return SwapTransactionState.DemoMode
         }
 
-        val yieldSendData = resolveSendInsteadOfYieldSwap(fromSwapCurrencyStatus, swapData)
+        val yieldSendData = fromSwapCurrencyStatus.sendInsteadOfYieldSwap(swapData)
         val resolvedExecutionFlow = resolveSwapDataFlow(swapProvider, swapData, yieldSendData)
 
         return when (resolvedExecutionFlow) {
@@ -1941,7 +1922,7 @@ internal class SwapInteractorImpl @Inject constructor(
             raise(GetFeeError.UnknownError)
         }
 
-        val yieldSendData = resolveSendInsteadOfYieldSwap(fromStatus, swapData)
+        val yieldSendData = fromStatus.sendInsteadOfYieldSwap(swapData)
         val resolvedFlow = resolveQuoteFlow(quotesLoadedState.swapProvider, txType, yieldSendData)
 
         return when (resolvedFlow) {
@@ -2341,8 +2322,7 @@ internal class SwapInteractorImpl @Inject constructor(
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = nativeFee,
             selectedFeeToken = fee.selectedFeeToken,
-            provider = state.swapProvider,
-            txType = state.txType,
+            flow = state.quoteFlow,
         )
         // The fee check fails even for a zero fee on an empty SOL balance, which the sponsor makes irrelevant;
         // an amount that does not fit still stands
@@ -2415,8 +2395,7 @@ internal class SwapInteractorImpl @Inject constructor(
             reduceBalanceBy = lastReducedBalanceBy,
             feeValue = userPaidFee,
             selectedFeeToken = null,
-            provider = state.swapProvider,
-            txType = state.txType,
+            flow = state.quoteFlow,
         )
         return if (userPaidStatus is SwapBalanceStatus.InsufficientFee) {
             SponsoredFeeAvailability.Preferred
@@ -2425,11 +2404,33 @@ internal class SwapInteractorImpl @Inject constructor(
         }
     }
 
+    private suspend fun feeCoveredAmount(
+        fromSwapCurrencyStatus: SwapCurrencyStatus,
+        amount: SwapAmount,
+        amountSubtractFee: SwapAmount,
+        feeValue: BigDecimal,
+    ): SwapAmount {
+        val decimals = fromSwapCurrencyStatus.currency.decimals
+        val value = maxFeeCoverageAmount(
+            quoted = amount.value,
+            fitsBesideFee = amountSubtractFee.value,
+            fee = feeValue,
+            decimals = decimals,
+            rentExemption = rentExemption(fromSwapCurrencyStatus),
+        )
+        return if (value.compareTo(amount.value) == 0) amount else SwapAmount(value = value, decimals = decimals)
+    }
+
+    private suspend fun rentExemption(fromSwapCurrencyStatus: SwapCurrencyStatus): BigDecimal? {
+        val coin = fromSwapCurrencyStatus.currency as? CryptoCurrency.Coin ?: return null
+        return walletManagersFacade.getRentInfo(fromSwapCurrencyStatus.userWalletId, coin.network)?.exemptionAmount
+    }
+
     /**
      * Decision tree (matches the user-approved derivation table plus the implicit Token-fee sub-case):
      *  1. `Included` from `getIncludeFeeInAmountInternal` ⇒ [SwapBalanceStatus.FeeAdjustedAmount]. CEX only.
      *     With [SwapFeatureToggles.isMaxFeeCoverageEnabled] it is judged on [enteredAmount], so a quote already cut
-     *     by the fee stays cut, and the cut rounds down to the token's decimals.
+     *     by the fee stays cut, and the cut rounds down to the token's decimals. DEX is covered too, with headroom.
      *  2. `!isBalanceEnough` (from-token balance can't cover the amount itself) ⇒
      *     [SwapBalanceStatus.InsufficientAmount].
      *  3. `feeBalanceState is NotEnough` ⇒ [SwapBalanceStatus.InsufficientFee]. This catches:
@@ -2451,10 +2452,9 @@ internal class SwapInteractorImpl @Inject constructor(
         reduceBalanceBy: BigDecimal,
         feeValue: BigDecimal,
         selectedFeeToken: CryptoCurrencyStatus?,
-        provider: SwapProvider,
-        txType: ExpressTxType?,
+        flow: ResolvedFlow,
     ): SwapBalanceStatus {
-        when (resolveQuoteFlow(provider, txType)) {
+        when (flow) {
             ResolvedFlow.CexLike -> {
                 val isMaxFeeCoverage = swapFeatureToggles.isMaxFeeCoverageEnabled
                 val includeStatus = getIncludeFeeInAmountInternal(
@@ -2475,7 +2475,24 @@ internal class SwapInteractorImpl @Inject constructor(
                     return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = adjustedAmount)
                 }
             }
-            ResolvedFlow.DexLike -> Unit
+            ResolvedFlow.DexLike -> if (swapFeatureToggles.isMaxFeeCoverageEnabled) {
+                val includeStatus = getIncludeFeeInAmountInternal(
+                    fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                    amount = enteredAmount,
+                    reduceBalanceBy = reduceBalanceBy,
+                    feeValue = feeValue,
+                    selectedFeeToken = selectedFeeToken,
+                )
+                if (includeStatus is IncludeFeeInAmountInternal.Included) {
+                    val adjustedAmount = feeCoveredAmount(
+                        fromSwapCurrencyStatus = fromSwapCurrencyStatus,
+                        amount = amount,
+                        amountSubtractFee = includeStatus.amountSubtractFee,
+                        feeValue = feeValue,
+                    )
+                    return SwapBalanceStatus.FeeAdjustedAmount(adjustedAmount = adjustedAmount)
+                }
+            }
         }
 
         val isAmountAlone = isBalanceEnough(fromSwapCurrencyStatus, amount, fee = feeValue)

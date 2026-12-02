@@ -248,7 +248,7 @@ internal class JointOperationDelegate @Inject constructor(
         ) ?: return null
 
         return JointOperationSnapshot.Finished(
-            tx = JointOperationTx(operation = operation, transfer = transfer, txInfo = null),
+            tx = JointOperationTx.Transfer(operation = operation, transfer = transfer, txInfo = null),
             signatures = finishedSigners.signatures(jointAccount = jointAccount, operation = operation),
         )
     }

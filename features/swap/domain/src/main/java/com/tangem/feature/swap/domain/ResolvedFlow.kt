@@ -1,8 +1,12 @@
 package com.tangem.feature.swap.domain
 
 import com.tangem.blockchain.blockchains.ethereum.tokenmethods.TransferERC20TokenCallData
+import com.tangem.domain.models.currency.CryptoCurrency
+import com.tangem.domain.swap.models.SwapCurrencyStatus
 import com.tangem.feature.swap.domain.models.domain.ExchangeProviderType
+import com.tangem.feature.swap.domain.models.domain.ExpressTransactionModel
 import com.tangem.feature.swap.domain.models.domain.ExpressTxType
+import com.tangem.feature.swap.domain.models.domain.SwapDataModel
 import com.tangem.feature.swap.domain.models.domain.SwapProvider
 import com.tangem.feature.swap.domain.models.ui.SwapState
 
@@ -30,5 +34,27 @@ fun resolveQuoteFlow(
     }
 }
 
+/**
+ * The provider's plain ERC-20 transfer to be performed by the yield module via `send()` instead of
+ * being wrapped into its `swap()`, or `null` when that substitution does not apply: a non-yield
+ * swap, a coin, a flow with no provider call data, or genuine swap call data.
+ *
+ * A decodable transfer can only mean the send path here, because `isYieldPayloadConsistent` has
+ * already refused every payload where the destination and the call data disagree — see the gate in
+ * `loadDexSwapDataNoFee`, the single place a payload enters the quote state.
+ */
+fun SwapCurrencyStatus.sendInsteadOfYieldSwap(swapData: SwapDataModel?): TransferERC20TokenCallData? {
+    if (currency !is CryptoCurrency.Token) return null
+    if (!isYieldSupplyActive) return null
+    val dexTransaction = swapData?.transaction as? ExpressTransactionModel.DEX ?: return null
+
+    return TransferERC20TokenCallData(dexTransaction.txData)
+}
+
+/** Matches the flow `SwapInteractor.loadSwapFee` prices the fee with, a yield-module send included. */
 val SwapState.QuotesLoadedState.quoteFlow: ResolvedFlow
-    get() = resolveQuoteFlow(swapProvider, txType)
+    get() = resolveQuoteFlow(
+        provider = swapProvider,
+        quoteTxType = txType,
+        sendInsteadOfYieldSwap = fromTokenInfo.swapCurrencyStatus.sendInsteadOfYieldSwap(swapDataModel),
+    )

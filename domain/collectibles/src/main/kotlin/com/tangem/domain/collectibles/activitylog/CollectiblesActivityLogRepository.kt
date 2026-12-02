@@ -2,9 +2,9 @@ package com.tangem.domain.collectibles.activitylog
 
 import arrow.core.Either
 import com.tangem.domain.collectibles.models.CollectibleActivityEvent
+import com.tangem.domain.collectibles.models.CollectibleActivityEventsPage
 import com.tangem.domain.collectibles.models.CollectiblesError
 import com.tangem.domain.models.wallet.UserWalletId
-import java.time.Instant
 
 interface CollectiblesActivityLogRepository {
 
@@ -14,11 +14,12 @@ interface CollectiblesActivityLogRepository {
         batchSize: Int,
     ): CollectibleVaultTransfersBatchFlow
 
-    /** The backend's events no older than [from], or all of them when it is `null`. */
-    suspend fun getHistoryEvents(
+    /** One page of the backend's events, starting at [cursor], or at the newest when it is `null`. */
+    suspend fun getHistoryEventsPage(
         userWalletId: UserWalletId,
-        from: Instant?,
-    ): Either<CollectiblesError, List<CollectibleActivityEvent>>
+        cursor: String?,
+        limit: Int,
+    ): Either<CollectiblesError, CollectibleActivityEventsPage>
 
     /** The newest events as the log last showed them, kept on disk; `null` when the log was never loaded. */
     suspend fun getCachedEvents(userWalletId: UserWalletId): List<CollectibleActivityEvent>?

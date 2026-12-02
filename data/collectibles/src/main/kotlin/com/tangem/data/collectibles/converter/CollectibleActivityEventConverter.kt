@@ -20,6 +20,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 fromAddress = value.address ?: return null,
             )
@@ -27,6 +28,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 toAddress = value.address ?: return null,
             )
@@ -34,6 +36,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 machineName = value.machineName ?: return null,
             )
@@ -41,6 +44,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 machineName = value.machineName ?: return null,
             )
@@ -48,6 +52,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 card = card ?: return null,
             )
@@ -55,6 +60,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 amount = amount ?: return null,
                 card = card ?: return null,
             )
@@ -62,6 +68,7 @@ internal object CollectibleActivityEventConverter : Converter<EventDTO, Collecti
                 id = value.id,
                 occurredAt = occurredAt,
                 txId = value.txId,
+                txHash = value.txHash,
                 card = card ?: return null,
                 insuredValue = value.insuredValue?.toBigDecimalOrNull(),
             )

@@ -11,7 +11,7 @@ fun mergeCollectibleActivity(
     transfers: List<CollectibleVaultTransfer>,
     historyEvents: List<CollectibleActivityEvent>,
 ): List<CollectibleActivityEvent> {
-    val claimedHashes = historyEvents.mapTo(mutableSetOf(), CollectibleActivityEvent::txId)
+    val claimedHashes = historyEvents.mapTo(mutableSetOf(), CollectibleActivityEvent::txHash)
     val unclaimed = transfers
         .filterNot { transfer -> transfer.txHash in claimedHashes }
         .map(CollectibleVaultTransfer::toActivityEvent)
@@ -23,6 +23,7 @@ private fun CollectibleVaultTransfer.toActivityEvent(): CollectibleActivityEvent
         id = txHash,
         occurredAt = occurredAt,
         txId = txHash,
+        txHash = txHash,
         amount = amount,
         toAddress = counterpartyAddress,
     )
@@ -31,6 +32,7 @@ private fun CollectibleVaultTransfer.toActivityEvent(): CollectibleActivityEvent
         id = txHash,
         occurredAt = occurredAt,
         txId = txHash,
+        txHash = txHash,
         amount = amount,
         fromAddress = counterpartyAddress,
     )

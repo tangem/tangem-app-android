@@ -23,6 +23,16 @@ interface AnalyticsUserIdHandler {
     fun clearUserId()
 }
 
+/**
+ * Tracks sign-in sessions for [com.tangem.core.analytics.models.OncePerSignInSessionEvent]s: a session starts on app
+ * start and when the user leaves the lock screen, and ends when the lock screen is shown.
+ */
+interface AnalyticsSessionHandler {
+    fun onLockScreenShown()
+
+    fun onSignedIn()
+}
+
 interface AnalyticsUserPropertiesHandler {
     fun setUserProperties(properties: Map<String, String>)
 }
