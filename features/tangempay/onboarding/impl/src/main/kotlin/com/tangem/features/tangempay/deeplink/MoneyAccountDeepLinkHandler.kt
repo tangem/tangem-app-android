@@ -1,7 +1,5 @@
 package com.tangem.features.tangempay.deeplink
 
-import com.tangem.core.navigation.Router
-import com.tangem.core.navigation.FeatureEntry
 import com.tangem.core.navigation.deeplink.DeepLinkHandler
 import com.tangem.core.navigation.deeplink.DeepLinkRequest
 import com.tangem.domain.common.wallets.UserWalletsListRepository
@@ -21,7 +19,6 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
     private val userWalletsListRepository: UserWalletsListRepository,
     private val moneyAccountStatusFetcher: MoneyAccountStatusFetcher,
     private val moneyAccountStatusSupplier: MoneyAccountStatusSupplier,
-    private val onboardDeepLinkHandler: DefaultTangemPayOnboardDeepLinkHandler,
 ) : DeepLinkHandler {
 
     override fun handle(request: DeepLinkRequest) {
@@ -32,14 +29,13 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
         request.scope.launch {
             val userWallet = userWalletsListRepository.selectedUserWalletSync()
             if (userWallet == null || userWallet.isLocked) {
-                onboardDeepLinkHandler.handle(request)
+                request.openTangemPayOnboarding()
                 return@launch
             }
 
             when (loadStatus(userWallet.walletId)) {
-                is MoneyAccountStatusValue.Account -> openOnTopOfWallet(
-                    router = request.router,
-                    route = MoneyAccountDetailsFeatureEntry(userWalletId = userWallet.walletId),
+                is MoneyAccountStatusValue.Account -> request.router.pushOnTopOfWallet(
+                    MoneyAccountDetailsFeatureEntry(userWalletId = userWallet.walletId),
                 )
                 is MoneyAccountStatusValue.Onboarding -> {
                     TangemLogger.i("$TAG: activation in progress, returning to the wallet")
@@ -48,7 +44,7 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
                 MoneyAccountStatusValue.Empty,
                 is MoneyAccountStatusValue.Error,
                 null,
-                -> onboardDeepLinkHandler.handle(request)
+                -> request.openTangemPayOnboarding()
             }
         }
     }
@@ -56,13 +52,6 @@ internal class MoneyAccountDeepLinkHandler @Inject constructor(
     private suspend fun loadStatus(userWalletId: UserWalletId): MoneyAccountStatusValue? {
         moneyAccountStatusFetcher(userWalletId)
         return moneyAccountStatusSupplier(userWalletId).firstOrNull()?.value
-    }
-
-    private fun openOnTopOfWallet(router: Router, route: FeatureEntry) {
-        router.popTo(
-            route = WalletFeatureEntry,
-            onComplete = { router.push(route) },
-        )
     }
 
     companion object {
