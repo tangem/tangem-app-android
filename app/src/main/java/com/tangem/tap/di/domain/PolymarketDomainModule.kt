@@ -27,6 +27,7 @@ import com.tangem.domain.polymarket.interactor.ReconcilePolymarketSessionKeysInt
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
 import com.tangem.domain.polymarket.PredictionDepositAddressWriter
 import com.tangem.domain.polymarket.PredictionDepositRequisitesStore
+import com.tangem.domain.polymarket.interactor.ReconcilePredictionDepositsInteractor
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
 import com.tangem.domain.polymarket.interactor.RunPolymarketOnboardingInteractor
 import com.tangem.domain.polymarket.interactor.SignPolymarketSessionKeyBatchesInteractor
@@ -484,6 +485,20 @@ internal object PolymarketDomainModule {
         deriveAddresses: DerivePolymarketAddressesUseCase,
     ): GetPredictionWithdrawSourceStatusUseCase = GetPredictionWithdrawSourceStatusUseCase(
         deriveAddresses = deriveAddresses,
+    )
+
+    @Provides
+    @Singleton
+    fun provideReconcilePredictionDepositsInteractor(
+        activityRepository: PolymarketActivityRepository,
+        deriveAddresses: DerivePolymarketAddressesUseCase,
+        checkGeoblock: CheckPolymarketGeoblockUseCase,
+        appScope: AppCoroutineScope,
+    ): ReconcilePredictionDepositsInteractor = ReconcilePredictionDepositsInteractor(
+        activityRepository = activityRepository,
+        deriveAddresses = deriveAddresses,
+        checkGeoblock = checkGeoblock,
+        appScope = appScope,
     )
 
     @Provides
