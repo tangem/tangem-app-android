@@ -113,6 +113,8 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
 
 - Only BFF-served redeem calls that `PredictionRedeemCallValidator` accepted are signed; a position without a known
   `version` is never claimed.
+- A claim holds the deposit wallet from its send until `CONFIRMED`/`FAILED`, an answered refusal
+  (`WALLET_NOT_AUTHORIZED` even after an unanswered copy) or its deadline; a repeated claim meanwhile gets `WalletBusy`.
 
 ## Funds
 
