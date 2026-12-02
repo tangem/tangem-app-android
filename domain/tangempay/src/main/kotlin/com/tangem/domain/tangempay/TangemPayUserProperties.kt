@@ -2,7 +2,7 @@ package com.tangem.domain.tangempay
 
 import com.tangem.domain.models.account.TangemPayCustomerTariffPlan
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 
 object TangemPayUserProperties {
@@ -10,7 +10,7 @@ object TangemPayUserProperties {
     fun of(summary: CustomerSummary): Map<String, String> = buildMap {
         summary.kycStatus.toValue()?.let { put("pay_kyc_status", it) }
         summary.paymentAccount.activation.toValue()?.let { put("pay_card_status", it) }
-        summary.moneyAccount.activation.toValue()?.let { put("pay_account_status", it) }
+        summary.moneyAccountUsd.activation.toValue()?.let { put("pay_account_status", it) }
     }
 
     fun of(tariffPlan: TangemPayCustomerTariffPlan?): Map<String, String> = mapOf(
@@ -52,21 +52,21 @@ object TangemPayUserProperties {
         PaymentAccount.Activation.Status.UNKNOWN -> null
     }
 
-    private fun MoneyAccount.Activation.toValue(): String? = when (status) {
-        MoneyAccount.Activation.Status.NOT_STARTED -> "not_started"
-        MoneyAccount.Activation.Status.UNAVAILABLE -> "not_available"
-        MoneyAccount.Activation.Status.PROCESSING -> {
-            if (step == MoneyAccount.Activation.Step.AWAITING_KYC) "under_review" else "issuing"
+    private fun MoneyAccountUsd.Activation.toValue(): String? = when (status) {
+        MoneyAccountUsd.Activation.Status.NOT_STARTED -> "not_started"
+        MoneyAccountUsd.Activation.Status.UNAVAILABLE -> "not_available"
+        MoneyAccountUsd.Activation.Status.PROCESSING -> {
+            if (step == MoneyAccountUsd.Activation.Step.AWAITING_KYC) "under_review" else "issuing"
         }
-        MoneyAccount.Activation.Status.FAILED -> when (failureReason) {
-            MoneyAccount.Activation.FailureReason.RAIN_REJECTED -> "verification_declined"
-            MoneyAccount.Activation.FailureReason.TECHNICAL,
-            MoneyAccount.Activation.FailureReason.UNKNOWN,
+        MoneyAccountUsd.Activation.Status.FAILED -> when (failureReason) {
+            MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED -> "verification_declined"
+            MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
+            MoneyAccountUsd.Activation.FailureReason.UNKNOWN,
             null,
             -> "failed"
         }
-        MoneyAccount.Activation.Status.COMPLETED -> "active"
-        MoneyAccount.Activation.Status.DEACTIVATED -> "closed"
-        MoneyAccount.Activation.Status.UNKNOWN -> null
+        MoneyAccountUsd.Activation.Status.COMPLETED -> "active"
+        MoneyAccountUsd.Activation.Status.DEACTIVATED -> "closed"
+        MoneyAccountUsd.Activation.Status.UNKNOWN -> null
     }
 }

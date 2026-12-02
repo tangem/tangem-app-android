@@ -36,15 +36,21 @@ internal class GetTangemPayProductsAvailabilityForCountryUseCaseTest {
         coEvery {
             checkTangemPayEligibilityUseCase(TangemPayProduct.PAYMENT_ACCOUNT, COUNTRY_CODE, REGION_CODE)
         } returns eligibility(isAvailable = false).right()
+        coEvery {
+            checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT_EUR, COUNTRY_CODE, REGION_CODE)
+        } returns eligibility(isAvailable = true).right()
 
         // Act
         val actual = useCase(countryCode = COUNTRY_CODE, regionCode = REGION_CODE)
 
         // Assert
-        assertThat(actual).isEqualTo(setOf(TangemPayProduct.BANKING_ACCOUNT).right())
+        assertThat(actual).isEqualTo(
+            setOf(TangemPayProduct.BANKING_ACCOUNT, TangemPayProduct.BANKING_ACCOUNT_EUR).right(),
+        )
         coVerify(exactly = 1) {
             checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT, COUNTRY_CODE, REGION_CODE)
             checkTangemPayEligibilityUseCase(TangemPayProduct.PAYMENT_ACCOUNT, COUNTRY_CODE, REGION_CODE)
+            checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT_EUR, COUNTRY_CODE, REGION_CODE)
         }
     }
 
@@ -56,6 +62,9 @@ internal class GetTangemPayProductsAvailabilityForCountryUseCaseTest {
         } returns TangemPayApiError.Unspecified.left()
         coEvery {
             checkTangemPayEligibilityUseCase(TangemPayProduct.PAYMENT_ACCOUNT, COUNTRY_CODE, REGION_CODE)
+        } returns eligibility(isAvailable = true).right()
+        coEvery {
+            checkTangemPayEligibilityUseCase(TangemPayProduct.BANKING_ACCOUNT_EUR, COUNTRY_CODE, REGION_CODE)
         } returns eligibility(isAvailable = true).right()
 
         // Act

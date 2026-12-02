@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.StatusSource
 import com.tangem.domain.models.account.MoneyAccountStatusValue
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.CustomerStatus
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.test.core.ProvideTestModels
@@ -43,7 +43,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.FORMER,
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.DEACTIVATED,
+                banking = MoneyAccountUsd.Activation.Status.DEACTIVATED,
             ),
             expected = null,
         ),
@@ -52,7 +52,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.FORMER,
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.COMPLETED,
+                banking = MoneyAccountUsd.Activation.Status.COMPLETED,
             ),
             expected = null,
         ),
@@ -118,7 +118,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             name = "unavailable",
             summary = summary(
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.UNAVAILABLE,
+                banking = MoneyAccountUsd.Activation.Status.UNAVAILABLE,
             ),
             expected = MoneyAccountStatusValue.Empty,
         ),
@@ -126,8 +126,8 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             name = "processing awaits kyc",
             summary = summary(
                 kycStatus = SummaryKycStatus.IN_PROGRESS,
-                banking = MoneyAccount.Activation.Status.PROCESSING,
-                bankingStep = MoneyAccount.Activation.Step.AWAITING_KYC,
+                banking = MoneyAccountUsd.Activation.Status.PROCESSING,
+                bankingStep = MoneyAccountUsd.Activation.Step.AWAITING_KYC,
             ),
             expected = MoneyAccountStatusValue.Empty,
         ),
@@ -137,8 +137,8 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = SummaryKycStatus.REQUIRED,
                 payment = PaymentAccount.Activation.Status.COMPLETED,
-                banking = MoneyAccount.Activation.Status.PROCESSING,
-                bankingStep = MoneyAccount.Activation.Step.AWAITING_KYC,
+                banking = MoneyAccountUsd.Activation.Status.PROCESSING,
+                bankingStep = MoneyAccountUsd.Activation.Step.AWAITING_KYC,
             ),
             expected = MoneyAccountStatusValue.Empty,
         ),
@@ -146,8 +146,8 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             name = "processing issuing",
             summary = summary(
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.PROCESSING,
-                bankingStep = MoneyAccount.Activation.Step.ISSUING,
+                banking = MoneyAccountUsd.Activation.Status.PROCESSING,
+                bankingStep = MoneyAccountUsd.Activation.Step.ISSUING,
             ),
             expected = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
@@ -159,8 +159,8 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             name = "processing awaiting deposit",
             summary = summary(
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.PROCESSING,
-                bankingStep = MoneyAccount.Activation.Step.AWAITING_DEPOSIT,
+                banking = MoneyAccountUsd.Activation.Status.PROCESSING,
+                bankingStep = MoneyAccountUsd.Activation.Step.AWAITING_DEPOSIT,
             ),
             expected = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
@@ -172,9 +172,9 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             name = "failed",
             summary = summary(
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.FAILED,
-                bankingStep = MoneyAccount.Activation.Step.ISSUING,
-                bankingFailureReason = MoneyAccount.Activation.FailureReason.RAIN_REJECTED,
+                banking = MoneyAccountUsd.Activation.Status.FAILED,
+                bankingStep = MoneyAccountUsd.Activation.Step.ISSUING,
+                bankingFailureReason = MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED,
             ),
             expected = MoneyAccountStatusValue.Onboarding.Failed(
                 source = StatusSource.ACTUAL,
@@ -186,9 +186,9 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.FORMER,
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.FAILED,
-                bankingStep = MoneyAccount.Activation.Step.ISSUING,
-                bankingFailureReason = MoneyAccount.Activation.FailureReason.TECHNICAL,
+                banking = MoneyAccountUsd.Activation.Status.FAILED,
+                bankingStep = MoneyAccountUsd.Activation.Step.ISSUING,
+                bankingFailureReason = MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
             ),
             expected = MoneyAccountStatusValue.Empty,
         ),
@@ -197,7 +197,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.COMPLETED,
+                banking = MoneyAccountUsd.Activation.Status.COMPLETED,
             ),
             expected = null,
         ),
@@ -206,7 +206,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = SummaryKycStatus.APPROVED,
-                banking = MoneyAccount.Activation.Status.DEACTIVATED,
+                banking = MoneyAccountUsd.Activation.Status.DEACTIVATED,
             ),
             expected = null,
         ),
@@ -215,7 +215,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = SummaryKycStatus.IN_PROGRESS,
-                banking = MoneyAccount.Activation.Status.COMPLETED,
+                banking = MoneyAccountUsd.Activation.Status.COMPLETED,
             ),
             expected = null,
         ),
@@ -224,7 +224,7 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             summary = summary(
                 customerStatus = CustomerStatus.ACTIVE,
                 kycStatus = SummaryKycStatus.IN_PROGRESS,
-                banking = MoneyAccount.Activation.Status.PROCESSING,
+                banking = MoneyAccountUsd.Activation.Status.PROCESSING,
             ),
             expected = MoneyAccountStatusValue.Onboarding.Activating(
                 source = StatusSource.ACTUAL,
@@ -244,9 +244,9 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
         kycStatus: SummaryKycStatus = SummaryKycStatus.REQUIRED,
         payment: PaymentAccount.Activation.Status = PaymentAccount.Activation.Status.NOT_STARTED,
         paymentStep: PaymentAccount.Activation.Step? = null,
-        banking: MoneyAccount.Activation.Status = MoneyAccount.Activation.Status.NOT_STARTED,
-        bankingStep: MoneyAccount.Activation.Step? = null,
-        bankingFailureReason: MoneyAccount.Activation.FailureReason? = null,
+        banking: MoneyAccountUsd.Activation.Status = MoneyAccountUsd.Activation.Status.NOT_STARTED,
+        bankingStep: MoneyAccountUsd.Activation.Step? = null,
+        bankingFailureReason: MoneyAccountUsd.Activation.FailureReason? = null,
     ) = CustomerSummary(
         customerId = CUSTOMER_ID,
         customerStatus = customerStatus,
@@ -257,12 +257,21 @@ internal class ResolveMoneyAccountStatusFromSummaryUseCaseTest {
             activation = PaymentAccount.Activation(status = payment, step = paymentStep, failureReason = null),
             cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
         ),
-        moneyAccount = MoneyAccount(
+        moneyAccountUsd = MoneyAccountUsd(
             id = null,
-            activation = MoneyAccount.Activation(
+            activation = MoneyAccountUsd.Activation(
                 status = banking,
                 step = bankingStep,
                 failureReason = bankingFailureReason,
+            ),
+        ),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
             ),
         ),
     )
