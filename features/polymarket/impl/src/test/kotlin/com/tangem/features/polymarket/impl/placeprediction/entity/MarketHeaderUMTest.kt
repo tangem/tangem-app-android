@@ -120,6 +120,11 @@ internal class MarketHeaderUMTest {
             expectedPrice = "61.3¢",
         ),
         ExecutionPriceModel(
+            name = "a price just below a tenth of a cent boundary rounds once, down",
+            result = filled(executionPrice = BigDecimal("0.6124999979583333")),
+            expectedPrice = "61.2¢",
+        ),
+        ExecutionPriceModel(
             name = "a fill without an execution price keeps the quote price",
             result = filled(executionPrice = null),
             expectedPrice = QUOTE_PRICE,

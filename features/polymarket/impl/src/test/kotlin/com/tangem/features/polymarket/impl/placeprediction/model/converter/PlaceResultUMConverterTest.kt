@@ -96,35 +96,35 @@ internal class PlaceResultUMConverterTest {
             shares = QUOTED_SHARES.half(),
             received = BigDecimal("36.000000"),
             expectedTotal = BigDecimal("35.30"),
-            expectedPrice = BigDecimal("0.735000"),
+            expectedPrice = BigDecimal("0.7349999975500000"),
         ),
         PartialSellModel(
             name = "a quarter of the shares bear a quarter of the fee",
             shares = BigDecimal("24.489796"),
             received = BigDecimal("18.000000"),
             expectedTotal = BigDecimal("17.65"),
-            expectedPrice = BigDecimal("0.735000"),
+            expectedPrice = BigDecimal("0.7349999975500000"),
         ),
         PartialSellModel(
             name = "the proceeds round down to cents",
             shares = BigDecimal("32.653061"),
             received = BigDecimal("24.002000"),
             expectedTotal = BigDecimal("23.53"),
-            expectedPrice = BigDecimal("0.735061"),
+            expectedPrice = BigDecimal("0.7350612550535461"),
         ),
         PartialSellModel(
             name = "a fee above the proceeds leaves nothing",
             shares = BigDecimal("0.979592"),
             received = BigDecimal("0.001000"),
             expectedTotal = BigDecimal("0.00"),
-            expectedPrice = BigDecimal("0.001021"),
+            expectedPrice = BigDecimal("0.001020833163194473"),
         ),
         PartialSellModel(
             name = "the fill ratio follows the shares, not the collateral",
             shares = QUOTED_SHARES.half(),
             received = BigDecimal("30.000000"),
             expectedTotal = BigDecimal("29.30"),
-            expectedPrice = BigDecimal("0.612500"),
+            expectedPrice = BigDecimal("0.6124999979583333"),
         ),
     )
 
@@ -152,7 +152,7 @@ internal class PlaceResultUMConverterTest {
         }
         val executionPrice = when (side) {
             PredictionOrderSide.BUY -> null
-            PredictionOrderSide.SELL -> BigDecimal("0.717135")
+            PredictionOrderSide.SELL -> BigDecimal("0.7171354142762153")
         }
 
         val actual = convert(result = result(side = side, collateral = amount), side = side)
@@ -249,21 +249,21 @@ internal class PlaceResultUMConverterTest {
             sold = QUOTED_SHARES,
             received = BigDecimal("66.612245"),
             expectedKind = PlaceResultUM.Filled::class,
-            expectedPrice = BigDecimal("0.680000"),
+            expectedPrice = BigDecimal("0.6799999987750000"),
         ),
         SellExecutionPriceModel(
             name = "a partial sell is priced by its fill",
             sold = BigDecimal("0.5"),
             received = BigDecimal("0.34"),
             expectedKind = PlaceResultUM.PartiallyFilled::class,
-            expectedPrice = BigDecimal("0.680000"),
+            expectedPrice = BigDecimal("0.68"),
         ),
         SellExecutionPriceModel(
-            name = "the price rounds half up to six decimals",
+            name = "the price is left unrounded for the display to round once",
             sold = BigDecimal("2"),
-            received = BigDecimal("1.400001"),
+            received = BigDecimal("1.224999"),
             expectedKind = PlaceResultUM.PartiallyFilled::class,
-            expectedPrice = BigDecimal("0.700001"),
+            expectedPrice = BigDecimal("0.6124995"),
         ),
         SellExecutionPriceModel(
             name = "a fill without proceeds has no execution price",
@@ -369,7 +369,7 @@ internal class PlaceResultUMConverterTest {
             side = PredictionOrderSide.SELL,
             result = result(side = PredictionOrderSide.SELL),
             expected = PlaceOutcome.Reportable(
-                filled(shares = QUOTED_SHARES).copy(total = SOLD_TOTAL, executionPrice = BigDecimal("0.735000")),
+                filled(shares = QUOTED_SHARES).copy(total = SOLD_TOTAL, executionPrice = BigDecimal("0.7349999975500000")),
             ),
         ),
         ConvertModel(
@@ -386,7 +386,7 @@ internal class PlaceResultUMConverterTest {
                     requestedCollateral = QUOTED_AMOUNT,
                     shares = QUOTED_SHARES.half(),
                     total = BigDecimal("35.30"),
-                    executionPrice = BigDecimal("0.735000"),
+                    executionPrice = BigDecimal("0.7349999975500000"),
                 ),
             ),
         ),
@@ -411,7 +411,7 @@ internal class PlaceResultUMConverterTest {
             expected = PlaceOutcome.Reportable(
                 filled(shares = QUOTED_SHARES + BigDecimal.ONE).copy(
                     total = SOLD_TOTAL,
-                    executionPrice = BigDecimal("0.727573"),
+                    executionPrice = BigDecimal("0.7275726930003788"),
                 ),
             ),
         ),
