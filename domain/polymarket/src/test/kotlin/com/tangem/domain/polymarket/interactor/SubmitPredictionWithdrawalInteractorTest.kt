@@ -573,10 +573,24 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
-    fun `GIVEN an accepted withdrawal past its deadline WHEN prepared THEN it is refused and kept`() = runTest {
+    fun `GIVEN an accepted withdrawal past its deadline and grace WHEN prepared THEN it is allowed but kept`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
-        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 3_600)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
+
+        // Act
+        val actual = interactor.prepare(params())
+
+        // Assert
+        assertThat(actual.isRight()).isTrue()
+        coVerify(exactly = 0) { store.clear(any()) }
+    }
+
+    @Test
+    fun `GIVEN an accepted withdrawal within the settlement grace WHEN prepared THEN it is refused and kept`() = runTest {
+        // Arrange
+        coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = TX_ID)
+        val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 299)
 
         // Act
         val actual = interactor.prepare(params())
@@ -585,6 +599,24 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         assertThat(actual).isEqualTo(PredictionWithdrawalFailure.AlreadyInFlight.left())
         coVerify(exactly = 0) { store.clear(any()) }
     }
+
+    @Test
+    fun `GIVEN an accepted withdrawal past its deadline and grace WHEN confirmed THEN it is cleared and sent`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns null andThen record(transactionId = TX_ID) andThen
+                record(transactionId = TX_ID) andThen null
+            val interactor = interactorAt(epochSeconds = BATCH_DEADLINE + 301)
+            val prepared = interactor.prepare(params()).getOrNull()!!
+
+            // Act
+            val actual = interactor.confirm(prepared)
+
+            // Assert
+            assertThat(actual).isEqualTo(receipt().right())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+            coVerify(exactly = 1) { withdrawRepository.submit(WALLET_ID, any()) }
+        }
 
     @Test
     fun `GIVEN an unacknowledged withdrawal past its deadline and grace WHEN resent THEN nothing is submitted`() =
