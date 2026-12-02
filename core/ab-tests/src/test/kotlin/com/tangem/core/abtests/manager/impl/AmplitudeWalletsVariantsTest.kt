@@ -299,6 +299,47 @@ internal class AmplitudeWalletsVariantsTest {
         assertThat(actual).isEqualTo(CONTROL_VALUE)
     }
 
+    @Test
+    fun `GIVEN one wallet in treatment WHEN getCachedValue twice THEN treatment with one exposure`() {
+        // Arrange
+        stubFetch(FIRST_USER, mapOf(FLAG_KEY to CONTROL_VARIANT))
+        stubFetch(SECOND_USER, mapOf(FLAG_KEY to TREATMENT_VARIANT))
+        val variants = createVariants()
+        variants.init()
+        variants.setLaunchUsers(listOf(FIRST_USER, SECOND_USER))
+
+        // Act
+        val first = variants.getCachedValue(FLAG_KEY, CONTROL_VALUE)
+        val second = variants.getCachedValue(FLAG_KEY, CONTROL_VALUE)
+
+        // Assert
+        assertThat(listOf(first, second)).containsExactly(TREATMENT_VALUE, TREATMENT_VALUE)
+        verify(exactly = 1) { exposureTracker.track(FLAG_KEY, TREATMENT_VALUE, EXPERIMENT_KEY) }
+    }
+
+    @Test
+    fun `GIVEN launch wallets not fetched yet WHEN getCachedValue THEN the default without exposure`() {
+        // Arrange
+        val variants = createVariants()
+        variants.init()
+
+        // Act
+        val actual = variants.getCachedValue(FLAG_KEY, CONTROL_VALUE)
+
+        // Assert
+        assertThat(actual).isEqualTo(CONTROL_VALUE)
+        verify(exactly = 0) { exposureTracker.track(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `GIVEN variants not initialized WHEN getCachedValue THEN the default is returned`() {
+        // Act
+        val actual = createVariants().getCachedValue(FLAG_KEY, CONTROL_VALUE)
+
+        // Assert
+        assertThat(actual).isEqualTo(CONTROL_VALUE)
+    }
+
     private fun stubFetch(user: ABTestsUser, variants: Map<String, Variant>, deviceId: String? = DEVICE_ID) {
         val future: Future<ExperimentClient> = mockk()
         every { future.get() } answers {

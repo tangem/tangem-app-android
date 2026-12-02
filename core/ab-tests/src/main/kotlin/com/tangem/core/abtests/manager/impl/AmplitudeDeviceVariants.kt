@@ -59,6 +59,11 @@ internal class AmplitudeDeviceVariants(
         return client.variant(key).value ?: defaultValue
     }
 
+    fun getCachedValue(key: String, defaultValue: String): String {
+        if (!::client.isInitialized || !variantsFetched.isCompleted) return defaultValue
+        return client.variant(key).value ?: defaultValue
+    }
+
     private fun fetch(deviceId: String) {
         try {
             val user = experimentUser(

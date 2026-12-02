@@ -163,6 +163,36 @@ internal class AmplitudeABTestsManagerTest {
     }
 
     @Test
+    fun `GIVEN any wallet target WHEN getCachedValue THEN the wallets variant is returned without the main client`() {
+        // Arrange
+        every { walletsVariants.getCachedValue(FLAG_KEY, DEFAULT_VALUE) } returns ENABLED_VALUE
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.getCachedValue(FLAG_KEY, DEFAULT_VALUE, ABTestTarget.AnyWallet)
+
+        // Assert
+        assertThat(actual).isEqualTo(ENABLED_VALUE)
+        verify(exactly = 0) { client.variant(any()) }
+    }
+
+    @Test
+    fun `GIVEN device target WHEN getCachedValue THEN the device variant is returned without the main client`() {
+        // Arrange
+        every { deviceVariants.getCachedValue(FLAG_KEY, DEFAULT_VALUE) } returns ENABLED_VALUE
+        val manager = createManager()
+        manager.init()
+
+        // Act
+        val actual = manager.getCachedValue(FLAG_KEY, DEFAULT_VALUE, ABTestTarget.Device)
+
+        // Assert
+        assertThat(actual).isEqualTo(ENABLED_VALUE)
+        verify(exactly = 0) { client.variant(any()) }
+    }
+
+    @Test
     fun `GIVEN initialized manager WHEN init again THEN client is not recreated`() {
         // Arrange
         val manager = createManager()

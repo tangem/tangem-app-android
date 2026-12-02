@@ -79,6 +79,15 @@ internal class AmplitudeWalletsVariants(
         val variants = withTimeoutOrNull(FETCH_AWAIT_TIMEOUT_MILLIS) {
             state.first { it.isComplete || it.findNonDefault(key, defaultValue) != null }
         } ?: state.value
+        return resolve(variants, key, defaultValue)
+    }
+
+    fun getCachedValue(key: String, defaultValue: String): String {
+        if (!::client.isInitialized) return defaultValue
+        return resolve(state.value, key, defaultValue)
+    }
+
+    private fun resolve(variants: WalletsVariants, key: String, defaultValue: String): String {
         // Until every wallet is fetched a default may still turn out to be another's treatment: the device is left out
         // of the experiment rather than counted in the wrong arm
         val variant = variants.findNonDefault(key, defaultValue)
