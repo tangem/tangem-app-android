@@ -8,7 +8,8 @@ data class CustomerSummary(
     val isHidden: Boolean,
     val kycStatus: KycStatus,
     val paymentAccount: PaymentAccount,
-    val moneyAccount: MoneyAccount,
+    val moneyAccountUsd: MoneyAccountUsd,
+    val moneyAccountEur: MoneyAccountEur,
 ) {
 
     enum class CustomerStatus {
@@ -118,7 +119,7 @@ data class CustomerSummary(
         }
     }
 
-    data class MoneyAccount(
+    data class MoneyAccountUsd(
         val id: String?,
         val activation: Activation,
     ) {
@@ -178,6 +179,79 @@ data class CustomerSummary(
                 companion object {
                     fun fromString(value: String): FailureReason = when (value.uppercase(Locale.US)) {
                         "RAIN_REJECTED" -> RAIN_REJECTED
+                        "TECHNICAL" -> TECHNICAL
+                        else -> UNKNOWN
+                    }
+                }
+            }
+        }
+    }
+
+    data class MoneyAccountEur(
+        val id: String?,
+        val orderId: String?,
+        val activation: Activation,
+    ) {
+
+        data class Activation(
+            val status: Status,
+            val step: Step?,
+            val failureReason: FailureReason?,
+        ) {
+
+            enum class Status {
+                NOT_STARTED,
+                UNAVAILABLE,
+                PROCESSING,
+                FAILED,
+                COMPLETED,
+                DEACTIVATED,
+                UNKNOWN,
+                ;
+
+                companion object {
+                    fun fromString(value: String): Status = when (value.uppercase(Locale.US)) {
+                        "NOT_STARTED" -> NOT_STARTED
+                        "UNAVAILABLE" -> UNAVAILABLE
+                        "PROCESSING" -> PROCESSING
+                        "FAILED" -> FAILED
+                        "COMPLETED" -> COMPLETED
+                        "DEACTIVATED" -> DEACTIVATED
+                        else -> UNKNOWN
+                    }
+                }
+            }
+
+            enum class Step {
+                AWAITING_TERMS_ACCEPTANCE,
+                AWAITING_VERIFICATION_ACTION,
+                AWAITING_WALLET_SIGNATURE,
+                ISSUING,
+                UNKNOWN,
+                ;
+
+                companion object {
+                    fun fromString(value: String): Step = when (value.uppercase(Locale.US)) {
+                        "AWAITING_TERMS_ACCEPTANCE" -> AWAITING_TERMS_ACCEPTANCE
+                        "AWAITING_VERIFICATION_ACTION" -> AWAITING_VERIFICATION_ACTION
+                        "AWAITING_WALLET_SIGNATURE" -> AWAITING_WALLET_SIGNATURE
+                        "ISSUING" -> ISSUING
+                        else -> UNKNOWN
+                    }
+                }
+            }
+
+            enum class FailureReason {
+                MOONPAY_REJECTED,
+                EXPIRED,
+                TECHNICAL,
+                UNKNOWN,
+                ;
+
+                companion object {
+                    fun fromString(value: String): FailureReason = when (value.uppercase(Locale.US)) {
+                        "MOONPAY_REJECTED" -> MOONPAY_REJECTED
+                        "EXPIRED" -> EXPIRED
                         "TECHNICAL" -> TECHNICAL
                         else -> UNKNOWN
                     }

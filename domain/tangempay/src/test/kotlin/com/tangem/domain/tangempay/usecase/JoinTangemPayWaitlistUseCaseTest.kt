@@ -78,7 +78,7 @@ internal class JoinTangemPayWaitlistUseCaseTest {
 
             // Assert
             val keysByProduct = keys.groupBy(keySelector = { it.first }, valueTransform = { it.second })
-            assertThat(keysByProduct.values.map { it.toSet().size }).containsExactly(1, 1)
+            assertThat(keysByProduct.values.map { it.toSet().size }).containsExactlyElementsIn(PRODUCTS.map { 1 })
             assertThat(keysByProduct.values.map { it.first() }.toSet()).hasSize(PRODUCTS.size)
         }
 
