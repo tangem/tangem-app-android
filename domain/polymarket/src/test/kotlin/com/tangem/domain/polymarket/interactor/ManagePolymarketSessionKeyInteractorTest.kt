@@ -851,6 +851,16 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 outcome = PolymarketSessionKeyLifecycleError.StaleSignature(cause = null).left(),
                 expected = false,
             ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.StaleSignature(
+                    cause = PolymarketSessionKeyError.InvalidDeadline,
+                ).left(),
+                expected = false,
+            ),
+            SettlesHoldModel(
+                outcome = PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.InvalidSignature).left(),
+                expected = false,
+            ),
             SettlesHoldModel(outcome = PolymarketSessionKeyLifecycleError.KeyMissing.left(), expected = false),
             SettlesHoldModel(outcome = PolymarketSessionKeyLifecycleError.OperationInProgress.left(), expected = false),
         )
