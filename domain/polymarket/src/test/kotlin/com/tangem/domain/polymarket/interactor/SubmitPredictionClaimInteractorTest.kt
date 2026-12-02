@@ -836,6 +836,25 @@ internal class SubmitPredictionClaimInteractorTest {
             }
 
         @Test
+        fun `GIVEN an unanswered resend is offline WHEN claimed THEN the wallet is held as UNCONFIRMED_CLAIM`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                val interactor = interactorOn(lock)
+                coEvery { redeemRepository.submit(any(), any()) } returnsMany listOf(
+                    PolymarketRedeemError.Network.left(),
+                    PolymarketRedeemError.NoConnection.left(),
+                )
+
+                // Act
+                val actual = interactor.claim(params())
+
+                // Assert
+                assertThat(actual).isEqualTo(PredictionClaimFailure.Unconfirmed(receipt = null).left())
+                assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(Busy.UNCONFIRMED_CLAIM)
+            }
+
+        @Test
         fun `GIVEN an unanswered resend was rejected WHEN claimed again THEN it is Unconfirmed and not signed`() =
             runTest {
                 // Arrange

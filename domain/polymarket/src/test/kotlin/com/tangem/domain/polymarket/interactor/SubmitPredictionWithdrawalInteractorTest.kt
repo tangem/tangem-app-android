@@ -470,6 +470,39 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         }
 
     @Test
+    fun `GIVEN a resend follows a refusal WHEN the wallet is not authorized THEN Rejected and the record is kept`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns
+                PredictionWithdrawError.WalletNotAuthorized.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left())
+            coVerify(exactly = 0) { store.clear(any()) }
+        }
+
+    @Test
+    fun `GIVEN a resend follows a refusal WHEN the device is offline THEN Rejected and the record is cleared`() =
+        runTest {
+            // Arrange
+            coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
+            coEvery { withdrawRepository.submit(any(), any()) } returns PredictionWithdrawError.NoConnection.left()
+
+            // Act
+            val actual = interactor.resend(userWalletId = USER_WALLET_ID, walletId = WALLET_ID, followsRefusal = true)
+
+            // Assert
+            assertThat(actual)
+                .isEqualTo(PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.NoConnection).left())
+            coVerify(exactly = 1) { store.clear(USER_WALLET_ID) }
+        }
+
+    @Test
     fun `GIVEN an unsent withdrawal past its deadline WHEN resent THEN Expired and nothing is submitted`() = runTest {
         // Arrange
         coEvery { store.get(USER_WALLET_ID) } returns record(transactionId = null)
