@@ -502,6 +502,59 @@ internal class ManagePolymarketSessionKeyInteractorTest {
             }
 
         @Test
+        fun `GIVEN the authorization goes unanswered then unauthorized WHEN enable THEN the wallet stays held`() =
+            runTest {
+                // Arrange
+                givenSigned(nonEmptyListOf(authorize()), signed(authorization()))
+                coEvery { sessionKeyRepository.authorizeSessionKey(USER_WALLET_ID, any()) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.Unauthorized.left(),
+                )
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Unauthorized).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
+        fun `GIVEN the revocation goes unanswered then unauthorized WHEN revoke THEN the wallet stays held`() =
+            runTest {
+                // Arrange
+                val revocation = revocation(address = FOREIGN)
+                givenSigned(nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(FOREIGN)), signed(revocation))
+                coEvery { sessionKeyRepository.revokeSessionKey(USER_WALLET_ID, revocation) } returnsMany listOf(
+                    PolymarketSessionKeyError.Network.left(),
+                    PolymarketSessionKeyError.Unauthorized.left(),
+                )
+
+                // Act
+                val actual = createInteractor().revoke(USER_WALLET_ID, FOREIGN).toList().last()
+                val heldAfterRefusal = depositWalletLock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(DEADLINE_MILLIS - testScheduler.currentTime)
+                val heldAtDeadline = depositWalletLock.heldBy(USER_WALLET_ID)
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketSessionKeyProgress.Finished(
+                        PolymarketSessionKeyLifecycleError.Failed(PolymarketSessionKeyError.Unauthorized).left(),
+                    ),
+                )
+                assertThat(heldAfterRefusal).isEqualTo(Busy.FAST_TRADING_CHANGE)
+                assertThat(heldAtDeadline).isNull()
+            }
+
+        @Test
         fun `GIVEN a claim holds the wallet WHEN enable THEN it is in progress and nothing is signed`() = runTest {
             // Arrange
             depositWalletLock.withBatchOrBusy(USER_WALLET_ID) { hold(by = Busy.CLAIM, deadline = DEADLINE) }
@@ -544,6 +597,8 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 PolymarketSessionKeyError.Failure(IllegalStateException("boom")),
                 PolymarketSessionKeyError.NonceAlreadyUsed,
                 PolymarketSessionKeyError.RelayerRejected(detail = null),
+                PolymarketSessionKeyError.Unauthorized,
+                PolymarketSessionKeyError.WalletNotAuthorized,
             )
             val refusals = listOf(
                 PolymarketSessionKeyError.KeyMissing,
@@ -557,8 +612,6 @@ internal class ManagePolymarketSessionKeyInteractorTest {
                 PolymarketSessionKeyError.InvalidValidUntil,
                 PolymarketSessionKeyError.InvalidCall,
                 PolymarketSessionKeyError.InvalidSignature,
-                PolymarketSessionKeyError.Unauthorized,
-                PolymarketSessionKeyError.WalletNotAuthorized,
                 PolymarketSessionKeyError.WalletNotOwned,
                 PolymarketSessionKeyError.SessionKeyNotFound,
                 PolymarketSessionKeyError.WalletNotReady,

@@ -432,6 +432,8 @@ private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
     is PolymarketSessionKeyError.Failure,
     PolymarketSessionKeyError.NonceAlreadyUsed,
     is PolymarketSessionKeyError.RelayerRejected,
+    PolymarketSessionKeyError.Unauthorized,
+    PolymarketSessionKeyError.WalletNotAuthorized,
     -> true
     PolymarketSessionKeyError.KeyMissing,
     PolymarketSessionKeyError.InvalidDigest,
@@ -444,8 +446,6 @@ private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
     PolymarketSessionKeyError.InvalidValidUntil,
     PolymarketSessionKeyError.InvalidCall,
     PolymarketSessionKeyError.InvalidSignature,
-    PolymarketSessionKeyError.Unauthorized,
-    PolymarketSessionKeyError.WalletNotAuthorized,
     PolymarketSessionKeyError.WalletNotOwned,
     PolymarketSessionKeyError.SessionKeyNotFound,
     PolymarketSessionKeyError.WalletNotReady,
