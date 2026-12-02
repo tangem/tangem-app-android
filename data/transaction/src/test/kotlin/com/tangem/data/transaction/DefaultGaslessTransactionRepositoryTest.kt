@@ -1,10 +1,10 @@
 package com.tangem.data.transaction
 
 import com.google.common.truth.Truth.assertThat
-import com.squareup.moshi.Moshi
 import com.tangem.data.common.currency.ResponseCryptoCurrenciesFactory
 import com.tangem.core.remote.response.ApiResponse
 import com.tangem.core.remote.response.ApiResponseError
+import com.tangem.core.remote.response.decode
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApi
 import com.tangem.grow.datasource.gasless.GaslessTxServiceApiV2
 import com.tangem.grow.datasource.gasless.SingleDeliveryJsonBody
@@ -18,6 +18,7 @@ import com.tangem.domain.models.network.Network
 import com.tangem.domain.transaction.models.GaslessSignedTransactionResult
 import com.tangem.domain.transaction.models.GaslessTransactionData
 import com.tangem.domain.transaction.error.GaslessServiceException
+import com.tangem.test.core.network.createNetworkJsonCodec
 import com.tangem.utils.coroutines.TestingCoroutineDispatcherProvider
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -39,7 +40,7 @@ internal class DefaultGaslessTransactionRepositoryTest {
     private val gaslessTxServiceApi: GaslessTxServiceApi = mockk()
     private val gaslessTxServiceApiV2: GaslessTxServiceApiV2 = mockk()
     private val responseCryptoCurrenciesFactory: ResponseCryptoCurrenciesFactory = mockk()
-    private val moshi = Moshi.Builder().build()
+    private val jsonCodec = createNetworkJsonCodec()
     private val network: Network = mockk {
         every { id } returns Network.ID(value = "ethereum", derivationPath = Network.DerivationPath.None)
     }
@@ -54,7 +55,7 @@ internal class DefaultGaslessTransactionRepositoryTest {
         gaslessTxServiceApiV2 = gaslessTxServiceApiV2,
         coroutineDispatcherProvider = TestingCoroutineDispatcherProvider(),
         responseCryptoCurrenciesFactory = responseCryptoCurrenciesFactory,
-        moshi = moshi,
+        jsonCodec = jsonCodec,
     )
 
     private fun stubFeeRecipientSuccess(address: String) {
@@ -166,7 +167,7 @@ internal class DefaultGaslessTransactionRepositoryTest {
         assertThat(body.captured.isOneShot()).isTrue()
         assertThat(body.captured.contentType().toString()).isEqualTo("application/json; charset=UTF-8")
         val sentJson = Buffer().also(body.captured::writeTo).readUtf8()
-        assertThat(moshi.adapter(GaslessTransactionRequest::class.java).fromJson(sentJson)).isEqualTo(request.captured)
+        assertThat(jsonCodec.decode<GaslessTransactionRequest>(sentJson)).isEqualTo(request.captured)
         coVerifyOrder {
             gaslessTxServiceApiV2.signGaslessTransaction(any())
             gaslessTxServiceApiV2.signGaslessTransactionOnce(any())
@@ -193,8 +194,7 @@ internal class DefaultGaslessTransactionRepositoryTest {
             assertThat(actual).isEqualTo(GaslessSignedTransactionResult(txHash = TX_HASH))
             assertThat(body.captured.isOneShot()).isTrue()
             val sentJson = Buffer().also(body.captured::writeTo).readUtf8()
-            assertThat(moshi.adapter(GaslessBatchTransactionRequest::class.java).fromJson(sentJson))
-                .isEqualTo(request.captured)
+            assertThat(jsonCodec.decode<GaslessBatchTransactionRequest>(sentJson)).isEqualTo(request.captured)
             coVerifyOrder {
                 gaslessTxServiceApiV2.signGaslessBatchTransaction(any())
                 gaslessTxServiceApiV2.signGaslessBatchTransactionOnce(any())

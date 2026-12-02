@@ -11,7 +11,7 @@ sealed interface CollectiblesActivityLogState {
     /**
      * @property events newest first
      * @property isRefreshing the first page is being loaded again over what is shown
-     * @property isRefreshFailed the last refresh failed, so [events] may be out of date
+     * @property isRefreshFailed the last refresh failed, or the backend's events did, so [events] may be out of date
      */
     data class Content(
         val events: List<CollectibleActivityEvent>,

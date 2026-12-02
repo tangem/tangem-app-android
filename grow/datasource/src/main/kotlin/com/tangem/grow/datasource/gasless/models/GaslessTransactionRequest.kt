@@ -2,11 +2,14 @@ package com.tangem.grow.datasource.gasless.models
 
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Request body for gasless transaction submission.
  * Represents complete transaction with fee delegation metadata.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessTransactionRequest(
     @Json(name = "gaslessTransaction")
@@ -21,10 +24,12 @@ data class GaslessTransactionRequest(
     @Json(name = "chainId")
     val chainId: Int,
 
+    @SerialName("eip7702auth")
     @Json(name = "eip7702auth")
     val eip7702Auth: Eip7702AuthorizationDTO? = null,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class GaslessTransactionData(
     @Json(name = "transaction")
@@ -37,6 +42,7 @@ data class GaslessTransactionData(
     val nonce: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class TransactionData(
     @Json(name = "to")
@@ -52,6 +58,7 @@ data class TransactionData(
     val data: String,
 )
 
+@Serializable
 @JsonClass(generateAdapter = true)
 data class FeeData(
     @Json(name = "feeToken")
@@ -77,6 +84,7 @@ data class FeeData(
  * EIP-7702 authorization for account abstraction.
  * Optional field, used only when EOA delegation is required.
  */
+@Serializable
 @JsonClass(generateAdapter = true)
 data class Eip7702AuthorizationDTO(
     @Json(name = "chainId")

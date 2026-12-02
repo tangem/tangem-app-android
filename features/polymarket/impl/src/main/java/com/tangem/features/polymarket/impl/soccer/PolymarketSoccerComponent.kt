@@ -18,6 +18,7 @@ import com.tangem.core.decompose.model.getOrCreateModel
 import com.tangem.core.ui.decompose.ComposableContentComponent
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.polymarket.model.PolymarketMatchSport
+import com.tangem.features.polymarket.impl.quickorder.polymarketQuickOrderSlot
 import com.tangem.features.polymarket.impl.soccer.model.PolymarketSoccerModel
 import com.tangem.features.polymarket.impl.soccer.ui.PolymarketSoccerScreen
 
@@ -37,6 +38,13 @@ internal class PolymarketSoccerComponent(
         },
     )
 
+    private val quickOrderSlot = polymarketQuickOrderSlot(
+        navigation = model.quickOrderNavigation,
+        hasLiveMarket = { false },
+        onLiveMarketClick = {},
+        onPlaced = {},
+    )
+
     init {
         lifecycle.doOnResume { model.onResume() }
         lifecycle.doOnPause { model.onPause() }
@@ -47,6 +55,7 @@ internal class PolymarketSoccerComponent(
         val state by model.uiState.collectAsStateWithLifecycle()
         val chart by model.chartState.collectAsStateWithLifecycle()
         val rules by rulesSlot.subscribeAsState()
+        val quickOrder by quickOrderSlot.subscribeAsState()
         PolymarketSoccerScreen(
             state = state,
             chart = chart,
@@ -61,6 +70,7 @@ internal class PolymarketSoccerComponent(
             modifier = modifier,
         )
         rules.child?.instance?.BottomSheet()
+        quickOrder.child?.instance?.BottomSheet()
     }
 
     data class Params(val eventId: String, val userWalletId: UserWalletId, val sport: PolymarketMatchSport)

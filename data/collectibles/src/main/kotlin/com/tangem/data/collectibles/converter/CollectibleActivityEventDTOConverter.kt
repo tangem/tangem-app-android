@@ -14,6 +14,7 @@ internal object CollectibleActivityEventDTOConverter : Converter<CollectibleActi
             id = value.id,
             occurredAt = value.occurredAt.toString(),
             txId = value.txId,
+            txHash = value.txHash,
         )
 
         return when (value) {

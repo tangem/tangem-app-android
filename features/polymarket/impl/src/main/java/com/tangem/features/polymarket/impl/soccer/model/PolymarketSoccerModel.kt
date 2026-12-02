@@ -31,6 +31,8 @@ import com.tangem.features.polymarket.impl.common.region.regionRestrictionsMessa
 import com.tangem.features.polymarket.impl.navigation.PolymarketEventKind
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.navigation.isMatchScreenEnabled
+import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
+import com.tangem.features.polymarket.impl.quickorder.PolymarketQuickOrderConfig
 import com.tangem.features.polymarket.impl.soccer.PolymarketSoccerComponent
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerCardUM
 import com.tangem.features.polymarket.impl.soccer.ui.state.PolymarketSoccerUM
@@ -103,6 +105,8 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     val rulesNavigation = SlotNavigation<PolymarketSoccerCardUM.Rules>()
 
+    val quickOrderNavigation = SlotNavigation<PolymarketQuickOrderConfig>()
+
     val uiState: StateFlow<PolymarketSoccerUM>
         field = MutableStateFlow<PolymarketSoccerUM>(PolymarketSoccerUM.Loading)
 
@@ -164,13 +168,29 @@ internal class PolymarketSoccerModel @Inject constructor(
 
     fun onOutcomeClick(target: PolymarketSoccerCardUM.Target) {
         if (regionAccess.isRestricted) return messageSender.send(regionRestrictionsMessage())
+        val loaded = event
+        val market = loaded?.findChildMarket(marketId = target.marketId)
+            ?.let { it.copy(iconUrl = it.iconUrl ?: loaded.iconUrl ?: loaded.imageUrl) }
+        if (loaded != null && toggles.isPolymarketFastOrdersEnabled) {
+            val order = PlacePredictionComponent.Params.Buy(
+                userWalletId = params.userWalletId,
+                eventId = target.eventId,
+                marketId = target.marketId,
+                assetId = target.assetId,
+                market = market,
+            )
+            quickOrderNavigation.activate(
+                PolymarketQuickOrderConfig(order = order, eventTitle = loaded.title, windowEndMillis = null),
+            )
+            return
+        }
         router.push(
             PolymarketRoute.PlacePrediction(
                 userWalletId = params.userWalletId,
                 eventId = target.eventId,
                 marketId = target.marketId,
                 assetId = target.assetId,
-                market = event?.findChildMarket(marketId = target.marketId),
+                market = market,
             ),
         )
     }

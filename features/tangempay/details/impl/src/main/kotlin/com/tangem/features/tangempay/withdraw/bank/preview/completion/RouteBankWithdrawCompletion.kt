@@ -7,11 +7,10 @@ import com.tangem.domain.tangempay.model.bankofframp.BankOfframpError
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRecipient
 import com.tangem.domain.tangempay.model.bankofframp.BankOfframpRoute
 import com.tangem.domain.tangempay.model.bankofframp.BankRail
+import com.tangem.domain.tangempay.model.bankofframp.BankWithdrawAttempt
 import com.tangem.domain.tangempay.model.bankofframp.OfframpDestination
 import com.tangem.domain.tangempay.repository.BankOfframpOrderRepository
 import com.tangem.features.tangempay.withdraw.bank.model.BankWithdrawDraft
-import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransfer
-import com.tangem.features.tangempay.withdraw.bank.model.MoneyAccountTransferError
 import com.tangem.features.tangempay.withdraw.bank.preview.model.PreviewFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toFailure
 import com.tangem.features.tangempay.withdraw.bank.preview.model.toRecipient
@@ -31,24 +30,42 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
     @Assisted private val onNetworkFeeChanged: (BigDecimal) -> Unit,
     @Assisted private val newRecipientListener: NewRecipientListener,
     private val bankOfframpOrderRepository: BankOfframpOrderRepository,
-    private val moneyAccountTransfer: MoneyAccountTransfer,
+    private val bankWithdrawTransfer: BankWithdrawTransfer,
+    private val attempts: BankWithdrawAttempts,
 ) : BankWithdrawCompletion {
 
     private var attempt: RouteAttempt? = null
 
     private var isTransferOutcomeUnknown = false
 
+    private var isStoredIdempotencyKeyRefused = false
+
+    private var isEarlierSendUnresolved = false
+
+    private var outcomeToAcknowledge: List<BankWithdrawAttempt> = emptyList()
+
+    override suspend fun acknowledgeOutcome() {
+        bankWithdrawTransfer.acknowledge(userWalletId = userWalletId, shown = outcomeToAcknowledge)
+        outcomeToAcknowledge = emptyList()
+    }
+
     override suspend fun complete(draft: BankWithdrawDraft, onState: (CompletionState) -> Unit) {
         if (isTransferOutcomeUnknown) {
             onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
             return
         }
+        if (isEarlierSendUnresolved) {
+            onState(CompletionState.WithdrawalInProgress)
+            return
+        }
+        outcomeToAcknowledge = emptyList()
         val amount = draft.amount ?: return
         val token = draft.source?.token ?: return
         val destination = draft.destination ?: return
         val recipient = draft.toRecipient() ?: return
         onState(CompletionState.Sending)
-        val route = createRoute(rail = destination.rail, recipient = recipient, onState = onState) ?: return
+        val created = createRoute(rail = destination.rail, recipient = recipient, onState = onState) ?: return
+        val route = created.route
         if (route.fee.calculationType != FeeCalculationType.FIXED) {
             onNonFixedRouteFee(route = route, onState = onState)
             return
@@ -59,8 +76,16 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
             return
         }
         transfer(
-            route = route,
-            amount = amount.truncatedToCents() + route.fee.amount,
+            request = BankWithdrawSendRequest(
+                productInstanceId = productInstanceId,
+                idempotencyKey = created.idempotencyKey,
+                rail = destination.rail,
+                isRecipientSaved = recipient is BankOfframpRecipient.Saved,
+                bankAccountId = route.bankAccountId,
+                depositAddress = route.depositAddress,
+                amount = amount.truncatedToCents() + route.fee.amount,
+                fee = route.fee.amount,
+            ),
             maxNetworkFee = draft.networkFee,
             token = token,
             onState = onState,
@@ -71,11 +96,11 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
         rail: BankRail,
         recipient: BankOfframpRecipient,
         onState: (CompletionState) -> Unit,
-    ): BankOfframpRoute? {
+    ): CreatedRoute? {
         val current = attempt?.takeIf { it.rail == rail && it.recipient == recipient }
-            ?: RouteAttempt(rail = rail, recipient = recipient, idempotencyKey = newIdempotencyKey())
+            ?: RouteAttempt(rail = rail, recipient = recipient, idempotencyKey = idempotencyKeyFor(rail, recipient))
         attempt = current
-        current.route?.let { return it }
+        current.route?.let { return CreatedRoute(idempotencyKey = current.idempotencyKey, route = it) }
         return bankOfframpOrderRepository.createRoute(
             userWalletId = userWalletId,
             productInstanceId = productInstanceId,
@@ -95,7 +120,7 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
                 if (current.recipient is BankOfframpRecipient.New) {
                     newRecipientListener.onSaved(current.recipient.details)
                 }
-                route
+                CreatedRoute(idempotencyKey = current.idempotencyKey, route = route)
             },
         )
     }
@@ -103,7 +128,10 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
     private fun onRouteFailed(error: BankOfframpError, onState: (CompletionState) -> Unit) {
         TangemLogger.withTag(TAG).e("Bank withdraw route creation failed: $error")
         val isOutcomeUnknown = error is BankOfframpError.Unknown && error.isOutcomeUnknown
-        if (!isOutcomeUnknown) attempt = null
+        if (!isOutcomeUnknown) {
+            attempt = null
+            isStoredIdempotencyKeyRefused = true
+        }
         if (error == BankOfframpError.Validation) {
             onState(CompletionState.Idle)
         } else {
@@ -116,38 +144,47 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
         onState(CompletionState.Failed(PreviewFailure.General))
     }
 
+    private suspend fun idempotencyKeyFor(rail: BankRail, recipient: BankOfframpRecipient): String {
+        if (isStoredIdempotencyKeyRefused) return newIdempotencyKey()
+        return attempts.findUnsettledIdempotencyKey(
+            userWalletId = userWalletId,
+            productInstanceId = productInstanceId,
+            rail = rail,
+            recipient = recipient,
+        ) ?: newIdempotencyKey()
+    }
+
     private suspend fun transfer(
-        route: BankOfframpRoute,
-        amount: BigDecimal,
+        request: BankWithdrawSendRequest,
         maxNetworkFee: BigDecimal,
         token: CryptoCurrency.Token,
         onState: (CompletionState) -> Unit,
     ) {
-        moneyAccountTransfer.send(
+        val result = bankWithdrawTransfer.send(
             userWalletId = userWalletId,
             token = token,
-            amount = amount,
-            destination = route.depositAddress,
+            request = request,
             maxNetworkFee = maxNetworkFee,
-        ).fold(
-            ifLeft = { error -> onTransferFailed(error = error, onState = onState) },
-            ifRight = {
+        )
+        when (result) {
+            is BankWithdrawSendResult.Sent -> {
+                outcomeToAcknowledge = listOfNotNull(result.accepted)
                 attempt = null
                 onState(CompletionState.Completed)
-            },
-        )
-    }
-
-    private fun onTransferFailed(error: MoneyAccountTransferError, onState: (CompletionState) -> Unit) {
-        when (error) {
-            MoneyAccountTransferError.Cancelled -> onState(CompletionState.Idle)
-            MoneyAccountTransferError.NotSent -> onState(CompletionState.Failed(PreviewFailure.General))
-            MoneyAccountTransferError.OutcomeUnknown -> {
+            }
+            BankWithdrawSendResult.Cancelled -> onState(CompletionState.Idle)
+            BankWithdrawSendResult.NotSent -> onState(CompletionState.Failed(PreviewFailure.General))
+            BankWithdrawSendResult.OutcomeUnknown -> {
                 isTransferOutcomeUnknown = true
                 onState(CompletionState.Failed(PreviewFailure.TransferOutcomeUnknown))
             }
-            is MoneyAccountTransferError.NetworkFeeIncreased -> {
-                onNetworkFeeChanged(error.networkFee)
+            is BankWithdrawSendResult.EarlierSendUnresolved -> {
+                isEarlierSendUnresolved = true
+                outcomeToAcknowledge = result.unseen
+                onState(CompletionState.WithdrawalInProgress)
+            }
+            is BankWithdrawSendResult.NetworkFeeIncreased -> {
+                onNetworkFeeChanged(result.networkFee)
                 onState(CompletionState.Idle)
             }
         }
@@ -166,6 +203,8 @@ internal class RouteBankWithdrawCompletion @AssistedInject constructor(
         val idempotencyKey: String,
         val route: BankOfframpRoute? = null,
     )
+
+    private class CreatedRoute(val idempotencyKey: String, val route: BankOfframpRoute)
 
     @AssistedFactory
     interface Factory {

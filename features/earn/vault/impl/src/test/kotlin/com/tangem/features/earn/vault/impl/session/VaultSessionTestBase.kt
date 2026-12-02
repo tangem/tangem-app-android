@@ -1,15 +1,19 @@
 package com.tangem.features.earn.vault.impl.session
 
 import arrow.core.Either
+import arrow.core.None
 import com.tangem.blockchain.common.Amount
 import com.tangem.blockchain.common.Blockchain
 import com.tangem.blockchain.common.transaction.Fee
 import com.tangem.common.test.domain.wallet.MockUserWalletFactory
+import com.tangem.common.ui.account.toUM
+import com.tangem.domain.account.status.usecase.GetAccountCurrencyStatusUseCase
 import com.tangem.domain.earn.vault.models.EarnVaultDepositPreparation
 import com.tangem.domain.earn.vault.models.EarnVaultMode
 import com.tangem.domain.earn.vault.models.EarnVaultStepType
 import com.tangem.domain.earn.vault.models.EarnVaultWithdrawPreparation
 import com.tangem.domain.models.StatusSource
+import com.tangem.domain.models.account.AccountName
 import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.earn.api.EarnFeatureToggles
 import com.tangem.features.earn.product.api.product.EarnProduct
@@ -64,6 +68,8 @@ internal abstract class VaultSessionTestBase {
     protected val txTracking: VaultTxTracking = mockk()
     protected val getUserWalletUseCase: GetUserWalletUseCase = mockk()
     protected val toggles: EarnFeatureToggles = mockk()
+    protected val getAccountCurrencyStatusUseCase: GetAccountCurrencyStatusUseCase = mockk()
+    protected val accountName = AccountName.DefaultMain.toUM().value
 
     private var nowMillis = NOW_MILLIS
     private val timeProvider = CurrentTimeProvider { nowMillis }
@@ -97,9 +103,11 @@ internal abstract class VaultSessionTestBase {
             txTracking,
             getUserWalletUseCase,
             toggles,
+            getAccountCurrencyStatusUseCase,
         )
         nowMillis = NOW_MILLIS
         every { toggles.isGauntletVaultEnabled } returns true
+        coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWallet.walletId, currency) } returns None
         every { vaultSupplier(userWallet.walletId) } returns flowOf(snapshotOf(state))
         every { getUserWalletUseCase(userWallet.walletId) } returns Either.Right(userWallet)
         coEvery { minDeposit.of(userWallet.walletId, currency) } returns BigDecimal("0.01")
@@ -119,6 +127,7 @@ internal abstract class VaultSessionTestBase {
         txTracking = txTracking,
         getUserWalletUseCase = getUserWalletUseCase,
         toggles = toggles,
+        sentResults = VaultSentResults(getAccountCurrencyStatusUseCase),
         timeProvider = timeProvider,
     )
 

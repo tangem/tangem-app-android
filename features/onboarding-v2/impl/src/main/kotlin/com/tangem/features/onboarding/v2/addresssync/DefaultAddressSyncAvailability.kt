@@ -11,7 +11,7 @@ internal class DefaultAddressSyncAvailability @Inject constructor(
 ) : AddressSyncAvailability {
 
     override fun isAvailable(scanResponse: ScanResponse): Boolean {
-        return onboardingV2FeatureToggles.isAddressSyncEnabled &&
+        return onboardingV2FeatureToggles.isNewUserCodeFlowsEnabled &&
             scanResponse.productType in SUPPORTED_PRODUCT_TYPES &&
             scanResponse.cardTypesResolver.isMultiwalletAllowed()
     }

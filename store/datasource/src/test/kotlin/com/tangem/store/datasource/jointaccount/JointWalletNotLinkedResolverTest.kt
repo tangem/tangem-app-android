@@ -4,14 +4,14 @@ import com.google.common.truth.Truth.assertThat
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.ApiResponseError.HttpException.Code
 import com.tangem.test.core.ProvideTestModels
-import com.tangem.test.core.network.createNetworkErrorBodyDecoder
+import com.tangem.test.core.network.createNetworkJsonCodec
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class JointWalletNotLinkedResolverTest {
 
-    private val resolver = JointWalletNotLinkedResolver(errorBodyDecoder = createNetworkErrorBodyDecoder())
+    private val resolver = JointWalletNotLinkedResolver(errorBodyDecoder = createNetworkJsonCodec())
 
     @ParameterizedTest
     @ProvideTestModels

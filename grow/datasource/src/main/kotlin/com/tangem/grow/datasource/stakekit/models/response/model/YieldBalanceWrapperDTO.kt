@@ -2,6 +2,9 @@
 
 package com.tangem.grow.datasource.stakekit.models.response.model
 
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.ExperimentalSerializationApi
+import com.tangem.core.remote.json.FallbackEnumSerializer
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.tangem.domain.models.serialization.SerializedBigDecimal
@@ -51,7 +54,9 @@ data class BalanceDTO(
     val providerId: String?,
 ) {
 
-    @Serializable
+    @OptIn(ExperimentalSerializationApi::class)
+    @KeepGeneratedSerializer
+    @Serializable(with = BalanceTypeDTO.Serializer::class)
     @JsonClass(generateAdapter = false)
     enum class BalanceTypeDTO {
         @SerialName("available")
@@ -87,6 +92,9 @@ data class BalanceDTO(
         UNLOCKING,
 
         UNKNOWN,
+        ;
+
+        object Serializer : FallbackEnumSerializer<BalanceTypeDTO>(generatedSerializer(), UNKNOWN)
     }
 
     @Serializable

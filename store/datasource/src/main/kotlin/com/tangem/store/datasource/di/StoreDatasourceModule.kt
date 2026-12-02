@@ -24,6 +24,7 @@ import com.tangem.store.datasource.markets.TangemTechMarketsApi
 import com.tangem.store.datasource.markets.addCoinIndicatorsEnumFallbackAdapters
 import com.tangem.store.datasource.news.NewsApi
 import com.tangem.store.datasource.surveysparrow.SurveySparrowApi
+import com.tangem.utils.annotations.RemoveWithToggle
 import com.tangem.utils.info.AppInfoProvider
 import dagger.Module
 import dagger.Provides
@@ -192,6 +193,7 @@ internal object StoreDatasourceModule {
         )
     }
 
+    @RemoveWithToggle("AND_20241_KOTLINX_NETWORK_ENABLED")
     @Provides
     @IntoSet
     fun provideCoinIndicatorsEnumFallbackConfigurer(): NetworkMoshiConfigurer {

@@ -69,10 +69,12 @@ import com.tangem.features.txhistory.entity.TxHistoryContentUpdateEmitter
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import com.tangem.utils.logging.TangemLogger
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -82,6 +84,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs one [EarnFlowAction] of a product through its [EarnSession]: amount, confirmation and result. The flow knows
@@ -126,7 +130,7 @@ internal class EarnFlowModel @Inject constructor(
     val navigation = StackNavigation<EarnFlowStep>()
 
     val state: StateFlow<EarnFlowState>
-        field = MutableStateFlow(EarnFlowState(step = initialStep))
+        field = MutableStateFlow(EarnFlowState(step = initialStep, howItWorks = params.flowProduct.howItWorks))
 
     private val screens by lazy(LazyThreadSafetyMode.NONE) {
         EarnFlowScreens(
@@ -201,6 +205,14 @@ internal class EarnFlowModel @Inject constructor(
             }
             if (amountSource == EarnActionInput.Amount.Source.Wallet) loadSource(userWallet)
             if (amountSource != null) sendAmountScreenOpened()
+            loadHowItWorks()
+        }
+    }
+
+    private fun loadHowItWorks() {
+        modelScope.launch {
+            val offerSheet = session.howItWorks() ?: return@launch
+            state.update { it.copy(howItWorks = offerSheet) }
         }
     }
 
@@ -308,6 +320,8 @@ internal class EarnFlowModel @Inject constructor(
     /** Without a plan for the selected fee (a failed or outdated `prepare`) the button prepares again. */
     fun onConfirmClick() {
         val current = state.value
+        // The dialog is not kept across activity recreation, and confirming again would send a fresh plan
+        current.partlySent?.let { return showPartlySentDialog(it) }
         if (current.signing.isExecuting || current.isPreparing || feeJob?.isActive == true) return
         if (current.isAmountInvalid) return
         val plan = current.plan?.takeIf { current.isPlanCurrent } ?: return prepare()
@@ -329,6 +343,7 @@ internal class EarnFlowModel @Inject constructor(
         val current = state.value
         when {
             current.signing.isExecuting -> Unit
+            current.partlySent != null -> finish(EarnFlowExit.Done)
             current.step == EarnFlowStep.Confirm && amountSource != null -> {
                 prepareJob?.cancel()
                 state.update { it.copy(step = EarnFlowStep.Amount, plan = null, sentPlan = null, isPreparing = false) }
@@ -349,7 +364,7 @@ internal class EarnFlowModel @Inject constructor(
     }
 
     private fun onHowItWorksClick() {
-        val content = params.flowProduct.howItWorks ?: return
+        val content = state.value.howItWorks ?: return
         sendFlowEvent { category, _ -> EarnFlowAnalyticsEvent.HowItWorksOpened(category, params.source) }
         howItWorks.value = content.toUM(
             onLearnMoreClick = { post ->
@@ -557,6 +572,7 @@ internal class EarnFlowModel @Inject constructor(
                     }
                     is EarnSigningStep.Done -> showResult(step)
                     is EarnSigningStep.Failed -> onSigningFailed(step.error)
+                    is EarnSigningStep.PartlySent -> onPartlySent(step)
                 }
             }
             .onUnfinished(::onSigningUnfinished)
@@ -598,10 +614,34 @@ internal class EarnFlowModel @Inject constructor(
         moveTo(EarnFlowStep.Result)
         sendSuccessScreenOpened()
 
-        session.track(done.ref)
-            .onEach { txStatus -> applyTxStatus(txStatus, done.ref) }
-            .catch { error -> TangemLogger.e("Earn flow: tracking ${done.ref.id} failed", error) }
-            .launchIn(modelScope)
+        trackWhileShown(done.ref)
+    }
+
+    /**
+     * A product may bound its tracking for the background tracker, which runs the same flow; the result screen keeps
+     * following a transaction the product still reports unconfirmed, ever less often
+     */
+    private fun trackWhileShown(ref: EarnTxRef) {
+        modelScope.launch {
+            var retrackDelay = RETRACK_DELAY
+            while (true) {
+                var last: TxInfo.TransactionStatus? = null
+                var isFailed = false
+                session.track(ref)
+                    .onEach { txStatus ->
+                        last = txStatus.status
+                        applyTxStatus(txStatus, ref)
+                    }
+                    .catch { error ->
+                        isFailed = true
+                        TangemLogger.e("Earn flow: tracking ${ref.id} failed", error)
+                    }
+                    .collect()
+                if (isFailed || last != TxInfo.TransactionStatus.Unconfirmed) break
+                delay(retrackDelay)
+                retrackDelay = (retrackDelay * 2).coerceAtMost(MAX_RETRACK_DELAY)
+            }
+        }
     }
 
     private fun applyTxStatus(txStatus: EarnTxStatus, ref: EarnTxRef) {
@@ -639,6 +679,32 @@ internal class EarnFlowModel @Inject constructor(
         sendFlowEvent { category, type ->
             EarnFlowAnalyticsEvent.ErrorPopup(category, type, error.getAnalyticsDescription())
         }
+        messageSender.send(dialog)
+    }
+
+    private fun onPartlySent(step: EarnSigningStep.PartlySent) {
+        state.update { it.copy(signing = EarnSigningState.Idle, plan = null, planFee = null, partlySent = step) }
+        TangemLogger.e("Earn flow: ${action.id} partly sent, last ${step.lastSentHash}")
+        showPartlySentDialog(step)
+    }
+
+    private fun showPartlySentDialog(step: EarnSigningStep.PartlySent) {
+        val dialog = support.partlySentDialog(
+            step = step,
+            onSupport = {
+                val current = state.value
+                modelScope.launch {
+                    support.sendFailedTxEmail(
+                        product = params.product,
+                        errorMessage = "Earn transaction ${step.lastSentHash} partly sent",
+                        state = current,
+                    )
+                    // Closed after the email is handed over: closing destroys this model and cancels its scope
+                    finish(EarnFlowExit.Done)
+                }
+            },
+            onClose = { finish(EarnFlowExit.Done) },
+        )
         messageSender.send(dialog)
     }
 
@@ -776,6 +842,11 @@ internal class EarnFlowModel @Inject constructor(
 
     fun onRowInfoDismiss() {
         rowInfo.value = null
+    }
+
+    private companion object {
+        val RETRACK_DELAY = 5.seconds
+        val MAX_RETRACK_DELAY = 5.minutes
     }
 }
 
