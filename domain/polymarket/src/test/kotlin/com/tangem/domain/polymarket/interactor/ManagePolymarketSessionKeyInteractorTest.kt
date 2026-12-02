@@ -33,6 +33,8 @@ import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PolymarketWalletError
 import com.tangem.domain.polymarket.model.PolymarketWalletState
 import com.tangem.domain.polymarket.model.PolymarketWalletStatus
+import com.tangem.domain.polymarket.model.PredictionWithdrawalBatch
+import com.tangem.domain.polymarket.model.PredictionWithdrawalRecord
 import com.tangem.domain.polymarket.sessionkey.PolymarketDeviceIdProvider
 import com.tangem.domain.polymarket.sessionkey.PolymarketPendingAuthorization
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionCredentialsProvider
@@ -89,9 +91,10 @@ internal class ManagePolymarketSessionKeyInteractorTest {
     private val getApiCredentials: GetPolymarketApiCredentialsUseCase = mockk()
     private val deriveApiCredentials: DeriveApiCredentialsUseCase = mockk()
     private val pendingAuthorizations = FakePolymarketPendingAuthorizationStore()
+    private val withdrawals = FakePredictionWithdrawalStore()
     private val depositWalletLock = PolymarketDepositWalletLock(
         pendingAuthorizations = pendingAuthorizations,
-        withdrawals = FakePredictionWithdrawalStore(),
+        withdrawals = withdrawals,
         appScope = TestScope(),
     )
     private val walletRelinker: PolymarketWalletRelinker = mockk()
@@ -126,6 +129,24 @@ internal class ManagePolymarketSessionKeyInteractorTest {
 
     @Nested
     inner class Enable {
+
+        @Test
+        fun `GIVEN a withdrawal record holds the wallet WHEN enable THEN OperationInProgress and nothing is signed`() =
+            runTest {
+                // Arrange
+                withdrawals.save(USER_WALLET_ID, heldWithdrawal())
+
+                // Act
+                val actual = createInteractor().enable(USER_WALLET_ID).toList()
+
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketSessionKeyProgress.Signing,
+                    PolymarketSessionKeyProgress.Finished(PolymarketSessionKeyLifecycleError.OperationInProgress.left()),
+                ).inOrder()
+                coVerify(exactly = 0) { signBatches(any(), any()) }
+                coVerify(exactly = 0) { sessionKeyRepository.authorizeSessionKey(any(), any()) }
+            }
 
         @Test
         fun `GIVEN the relayer authorizes and Polymarket lists the key WHEN enable THEN the key is marked ready`() =
@@ -3623,6 +3644,18 @@ internal class ManagePolymarketSessionKeyInteractorTest {
         depositWalletAddress = DEPOSIT_WALLET,
         status = PolymarketWalletStatus.READY_TO_TRADE,
         sessionKeys = sessionKeys,
+    )
+
+    private fun heldWithdrawal() = PredictionWithdrawalRecord(
+        batch = PredictionWithdrawalBatch(
+            ownerAddress = "0xowner",
+            depositWalletAddress = "0xdeposit",
+            nonce = "9",
+            deadline = (Instant.now().epochSecond + 600).toString(),
+            call = PolymarketApprovalCall(target = "0xtarget", value = "0", data = "0xa9059cbb"),
+            signature = "0xsignature",
+        ),
+        transactionId = "0x4f2c",
     )
 
     private class SchedulerClock(private val scheduler: TestCoroutineScheduler) : Clock() {

@@ -75,7 +75,13 @@ class PolymarketDepositWalletLock(
         val busy = heldBy(userWalletId)
             ?: Busy.FAST_TRADING_CHANGE.takeIf { isBatch && isAuthorizationPending(userWalletId) }
             ?: Busy.WITHDRAWAL.takeIf { !isOwnWithdrawal && isWithdrawalHolding(userWalletId) }
-        return busy?.left() ?: SectionImpl(userWalletId).action().right()
+        if (busy != null) return busy.left()
+        val section = SectionImpl(userWalletId)
+        return try {
+            section.action().right()
+        } finally {
+            section.isOpen = false
+        }
     }
 
     private suspend fun isAuthorizationPending(userWalletId: UserWalletId): Boolean =
@@ -120,8 +126,13 @@ class PolymarketDepositWalletLock(
 
     private inner class SectionImpl(private val userWalletId: UserWalletId) : Section {
 
-        override fun hold(by: Busy, deadline: String): Hold =
-            HoldImpl(userWalletId = userWalletId, by = by, deadline = deadline).also { holds[userWalletId] = it }
+        @Volatile
+        var isOpen = true
+
+        override fun hold(by: Busy, deadline: String): Hold {
+            check(isOpen) { "The deposit wallet section has ended" }
+            return HoldImpl(userWalletId = userWalletId, by = by, deadline = deadline).also { holds[userWalletId] = it }
+        }
     }
 
     private inner class HoldImpl(
@@ -137,6 +148,7 @@ class PolymarketDepositWalletLock(
         }
 
         override fun releaseWhen(pollEvery: Duration, isSettled: suspend () -> Boolean) {
+            require(pollEvery.isPositive())
             appScope.launch {
                 while (holds[userWalletId] === this@HoldImpl && isLive()) {
                     if (runSuspendCatching { isSettled() }.getOrDefault(false)) {

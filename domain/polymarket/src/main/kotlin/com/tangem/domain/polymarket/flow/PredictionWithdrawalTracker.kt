@@ -64,7 +64,7 @@ class PredictionWithdrawalTracker(
                     },
                 )
             }
-            TangemLogger.i("The recorded withdrawal waits for a session key operation to release the wallet")
+            TangemLogger.i("The recorded withdrawal waits for the deposit wallet to be released")
         }
         TangemLogger.e("The recorded withdrawal was not resent: the wallet stayed busy")
         return null
