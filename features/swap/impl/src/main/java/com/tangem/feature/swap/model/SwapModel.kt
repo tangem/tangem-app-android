@@ -2305,6 +2305,7 @@ internal class SwapModel @Inject constructor(
             userWalletId = prepared.userWalletId,
             walletId = prepared.walletId,
             refused = confirmed,
+            followsRefusal = true,
         )
         if (result.isRefusedAsUnlinked()) {
             submitPredictionWithdrawalInteractor.discardUnsent(prepared)
@@ -2321,17 +2322,27 @@ internal class SwapModel @Inject constructor(
             userWalletId = userWalletId,
             walletId = walletId,
         )
-        return resendPredictionWithdrawalOnceLinked(userWalletId = userWalletId, walletId = walletId, refused = resent)
+        return resendPredictionWithdrawalOnceLinked(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            refused = resent,
+            followsRefusal = false,
+        )
     }
 
     private suspend fun resendPredictionWithdrawalOnceLinked(
         userWalletId: UserWalletId,
         walletId: String,
         refused: Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt>,
+        followsRefusal: Boolean,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> {
         if (!refused.isRefusedAsUnlinked() || !polymarketWalletRelinker.relink(userWalletId)) return refused
 
-        return submitPredictionWithdrawalInteractor.resend(userWalletId = userWalletId, walletId = walletId)
+        return submitPredictionWithdrawalInteractor.resend(
+            userWalletId = userWalletId,
+            walletId = walletId,
+            followsRefusal = followsRefusal,
+        )
             .also { resent -> if (resent.isRefusedAsUnlinked()) polymarketWalletRelinker.stopAsking(userWalletId) }
     }
 

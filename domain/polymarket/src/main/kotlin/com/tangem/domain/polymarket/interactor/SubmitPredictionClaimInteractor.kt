@@ -57,8 +57,9 @@ sealed interface PredictionClaimFailure {
     data class Failed(val receipt: PredictionClaimReceipt) : PredictionClaimFailure
 
     /**
-     * The claim was accepted but did not settle within the screen's waiting window, or the backend stopped
-     * answering for it. It may still land — refresh the positions before telling the user anything.
+     * The claim was accepted but did not settle within the screen's waiting window, the backend stopped answering
+     * for it, or it was sent with no usable answer (no [receipt]). It may still land — refresh the positions before
+     * telling the user anything.
      */
     data class Unconfirmed(val receipt: PredictionClaimReceipt?) : PredictionClaimFailure
 }
@@ -74,7 +75,8 @@ class SubmitPredictionClaimInteractor(
 
     /**
      * @return the settled receipt of the claim; [PredictionClaimFailure.Unconfirmed] while an earlier claim of the
-     *  wallet may still execute, [PredictionClaimFailure.WalletBusy] while another batch may
+     *  wallet sent with no usable answer may still execute, [PredictionClaimFailure.WalletBusy] while another batch
+     *  may
      */
     suspend fun claim(params: Params): Either<PredictionClaimFailure, PredictionClaimReceipt> = either {
         val submitted = depositWalletLock
@@ -98,7 +100,7 @@ class SubmitPredictionClaimInteractor(
 
     private fun refusal(by: PolymarketDepositWalletLock.Busy): PredictionClaimFailure {
         TangemLogger.i("Polymarket claim refused: the deposit wallet is held by $by")
-        return if (by == PolymarketDepositWalletLock.Busy.CLAIM) {
+        return if (by == PolymarketDepositWalletLock.Busy.UNCONFIRMED_CLAIM) {
             PredictionClaimFailure.Unconfirmed(receipt = null)
         } else {
             PredictionClaimFailure.WalletBusy(by)
@@ -182,6 +184,8 @@ class SubmitPredictionClaimInteractor(
             }
             if (wasUnanswered) {
                 TangemLogger.e("The resent claim got no usable answer, it may still go through: $error")
+                hold.release()
+                section.hold(by = PolymarketDepositWalletLock.Busy.UNCONFIRMED_CLAIM, deadline = batch.deadline)
                 raise(PredictionClaimFailure.Unconfirmed(receipt = null))
             }
             raise(PredictionClaimFailure.Rejected(error))
