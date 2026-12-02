@@ -995,6 +995,18 @@ internal class PolymarketFastTradingKeysUMConverterTest {
                 expectedActions = listOf(FastTradingKeyActionUM.Extend, OWN_REVOKE),
             ),
             OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(29)), renewAfter = NOW.plus(Duration.ofDays(26))),
+                expectedStatus = FastTradingKeyStatusUM.Active(until = "Dec 8, 2026"),
+                expectedActions = listOf(OWN_REVOKE),
+            ),
+            OwnActionsModel(
+                key = ownKey(validUntil = NOW.plus(Duration.ofDays(29)), renewAfter = NOW),
+                deviceState = { PolymarketSessionKeyDeviceState.Active(it, isRenewDue = true) },
+                expectedStatus = FastTradingKeyStatusUM.Active(until = "Dec 8, 2026"),
+                isExpiringSoon = true,
+                expectedActions = listOf(FastTradingKeyActionUM.Extend, OWN_REVOKE),
+            ),
+            OwnActionsModel(
                 key = ownKey(validUntil = NOW.plus(Duration.ofDays(30)).plusSeconds(1)),
                 expectedStatus = FastTradingKeyStatusUM.Active(until = "Dec 9, 2026"),
                 expectedActions = listOf(OWN_REVOKE),
@@ -1754,12 +1766,14 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             validUntil: Instant?,
             status: PolymarketSessionKeyStatus = PolymarketSessionKeyStatus.ACTIVE,
             isEnabled: Boolean = true,
+            renewAfter: Instant? = null,
         ) = createKey(
             address = OWN_ADDRESS,
             deviceName = THIS_DEVICE_NAME,
             status = status,
             isEnabled = isEnabled,
             validUntil = validUntil,
+            renewAfter = renewAfter,
         )
         const val THIS_DEVICE_ID = "this-device"
 
@@ -1803,6 +1817,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             validUntil: Instant? = DEFAULT_VALID_UNTIL,
             deviceId: String = "device-$address",
             createdAt: Instant = NOW,
+            renewAfter: Instant? = null,
         ) = PolymarketSessionKey(
             address = address,
             deviceId = deviceId,
@@ -1811,7 +1826,7 @@ internal class PolymarketFastTradingKeysUMConverterTest {
             status = status,
             scopes = listOf("CLOB"),
             validUntil = validUntil,
-            renewAfter = null,
+            renewAfter = renewAfter,
             authorizedAt = null,
             createdAt = createdAt,
         )

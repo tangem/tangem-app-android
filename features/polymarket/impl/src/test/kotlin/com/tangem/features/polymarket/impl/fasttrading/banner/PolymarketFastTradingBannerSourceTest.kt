@@ -217,6 +217,24 @@ internal class PolymarketFastTradingBannerSourceTest {
         ),
         BannerModel(
             state = stateOf(
+                PolymarketSessionKeyDeviceState.Active(
+                    keyOf(validFor = Duration.ofDays(29), renewAfter = NOW.plus(Duration.ofDays(26))),
+                    false,
+                ),
+            ),
+            expected = null,
+        ),
+        BannerModel(
+            state = stateOf(
+                PolymarketSessionKeyDeviceState.Active(
+                    keyOf(validFor = Duration.ofDays(3), renewAfter = NOW),
+                    true,
+                ),
+            ),
+            expected = PolymarketFastTradingBanner.Extend(daysLeft = 3),
+        ),
+        BannerModel(
+            state = stateOf(
                 PolymarketSessionKeyDeviceState.Active(keyOf(validFor = Duration.ofDays(12).plusHours(1)), false),
             ),
             expected = PolymarketFastTradingBanner.Extend(daysLeft = 13),
@@ -588,6 +606,23 @@ internal class PolymarketFastTradingBannerSourceTest {
     }
 
     @Test
+    fun `GIVEN own key a day before its renewal date WHEN the renewal date comes THEN extend appears`() = runTest {
+        // Arrange
+        val key = keyOf(validFor = Duration.ofDays(4), renewAfter = NOW.plus(Duration.ofDays(1)))
+        every { observeFastTrading(WALLET_ID) } returns
+            flowOf(stateOf(PolymarketSessionKeyDeviceState.Active(key, isRenewDue = false)))
+        val actual = getEmittedValues(source.observe(WALLET_ID, flowOf(Unit), includesUnknownSigners = true))
+        runCurrent()
+
+        // Act
+        advanceTimeBy(Duration.ofDays(1).toMillis())
+        runCurrent()
+
+        // Assert
+        assertThat(actual).containsExactly(null, PolymarketFastTradingBanner.Extend(daysLeft = 3)).inOrder()
+    }
+
+    @Test
     fun `GIVEN extend banner WHEN a day passes THEN days left decrease`() = runTest {
         // Arrange
         val key = keyOf(validFor = Duration.ofDays(5).plusHours(1))
@@ -689,6 +724,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             status: PolymarketSessionKeyStatus = PolymarketSessionKeyStatus.ACTIVE,
             createdAt: Instant = NOW.minus(Duration.ofDays(10)),
             validFor: Duration = Duration.ofDays(100),
+            renewAfter: Instant? = null,
         ) = PolymarketSessionKey(
             address = address,
             deviceId = "other-device",
@@ -697,7 +733,7 @@ internal class PolymarketFastTradingBannerSourceTest {
             status = status,
             scopes = listOf("CLOB"),
             validUntil = NOW.plus(validFor),
-            renewAfter = null,
+            renewAfter = renewAfter,
             authorizedAt = null,
             createdAt = createdAt,
         )

@@ -25,7 +25,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -302,11 +301,8 @@ internal class PolymarketFastTradingKeysUMConverter(
 
     private fun List<String>.normalized(): Set<String> = mapTo(mutableSetOf()) { it.uppercase() }
 
-    private fun PolymarketSessionKey.isExpiringSoon(now: Instant): Boolean {
-        val until = validUntil ?: return false
-        val isLive = status == PolymarketSessionKeyStatus.ACTIVE && until.isAfter(now)
-        return isLive && Duration.between(now, until) <= PolymarketSessionKeyAssessor.EXTENSION_OFFER_WINDOW
-    }
+    private fun PolymarketSessionKey.isExpiringSoon(now: Instant): Boolean =
+        status == PolymarketSessionKeyStatus.ACTIVE && PolymarketSessionKeyAssessor.isRenewDue(this, now)
 
     private fun RowContext.operationStatusFor(address: String): FastTradingKeyStatusUM? {
         val operation = rowOperation ?: return null
