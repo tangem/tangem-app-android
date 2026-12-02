@@ -710,16 +710,15 @@ internal class PolymarketFastTradingSettingsModelTest {
     @Test
     fun `GIVEN the injected model WHEN a key expired by server time THEN it shows expired on the device date`() =
         runTest {
-            // Arrange
             val deviceZone = TimeZone.getDefault()
-            TimeZone.setDefault(TimeZone.getTimeZone(KIRITIMATI))
-            val key = OVERVIEW.wallet.sessionKeys.single().copy(validUntil = LATE_EVENING_UTC)
-            val overview = OVERVIEW.copy(wallet = OVERVIEW.wallet.copy(sessionKeys = listOf(key)))
-            val expectedDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                .withZone(KIRITIMATI)
-                .format(LATE_EVENING_UTC)
-
             try {
+                // Arrange
+                TimeZone.setDefault(TimeZone.getTimeZone(KIRITIMATI))
+                val key = OVERVIEW.wallet.sessionKeys.single().copy(validUntil = LATE_EVENING_UTC)
+                val overview = OVERVIEW.copy(wallet = OVERVIEW.wallet.copy(sessionKeys = listOf(key)))
+                val expectedDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                    .withZone(KIRITIMATI)
+                    .format(LATE_EVENING_UTC)
                 val model = PolymarketFastTradingSettingsModel(
                     dispatchers = createTestingCoroutineDispatcherProvider(),
                     paramsContainer = MutableParamsContainer(PolymarketFastTradingSettingsComponent.Params(USER_WALLET_ID)),
