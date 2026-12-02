@@ -23,6 +23,7 @@ import com.tangem.domain.polymarket.model.PolymarketEventsUpdateRequest
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusSupplier
 import com.tangem.domain.polymarket.flow.PredictionFundingWindow
 import com.tangem.domain.polymarket.interactor.RefreshPredictionDepositRequisitesInteractor
+import com.tangem.domain.polymarket.usecase.CheckPredictionWithdrawAvailabilityUseCase
 import com.tangem.domain.polymarket.usecase.CheckPolymarketGeoblockUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketCredentialsPresenceUseCase
 import com.tangem.domain.polymarket.usecase.GetPolymarketCategoriesUseCase
@@ -64,6 +65,9 @@ internal class PolymarketMainComponentTest {
     private val getPolymarketCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk(relaxed = true)
+    private val checkWithdrawAvailability: CheckPredictionWithdrawAvailabilityUseCase = mockk {
+        coEvery { this@mockk.invoke(any()) } returns true
+    }
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk<CheckPolymarketGeoblockUseCase>().also {
         coEvery { it() } returns PolymarketGeoblock.ALLOWED.right()
     }
@@ -159,7 +163,7 @@ internal class PolymarketMainComponentTest {
         getPolymarketCategoriesUseCase = getPolymarketCategoriesUseCase,
         predictionAccountStatusSupplier = predictionAccountStatusSupplier,
         refreshPredictionDepositRequisitesInteractor = refreshRequisites,
-        bridgeRepository = mockk(relaxed = true),
+        checkPredictionWithdrawAvailabilityUseCase = checkWithdrawAvailability,
         regionAccess = PredictionRegionAccess(
             checkPolymarketGeoblockUseCase = checkGeoblock,
             dispatchers = TestingCoroutineDispatcherProvider(),
