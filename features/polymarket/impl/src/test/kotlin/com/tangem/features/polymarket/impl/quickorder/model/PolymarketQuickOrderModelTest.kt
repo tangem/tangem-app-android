@@ -1049,6 +1049,36 @@ internal class PolymarketQuickOrderModelTest : PlacePredictionModelTestBase() {
         }
 
     @Test
+    fun `GIVEN quick sell order opened WHEN resumed again THEN OrderScreenOpened is sent once with Sell action`() =
+        runSheetTest {
+            // Arrange
+            val origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            )
+            val order = SELL_ORDER.copy(orderOrigin = origin)
+            coEvery { getQuoteUseCase(userWalletId = any(), request = any()) } returns
+                createSellQuote(shares = HELD).right()
+
+            // Act
+            val model = openSheet(order = order)
+            model.onPause()
+            model.onResume()
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.OrderScreenOpened(
+                        order = PredictionsAnalytics.Order(
+                            action = PredictionsAnalytics.OrderAction.Sell,
+                            origin = origin,
+                        ),
+                    ),
+                )
+            }
+        }
+
+    @Test
     fun `GIVEN quick sell order WHEN stale quote tapped THEN sends OrderResult Failed QuoteExpired`() = runSheetTest {
         // Arrange
         val origin = PredictionsAnalytics.OrderOrigin.eventDetails(

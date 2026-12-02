@@ -21,7 +21,6 @@ import com.tangem.domain.polymarket.interactor.SubmitPredictionOrderInteractor
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketPlacedOrder
 import com.tangem.domain.polymarket.model.PolymarketPositionId
-import com.tangem.domain.polymarket.model.PolymarketSigningError
 import com.tangem.domain.polymarket.model.PredictionOrderFailure
 import com.tangem.domain.polymarket.model.PredictionOrderSigningPreference
 import com.tangem.domain.polymarket.model.PredictionOrderSigningRoute
@@ -32,6 +31,7 @@ import com.tangem.domain.polymarket.usecase.DerivePolymarketAddressesUseCase
 import com.tangem.domain.polymarket.usecase.ReportPolymarketOrderUseCase
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.isUserCancelled
 import com.tangem.features.polymarket.impl.common.analytics.toOrderResultAnalyticsEvent
 import com.tangem.features.polymarket.impl.placeprediction.PlacePredictionComponent
 import com.tangem.features.polymarket.impl.placeprediction.entity.PlacePredictionUM
@@ -220,7 +220,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
         )
     }
 
-    /** Nothing reached the exchange, so there is nothing to report as a failure: the form closes instead. */
+    /** Nothing reached the exchange, so no failure dialog is shown: the form closes instead. */
     private fun onWindowEnded(): PlaceResultUM? {
         logger.i("The window ended before the order was signed or sent, the order is dropped")
         uiState.update(SetWindowEndedTransformer(liveWindowEventId = null))
@@ -299,8 +299,7 @@ internal class PlacePredictionOrderSubmitter @AssistedInject constructor(
     }
 
     private fun onSignFailure(failure: PredictionOrderFailure) {
-        val isCancelled = failure is PredictionOrderFailure.Signing &&
-            failure.error == PolymarketSigningError.UserCancelled
+        val isCancelled = failure is PredictionOrderFailure.Signing && failure.error.isUserCancelled()
 
         if (isCancelled) {
             returnToIdle()
