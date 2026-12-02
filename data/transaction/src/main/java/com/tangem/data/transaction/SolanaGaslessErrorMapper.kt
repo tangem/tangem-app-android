@@ -51,6 +51,8 @@ internal class SolanaGaslessErrorMapper(private val errorBodyDecoder: NetworkJso
         val errorCode = error?.code
         val signature = error?.details?.signature
         return when {
+            code == ApiResponseError.HttpException.Code.FORBIDDEN && errorCode == WALLET_NOT_LINKED_CODE ->
+                SolanaGaslessError.WalletNotLinked
             code == ApiResponseError.HttpException.Code.UNAUTHORIZED ||
                 code == ApiResponseError.HttpException.Code.FORBIDDEN -> SolanaGaslessError.Unauthorized
             errorCode == "UNSUPPORTED_CHAIN" -> SolanaGaslessError.Disabled
@@ -92,9 +94,11 @@ internal class SolanaGaslessErrorMapper(private val errorBodyDecoder: NetworkJso
             ApiResponseError.HttpException.Code.TOO_EARLY,
             ApiResponseError.HttpException.Code.TOO_MANY_REQUESTS,
         )
+        const val WALLET_NOT_LINKED_CODE = "WALLET_NOT_BOUND_TO_DEVICE"
         const val DUPLICATE_SUBMISSION_CODE = "SOLANA_DUPLICATE_SUBMISSION"
         const val BROADCAST_STATUS = "broadcast"
-        // Each says the request sent nothing; the app never resubmits the same bytes, so that covers the transaction
+        // Each says the request sent nothing. The same bytes are resubmitted only after a WALLET_NOT_BOUND_TO_DEVICE
+        // refusal, which comes before any broadcast, so this covers the transaction
         val NOT_BROADCAST_SERVER_ERROR_CODES = setOf(
             "SOLANA_SPEND_CEILING_EXCEEDED",
             "SPONSOR_INSUFFICIENT_FUNDS",
