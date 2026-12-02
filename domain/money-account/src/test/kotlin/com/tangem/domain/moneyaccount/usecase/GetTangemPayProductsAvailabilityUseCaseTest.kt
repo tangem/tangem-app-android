@@ -7,7 +7,7 @@ import com.tangem.domain.models.tangempay.TangemPayProduct
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.error.TangemPayApiError
 import com.tangem.domain.tangempay.model.CustomerSummary
-import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccount
+import com.tangem.domain.tangempay.model.CustomerSummary.MoneyAccountUsd
 import com.tangem.domain.tangempay.model.CustomerSummary.PaymentAccount
 import com.tangem.domain.tangempay.usecase.GetCustomerSummaryUseCase
 import com.tangem.test.core.ProvideTestModels
@@ -60,14 +60,14 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
 
     private fun provideTestModels(): List<StatusModel> {
         val activatableMoneyStatuses = setOf(
-            MoneyAccount.Activation.Status.NOT_STARTED,
-            MoneyAccount.Activation.Status.FAILED,
+            MoneyAccountUsd.Activation.Status.NOT_STARTED,
+            MoneyAccountUsd.Activation.Status.FAILED,
         )
         val activatablePaymentStatuses = setOf(
             PaymentAccount.Activation.Status.NOT_STARTED,
             PaymentAccount.Activation.Status.FAILED,
         )
-        val moneyModels = MoneyAccount.Activation.Status.entries.map { status ->
+        val moneyModels = MoneyAccountUsd.Activation.Status.entries.map { status ->
             StatusModel(
                 moneyStatus = status,
                 paymentStatus = PaymentAccount.Activation.Status.NOT_STARTED,
@@ -80,7 +80,7 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
         }
         val paymentModels = PaymentAccount.Activation.Status.entries.map { status ->
             StatusModel(
-                moneyStatus = MoneyAccount.Activation.Status.NOT_STARTED,
+                moneyStatus = MoneyAccountUsd.Activation.Status.NOT_STARTED,
                 paymentStatus = status,
                 expected = if (status in activatablePaymentStatuses) {
                     allProducts
@@ -108,7 +108,7 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
     fun `GIVEN money account completed WHEN invoke THEN path is not checked`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns
-            summary(moneyStatus = MoneyAccount.Activation.Status.COMPLETED).right()
+            summary(moneyStatus = MoneyAccountUsd.Activation.Status.COMPLETED).right()
 
         // Act
         useCase(userWalletId)
@@ -121,7 +121,7 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
     fun `GIVEN both accounts completed WHEN invoke THEN no products returned`() = runTest {
         // Arrange
         coEvery { getCustomerSummaryUseCase(userWalletId) } returns summary(
-            moneyStatus = MoneyAccount.Activation.Status.COMPLETED,
+            moneyStatus = MoneyAccountUsd.Activation.Status.COMPLETED,
             paymentStatus = PaymentAccount.Activation.Status.COMPLETED,
         ).right()
 
@@ -146,7 +146,7 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
     }
 
     private fun summary(
-        moneyStatus: MoneyAccount.Activation.Status = MoneyAccount.Activation.Status.NOT_STARTED,
+        moneyStatus: MoneyAccountUsd.Activation.Status = MoneyAccountUsd.Activation.Status.NOT_STARTED,
         paymentStatus: PaymentAccount.Activation.Status = PaymentAccount.Activation.Status.NOT_STARTED,
     ) = CustomerSummary(
         customerId = "customer_id",
@@ -158,14 +158,23 @@ internal class GetTangemPayProductsAvailabilityUseCaseTest {
             activation = PaymentAccount.Activation(status = paymentStatus, step = null, failureReason = null),
             cards = CustomerSummary.Cards(active = 0, frozen = 0, pending = 0),
         ),
-        moneyAccount = MoneyAccount(
+        moneyAccountUsd = MoneyAccountUsd(
             id = null,
-            activation = MoneyAccount.Activation(status = moneyStatus, step = null, failureReason = null),
+            activation = MoneyAccountUsd.Activation(status = moneyStatus, step = null, failureReason = null),
+        ),
+        moneyAccountEur = CustomerSummary.MoneyAccountEur(
+            id = null,
+            orderId = null,
+            activation = CustomerSummary.MoneyAccountEur.Activation(
+                status = CustomerSummary.MoneyAccountEur.Activation.Status.NOT_STARTED,
+                step = null,
+                failureReason = null,
+            ),
         ),
     )
 
     data class StatusModel(
-        val moneyStatus: MoneyAccount.Activation.Status,
+        val moneyStatus: MoneyAccountUsd.Activation.Status,
         val paymentStatus: PaymentAccount.Activation.Status,
         val expected: Set<TangemPayProduct>,
     ) {

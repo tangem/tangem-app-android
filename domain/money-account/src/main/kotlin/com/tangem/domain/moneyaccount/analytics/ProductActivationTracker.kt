@@ -82,9 +82,9 @@ internal class ProductActivationTracker(
     private fun MoneyAccountActivationState.toOutcome(): Outcome? = when (this) {
         MoneyAccountActivationState.Completed -> Outcome(result = ActivationResult.ACTIVE)
         is MoneyAccountActivationState.Failed -> when (reason) {
-            CustomerSummary.MoneyAccount.Activation.FailureReason.RAIN_REJECTED -> issuerRejected()
-            CustomerSummary.MoneyAccount.Activation.FailureReason.TECHNICAL,
-            CustomerSummary.MoneyAccount.Activation.FailureReason.UNKNOWN,
+            CustomerSummary.MoneyAccountUsd.Activation.FailureReason.RAIN_REJECTED -> issuerRejected()
+            CustomerSummary.MoneyAccountUsd.Activation.FailureReason.TECHNICAL,
+            CustomerSummary.MoneyAccountUsd.Activation.FailureReason.UNKNOWN,
             -> failedForOtherReason()
         }
         MoneyAccountActivationState.Unavailable -> failedForOtherReason()
