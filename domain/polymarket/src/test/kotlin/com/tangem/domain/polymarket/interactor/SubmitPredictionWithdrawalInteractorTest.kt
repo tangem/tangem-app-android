@@ -2,6 +2,7 @@ package com.tangem.domain.polymarket.interactor
 
 import com.tangem.domain.polymarket.sessionkey.FakePolymarketPendingAuthorizationStore
 import com.tangem.domain.polymarket.sessionkey.createPendingAuthorization
+import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Clock
@@ -111,7 +113,7 @@ internal class SubmitPredictionWithdrawalInteractorTest {
             val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
 
             // Act
-            val prepared = interactor.prepare(params()).getOrNull()!!
+            val prepared = interactor.prepare(params()).getOrElse { fail("prepare failed: $it") }
 
             // Assert
             assertThat(prepared.deadline).isEqualTo((SERVER_SECONDS + 600).toString())
@@ -122,7 +124,9 @@ internal class SubmitPredictionWithdrawalInteractorTest {
         runTest {
             // Arrange
             val interactor = interactorAt(epochSeconds = SERVER_SECONDS)
-            val prepared = interactor.prepare(params()).getOrNull()!!.copy(deadline = (SERVER_SECONDS - 1).toString())
+            val prepared = interactor.prepare(params())
+                .getOrElse { fail("prepare failed: $it") }
+                .copy(deadline = (SERVER_SECONDS - 1).toString())
 
             // Act
             val result = interactor.confirm(prepared)
