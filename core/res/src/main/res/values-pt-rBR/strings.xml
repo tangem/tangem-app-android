@@ -1652,7 +1652,7 @@
   <string name="lending_position_total_balance_info">Seu ETH na Aave, incluindo os rendimentos acumulados, já descontada a taxa de desempenho de %s. Seu saldo cresce automaticamente enquanto seu ETH estiver na Aave.</string>
   <string name="lending_projected_earnings">Rendimentos previstos</string>
   <string name="lending_terms_agreement">Ao continuar, você concorda com os %1$s e a %2$s</string>
-  <string name="lending_update_app_message">Atualize o Tangem para a versão mais recente para usar o Lending na Aave.</string>
+  <string name="lending_update_app_message">Atualize o Tangem para a versão mais recente para usar o Fornecimento de liquidez na Aave.</string>
   <string name="lending_withdraw_available_balance">Saldo disponível para saque: %s</string>
   <string name="lending_withdraw_button">Sacar</string>
   <string name="lending_withdraw_failed_message">Não foi possível concluir seu saque. Seus fundos estão seguros e continuam gerando rendimentos na Aave. Por favor, tente novamente mais tarde.</string>
@@ -1907,7 +1907,7 @@
   <string name="mcp_swap_intent_processed_subtitle">Trocar %1$s por %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Você precisa atualizar para %1$s antes de criar uma carteira móvel</string>
   <string name="mobile_wallet_requires_min_os_warning_title">A carteira digital requer %1$s ou mais tarde</string>
-  <string name="money_account_add_funds_bank_description">Receba USD de bancos dos EUA via ACH ou MXN de bancos mexicanos via SPEI</string>
+  <string name="money_account_add_funds_bank_description">USD via ACH dos EUA, MXN via SPEI do México</string>
   <string name="money_account_add_funds_receive_description">Envie USDC pela rede Polygon para o endereço da sua conta</string>
   <string name="money_account_add_funds_swap_description">Use criptoativos da sua carteira para adicionar fundos à sua conta em USD</string>
   <string name="money_account_balance_unavailable_description">Estamos com dificuldades para carregar seu saldo. Tente novamente mais tarde.</string>
@@ -2261,9 +2261,9 @@
   <string name="organize_tokens_sort_by_balance">Por saldo</string>
   <string name="organize_tokens_title">Organizar tokens</string>
   <string name="organize_tokens_ungroup">Desagrupar</string>
-  <string name="phone_call_protection_banner_title">A Tangem não está ligando para você</string>
-  <string name="phone_call_protection_warning_description">Se a pessoa que ligar disser que é da Tangem, é um golpe. Você pode desligar com segurança. Nunca compartilhe sua frase-semente ou seu código de acesso, nem transfira criptomoedas ou aproxime seu cartão a pedido de alguém.</string>
-  <string name="phone_call_protection_warning_title">A Tangem nunca liga para você</string>
+  <string name="phone_call_protection_banner_title">Esta ligação não é da Tangem</string>
+  <string name="phone_call_protection_warning_description">Se a pessoa que ligar disser que é da Tangem, é um golpe. Você pode desligar com segurança. Nunca compartilhe sua frase-semente ou seu código de acesso, nem transfira criptoativos ou aproxime seu cartão a pedido de alguém.</string>
+  <string name="phone_call_protection_warning_title">A Tangem nunca liga</string>
   <string name="prediction_account_open_detailed_view">Abrir visão detalhada</string>
   <string name="prediction_account_reconnect_required">É necessário reconectar</string>
   <string name="prediction_account_subtitle">Adicione fundos e comece a fazer previsões</string>
@@ -4166,7 +4166,7 @@
   <string name="transaction_history_fee_sending_asset">Enviar %%image%%%s</string>
   <string name="transaction_history_from_inline_address">de: %%image%% %s</string>
   <string name="transaction_history_incentive_rewards_claimed">Recompensas de incentivo reivindicadas</string>
-  <string name="transaction_history_lending_provider">Empréstimo na Aave</string>
+  <string name="transaction_history_lending_provider">Fornecimento de liquidez na Aave</string>
   <string name="transaction_history_multiple_addresses">Vários endereços</string>
   <string name="transaction_history_not_supported_description">O histórico de transações ainda não é suportado nesta blockchain. Mas não se preocupe, estamos trabalhando nisso! Enquanto isso, você pode conferir no explorador.</string>
   <string name="transaction_history_operation">Operação</string>
@@ -4210,7 +4210,7 @@
   <string name="transaction_history_transaction_validator">validador: %s</string>
   <string name="transaction_history_unlimited">Ilimitado</string>
   <string name="transaction_history_unlimited_amount">Ilimitado %s</string>
-  <string name="transaction_history_unwrapped">%s desembrulhado</string>
+  <string name="transaction_history_unwrapped">Conversão de %s realizada</string>
   <string name="transaction_history_withdrawal_in_progress">Saque em andamento</string>
   <string name="transaction_history_withdrawn">Saque realizado</string>
   <string name="transaction_notifications_warning_description">As notificações estão ativadas, mas não funcionarão até que você as permita nas configurações do seu dispositivo.</string>
