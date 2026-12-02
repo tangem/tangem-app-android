@@ -511,7 +511,7 @@ internal class PolymarketDepositWalletLockTest {
     }
 
     @Test
-    fun `GIVEN the withdrawal store cannot be read WHEN a batch starts THEN it runs`() = runTest {
+    fun `GIVEN the withdrawal store cannot be read WHEN a batch starts THEN it is busy with a withdrawal`() = runTest {
         // Arrange
         val lock = createLock()
         withdrawals.readFailure = IllegalStateException("unreadable")
@@ -520,7 +520,7 @@ internal class PolymarketDepositWalletLockTest {
         val actual = lock.withBatchOrBusy(WALLET) { BATCH_RESULT }
 
         // Assert
-        assertThat(actual).isEqualTo(BATCH_RESULT.right())
+        assertThat(actual).isEqualTo(Busy.WITHDRAWAL.left())
     }
 
     @Test
