@@ -162,7 +162,9 @@ internal class DefaultPredictionAccountStatusFetcher @Inject constructor(
                     }
                     // Throttled, offline or rejected: the balance is unknown, not zero
                     else -> {
-                        reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
+                        if (error !is PolymarketAuthError.Network && error !is PolymarketAuthError.RateLimited) {
+                            reconcilePredictionDeposits.reconcileOncePerLaunch(addresses = addresses)
+                        }
                         logger.e("Prediction collateral is unavailable: $error")
                         if (shouldRefreshPositions) {
                             keepCollateralWithPositions(userWalletId = userWalletId, positions = positions.await())

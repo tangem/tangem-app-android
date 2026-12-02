@@ -422,6 +422,27 @@ internal class DefaultPredictionFundingWindowTest {
             }
 
         @Test
+        fun `GIVEN a deposit window WHEN an order opens the window too THEN one deposits scan is requested`() =
+            runTest {
+                // Arrange
+                val window = createWindow()
+                val watching = launch { window.watch(WALLET_ID) }
+                window.openForDeposit(WALLET_ID)
+                runCurrent()
+                advanceTimeBy(30.seconds.inWholeMilliseconds)
+
+                // Act
+                window.open(WALLET_ID)
+                runCurrent()
+                status.value = createActive(BigDecimal("3.00"))
+                runCurrent()
+
+                // Assert
+                verify(exactly = 1) { reconcileDeposits.reconcileAfterDeposit(WALLET_ID) }
+                watching.cancel()
+            }
+
+        @Test
         fun `GIVEN a deposit window counting WHEN it is opened again THEN one deposits scan is requested`() = runTest {
             // Arrange
             val window = createWindow()
