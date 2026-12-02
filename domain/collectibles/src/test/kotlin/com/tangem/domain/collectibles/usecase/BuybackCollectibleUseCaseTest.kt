@@ -77,14 +77,14 @@ internal class BuybackCollectibleUseCaseTest {
         @Test
         fun `GIVEN a malicious verdict WHEN prepared THEN the tx comes with it and nothing is signed`() = runTest {
             // Arrange
-            coEvery { blockaidGate.verify(OWNER, TRANSACTION) } returns BuybackBlockaidVerdict.Malicious
+            coEvery { blockaidGate.verify(OWNER, TRANSACTION) } returns BuybackBlockaidVerdict.Malicious(classification = null)
 
             // Act
             val actual = useCase.prepare(userWallet, NFT_ADDRESS)
 
             // Assert
             assertThat(actual).isEqualTo(
-                PreparedBuyback(tx = BUYBACK_TX, verdict = BuybackBlockaidVerdict.Malicious).right(),
+                PreparedBuyback(tx = BUYBACK_TX, verdict = BuybackBlockaidVerdict.Malicious(classification = null)).right(),
             )
             coVerify(exactly = 1) {
                 collectiblesRepository.generateBuybackTx(

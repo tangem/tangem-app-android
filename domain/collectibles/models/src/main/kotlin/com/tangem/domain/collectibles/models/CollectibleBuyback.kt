@@ -50,9 +50,10 @@ sealed interface BuybackBlockaidVerdict {
 
     data object Safe : BuybackBlockaidVerdict
 
-    data object Warning : BuybackBlockaidVerdict
+    /** [classification] is Blockaid's category of the threat, such as `untrusted_contract`. */
+    data class Warning(val classification: String?) : BuybackBlockaidVerdict
 
-    data object Malicious : BuybackBlockaidVerdict
+    data class Malicious(val classification: String?) : BuybackBlockaidVerdict
 
     /** The check is off, failed, timed out or Blockaid could not judge the transaction. */
     data object Unchecked : BuybackBlockaidVerdict
@@ -61,8 +62,4 @@ sealed interface BuybackBlockaidVerdict {
 data class PreparedBuyback(
     val tx: CollectibleBuybackTx,
     val verdict: BuybackBlockaidVerdict,
-) {
-
-    val isFlagged: Boolean
-        get() = verdict == BuybackBlockaidVerdict.Malicious
-}
+)

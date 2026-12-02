@@ -162,25 +162,27 @@ internal class DefaultBuybackBlockaidGateTest {
         val actual = createGate().verify(ownerAddress = OWNER, transaction = TRANSACTION)
 
         // Assert
-        assertThat(actual).isEqualTo(BuybackBlockaidVerdict.Malicious)
+        assertThat(actual).isEqualTo(BuybackBlockaidVerdict.Malicious(CLASSIFICATION))
     }
 
     internal data class VerdictModel(val validation: ValidationResult, val expected: BuybackBlockaidVerdict)
 
     private fun provideTestModels() = listOf(
         VerdictModel(ValidationResult.SAFE, BuybackBlockaidVerdict.Safe),
-        VerdictModel(ValidationResult.WARNING, BuybackBlockaidVerdict.Warning),
-        VerdictModel(ValidationResult.UNSAFE, BuybackBlockaidVerdict.Malicious),
+        VerdictModel(ValidationResult.WARNING, BuybackBlockaidVerdict.Warning(CLASSIFICATION)),
+        VerdictModel(ValidationResult.UNSAFE, BuybackBlockaidVerdict.Malicious(CLASSIFICATION)),
         VerdictModel(ValidationResult.FAILED_TO_VALIDATE, BuybackBlockaidVerdict.Unchecked),
     )
 
     private fun result(validation: ValidationResult) = CheckTransactionResult(
         validation = validation,
         simulation = SimulationResult.FailedToSimulate,
+        classification = CLASSIFICATION,
     )
 
     private companion object {
         const val OWNER = "HoRGkYTxNBbufFhzGzaP8Bek6kJHcTdbYMSMPGN9Mk66"
         const val TRANSACTION = "AQID"
+        const val CLASSIFICATION = "untrusted_contract"
     }
 }

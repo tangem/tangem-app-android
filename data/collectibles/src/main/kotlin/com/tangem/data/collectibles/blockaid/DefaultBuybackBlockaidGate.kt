@@ -54,8 +54,8 @@ internal class DefaultBuybackBlockaidGate @Inject constructor(
 
     private fun toVerdict(result: CheckTransactionResult): BuybackBlockaidVerdict = when (result.validation) {
         ValidationResult.SAFE -> BuybackBlockaidVerdict.Safe
-        ValidationResult.WARNING -> BuybackBlockaidVerdict.Warning
-        ValidationResult.UNSAFE -> BuybackBlockaidVerdict.Malicious
+        ValidationResult.WARNING -> BuybackBlockaidVerdict.Warning(result.classification)
+        ValidationResult.UNSAFE -> BuybackBlockaidVerdict.Malicious(result.classification)
         ValidationResult.FAILED_TO_VALIDATE -> BuybackBlockaidVerdict.Unchecked
     }
 
