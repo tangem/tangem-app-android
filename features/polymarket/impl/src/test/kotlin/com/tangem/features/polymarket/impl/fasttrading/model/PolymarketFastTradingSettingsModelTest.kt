@@ -39,6 +39,7 @@ import com.tangem.domain.wallets.usecase.GetUserWalletUseCase
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingSettingsComponent
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyActionUM
+import com.tangem.features.polymarket.impl.fasttrading.ui.state.FastTradingKeyStatusUM
 import com.tangem.features.polymarket.impl.fasttrading.ui.state.PolymarketFastTradingSettingsUM
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.test.core.ProvideTestModels
@@ -67,6 +68,10 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import java.util.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PolymarketFastTradingSettingsModelTest {
@@ -702,6 +707,44 @@ internal class PolymarketFastTradingSettingsModelTest {
         assertThat(toast.message).isEqualTo(resourceReference(R.string.prediction_session_key_toast_busy))
     }
 
+    @Test
+    fun `GIVEN the injected model WHEN a key expired by server time THEN it shows expired on the device date`() =
+        runTest {
+            // Arrange
+            val deviceZone = TimeZone.getDefault()
+            TimeZone.setDefault(TimeZone.getTimeZone(KIRITIMATI))
+            val key = OVERVIEW.wallet.sessionKeys.single().copy(validUntil = LATE_EVENING_UTC)
+            val overview = OVERVIEW.copy(wallet = OVERVIEW.wallet.copy(sessionKeys = listOf(key)))
+            val expectedDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withZone(KIRITIMATI)
+                .format(LATE_EVENING_UTC)
+
+            try {
+                val model = PolymarketFastTradingSettingsModel(
+                    dispatchers = createTestingCoroutineDispatcherProvider(),
+                    paramsContainer = MutableParamsContainer(PolymarketFastTradingSettingsComponent.Params(USER_WALLET_ID)),
+                    router = router,
+                    observeFastTrading = observeFastTrading,
+                    refreshFastTrading = refreshFastTrading,
+                    startOperation = startOperation,
+                    messageSender = messageSender,
+                    deviceIdProvider = deviceIdProvider,
+                    getUserWallet = getUserWallet,
+                    serverClock = { LATE_EVENING_UTC.plus(Duration.ofDays(1)).toEpochMilli() },
+                ).also { this@PolymarketFastTradingSettingsModelTest.model = it }
+
+                // Act
+                states.emit(createState(overview.right()))
+                runCurrent()
+
+                // Assert
+                val status = content(model).keys.otherDevices.single().status
+                assertThat(status).isEqualTo(FastTradingKeyStatusUM.Expired(at = expectedDate))
+            } finally {
+                TimeZone.setDefault(deviceZone)
+            }
+        }
+
     private suspend fun TestScope.createContentModel(): PolymarketFastTradingSettingsModel {
         val model = createModel()
         states.emit(createState(OVERVIEW.right()))
@@ -748,6 +791,9 @@ internal class PolymarketFastTradingSettingsModelTest {
 
     private companion object {
         val TEST_START: Instant = Instant.now()
+        val LATE_EVENING_UTC: Instant = Instant.now().plus(Duration.ofDays(100)).truncatedTo(ChronoUnit.DAYS)
+            .plus(Duration.ofHours(23))
+        val KIRITIMATI: ZoneId = ZoneId.of("Pacific/Kiritimati")
         val PENDING_SETTLING_WINDOW: Duration = Duration.ofMinutes(10)
         val USER_WALLET_ID = UserWalletId("011")
         val HOT_WALLET: UserWallet = mockk<UserWallet.Hot>()
