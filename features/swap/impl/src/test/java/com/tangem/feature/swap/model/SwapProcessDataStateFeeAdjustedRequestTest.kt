@@ -147,6 +147,89 @@ internal class SwapProcessDataStateFeeAdjustedRequestTest {
         }
     }
 
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsRequestFeeAdjusted {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun isRequestFeeAdjusted(model: FeeAdjustedModel) {
+            // Act
+            val actual = model.dataState.isRequestFeeAdjusted
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            FeeAdjustedModel(
+                name = "GIVEN cut amount requested WHEN amount unchanged THEN fee adjusted",
+                dataState = dataState(requestedAmount = "0.99"),
+                expected = true,
+            ),
+            FeeAdjustedModel(
+                name = "GIVEN cut requested for an earlier amount WHEN amount changed THEN not fee adjusted",
+                dataState = dataState(requestedAmount = "0.99").copy(amount = "0.5"),
+                expected = false,
+            ),
+            FeeAdjustedModel(
+                name = "GIVEN no cut requested WHEN asked THEN not fee adjusted",
+                dataState = dataState(),
+                expected = false,
+            ),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class IsSelectedQuoteForRequest {
+
+        @ParameterizedTest
+        @ProvideTestModels
+        fun isSelectedQuoteForRequest(model: SelectedQuoteModel) {
+            // Arrange
+            val dataState = dataState(requestedAmount = model.requestedAmount).copy(selectedProvider = provider)
+            val state = createQuotesLoadedState(
+                provider = model.quoteProvider,
+                fromAmount = model.quotedAmount,
+                from = from,
+                to = to,
+                balanceStatus = SwapBalanceStatus.Sufficient,
+            )
+
+            // Act
+            val actual = dataState.isSelectedQuoteForRequest(state)
+
+            // Assert
+            assertThat(actual).isEqualTo(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            SelectedQuoteModel(
+                name = "GIVEN selected provider quoted the entered amount WHEN asked THEN true",
+                quotedAmount = ENTERED,
+                expected = true,
+            ),
+            SelectedQuoteModel(
+                name = "GIVEN selected provider quoted the cut amount WHEN cut requested THEN true",
+                requestedAmount = "0.99",
+                quotedAmount = "0.99",
+                expected = true,
+            ),
+            SelectedQuoteModel(
+                name = "GIVEN quote of an earlier amount WHEN asked THEN false",
+                quotedAmount = "1015",
+                expected = false,
+            ),
+            SelectedQuoteModel(
+                name = "GIVEN another provider's quote WHEN asked THEN false",
+                quotedAmount = ENTERED,
+                quoteProvider = provider.copy(providerId = "1inch", type = ExchangeProviderType.DEX),
+                expected = false,
+            ),
+        )
+    }
+
     private fun dataState(requestedAmount: String? = null) = SwapProcessDataState(
         fromSwapCurrencyStatus = from,
         toSwapCurrencyStatus = to,
@@ -167,6 +250,20 @@ internal class SwapProcessDataStateFeeAdjustedRequestTest {
         val expectedRequestAmount: String?,
         val requestedAmount: String? = null,
     ) {
+        override fun toString() = name
+    }
+
+    inner class SelectedQuoteModel(
+        val name: String,
+        val quotedAmount: String,
+        val expected: Boolean,
+        val requestedAmount: String? = null,
+        val quoteProvider: SwapProvider = provider,
+    ) {
+        override fun toString() = name
+    }
+
+    data class FeeAdjustedModel(val name: String, val dataState: SwapProcessDataState, val expected: Boolean) {
         override fun toString() = name
     }
 
