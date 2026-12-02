@@ -517,7 +517,13 @@ internal object PolymarketDomainModule {
     @Singleton
     fun providePolymarketDepositWalletLock(
         pendingAuthorizations: PolymarketPendingAuthorizationStore,
-    ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(pendingAuthorizations = pendingAuthorizations)
+        withdrawalStore: PredictionWithdrawalStore,
+        appCoroutineScope: AppCoroutineScope,
+    ): PolymarketDepositWalletLock = PolymarketDepositWalletLock(
+        pendingAuthorizations = pendingAuthorizations,
+        withdrawals = withdrawalStore,
+        appScope = appCoroutineScope,
+    )
 
     @Provides
     @Singleton

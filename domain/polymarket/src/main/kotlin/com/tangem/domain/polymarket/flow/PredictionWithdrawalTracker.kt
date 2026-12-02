@@ -49,7 +49,7 @@ class PredictionWithdrawalTracker(
             val record = readRecord(userWalletId) ?: return null
             record.transactionId?.let { return Step.Poll(batch = record.batch, transactionId = it) }
             val resent = submitInteractor.resend(userWalletId = userWalletId, walletId = userWalletId.stringValue)
-            if (resent.leftOrNull() != PredictionWithdrawalFailure.WalletBusy) {
+            if (resent.leftOrNull() !is PredictionWithdrawalFailure.WalletBusy) {
                 return resent.fold(
                     ifLeft = { failure ->
                         TangemLogger.e("The recorded withdrawal could not be resent: $failure")

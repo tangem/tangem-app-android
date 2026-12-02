@@ -51,8 +51,10 @@ data class PredictionWithdrawalRecord(
     val transactionId: String?,
 ) {
 
-    fun isAbandoned(nowMillis: Long): Boolean = transactionId == null &&
-        PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = nowMillis - SETTLEMENT_GRACE_MILLIS)
+    fun isAbandoned(nowMillis: Long): Boolean = transactionId == null && !holdsWallet(nowMillis)
+
+    fun holdsWallet(nowMillis: Long): Boolean =
+        !PolymarketRelayerDeadline.isExpired(deadline = batch.deadline, nowMillis = nowMillis - SETTLEMENT_GRACE_MILLIS)
 
     private companion object {
         const val SETTLEMENT_GRACE_MILLIS = 300_000L
