@@ -1305,6 +1305,101 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
+    fun `GIVEN a loaded feed WHEN pulled to refresh THEN the feed is requested again and the indicator waits for it`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            batchState.value = loadedState(eventId = "stale-event")
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(actionsPerFeed).hasSize(2)
+            assertThat(actionsPerFeed[1]).containsExactly(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+            )
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isTrue()
+
+            // Act
+            statePerFeed[1].value = loadedState(eventId = "fresh-event")
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+            assertThat(shownEventIds(model)).containsExactly("fresh-event")
+        }
+
+    @Test
+    fun `GIVEN the first page in flight WHEN pulled to refresh THEN the feed is not requested again`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(actionsPerFeed).hasSize(1)
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+    }
+
+    @Test
+    fun `GIVEN the first page failed WHEN pulled to refresh THEN the feed is requested again and shown`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        batchState.value = BatchListState(
+            data = emptyList(),
+            status = PaginationStatus.InitialLoadingError(throwable = IllegalStateException("boom")),
+        )
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+        advanceUntilIdle()
+        statePerFeed[1].value = loadedState(eventId = "fresh-event")
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(actionsPerFeed[1]).containsExactly(
+            BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+        )
+        assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        assertThat(shownEventIds(model)).containsExactly("fresh-event")
+    }
+
+    @Test
+    fun `GIVEN categories failed WHEN pulled to refresh THEN they are requested again and the first one's feed`() =
+        runTest {
+            // Arrange
+            coEvery { getCategoriesUseCase(any()) } returnsMany listOf(
+                DataError.NetworkError.NoInternetConnection().left(),
+                categories().right(),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { getCategoriesUseCase(USER_WALLET_ID) }
+            assertThat(model.uiState.value.categories.map { it.id to it.isSelected })
+                .containsExactly(1 to true, 2 to false)
+                .inOrder()
+            assertThat(dispatchedActions).containsExactly(
+                BatchAction.Reload(requestParams = PolymarketEventsListConfig(category = 1)),
+            )
+            assertThat(model.uiState.value.pullToRefreshConfig.isRefreshing).isFalse()
+        }
+
+    @Test
     fun `GIVEN an account with a confirmed address WHEN add funds tapped THEN the sheet opens`() =
         runTest {
             // Arrange
