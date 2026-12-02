@@ -9,6 +9,7 @@ import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.domain.earn.vault.models.EarnVaultToken
 import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.test.core.ProvideTestModels
@@ -95,6 +96,20 @@ internal class VaultHowItWorksTest {
         )
     }
 
+    @Test
+    fun `GIVEN token market WHEN vaultHowItWorks THEN no learn more article`() {
+        // Arrange
+        val market = MockEarnVault.createMarket(contractAddress = USDC_ADDRESS).copy(
+            token = EarnVaultToken(symbol = "USDC", contractAddress = USDC_ADDRESS, decimals = 6),
+        )
+
+        // Act
+        val actual = vaultHowItWorks(market).learnMore
+
+        // Assert
+        assertThat(actual).isNull()
+    }
+
     @ParameterizedTest
     @ProvideTestModels
     fun `GIVEN withdrawal period and unit lock WHEN vaultHowItWorks THEN take it back step matches`(
@@ -176,5 +191,6 @@ internal class VaultHowItWorksTest {
     private companion object {
         const val FEES_STEP = 2
         const val TAKE_IT_BACK_STEP = 4
+        const val USDC_ADDRESS = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
     }
 }
