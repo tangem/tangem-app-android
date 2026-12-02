@@ -2,6 +2,8 @@ package com.tangem.features.polymarket.impl.common.analytics
 
 import com.tangem.core.analytics.models.AnalyticsEvent
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.domain.polymarket.model.PolymarketCategory
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 
 internal sealed class PredictionsAnalyticsEvent(
     event: String,
@@ -161,10 +163,43 @@ internal object PredictionsAnalytics {
     }
 
     @JvmInline
-    value class Category internal constructor(val value: String) {
+    value class Category private constructor(val value: String) {
         companion object {
             val None = Category(value = "None")
             val Unknown = Category(value = "Unknown")
+
+            fun from(category: PolymarketCategory?): Category {
+                if (category == null) return None
+                val icon = category.icon ?: return Unknown
+                return from(icon)
+            }
+
+            @Suppress("CyclomaticComplexMethod")
+            fun from(icon: PolymarketCategoryIcon): Category = Category(
+                value = when (icon) {
+                    PolymarketCategoryIcon.WORLD -> "World"
+                    PolymarketCategoryIcon.GEOPOLITICS -> "Geopolitics"
+                    PolymarketCategoryIcon.ELECTIONS -> "Elections"
+                    PolymarketCategoryIcon.SOCCER -> "Soccer"
+                    PolymarketCategoryIcon.NBA -> "NBA"
+                    PolymarketCategoryIcon.NFL -> "NFL"
+                    PolymarketCategoryIcon.HOCKEY -> "Hockey"
+                    PolymarketCategoryIcon.TENNIS -> "Tennis"
+                    PolymarketCategoryIcon.FORMULA_1 -> "Formula 1"
+                    PolymarketCategoryIcon.TECH -> "Tech"
+                    PolymarketCategoryIcon.ECONOMY -> "Economy"
+                    PolymarketCategoryIcon.MENTIONS -> "Mentions"
+                    PolymarketCategoryIcon.TRENDING -> "Trending"
+                    PolymarketCategoryIcon.NEW -> "New"
+                    PolymarketCategoryIcon.POLITICS -> "Politics"
+                    PolymarketCategoryIcon.SPORTS -> "Sports"
+                    PolymarketCategoryIcon.ESPORTS -> "Esports"
+                    PolymarketCategoryIcon.CULTURE -> "Culture"
+                    PolymarketCategoryIcon.WEATHER -> "Weather"
+                    PolymarketCategoryIcon.FINANCE -> "Finance"
+                    PolymarketCategoryIcon.CRYPTO -> "Crypto"
+                },
+            )
         }
     }
 

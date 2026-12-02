@@ -1,6 +1,7 @@
 package com.tangem.features.polymarket.impl.common.analytics
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.domain.polymarket.model.PolymarketCategoryIcon
 import com.tangem.test.core.ProvideTestModels
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -176,7 +177,10 @@ internal class PredictionsAnalyticsEventTest {
         }
 
         private fun provideTestModels() = listOf(
-            EventOpenedModel(category = PredictionsAnalytics.Category("Crypto"), expectedCategory = "Crypto"),
+            EventOpenedModel(
+                category = PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                expectedCategory = "Crypto",
+            ),
             EventOpenedModel(category = PredictionsAnalytics.Category.None, expectedCategory = "None"),
             EventOpenedModel(category = PredictionsAnalytics.Category.Unknown, expectedCategory = "Unknown"),
         )
@@ -203,7 +207,9 @@ internal class PredictionsAnalyticsEventTest {
             OrderOpenedModel(
                 order = PredictionsAnalytics.Order(
                     action = PredictionsAnalytics.OrderAction.Buy,
-                    origin = PredictionsAnalytics.OrderOrigin.feed(PredictionsAnalytics.Category("Sports")),
+                    origin = PredictionsAnalytics.OrderOrigin.feed(
+                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.SPORTS),
+                    ),
                 ),
                 expectedParams = mapOf("Action" to "Buy", "Source" to "Feed", "Category" to "Sports"),
             ),
@@ -217,7 +223,9 @@ internal class PredictionsAnalyticsEventTest {
             OrderOpenedModel(
                 order = PredictionsAnalytics.Order(
                     action = PredictionsAnalytics.OrderAction.Buy,
-                    origin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category("Crypto")),
+                    origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                        PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+                    ),
                 ),
                 expectedParams = mapOf("Action" to "Buy", "Source" to "Event Details", "Category" to "Crypto"),
             ),
@@ -237,7 +245,9 @@ internal class PredictionsAnalyticsEventTest {
 
         private val sampleOrder = PredictionsAnalytics.Order(
             action = PredictionsAnalytics.OrderAction.Buy,
-            origin = PredictionsAnalytics.OrderOrigin.eventDetails(PredictionsAnalytics.Category("Crypto")),
+            origin = PredictionsAnalytics.OrderOrigin.eventDetails(
+                PredictionsAnalytics.Category.from(PolymarketCategoryIcon.CRYPTO),
+            ),
         )
 
         @ParameterizedTest
