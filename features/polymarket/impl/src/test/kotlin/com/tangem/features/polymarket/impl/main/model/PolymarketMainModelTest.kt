@@ -124,6 +124,8 @@ import org.junit.jupiter.api.BeforeEach
 import com.tangem.domain.feedback.models.WalletMetaInfo
 import com.tangem.domain.feedback.GetWalletMetaInfoUseCase
 import com.tangem.domain.polymarket.model.PolymarketBridgeError
+import com.tangem.domain.polymarket.PolymarketBridgeRepository
+import com.tangem.domain.polymarket.model.PolymarketBridgeAsset
 import com.tangem.features.polymarket.impl.common.feed.ui.state.PolymarketFeedContentUM
 import com.tangem.features.polymarket.impl.crypto.model.createCryptoEvent
 import com.tangem.features.polymarket.impl.crypto.model.duringCryptoWindow
@@ -139,6 +141,7 @@ internal class PolymarketMainModelTest {
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
     private val refreshRequisites: RefreshPredictionDepositRequisitesInteractor = mockk()
+    private val bridgeRepository: PolymarketBridgeRepository = mockk()
     private val checkGeoblock: CheckPolymarketGeoblockUseCase = mockk()
     private val accountStatusFetcher: PredictionAccountStatusFetcher = mockk(relaxed = true)
     private val balancePoller: PredictionBalancePoller = mockk()
@@ -205,6 +208,7 @@ internal class PolymarketMainModelTest {
     init {
         coEvery { getCategoriesUseCase(any()) } returns categories().right()
         coEvery { refreshRequisites(any()) } returns REQUISITES.right()
+        coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(POLYGON_USDC_ASSET).right()
     }
 
     @AfterEach
@@ -1398,9 +1402,10 @@ internal class PolymarketMainModelTest {
         }
 
     @Test
-    fun `GIVEN a failed prefetch WHEN withdraw is clicked THEN nothing opens and the error alert is shown`() = runTest {
+    fun `GIVEN no supported assets WHEN withdraw is clicked THEN nothing opens and the error alert is shown`() = runTest {
         // Arrange
         coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
         val model = createModel(testScope = this)
         advanceUntilIdle()
         val message = slot<EventMessage>()
@@ -1417,7 +1422,26 @@ internal class PolymarketMainModelTest {
     }
 
     @Test
-    fun `GIVEN the default target has no minimum WHEN withdraw is clicked THEN nothing opens`() = runTest {
+    fun `GIVEN the deposit address request failed WHEN withdraw is clicked THEN the swap opens`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+        val route = slot<SwapFeatureEntry>()
+        every { router.push(capture(route), any()) } returns Unit
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        assertThat(route.captured.accountFlow).isEqualTo(SwapFeatureEntry.AccountFlow.PredictionWithdraw)
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the default target has no minimum WHEN withdraw is clicked THEN the swap opens`() = runTest {
         // Arrange
         coEvery { refreshRequisites(USER_WALLET_ID) } returns REQUISITES_WITHOUT_MINIMUM.right()
         val model = createModel(testScope = this)
@@ -1427,8 +1451,64 @@ internal class PolymarketMainModelTest {
         model.uiState.value.balance.withdraw.onClick()
 
         // Assert
-        assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
-        verify(exactly = 0) { router.push(any(), any()) }
+        assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+        verify(exactly = 1) { router.push(any<SwapFeatureEntry>(), any()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN the deposit address request failed and polygon usdc unlisted WHEN loaded THEN withdraw is dimmed`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(
+                POLYGON_USDC_ASSET.copy(chainId = "8453", chainName = "Base"),
+            ).right()
+
+            // Act
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isTrue()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN supported assets failed WHEN the withdraw error is dismissed THEN they are requested again`() =
+        runTest {
+            // Arrange
+            coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+            val message = slot<EventMessage>()
+            every { messageSender.send(capture(message)) } returns Unit
+            model.uiState.value.balance.withdraw.onClick()
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns listOf(POLYGON_USDC_ASSET).right()
+
+            // Act
+            (message.captured as DialogMessage).onDismissRequest()
+            advanceUntilIdle()
+
+            // Assert
+            coVerify(exactly = 2) { bridgeRepository.refreshSupportedAssets() }
+            coVerify(exactly = 2) { refreshRequisites(USER_WALLET_ID) }
+            assertThat(model.uiState.value.balance.withdraw.isDimmed).isFalse()
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN requisites ready WHEN loaded THEN supported assets are not requested separately`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+
+        // Act
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 0) { bridgeRepository.refreshSupportedAssets() }
+        assertThat(model.uiState.value.balance.withdraw.isEnabled).isTrue()
         model.onDestroy()
     }
 
@@ -1622,6 +1702,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a failed prefetch WHEN the withdraw error is dismissed THEN requisites are requested again`() =
         runTest {
             // Arrange
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
             coEvery { refreshRequisites(USER_WALLET_ID) } returns PolymarketBridgeError.Network.left()
             val model = createModel(testScope = this)
             advanceUntilIdle()
@@ -1680,6 +1761,7 @@ internal class PolymarketMainModelTest {
     @Test
     fun `GIVEN a successful prefetch WHEN a pull refresh fails THEN add funds and withdraw are dimmed`() = runTest {
         // Arrange
+        coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
         coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
             REQUISITES.right(),
             PolymarketBridgeError.Network.left(),
@@ -1705,6 +1787,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a successful prefetch WHEN a pull refresh fails and withdraw is clicked THEN nothing opens and the error alert is shown`() =
         runTest {
             // Arrange
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
             coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
                 REQUISITES.right(),
                 PolymarketBridgeError.Network.left(),
@@ -1730,6 +1813,7 @@ internal class PolymarketMainModelTest {
     fun `GIVEN a pull refresh failed after a successful prefetch WHEN the error is dismissed and the bridge recovers THEN withdraw is ready again`() =
         runTest {
             // Arrange
+            coEvery { bridgeRepository.refreshSupportedAssets() } returns PolymarketBridgeError.Network.left()
             coEvery { refreshRequisites(USER_WALLET_ID) } returnsMany listOf(
                 REQUISITES.right(),
                 PolymarketBridgeError.Network.left(),
@@ -2677,6 +2761,7 @@ internal class PolymarketMainModelTest {
             getPolymarketCategoriesUseCase = getCategoriesUseCase,
             predictionAccountStatusSupplier = predictionAccountStatusSupplier,
             refreshPredictionDepositRequisitesInteractor = refreshRequisites,
+            bridgeRepository = bridgeRepository,
             regionAccess = PredictionRegionAccess(
                 checkPolymarketGeoblockUseCase = checkGeoblock,
                 dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
@@ -2865,6 +2950,15 @@ internal class PolymarketMainModelTest {
 
         val REQUISITES_WITHOUT_DEFAULT =
             requisites(symbol = "pUSD", tokenAddress = PolymarketContracts.COLLATERAL)
+
+        val POLYGON_USDC_ASSET = PolymarketBridgeAsset(
+            chainId = PolymarketContracts.CHAIN_ID.toString(),
+            chainName = "Polygon",
+            tokenSymbol = "USDC",
+            tokenAddress = PolymarketContracts.USDC_TOKEN_ADDRESS,
+            decimals = 6,
+            minCheckoutUsd = BigDecimal(2),
+        )
 
         val REQUISITES_WITHOUT_MINIMUM = requisites(
             symbol = "USDC",
