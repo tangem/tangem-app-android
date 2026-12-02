@@ -621,6 +621,32 @@ internal class TangemPayOnboardingStarterTest {
         }
 
         @Test
+        fun `GIVEN USD account Sell entry WHEN onboarding reaches residency THEN carries token back stack into KYC`() =
+            runTest {
+                // Arrange
+                val sellCallbacks = TangemPayOnboardingStarter.Callbacks(
+                    onLoadingChange = {},
+                    onExit = {},
+                    shouldKeepBackStack = true,
+                    preserveStackThroughKyc = true,
+                )
+
+                // Act
+                starter.startOnboarding(USER_WALLET_ID, campaignKey = null, sellCallbacks)
+
+                // Assert
+                verify(exactly = 1) {
+                    router.replaceCurrent(
+                        TangemPayEligibilityFeatureEntry(
+                            userWalletId = USER_WALLET_ID,
+                            preserveStackThroughKyc = true,
+                        ),
+                        onComplete = any(),
+                    )
+                }
+            }
+
+        @Test
         fun `GIVEN campaign WHEN startOnboarding THEN order created before residency`() =
             runTest {
                 // Arrange

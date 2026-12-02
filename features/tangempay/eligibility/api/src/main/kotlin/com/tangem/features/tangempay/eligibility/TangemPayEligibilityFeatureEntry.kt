@@ -5,4 +5,5 @@ import com.tangem.domain.models.wallet.UserWalletId
 
 data class TangemPayEligibilityFeatureEntry(
     val userWalletId: UserWalletId,
+    val preserveStackThroughKyc: Boolean = false,
 ) : FeatureEntry

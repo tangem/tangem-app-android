@@ -51,6 +51,7 @@ internal class TangemPayOnboardingStarter @Inject constructor(
         val onLoadingChange: (Boolean) -> Unit,
         val onExit: () -> Unit,
         val shouldKeepBackStack: Boolean = false,
+        val preserveStackThroughKyc: Boolean = false,
         val onWalletSelectorRequested: (List<UserWalletId>) -> Unit = {},
         val onCustomerAlreadyApproved: (suspend (UserWalletId) -> Unit)? = null,
     )
@@ -172,7 +173,10 @@ internal class TangemPayOnboardingStarter @Inject constructor(
             val isOrderCreated = createCampaignOrder(userWalletId, campaignKey, callbacks)
             if (!isOrderCreated) return
         }
-        val eligibility = TangemPayEligibilityFeatureEntry(userWalletId = userWalletId)
+        val eligibility = TangemPayEligibilityFeatureEntry(
+            userWalletId = userWalletId,
+            preserveStackThroughKyc = callbacks.preserveStackThroughKyc,
+        )
         if (callbacks.shouldKeepBackStack) {
             router.replaceCurrent(eligibility)
         } else {

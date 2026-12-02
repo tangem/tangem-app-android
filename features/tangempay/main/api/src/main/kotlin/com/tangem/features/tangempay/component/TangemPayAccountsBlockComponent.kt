@@ -15,6 +15,9 @@ interface TangemPayAccountsBlockComponent {
     @Composable
     fun BottomSheets()
 
+    fun showVerificationStatus(userWalletId: UserWalletId)
+    fun showVerificationRejected(userWalletId: UserWalletId, customerId: String)
+
     data class Params(val callback: ModelCallback)
 
     interface ModelCallback {
