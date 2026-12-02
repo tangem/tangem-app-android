@@ -519,6 +519,23 @@ internal class PolymarketDepositWalletLockTest {
         assertThat(actual).isEqualTo(BATCH_RESULT.right())
     }
 
+    @Test
+    fun `GIVEN a section used after its action returned WHEN it holds THEN it throws and the existing hold stays`() =
+        runTest {
+            // Arrange
+            val lock = createLock()
+            var captured: PolymarketDepositWalletLock.Section? = null
+            lock.withBatchOrBusy(WALLET) { captured = this }
+            holdIn(lock, by = Busy.CLAIM)
+
+            // Act
+            val actual = runCatching { captured!!.hold(Busy.APPROVALS, deadlineIn(seconds = 600)) }.exceptionOrNull()
+
+            // Assert
+            assertThat(actual).isInstanceOf(IllegalStateException::class.java)
+            assertThat(lock.heldBy(WALLET)).isEqualTo(Busy.CLAIM)
+        }
+
     private fun TestScope.createLock(appScope: CoroutineScope = backgroundScope) = PolymarketDepositWalletLock(
         pendingAuthorizations = pendingAuthorizations,
         withdrawals = withdrawals,
