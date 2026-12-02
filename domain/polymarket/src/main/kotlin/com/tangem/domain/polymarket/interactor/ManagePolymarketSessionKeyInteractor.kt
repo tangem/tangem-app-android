@@ -88,12 +88,13 @@ class ManagePolymarketSessionKeyInteractor(
         userWalletId: UserWalletId,
         authorization: PolymarketSessionKeyAuthorization,
     ): Flow<PolymarketSessionKeyProgress> = operation(userWalletId) {
-        val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
+        val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
             ensureStillSendable(userWalletId, authorization)
-            with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorization) }
+            sendHolding(section = this, deadline = authorization.deadline) {
+                with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorization) }
+            }
         }.getOrElse { operationInProgress(it) }
-        emit(PolymarketSessionKeyProgress.Authorizing(pending))
-        with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
+        awaitActiveHeld(userWalletId, held)
     }
 
     fun renew(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> = operation(
@@ -142,20 +143,24 @@ class ManagePolymarketSessionKeyInteractor(
         operation(userWalletId, canAskToLink = true) {
             val revoke = PolymarketSessionKeyBatch.Revoke(sessionKeyAddress = sessionKeyAddress)
             emit(PolymarketSessionKeyProgress.Signing)
-            val (signed, revoking) = depositWalletLock.withSessionKeyOperation(userWalletId) {
-                val signed = sign(userWalletId, nonEmptyListOf(revoke))
-                signed to with(submitter) { sendRevocation(userWalletId, revocationOf(signed)) }
+            val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
+                val revocation = revocationOf(sign(userWalletId, nonEmptyListOf(revoke)))
+                sendHolding(section = this, deadline = revocation.deadline) {
+                    revocation to with(submitter) { sendRevocation(userWalletId, revocation) }
+                }
             }.getOrElse { operationInProgress(it) }
-            with(submitter) { awaitRevoked(userWalletId, signed.ownerAddress(), revoking) }
+            val (revocation, revoking) = held.sent
+            releasingOnOutcome(held.hold) {
+                with(submitter) { awaitRevoked(userWalletId, revocation.ownerAddress, revoking) }
+            }
         }
 
     fun resume(userWalletId: UserWalletId): Flow<PolymarketSessionKeyProgress> =
         operation(userWalletId, isResume = true) {
-            val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
-                with(renewal) { resume(userWalletId) }
+            val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
+                holdingAccepted(section = this, sent = with(renewal) { resume(userWalletId) })
             }.getOrElse { operationInProgress(it) }
-            emit(PolymarketSessionKeyProgress.Authorizing(pending))
-            with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
+            awaitActiveHeld(userWalletId, held)
         }
 
     suspend fun setEnabled(
@@ -195,12 +200,13 @@ class ManagePolymarketSessionKeyInteractor(
         replacedAddress: String? = null,
     ): PolymarketSessionKey {
         emit(PolymarketSessionKeyProgress.Signing)
-        val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
-            val signed = sign(userWalletId, nonEmptyListOf(authorize), replacedAddress)
-            with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorizationOf(signed)) }
+        val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
+            val authorization = authorizationOf(sign(userWalletId, nonEmptyListOf(authorize), replacedAddress))
+            sendHolding(section = this, deadline = authorization.deadline) {
+                with(submitter) { sendAuthorization(userWalletId = userWalletId, authorization = authorization) }
+            }
         }.getOrElse { operationInProgress(it) }
-        emit(PolymarketSessionKeyProgress.Authorizing(pending))
-        return with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
+        return awaitActiveHeld(userWalletId, held)
     }
 
     private suspend fun SessionKeyOperationScope.revokeThenAuthorize(
@@ -211,17 +217,27 @@ class ManagePolymarketSessionKeyInteractor(
     ): PolymarketSessionKey {
         val batches = nonEmptyListOf(PolymarketSessionKeyBatch.Revoke(sessionKeyAddress = revokedAddress), authorize)
         emit(PolymarketSessionKeyProgress.Signing)
-        val (sent, pending) = depositWalletLock.withSessionKeyOperation(userWalletId) {
+        val held = depositWalletLock.withSessionKeyOperation(userWalletId) {
             val signed = sign(userWalletId, batches)
             val interrupted = PolymarketPendingAuthorization(
                 revocation = revocationOf(signed),
                 authorization = authorizationOf(signed),
                 purpose = purpose,
             )
-            with(renewal) { revokeThenAuthorize(userWalletId, interrupted) }
+            holdingAccepted(section = this, sent = with(renewal) { revokeThenAuthorize(userWalletId, interrupted) })
         }.getOrElse { operationInProgress(it) }
+        return awaitActiveHeld(userWalletId, held)
+    }
+
+    private suspend fun SessionKeyOperationScope.awaitActiveHeld(
+        userWalletId: UserWalletId,
+        held: Held<Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>>,
+    ): PolymarketSessionKey {
+        val (sent, pending) = held.sent
         emit(PolymarketSessionKeyProgress.Authorizing(pending))
-        return with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
+        return releasingOnOutcome(held.hold) {
+            with(submitter) { awaitActive(userWalletId, sent.ownerAddress, pending) }
+        }
     }
 
     private suspend fun SessionKeyOperationScope.ensureStillSendable(
@@ -354,4 +370,103 @@ class ManagePolymarketSessionKeyInteractor(
 private fun PolymarketSignedSessionKeyBatches.ownerAddress(): String = when (val batch = batches.first()) {
     is PolymarketSignedSessionKeyBatches.Signed.Authorization -> batch.authorization.ownerAddress
     is PolymarketSignedSessionKeyBatches.Signed.Revocation -> batch.revocation.ownerAddress
+}
+
+private class Held<T>(val sent: T, val hold: PolymarketDepositWalletLock.Hold)
+
+private suspend fun <T> SessionKeyOperationScope.sendHolding(
+    section: PolymarketDepositWalletLock.Section,
+    deadline: String,
+    send: suspend SessionKeyOperationScope.() -> T,
+): Held<T> {
+    val hold = section.hold(by = PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE, deadline = deadline)
+    val sent = attempt(send)
+        .onLeft { error -> if (!error.mayStillExecute()) hold.release() }
+        .bind()
+    return Held(sent = sent, hold = hold)
+}
+
+private fun holdingAccepted(
+    section: PolymarketDepositWalletLock.Section,
+    sent: Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>,
+): Held<Pair<PolymarketSessionKeyAuthorization, PolymarketSessionKey>> = Held(
+    sent = sent,
+    hold = section.hold(by = PolymarketDepositWalletLock.Busy.FAST_TRADING_CHANGE, deadline = sent.first.deadline),
+)
+
+private suspend fun <T> SessionKeyOperationScope.releasingOnOutcome(
+    hold: PolymarketDepositWalletLock.Hold,
+    await: suspend SessionKeyOperationScope.() -> T,
+): T {
+    val outcome = attempt(await)
+    if (outcome.fold(ifLeft = { it.settlesHold() }, ifRight = { true })) hold.release()
+    return outcome.bind()
+}
+
+private suspend fun <T> SessionKeyOperationScope.attempt(
+    block: suspend SessionKeyOperationScope.() -> T,
+): Either<PolymarketSessionKeyLifecycleError, T> = either {
+    SessionKeyOperationScope(raise = this, collector = this@attempt, walletLink = walletLink).block()
+}
+
+internal fun PolymarketSessionKeyLifecycleError.mayStillExecute(): Boolean = when (this) {
+    is PolymarketSessionKeyLifecycleError.Failed -> cause.mayBeEchoOfSent()
+    is PolymarketSessionKeyLifecycleError.StaleSignature -> cause == PolymarketSessionKeyError.NonceAlreadyUsed ||
+        cause is PolymarketSessionKeyError.RelayerRejected
+    PolymarketSessionKeyLifecycleError.KeyMissing,
+    PolymarketSessionKeyLifecycleError.OperationInProgress,
+    is PolymarketSessionKeyLifecycleError.AuthorizationFailed,
+    is PolymarketSessionKeyLifecycleError.RevocationFailed,
+    is PolymarketSessionKeyLifecycleError.Unsettled,
+    is PolymarketSessionKeyLifecycleError.CredentialsUnavailable,
+    is PolymarketSessionKeyLifecycleError.OwnerCredentialsUnavailable,
+    -> false
+}
+
+private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
+    PolymarketSessionKeyError.Network,
+    PolymarketSessionKeyError.UpstreamUnavailable,
+    is PolymarketSessionKeyError.WalletBusy,
+    PolymarketSessionKeyError.SessionKeyBusy,
+    is PolymarketSessionKeyError.Unknown,
+    is PolymarketSessionKeyError.Failure,
+    PolymarketSessionKeyError.NonceAlreadyUsed,
+    is PolymarketSessionKeyError.RelayerRejected,
+    -> true
+    PolymarketSessionKeyError.KeyMissing,
+    PolymarketSessionKeyError.InvalidDigest,
+    is PolymarketSessionKeyError.InvalidAddress,
+    is PolymarketSessionKeyError.PreparationFailed,
+    is PolymarketSessionKeyError.SigningFailed,
+    PolymarketSessionKeyError.InvalidWalletId,
+    PolymarketSessionKeyError.MalformedRequest,
+    PolymarketSessionKeyError.InvalidDeadline,
+    PolymarketSessionKeyError.InvalidValidUntil,
+    PolymarketSessionKeyError.InvalidCall,
+    PolymarketSessionKeyError.InvalidSignature,
+    PolymarketSessionKeyError.Unauthorized,
+    PolymarketSessionKeyError.WalletNotAuthorized,
+    PolymarketSessionKeyError.WalletNotOwned,
+    PolymarketSessionKeyError.SessionKeyNotFound,
+    PolymarketSessionKeyError.WalletNotReady,
+    PolymarketSessionKeyError.SessionKeyOwnedByAnotherWallet,
+    PolymarketSessionKeyError.DeviceHasSessionKey,
+    PolymarketSessionKeyError.InvalidReplacement,
+    PolymarketSessionKeyError.SessionKeyLimitReached,
+    PolymarketSessionKeyError.SessionKeyNotToggleable,
+    -> false
+}
+
+private fun PolymarketSessionKeyLifecycleError.settlesHold(): Boolean = when (this) {
+    is PolymarketSessionKeyLifecycleError.AuthorizationFailed,
+    is PolymarketSessionKeyLifecycleError.RevocationFailed,
+    is PolymarketSessionKeyLifecycleError.CredentialsUnavailable,
+    is PolymarketSessionKeyLifecycleError.OwnerCredentialsUnavailable,
+    -> true
+    is PolymarketSessionKeyLifecycleError.Unsettled,
+    is PolymarketSessionKeyLifecycleError.Failed,
+    is PolymarketSessionKeyLifecycleError.StaleSignature,
+    PolymarketSessionKeyLifecycleError.KeyMissing,
+    PolymarketSessionKeyLifecycleError.OperationInProgress,
+    -> false
 }
