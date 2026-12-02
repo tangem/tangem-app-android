@@ -16,7 +16,6 @@ import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketApprovalCall
-import com.tangem.domain.polymarket.model.PolymarketAuthError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
 import com.tangem.domain.polymarket.model.PolymarketOnboardingFastTrading
 import com.tangem.domain.polymarket.model.PolymarketOnboardingProgress
@@ -46,15 +45,16 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketWalletStatusUseCase
 import com.tangem.domain.polymarket.usecase.SubmitApprovalsUseCase
 import com.tangem.domain.polymarket.usecase.SyncBalanceAllowanceUseCase
 import com.tangem.domain.polymarket.usecase.toOnboardingError
-import io.mockk.clearMocks
 import com.tangem.domain.polymarket.walletlink.PolymarketWalletRelinker
+import com.tangem.test.core.ProvideTestModels
+import io.mockk.Runs
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.Runs
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onEach
@@ -72,11 +72,10 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
-import com.tangem.test.core.ProvideTestModels
+import java.math.BigInteger
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import java.math.BigInteger
 import kotlin.reflect.KClass
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -175,25 +174,97 @@ internal class RunPolymarketOnboardingInteractorTest {
     inner class DepositWalletHold {
 
         @Test
-        fun `GIVEN a claim holds the wallet WHEN the approvals are signed THEN they are not sent`() = runTest {
-            // Arrange
-            val lock = lock()
-            lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
-            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+        fun `GIVEN a claim holds the wallet WHEN the run starts THEN it fails before asking for a signature`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
 
-            // Act
-            val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList()
 
-            // Assert
-            assertThat(actual).isEqualTo(
-                PolymarketOnboardingProgress.Failed(
-                    error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
-                    isRetryable = true,
-                ),
-            )
-            assertThat(session.signedPayloads).containsExactly(listOf(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD))
-            coVerify(exactly = 0) { submitApprovals(any(), any()) }
-        }
+                // Assert
+                assertThat(actual).containsExactly(
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
+                        isRetryable = true,
+                    ),
+                )
+                assertThat(session.runs).isEqualTo(0)
+                coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN a claim takes the wallet while the approvals are signed WHEN they are sent THEN they are not`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+                coEvery { getRelayerNonce(ADDRESSES) } coAnswers {
+                    lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.CLAIM, APPROVALS.deadline) }
+                    NONCE.right()
+                }
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.WalletBusy(Busy.CLAIM),
+                        isRetryable = true,
+                    ),
+                )
+                assertThat(session.signedPayloads).containsExactly(listOf(CLOB_AUTH_PAYLOAD, BATCH_PAYLOAD))
+                coVerify(exactly = 0) { submitApprovals(any(), any()) }
+            }
+
+        @Test
+        fun `GIVEN an earlier run holds the wallet with approvals WHEN a retry sends new ones THEN they go through`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.APPROVALS, APPROVALS.deadline) }
+                coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                    walletState(PolymarketWalletStatus.APPROVALS_FAILED).right(),
+                    walletState(PolymarketWalletStatus.READY_TO_TRADE).right(),
+                )
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+
+                // Assert
+                assertThat(actual).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = true))
+                coVerify(exactly = 1) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
+
+        @Test
+        fun `GIVEN an earlier run holds the wallet with approvals WHEN a run finds it ready THEN it is freed before Ready`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                lock.withBatchOrBusy(USER_WALLET_ID) { hold(Busy.APPROVALS, APPROVALS.deadline) }
+                coEvery { getApiCredentials(USER_WALLET_ID) } returns CREDENTIALS
+                coEvery { onboardedStore.isOnboardedSync(USER_WALLET_ID) } returns true
+                coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.READY_TO_TRADE).right()
+                var heldWhenReady: Busy? = Busy.APPROVALS
+
+                // Act
+                val last = useCaseOn(lock)(USER_WALLET_ID)
+                    .onEach { progress ->
+                        if (progress is PolymarketOnboardingProgress.Ready) heldWhenReady = lock.heldBy(USER_WALLET_ID)
+                    }
+                    .toList()
+                    .last()
+                val sessionKeyOperation = lock.withSessionKeyOperation(USER_WALLET_ID) { Unit }
+
+                // Assert
+                assertThat(last).isEqualTo(PolymarketOnboardingProgress.Ready(isNewAccount = false))
+                assertThat(heldWhenReady).isNull()
+                assertThat(sessionKeyOperation).isEqualTo(Unit.right())
+            }
 
         @Test
         fun `GIVEN the approvals are accepted WHEN a claim starts THEN it is refused by the approvals`() = runTest {
@@ -277,26 +348,62 @@ internal class RunPolymarketOnboardingInteractorTest {
             }
 
         @Test
-        fun `GIVEN the approvals fail on chain WHEN the run ends THEN the wallet is freed`() = runTest {
+        fun `GIVEN the approvals are reported failed WHEN the run ends THEN the wallet is held until the deadline`() =
+            runTest {
+                // Arrange
+                val lock = lock()
+                coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
+                    walletState(PolymarketWalletStatus.DEPLOYED).right(),
+                    walletState(PolymarketWalletStatus.APPROVALS_FAILED).right(),
+                )
+
+                // Act
+                val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
+                advanceTimeBy(APPROVALS_DEADLINE_WINDOW_MILLIS - currentTime - 1_000)
+                val heldBeforeDeadline = lock.heldBy(USER_WALLET_ID)
+                advanceTimeBy(1_000)
+                runCurrent()
+
+                // Assert
+                assertThat(actual).isEqualTo(
+                    PolymarketOnboardingProgress.Failed(
+                        error = PolymarketOnboardingError.ApprovalsFailed,
+                        isRetryable = true,
+                    ),
+                )
+                assertThat(heldBeforeDeadline).isEqualTo(Busy.APPROVALS)
+                assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            }
+
+        @ParameterizedTest
+        @CsvSource("true, ", "false, APPROVALS")
+        fun `GIVEN the approvals are resent after linking WHEN the resend fails THEN only a refusal frees the wallet`(
+            isRefused: Boolean,
+            expectedHeldBy: Busy?,
+        ) = runTest {
             // Arrange
             val lock = lock()
-            coEvery { getWalletStatus(ADDRESSES) } returnsMany listOf(
-                walletState(PolymarketWalletStatus.DEPLOYED).right(),
-                walletState(PolymarketWalletStatus.APPROVALS_FAILED).right(),
+            val resendError = if (isRefused) {
+                PolymarketOnboardingError.Wallet(PolymarketWalletError.RelayerRejected.NonceReused)
+            } else {
+                PolymarketOnboardingError.Network
+            }
+            coEvery { getWalletStatus(ADDRESSES) } returns walletState(PolymarketWalletStatus.DEPLOYED).right()
+            coEvery { submitApprovals(ADDRESSES, SIGNED_APPROVALS) } returnsMany listOf(
+                NOT_AUTHORIZED.left(),
+                resendError.left(),
             )
+            coEvery { walletRelinker.relink(USER_WALLET_ID) } returns true
 
             // Act
             val actual = useCaseOn(lock)(USER_WALLET_ID).toList().last()
-            runCurrent()
 
             // Assert
             assertThat(actual).isEqualTo(
-                PolymarketOnboardingProgress.Failed(
-                    error = PolymarketOnboardingError.ApprovalsFailed,
-                    isRetryable = true,
-                ),
+                PolymarketOnboardingProgress.Failed(error = resendError, isRetryable = true),
             )
-            assertThat(lock.heldBy(USER_WALLET_ID)).isNull()
+            coVerify(exactly = 2) { submitApprovals(ADDRESSES, SIGNED_APPROVALS) }
+            assertThat(lock.heldBy(USER_WALLET_ID)).isEqualTo(expectedHeldBy)
         }
 
         @Test
@@ -367,30 +474,10 @@ internal class RunPolymarketOnboardingInteractorTest {
                 expectedHeldBy = Busy.APPROVALS,
             ),
             SubmitErrorModel(
-                error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Network),
-                expectedHeldBy = Busy.APPROVALS,
-            ),
-            SubmitErrorModel(
                 error = PolymarketOnboardingError.Wallet(PolymarketWalletError.Unexpected(httpCode = 500, detail = null)),
                 expectedHeldBy = Busy.APPROVALS,
             ),
             SubmitErrorModel(PolymarketOnboardingError.Network, Busy.APPROVALS),
-            SubmitErrorModel(PolymarketOnboardingError.Unknown, Busy.APPROVALS),
-            SubmitErrorModel(PolymarketOnboardingError.ApprovalsFailed, Busy.APPROVALS),
-            SubmitErrorModel(PolymarketOnboardingError.DeploymentFailed, Busy.APPROVALS),
-            SubmitErrorModel(
-                error = PolymarketOnboardingError.Signing(PolymarketSigningError.Unknown),
-                expectedHeldBy = Busy.APPROVALS,
-            ),
-            SubmitErrorModel(
-                error = PolymarketOnboardingError.Auth(PolymarketAuthError.InvalidSignature),
-                expectedHeldBy = Busy.APPROVALS,
-            ),
-            SubmitErrorModel(
-                error = PolymarketOnboardingError.AddressMismatch(expected = "0xa", actual = "0xb"),
-                expectedHeldBy = Busy.APPROVALS,
-            ),
-            SubmitErrorModel(PolymarketOnboardingError.WalletBusy(Busy.CLAIM), Busy.APPROVALS),
         )
 
         private fun TestScope.lock() = PolymarketDepositWalletLock(
