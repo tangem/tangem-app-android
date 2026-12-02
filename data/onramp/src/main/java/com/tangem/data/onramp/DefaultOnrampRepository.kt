@@ -5,7 +5,7 @@ import com.squareup.moshi.Moshi
 import com.tangem.blockchain.extensions.toBigDecimalOrDefault
 import com.tangem.core.remote.response.ApiResponseError
 import com.tangem.core.remote.response.NetworkJsonCodec
-import com.tangem.core.remote.response.decode
+import com.tangem.core.remote.response.decodeOrThrow
 import com.tangem.data.common.api.safeApiCall
 import com.tangem.data.common.txhistory.ExpressHistoryRepository
 import com.tangem.data.onramp.converters.CountryConverter
@@ -414,7 +414,7 @@ internal class DefaultOnrampRepository(
                 },
             )
             if (dataSignatureVerifier.verifySignature(data.signature, data.dataJson)) {
-                val dataJson = requireNotNull(jsonDecoder.decode<OnrampDataJson>(data.dataJson)) {
+                val dataJson = requireNotNull(jsonDecoder.decodeOrThrow<OnrampDataJson>(data.dataJson)) {
                     "Can not parse dataJson. ${data.dataJson}"
                 }
                 if (requestId != dataJson.requestId) throw OnrampRedirectError.WrongRequestId()

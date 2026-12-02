@@ -2,17 +2,21 @@ package com.tangem.core.remote.response
 
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Json
+import com.squareup.moshi.JsonDataException
+import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.tangem.core.remote.featuretoggles.NetworkFeatureToggles
 import com.tangem.core.remote.json.NetworkJsonFactory
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
@@ -61,6 +65,61 @@ internal class NetworkJsonCodecTest {
 
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    inner class DecodeOrThrow {
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN matching body WHEN decodeOrThrow with either library THEN returns the DTO`(
+            isKotlinx: Boolean,
+        ) {
+            // Arrange
+            val codec = createCodec(Toggles(isKotlinxSerializationEnabled = isKotlinx))
+
+            // Act
+            val actual = codec.decodeOrThrow<ErrorDto>(body = """{"code":"WALLET_NOT_AUTHORIZED"}""")
+
+            // Assert
+            assertThat(actual).isEqualTo(ErrorDto(code = "WALLET_NOT_AUTHORIZED"))
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `GIVEN JSON null WHEN decodeOrThrow with either library THEN returns null`(isKotlinx: Boolean) {
+            // Arrange
+            val codec = createCodec(Toggles(isKotlinxSerializationEnabled = isKotlinx))
+
+            // Act
+            val actual = codec.decodeOrThrow<ErrorDto>(body = "null")
+
+            // Assert
+            assertThat(actual).isNull()
+        }
+
+        @ParameterizedTest
+        @MethodSource("provideTestModels")
+        fun `GIVEN body that does not match WHEN decodeOrThrow THEN throws what the selected library throws`(
+            model: DecodeOrThrowModel,
+        ) {
+            // Arrange
+            val codec = createCodec(Toggles(isKotlinxSerializationEnabled = model.isKotlinx))
+
+            // Act
+            val actual = runCatching { codec.decodeOrThrow<ErrorDto>(model.body) }.exceptionOrNull()
+
+            // Assert
+            assertThat(actual).isInstanceOf(model.expected)
+        }
+
+        private fun provideTestModels() = listOf(
+            DecodeOrThrowModel(false, "<html>Bad gateway</html>", expected = JsonEncodingException::class.java),
+            DecodeOrThrowModel(false, """{"code":{}}""", expected = JsonDataException::class.java),
+            DecodeOrThrowModel(true, "<html>Bad gateway</html>", expected = SerializationException::class.java),
+            DecodeOrThrowModel(true, """{"code":{}}""", expected = SerializationException::class.java),
+        )
+    }
+
+    @Nested
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class Encode {
 
         @ParameterizedTest
@@ -93,6 +152,8 @@ internal class NetworkJsonCodecTest {
     private class Toggles(override var isKotlinxSerializationEnabled: Boolean) : NetworkFeatureToggles
 
     data class DecodeModel(val isKotlinx: Boolean, val body: String, val expected: ErrorDto?)
+
+    data class DecodeOrThrowModel(val isKotlinx: Boolean, val body: String, val expected: Class<out Throwable>)
 
     data class EncodeModel(val isKotlinx: Boolean, val value: Any, val type: KType, val expected: String)
 
