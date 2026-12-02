@@ -121,6 +121,27 @@ internal class PredictionWithdrawalTrackerTest {
         coVerify(exactly = 0) { store.clearBatch(any(), any()) }
     }
 
+    @Test
+    fun `GIVEN the resend is rejected as unauthorized WHEN tracked THEN it stops and the record stays`() = runTest {
+        // Arrange
+        stored = record(transactionId = null)
+        coEvery { submitInteractor.resend(any(), any()) } returns
+            PredictionWithdrawalFailure.Rejected(PredictionWithdrawError.WalletNotAuthorized).left()
+        val tracker = createTracker()
+
+        // Act
+        tracker.track(WALLET_ID)
+        advanceTimeBy(20.seconds)
+        runCurrent()
+
+        // Assert
+        coVerify(exactly = 1) { submitInteractor.resend(userWalletId = WALLET_ID, walletId = WALLET_ID.stringValue) }
+        coVerify(exactly = 0) { getState(any(), any()) }
+        coVerify(exactly = 0) { store.clear(any()) }
+        coVerify(exactly = 0) { store.clearBatch(any(), any()) }
+        assertThat(stored).isEqualTo(record(transactionId = null))
+    }
+
     @ParameterizedTest
     @EnumSource(ResendConflict::class)
     fun `GIVEN the resend answers with a conflict WHEN tracked THEN it is not resent again and nothing is polled`(
