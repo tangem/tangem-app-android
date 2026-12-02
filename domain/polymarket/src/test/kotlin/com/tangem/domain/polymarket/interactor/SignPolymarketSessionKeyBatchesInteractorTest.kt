@@ -6,6 +6,8 @@ import arrow.core.nonEmptyListOf
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
 import com.tangem.domain.models.wallet.UserWalletId
+import com.tangem.domain.polymarket.PolymarketServerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.model.PolymarketAddresses
 import com.tangem.domain.polymarket.model.PolymarketApiCredentials
 import com.tangem.domain.polymarket.model.PolymarketOnboardingError
@@ -47,7 +49,7 @@ internal class SignPolymarketSessionKeyBatchesInteractorTest {
         deriveAddresses = deriveAddresses,
         getRelayerNonce = getRelayerNonce,
         getApiCredentials = getApiCredentials,
-        nowMillis = { NOW_MILLIS },
+        clock = PolymarketServerClock { NOW_MILLIS }.asClock(),
     )
 
     @BeforeEach

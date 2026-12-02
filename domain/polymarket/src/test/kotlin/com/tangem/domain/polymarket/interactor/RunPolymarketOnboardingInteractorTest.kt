@@ -10,7 +10,9 @@ import com.tangem.domain.polymarket.FakePredictionWithdrawalStore
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock
 import com.tangem.domain.polymarket.PolymarketDepositWalletLock.Busy
 import com.tangem.domain.polymarket.PolymarketOnboardedStore
+import com.tangem.domain.polymarket.PolymarketServerClock
 import com.tangem.domain.polymarket.SchedulerClock
+import com.tangem.domain.polymarket.asClock
 import com.tangem.domain.polymarket.approval.PolymarketApprovalCalls
 import com.tangem.domain.polymarket.flow.PredictionAccountStatusFetcher
 import com.tangem.domain.polymarket.model.PolymarketAddresses
@@ -158,7 +160,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             sessionKeyStore = sessionKeyStore,
             deviceIdProvider = deviceIdProvider,
             getRelayerNonce = getRelayerNonce,
-            nowMillis = nowMillis,
+            clock = PolymarketServerClock(nowMillis).asClock(),
         ),
         walletRelinker = walletRelinker,
         depositWalletLock = depositWalletLock,
@@ -1612,7 +1614,7 @@ internal class RunPolymarketOnboardingInteractorTest {
         val AUTHORIZATION_AFTER_APPROVALS = PolymarketApprovalsPayload(
             depositWalletAddress = DEPOSIT_WALLET,
             nonce = "8",
-            deadline = "1735690740",
+            deadline = "1735690800",
             calls = listOf(AUTHORIZE_CALL),
         )
 
@@ -2295,7 +2297,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             }
 
         @ParameterizedTest
-        @CsvSource("1100000, true", "1120000, false")
+        @CsvSource("1160000, true", "1180000, false")
         fun `GIVEN the wallet gets ready late WHEN fast trading is requested THEN the authorization is handed over only before its deadline`(
             readyAtMillis: Long,
             isHandedOver: Boolean,
@@ -2536,7 +2538,7 @@ internal class RunPolymarketOnboardingInteractorTest {
             val text = ready.toString()
 
             // Assert
-            assertThat(text).isEqualTo("Ready(isNewAccount=true, fastTrading=Signed(nonce=8, deadline=1735690740))")
+            assertThat(text).isEqualTo("Ready(isNewAccount=true, fastTrading=Signed(nonce=8, deadline=1735690800))")
         }
 
         /** The wallet nonce moves on once this run's approvals are relayed, as the relayer's own does. */
