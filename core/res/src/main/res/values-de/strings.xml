@@ -1929,7 +1929,7 @@
   <string name="mcp_swap_intent_processed_subtitle">%1$s durch %2$s</string>
   <string name="mobile_wallet_requires_min_os_warning_body">Du musst auf die folgende Version aktualisieren: %1$s um eine mobile Wallet zu erstellen</string>
   <string name="mobile_wallet_requires_min_os_warning_title">Mobile Wallet erfordert %1$s oder später</string>
-  <string name="money_account_add_funds_bank_description">USD von US-Banken per ACH oder MXN von mexikanischen Banken per SPEI empfangen</string>
+  <string name="money_account_add_funds_bank_description">USD per ACH aus den USA, MXN per SPEI aus Mexiko</string>
   <string name="money_account_add_funds_receive_description">Senden Sie USDC über Polygon an Ihre Kontoadresse</string>
   <string name="money_account_add_funds_swap_description">Nutzen Sie Krypto aus Ihrer Wallet, um Ihr USD-Konto aufzuladen</string>
   <string name="money_account_balance_unavailable_description">Wir haben Probleme beim Abrufen Ihres Guthabens. Bitte versuchen Sie es später erneut.</string>

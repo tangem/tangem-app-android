@@ -1641,7 +1641,7 @@
   <string name="mcp_swap_intent_processed_subtitle">%1$sを%2$sにスワップ</string>
   <string name="mobile_wallet_requires_min_os_warning_body">モバイルウォレットを作成するには、%1$sにアップデートする必要があります</string>
   <string name="mobile_wallet_requires_min_os_warning_title">モバイルウォレットを使用するには、%1$s以降が必要です</string>
-  <string name="money_account_add_funds_bank_description">米国の銀行からACHでUSDを、メキシコの銀行からSPEIでMXNを受け取る</string>
+  <string name="money_account_add_funds_bank_description">米国からACHでUSD、メキシコからSPEIでMXN</string>
   <string name="money_account_add_funds_receive_description">Polygon の USDC を口座アドレスに送金</string>
   <string name="money_account_add_funds_swap_description">ウォレットの暗号資産でUSD口座に入金</string>
   <string name="money_account_balance_unavailable_description">残高の読み込みに問題が発生しています。しばらくしてから再試行してください。</string>
