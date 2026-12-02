@@ -4,7 +4,6 @@ enum class TangemPayProduct {
     PAYMENT_ACCOUNT,
     BANKING_ACCOUNT,
     BANKING_ACCOUNT_EUR,
-    ;
 }
 
 val TangemPayProduct.id: String
