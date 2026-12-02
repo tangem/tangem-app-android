@@ -9,7 +9,7 @@ data class CustomerSummary(
     val kycStatus: KycStatus,
     val paymentAccount: PaymentAccount,
     val moneyAccountUsd: MoneyAccountUsd,
-    val moneyAccountEur: MoneyAccountEur,
+    val moneyAccountEur: MoneyAccountEur?,
 ) {
 
     enum class CustomerStatus {
