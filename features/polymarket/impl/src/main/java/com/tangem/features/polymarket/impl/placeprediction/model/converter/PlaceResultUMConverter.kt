@@ -26,6 +26,8 @@ internal object PlaceResultUMConverter {
 
     private const val FIAT_SCALE = 2
 
+    private const val EXECUTION_PRICE_SCALE = 6
+
     private const val ZERO_SHARES_REASON = "The exchange matched the order and filled no shares"
 
     private const val UNREADABLE_FILL_REASON = "The exchange matched the order, but its fill cannot be read"
@@ -64,6 +66,7 @@ internal object PlaceResultUMConverter {
                             shares = filledShares,
                             fee = quote.fees.total,
                             total = totalOf(side = side, collateral = amount, fee = quote.fees.total),
+                            executionPrice = sellExecutionPrice(side = side, received = amount, sold = filledShares),
                         ),
                     )
                 }
@@ -83,6 +86,7 @@ internal object PlaceResultUMConverter {
                                 orderedShares = quote.shares,
                                 quote = quote,
                             ),
+                            executionPrice = sellExecutionPrice(side = side, received = spent, sold = filledShares),
                         ),
                     )
                 }
@@ -93,6 +97,11 @@ internal object PlaceResultUMConverter {
     private fun PredictionPlaceOrderResult.sharesLeg(side: PredictionOrderSide): BigDecimal? = when (side) {
         PredictionOrderSide.BUY -> takingAmount
         PredictionOrderSide.SELL -> makingAmount
+    }
+
+    private fun sellExecutionPrice(side: PredictionOrderSide, received: BigDecimal, sold: BigDecimal): BigDecimal? {
+        if (side != PredictionOrderSide.SELL || received.signum() <= 0 || sold.signum() <= 0) return null
+        return received.divide(sold, EXECUTION_PRICE_SCALE, RoundingMode.HALF_UP)
     }
 
     private fun PredictionPlaceOrderResult.collateralLeg(side: PredictionOrderSide): BigDecimal? = when (side) {
