@@ -7,9 +7,8 @@ import com.tangem.domain.jointaccount.model.JointOperationSignerState.Answer
 import com.tangem.domain.jointaccount.model.JointPendingOperation
 import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
-import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.supplier.SingleJointAccountListSupplier
-import com.tangem.domain.jointaccount.verifier.JointOperationDisplayGate
 import com.tangem.domain.models.account.Account
 import com.tangem.domain.models.network.Network
 import com.tangem.domain.models.wallet.UserWalletId
@@ -24,11 +23,10 @@ import kotlinx.coroutines.flow.map
  */
 class GetPendingJointOperationsUseCase(
     private val jointAccountListSupplier: SingleJointAccountListSupplier,
-    private val transferResolver: JointOperationTransferResolver,
+    private val subjectResolver: JointOperationSubjectResolver,
     private val signersResolver: JointOperationSignersResolver,
     private val ownerAddressResolver: JointOwnerAddressResolver,
     private val networkReader: JointNetworkReader,
-    private val displayGate: JointOperationDisplayGate,
 ) {
 
     operator fun invoke(userWalletId: UserWalletId, accounts: List<Account.Joint>): Flow<List<JointPendingOperation>> {
@@ -74,22 +72,14 @@ class GetPendingJointOperationsUseCase(
         operation: JointOperation,
         ownerAddress: String?,
     ): JointPendingOperation? {
-        val safeAddress = jointAccount.safeAddress ?: return null
         val network = networkOf(account = account, chainId = operation.chainId) ?: return null
-        val transfer = transferResolver.resolve(
-            safeTx = operation.safeTx,
-            currencies = account.cryptoCurrencies,
-            network = network,
-            safeAddress = safeAddress,
-        ) ?: return null
-        val isShown = displayGate.isShown(
+        val subject = subjectResolver.resolve(
             account = account,
             jointAccount = jointAccount,
             operation = operation,
             network = network,
-            transfer = transfer,
-        )
-        if (!isShown) return null
+            currencies = account.cryptoCurrencies,
+        ) ?: return null
 
         val signers = signersResolver.signers(jointAccount = jointAccount, operation = operation)
         val ownAnswer = ownerAddress?.let { own ->
@@ -100,7 +90,7 @@ class GetPendingJointOperationsUseCase(
         return JointPendingOperation(
             account = account,
             operationId = operation.operationId,
-            transfer = transfer,
+            subject = subject,
             initiatorName = jointAccount.members
                 .firstOrNull { it.address.equals(operation.initiator, ignoreCase = true) }
                 ?.name,

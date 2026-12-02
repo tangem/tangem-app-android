@@ -12,7 +12,9 @@ import com.tangem.domain.jointaccount.network.JointNetworkReader
 import com.tangem.domain.jointaccount.repository.JointAccountRepository
 import com.tangem.domain.jointaccount.repository.JointAccountSupportedNetworksRepository
 import com.tangem.domain.jointaccount.repository.JointOwnerKeysRepository
+import com.tangem.features.jointaccount.JointAccountFeatureToggles
 import com.tangem.domain.jointaccount.safe.JointOperationSignersResolver
+import com.tangem.domain.jointaccount.safe.JointOperationSubjectResolver
 import com.tangem.domain.jointaccount.safe.JointOperationTransferResolver
 import com.tangem.domain.jointaccount.safe.JointOperationYieldResolver
 import com.tangem.domain.jointaccount.safe.JointBatchPayloadCodec
@@ -253,21 +255,33 @@ internal object JointAccountDomainModule {
 
     @Provides
     @Singleton
+    fun provideJointOperationSubjectResolver(
+        transferResolver: JointOperationTransferResolver,
+        yieldResolver: JointOperationYieldResolver,
+        displayGate: JointOperationDisplayGate,
+        featureToggles: JointAccountFeatureToggles,
+    ): JointOperationSubjectResolver = JointOperationSubjectResolver(
+        transferResolver = transferResolver,
+        yieldResolver = yieldResolver,
+        displayGate = displayGate,
+        isYieldModeEnabled = { featureToggles.isJointAccountYieldModeEnabled },
+    )
+
+    @Provides
+    @Singleton
     fun provideGetPendingJointOperationsUseCase(
         supplier: SingleJointAccountListSupplier,
-        transferResolver: JointOperationTransferResolver,
+        subjectResolver: JointOperationSubjectResolver,
         signersResolver: JointOperationSignersResolver,
         ownerAddressResolver: JointOwnerAddressResolver,
         networkReader: JointNetworkReader,
-        displayGate: JointOperationDisplayGate,
     ): GetPendingJointOperationsUseCase {
         return GetPendingJointOperationsUseCase(
             jointAccountListSupplier = supplier,
-            transferResolver = transferResolver,
+            subjectResolver = subjectResolver,
             signersResolver = signersResolver,
             ownerAddressResolver = ownerAddressResolver,
             networkReader = networkReader,
-            displayGate = displayGate,
         )
     }
 
