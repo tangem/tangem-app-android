@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import arrow.core.left
 import arrow.core.right
 import com.google.common.truth.Truth.assertThat
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.model.MutableParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessage
@@ -39,6 +40,8 @@ import com.tangem.features.storiesv2.StoriesV2Prefetcher
 import com.tangem.features.storiesv2.StoryV2Type
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
 import com.tangem.features.polymarket.impl.R as PolymarketR
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.features.polymarket.impl.onboarding.story.PolymarketRemoteOnboardingStory
@@ -89,6 +92,7 @@ internal class PolymarketOnboardingModelTest {
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val heroVideo: LoopingVideoController = mockk(relaxed = true)
     private val videoFactory: LoopingVideoController.Factory = mockk()
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
 
     private val userWalletId = UserWalletId("011")
     private val params = PolymarketOnboardingParams(userWalletId = userWalletId)
@@ -110,6 +114,7 @@ internal class PolymarketOnboardingModelTest {
             messageSender,
             heroVideo,
             videoFactory,
+            analyticsEventHandler,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns heroVideo
         every { featureToggles.isPolymarketFastOrdersEnabled } returns false
@@ -1604,6 +1609,211 @@ internal class PolymarketOnboardingModelTest {
         }
     }
 
+    @Nested
+    inner class Analytics {
+
+        @Test
+        fun `GIVEN normal entry on welcome WHEN resolved THEN sends WelcomeScreenOpened without Source`() = runTest {
+            // Arrange
+            owesOnboarding()
+
+            // Act
+            createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = null))
+            }
+        }
+
+        @Test
+        fun `GIVEN deeplink entry on welcome WHEN resolved THEN sends WelcomeScreenOpened with Deeplink Source`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+
+                // Act
+                createModel(testScope = this, entrySource = PredictionsAnalytics.EntrySource.Deeplink)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(
+                            source = PredictionsAnalytics.EntrySource.Deeplink,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN deeplink entry on onboarded wallet WHEN resolved THEN skips welcome event and passes Source to Main`() =
+            runTest {
+                // Arrange
+                gateResolves(PolymarketEntry.Onboarded)
+
+                // Act
+                createModel(testScope = this, entrySource = PredictionsAnalytics.EntrySource.Deeplink)
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 0) {
+                    analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.WelcomeScreenOpened::class))
+                }
+                verify(exactly = 1) {
+                    router.replaceAll(
+                        PolymarketRoute.Main(
+                            userWalletId = userWalletId,
+                            entrySource = PredictionsAnalytics.EntrySource.Deeplink,
+                        ),
+                        onComplete = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN deeplink entry on welcome WHEN onboarding succeeds THEN opens Main without Deeplink Source`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+                coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                    PolymarketOnboardingProgress.AwaitingSignature,
+                    PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
+                    PolymarketOnboardingProgress.Ready(isNewAccount = true),
+                )
+                val model = createModel(testScope = this, entrySource = PredictionsAnalytics.EntrySource.Deeplink)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.AccountSetupResult(
+                            result = PredictionsAnalytics.AccountSetupResult.Success,
+                            account = PredictionsAnalytics.Account.New,
+                        ),
+                    )
+                }
+                verify(exactly = 1) {
+                    router.replaceAll(
+                        PolymarketRoute.Main(userWalletId = userWalletId, entrySource = null),
+                        onComplete = any(),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN region blocked WHEN start clicked THEN sends AccountSetupResult with Region Blocked`() = runTest {
+            // Arrange
+            owesOnboarding()
+            allowsNewAccount(PolymarketNewAccountAllowance.REGION_BLOCKED)
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.RegionBlocked,
+                    ),
+                )
+            }
+        }
+
+        @Test
+        fun `GIVEN undetermined region WHEN start clicked THEN sends AccountSetupResult with Region Unknown`() =
+            runTest {
+                // Arrange
+                owesOnboarding()
+                allowsNewAccount(PolymarketNewAccountAllowance.UNDETERMINED)
+                val model = createModel(testScope = this)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 1) {
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.AccountSetupResult(
+                            result = PredictionsAnalytics.AccountSetupResult.Failed,
+                            errorCode = PredictionsAnalytics.AccountSetupErrorCode.RegionUnknown,
+                        ),
+                    )
+                }
+            }
+
+        @Test
+        fun `GIVEN multiple failures in one run WHEN start clicked THEN sends AccountSetupResult once`() = runTest {
+            // Arrange
+            owesOnboarding()
+            coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                PolymarketOnboardingProgress.AwaitingSignature,
+                PolymarketOnboardingProgress.Working(PolymarketWalletStatus.APPROVALS_IN_PROGRESS),
+                PolymarketOnboardingProgress.Failed(
+                    error = PolymarketOnboardingError.Network,
+                    isRetryable = true,
+                ),
+                PolymarketOnboardingProgress.Failed(
+                    error = PolymarketOnboardingError.Unknown,
+                    isRetryable = true,
+                ),
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.Failed,
+                        errorCode = PredictionsAnalytics.AccountSetupErrorCode.ServerError,
+                    ),
+                )
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.AccountSetupResult::class))
+            }
+        }
+
+        @Test
+        fun `GIVEN run completes without terminal progress WHEN start clicked THEN sends Canceled`() = runTest {
+            // Arrange
+            owesOnboarding()
+            coEvery { runOnboardingUseCase(userWalletId, any()) } returns flowOf(
+                PolymarketOnboardingProgress.AwaitingSignature,
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            (model.uiState.value as PolymarketOnboardingUM.Welcome).onActionClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.AccountSetupResult(
+                        result = PredictionsAnalytics.AccountSetupResult.Canceled,
+                    ),
+                )
+            }
+        }
+    }
+
     private fun allowsNewAccount(allowance: PolymarketNewAccountAllowance) {
         coEvery { checkNewAccountAllowed(userWalletId) } returns allowance
     }
@@ -1612,8 +1822,13 @@ internal class PolymarketOnboardingModelTest {
         gateResolves(PolymarketEntry.Onboard(status = PolymarketWalletStatus.NOT_CREATED))
     }
 
-    private fun createModel(testScope: TestScope): PolymarketOnboardingModel = PolymarketOnboardingModel(
-        paramsContainer = MutableParamsContainer(params),
+    private fun createModel(
+        testScope: TestScope,
+        entrySource: PredictionsAnalytics.EntrySource? = null,
+    ): PolymarketOnboardingModel = PolymarketOnboardingModel(
+        paramsContainer = MutableParamsContainer(
+            PolymarketOnboardingParams(userWalletId = userWalletId, entrySource = entrySource),
+        ),
         router = router,
         urlOpener = urlOpener,
         messageSender = messageSender,
@@ -1630,6 +1845,7 @@ internal class PolymarketOnboardingModelTest {
             storiesV2Prefetcher = storiesV2Prefetcher,
             shouldShowStoriesInteractor = shouldShowStoriesInteractor,
         ),
+        analyticsEventHandler = analyticsEventHandler,
         videoFactory = videoFactory,
         dispatchers = testScope.createTestingCoroutineDispatcherProvider(),
     )

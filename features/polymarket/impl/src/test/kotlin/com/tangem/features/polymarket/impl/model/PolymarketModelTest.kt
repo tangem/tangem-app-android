@@ -49,6 +49,7 @@ import com.tangem.domain.polymarket.model.PolymarketOnboardingFastTrading
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.StartPolymarketSessionKeyOperationUseCase
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresence
@@ -71,6 +72,7 @@ internal class PolymarketModelTest {
     private val observeOperation: ObservePolymarketSessionKeyOperationUseCase = mockk()
     private val observeFastTrading: ObservePolymarketFastTradingUseCase = mockk()
     private val startSessionKeyOperation: StartPolymarketSessionKeyOperationUseCase = mockk()
+    private val analyticsWalletContext: PredictionsAnalyticsWalletContext = mockk(relaxed = true)
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
     private val fastTrading = MutableStateFlow(fastTradingState(deviceState = PolymarketSessionKeyDeviceState.OfferEnable))
@@ -93,6 +95,7 @@ internal class PolymarketModelTest {
             observeOutcome,
             acknowledgeOutcome,
             observeOperation,
+            analyticsWalletContext,
             observeFastTrading,
             startSessionKeyOperation,
             router,
@@ -808,6 +811,21 @@ internal class PolymarketModelTest {
         return model
     }
 
+    @Test
+    fun `GIVEN model WHEN activateWalletContext and onDestroy THEN activates and restores analytics wallet context`() =
+        runTest {
+            // Arrange
+            val model = createModel()
+
+            // Act
+            model.activateWalletContext(USER_WALLET_ID)
+            model.onDestroy()
+
+            // Assert
+            verify(exactly = 1) { analyticsWalletContext.activate(USER_WALLET_ID) }
+            verify(exactly = 1) { analyticsWalletContext.restore() }
+        }
+
     private fun TestScope.createModel() = PolymarketModel(
         featureToggles = featureToggles,
         observeSessionKeyOutcome = observeOutcome,
@@ -816,6 +834,7 @@ internal class PolymarketModelTest {
         observeFastTrading = observeFastTrading,
         onboardingFastTrading = onboardingFastTrading,
         presentedWallets = presentedWallets,
+        analyticsWalletContext = analyticsWalletContext,
         router = router,
         messageSender = messageSender,
         dispatchers = createTestingCoroutineDispatcherProvider(),

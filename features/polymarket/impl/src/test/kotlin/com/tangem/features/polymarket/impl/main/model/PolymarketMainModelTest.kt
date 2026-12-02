@@ -118,7 +118,10 @@ import com.tangem.core.ui.message.DialogMessage
 import com.tangem.core.ui.message.EventMessage
 import com.tangem.core.ui.message.SnackbarMessage
 import com.tangem.features.polymarket.impl.common.FakeSlotHost
+import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import org.junit.jupiter.api.BeforeEach
@@ -137,6 +140,7 @@ internal class PolymarketMainModelTest {
 
     private val router: Router = mockk(relaxed = true)
     private val messageSender: UiMessageSender = mockk(relaxed = true)
+    private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
     private val getCategoriesUseCase: GetPolymarketCategoriesUseCase = mockk()
     private val predictionAccountStatusSupplier: PredictionAccountStatusSupplier = mockk(relaxed = true)
     private val getEventsBatchFlowUseCase: GetPolymarketEventsBatchFlowUseCase = mockk()
@@ -204,6 +208,7 @@ internal class PolymarketMainModelTest {
         every { fundingWindow.isOpen(USER_WALLET_ID) } returns isFundingOpen
         clearMocks(walletLinkGate)
         coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns true
+        clearMocks(analyticsEventHandler)
         fastTradingBanner.value = null
         clearMocks(remoteOnboardingStory)
         coEvery { remoteOnboardingStory.load() } returns false
@@ -2999,6 +3004,7 @@ internal class PolymarketMainModelTest {
         isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
+        entrySource: PredictionsAnalytics.EntrySource? = null,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
@@ -3050,6 +3056,7 @@ internal class PolymarketMainModelTest {
             paramsContainer = MutableParamsContainer(
                 value = PolymarketMainParams(
                     userWalletId = USER_WALLET_ID,
+                    entrySource = entrySource,
                 ),
             ),
             router = router,
@@ -3077,6 +3084,7 @@ internal class PolymarketMainModelTest {
             ),
             fastTradingBannerSource = fastTradingBannerSource,
             remoteOnboardingStory = remoteOnboardingStory,
+            analyticsEventHandler = analyticsEventHandler,
             polymarketFeatureToggles = featureToggles,
             walletLinkGate = walletLinkGate,
             serverClock = { duringCryptoWindow(index = 1) + testScope.currentTime },
@@ -3206,6 +3214,105 @@ internal class PolymarketMainModelTest {
         // Assert
         verify(exactly = 1) { router.replaceAll(PolymarketRoute.Onboarding(userWalletId = USER_WALLET_ID)) }
     }
+
+    @Test
+    fun `GIVEN normal entry WHEN main model created and resumed and refreshed THEN sends MainScreenOpened once without Source`() =
+        runTest {
+            // Arrange
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.onResume()
+            runCurrent()
+            model.uiState.value.pullToRefreshConfig.onRefresh(PullToRefreshConfig.ShowRefreshState())
+            runCurrent()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = null))
+            }
+            verify(exactly = 1) {
+                analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN deeplink entry WHEN main model created THEN sends MainScreenOpened with Deeplink Source`() = runTest {
+        // Act
+        val model = createModel(testScope = this, entrySource = PredictionsAnalytics.EntrySource.Deeplink)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 1) {
+            analyticsEventHandler.send(
+                PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
+            )
+        }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN main screen WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN active balance and ready requisites WHEN withdraw clicked THEN sends ButtonWithdraw Available`() =
+        runTest {
+            // Arrange
+            statusFlow.value = activeStatus(
+                depositAddress = DEPOSIT_ADDRESS,
+                balance = "10",
+            )
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(state = PredictionsAnalytics.WithdrawState.Available),
+                )
+            }
+            model.onDestroy()
+        }
+
+    @Test
+    fun `GIVEN unavailable withdraw WHEN withdraw clicked THEN sends ButtonWithdraw Unavailable AccountUnavailable`() =
+        runTest {
+            // Arrange
+            coEvery { checkWithdrawAvailability(any(), any()) } returns false
+            statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+            val model = createModel(testScope = this)
+            advanceUntilIdle()
+
+            // Act
+            model.uiState.value.balance.withdraw.onClick()
+
+            // Assert
+            verify(exactly = 1) {
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.ButtonWithdraw(
+                        state = PredictionsAnalytics.WithdrawState.Unavailable,
+                        reason = PredictionsAnalytics.WithdrawReason.AccountUnavailable,
+                    ),
+                )
+            }
+            model.onDestroy()
+        }
 
     private companion object {
 
