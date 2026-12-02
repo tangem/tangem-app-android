@@ -6,7 +6,7 @@ import com.tangem.domain.models.wallet.UserWalletId
 
 interface TangemPayEligibilityComponent : ComposableContentComponent {
 
-    data class Params(val userWalletId: UserWalletId)
+    data class Params(val userWalletId: UserWalletId, val preserveStackThroughKyc: Boolean = false)
 
     interface Factory : ComponentFactory<Params, TangemPayEligibilityComponent>
 }

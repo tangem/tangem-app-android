@@ -12,8 +12,6 @@ import com.tangem.core.ui.ds2.search.TangemSearch
 import com.tangem.core.ui.extensions.TextReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.message.DialogMessage
-import com.tangem.domain.models.kyc.KycOrigin
-import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
 import com.tangem.domain.models.tangempay.TangemPayCountry
 import com.tangem.domain.models.tangempay.TangemPayRegion
@@ -26,10 +24,8 @@ import com.tangem.domain.tangempay.usecase.GetTangemPayProductsAvailabilityForCo
 import com.tangem.domain.tangempay.usecase.GetTangemPayRegionsUseCase
 import com.tangem.domain.tangempay.usecase.StoreTangemPayCustomerResidencyUseCase
 import com.tangem.domain.tangempay.TangemPayAnalyticsEvents
-import com.tangem.features.kyc.KycFeatureEntry
 import com.tangem.features.tangempay.eligibility.EligibilityInnerRoute
 import com.tangem.features.tangempay.eligibility.country.ResidencyListComponent.Step
-import com.tangem.features.wallet.WalletFeatureEntry
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -197,11 +193,11 @@ internal class ResidencyListModel @Inject constructor(
                 showError()
             },
             ifRight = { customerInfo ->
-                if (customerInfo.kycStatus == KycStatus.APPROVED) {
-                    router.replaceAll(WalletFeatureEntry)
-                } else {
-                    router.replaceAll(WalletFeatureEntry, KycFeatureEntry(params.userWalletId, ONBOARDING_KYC_ORIGIN))
-                }
+                router.continueToKyc(
+                    userWalletId = params.userWalletId,
+                    approved = customerInfo.kycStatus == KycStatus.APPROVED,
+                    preserveStack = params.preserveStackThroughKyc,
+                )
             },
         )
     }
@@ -367,5 +363,3 @@ internal class ResidencyListModel @Inject constructor(
         is Step.Regions -> resourceReference(R.string.tangempay_residency_all_state)
     }
 }
-
-private val ONBOARDING_KYC_ORIGIN = KycOrigin(source = KycSource.ONBOARDING, kycCase = null)

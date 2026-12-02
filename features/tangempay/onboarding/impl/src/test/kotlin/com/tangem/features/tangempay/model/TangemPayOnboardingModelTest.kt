@@ -735,6 +735,7 @@ internal class TangemPayOnboardingModelTest {
 
     private fun TestScope.createModel(params: TangemPayOnboardingComponent.Params): TangemPayOnboardingModel {
         return TangemPayOnboardingModel(
+            issueMoneyAccount = mockk(),
             paramsContainer = MutableParamsContainer(params),
             dispatchers = createTestingCoroutineDispatcherProvider(),
             analytics = analytics,

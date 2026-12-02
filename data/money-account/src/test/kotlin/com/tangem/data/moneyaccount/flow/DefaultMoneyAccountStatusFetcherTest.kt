@@ -324,7 +324,7 @@ internal class DefaultMoneyAccountStatusFetcherTest {
     }
 
     @Test
-    fun `GIVEN active product instance WHEN invoke THEN active account with balance is stored`() = runTest {
+    fun `GIVEN active product instance WHEN fetch status THEN returns the stored active account`() = runTest {
         // Arrange
         val balance = MoneyAccountStatusValue.Balance(
             cryptoAmount = BigDecimal.TEN,
@@ -337,21 +337,14 @@ internal class DefaultMoneyAccountStatusFetcherTest {
         ).right()
         coEvery { getMoneyAccountBalanceUseCase(USER_WALLET_ID, cryptoCurrency) } returns balance.right()
 
+        val expected = active().copy(balance = balance)
+
         // Act
-        fetcher.invoke(MoneyAccountStatusFetcher.Params(USER_WALLET_ID))
+        val status = fetcher.fetchStatus(USER_WALLET_ID)
 
         // Assert
-        verifyStored(
-            MoneyAccountStatusValue.Account.Active(
-                source = StatusSource.ACTUAL,
-                cryptoCurrency = cryptoCurrency,
-                balance = balance,
-                customerId = CUSTOMER_ID,
-                productInstanceId = PRODUCT_INSTANCE_ID,
-                error = null,
-                isKycAdditionalInfoRequired = false,
-            ),
-        )
+        assertThat(status).isEqualTo(expected.right())
+        verifyStored(expected)
     }
 
     @Test
