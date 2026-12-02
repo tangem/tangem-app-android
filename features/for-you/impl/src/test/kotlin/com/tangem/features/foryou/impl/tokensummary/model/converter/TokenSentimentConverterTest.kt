@@ -561,6 +561,47 @@ internal class TokenSentimentConverterTest {
     }
 
     @Test
+    fun `GIVEN one or two loaded indicators and states disabled WHEN convert THEN old outlook is calculated`() {
+        // Arrange
+        val oneLoaded = createCoinIndicators(
+            readings = listOf(createReading(type = Type.RSI, signal = Signal.POSITIVE)),
+        )
+        val twoLoaded = createCoinIndicators(
+            readings = listOf(
+                createReading(type = Type.RSI, signal = Signal.NEGATIVE),
+                createReading(type = Type.MACD, signal = Signal.NEGATIVE),
+            ),
+        )
+        val converter = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
+
+        // Act
+        val one = converter.convert(oneLoaded) as TokenSentimentUM.Content
+        val two = converter.convert(twoLoaded) as TokenSentimentUM.Content
+
+        // Assert
+        assertThat(one.sentiment).isEqualTo(resourceReference(R.string.token_summary_positive_outlook_title))
+        assertThat(one.totalScore).isEqualTo(1)
+        assertThat(one.scaleMax).isEqualTo(1)
+        assertThat(two.sentiment).isEqualTo(resourceReference(R.string.token_summary_negative_outlook_title))
+        assertThat(two.totalScore).isEqualTo(-2)
+        assertThat(two.scaleMax).isEqualTo(2)
+    }
+
+    @Test
+    fun `GIVEN states disabled WHEN legacy empty states are converted THEN the scale is kept`() {
+        // Arrange
+        val converter = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
+
+        // Act
+        val noOutlook = converter.convert(createCoinIndicators(readings = emptyList())) as TokenSentimentUM.Empty
+        val noResponse = converter.convertNoResponse() as TokenSentimentUM.Empty
+
+        // Assert
+        assertThat(noOutlook.hasScale).isTrue()
+        assertThat(noResponse.hasScale).isTrue()
+    }
+
+    @Test
     fun `GIVEN no response and states disabled WHEN convertNoResponse THEN legacy no response`() {
         // Act
         val actual = TokenSentimentConverter(timeframe = Timeframe.DAY, isOutlookStatesEnabled = false)
