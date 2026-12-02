@@ -19,7 +19,7 @@ internal class DefaultTangemPayEligibilityComponentFactory @Inject constructor(
             context = context,
             params = TangemPayEligibilityComponent.Params(
                 userWalletId = entry.userWalletId,
-                preserveStackThroughKyc = entry.preserveStackThroughKyc,
+                shouldPreserveStackThroughKyc = entry.shouldPreserveStackThroughKyc,
             ),
         )
     }

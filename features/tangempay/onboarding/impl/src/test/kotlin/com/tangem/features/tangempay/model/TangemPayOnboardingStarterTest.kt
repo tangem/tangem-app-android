@@ -628,7 +628,7 @@ internal class TangemPayOnboardingStarterTest {
                     onLoadingChange = {},
                     onExit = {},
                     shouldKeepBackStack = true,
-                    preserveStackThroughKyc = true,
+                    shouldPreserveStackThroughKyc = true,
                 )
 
                 // Act
@@ -639,7 +639,7 @@ internal class TangemPayOnboardingStarterTest {
                     router.replaceCurrent(
                         TangemPayEligibilityFeatureEntry(
                             userWalletId = USER_WALLET_ID,
-                            preserveStackThroughKyc = true,
+                            shouldPreserveStackThroughKyc = true,
                         ),
                         onComplete = any(),
                     )

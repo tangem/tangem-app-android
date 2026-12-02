@@ -18,6 +18,7 @@ import com.tangem.domain.models.kyc.KycCase
 import com.tangem.domain.models.kyc.KycOrigin
 import com.tangem.domain.models.kyc.KycSource
 import com.tangem.domain.models.kyc.KycStatus
+import com.tangem.domain.moneyaccount.usecase.IssueMoneyAccountUseCase
 import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.tangempay.TangemPayEligibilityManager
@@ -73,6 +74,7 @@ internal class TangemPayOnboardingModelTest {
     private val videoFactory: LoopingVideoController.Factory = mockk()
     private val selectWalletUseCase: SelectWalletUseCase = mockk()
     private val walletDeepLinkActionTrigger: WalletDeepLinkActionTrigger = mockk(relaxed = true)
+    private val issueMoneyAccount: IssueMoneyAccountUseCase = mockk()
 
     private val deeplink = "tangem://onboard-visa"
 
@@ -91,6 +93,7 @@ internal class TangemPayOnboardingModelTest {
             videoFactory,
             selectWalletUseCase,
             walletDeepLinkActionTrigger,
+            issueMoneyAccount,
         )
         every { videoFactory.create(any(), any(), any(), any(), any()) } returns video
         coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(mockk<UserWallet>(relaxed = true))
@@ -733,9 +736,35 @@ internal class TangemPayOnboardingModelTest {
         val expectedEntryPoint: TangemPayEntryPoint?,
     )
 
+    @Test
+    fun `GIVEN approved Sell customer WHEN onboarding starts THEN issues USD account and replaces only Pay`() = runTest {
+        // Arrange
+        coEvery { produceInitialDataUseCase(OFFER_WALLET_ID) } returns Unit.right()
+        coEvery { repository.getCustomerInfo(OFFER_WALLET_ID) } returns
+            buildCustomerInfo(kycStatus = KycStatus.APPROVED).right()
+        coEvery { issueMoneyAccount(OFFER_WALLET_ID) } returns Unit.right()
+
+        // Act
+        val model = createModel(TangemPayOnboardingComponent.Params.FromUsdAccountSell(OFFER_WALLET_ID))
+        advanceUntilIdle()
+
+        // Assert
+        coVerify(exactly = 1) { issueMoneyAccount(OFFER_WALLET_ID) }
+        verify(exactly = 1) {
+            router.replaceCurrent(
+                TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess(
+                    product = TangemPayOnboardingFeatureEntry.TangemPayOnboardingSuccess.Product.MONEY_ACCOUNT,
+                ),
+                onComplete = any(),
+            )
+        }
+        verify(exactly = 0) { router.replaceAll(routes = anyVararg(), onComplete = any()) }
+        model.onDestroy()
+    }
+
     private fun TestScope.createModel(params: TangemPayOnboardingComponent.Params): TangemPayOnboardingModel {
         return TangemPayOnboardingModel(
-            issueMoneyAccount = mockk(),
+            issueMoneyAccount = issueMoneyAccount,
             paramsContainer = MutableParamsContainer(params),
             dispatchers = createTestingCoroutineDispatcherProvider(),
             analytics = analytics,

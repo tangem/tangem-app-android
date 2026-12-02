@@ -30,7 +30,7 @@ internal class ResidencyListComponent(
         val userWalletId: UserWalletId,
         val step: Step,
         val onCloseClick: () -> Unit,
-        val preserveStackThroughKyc: Boolean = false,
+        val shouldPreserveStackThroughKyc: Boolean = false,
     )
 
     sealed interface Step {

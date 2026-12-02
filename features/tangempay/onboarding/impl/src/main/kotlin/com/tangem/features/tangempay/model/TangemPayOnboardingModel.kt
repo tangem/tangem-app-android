@@ -147,7 +147,7 @@ internal class TangemPayOnboardingModel @Inject constructor(
                             onLoadingChange = {},
                             onExit = ::back,
                             shouldKeepBackStack = true,
-                            preserveStackThroughKyc = true,
+                            shouldPreserveStackThroughKyc = true,
                             onCustomerAlreadyApproved = ::activateUsdAccount,
                         ),
                     )
