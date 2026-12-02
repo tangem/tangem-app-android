@@ -14,6 +14,7 @@ android {
 dependencies {
     /** Core */
     api(projects.core.decompose)
+    implementation(projects.core.navigation)
     api(projects.core.utils)
     implementation(projects.core.abTests)
     implementation(projects.core.analytics)
