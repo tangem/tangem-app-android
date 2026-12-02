@@ -25,13 +25,13 @@ internal class GetMarketsAddFundsButtonVariantUseCaseTest {
 
     @ParameterizedTest
     @ProvideTestModels
-    fun `GIVEN device variant WHEN invoke THEN only treatment shows the new buttons`(model: VariantModel) = runTest {
+    fun `GIVEN variant of any wallet WHEN invoke THEN only treatment shows the new buttons`(model: VariantModel) = runTest {
         // Arrange
         coEvery {
             abTestsManager.getValue(
                 key = "twi_1975_markets_add_funds_button",
                 defaultValue = "control",
-                target = ABTestTarget.Device,
+                target = ABTestTarget.AnyWallet,
             )
         } returns model.value
 

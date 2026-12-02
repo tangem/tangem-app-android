@@ -12,7 +12,7 @@ internal class GetMarketsAddFundsButtonVariantUseCase @Inject constructor(
         val value = abTestsManager.getValue(
             key = AMPLITUDE_ID,
             defaultValue = CONTROL_VALUE,
-            target = ABTestTarget.Device,
+            target = ABTestTarget.AnyWallet,
         )
         return if (value == TREATMENT_VALUE) {
             MarketsAddFundsButtonVariant.TREATMENT
