@@ -82,6 +82,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @Stable
@@ -170,7 +171,7 @@ internal class ForYouModel @Inject constructor(
 
     private val otherAssetSymbols = MutableStateFlow<Set<String>>(value = emptySet())
     private val loadingIndicatorSymbols = MutableStateFlow<Set<String>>(value = emptySet())
-    private val requestedOtherIndicatorSymbols = mutableSetOf<String>()
+    private val requestedIndicatorSymbols: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     var addToPortfolioManager: AddToPortfolioManager? = null
         private set
@@ -432,13 +433,16 @@ internal class ForYouModel @Inject constructor(
             }
             .filter { it.isNotEmpty() }
             .distinctUntilChanged()
-            .onEach { symbols -> fetchCoinIndicatorsUseCase(symbols = symbols.toList()) }
+            .map { symbols -> claimIndicatorSymbols(symbols) }
+            .filter { it.isNotEmpty() }
+            .onEach { symbols -> fetchClaimedIndicators(symbols) }
             .flowOn(dispatchers.default)
     }
 
     /**
-     * Fetches indicators of the "Other" assets once the row is expanded, and only for symbols not requested
-     * yet, so assets that appear while it stays expanded are covered too. Symbols are marked as loading
+     * Fetches indicators of the "Other" assets once the row is expanded, and only for symbols no flow has
+     * requested yet — indicators are keyed by symbol, so a symbol shared with a top asset is not fetched
+     * again — which also covers assets that appear while it stays expanded. Symbols are marked as loading
      * until the request ends; a failed request releases them so a later expand retries.
      */
     private fun createOtherAssetsIndicatorsFetchFlow(): Flow<Set<String>> {
@@ -447,17 +451,23 @@ internal class ForYouModel @Inject constructor(
             .distinctUntilChanged()
 
         return combine(otherAssetSymbols, isOtherExpanded) { symbols, isExpanded ->
-            if (isExpanded && isPeriodDropdownEnabled) symbols - requestedOtherIndicatorSymbols else emptySet()
+            if (isExpanded && isPeriodDropdownEnabled) claimIndicatorSymbols(symbols) else emptySet()
         }
             .filter { it.isNotEmpty() }
             .onEach { symbols ->
-                requestedOtherIndicatorSymbols += symbols
                 loadingIndicatorSymbols.update { it + symbols }
-                val result = fetchCoinIndicatorsUseCase(symbols = symbols.sorted())
-                if (result.isLeft()) requestedOtherIndicatorSymbols -= symbols
+                fetchClaimedIndicators(symbols)
                 loadingIndicatorSymbols.update { it - symbols }
             }
             .flowOn(dispatchers.default)
+    }
+
+    private fun claimIndicatorSymbols(symbols: Set<String>): Set<String> =
+        symbols.filterTo(mutableSetOf()) { requestedIndicatorSymbols.add(it) }
+
+    private suspend fun fetchClaimedIndicators(symbols: Set<String>) {
+        val result = fetchCoinIndicatorsUseCase(symbols = symbols.sorted())
+        if (result.isLeft()) requestedIndicatorSymbols -= symbols
     }
 
     private fun List<AccountCryptoCurrencyStatus>.otherAssetSymbols(): Set<String> = rankForYouAssets()

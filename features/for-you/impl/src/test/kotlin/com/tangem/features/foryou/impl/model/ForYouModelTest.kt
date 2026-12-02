@@ -627,6 +627,34 @@ internal class ForYouModelTest {
         }
 
         @Test
+        fun `GIVEN other asset shares symbol with top asset WHEN Other expanded THEN symbol is not fetched again`() =
+            runTest {
+                // Arrange
+                stubSelectedWallet(
+                    currencies = (1..10).map { i ->
+                        createStatus(
+                            createCoin(rawCurrencyId = "a$i", symbol = "A$i", idValue = "coin-a$i"),
+                            loadedValue(BigDecimal(1000 - i * 10)),
+                        )
+                    } + createStatus(
+                        createCoin(rawCurrencyId = "dup", symbol = "A1", idValue = "coin-dup"),
+                        loadedValue(BigDecimal(1)),
+                    ),
+                )
+                val model = createModel(testScope = this, isPeriodDropdownEnabled = true)
+                advanceUntilIdle()
+
+                // Act
+                (model.uiState.value.portfolioReviewUM.otherRow().tokenRowUM as TangemTokenRowUM.Content)
+                    .onItemClick?.invoke()
+                advanceUntilIdle()
+
+                // Assert
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(any(), any()) }
+                coVerify(exactly = 1) { fetchCoinIndicatorsUseCase(topSymbols, any()) }
+            }
+
+        @Test
         fun `GIVEN other fetch failed WHEN Other expanded again THEN it is retried`() = runTest {
             // Arrange
             stubTwelveAssets()
