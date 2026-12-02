@@ -1,16 +1,30 @@
 package com.tangem.features.polymarket.impl.placeprediction.entity
 
 import com.google.common.truth.Truth.assertThat
-import com.tangem.features.polymarket.impl.common.formatPolymarketPrice
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.utils.StringsSigns.DASH_SIGN
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
+import java.util.Locale
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MarketHeaderUMTest {
+
+    private val defaultLocale = Locale.getDefault()
+
+    @BeforeEach
+    fun pinLocale() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @AfterEach
+    fun restoreLocale() {
+        Locale.setDefault(defaultLocale)
+    }
 
     @ParameterizedTest
     @ProvideTestModels
@@ -92,18 +106,18 @@ internal class MarketHeaderUMTest {
         ExecutionPriceModel(
             name = "a sold position shows the price it was sold at",
             result = filled(executionPrice = EXECUTION_PRICE),
-            expectedPrice = EXECUTION_PRICE.formatPolymarketPrice(),
+            expectedPrice = "61.3¢",
         ),
         ExecutionPriceModel(
             name = "a partly sold position shows the price it was sold at",
             result = partiallyFilled(executionPrice = EXECUTION_PRICE),
-            expectedPrice = EXECUTION_PRICE.formatPolymarketPrice(),
+            expectedPrice = "61.3¢",
         ),
         ExecutionPriceModel(
             name = "a sold price replaces an unavailable quote price",
             result = filled(executionPrice = EXECUTION_PRICE),
             isPriceUnavailable = true,
-            expectedPrice = EXECUTION_PRICE.formatPolymarketPrice(),
+            expectedPrice = "61.3¢",
         ),
         ExecutionPriceModel(
             name = "a fill without an execution price keeps the quote price",
