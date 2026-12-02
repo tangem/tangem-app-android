@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -96,6 +97,59 @@ internal class PredictionsBlockModelTest {
             assertThat(blockModel.isVisible.value).isFalse()
             blockModel.onDestroy()
         }
+
+    @ParameterizedTest
+    @MethodSource("provideNoEligibleWallets")
+    fun `GIVEN experiment on and no eligible wallet WHEN created THEN block is hidden`(
+        wallets: List<UserWallet>?,
+    ) = runTest {
+        // Arrange
+        coEvery { predictionsAvailability.isAvailable() } returns true
+        userWallets.value = wallets
+
+        // Act
+        val blockModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(blockModel.isVisible.value).isFalse()
+        blockModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN experiment on and a locked wallet WHEN it is unlocked THEN block appears`() = runTest {
+        // Arrange
+        coEvery { predictionsAvailability.isAvailable() } returns true
+        userWallets.value = listOf(wallet(id = WALLET_ID, locked = true))
+        val blockModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        userWallets.value = listOf(wallet(id = WALLET_ID, locked = false))
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(blockModel.isVisible.value).isTrue()
+        blockModel.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN an account and a shown block WHEN its wallet is locked THEN block hides`() = runTest {
+        // Arrange
+        coEvery { predictionsAvailability.isAvailable() } returns false
+        userWallets.value = listOf(wallet(id = WALLET_ID, locked = false))
+        onboarded(WALLET_ID).value = true
+        val blockModel = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        userWallets.value = listOf(wallet(id = WALLET_ID, locked = true))
+        advanceUntilIdle()
+
+        // Assert
+        assertThat(blockModel.isVisible.value).isFalse()
+        blockModel.onDestroy()
+    }
 
     @Test
     fun `GIVEN experiment off and wallets not loaded WHEN created THEN block is hidden`() = runTest {
@@ -206,6 +260,7 @@ internal class PredictionsBlockModelTest {
         runTest {
             // Arrange
             coEvery { predictionsAvailability.isAvailable() } returnsMany listOf(false, true)
+            userWallets.value = listOf(wallet(id = WALLET_ID))
             val blockModel = createModel(testScope = this)
             advanceUntilIdle()
 
@@ -247,6 +302,13 @@ internal class PredictionsBlockModelTest {
         VisibilityModel(isExperimentOn = true, hasAccount = false, expectedVisible = true),
         VisibilityModel(isExperimentOn = false, hasAccount = true, expectedVisible = true),
         VisibilityModel(isExperimentOn = false, hasAccount = false, expectedVisible = false),
+    )
+
+    private fun provideNoEligibleWallets() = listOf(
+        null,
+        emptyList(),
+        listOf(wallet(id = WALLET_ID, locked = true)),
+        listOf(wallet(id = WALLET_ID, multiCurrency = false)),
     )
 
     private fun onboarded(walletId: UserWalletId): MutableStateFlow<Boolean> =
