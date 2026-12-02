@@ -55,8 +55,13 @@ internal fun PredictionNotificationsBlock(
     }
 }
 
-private fun PredictionNotificationUM.isRetryable(): Boolean =
-    this is PredictionNotificationUM.QuoteFailed || this is PredictionNotificationUM.PositionUnavailable
+private fun PredictionNotificationUM.isRetryable(): Boolean = when (this) {
+    PredictionNotificationUM.QuoteFailed,
+    PredictionNotificationUM.PositionUnavailable,
+    PredictionNotificationUM.RegionUnknown,
+    -> true
+    else -> false
+}
 
 internal fun PredictionNotificationUM.title(side: PredictionOrderSide): TextReference = when (this) {
     PredictionNotificationUM.AwaitingFunds ->
