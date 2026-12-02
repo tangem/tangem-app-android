@@ -10,7 +10,6 @@ import com.tangem.domain.polymarket.model.hasSettlingChange
 import com.tangem.domain.polymarket.model.nextPendingSettlingEnd
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerKind
 import com.tangem.domain.polymarket.sessionkey.PolymarketFastTradingBannerStore
-import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyAssessor
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyDeviceState
 import com.tangem.domain.polymarket.sessionkey.PolymarketSessionKeyReconciliation
 import com.tangem.domain.polymarket.sessionkey.operation.PolymarketSessionKeyOperationRequest
@@ -133,7 +132,7 @@ internal class PolymarketFastTradingBannerSource(
             is PolymarketSessionKeyDeviceState.Active,
             is PolymarketSessionKeyDeviceState.Disabled,
             is PolymarketSessionKeyDeviceState.RenewalRequired,
-            -> deviceState.extendableKey()?.let { extensionOffer(it, now) }
+            -> deviceState.renewDueKey()?.let { extensionOffer(it, now) }
             is PolymarketSessionKeyDeviceState.Enabling,
             is PolymarketSessionKeyDeviceState.Revoking,
             is PolymarketSessionKeyDeviceState.WaitingForPrevious,
@@ -149,10 +148,8 @@ internal class PolymarketFastTradingBannerSource(
         PolymarketFastTradingBanner.Reactivate(request)
     }
 
-    private fun extensionOffer(sessionKey: PolymarketSessionKey, now: Instant): PolymarketFastTradingBanner? {
-        if (!PolymarketSessionKeyAssessor.isRenewDue(sessionKey, now)) return null
-        return daysLeft(sessionKey, now)?.let(PolymarketFastTradingBanner::Extend)
-    }
+    private fun extensionOffer(sessionKey: PolymarketSessionKey, now: Instant): PolymarketFastTradingBanner? =
+        daysLeft(sessionKey, now)?.let(PolymarketFastTradingBanner::Extend)
 
     private fun daysLeft(sessionKey: PolymarketSessionKey, now: Instant): Int? {
         val remaining = sessionKey.validUntil?.let { Duration.between(now, it) } ?: return null
@@ -166,21 +163,19 @@ internal class PolymarketFastTradingBannerSource(
         val overview = state.overview.getOrNull()
         val pendingEnds = listOfNotNull(overview?.wallet?.sessionKeys.orEmpty().nextPendingSettlingEnd(now))
         val dismissalEnds = dismissals.mapNotNull { (kind, dismissedAt) -> dismissedAt?.plus(kind.dismissalPeriod) }
-        val extensionBoundary = overview?.assessment?.deviceState?.extendableKey()?.let { extensionBoundary(it, now) }
+        val extensionBoundary = overview?.assessment?.deviceState?.renewDueKey()?.let { daysLeftBoundary(it, now) }
         return (pendingEnds + dismissalEnds + listOfNotNull(extensionBoundary)).filter { it > now }.minOrNull()
     }
 
-    private fun extensionBoundary(sessionKey: PolymarketSessionKey, now: Instant): Instant? {
+    private fun daysLeftBoundary(sessionKey: PolymarketSessionKey, now: Instant): Instant? {
         val validUntil = sessionKey.validUntil ?: return null
-        val renewDueFrom = PolymarketSessionKeyAssessor.renewDueFrom(sessionKey) ?: return null
-        if (now < renewDueFrom) return renewDueFrom
         val daysLeft = daysLeft(sessionKey, now) ?: return null
         return validUntil.minus(DAY.multipliedBy(daysLeft - 1L))
     }
 
-    private fun PolymarketSessionKeyDeviceState.extendableKey(): PolymarketSessionKey? = when (this) {
-        is PolymarketSessionKeyDeviceState.Active -> sessionKey
-        is PolymarketSessionKeyDeviceState.Disabled -> sessionKey
+    private fun PolymarketSessionKeyDeviceState.renewDueKey(): PolymarketSessionKey? = when (this) {
+        is PolymarketSessionKeyDeviceState.Active -> sessionKey.takeIf { isRenewDue }
+        is PolymarketSessionKeyDeviceState.Disabled -> sessionKey.takeIf { isRenewDue }
         is PolymarketSessionKeyDeviceState.RenewalRequired -> sessionKey
         else -> null
     }
