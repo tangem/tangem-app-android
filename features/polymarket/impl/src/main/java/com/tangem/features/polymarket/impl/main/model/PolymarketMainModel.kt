@@ -514,12 +514,12 @@ internal class PolymarketMainModel @Inject constructor(
 
     private suspend fun refreshFeed() {
         when {
-            uiState.value.content is PolymarketFeedContentUM.Loading -> Unit
-            categories.isNotEmpty() -> feedController.refresh()
-            isWalletLinked && !categoriesJob.isActive -> {
+            categories.isEmpty() -> if (isWalletLinked && !categoriesJob.isActive) {
                 loadCategories()
                 categoriesJob.join()
             }
+            feedController.content.value is PolymarketFeedContentUM.Loading -> Unit
+            else -> feedController.refresh()
         }
     }
 
