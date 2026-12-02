@@ -77,10 +77,10 @@ One Tangem wallet ↔ one Polymarket account; confusing these three is the class
   `PolymarketDepositWalletLock`, each reading its nonce under it. Renew / replace hold it from signing to the
   accepted authorization (revoke `n`, authorize `n+1`), never past the authorization's deadline. Any lifecycle
   batch, once sent (renew / replace: once accepted), keeps claims, withdrawals and other lifecycle batches out until
-  `ACTIVE` / `REVOKED` or a refusal; unanswered, echoed or unsettled — until its deadline. This hold lives in memory
-  only: a restart drops it, unlike the withdrawal record. A claim or withdrawal never waits for a lifecycle op: it
-  fails at once with `WalletBusy` (iOS parity); the withdrawal tracker retries its resend. A recorded withdrawal
-  holds the deposit wallet until its deadline plus the settlement grace, an unreadable one until restart: claims get
+  it settles or a refusal proves no copy can execute; otherwise until its deadline. This hold lives in memory only: a
+  restart drops it, unlike the withdrawal record. A claim or withdrawal never waits for a lifecycle op: it fails at
+  once with `WalletBusy` (iOS parity); the withdrawal tracker retries its resend. A recorded withdrawal holds the
+  deposit wallet until its deadline plus the settlement grace, an unreadable one until restart: claims get
   `WalletBusy`, lifecycle operations `OperationInProgress`.
 - Renew / replace keep the signed revocation and authorization in `PolymarketPendingAuthorizationStore` (Keystore)
   before the revocation is sent, until the authorization is accepted, refused or past its deadline. Entering

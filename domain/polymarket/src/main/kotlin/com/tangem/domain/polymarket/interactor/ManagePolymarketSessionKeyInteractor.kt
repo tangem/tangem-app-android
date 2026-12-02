@@ -411,7 +411,8 @@ private suspend fun <T> SessionKeyOperationScope.attempt(
 
 internal fun PolymarketSessionKeyLifecycleError.mayStillExecute(): Boolean = when (this) {
     is PolymarketSessionKeyLifecycleError.Failed -> cause.mayBeEchoOfSent()
-    is PolymarketSessionKeyLifecycleError.StaleSignature -> cause == PolymarketSessionKeyError.NonceAlreadyUsed ||
+    is PolymarketSessionKeyLifecycleError.StaleSignature -> cause == null ||
+        cause == PolymarketSessionKeyError.NonceAlreadyUsed ||
         cause is PolymarketSessionKeyError.RelayerRejected
     PolymarketSessionKeyLifecycleError.KeyMissing,
     PolymarketSessionKeyLifecycleError.OperationInProgress,
@@ -434,6 +435,7 @@ private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
     is PolymarketSessionKeyError.RelayerRejected,
     PolymarketSessionKeyError.Unauthorized,
     PolymarketSessionKeyError.WalletNotAuthorized,
+    PolymarketSessionKeyError.WalletNotReady,
     -> true
     PolymarketSessionKeyError.KeyMissing,
     PolymarketSessionKeyError.InvalidDigest,
@@ -448,7 +450,6 @@ private fun PolymarketSessionKeyError.mayBeEchoOfSent(): Boolean = when (this) {
     PolymarketSessionKeyError.InvalidSignature,
     PolymarketSessionKeyError.WalletNotOwned,
     PolymarketSessionKeyError.SessionKeyNotFound,
-    PolymarketSessionKeyError.WalletNotReady,
     PolymarketSessionKeyError.SessionKeyOwnedByAnotherWallet,
     PolymarketSessionKeyError.DeviceHasSessionKey,
     PolymarketSessionKeyError.InvalidReplacement,
