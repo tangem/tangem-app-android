@@ -84,7 +84,7 @@ internal class PolymarketOnboardingModel @Inject constructor(
 
     private val params = paramsContainer.require<PolymarketOnboardingParams>()
     private val userWalletId: UserWalletId = params.userWalletId
-    private val entrySource: PredictionsAnalytics.EntrySource? = params.entrySource
+    private val entrySourceConsumer = params.entrySourceConsumer
 
     private val onPolymarketTermsClick: () -> Unit = {
         urlOpener.openUrl(PolymarketLegalUrls.polymarketTerms)
@@ -138,7 +138,9 @@ internal class PolymarketOnboardingModel @Inject constructor(
             result.fold(
                 ifLeft = {
                     uiState.value = welcome(isInProgress = false)
-                    analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySource))
+                    analyticsEventHandler.send(
+                        PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                    )
                     reportFailure()
                 },
                 ifRight = { entry -> renderEntry(entry) },
@@ -153,19 +155,25 @@ internal class PolymarketOnboardingModel @Inject constructor(
                     isInProgress = false,
                     actionButtonText = startButtonText(status = entry.status),
                 )
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySource))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
             PolymarketEntry.Undetermined -> {
                 uiState.value = welcome(isInProgress = false)
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySource))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
                 prefetchStory()
             }
             PolymarketEntry.Reconnect -> {
                 uiState.value = reconnect()
-                analyticsEventHandler.send(PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySource))
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.WelcomeScreenOpened(source = entrySourceConsumer.consume()),
+                )
             }
-            PolymarketEntry.Onboarded -> openFeed(entrySource = entrySource)
+            PolymarketEntry.Onboarded -> openFeed()
         }
     }
 
@@ -349,8 +357,8 @@ internal class PolymarketOnboardingModel @Inject constructor(
         else -> resourceReference(R.string.common_continue)
     }
 
-    private fun openFeed(entrySource: PredictionsAnalytics.EntrySource? = null) {
-        router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId, entrySource = entrySource))
+    private fun openFeed() {
+        router.replaceAll(PolymarketRoute.Main(userWalletId = userWalletId))
     }
 
     private fun completeOnboarding(isNewAccount: Boolean) {

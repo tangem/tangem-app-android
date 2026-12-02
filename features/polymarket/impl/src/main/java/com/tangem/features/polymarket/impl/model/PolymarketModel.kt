@@ -2,6 +2,7 @@ package com.tangem.features.polymarket.impl.model
 
 import com.tangem.core.decompose.di.ModelScoped
 import com.tangem.core.decompose.model.Model
+import com.tangem.core.decompose.model.ParamsContainer
 import com.tangem.core.navigation.Router
 import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.domain.models.wallet.UserWalletId
@@ -12,8 +13,11 @@ import com.tangem.domain.polymarket.usecase.AcknowledgePolymarketSessionKeyOutco
 import com.tangem.domain.polymarket.usecase.ObservePolymarketFastTradingUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOperationUseCase
 import com.tangem.domain.polymarket.usecase.ObservePolymarketSessionKeyOutcomeUseCase
+import com.tangem.features.polymarket.api.PolymarketComponent
 import com.tangem.features.polymarket.api.PolymarketFeatureToggles
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsWalletContext
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketFastTradingActivationComponent
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketOnboardingFastTradingHandover
 import com.tangem.features.polymarket.impl.fasttrading.PolymarketPresentedWallets
@@ -44,6 +48,7 @@ import kotlin.time.Duration.Companion.seconds
 @ModelScoped
 @Suppress("LongParameterList")
 internal class PolymarketModel @Inject constructor(
+    paramsContainer: ParamsContainer,
     featureToggles: PolymarketFeatureToggles,
     private val observeSessionKeyOutcome: ObservePolymarketSessionKeyOutcomeUseCase,
     private val observeSessionKeyOperation: ObservePolymarketSessionKeyOperationUseCase,
@@ -55,10 +60,15 @@ internal class PolymarketModel @Inject constructor(
     private val router: Router,
     private val messageSender: UiMessageSender,
     override val dispatchers: CoroutineDispatcherProvider,
-) : Model() {
+) : Model(), PredictionsEntrySourceConsumer {
 
     /** Initial route of the feature stack — [PolymarketRoute.Entry] decides where the user actually lands. */
     val initialRoute: PolymarketRoute = PolymarketRoute.Entry
+
+    private var pendingEntrySource: PredictionsAnalytics.EntrySource? =
+        PredictionsAnalytics.EntrySource.Deeplink.takeIf {
+            paramsContainer.require<PolymarketComponent.Params>().isFromDeeplink
+        }
 
     private val settledWalletId = MutableStateFlow<UserWalletId?>(null)
     private val mainWalletId = MutableStateFlow<UserWalletId?>(null)
@@ -82,6 +92,8 @@ internal class PolymarketModel @Inject constructor(
     fun activateWalletContext(userWalletId: UserWalletId) {
         analyticsWalletContext.activate(userWalletId)
     }
+
+    override fun consume(): PredictionsAnalytics.EntrySource? = pendingEntrySource.also { pendingEntrySource = null }
 
     private fun presentSettledWallet() {
         combine(settledWalletId, isVisible) { walletId, isVisible -> walletId to isVisible }

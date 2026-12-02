@@ -271,7 +271,6 @@ internal class PolymarketMainModel @Inject constructor(
     private var isWalletLinked = false
 
     init {
-        analyticsEventHandler.send(PredictionsAnalyticsEvent.MainScreenOpened(source = params.entrySource))
         feedController.content.onEach { content -> uiState.update { it.copy(content = content) } }.launchIn(modelScope)
         fastTradingBanner.banner.onEach { banner -> uiState.update { it.copy(fastTradingBanner = banner) } }
             .launchIn(modelScope)
@@ -345,16 +344,14 @@ internal class PolymarketMainModel @Inject constructor(
         modelScope.launch {
             if (walletLinkGate.ensureLinked(params.userWalletId)) {
                 isWalletLinked = true
+                analyticsEventHandler.send(
+                    PredictionsAnalyticsEvent.MainScreenOpened(source = params.entrySourceConsumer.consume()),
+                )
                 fastTradingBanner.subscribe()
                 loadCategories()
             } else {
                 TangemLogger.i("Main: wallet ${params.userWalletId} not linked; closing the feature")
-                router.popTo(
-                    PolymarketRoute.Main(
-                        userWalletId = params.userWalletId,
-                        entrySource = params.entrySource,
-                    ),
-                ) { router.pop() }
+                router.popTo(PolymarketRoute.Main(userWalletId = params.userWalletId)) { router.pop() }
             }
         }
     }

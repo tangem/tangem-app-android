@@ -109,6 +109,25 @@ internal class PredictionsAnalyticsWalletContextTest {
     }
 
     @Test
+    fun `GIVEN no selected wallet WHEN activate and restore THEN removes context and clears userId`() {
+        // Arrange
+        val context = createContext()
+        every { getSelectedWalletSyncUseCase() } returns GetUserWalletError.UserWalletNotFound.left()
+
+        // Act
+        context.activate(polymarketWalletId)
+        context.restore()
+
+        // Assert
+        verifyOrder {
+            trackingContextProxy.addContext(polymarketWallet)
+            trackingContextProxy.removeContext()
+            analyticsUserIdHandler.clearUserId()
+        }
+        verify(exactly = 0) { analyticsUserIdHandler.setUserId(any()) }
+    }
+
+    @Test
     fun `GIVEN active override WHEN switched to another wallet THEN restores previous before adding new`() {
         // Arrange
         val context = createContext()

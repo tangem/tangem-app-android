@@ -122,6 +122,7 @@ import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.analytics.models.AnalyticsParam
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalyticsEvent
+import com.tangem.features.polymarket.impl.common.analytics.PredictionsEntrySourceConsumer
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import org.junit.jupiter.api.BeforeEach
@@ -3004,7 +3005,7 @@ internal class PolymarketMainModelTest {
         isSportsEnabled: Boolean = isPhaseTwoEnabled,
         isFastOrdersEnabled: Boolean = false,
         isCryptoUpDownEnabled: Boolean = false,
-        entrySource: PredictionsAnalytics.EntrySource? = null,
+        entrySourceConsumer: PredictionsEntrySourceConsumer = PredictionsEntrySourceConsumer.None,
     ): PolymarketMainModel {
         val featureToggles = mockk<PolymarketFeatureToggles> {
             every { isPolymarketPhaseTwoEnabled } returns isPhaseTwoEnabled
@@ -3056,7 +3057,7 @@ internal class PolymarketMainModelTest {
             paramsContainer = MutableParamsContainer(
                 value = PolymarketMainParams(
                     userWalletId = USER_WALLET_ID,
-                    entrySource = entrySource,
+                    entrySourceConsumer = entrySourceConsumer,
                 ),
             ),
             router = router,
@@ -3240,8 +3241,14 @@ internal class PolymarketMainModelTest {
 
     @Test
     fun `GIVEN deeplink entry WHEN main model created THEN sends MainScreenOpened with Deeplink Source`() = runTest {
+        // Arrange
+        val consumer = object : PredictionsEntrySourceConsumer {
+            private var pending: PredictionsAnalytics.EntrySource? = PredictionsAnalytics.EntrySource.Deeplink
+            override fun consume(): PredictionsAnalytics.EntrySource? = pending.also { pending = null }
+        }
+
         // Act
-        val model = createModel(testScope = this, entrySource = PredictionsAnalytics.EntrySource.Deeplink)
+        val model = createModel(testScope = this, entrySourceConsumer = consumer)
         advanceUntilIdle()
 
         // Assert
@@ -3249,6 +3256,23 @@ internal class PolymarketMainModelTest {
             analyticsEventHandler.send(
                 PredictionsAnalyticsEvent.MainScreenOpened(source = PredictionsAnalytics.EntrySource.Deeplink),
             )
+        }
+        assertThat(consumer.consume()).isNull()
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN unlinked wallet WHEN main model created THEN does not send MainScreenOpened`() = runTest {
+        // Arrange
+        coEvery { walletLinkGate.ensureLinked(USER_WALLET_ID) } returns false
+
+        // Act
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.MainScreenOpened::class))
         }
         model.onDestroy()
     }
@@ -3264,6 +3288,39 @@ internal class PolymarketMainModelTest {
 
         // Assert
         verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN restricted region WHEN add funds clicked THEN sends ButtonAddFunds`() = runTest {
+        // Arrange
+        coEvery { checkGeoblock() } returns PolymarketGeoblock.BLOCKED.right()
+        val model = createModel(testScope = this)
+        advanceUntilIdle()
+
+        // Act
+        model.uiState.value.balance.addFunds.onClick()
+
+        // Assert
+        verify(exactly = 1) { analyticsEventHandler.send(PredictionsAnalyticsEvent.ButtonAddFunds()) }
+        model.onDestroy()
+    }
+
+    @Test
+    fun `GIVEN requisites loading WHEN withdraw clicked THEN does not send ButtonWithdraw`() = runTest {
+        // Arrange
+        coEvery { refreshRequisites(any()) } coAnswers { awaitCancellation() }
+        statusFlow.value = activeStatus(depositAddress = DEPOSIT_ADDRESS, balance = "10")
+        val model = createModel(testScope = this)
+        runCurrent()
+
+        // Act
+        model.uiState.value.balance.withdraw.onClick()
+
+        // Assert
+        verify(exactly = 0) {
+            analyticsEventHandler.send(ofType(PredictionsAnalyticsEvent.ButtonWithdraw::class))
+        }
         model.onDestroy()
     }
 

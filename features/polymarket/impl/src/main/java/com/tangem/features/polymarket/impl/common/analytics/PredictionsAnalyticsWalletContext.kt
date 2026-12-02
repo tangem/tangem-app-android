@@ -42,6 +42,10 @@ internal class PredictionsAnalyticsWalletContext @Inject constructor(
         restoredUserWalletId = null
 
         trackingContextProxy.removeContext()
-        previousWalletId?.let { analyticsUserIdHandler.setUserId(it.stringValue) }
+        if (previousWalletId != null) {
+            analyticsUserIdHandler.setUserId(previousWalletId.stringValue)
+        } else {
+            analyticsUserIdHandler.clearUserId()
+        }
     }
 }

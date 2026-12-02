@@ -11,7 +11,6 @@ import com.tangem.domain.polymarket.usecase.GetPolymarketEligibleWalletsUseCase
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioFetcher
 import com.tangem.features.commonfeatures.api.portfolioselector.PortfolioSelectorController
 import com.tangem.features.polymarket.api.PolymarketComponent
-import com.tangem.features.polymarket.impl.common.analytics.PredictionsAnalytics
 import com.tangem.features.polymarket.impl.common.walletlink.PolymarketWalletLinkGate
 import com.tangem.features.polymarket.impl.navigation.PolymarketRoute
 import com.tangem.test.core.createTestingCoroutineDispatcherProvider
@@ -280,72 +279,9 @@ internal class PolymarketEntryModelTest {
         model.onDestroy()
     }
 
-    @Test
-    fun `GIVEN deeplink entry with single eligible wallet WHEN settled THEN hands Deeplink entrySource to onboarding`() =
-        runTest {
-            // Arrange
-            coEvery { getEligibleWalletsUseCase() } returns listOf(walletA)
-
-            // Act
-            val model = createModel(testScope = this, userWalletId = null, isFromDeeplink = true)
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) {
-                router.replaceAll(
-                    routes = arrayOf(
-                        PolymarketRoute.Onboarding(
-                            userWalletId = walletAId,
-                            entrySource = PredictionsAnalytics.EntrySource.Deeplink,
-                        ),
-                    ),
-                    onComplete = any(),
-                )
-            }
-            model.onDestroy()
-        }
-
-    @Test
-    fun `GIVEN deeplink entry with wallet chooser WHEN wallet picked THEN hands Deeplink entrySource to onboarding`() =
-        runTest {
-            // Arrange
-            coEvery { getEligibleWalletsUseCase() } returns listOf(walletA, walletB)
-            val selection = MutableStateFlow<Pair<UserWallet, AccountStatus.CryptoPortfolio>?>(null)
-            every { portfolioSelectorController.selectedAccountWithData(any()) } returns selection
-            val model = createModel(testScope = this, userWalletId = null, isFromDeeplink = true)
-            advanceUntilIdle()
-
-            // Act
-            selection.value = walletB to accountStatusB
-            advanceUntilIdle()
-
-            // Assert
-            verify(exactly = 1) {
-                router.replaceAll(
-                    routes = arrayOf(
-                        PolymarketRoute.Onboarding(
-                            userWalletId = walletBId,
-                            entrySource = PredictionsAnalytics.EntrySource.Deeplink,
-                        ),
-                    ),
-                    onComplete = any(),
-                )
-            }
-            model.onDestroy()
-        }
-
-    private fun createModel(
-        testScope: TestScope,
-        userWalletId: UserWalletId?,
-        isFromDeeplink: Boolean = false,
-    ): PolymarketEntryModel =
+    private fun createModel(testScope: TestScope, userWalletId: UserWalletId?): PolymarketEntryModel =
         PolymarketEntryModel(
-            paramsContainer = MutableParamsContainer(
-                PolymarketComponent.Params(
-                    userWalletId = userWalletId,
-                    isFromDeeplink = isFromDeeplink,
-                ),
-            ),
+            paramsContainer = MutableParamsContainer(PolymarketComponent.Params(userWalletId = userWalletId)),
             router = router,
             getEligibleWalletsUseCase = getEligibleWalletsUseCase,
             walletLinkGate = walletLinkGate,
