@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -67,12 +68,13 @@ internal class TangemPayGroupConverterTest {
         assertThat(result).isEqualTo(TangemPayGroupUM.Hidden)
     }
 
-    @Test
-    fun `GIVEN money account on exposed device WHEN convert THEN hidden`() {
+    @ParameterizedTest
+    @MethodSource("provideMoneyAccountErrors")
+    fun `GIVEN money account error WHEN convert THEN hidden`(error: MoneyAccountStatusValue.Error) {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = BigDecimal.ONE)),
-            moneyStatus = moneyStatus(MoneyAccountStatusValue.Error.ExposedDevice),
+            moneyStatus = moneyStatus(error),
             tangemPayMainUM = TangemPayMainUM.Loading,
         )
 
@@ -148,7 +150,13 @@ internal class TangemPayGroupConverterTest {
         // Act
         val result = converter(expandedAccounts = emptySet()).convert(
             paymentStatus = paymentStatus(loadedValue(balance = null)),
-            moneyStatus = moneyStatus(MoneyAccountStatusValue.Error.Unavailable),
+            moneyStatus = moneyStatus(
+                MoneyAccountStatusValue.Onboarding.Activating(
+                    source = StatusSource.ACTUAL,
+                    customerId = "customer",
+                    step = MoneyAccountStatusValue.Onboarding.Activating.Step.ISSUING,
+                ),
+            ),
             tangemPayMainUM = TangemPayMainUM.Loading,
         ) as TangemPayGroupUM.Content
 
@@ -206,6 +214,12 @@ internal class TangemPayGroupConverterTest {
             ),
         )
     }
+
+    private fun provideMoneyAccountErrors() = listOf(
+        MoneyAccountStatusValue.Error.ExposedDevice,
+        MoneyAccountStatusValue.Error.Unavailable,
+        MoneyAccountStatusValue.Error.NotSynced,
+    )
 
     private fun provideTestModels() = listOf(
         ActionRequiredModel(
