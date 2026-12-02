@@ -566,7 +566,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the warning WHEN cancel tapped THEN the sale stops and the offer is back`() = runTest {
             // Arrange
-            stubPrepared(BuybackBlockaidVerdict.Malicious)
+            stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
             val model = startModel()
             val isSheetShown = model.observeBuybackBlockaidSheet()
             model.onBuybackClick()
@@ -585,7 +585,7 @@ internal class CollectiblesNftDetailsModelTest {
         @Test
         fun `GIVEN the warning WHEN continue anyway tapped THEN the flagged transaction is signed`() = runTest {
             // Arrange
-            val prepared = stubPrepared(BuybackBlockaidVerdict.Malicious)
+            val prepared = stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
             coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
             val model = startModel()
             val isSheetShown = model.observeBuybackBlockaidSheet()
@@ -605,7 +605,7 @@ internal class CollectiblesNftDetailsModelTest {
         fun `GIVEN continue anyway tapped WHEN the sheet reports its dismissal late THEN the sale goes on`() =
             runTest {
                 // Arrange
-                stubPrepared(BuybackBlockaidVerdict.Malicious)
+                stubPrepared(BuybackBlockaidVerdict.Malicious(classification = null))
                 coEvery { buybackCollectibleUseCase.confirm(any(), any()) } coAnswers { awaitCancellation() }
                 val model = startModel()
                 model.onBuybackClick()
@@ -636,11 +636,11 @@ internal class CollectiblesNftDetailsModelTest {
             return { shown != null }
         }
 
-        private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Malicious)
+        private fun flaggedVerdicts() = listOf(BuybackBlockaidVerdict.Malicious(classification = null))
 
         private fun unflaggedVerdicts() = listOf(
             BuybackBlockaidVerdict.Safe,
-            BuybackBlockaidVerdict.Warning,
+            BuybackBlockaidVerdict.Warning(classification = null),
             BuybackBlockaidVerdict.Unchecked,
         )
     }

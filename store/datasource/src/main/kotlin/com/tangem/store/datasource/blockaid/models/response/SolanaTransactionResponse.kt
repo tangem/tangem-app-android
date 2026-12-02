@@ -18,6 +18,7 @@ data class SolanaTransactionResult(
 data class SolanaTransactionValidation(
     @Json(name = "result_type") val resultType: String,
     @Json(name = "description") val description: String?,
+    @Json(name = "classification") val classification: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

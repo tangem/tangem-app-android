@@ -504,7 +504,7 @@ internal class CollectiblesPackOpeningModel @Inject constructor(
                         offer = offer,
                         nftAddress = pack.nftAddress,
                     )
-                    if (prepared.isFlagged) blockaid.show(pending) else confirmBuyback(pending)
+                    blockaid.handle(pending)
                 },
             )
         }

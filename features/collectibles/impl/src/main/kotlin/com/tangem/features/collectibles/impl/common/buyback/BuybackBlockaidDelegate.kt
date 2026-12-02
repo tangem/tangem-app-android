@@ -6,10 +6,12 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.tangem.common.ui.blockaid.BlockaidSheetUM
 import com.tangem.core.analytics.api.AnalyticsEventHandler
 import com.tangem.core.decompose.di.ModelScoped
-import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent
+import com.tangem.domain.collectibles.models.BuybackBlockaidVerdict
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.BlockaidResultType
+import com.tangem.features.collectibles.impl.common.analytics.CollectiblesAnalyticsEvent.BuybackBlockaidIssue
 import javax.inject.Inject
 
-/** Holds a flagged buyback while the user answers the Blockaid warning. The owning model calls [bind] in `init`. */
+/** Holds a malicious buyback while the user answers the Blockaid warning. The owning model calls [bind] in `init`. */
 @ModelScoped
 internal class BuybackBlockaidDelegate @Inject constructor(
     private val analyticsEventHandler: AnalyticsEventHandler,
@@ -30,10 +32,19 @@ internal class BuybackBlockaidDelegate @Inject constructor(
         this.onContinue = onContinue
     }
 
-    fun show(pending: PendingBuyback) {
-        pendingBuyback = pending
-        buybackBlockaidNavigation.activate(Unit)
-        analyticsEventHandler.send(CollectiblesAnalyticsEvent.BuybackBlockaidWarning())
+    fun handle(pending: PendingBuyback) {
+        when (val verdict = pending.prepared.verdict) {
+            is BuybackBlockaidVerdict.Malicious -> {
+                pendingBuyback = pending
+                buybackBlockaidNavigation.activate(Unit)
+                analyticsEventHandler.send(BuybackBlockaidIssue(BlockaidResultType.Malicious, verdict.classification))
+            }
+            is BuybackBlockaidVerdict.Warning -> {
+                analyticsEventHandler.send(BuybackBlockaidIssue(BlockaidResultType.Warning, verdict.classification))
+                onContinue(pending)
+            }
+            BuybackBlockaidVerdict.Safe, BuybackBlockaidVerdict.Unchecked -> onContinue(pending)
+        }
     }
 
     private fun onSheetCancel() {

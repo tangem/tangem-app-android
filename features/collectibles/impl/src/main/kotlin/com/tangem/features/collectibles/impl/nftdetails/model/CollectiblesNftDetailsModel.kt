@@ -143,7 +143,7 @@ internal class CollectiblesNftDetailsModel @Inject constructor(
                         offer = offer,
                         nftAddress = params.nftAddress,
                     )
-                    if (prepared.isFlagged) blockaid.show(pending) else confirmBuyback(pending)
+                    blockaid.handle(pending)
                 },
             )
         }
