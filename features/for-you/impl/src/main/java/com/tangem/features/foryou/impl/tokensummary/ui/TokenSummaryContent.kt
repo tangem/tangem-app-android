@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -197,7 +198,11 @@ private fun SentimentsContent(
     ) {
         Row(
             modifier = if (tokenSentiment.isOutlookInfoVisible) {
-                Modifier.clickableSingle(onClick = onOutlookInfoClick)
+                Modifier.clickableSingle(
+                    onClickLabel = stringResourceSafe(R.string.common_more_info),
+                    role = Role.Button,
+                    onClick = onOutlookInfoClick,
+                )
             } else {
                 Modifier
             },
