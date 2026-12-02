@@ -142,11 +142,14 @@ internal class DefaultPolymarketRepositoryTest {
     private val userWalletId = UserWalletId(WALLET_ID)
     private val serverClock = DefaultPolymarketServerClock(deviceClock = { DEVICE_NOW_MILLIS })
 
+    private val configurationSource = PolymarketConfigurationSource(api, dispatchers)
+
     private val repository = DefaultPolymarketRepository(
         polymarketApi = api,
         geoApi = geoApi,
         relayerApi = relayerApi,
         clobApi = clobApi,
+        configurationSource = configurationSource,
         walletErrorResolver = walletErrorResolver,
         authErrorResolver = authErrorResolver,
         eventErrorResolver = eventErrorResolver,
@@ -502,6 +505,7 @@ internal class DefaultPolymarketRepositoryTest {
                 geoApi = geoApi,
                 relayerApi = relayerApi,
                 clobApi = clobApi,
+                configurationSource = configurationSource,
                 walletErrorResolver = walletErrorResolver,
                 authErrorResolver = authErrorResolver,
                 eventErrorResolver = eventErrorResolver,
