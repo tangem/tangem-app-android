@@ -1000,9 +1000,10 @@ internal class JointAccountMembersModelTest {
 
         // Act
         model.onPushPermissionResult(PushPermissionResult.Blocked)
+        advanceUntilIdle()
 
         // Assert
-        verify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
+        coVerify(exactly = 1) { pushPermissionPrompt.onSystemRequestResult(PushPermissionResult.Blocked) }
     }
 
     private fun confirmingAccount() = pendingAccount(members = listOf(creator, member))

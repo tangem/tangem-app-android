@@ -8,10 +8,15 @@ import com.tangem.core.decompose.ui.UiMessageSender
 import com.tangem.core.navigation.notifications.SystemNotificationsStateProvider
 import com.tangem.core.navigation.settings.SettingsManager
 import com.tangem.core.ui.message.DialogMessage
+import arrow.core.right
+import com.tangem.domain.common.wallets.UserWalletsListRepository
+import com.tangem.domain.models.wallet.UserWallet
 import com.tangem.domain.models.wallet.UserWalletId
 import com.tangem.domain.notifications.GetIsHuaweiDeviceWithoutGoogleServicesUseCase
 import com.tangem.domain.notifications.SetShouldShowNotificationUseCase
 import com.tangem.domain.notifications.ShouldShowNotificationUseCase
+import com.tangem.domain.notifications.repository.NotificationsRepository
+import com.tangem.domain.wallets.usecase.ApplyPushNotificationFirstActivationUseCase
 import com.tangem.features.pushnotifications.api.utils.getPushPermissionOrNull
 import io.mockk.clearMocks
 import io.mockk.coEvery
@@ -42,6 +47,9 @@ internal class JointAccountPushPermissionPromptTest {
     private val settingsManager: SettingsManager = mockk(relaxed = true)
     private val uiMessageSender: UiMessageSender = mockk(relaxed = true)
     private val analyticsEventHandler: AnalyticsEventHandler = mockk(relaxed = true)
+    private val notificationsRepository: NotificationsRepository = mockk(relaxed = true)
+    private val userWalletsListRepository: UserWalletsListRepository = mockk()
+    private val applyPushNotificationFirstActivation: ApplyPushNotificationFirstActivationUseCase = mockk()
 
     private lateinit var prompt: JointAccountPushPermissionPrompt
 
@@ -65,7 +73,15 @@ internal class JointAccountPushPermissionPromptTest {
             settingsManager,
             uiMessageSender,
             analyticsEventHandler,
+            notificationsRepository,
+            userWalletsListRepository,
+            applyPushNotificationFirstActivation,
         )
+        coEvery { userWalletsListRepository.userWalletsSync() } returns listOf(
+            mockk<UserWallet> { every { walletId } returns USER_WALLET_ID },
+            mockk<UserWallet> { every { walletId } returns OTHER_WALLET_ID },
+        )
+        coEvery { applyPushNotificationFirstActivation(any()) } returns Unit.right()
         every { getPushPermissionOrNull() } returns PERMISSION
         every { systemNotificationsStateProvider.areNotificationsEnabled() } returns false
         coEvery { getIsHuaweiDeviceWithoutGoogleServicesUseCase() } returns false
@@ -78,6 +94,9 @@ internal class JointAccountPushPermissionPromptTest {
             settingsManager = settingsManager,
             uiMessageSender = uiMessageSender,
             analyticsEventHandler = analyticsEventHandler,
+            notificationsRepository = notificationsRepository,
+            userWalletsListRepository = userWalletsListRepository,
+            applyPushNotificationFirstActivation = applyPushNotificationFirstActivation,
         )
     }
 
@@ -179,43 +198,52 @@ internal class JointAccountPushPermissionPromptTest {
         }
 
         @Test
-        fun `GIVEN granted and notifications enabled WHEN onSystemRequestResult THEN no dialog shown`() {
-            // Arrange
-            every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
+        fun `GIVEN granted and notifications enabled WHEN onSystemRequestResult THEN first activation applied`() =
+            runTest {
+                // Arrange
+                every { systemNotificationsStateProvider.areNotificationsEnabled() } returns true
 
-            // Act
-            prompt.onSystemRequestResult(PushPermissionResult.Granted)
+                // Act
+                prompt.onSystemRequestResult(PushPermissionResult.Granted)
 
-            // Assert
-            verify(exactly = 0) { uiMessageSender.send(any()) }
-        }
+                // Assert
+                verify(exactly = 0) { uiMessageSender.send(any()) }
+                coVerify(exactly = 1) {
+                    notificationsRepository.setUserAllowToSubscribeOnPushNotifications(true)
+                    applyPushNotificationFirstActivation(USER_WALLET_ID)
+                    applyPushNotificationFirstActivation(OTHER_WALLET_ID)
+                }
+            }
 
         @Test
-        fun `GIVEN granted but notifications disabled WHEN onSystemRequestResult THEN settings dialog shown`() =
+        fun `GIVEN granted but notifications disabled WHEN onSystemRequestResult THEN only settings dialog shown`() =
             runTest {
                 // Act
                 prompt.onSystemRequestResult(PushPermissionResult.Granted)
 
                 // Assert
                 verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
+                assertFirstActivationNotApplied()
             }
 
         @Test
-        fun `GIVEN denied WHEN onSystemRequestResult THEN nothing else happens`() = runTest {
+        fun `GIVEN denied WHEN onSystemRequestResult THEN nothing stored and nothing shown`() = runTest {
             // Act
             prompt.onSystemRequestResult(PushPermissionResult.Denied)
 
             // Assert
             verify(exactly = 0) { uiMessageSender.send(any()) }
+            assertFirstActivationNotApplied()
         }
 
         @Test
-        fun `GIVEN blocked WHEN onSystemRequestResult THEN settings dialog shown`() = runTest {
+        fun `GIVEN blocked WHEN onSystemRequestResult THEN only settings dialog shown`() = runTest {
             // Act
             prompt.onSystemRequestResult(PushPermissionResult.Blocked)
 
             // Assert
             verify(exactly = 1) { uiMessageSender.send(any<DialogMessage>()) }
+            assertFirstActivationNotApplied()
         }
     }
 
@@ -247,11 +275,18 @@ internal class JointAccountPushPermissionPromptTest {
             verify(exactly = 0) { settingsManager.openAppNotificationSettings() }
         }
 
-        private fun captureDialog(): DialogMessage {
+        private suspend fun captureDialog(): DialogMessage {
             val message = slot<UiMessage>()
             every { uiMessageSender.send(capture(message)) } returns Unit
             prompt.onSystemRequestResult(PushPermissionResult.Blocked)
             return message.captured as DialogMessage
+        }
+    }
+
+    private fun assertFirstActivationNotApplied() {
+        coVerify(exactly = 0) {
+            notificationsRepository.setUserAllowToSubscribeOnPushNotifications(any())
+            applyPushNotificationFirstActivation(any())
         }
     }
 
@@ -266,5 +301,6 @@ internal class JointAccountPushPermissionPromptTest {
         const val CRYPTO_ACCOUNT_ID = "crypto_account_id"
         const val PROMPT_KEY = "joint_account_push_prompt_011_crypto_account_id"
         val USER_WALLET_ID = UserWalletId("011")
+        val OTHER_WALLET_ID = UserWalletId("012")
     }
 }
