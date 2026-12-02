@@ -27,6 +27,7 @@ import com.tangem.features.earn.vault.impl.supplier.VaultFetcher
 import com.tangem.features.earn.vault.impl.supplier.VaultSupplier
 import com.tangem.features.earn.vault.impl.unwrap.VaultUnwrapCandidate
 import com.tangem.features.earn.vault.impl.unwrap.VaultUnwrapNoticeRule
+import com.tangem.features.earn.vault.impl.unwrap.fiatRate
 import com.tangem.features.earn.vault.impl.unwrap.ui.state.VaultUnwrapNoticeUM
 import com.tangem.features.earn.vault.impl.unwrap.unwrapCandidate
 import com.tangem.utils.coroutines.CoroutineDispatcherProvider
@@ -76,18 +77,31 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
 
     init {
         if (toggles.isGauntletVaultEnabled) {
-            val candidates = vaultSupplier(params.userWalletId)
+            val snapshots = vaultSupplier(params.userWalletId)
+                .shareIn(modelScope, SharingStarted.Eagerly, replay = 1)
+            val candidates = snapshots
                 .map { snapshot -> snapshot.unwrapCandidate(params.cryptoCurrency) }
                 .distinctUntilChanged()
                 .shareIn(modelScope, SharingStarted.Eagerly, replay = 1)
+            val fiatRates = snapshots
+                .map { snapshot -> snapshot.fiatRate(params.cryptoCurrency) }
+                .distinctUntilChanged()
 
             refreshWhenPendingSettles(candidates)
             combine(
                 flow = visibleCandidates(candidates),
-                flow2 = getSelectedAppCurrencyUseCase.invokeOrDefault(),
-                flow3 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
-            ) { candidate, appCurrency, isBalanceHidden ->
-                candidate?.let { shown(it, appCurrency, isBalanceHidden) } ?: VaultUnwrapNoticeUM.Hidden
+                flow2 = fiatRates,
+                flow3 = getSelectedAppCurrencyUseCase.invokeOrDefault(),
+                flow4 = getBalanceHidingSettingsUseCase.isBalanceHidden(),
+            ) { candidate, fiatRate, appCurrency, isBalanceHidden ->
+                candidate?.let { visible ->
+                    shown(
+                        candidate = visible,
+                        fiatRate = fiatRate,
+                        appCurrency = appCurrency,
+                        isBalanceHidden = isBalanceHidden,
+                    )
+                } ?: VaultUnwrapNoticeUM.Hidden
             }
                 .onEach { uiState.value = it }
                 .launchIn(modelScope)
@@ -108,7 +122,7 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
     private suspend fun VaultUnwrapCandidate.takeIfShown(dismissed: BigDecimal?): VaultUnwrapCandidate? {
         if (dismissed != null) followDismissal(dismissed)
         // A transaction still in the network may be the unwrap itself; neither case is worth a fee request
-        if (owed.signum() <= 0 || state.hasPendingTx) return null
+        if (owed.signum() <= 0 || hasPendingTx) return null
 
         val isShown = VaultUnwrapNoticeRule.isShown(owed = owed, cheapestFee = cheapestFee(), dismissedOwed = dismissed)
         if (!isShown) return null
@@ -137,7 +151,7 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
     /** The unwrap may be the transaction that just settled: the backend's cached position would bring the notice back */
     private fun refreshWhenPendingSettles(candidates: Flow<VaultUnwrapCandidate?>) {
         candidates
-            .map { candidate -> candidate?.state?.hasPendingTx == true }
+            .map { candidate -> candidate?.hasPendingTx == true }
             .distinctUntilChanged()
             .runningFold(PendingChange(wasPending = false, isPending = false)) { previous, isPending ->
                 PendingChange(wasPending = previous.isPending, isPending = isPending)
@@ -154,12 +168,13 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
 
     private fun shown(
         candidate: VaultUnwrapCandidate,
+        fiatRate: BigDecimal?,
         appCurrency: AppCurrency,
         isBalanceHidden: Boolean,
     ): VaultUnwrapNoticeUM.Shown {
         val currency = params.cryptoCurrency
         val amount = candidate.owed.format { crypto(WRAPPED_SYMBOL, currency.decimals, ignoreSymbolPosition = true) }
-        val fiat = candidate.state.fiatRate?.let { rate ->
+        val fiat = fiatRate?.let { rate ->
             getFiatString(value = candidate.owed, rate = rate, appCurrency = appCurrency)
         }
         return VaultUnwrapNoticeUM.Shown(
@@ -182,7 +197,7 @@ internal class VaultUnwrapNoticeModel @Inject constructor(
                 cryptoCurrency = params.cryptoCurrency,
                 source = EarnFeatureEntry.Source.TokenPage,
                 start = EarnFeatureEntry.Start.Flow(
-                    productId = vaultOfferId(candidate.state.market.id.vaultId),
+                    productId = vaultOfferId(candidate.vaultId),
                     actionId = VaultUnwrap.id,
                 ),
             ),

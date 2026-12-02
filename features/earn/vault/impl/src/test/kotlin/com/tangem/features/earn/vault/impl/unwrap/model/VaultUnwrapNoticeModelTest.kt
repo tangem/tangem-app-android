@@ -229,6 +229,24 @@ internal class VaultUnwrapNoticeModelTest {
     }
 
     @Test
+    fun `GIVEN notice shown WHEN quote and APY change THEN fee not requested again and fiat updated`() = runTest {
+        // Arrange
+        val model = createModel()
+        val before = model.uiState.value as VaultUnwrapNoticeUM.Shown
+        val market = owedState.market.copy(currentApy = BigDecimal("0.09"))
+
+        // Act
+        snapshots.value = snapshotOf(owedState.copy(fiatRate = BigDecimal("3000"), market = market))
+        advanceUntilIdle()
+
+        // Assert
+        val after = model.uiState.value as VaultUnwrapNoticeUM.Shown
+        assertThat(after.description).isNotEqualTo(before.description)
+        coVerify(exactly = 1) { fees.cheapestUnwrapFee(userWallet, coin, any()) }
+        model.onDestroy()
+    }
+
+    @Test
     fun `GIVEN notice shown WHEN unwrap clicked THEN Earn opens the unwrap flow of the market`() = runTest {
         // Arrange
         val model = createModel()
