@@ -8,6 +8,7 @@ import com.tangem.core.ui.extensions.pluralReference
 import com.tangem.core.ui.extensions.resourceReference
 import com.tangem.core.ui.extensions.stringReference
 import com.tangem.core.ui.extensions.wrappedList
+import com.tangem.features.earn.product.api.product.EarnHowItWorks
 import com.tangem.features.earn.product.api.product.EarnTextBlock
 import com.tangem.test.core.ProvideTestModels
 import com.tangem.test.mock.earn.MockEarnVault
@@ -23,7 +24,7 @@ import kotlin.time.Duration.Companion.minutes
 internal class VaultHowItWorksTest {
 
     @Test
-    fun `GIVEN market WHEN vaultHowItWorks THEN five steps with fee from market`() {
+    fun `GIVEN market WHEN vaultHowItWorks THEN five steps and curator footnote from market`() {
         // Arrange
         val market = MockEarnVault.createMarket(
             performanceFee = BigDecimal("0.15"),
@@ -32,36 +33,41 @@ internal class VaultHowItWorksTest {
         )
 
         // Act
-        val actual = vaultHowItWorks(market).entries
+        val actual = vaultHowItWorks(market)
 
         // Assert
-        assertThat(actual).containsExactly(
-            EarnTextBlock(
-                title = stringReference("You choose the amount"),
-                description = stringReference(
-                    "Pick how much ETH to deposit. The rest stays in your wallet, untouched.",
+        assertThat(actual).isEqualTo(
+            EarnHowItWorks(
+                title = resourceReference(R.string.earn_how_it_works_title),
+                entries = listOf(
+                    EarnTextBlock(
+                        title = stringReference("Deposit once"),
+                        description = stringReference("One tap of your card. Curator takes it from there."),
+                    ),
+                    EarnTextBlock(
+                        title = stringReference("Professionally curated"),
+                        description = stringReference(
+                            "Curator runs an audited ETH strategy with strict risk limits. Your ETH stays ETH.",
+                        ),
+                    ),
+                    EarnTextBlock(
+                        title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
+                        description = stringReference("A 15% performance fee is taken from the yield you earn."),
+                    ),
+                    EarnTextBlock(
+                        title = stringReference("Always yours"),
+                        description = stringReference(
+                            "Self-custodial. Your assets stay on-chain and only your card can move them.",
+                        ),
+                    ),
+                    EarnTextBlock(
+                        title = resourceReference(R.string.earn_how_it_works_take_it_back_title),
+                        description = withLock(withdrawal = hours(72), lock = hours(1)),
+                    ),
                 ),
+                footnote = stringReference("Audited strategy curated by Curator"),
             ),
-            EarnTextBlock(
-                title = stringReference("Your money starts working"),
-                description = stringReference(
-                    "Curator, the vault curator, puts it to work across DeFi strategies. Any yield is compounded. " +
-                        "Nothing to manage.",
-                ),
-            ),
-            EarnTextBlock(
-                title = stringReference("Simple fees"),
-                description = stringReference("A 15% performance fee is taken from the yield you earn."),
-            ),
-            EarnTextBlock(
-                title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
-                description = stringReference("Your vault balance grows as the strategies earn yield."),
-            ),
-            EarnTextBlock(
-                title = resourceReference(R.string.earn_how_it_works_take_it_back_title),
-                description = withLock(withdrawal = hours(72), lock = hours(1)),
-            ),
-        ).inOrder()
+        )
     }
 
     @Test
@@ -78,7 +84,7 @@ internal class VaultHowItWorksTest {
         // Assert
         assertThat(actual).isEqualTo(
             EarnTextBlock(
-                title = stringReference("Simple fees"),
+                title = resourceReference(R.string.earn_how_it_works_watch_it_grow_title),
                 description = stringReference(
                     "A 15% performance fee is taken from the yield you earn, " +
                         "and a 1% yearly management fee from your vault position.",
@@ -146,13 +152,13 @@ internal class VaultHowItWorksTest {
     private fun hours(count: Int) = pluralReference(R.plurals.common_hours, count, wrappedList(count))
 
     private fun withoutLock(withdrawal: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
+        stringReference("Withdraw whenever you like. A withdrawal completes within "),
         withdrawal,
         stringReference("."),
     )
 
     private fun withLock(withdrawal: TextReference, lock: TextReference) = combinedReference(
-        stringReference("Withdraw whenever you like. A withdrawal may take up to "),
+        stringReference("Withdraw whenever you like. A withdrawal completes within "),
         withdrawal,
         stringReference(". After each deposit, withdrawals are locked for "),
         lock,

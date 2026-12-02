@@ -103,6 +103,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -120,6 +121,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 internal class EarnFlowModelTest {
@@ -191,6 +193,7 @@ internal class EarnFlowModelTest {
         )
         coEvery { usdValuation.bucket(currency = any(), cryptoAmount = any()) } returns "1K-5K"
         coEvery { session.screenAnalytics(action = any()) } returns EarnScreenAnalytics()
+        coEvery { session.howItWorks() } returns null
         coEvery { getAccountCurrencyStatusUseCase.invokeSync(userWalletId = any(), currency = any()) } returns none()
         coEvery { isAccountsModeEnabledUseCase.invokeSync() } returns false
         coEvery { blogUrlBuilder.build(TangemBlogUrlBuilder.Post.HowYieldModeWorks) } returns TEST_LEARN_MORE_URL
@@ -1601,6 +1604,125 @@ internal class EarnFlowModelTest {
     }
 
     @Nested
+    inner class PartlySent {
+
+        private val partlySent = EarnSigningStep.PartlySent(
+            lastSentHash = "0xwrap",
+            title = stringReference("Something went wrong"),
+            message = stringReference("We couldn't deposit your assets. Please try again."),
+        )
+
+        @Test
+        fun `GIVEN partly sent batch WHEN confirm THEN non-dismissable dialog with its texts and no plan`() = runTest {
+            // Arrange
+            every { session.execute(plan = any()) } returns flowOf(partlySent)
+            val dialog = slot<UiMessage>()
+            every { messageSender.send(capture(dialog)) } returns Unit
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            val shown = dialog.captured as DialogMessage
+            assertThat(shown.title).isEqualTo(partlySent.title)
+            assertThat(shown.message).isEqualTo(partlySent.message)
+            assertThat(shown.isDismissable).isFalse()
+            assertThat(model.state.value.plan).isNull()
+            assertThat(model.state.value.signing).isEqualTo(EarnSigningState.Idle)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN partly sent and dialog lost on recreation WHEN confirm THEN dialog again and nothing sent`() =
+            runTest {
+                // Arrange
+                every { session.execute(plan = any()) } returns flowOf(partlySent)
+                val model = createConfirmedModel()
+                model.onConfirmClick()
+                advanceUntilIdle()
+
+                // Act
+                model.onConfirmClick()
+                advanceUntilIdle()
+
+                // Assert
+                verify(exactly = 2) {
+                    messageSender.send(match { it is DialogMessage && it.title == partlySent.title })
+                }
+                verify(exactly = 1) { session.execute(plan = any()) }
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN partly sent WHEN back THEN flow finishes with Done`() = runTest {
+            // Arrange
+            every { session.execute(plan = any()) } returns flowOf(partlySent)
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Act
+            model.onBack()
+
+            // Assert
+            verify(exactly = 1) { callback.onFinished(EarnFlowExit.Done) }
+            assertThat(model.state.value.step).isEqualTo(EarnFlowStep.Confirm)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN partly sent dialog WHEN close THEN flow finishes with Done`() = runTest {
+            // Arrange
+            every { session.execute(plan = any()) } returns flowOf(partlySent)
+            val dialog = slot<UiMessage>()
+            every { messageSender.send(capture(dialog)) } returns Unit
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Act
+            (dialog.captured as DialogMessage).secondAction!!.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { callback.onFinished(EarnFlowExit.Done) }
+            coVerify(exactly = 0) { sendFeedbackEmailUseCase.invoke(type = any()) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN partly sent dialog WHEN support THEN email names the last sent hash and flow finishes`() = runTest {
+            // Arrange
+            every { session.execute(plan = any()) } returns flowOf(partlySent)
+            val metaInfo: WalletMetaInfo = mockk()
+            coEvery { getWalletMetaInfoUseCase.invoke(userWalletId = testUserWalletId) } returns metaInfo.right()
+            val dialog = slot<UiMessage>()
+            every { messageSender.send(capture(dialog)) } returns Unit
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Act
+            (dialog.captured as DialogMessage).firstAction.onClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) {
+                saveBlockchainErrorUseCase.invoke(
+                    error = match { it.errorMessage == "Earn transaction 0xwrap partly sent" },
+                )
+            }
+            coVerify(exactly = 1) {
+                sendFeedbackEmailUseCase.invoke(type = FeedbackEmailType.TransactionSendingProblem(metaInfo))
+            }
+            verify(exactly = 1) { callback.onFinished(EarnFlowExit.Done) }
+            model.onDestroy()
+        }
+    }
+
+    @Nested
     inner class WalletAndResultDetails {
 
         @Test
@@ -1741,6 +1863,99 @@ internal class EarnFlowModelTest {
 
     @Nested
     inner class TrackedResult {
+
+        @Test
+        fun `GIVEN tracking ends unconfirmed WHEN result shown THEN tracking restarted until final`() = runTest {
+            // Arrange
+            every { session.track(ref = any()) } returnsMany listOf(
+                flowOf(EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed)),
+                flowOf(EarnTxStatus(TxInfo.TransactionStatus.Confirmed)),
+            )
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 2) { session.track(ref = txRef) }
+            assertThat(model.state.value.txStatus).isEqualTo(EarnTxStatus(TxInfo.TransactionStatus.Confirmed))
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN tracking throws WHEN result shown THEN tracking not restarted`() = runTest {
+            // Arrange
+            every { session.track(ref = any()) } returns flow { throw IllegalStateException("poll failed") }
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { session.track(ref = txRef) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN tracking ends without a status WHEN result shown THEN tracking not restarted`() = runTest {
+            // Arrange
+            every { session.track(ref = any()) } returns emptyFlow()
+            val model = createConfirmedModel()
+
+            // Act
+            model.onConfirmClick()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { session.track(ref = txRef) }
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN tracking keeps ending unconfirmed WHEN result shown THEN each restart waits twice longer`() =
+            runTest {
+                // Arrange
+                var trackCalls = 0
+                every { session.track(ref = any()) } answers {
+                    trackCalls++
+                    flowOf(EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed))
+                }
+                val model = createConfirmedModel()
+                model.onConfirmClick()
+                runCurrent()
+
+                // Act
+                advanceTimeBy(5.seconds + 1.milliseconds)
+                val afterFirstDelay = trackCalls
+                advanceTimeBy(5.seconds)
+                val beforeSecondDelayEnds = trackCalls
+                advanceTimeBy(5.seconds + 1.milliseconds)
+                val afterSecondDelay = trackCalls
+
+                // Assert
+                assertThat(listOf(afterFirstDelay, beforeSecondDelayEnds, afterSecondDelay))
+                    .containsExactly(2, 2, 3)
+                    .inOrder()
+                model.onDestroy()
+            }
+
+        @Test
+        fun `GIVEN tracking never final WHEN model destroyed THEN tracking stops`() = runTest {
+            // Arrange
+            every { session.track(ref = any()) } returns flowOf(EarnTxStatus(TxInfo.TransactionStatus.Unconfirmed))
+            val model = createConfirmedModel()
+            model.onConfirmClick()
+            runCurrent()
+
+            // Act
+            model.onDestroy()
+            advanceUntilIdle()
+
+            // Assert
+            verify(exactly = 1) { session.track(ref = txRef) }
+        }
 
         @Test
         fun `GIVEN tracked status with result WHEN result shown THEN shown result replaced`() = runTest {
@@ -1972,6 +2187,51 @@ internal class EarnFlowModelTest {
 
             // Assert
             assertThat(model.howItWorks.value?.title).isEqualTo(testHowItWorks.title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN only the session has a sheet WHEN info pressed THEN session sheet shown`() = runTest {
+            // Arrange
+            val offerSheet = testHowItWorks.copy(title = stringReference("Offer sheet"))
+            coEvery { session.howItWorks() } returns offerSheet
+            val model = createModel(flowProduct = testFlowProduct.copy(howItWorks = null))
+            advanceUntilIdle()
+
+            // Act
+            model.amount.value?.onHowItWorksClick?.invoke()
+
+            // Assert
+            assertThat(model.howItWorks.value?.title).isEqualTo(offerSheet.title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN session and product sheets WHEN info pressed THEN session sheet shown`() = runTest {
+            // Arrange
+            val offerSheet = testHowItWorks.copy(title = stringReference("Offer sheet"))
+            coEvery { session.howItWorks() } returns offerSheet
+            val model = createModel(flowProduct = testFlowProduct.copy(howItWorks = testHowItWorks))
+            advanceUntilIdle()
+
+            // Act
+            model.amount.value?.onHowItWorksClick?.invoke()
+
+            // Assert
+            assertThat(model.howItWorks.value?.title).isEqualTo(offerSheet.title)
+            model.onDestroy()
+        }
+
+        @Test
+        fun `GIVEN no sheet anywhere WHEN amount screen THEN no info button`() = runTest {
+            // Arrange
+            val model = createModel(flowProduct = testFlowProduct.copy(howItWorks = null))
+
+            // Act
+            advanceUntilIdle()
+
+            // Assert
+            assertThat(model.amount.value?.onHowItWorksClick).isNull()
             model.onDestroy()
         }
 
