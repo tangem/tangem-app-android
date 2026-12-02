@@ -31,10 +31,11 @@ internal class VaultUnwrapCandidateTest {
         // Assert
         assertThat(actual).isEqualTo(
             VaultUnwrapCandidate(
-                state = owedState,
+                vaultId = "gteth",
+                dismissKey = "ethereum:0xaddress:${VaultBatchTestFactory.WETH}",
                 owed = BigDecimal("0.005"),
-                wrappedToken = VaultBatchTestFactory.WETH,
                 unwrapGasLimit = BigInteger.valueOf(45_000),
+                hasPendingTx = false,
             ),
         )
     }
@@ -49,7 +50,7 @@ internal class VaultUnwrapCandidateTest {
         val actual = snapshotOf(empty, owed).unwrapCandidate(coin)
 
         // Assert
-        assertThat(actual?.state).isEqualTo(owed)
+        assertThat(actual?.vaultId).isEqualTo("second")
     }
 
     @Test
@@ -62,7 +63,20 @@ internal class VaultUnwrapCandidateTest {
         val actual = snapshotOf(dust, owed).unwrapCandidate(coin)
 
         // Assert
-        assertThat(actual?.state).isEqualTo(owed)
+        assertThat(actual?.vaultId).isEqualTo("second")
+    }
+
+    @Test
+    fun `GIVEN quote and APY changed WHEN unwrapCandidate THEN the same candidate`() {
+        // Arrange
+        val market = owedState.market.copy(currentApy = BigDecimal("0.09"), projectionApy = BigDecimal("0.08"))
+        val ticked = owedState.copy(fiatRate = BigDecimal("3000"), balance = BigDecimal.ONE, market = market)
+
+        // Act
+        val actual = snapshotOf(ticked).unwrapCandidate(coin)
+
+        // Assert
+        assertThat(actual).isEqualTo(snapshotOf(owedState).unwrapCandidate(coin))
     }
 
     @Test
