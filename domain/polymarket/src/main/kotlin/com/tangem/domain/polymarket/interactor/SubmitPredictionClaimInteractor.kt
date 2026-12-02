@@ -70,7 +70,7 @@ class SubmitPredictionClaimInteractor(
     private val positionsRepository: PolymarketPositionsRepository,
     private val signer: PolymarketTypedDataSigner,
     private val depositWalletLock: PolymarketDepositWalletLock,
-    private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val currentTimeMillis: () -> Long,
 ) {
 
     /**

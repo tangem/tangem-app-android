@@ -74,7 +74,7 @@ class SubmitPredictionWithdrawalInteractor(
     private val codec: PredictionTransferCallCodec,
     private val depositWalletLock: PolymarketDepositWalletLock,
     private val walletRelinker: PolymarketWalletRelinker,
-    private val clock: Clock = Clock.systemUTC(),
+    private val clock: Clock,
 ) {
 
     suspend fun withdraw(params: Params): Either<PredictionWithdrawalFailure, PredictionWithdrawalOutcome> {
@@ -176,7 +176,7 @@ class SubmitPredictionWithdrawalInteractor(
             walletId = params.walletId,
             ownerAddress = params.ownerAddress,
             depositWalletAddress = params.depositWalletAddress,
-            deadline = PolymarketRelayerDeadline.fromNow(),
+            deadline = PolymarketRelayerDeadline.fromNow(nowMillis = clock.millis()),
             call = call,
             decoded = decoded,
         )
@@ -195,7 +195,9 @@ class SubmitPredictionWithdrawalInteractor(
     private suspend fun confirmLocked(
         prepared: PreparedPredictionWithdrawal,
     ): Either<PredictionWithdrawalFailure, PredictionWithdrawalReceipt> = either {
-        ensure(!PolymarketRelayerDeadline.isExpired(prepared.deadline)) { PredictionWithdrawalFailure.Expired }
+        ensure(!PolymarketRelayerDeadline.isExpired(prepared.deadline, nowMillis = clock.millis())) {
+            PredictionWithdrawalFailure.Expired
+        }
         ensure(readRecordLocked(prepared.userWalletId) == null) { PredictionWithdrawalFailure.AlreadyInFlight }
 
         val nonce = polymarketRepository.getRelayerNonce(prepared.ownerAddress)
